@@ -843,6 +843,26 @@ mod tests {
         );
     }
 
+    /// The real idle source converts a fixed input tick to wall time on
+    /// every sample, so the same input reads a few ms differently per tick.
+    #[test]
+    fn idle_with_jittery_input_time_still_turns_afk() {
+        let mut h = Harness::new();
+        let w = window("code.exe", "x");
+        h.ticks(20, Some(&w), true); // last input at 19 s
+        let input = h.last_input_ms;
+        for i in 0..201 {
+            h.last_input_ms = input + [0, -15, 1, -14, 2][i % 5];
+            h.tick(Some(&w), false);
+        }
+        h.collector.flush().expect("flush");
+        let states: Vec<String> = stored_rows(h.collector.store())
+            .into_iter()
+            .map(|r| r.2)
+            .collect();
+        assert_eq!(states, ["active", "afk"]);
+    }
+
     #[test]
     fn input_between_ticks_splits_at_the_input_time() {
         let mut h = Harness::new();
