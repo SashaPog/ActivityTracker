@@ -1,0 +1,9 @@
+/target/
+node_modules/
+dist/
+*.db
+*.db-journal
+*.sqlite
+.idea/workspace.xml
+.idea/shelf/
+.idea/usage.statistics.xml

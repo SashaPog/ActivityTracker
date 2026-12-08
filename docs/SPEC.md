@@ -1,0 +1,615 @@
+# PC Activity Tracker: Technical Specification
+
+Status: draft v1 (2026-12-08). Source: `IDEA.md`. Task breakdown: `docs/TASKS.md`.
+
+## 0. Decisions and scope
+
+| Topic | Decision |
+| --- | --- |
+| Platform | Windows 10 1903+ / Windows 11 only. Platform code lives behind `cfg(windows)` modules; core logic is platform-neutral so it can be unit-tested anywhere. |
+| Process model | **One process.** The Tauri app runs the trackers in background threads and lives in the tray. Closing the dashboard window **destroys** the WebView (it is recreated on open), so idle memory stays low. |
+| Single instance | `tauri-plugin-single-instance`. A second launch focuses the existing dashboard. |
+| Browsers | Chromium family only: Chrome, Edge, Brave, Vivaldi, Opera, Chromium. One MV3 extension. |
+| DB encryption | Post-MVP (SQLCipher). The MVP uses plain SQLite; the schema needs no changes to add it later. |
+| Charts | ECharts (tree-shaken via `echarts/core`). It covers heatmaps, the custom timeline and treemaps with one library. |
+| Network | None. No telemetry, no update checks, no remote fonts. CSP blocks all remote origins. |
+| Resource budget | < 50 MB RAM (app process, dashboard closed); < 0.5 % average CPU of one core; DB writes batched to at most one transaction every 10 s in steady state. |
+
+Out of MVP (phase 8): goals and limits, Pomodoro focus mode, history search, editor project tracking, Steam and Spotify integrations, CSV/JSON export, SQLCipher, Linux/macOS.
+
+## 1. Architecture
+
+```
+ sampler thread (1 Hz) ───────┐  Heartbeat
+ system-events thread ────────┤  SystemEvent (lock/unlock/suspend/resume/shutdown)
+ pipe-server thread ──────────┤  BrowserEvent (from native-host relay)
+                              ▼
+                     collector thread  (owns all tracking state)
+                        ├─ privacy filter   (rules applied BEFORE anything is stored)
+                        ├─ state machine    (active/passive/afk/away, retroactive)
+                        ├─ segment merger   (heartbeats → segments, layers)
+                        ├─ categorizer
+                        └─ writer           (batched SQLite transactions)
+                              ▼
+                     SQLite (WAL)  ◄── read-only connection(s) ── Tauri commands ── React UI / tray
+```
+
+- Threads talk over `std::sync::mpsc` channels; the collector is the only writer to `segments`. UI commands that write (category fixes, rules, settings) go through a separate write connection; SQLite WAL serializes them. Only the collector writes segments in steady state; manual edits touch disjoint columns (`category_id`, `category_manual`).
+- The collector owns a `Clock` trait (`now_ms()` wall clock, `mono_ms()` monotonic ms), so tests drive it with a fake clock (`FakeClock`: `advance` moves both clocks, `jump_wall` moves only the wall clock).
+- All Win32 access is isolated in `tracker-core/src/platform/windows/*`. The collector only sees plain structs.
+
+### 1.1 Repository layout
+
+```
+Cargo.toml                 workspace: tracker-core, native-host, app/src-tauri
+tracker-core/              Rust library: model, collector, state machine, privacy, categories, db, stats, platform
+  src/model.rs             Heartbeat, Segment, State, Layer, ids
+  src/collector/           merger.rs, state.rs (AFK machine), pending.rs, mod.rs
+  src/privacy/             rules.rs, hash.rs, pin.rs, dpapi.rs
+  src/categories/          rules.rs, seed.rs
+  src/db/                  schema.rs, migrations/, repo.rs (writes), queries.rs (reads)
+  src/stats/               aggregates, timeline, heatmap, focus sessions
+  src/browser/             protocol.rs (message types), pipe_server.rs
+  src/platform/windows/    window.rs, idle.rs, gamepad.rs, audio.rs, mic.rs, fullscreen.rs, events.rs, process.rs
+  src/runtime.rs           spawns threads, wires channels, shutdown
+native-host/               tiny Rust bin: Chrome stdio <-> named pipe relay (no Tauri, no SQLite)
+app/                       Tauri 2 + React + TS (pnpm)
+  src-tauri/src/           commands.rs, tray.rs, windows.rs, lib.rs
+  src/                     React UI: pages/, components/, charts/, api/ (typed invoke wrappers)
+browser-extension/         MV3 extension, plain JS (ES modules, `// @ts-check`), no build step
+docs/                      SPEC.md, TASKS.md
+```
+
+`native-host` is a separate crate added to the layout from `IDEA.md`. Chrome starts a fresh host process for each connection, and that process must stay tiny and must not touch the DB.
+
+## 2. Data collection
+
+### 2.1 Heartbeat
+
+The sampler thread wakes every 1000 ms (drift-corrected) and emits:
+
+```rust
+struct Heartbeat {
+    ts_ms: i64,                 // wall clock, UTC epoch ms
+    mono_ms: u64,               // monotonic, for gap detection
+    window: Option<WindowInfo>, // None: no foreground window, desktop, or minimized
+    last_input_ms: i64,         // wall-clock time of last kb/mouse input (GetLastInputInfo)
+    last_gamepad_ms: Option<i64>,
+    audio_focused: bool,        // focused process family plays audible audio (see 2.4)
+    fullscreen: bool,
+    mic_active: bool,
+    audible_others: Vec<AudioSource>, // non-focused audible processes (background layers)
+}
+struct WindowInfo { hwnd: isize, pid: u32, exe_name: String /*lowercase*/, exe_path: String,
+                    title: String, monitor: isize, rect: Rect }
+struct AudioSource { pid: u32, exe_name: String /*lowercase*/, exe_path: String }
+```
+
+### 2.2 Sources (Win32 via `windows` crate)
+
+| Signal | API | Notes |
+| --- | --- | --- |
+| Foreground window | `GetForegroundWindow`, `GetWindowTextW`, `GetWindowThreadProcessId` | `IsIconic` or shell classes (`Progman`, `WorkerW`, `Shell_TrayWnd`) → `window = None`. UWP: resolve `ApplicationFrameHost.exe` to the hosted child process via `EnumChildWindows`. |
+| Process info | `OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION)` + `QueryFullProcessImageNameW`; display name from the exe's `FileDescription` | Cached by `(pid, process creation time)` so a reused pid is not misidentified. If access is denied (elevated process), use `exe_name` = `"<elevated>"`, still tracked. |
+| Keyboard/mouse idle | `GetLastInputInfo` | Tick count → wall clock: `now_ms - (GetTickCount64() - dwTime)`. Handle 32-bit `dwTime` wrap. |
+| Gamepad | XInput (`XInputGetState`, packet number change = input; sticks with a deadzone, triggers > 30) | Poll connected slots every tick; re-probe disconnected slots every 5 s (probing an empty slot is slow). XInput works for background processes; Windows.Gaming.Input (gilrs default backend) may not. DirectInput-only pads: post-MVP via gilrs. |
+| Audio | Core Audio: `IMMDeviceEnumerator` → default render endpoint → `IAudioSessionManager2` → sessions → `IAudioSessionControl2::GetProcessId` + `IAudioMeterInformation::GetPeakValue` | See 2.4. Re-enumerate sessions every 2 s; read peak meters every tick. |
+| Microphone | Same, on the default **capture** endpoint: any session in `AudioSessionStateActive` | Global signal (a call in Discord counts while another app is focused). |
+| Fullscreen | `MonitorFromWindow` + `GetMonitorInfoW`; window rect (`DwmGetWindowAttribute(DWMWA_EXTENDED_FRAME_BOUNDS)`) equals the monitor rect, ±2 px | Shell classes excluded. |
+| Lock/unlock | `WTSRegisterSessionNotification` on a hidden message-only window: `WTS_SESSION_LOCK/UNLOCK`, `WTS_CONSOLE_DISCONNECT` | Runs on the system-events thread with its own message loop. |
+| Sleep/resume | `WM_POWERBROADCAST`: `PBT_APMSUSPEND`, `PBT_APMRESUMEAUTOMATIC` | Same hidden window. |
+| Shutdown/logoff | `WM_QUERYENDSESSION` / `WM_ENDSESSION` | Flush the open segment synchronously, then exit. |
+
+### 2.3 Gap and clock handling
+
+- `gap = hb.mono_ms - prev.mono_ms`. If `gap > 3000`: close the open segment at its current end.
+- If `gap > 60_000` and no explicit suspend event was received: insert an `away` segment with `away_reason = 'unknown'` for the gap (missed sleep, hung process).
+- If the wall-clock delta and the monotonic delta differ by > 5 s (time change or NTP jump): close the open segment and start fresh. Never write a segment with `end_ms < start_ms`.
+- On startup, gaps before the first heartbeat are not backfilled. The UI shows them as "not tracked".
+
+### 2.4 Audio attribution
+
+Chromium (and others) play audio from a child "audio service" process, not the window's pid. A session counts for process `P` when its pid equals `P`, **or** its image path equals `P`'s image path, **or** `P` is among its ancestors (walk `th32ParentProcessID` via a Toolhelp snapshot cached for 10 s, max depth 4).
+
+`audible` = the peak value > 0.001 at any read within the last 5 s (5 s hysteresis bridges quiet moments in speech).
+
+For browsers with a connected extension, the **active tab's `audible` flag** replaces process-level audio for the focused window (a background tab playing music does not make the focused tab "passive").
+
+## 3. Segments: merging
+
+### 3.1 Segment key
+
+The collector turns each heartbeat into a **sample** after privacy filtering (section 6) and state evaluation (section 4):
+
+```
+SampleKey { layer, state, app_id?, title_id?, url_id?, alias_id?, private: bool, away_reason? }
+```
+
+A heartbeat at `ts` covers `[ts, ts + 1000)`.
+
+### 3.2 Merge rule
+
+```
+if open.key == sample.key && sample.ts - open.end_ms <= MERGE_GAP_MS (3000):
+    open.end_ms = sample.ts + 1000
+else:
+    close(open); open = new Segment(start = sample.ts, end = sample.ts + 1000, key)
+```
+
+- Any key change (title change, tab change, state change) closes the segment. No minimum duration; the UI hides tiny segments by aggregation, not deletion.
+- **Persistence:** the open segment is inserted when created and its `end_ms` is updated at most every 10 s, and on close. A crash loses ≤ 10 s.
+- Writes are batched: one transaction per flush containing all closes, inserts and updates.
+- Main-layer segments never overlap (invariant, covered by a test helper `assert_no_overlap(layer)`).
+
+### 3.3 Layers
+
+| Layer | Content | Affects main state? |
+| --- | --- | --- |
+| `main` | focused window, one state each | it *is* the main state |
+| `bg_watch` | a visible, non-minimized window on a **different monitor** than the foreground window, whose process family is audible, or a non-focused browser window whose tab is reported audible by the extension. At most one at a time: the largest window wins. | no |
+| `bg_audio` | an audible process with no visible window counted elsewhere (Spotify minimized, music in a background tab when the extension reports it) | no |
+
+Background layers are recorded only while the main state is `active`, `passive` or `afk` (not `away`), and have `state = 'passive'`. Privacy rules apply to them the same way.
+
+## 4. Activity state machine
+
+### 4.1 States
+
+| State | Meaning |
+| --- | --- |
+| `active` | input within the threshold (provisional until confirmed, see 4.3) |
+| `passive` | no input for ≥ threshold, but a passive signal allowed by the app's policy is present |
+| `afk` | no input for ≥ threshold and no allowed passive signal |
+| `away` | locked, asleep, shut down, or console disconnected |
+
+### 4.2 Thresholds and passive policy
+
+Resolution order for the focused app: per-app setting → app kind default → global default.
+
+| Kind | AFK threshold (default) | Passive policy (default) |
+| --- | --- | --- |
+| global / `app` | 180 s | `all` (audio, fullscreen, mic) |
+| `browser` | 300 s | `all` (tab audio when the extension is connected) |
+| `game` | 60 s | `mic_only` |
+
+- Allowed range is 30–1800 s.
+- Game rule: a focused game playing audio or running fullscreen with no input is **AFK**, not passive. Only an active call (mic) makes it `passive`, so "played" time is `active` only.
+- App kind: `browser` comes from a built-in exe list (chrome, msedge, brave, vivaldi, opera, chromium). `game` applies when the app's category is under the root `Games` or the user sets the kind manually. Everything else is `app`.
+- Policy values: `all | mic_only | none`.
+
+### 4.3 Transitions (per tick)
+
+```
+input_ms   = max(last_input_ms, last_gamepad_ms)
+idle       = now - input_ms
+T          = threshold(focused app)
+signal     = passive signal allowed by policy(focused app)
+
+away events:   lock | suspend | console disconnect | end session  → state = away (reason)
+               unlock | resume                                    → input_ms := now; leave away
+if state == away:            emit away sample; return
+if idle < T:                 state = active (sample is *pending*: recorded as active, remembered with its signal flag)
+if idle >= T (crossing tick): RESOLVE pending: every pending run in (input_ms, now] becomes
+                                 passive if its signal flag was set, else afk  (retroactive rewrite)
+                             clear pending
+if idle >= T (after crossing): state = signal ? passive : afk
+new input (input_ms advanced): pending is confirmed active (dropped from memory); new pending window starts
+```
+
+- **Pending buffer.** An in-memory run-length list `[(start, end, SampleKey, signal)]` covering `(input_ms, now]`, at most `T_max = 1800` entries, usually a few.
+- **Retroactive rewrite.** On the crossing tick the writer runs one transaction: trim or split every `main` segment overlapping `(input_ms, now]`, then insert the reclassified runs. Pending samples are written immediately as `active` so the live UI is correct in the common case.
+- Under-threshold reading or watching counts as `active` if input resumes before `T`.
+- Away segments get `app_id = NULL`. A lock while idle does **not** reclassify pending time as AFK. Pending is resolved as `active` at the lock moment if `idle < T`.
+- Injected or synthetic input (mouse jigglers, remote desktop) counts as input. This is a known limitation, documented in the UI help.
+
+### 4.4 Required unit tests (minimum)
+
+The collector and state machine are pure. Tests feed scripted heartbeats with a fake clock and assert the resulting segment list.
+
+1. Steady input on one window, 10 min → 1 active segment of 600 s.
+2. Title change mid-way → 2 segments, contiguous.
+3. Gap of 2 s → merged; gap of 4 s → split; gap of 90 s without event → `away(unknown)` inserted.
+4. No input for 200 s, T = 180, no signals → active up to `input_ms`, AFK from `input_ms` to now (retroactive).
+5. Same, with audio throughout in a non-game app → passive retroactively.
+6. Game focused, audio + fullscreen, no input → AFK after 60 s, retroactive from the last input.
+7. Game, mic active, no input → passive.
+8. Input resumes at 170 s (T = 180) → whole stretch active.
+9. Focus stolen by a popup during the pending window → both apps' pending runs reclassified.
+10. Lock at idle 100 s → active until lock, then away; unlock → active.
+11. Suspend/resume → away segment `[suspend, resume]`.
+12. Wall-clock jump → segment closed, no negative durations.
+13. Per-app threshold override beats kind default.
+14. Background layer does not alter main segments.
+15. Invariant: no overlapping `main` segments after any sequence (property test with `proptest`).
+
+## 5. Data model (SQLite)
+
+Connection setup: `journal_mode=WAL`, `synchronous=NORMAL`, `foreign_keys=ON`, `busy_timeout=2000`.
+
+Migrations: `PRAGMA user_version`, embedded SQL files run in order inside a transaction.
+
+Times are UTC epoch **milliseconds** (`INTEGER`). The database file is `%LOCALAPPDATA%\com.activitytracker.app\tracker.db` (Tauri `app_local_data_dir`).
+
+```sql
+-- Dictionary tables (dedupe repeated strings)
+CREATE TABLE apps (
+  id            INTEGER PRIMARY KEY,
+  exe_name      TEXT NOT NULL UNIQUE,          -- lowercase, e.g. 'chrome.exe'
+  exe_path      TEXT,                          -- last seen full path
+  display_name  TEXT,                          -- FileDescription, or user override
+  kind          TEXT NOT NULL DEFAULT 'app' CHECK (kind IN ('app','browser','game','system')),
+  kind_manual   INTEGER NOT NULL DEFAULT 0,
+  afk_threshold_s INTEGER,                     -- NULL = inherit
+  passive_policy  TEXT CHECK (passive_policy IN ('all','mic_only','none')),
+  first_seen_ms INTEGER NOT NULL
+);
+CREATE TABLE titles (id INTEGER PRIMARY KEY, text TEXT NOT NULL UNIQUE);
+CREATE TABLE sites  (id INTEGER PRIMARY KEY, domain TEXT NOT NULL UNIQUE);   -- registrable host, lowercase, no 'www.'
+CREATE TABLE urls (
+  id      INTEGER PRIMARY KEY,
+  site_id INTEGER NOT NULL REFERENCES sites(id),
+  url     TEXT NOT NULL UNIQUE                -- normalized, see 5.1
+);
+
+-- Categories
+CREATE TABLE categories (
+  id        INTEGER PRIMARY KEY,
+  parent_id INTEGER REFERENCES categories(id) ON DELETE CASCADE,
+  name      TEXT NOT NULL,
+  color     TEXT NOT NULL,                     -- '#rrggbb'
+  rating    TEXT NOT NULL DEFAULT 'neutral' CHECK (rating IN ('productive','neutral','wasting')),
+  sort      INTEGER NOT NULL DEFAULT 0,
+  UNIQUE (parent_id, name)
+);
+CREATE TABLE category_rules (
+  id          INTEGER PRIMARY KEY,
+  category_id INTEGER NOT NULL REFERENCES categories(id) ON DELETE CASCADE,
+  match_type  TEXT NOT NULL CHECK (match_type IN ('app','domain','url_prefix','title')),
+  pattern     TEXT NOT NULL,                   -- app: exe name; domain: 'youtube.com' or '*.reddit.com'; title: keyword (case-insensitive)
+  priority    INTEGER NOT NULL DEFAULT 0,
+  enabled     INTEGER NOT NULL DEFAULT 1
+);
+
+-- Privacy
+CREATE TABLE aliases (
+  id          INTEGER PRIMARY KEY,
+  name        TEXT NOT NULL UNIQUE,            -- 'Reading', 'Project B'
+  category_id INTEGER REFERENCES categories(id) ON DELETE SET NULL
+);
+CREATE TABLE privacy_rules (
+  id              INTEGER PRIMARY KEY,
+  match_type      TEXT NOT NULL CHECK (match_type IN ('app','domain','url','title')),
+  pattern_enc     BLOB NOT NULL,               -- DPAPI-encrypted UTF-8 pattern (see 6.4)
+  level           TEXT NOT NULL CHECK (level IN ('alias','ignore')),
+  alias_id        INTEGER REFERENCES aliases(id) ON DELETE RESTRICT,
+  record_duration INTEGER NOT NULL DEFAULT 0,  -- ignore only: keep a 'Private time' segment
+  created_ms      INTEGER NOT NULL,
+  CHECK ((level = 'alias') = (alias_id IS NOT NULL))
+);
+
+-- Segments
+CREATE TABLE segments (
+  id              INTEGER PRIMARY KEY,
+  start_ms        INTEGER NOT NULL,
+  end_ms          INTEGER NOT NULL CHECK (end_ms >= start_ms),
+  layer           TEXT NOT NULL DEFAULT 'main' CHECK (layer IN ('main','bg_watch','bg_audio')),
+  state           TEXT NOT NULL CHECK (state IN ('active','passive','afk','away')),
+  app_id          INTEGER REFERENCES apps(id),
+  title_id        INTEGER REFERENCES titles(id),
+  url_id          INTEGER REFERENCES urls(id),
+  site_id         INTEGER REFERENCES sites(id),      -- denormalized from url for fast "top sites"
+  alias_id        INTEGER REFERENCES aliases(id),
+  addr_hash       TEXT,                              -- hex salted SHA-256, alias segments only
+  private         INTEGER NOT NULL DEFAULT 0,        -- 1 = 'Private time' (ignore + record_duration, or private mode)
+  passive_reason  INTEGER NOT NULL DEFAULT 0,        -- bit flags: 1 audio, 2 fullscreen, 4 mic
+  away_reason     TEXT CHECK (away_reason IN ('lock','sleep','shutdown','disconnect','unknown')),
+  category_id     INTEGER REFERENCES categories(id) ON DELETE SET NULL,
+  category_manual INTEGER NOT NULL DEFAULT 0
+);
+CREATE INDEX seg_start  ON segments(start_ms);
+CREATE INDEX seg_layer_start ON segments(layer, start_ms);
+CREATE INDEX seg_app    ON segments(app_id, start_ms);
+CREATE INDEX seg_site   ON segments(site_id, start_ms);
+
+CREATE TABLE settings (key TEXT PRIMARY KEY, value TEXT NOT NULL);   -- JSON values
+```
+
+Settings keys: `day_start_hour` (0–23, default 4), `afk.default_s`, `afk.browser_s`, `afk.game_s`, `ui.default_level`, `ui.block_levels` (JSON map), `pin.hash` (Argon2id PHC string), `pin.detailed_requires_pin`, `pin.failures`, `pin.locked_until_ms`, `tracking.paused_until_ms`, `tracking.private_mode`, `blacklist.apps` (JSON array; same effect as an ignore app rule without `record_duration`), `autostart`, `url.query_allowlist` (JSON map domain → keys).
+
+### 5.1 URL normalization
+
+- Lowercase the scheme and host; strip `www.`; drop the fragment.
+- Drop the query string except allowlisted keys per domain. Defaults: `youtube.com: [v, list]`, `twitch.tv: []`, `google.com: [q]` (search queries are only stored at Normal level).
+- Non-http(s) schemes (`chrome://`, `file://`, `about:`) are stored as `site = '(browser)'`, and the URL is kept only for `chrome://` pages.
+- The domain is the full host. "Registrable domain" grouping (eTLD+1) is done at query time with a small embedded public-suffix list.
+
+### 5.2 Day boundaries and queries
+
+- A "day" is `[local midnight + day_start_hour, next day same)` in the local time zone at query time.
+- Queries clip segments to the range: `max(start, from)`, `min(end, to)`.
+- All aggregation is SQL in `stats/` and returns pre-aggregated rows to the UI. No raw segment lists are sent to the UI except for the timeline and detail views of one day.
+
+### 5.3 Category resolution
+
+Resolution happens at write time; precedence:
+
+1. `category_manual` (user fix).
+2. Alias's category (alias segments).
+3. Rules by specificity: `url_prefix` > `domain` (longest suffix wins) > `title` > `app`.
+4. NULL (shown as "Uncategorized").
+
+Ties are broken by `priority` desc, then lower id.
+
+When rules change, a background job recomputes `category_id` for all segments with `category_manual = 0 AND alias_id IS NULL`, in batches of 5,000 rows per transaction.
+
+Seed categories:
+
+| Root | Children | Rating |
+| --- | --- | --- |
+| Work | Programming, Office, Project X | productive |
+| Communication | | neutral |
+| Learning | | productive |
+| Entertainment | Video, Social, Music | wasting |
+| Games | | wasting |
+| System | | neutral |
+
+Seed rules: `code.exe`, `devenv.exe`, `idea64.exe` → Programming; `youtube.com`, `twitch.tv` → Video; `reddit.com`, `x.com` → Social; `discord.exe`, `slack.exe`, `teams.exe` → Communication; `steam.exe` → Games. Users can edit or remove all of them.
+
+## 6. Privacy
+
+### 6.1 Principle
+
+Rules are evaluated **in the collector before storage**. Data that a rule hides never reaches SQLite, the log, or the UI. Making things more private never needs the PIN; revealing or loosening does.
+
+### 6.2 Rule matching
+
+| `match_type` | Pattern | Matches |
+| --- | --- | --- |
+| `url` | exact normalized URL | a single tab |
+| `domain` | `reddit.com` (exact host) or `*.reddit.com` (host and all subdomains) | browser segments with that host |
+| `title` | keyword, case-insensitive substring | window title or tab title, any app |
+| `app` | exe name | the whole app |
+
+Precedence is most specific first (`url` > `domain` (longest) > `title` > `app`). At equal specificity `ignore` beats `alias`.
+
+### 6.3 What is stored per level
+
+| Level | Normal | Alias | Ignore |
+| --- | --- | --- | --- |
+| `app_id` | yes | browser/app kept for `domain`/`url`/`title` rules; **NULL** for `app` rules | NULL |
+| `title_id`, `url_id`, `site_id` | yes | NULL | NULL |
+| `alias_id` | NULL | yes | NULL |
+| `addr_hash` | NULL | `sha256(salt ‖ matched_address)`: host for domain rules, URL for url rules, exe for app rules, NULL for title rules | NULL |
+| `category_id` | rules | alias's category | NULL |
+| segment exists | yes | yes | only if `record_duration = 1` (`private = 1`); otherwise nothing |
+
+- The state (active/afk/...) is always computed normally, so alias time is honest in the totals.
+- Aliases apply everywhere because the real data is simply not there: dashboard, reports, tray tooltip, (later) export and notifications.
+- Live state in memory (tray tooltip "now: …") uses the same filtered sample, never the raw heartbeat.
+
+### 6.4 Hashing, salt and rule storage
+
+- The salt is 32 random bytes created on first run and stored **outside the DB** in `salt.bin`, encrypted with DPAPI (`CryptProtectData`, current-user scope).
+- The hash lets the app group an alias's time by real address and answer "was X ever tracked under an alias?" by re-hashing a typed address. A copied DB alone cannot be dictionary-attacked.
+- `privacy_rules.pattern_enc` is DPAPI-encrypted, so the alias → real-address mapping is not readable from a copied DB file.
+- **Threat model (shown in the UI help):** protects against someone browsing the dashboard and someone holding a copy of the DB. It does **not** protect against malware or an admin running as the same Windows user.
+
+### 6.5 PIN
+
+- 4–8 digits, hashed with Argon2id (`argon2` crate, m = 19 MiB, t = 2, p = 1), stored in `settings.pin.hash`.
+- **Protected actions:** viewing, editing or deleting privacy rules and aliases' targets; switching to Detailed mode (if `pin.detailed_requires_pin`); changing or removing the PIN; turning off private mode early; (post-MVP) export.
+- **Not protected:** adding an ignore or alias rule (quick-add from the extension or tray), pausing, enabling private mode.
+- **Unlock session:** valid until the dashboard window closes or 5 min without UI interaction. Held in Rust memory only; commands that need it check `UnlockState`.
+- **Throttling:** after 5 failures, lockout of 60 s, doubling per further failure (max 1 h), persisted in settings.
+- **No PIN set:** protected actions are open, and the UI suggests setting one.
+
+### 6.6 Other privacy controls
+
+- **Incognito / InPrivate:** the extension never runs in incognito (`"incognito": "not_allowed"`). When a browser is foreground and the extension reports `focus: none` while that browser's process is focused, the segment is stored as `app = browser`, no title, no URL, `private = 1`, labelled "Private browsing". Title fallback patterns (`InPrivate`, `Incognito`) do the same when no extension is connected.
+- **Extension disconnected:** if any `domain`/`url` privacy rule exists, browser window titles from browsers without a fresh extension state (< 5 s) are **not stored**. The UI warns "Extension not connected: browser titles not recorded".
+- **Blacklist:** `blacklist.apps`; behaves like an `ignore` app rule.
+- **Pause N minutes:** `tracking.paused_until_ms`. No samples at all; the UI shows "Paused".
+- **Private mode** ("everything now = Private time"): all main samples become `private = 1` with no app/title/url until turned off; state is still computed.
+- **Quick add:**
+  - The extension's "Hide this site" offers *Ignore* or *Alias…*. It creates a `domain` rule for the current host; the alias name is chosen in the popup from existing aliases or typed new, with the neutral-name hint.
+  - The tray's "Hide current app" creates an `ignore` app rule for the focused app (the one before the tray click).
+  - Quick add applies from the next sample. Earlier data is not rewritten automatically; the rule dialog offers "Also remove past data for this rule", which deletes matching normal segments and needs the PIN.
+- **Neutral-alias hint:** the alias name field shows placeholder examples ("Project B", "Reading") and a warning if the name contains words like secret, private, hidden or porn.
+
+## 7. Browser integration (Native Messaging)
+
+### 7.1 Components
+
+```
+extension (service worker) ⇄ stdio ⇄ native-host.exe ⇄ named pipe ⇄ app (pipe-server thread → collector)
+```
+
+- **Host name:** `com.activitytracker.host`.
+- **Host manifest** at `%LOCALAPPDATA%\com.activitytracker.app\native-host.json`:
+  `{ "name", "description", "path": "<abs path to native-host.exe>", "type": "stdio", "allowed_origins": ["chrome-extension://<ID>/"] }`.
+- The extension ID is fixed with a `key` in the extension `manifest.json` (dev and unpacked installs).
+- **Registration:** the app writes it idempotently on every start, to HKCU only (no admin): `Software\Google\Chrome\NativeMessagingHosts\<name>`, `Software\Microsoft\Edge\…`, `Software\BraveSoftware\Brave-Browser\…`, `Software\Chromium\…`, `Software\Vivaldi\…`. The default value is the manifest path.
+
+### 7.2 Framing
+
+- **Browser ⇄ host:** Chrome stdio: a 4-byte little-endian length followed by UTF-8 JSON. Host → browser messages are ≤ 1 MB.
+- **Host ⇄ app:** the same framing over `\\.\pipe\activity-tracker-<user SID>`. The pipe DACL allows only the current user SID.
+- The host: reads one stdin frame and writes it to the pipe (and the reverse).
+  - If the pipe is unavailable, it retries every 5 s and drops browser messages meanwhile. They describe current state, so nothing is lost after the resync.
+  - It exits when stdin closes.
+  - It writes no files and keeps no state.
+
+### 7.3 Messages
+
+All messages are JSON objects with `"t"` (type) and `"v": 1`.
+
+Extension → app:
+
+| `t` | Fields | When |
+| --- | --- | --- |
+| `hello` | `browser` (`chrome`/`edge`/`brave`/…, from `navigator.userAgentData`), `ext_version` | on connect |
+| `tab` | `ts`, `window_id`, `tab_id`, `url`, `title`, `audible` | active tab of the focused window changed: `tabs.onActivated`, `tabs.onUpdated` (url/title/audible), `windows.onFocusChanged` |
+| `focus_none` | `ts` | `windows.onFocusChanged(WINDOW_ID_NONE)`. The browser lost focus, or an incognito/devtools window got it. |
+| `audible` | `tabs: [{window_id, tab_id, url, title}]` | set of audible tabs changed (background layers) |
+| `keepalive` | `ts` | every 20 s (also keeps the MV3 service worker alive while the port is open) |
+| `quick_add` | `req_id`, `host`, `level` (`ignore`/`alias`), `alias_name?` | popup "Hide this site" |
+
+App → extension:
+
+| `t` | Fields | When |
+| --- | --- | --- |
+| `hello_ack` | `tracking` (bool), `paused_until?`, `private_mode` | after `hello` |
+| `resync` | | app (re)connected to the host; the extension replies with a fresh `tab` and `audible` |
+| `status` | same fields as `hello_ack` | when tracking status changes (popup shows it) |
+| `quick_add_result` | `req_id`, `ok`, `error?` | after `quick_add` |
+| `aliases` | `names: [string]` | on request `t:"get_aliases"`. Alias names only, never patterns. |
+
+### 7.4 Attribution of tab to window
+
+The collector keeps `BrowserState` per connected extension instance: last `tab`, last focus event time, connected browser name. For a foreground window whose app kind is `browser`:
+
+1. Find the extension instance whose `browser` matches the exe (`chrome.exe` → chrome, `msedge.exe` → edge, ...).
+2. If the last event is `focus_none` → incognito/private handling (6.6).
+3. Else, if the window title starts with the tab title (the window title is `"<tab title> - <Browser name>"`), use the tab's URL/title. On a title mismatch (a transient during navigation), use the tab data if it is < 2 s old, otherwise fall back to "no extension data" handling.
+
+The extension filters nothing itself: privacy is enforced in the app, in one place. URLs and titles go only through stdio and the pipe, never to the network. The extension has no `host_permissions` and only the permissions `tabs` and `nativeMessaging`.
+
+### 7.5 Extension UI
+
+- **Popup:** status (tracking / paused / private / app not running), current site, "Hide this site" (Ignore / Alias…).
+- No options page in the MVP.
+
+## 8. Statistics definitions
+
+| Metric | Definition |
+| --- | --- |
+| Tracked time | sum of `main` segments in states active + passive + afk |
+| Used time | active + passive |
+| Played time (games) | active only |
+| Open time (app) | active + passive + afk while the app was focused |
+| Top apps / sites / games | group by `app_id` / `site_id` (eTLD+1) / app with kind `game`; alias segments grouped by `alias_id` and shown under the alias name |
+| Category share | used time per root category (children roll up) / total used time |
+| Focus session | maximal run of consecutive active/passive `main` segments in the same category (NULL category → same app), ignoring interruptions ≤ 30 s and AFK gaps ≤ 2 min. Reported: longest, count ≥ 25 min, average. |
+| Context switch | change of app (browsers: of site) between consecutive used segments, where the new one lasts ≥ 5 s. Reported per hour of used time. |
+| Heatmap | 7 × 24 grid: average used minutes per weekday-hour over the range |
+| Game session | run of segments of one game with gaps < 5 min; shows open, played (active), passive, afk |
+| Trend | per root category: this week vs previous week, absolute and % delta |
+| Background | `bg_watch` and `bg_audio` totals are shown separately, never added to tracked time |
+
+## 9. UI
+
+### 9.1 Shell
+
+- **Tauri window:** 1100 × 720 default, min 800 × 560; light/dark follows the system.
+- **Close button** hides to the tray: the window is destroyed and the tray stays. Quit is in the tray menu only.
+- **Left nav:** Dashboard, Timeline, Reports, Categories, Privacy, Settings.
+- **Top bar:** range picker (Day / Week / Month, with ◀ ▶ and "Today"), detail-level switch (Compact · Intermediate · Detailed), tracking status pill (Tracking / Paused 12 min / Private / AFK).
+- Time format "3 h 20 min"; under 1 min "45 s".
+
+### 9.2 Display modes (Dashboard)
+
+Blocks: **Browser**, **Games**, **Apps**, plus summary cards (Active/Passive/AFK, Category shares, Day strip).
+
+| Level | Content |
+| --- | --- |
+| Compact (default) | **Blocks:** one big number each (used time), with open time for Games ("open 4 h · played 2 h 30 min"). **Summary cards:** a donut of category shares in %, an active / passive / AFK bar, one day strip (day range only; week shows 7 mini strips). |
+| Intermediate | each block shows its top 5 (sites, games, apps) with bars. No tabs, sessions or titles. |
+| Detailed | **Browser:** sites, expandable to pages/videos (titles). **Games:** sessions with open/played/passive/AFK. **Apps:** apps expandable to window titles. **Plus:** a minute-level timeline, an hour × weekday heatmap, focus sessions and context switches per hour. |
+
+- In Compact, clicking a block expands **only that block** one level (Compact → Intermediate → Detailed). The expansion is session-only.
+- **Per-block levels:** each block has a "⋯ → Always show as …" menu that stores `ui.block_levels[block]`. The global switch sets the default for blocks without an override.
+- **PIN:** if `pin.detailed_requires_pin`, any switch to Detailed (global or block) prompts for the PIN unless the session is unlocked.
+- Alias and private segments render as their alias name or "Private time" at every level. In Detailed, alias entries cannot be expanded (nothing is stored below them).
+
+### 9.3 Timeline screen
+
+- Day view: one horizontal strip per layer.
+  - **Main strip:** colored by category, with AFK hatched grey, passive in a lighter tint and away as a gap with a label.
+  - **Background strip:** thinner, below the main strip.
+- Zoom from the whole day to 5 min (wheel / pinch); a minute grid at high zoom.
+- Hovering a segment shows a tooltip: app/alias, title, URL, state, duration.
+- **Selecting a segment or drag-selecting a range** opens a side panel:
+  - change the category: applies to the selected segments with `category_manual = 1`;
+  - "create a rule from this": prefills the category rule dialog;
+  - "hide this": opens the privacy rule dialog.
+
+### 9.4 Reports
+
+- Weekly report for the previous Monday–Sunday, in two versions:
+  - **Short:** total used time, active/passive/AFK, top 3 categories with deltas vs the previous week, longest focus session, the most-used day.
+  - **Detailed:** everything per block (top 10 per block, game sessions), the heatmap, context switches per day, all category trends.
+- Shown in-app. On the first app open after the week ends, a tray notification says "Weekly report ready" (local notification, no network).
+
+### 9.5 Categories screen
+
+- Tree editor: add, rename, move (drag), color, rating.
+- Rule list per category with match type and pattern, a test box ("youtube.com/watch?v=…" → which rule wins) and a "re-apply to history" progress indicator.
+
+### 9.6 Privacy screen (PIN-gated when a PIN exists)
+
+- Rules table (type, pattern, level, alias, record duration), add/edit/delete.
+- Aliases list (name, category).
+- Blacklist.
+- PIN set/change/remove, "Detailed mode requires PIN" toggle.
+- Threat-model help text.
+- The add-rule form works **without** unlocking (more private is always allowed); the existing list is hidden until unlocked.
+
+### 9.7 Settings screen
+
+- **General:** autostart, day start hour.
+- **AFK:** global/browser/game thresholds; per-app overrides (table of seen apps with kind, threshold and passive policy).
+- **Browser extension:** connection status per browser, extension ID, "re-register native host" button.
+- **Data:** DB location and size.
+- **About.**
+
+### 9.8 Tray
+
+- **Icon** reflects the state: tracking, paused, private, AFK (grey).
+- **Tooltip:** "Today: 5 h 12 min used · now: <app or alias or Private time>". Uses the privacy-filtered live sample.
+- **Menu:**
+  - Open dashboard
+  - Show widget
+  - Pause ▸ 15 min / 30 min / 1 h / until resumed
+  - Resume
+  - Private mode (toggle)
+  - Hide current app
+  - Quit
+- **Widget** (phase 7): a small frameless always-on-top window (320 × 220) near the tray, showing the Compact view of today. It closes on blur and is destroyed on close.
+
+### 9.9 Tauri command API (Rust → TS)
+
+All commands are typed. TS wrappers live in `app/src/api/`.
+
+- Stats commands take `{from_ms, to_ms}` or a `DayKey`.
+- Errors are a serialized `{code, message}` enum.
+
+| Group | Commands |
+| --- | --- |
+| Stats | `stats_summary(range)`, `stats_top(range, block, limit)`, `stats_block_detail(range, block, key)`, `stats_timeline(day)`, `stats_heatmap(range)`, `stats_focus(range)`, `report_weekly(week, version)` |
+| Edit | `segments_set_category(ids, category_id)`, `segments_set_category_range(from, to, category_id)` |
+| Categories | `categories_list/create/update/delete`, `category_rules_*`, `category_rule_test(input)` |
+| Privacy | `privacy_rules_list` 🔒, `privacy_rule_add`, `privacy_rule_update` 🔒, `privacy_rule_delete` 🔒, `aliases_*`, `privacy_purge_past(rule_id)` 🔒 |
+| PIN | `pin_status`, `pin_set` (🔒 if set), `pin_unlock(pin)`, `pin_lock` |
+| Tracking | `tracking_status`, `tracking_pause(minutes?)`, `tracking_resume`, `private_mode_set(on)` (🔒 to turn off), `hide_current_app` |
+| Settings | `settings_get`, `settings_set(key, value)`, `apps_list`, `app_update(id, kind?, threshold?, policy?)` |
+
+🔒 = requires an unlocked PIN session (when a PIN is set).
+
+## 10. Non-functional requirements
+
+- **Performance:**
+  - The sampler tick does at most ~1 ms of work. Exe info is cached per pid; audio session lists are cached for 2 s; no allocation-heavy work per tick.
+  - Release build size target < 15 MB installer.
+  - Verify with Task Manager over a 1 h session with a game running.
+- **Robustness:**
+  - A panic in a source thread is caught and logged, and that source restarts after 5 s with its signal treated as "unknown" (falls back to false).
+  - DB write failures are retried with in-memory buffering of up to 10 min of segments.
+- **Logging:** `tracing` to a rolling file in the app data dir, max 5 × 2 MB, at info level. **Never log titles, URLs or rule patterns** (log ids and lengths only).
+- **Autostart:** `tauri-plugin-autostart` (HKCU Run key), started with `--minimized` so the dashboard does not open.
+- **Security:**
+  - Tauri capabilities are limited to the app's own commands, tray, autostart and notifications. No shell or fs plugins exposed to the UI.
+  - CSP: `default-src 'self'; style-src 'self' 'unsafe-inline'`.
+- **Tests:**
+  - `tracker-core` logic (merger, state machine, privacy, categories, stats SQL against an in-memory DB) has unit tests.
+  - Platform modules get smoke tests behind `#[cfg(windows)]` and `#[ignore]` where they need a desktop session.
+  - UI: Vitest for formatting and view-model helpers.

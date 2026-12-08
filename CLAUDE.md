@@ -1,0 +1,58 @@
+# Activity Tracker
+
+A personal Windows desktop app that tracks focused attention (apps, browser tabs, games) with active / passive / AFK / away states. All data stays local.
+
+- Spec: `docs/SPEC.md` (the source of truth)
+- Task list: `docs/TASKS.md`
+- Original idea: `IDEA.md`
+
+## Stack
+- **Rust** (edition 2024): `tracker-core` library; `windows`, `rusqlite` (bundled), `serde`, `tracing`.
+- **Tauri 2** app in `app/src-tauri`. One process: the trackers run in threads and the app lives in the tray.
+- **UI:** React 19 + TypeScript + Vite, `pnpm`; ECharts for charts.
+- **Browser extension:** Chromium MV3, plain JS (`// @ts-check`), no build step. It talks to the app via Native Messaging → the `native-host` relay → a named pipe.
+- **Target:** Windows 10/11 only.
+
+## Repo structure
+- `tracker-core/`: model, collector (merging + AFK state machine), privacy, categories, db, stats. Win32 code goes in `src/platform/windows/`.
+- `native-host/`: tiny stdio ⇄ named-pipe relay binary (added in phase 4).
+- `app/src-tauri/`: Tauri commands, tray, window lifecycle.
+- `app/src/`: React UI. Typed `invoke` wrappers go in `app/src/api/`.
+- `browser-extension/`: MV3 extension.
+- `docs/`: spec and tasks.
+
+## Commands (from the repo root unless noted)
+```
+cargo fmt --all --check
+cargo clippy --workspace --all-targets -- -D warnings
+cargo test --workspace
+cargo build --workspace               # needs app/dist: run `pnpm build` in app/ first on a fresh clone
+cd app && pnpm install && pnpm typecheck && pnpm lint && pnpm test   # scripts are added in task 3.1
+cd app && pnpm tauri dev              # run the app
+```
+
+## Workflow
+- **Work one task from `docs/TASKS.md` at a time.** After each task, run fmt, clippy, the build and the tests (plus the pnpm checks once they exist), and fix any failures before moving on. Then tick the task.
+- Do not start the next task or phase unprompted. Report what changed and how the "done when" check was verified, including any manual check left for the owner.
+- If the spec is wrong or unclear, update `docs/SPEC.md` in the same change and say so. Do not silently diverge.
+
+## Coding rules
+- **Keep logic pure and testable.**
+  - The collector, state machine, privacy rules, categories and stats take plain structs and a `Clock`; no Win32 calls in them.
+  - Win32 code goes only in `platform/windows/`, behind `cfg(windows)`.
+- **Tests are required** for segment merging, AFK/state transitions, privacy filtering and stats queries. Use `FakeClock` and in-memory SQLite.
+- **Privacy:**
+  - Privacy rules are applied before storage.
+  - Never log titles, URLs or rule patterns (log ids/lengths only).
+  - Never add network calls, telemetry, remote fonts or CDNs.
+- **Performance:** keep the sampler tick cheap (~1 ms): cache per pid, no per-tick allocations of note. Budget: < 50 MB RAM with the dashboard closed, near-zero CPU.
+- **Rust:**
+  - No `unwrap`/`expect` outside tests and startup. Errors use `thiserror`.
+  - Every `unsafe` block gets a `// SAFETY:` comment.
+- **DB:**
+  - Schema changes only via new numbered migrations. Never edit applied ones.
+  - Times are UTC epoch ms.
+- **TS:**
+  - `strict` mode; no `any`.
+  - UI never computes stats from raw segments; ask Rust for aggregates.
+- **Commits:** do not commit `dist/`, `*.db`, or `.idea/workspace.xml`.

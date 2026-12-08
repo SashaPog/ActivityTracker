@@ -1,0 +1,141 @@
+# Tasks
+
+Work **one task at a time**, in order. After each task, run the build, tests and lint (see `CLAUDE.md`) and tick the box. Section numbers (§) refer to `docs/SPEC.md`.
+
+Each phase ends with a **manual check** that a person can do by hand.
+
+---
+
+## Phase 1: Window + idle tracker → SQLite, minimal output
+
+- [x] **1.1 Tooling baseline.** Add `rustfmt.toml` and workspace lints (`clippy::all`, `unsafe_op_in_unsafe_fn`). Replace the template `add()` in `tracker-core`. Add `tracing` and `thiserror`.
+  *Done when:* `cargo fmt --all --check`, `cargo clippy --workspace --all-targets -- -D warnings` and `cargo test --workspace` pass on a clean tree.
+- [x] **1.2 Core model.** `model.rs`: `Heartbeat`, `WindowInfo`, `State`, `Layer`, `Segment`, `SampleKey`; `Clock` trait with `SystemClock` and `FakeClock`.
+  *Done when:* types compile, and a `FakeClock` test advances time deterministically.
+- [ ] **1.3 DB schema + migrations.** `db/schema.rs`: connection setup pragmas (§5), `user_version` migrations, migration 001 with the full §5 schema; dictionary upserts (`apps`, `titles`, `sites`, `urls`).
+  *Done when:* a test opens an in-memory DB, migrates, and re-running the migrations is a no-op; upserting the same exe twice returns the same id.
+- [ ] **1.4 Foreground window source.** `platform/windows/window.rs` + `process.rs`: foreground hwnd, title, pid, exe name/path (cached by pid + creation time), minimized/shell → `None`, UWP host resolution.
+  *Done when:* an `#[ignore]` smoke test prints the current foreground window, and unit tests cover the pid-reuse cache logic.
+- [ ] **1.5 Idle source.** `idle.rs`: `GetLastInputInfo` → wall-clock `last_input_ms`, with 32-bit tick wrap handled.
+  *Done when:* unit tests for the tick→wall conversion (including wrap) pass.
+- [ ] **1.6 Sampler + naive writer.** `runtime.rs`: 1 Hz drift-corrected sampler thread → collector thread that merges by (app, title) with the §3.2 rule and writes segments (state = `active` if idle < 180 s, else `afk`; no retroactivity yet).
+  *Done when:* merge tests (§4.4 cases 1–3, without the away part) pass.
+- [ ] **1.7 Minimal output.** Wire the runtime into the Tauri app (`lib.rs`), with the DB in `app_local_data_dir`. Replace the template `greet` page with a plain table "today: app, title, duration" refreshed every 5 s. Remove the temporary `[workspace.lints.cargo] unused_dependencies = "allow"` from the root `Cargo.toml`.
+  *Done when:* **manual check:** run `pnpm tauri dev`, switch between 3 apps for a few minutes, and the table shows them with plausible durations; `sqlite3 tracker.db "select count(*) from segments"` grows.
+
+## Phase 2: Segment merging and active / AFK / away states
+
+- [ ] **2.1 Pending buffer + retroactive AFK.** `collector/pending.rs` and `state.rs` per §4.3 (no passive signals yet, policy treated as `none`), with a writer-side trim/split transaction for the retroactive rewrite.
+  *Done when:* §4.4 cases 4, 8 and 9 pass.
+- [ ] **2.2 System events.** `events.rs`: hidden message-only window on its own thread; lock/unlock, suspend/resume, console disconnect, end session → `SystemEvent`s; the collector produces `away` segments with reasons, and shutdown flushes synchronously.
+  *Done when:* cases 10 and 11 pass with fake events; **manual check:** lock the PC (Win+L) for 1 min, unlock, and the DB shows an `away/lock` segment of ~60 s.
+- [ ] **2.3 Gap and clock handling.** §2.3: gaps > 3 s split segments, > 60 s without an event → `away/unknown`, wall/monotonic divergence → fresh segment.
+  *Done when:* cases 3 (away part) and 12 pass.
+- [ ] **2.4 Batched persistence.** The open segment is updated at most every 10 s; flushes are batched in one transaction; flush on shutdown.
+  *Done when:* a test with a fake clock counts ≤ 1 write transaction per 10 s in steady state; killing the process loses ≤ 10 s (checked manually once).
+- [ ] **2.5 Overlap invariant property test.** `proptest` that generates random heartbeat/event sequences and asserts that no `main` segments overlap and that every `end ≥ start` (case 15).
+  *Done when:* it runs 1,000 cases green.
+- [ ] **2.6 Phase output.** The minimal page shows the state column and today's totals per state.
+  *Done when:* **manual check:** leave the PC idle for 4 min, and the last ~4 min become AFK, including the 3 min before the threshold fired.
+
+## Phase 3: Dashboard (top apps, compact mode), tray, autostart
+
+- [ ] **3.1 Frontend tooling.** Add ESLint (typescript-eslint, react-hooks), Prettier, Vitest; `pnpm lint`, `pnpm test`, `pnpm typecheck` scripts; CSP per §10.
+  *Done when:* all three scripts pass in `app/`.
+- [ ] **3.2 Stats queries v1.** `stats/`: day ranges with `day_start_hour` (§5.2), clipping, `stats_summary` (used/active/passive/afk totals), `stats_top(block=apps)`. Tests use an in-memory DB with fixture segments, including midnight-crossing segments.
+  *Done when:* query tests pass, including clipping at day boundaries.
+- [ ] **3.3 Typed command layer.** `commands.rs` + `app/src/api/` wrappers with shared error type; app kinds (`browser` exe list).
+  *Done when:* the UI calls `stats_summary` and `stats_top` with type-checked results.
+- [ ] **3.4 App shell + Compact dashboard.** Nav, range picker (Day/Week/Month), Compact blocks (Browser, Games, Apps by app kind), active/passive/AFK bar, duration formatter (with Vitest tests). The detail-level switch is present but only Compact is enabled.
+  *Done when:* **manual check:** the dashboard shows today's real numbers matching the phase-1 table; ◀ ▶ navigates days.
+- [ ] **3.5 Day strip.** ECharts custom series: one strip per day, colored by state for now.
+  *Done when:* the strip shows AFK and away gaps at correct positions for a fixture day (snapshot of computed bars) and with real data.
+- [ ] **3.6 Tray + window lifecycle.** Tray icon/menu (Open, Pause submenu, Resume, Quit). Close destroys the WebView; single-instance plugin; tooltip with today's used time.
+  *Done when:* **manual check:** close the window, and Task Manager shows no WebView2 processes for the app; the app process is < 50 MB; the tray "Open" brings the window back; a second launch focuses the existing one.
+- [ ] **3.7 Pause.** `tracking_pause/resume`, `paused_until_ms`, the status pill and tray icon state.
+  *Done when:* pausing 15 min stops new segments and resumes automatically (test with a fake clock + manual check).
+- [ ] **3.8 Autostart.** `tauri-plugin-autostart` with `--minimized`, toggle in Settings.
+  *Done when:* **manual check:** with autostart enabled, after a sign-out/sign-in the app runs in the tray without opening a window.
+
+## Phase 4: Browser extension (active tab) via Native Messaging
+
+- [ ] **4.1 Protocol types.** `browser/protocol.rs`: serde types for all §7.3 messages and a length-prefixed framing codec (read/write, 1 MB cap).
+  *Done when:* round-trip tests for every message and the framing tests (partial reads, oversize rejection) pass.
+- [ ] **4.2 native-host crate.** Add `native-host` to the workspace: stdio ⇄ pipe relay, retry every 5 s, exit on stdin EOF.
+  *Done when:* an integration test with an in-process pipe server relays frames both ways; the release binary is < 1 MB.
+- [ ] **4.3 Pipe server + registration.** Named pipe with a current-user-only DACL; the app writes the host manifest and HKCU registry keys for all Chromium browsers on startup (idempotent).
+  *Done when:* after app start, `reg query` shows the keys and the manifest path exists; a test client can connect and receives `hello_ack`.
+- [ ] **4.4 Extension MV3.** `manifest.json` (fixed `key`, `tabs` + `nativeMessaging`, `incognito: not_allowed`), service worker: connect, `hello`, `tab`/`focus_none`/`keepalive`/`resync` handling, reconnect with backoff.
+  *Done when:* **manual check:** load it unpacked in Chrome; the host process appears; switching tabs produces `tab` messages (seen in a debug log of message types only).
+- [ ] **4.5 URL normalization + tab attribution.** §5.1 normalization (with tests), §7.4 matching of tab to window, `url_id`/`site_id` on browser segments, "no extension data" fallback.
+  *Done when:* unit tests for normalization (query allowlist, www, fragments) and attribution (title match, stale data) pass; **manual check:** switching between YouTube and GitHub tabs produces separate segments with domains.
+- [ ] **4.6 Top sites.** `stats_top(block=browser)` grouped by eTLD+1 (embedded PSL subset); the Browser block shows sites.
+  *Done when:* query tests pass, and the dashboard shows the top sites today.
+- [ ] **4.7 Popup.** Status (tracking/paused/app not running) and current site. The "Hide this site" button is present but disabled until phase 6.
+  *Done when:* **manual check:** the popup reflects pause state within 2 s.
+
+## Phase 5: Passive state, gamepad, per-app thresholds, background layers
+
+- [ ] **5.1 Audio source.** Render-session enumeration (2 s cache), peak meters, process-family attribution (§2.4), 5 s hysteresis.
+  *Done when:* unit tests for family matching and hysteresis pass; **manual check:** a YouTube video playing in Chrome is reported audible for `chrome.exe`.
+- [ ] **5.2 Fullscreen + mic sources.** Rect-vs-monitor check, shell exclusions; capture-session activity.
+  *Done when:* an `#[ignore]` smoke test reports fullscreen for F11 Chrome and mic for a voice recorder app.
+- [ ] **5.3 Gamepad source.** XInput polling with deadzones and a slow re-probe of empty slots.
+  *Done when:* unit tests for deadzone/packet logic pass; **manual check:** moving a stick in a background window keeps the state `active`.
+- [ ] **5.4 Passive state + policies.** Signal flags in pending runs, `passive_reason` bits, policy `all/mic_only/none`, extension tab `audible` overrides process audio.
+  *Done when:* §4.4 cases 5, 6 and 7 pass.
+- [ ] **5.5 Per-app thresholds and kinds.** Resolution order (§4.2), `apps.kind`/threshold/policy editing in Settings (AFK tab).
+  *Done when:* case 13 passes; **manual check:** set a game to 30 s and confirm AFK after 30 s idle in it.
+- [ ] **5.6 Background layers.** `bg_watch` (other monitor + audible, or audible non-focused browser tab) and `bg_audio`.
+  *Done when:* case 14 passes; **manual check:** a video on monitor 2 while typing on monitor 1 yields `bg_watch` segments and the main segments stay `active` in the editor.
+- [ ] **5.7 UI for passive/background.** Passive shown in the summary bar and day strip; the Games block shows "open · played"; a background total card.
+  *Done when:* **manual check:** watching a 5-min video without input shows ~5 min passive, not AFK.
+
+## Phase 6: Privacy: ignore, aliases with hashes, PIN
+
+- [ ] **6.1 DPAPI + salt.** `privacy/dpapi.rs` (protect/unprotect), `salt.bin` creation, `hash.rs` (`sha256(salt ‖ addr)` hex).
+  *Done when:* tests: round-trip DPAPI, a stable hash for the same salt/input, different hashes for different salts.
+- [ ] **6.2 Rule engine.** `privacy/rules.rs`: matching (`url`/`domain` with wildcard/`title`/`app`), precedence, ignore-beats-alias; a pure function `apply(sample) → FilteredSample` implementing the §6.3 table.
+  *Done when:* a table-driven test covers every row of §6.3 and every precedence case.
+- [ ] **6.3 Collector integration.** The filter runs before merging/storage and on the live tray sample; blacklist; incognito/`focus_none` handling; extension-disconnected title suppression (§6.6); logging scrubbed.
+  *Done when:* tests assert that no title, URL or app of an ignored/aliased target reaches the writer; a grep test of the log output in a scripted run finds no test titles.
+- [ ] **6.4 PIN.** Argon2id set/verify, unlock session (5 min / window close), throttling with persisted lockout, 🔒 checks on commands.
+  *Done when:* tests cover the lockout doubling and that locked commands return `PinRequired`.
+- [ ] **6.5 Privacy screen.** Rules/aliases/blacklist/PIN UI per §9.6, the neutral-alias hint, threat-model text, "remove past data" (🔒).
+  *Done when:* **manual check:** alias `reddit.com` → "Reading" (category Learning); browse Reddit; the dashboard shows "Reading" only; `sqlite3` shows no reddit title/URL rows created after the rule.
+- [ ] **6.6 Quick add + private mode.** Extension "Hide this site" (Ignore/Alias…, alias list via `get_aliases`), tray "Hide current app", private mode toggle (🔒 to turn off early).
+  *Done when:* **manual check:** hide a site from the popup, and the next visit to it records nothing; private mode records only "Private time".
+
+## Phase 7: Categories, timeline, detailed and intermediate modes, weekly report
+
+- [ ] **7.1 Categories core.** Category tree + rules resolution (§5.3), seed data, write-time categorization, background re-apply job in batches.
+  *Done when:* precedence tests pass; changing a rule recategorizes 100k fixture segments in < 5 s without blocking the collector.
+- [ ] **7.2 Categories screen.** Tree editor, rules list, rule test box, re-apply progress.
+  *Done when:* **manual check:** adding `title: Jira → Work` moves today's Jira time to Work.
+- [ ] **7.3 Timeline screen + manual fix.** Per-layer strips colored by category, zoom, tooltip, select/drag-select → set category (`category_manual`), "create a rule", "hide this".
+  *Done when:* **manual check:** recategorizing a range updates the dashboard totals; manual categories survive a rule re-apply (test).
+- [ ] **7.4 Intermediate mode.** Top 5 per block; category share donut.
+  *Done when:* switching the level shows the top 5 lists matching the `stats_top` tests.
+- [ ] **7.5 Detailed mode + stats.** Block drill-downs (sites → pages, games → sessions, apps → titles), heatmap, focus sessions, context switches (§8) with SQL/logic tests; PIN gate when enabled.
+  *Done when:* tests for focus sessions, context switches, game sessions and the heatmap pass on fixtures; **manual check:** the Detailed view shows today's game session with played vs AFK.
+- [ ] **7.6 Per-block levels + click-to-expand.** `ui.block_levels`, the "Always show as …" menu, Compact click expands only that block.
+  *Done when:* **manual check:** set Games = Detailed, Browser = Compact; this persists across restarts.
+- [ ] **7.7 Weekly report.** Short and detailed versions (§9.4), trends vs the previous week, local "report ready" notification.
+  *Done when:* report tests on a two-week fixture produce the expected deltas; **manual check:** the report renders for last week.
+- [ ] **7.8 Tray widget.** Frameless Compact view near the tray, destroyed on close/blur.
+  *Done when:* **manual check:** the widget opens from the tray and closing it leaves no WebView process.
+- [ ] **7.9 MVP hardening.** 1 h soak with a game running: RAM, CPU, DB growth recorded in `docs/PERF.md`; source-thread panic restart (§10).
+  *Done when:* the budgets in SPEC §0 are met and the numbers are written down.
+
+## Phase 8: Post-MVP (to be detailed before starting)
+
+- [ ] 8.1 Goals and limits with local notifications (per category/app/site, daily/weekly).
+- [ ] 8.2 Focus mode (Pomodoro) using the focus-session logic.
+- [ ] 8.3 History search (normal-level titles/URLs only; aliases searchable by name or by re-hashing a typed address).
+- [ ] 8.4 Project tracking from editor window titles (VS Code, JetBrains patterns).
+- [ ] 8.5 Steam (game names/ids) and Spotify (track metadata) integrations, local only.
+- [ ] 8.6 CSV/JSON export (🔒, aliases applied).
+- [ ] 8.7 SQLCipher database encryption (opt-in, key handling via DPAPI or PIN).
+- [ ] 8.8 DirectInput gamepads via gilrs; data retention/compaction settings.
+
+Each post-MVP item gets a short spec addition in `docs/SPEC.md` and its own "done when" before work starts.

@@ -1,0 +1,507 @@
+//! Core data model: heartbeats from the sampler, segment keys and segments
+//! produced by the collector, and the [`Clock`] abstraction (SPEC §1, §2.1, §3).
+//!
+//! Everything here is plain data and platform-neutral.
+
+use std::sync::atomic::{AtomicI64, AtomicU64, Ordering};
+use std::time::{Instant, SystemTime, UNIX_EPOCH};
+
+use crate::error::{Error, Result};
+
+/// One heartbeat covers `[ts_ms, ts_ms + HEARTBEAT_MS)` (SPEC §3.1).
+pub const HEARTBEAT_MS: i64 = 1000;
+
+// ---------------------------------------------------------------------------
+// Ids
+// ---------------------------------------------------------------------------
+
+macro_rules! id_type {
+    ($(#[$doc:meta])* $name:ident) => {
+        $(#[$doc])*
+        #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord)]
+        pub struct $name(pub i64);
+    };
+}
+
+id_type!(
+    /// Row id in `apps`.
+    AppId
+);
+id_type!(
+    /// Row id in `titles`.
+    TitleId
+);
+id_type!(
+    /// Row id in `urls`.
+    UrlId
+);
+id_type!(
+    /// Row id in `sites`.
+    SiteId
+);
+id_type!(
+    /// Row id in `aliases`.
+    AliasId
+);
+id_type!(
+    /// Row id in `categories`.
+    CategoryId
+);
+id_type!(
+    /// Row id in `segments`.
+    SegmentId
+);
+
+// ---------------------------------------------------------------------------
+// Heartbeat (SPEC §2.1)
+// ---------------------------------------------------------------------------
+
+/// Screen rectangle in physical pixels.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub struct Rect {
+    pub left: i32,
+    pub top: i32,
+    pub right: i32,
+    pub bottom: i32,
+}
+
+/// The focused top-level window, as seen by the sampler.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct WindowInfo {
+    pub hwnd: isize,
+    pub pid: u32,
+    /// Lowercase file name, e.g. `chrome.exe`.
+    pub exe_name: String,
+    pub exe_path: String,
+    pub title: String,
+    pub monitor: isize,
+    pub rect: Rect,
+}
+
+/// A non-focused process that is currently audible (input to background layers).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct AudioSource {
+    pub pid: u32,
+    /// Lowercase file name.
+    pub exe_name: String,
+    pub exe_path: String,
+}
+
+/// One 1 Hz sample of everything the sources report.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Heartbeat {
+    /// Wall clock, UTC epoch ms.
+    pub ts_ms: i64,
+    /// Monotonic ms, for gap detection.
+    pub mono_ms: u64,
+    /// `None`: no foreground window, the desktop, or a minimized window.
+    pub window: Option<WindowInfo>,
+    /// Wall-clock time of the last keyboard/mouse input.
+    pub last_input_ms: i64,
+    pub last_gamepad_ms: Option<i64>,
+    /// The focused process family plays audible audio (SPEC §2.4).
+    pub audio_focused: bool,
+    pub fullscreen: bool,
+    pub mic_active: bool,
+    pub audible_others: Vec<AudioSource>,
+}
+
+impl Heartbeat {
+    /// Latest input of any kind: `max(last_input_ms, last_gamepad_ms)` (SPEC §4.3).
+    pub fn input_ms(&self) -> i64 {
+        self.last_gamepad_ms
+            .map_or(self.last_input_ms, |g| g.max(self.last_input_ms))
+    }
+}
+
+// ---------------------------------------------------------------------------
+// Enums stored in the DB
+// ---------------------------------------------------------------------------
+
+/// Activity state (SPEC §4.1).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub enum State {
+    Active,
+    Passive,
+    Afk,
+    Away,
+}
+
+/// Segment layer (SPEC §3.3).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub enum Layer {
+    Main,
+    BgWatch,
+    BgAudio,
+}
+
+/// Why the user is away (`segments.away_reason`).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub enum AwayReason {
+    Lock,
+    Sleep,
+    Shutdown,
+    Disconnect,
+    Unknown,
+}
+
+/// Generates `as_str` / `parse` for an enum mapped to a DB `TEXT` column.
+macro_rules! db_text_enum {
+    ($ty:ident { $($variant:ident => $text:literal),+ $(,)? }) => {
+        impl $ty {
+            /// Every variant, in declaration order.
+            pub const ALL: &'static [$ty] = &[$($ty::$variant),+];
+
+            /// The value stored in the database.
+            pub const fn as_str(self) -> &'static str {
+                match self {
+                    $($ty::$variant => $text),+
+                }
+            }
+
+            /// Parses the database value.
+            pub fn parse(s: &str) -> Result<Self> {
+                match s {
+                    $($text => Ok($ty::$variant),)+
+                    _ => Err(Error::Invariant(format!(
+                        concat!("unknown ", stringify!($ty), " value (len {})"),
+                        s.len()
+                    ))),
+                }
+            }
+        }
+    };
+}
+
+db_text_enum!(State { Active => "active", Passive => "passive", Afk => "afk", Away => "away" });
+db_text_enum!(Layer { Main => "main", BgWatch => "bg_watch", BgAudio => "bg_audio" });
+db_text_enum!(AwayReason {
+    Lock => "lock",
+    Sleep => "sleep",
+    Shutdown => "shutdown",
+    Disconnect => "disconnect",
+    Unknown => "unknown",
+});
+
+/// Bit flags for `segments.passive_reason`: which passive signals were present.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Hash)]
+pub struct PassiveReason(pub u8);
+
+impl PassiveReason {
+    pub const NONE: Self = Self(0);
+    pub const AUDIO: Self = Self(1);
+    pub const FULLSCREEN: Self = Self(2);
+    pub const MIC: Self = Self(4);
+
+    pub const fn contains(self, other: Self) -> bool {
+        self.0 & other.0 == other.0
+    }
+
+    pub const fn is_empty(self) -> bool {
+        self.0 == 0
+    }
+}
+
+impl std::ops::BitOr for PassiveReason {
+    type Output = Self;
+    fn bitor(self, rhs: Self) -> Self {
+        Self(self.0 | rhs.0)
+    }
+}
+
+impl std::ops::BitOrAssign for PassiveReason {
+    fn bitor_assign(&mut self, rhs: Self) {
+        self.0 |= rhs.0;
+    }
+}
+
+// ---------------------------------------------------------------------------
+// Samples and segments (SPEC §3)
+// ---------------------------------------------------------------------------
+
+/// Identity of a sample after privacy filtering and state evaluation.
+/// Consecutive samples with equal keys merge into one segment (SPEC §3.2).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub struct SampleKey {
+    pub layer: Layer,
+    pub state: State,
+    pub app_id: Option<AppId>,
+    pub title_id: Option<TitleId>,
+    pub url_id: Option<UrlId>,
+    pub alias_id: Option<AliasId>,
+    /// "Private time" (ignore + record duration, or private mode).
+    pub private: bool,
+    pub away_reason: Option<AwayReason>,
+}
+
+impl SampleKey {
+    /// A `main`-layer away sample (no app, SPEC §4.3).
+    pub const fn away(reason: AwayReason) -> Self {
+        Self {
+            layer: Layer::Main,
+            state: State::Away,
+            app_id: None,
+            title_id: None,
+            url_id: None,
+            alias_id: None,
+            private: false,
+            away_reason: Some(reason),
+        }
+    }
+}
+
+/// A time range `[start_ms, end_ms)` with one key; a row in `segments`.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Segment {
+    /// `None` until the writer inserts it.
+    pub id: Option<SegmentId>,
+    pub start_ms: i64,
+    pub end_ms: i64,
+    pub key: SampleKey,
+    /// Denormalized from the url, for fast "top sites".
+    pub site_id: Option<SiteId>,
+    /// Hex salted SHA-256; alias segments only.
+    pub addr_hash: Option<String>,
+    pub passive_reason: PassiveReason,
+    pub category_id: Option<CategoryId>,
+    pub category_manual: bool,
+}
+
+impl Segment {
+    /// A new, not yet stored segment. Fails if `end_ms < start_ms` (SPEC §2.3).
+    pub fn new(start_ms: i64, end_ms: i64, key: SampleKey) -> Result<Self> {
+        if end_ms < start_ms {
+            return Err(Error::Invariant(format!(
+                "segment end before start (by {} ms)",
+                start_ms - end_ms
+            )));
+        }
+        Ok(Self {
+            id: None,
+            start_ms,
+            end_ms,
+            key,
+            site_id: None,
+            addr_hash: None,
+            passive_reason: PassiveReason::NONE,
+            category_id: None,
+            category_manual: false,
+        })
+    }
+
+    pub const fn duration_ms(&self) -> i64 {
+        self.end_ms - self.start_ms
+    }
+}
+
+// ---------------------------------------------------------------------------
+// Clock (SPEC §1)
+// ---------------------------------------------------------------------------
+
+/// Source of time for the collector. Tests use [`FakeClock`].
+pub trait Clock: Send + Sync {
+    /// Wall clock, UTC epoch ms. May jump (time change, NTP).
+    fn now_ms(&self) -> i64;
+    /// Monotonic ms since an arbitrary origin. Never goes backwards.
+    fn mono_ms(&self) -> u64;
+}
+
+/// The real clock: `SystemTime` for wall time, `Instant` for monotonic time.
+#[derive(Debug, Clone, Copy)]
+pub struct SystemClock {
+    origin: Instant,
+}
+
+impl SystemClock {
+    pub fn new() -> Self {
+        Self {
+            origin: Instant::now(),
+        }
+    }
+}
+
+impl Default for SystemClock {
+    fn default() -> Self {
+        Self::new()
+    }
+}
+
+impl Clock for SystemClock {
+    fn now_ms(&self) -> i64 {
+        match SystemTime::now().duration_since(UNIX_EPOCH) {
+            Ok(d) => i64::try_from(d.as_millis()).unwrap_or(i64::MAX),
+            // System clock set before 1970: report negative ms rather than panic.
+            Err(e) => -i64::try_from(e.duration().as_millis()).unwrap_or(i64::MAX),
+        }
+    }
+
+    fn mono_ms(&self) -> u64 {
+        u64::try_from(self.origin.elapsed().as_millis()).unwrap_or(u64::MAX)
+    }
+}
+
+/// A manually driven clock for deterministic tests.
+///
+/// [`advance`](Self::advance) moves both clocks together; [`jump_wall`](Self::jump_wall)
+/// moves only the wall clock, simulating a time change.
+#[derive(Debug, Default)]
+pub struct FakeClock {
+    wall_ms: AtomicI64,
+    mono_ms: AtomicU64,
+}
+
+impl FakeClock {
+    /// Starts at wall time `wall_ms` and monotonic time 0.
+    pub fn new(wall_ms: i64) -> Self {
+        Self {
+            wall_ms: AtomicI64::new(wall_ms),
+            mono_ms: AtomicU64::new(0),
+        }
+    }
+
+    /// Advances wall and monotonic time by `ms`.
+    pub fn advance(&self, ms: u64) {
+        self.mono_ms.fetch_add(ms, Ordering::SeqCst);
+        self.wall_ms
+            .fetch_add(i64::try_from(ms).unwrap_or(i64::MAX), Ordering::SeqCst);
+    }
+
+    /// Shifts only the wall clock by `delta_ms` (may be negative).
+    pub fn jump_wall(&self, delta_ms: i64) {
+        self.wall_ms.fetch_add(delta_ms, Ordering::SeqCst);
+    }
+}
+
+impl Clock for FakeClock {
+    fn now_ms(&self) -> i64 {
+        self.wall_ms.load(Ordering::SeqCst)
+    }
+
+    fn mono_ms(&self) -> u64 {
+        self.mono_ms.load(Ordering::SeqCst)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    const T0: i64 = 1_765_000_000_000;
+
+    fn active_key(app: i64) -> SampleKey {
+        SampleKey {
+            layer: Layer::Main,
+            state: State::Active,
+            app_id: Some(AppId(app)),
+            title_id: Some(TitleId(1)),
+            url_id: None,
+            alias_id: None,
+            private: false,
+            away_reason: None,
+        }
+    }
+
+    #[test]
+    fn fake_clock_advances_deterministically() {
+        let c = FakeClock::new(T0);
+        assert_eq!((c.now_ms(), c.mono_ms()), (T0, 0));
+        c.advance(1000);
+        c.advance(500);
+        assert_eq!((c.now_ms(), c.mono_ms()), (T0 + 1500, 1500));
+    }
+
+    #[test]
+    fn fake_clock_wall_jump_leaves_monotonic_alone() {
+        let c = FakeClock::new(T0);
+        c.advance(1000);
+        c.jump_wall(-3_600_000);
+        assert_eq!(c.now_ms(), T0 + 1000 - 3_600_000);
+        assert_eq!(c.mono_ms(), 1000);
+    }
+
+    #[test]
+    fn fake_clock_is_usable_as_dyn_clock_across_threads() {
+        let c = std::sync::Arc::new(FakeClock::new(T0));
+        let dyn_c: std::sync::Arc<dyn Clock> = c.clone();
+        std::thread::spawn(move || c.advance(42))
+            .join()
+            .expect("thread");
+        assert_eq!(dyn_c.mono_ms(), 42);
+    }
+
+    #[test]
+    fn system_clock_is_monotonic_and_plausible() {
+        let c = SystemClock::new();
+        let a = c.mono_ms();
+        let b = c.mono_ms();
+        assert!(b >= a);
+        assert!(c.now_ms() > T0 - 365 * 86_400_000);
+    }
+
+    #[test]
+    fn db_enums_round_trip() {
+        for s in State::ALL {
+            assert_eq!(State::parse(s.as_str()).expect("state"), *s);
+        }
+        for l in Layer::ALL {
+            assert_eq!(Layer::parse(l.as_str()).expect("layer"), *l);
+        }
+        for r in AwayReason::ALL {
+            assert_eq!(AwayReason::parse(r.as_str()).expect("reason"), *r);
+        }
+        assert!(State::parse("idle").is_err());
+        assert_eq!(Layer::BgWatch.as_str(), "bg_watch");
+    }
+
+    #[test]
+    fn passive_reason_bits_match_schema() {
+        let r = PassiveReason::AUDIO | PassiveReason::MIC;
+        assert_eq!(r.0, 5);
+        assert!(r.contains(PassiveReason::AUDIO));
+        assert!(!r.contains(PassiveReason::FULLSCREEN));
+        assert!(PassiveReason::NONE.is_empty());
+    }
+
+    #[test]
+    fn sample_keys_differ_on_any_field() {
+        let a = active_key(1);
+        assert_eq!(a, active_key(1));
+        assert_ne!(a, active_key(2));
+        assert_ne!(
+            a,
+            SampleKey {
+                state: State::Afk,
+                ..a
+            }
+        );
+        assert_eq!(SampleKey::away(AwayReason::Lock).app_id, None);
+    }
+
+    #[test]
+    fn segment_rejects_negative_duration() {
+        let s = Segment::new(T0, T0 + HEARTBEAT_MS, active_key(1)).expect("valid");
+        assert_eq!(s.duration_ms(), 1000);
+        assert!(Segment::new(T0, T0 - 1, active_key(1)).is_err());
+        assert!(Segment::new(T0, T0, active_key(1)).is_ok());
+    }
+
+    #[test]
+    fn heartbeat_input_ms_takes_latest_of_keyboard_and_gamepad() {
+        let mut hb = Heartbeat {
+            ts_ms: T0,
+            mono_ms: 0,
+            window: None,
+            last_input_ms: T0 - 5000,
+            last_gamepad_ms: None,
+            audio_focused: false,
+            fullscreen: false,
+            mic_active: false,
+            audible_others: Vec::new(),
+        };
+        assert_eq!(hb.input_ms(), T0 - 5000);
+        hb.last_gamepad_ms = Some(T0 - 1000);
+        assert_eq!(hb.input_ms(), T0 - 1000);
+        hb.last_gamepad_ms = Some(T0 - 9000);
+        assert_eq!(hb.input_ms(), T0 - 5000);
+    }
+}
