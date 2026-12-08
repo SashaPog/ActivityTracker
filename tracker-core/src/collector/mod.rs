@@ -1,0 +1,1642 @@
+//! The collector: turns heartbeats into samples and samples into stored
+//! segments (SPEC §1, §3).
+//!
+//! State (SPEC §4.3): a sample is `active` and *pending* while the idle time
+//! is under the threshold. On the tick that crosses it, the pending time since
+//! the last input is rewritten retroactively as `afk` (or `passive` once
+//! passive signals exist, task 5.4). No privacy filter yet.
+//!
+//! Away (SPEC §4.3): system events (lock, sleep, disconnect, end session)
+//! cut the open segment at the event time and open an `away` segment there;
+//! while away, heartbeats only extend it. Leaving away ends it at the event
+//! time (so a sleep with no heartbeats is covered up to the resume) and
+//! counts as input.
+//!
+//! Gaps and clock changes (SPEC §2.3): a hole of more than 3 s between
+//! heartbeats closes the open segment; more than 60 s with no system event
+//! inserts `away/unknown` for it. When the wall clock and the monotonic clock
+//! disagree by more than 5 s, the open segment is closed and a fresh one
+//! starts; after a backward jump nothing is recorded until the wall clock
+//! passes the end of what is already stored, so segments never overlap.
+//!
+//! Persistence (SPEC §3.2): segment writes are batched in memory. Closed
+//! segments and the open one are written together, in one transaction, at
+//! most every [`FLUSH_INTERVAL_MS`] of heartbeat time, and at once on a system
+//! event, before a retroactive rewrite, and on [`Collector::flush`]
+//! (shutdown). A crash loses at most the last interval. Dictionary rows
+//! (apps, titles) are written when first seen, since segments need their ids.
+//!
+//! Storage is behind [`SegmentStore`]; the real implementation is a SQLite
+//! [`Connection`], which tests open in memory.
+
+pub mod away;
+pub mod merger;
+pub mod pending;
+pub mod state;
+
+use rusqlite::Connection;
+
+use crate::db::repo;
+use crate::error::Result;
+use crate::model::{
+    AppId, AwayReason, HEARTBEAT_MS, Heartbeat, Layer, PassiveReason, SampleKey, Segment,
+    SegmentId, State, SystemEvent, TitleId, WindowInfo,
+};
+
+pub use away::AwayFlags;
+pub use merger::{MERGE_GAP_MS, Merge, Merger};
+pub use pending::{Pending, PendingRun};
+pub use state::{Eval, Phase, StateMachine};
+
+/// Global AFK threshold (SPEC §4.2): 180 s.
+pub const DEFAULT_AFK_THRESHOLD_MS: i64 = 180_000;
+
+/// Batched segment writes are flushed at most this often, in monotonic
+/// heartbeat time (SPEC §3.2).
+pub const FLUSH_INTERVAL_MS: u64 = 10_000;
+
+/// A hole between heartbeats longer than this with no system event becomes
+/// `away/unknown` (SPEC §2.3): missed sleep, hung process.
+pub const UNKNOWN_AWAY_GAP_MS: i64 = 60_000;
+
+/// Wall and monotonic deltas differing by more than this are a clock change
+/// (SPEC §2.3).
+pub const CLOCK_JUMP_MS: u64 = 5000;
+
+/// What the collector needs from storage.
+pub trait SegmentStore {
+    /// Id of the app `exe_name`; `exe_path` is empty when unknown.
+    fn app_id(&mut self, exe_name: &str, exe_path: &str, now_ms: i64) -> Result<AppId>;
+    /// Id of a non-empty window title.
+    fn title_id(&mut self, text: &str) -> Result<TitleId>;
+    /// Writes `segs` in one transaction: a segment with an id has its end
+    /// updated, one without is inserted. Returns their ids in order; on error
+    /// nothing is written.
+    fn write_segments(&mut self, segs: &[Segment]) -> Result<Vec<SegmentId>>;
+    /// Atomically replaces the stored time covered by `segs` with `segs`
+    /// (retroactive rewrite); returns their new ids in order.
+    fn replace_segments(&mut self, segs: &[Segment]) -> Result<Vec<SegmentId>>;
+}
+
+impl SegmentStore for Connection {
+    fn app_id(&mut self, exe_name: &str, exe_path: &str, now_ms: i64) -> Result<AppId> {
+        let path = (!exe_path.is_empty()).then_some(exe_path);
+        repo::upsert_app(self, exe_name, path, now_ms)
+    }
+
+    fn title_id(&mut self, text: &str) -> Result<TitleId> {
+        repo::upsert_title(self, text)
+    }
+
+    fn write_segments(&mut self, segs: &[Segment]) -> Result<Vec<SegmentId>> {
+        repo::write_segments(self, segs)
+    }
+
+    fn replace_segments(&mut self, segs: &[Segment]) -> Result<Vec<SegmentId>> {
+        repo::replace_segments(self, segs)
+    }
+}
+
+/// Dictionary ids of the last focused window, so a steady window costs three
+/// string compares per tick instead of DB lookups.
+#[derive(Debug)]
+struct CachedWindow {
+    exe_name: String,
+    exe_path: String,
+    title: String,
+    app_id: AppId,
+    title_id: Option<TitleId>,
+}
+
+impl CachedWindow {
+    fn matches(&self, w: &WindowInfo) -> bool {
+        self.title == w.title && self.exe_name == w.exe_name && self.exe_path == w.exe_path
+    }
+}
+
+/// Merges heartbeats into `main`-layer segments and writes them to a store.
+#[derive(Debug)]
+pub struct Collector<S> {
+    store: S,
+    merger: Merger,
+    window: Option<CachedWindow>,
+    state: StateMachine,
+    pending: Pending,
+    away: AwayFlags,
+    /// Leaving away counts as input at that moment (SPEC §4.3).
+    input_floor_ms: i64,
+    /// Monotonic time of the last system event: heartbeats sampled before
+    /// it arrive late and are dropped.
+    event_mono_ms: Option<u64>,
+    /// Closed segments not yet written (new, or with a changed end).
+    unwritten: Vec<Segment>,
+    /// `end_ms` of the open segment as last written; meaningful while the
+    /// open segment has an id.
+    written_end_ms: i64,
+    /// Monotonic time of the last periodic flush.
+    last_flush_mono: Option<u64>,
+    /// `(ts_ms, mono_ms)` of the previous heartbeat, for gap and clock
+    /// checks (SPEC §2.3).
+    prev_hb: Option<(i64, u64)>,
+    /// No segment starts before this wall time: the end of the last segment
+    /// closed outside the merger (gap, clock jump). With the merger's own
+    /// clamp to the open segment's end, `main` segments never overlap, even
+    /// after the wall clock moved back.
+    floor_ms: i64,
+}
+
+impl<S: SegmentStore> Collector<S> {
+    pub fn new(store: S) -> Self {
+        Self {
+            store,
+            merger: Merger::new(),
+            window: None,
+            state: StateMachine::new(DEFAULT_AFK_THRESHOLD_MS),
+            pending: Pending::new(),
+            away: AwayFlags::new(),
+            input_floor_ms: i64::MIN,
+            event_mono_ms: None,
+            unwritten: Vec::new(),
+            written_end_ms: i64::MIN,
+            last_flush_mono: None,
+            prev_hb: None,
+            floor_ms: i64::MIN,
+        }
+    }
+
+    pub fn store(&self) -> &S {
+        &self.store
+    }
+
+    /// The segment currently being extended.
+    pub fn open_segment(&self) -> Option<&Segment> {
+        self.merger.open()
+    }
+
+    /// Processes one heartbeat: evaluates its state and key and merges it.
+    /// On the threshold-crossing tick the pending time is rewritten first.
+    /// Every [`FLUSH_INTERVAL_MS`] the batched writes are flushed, even if
+    /// processing this heartbeat failed.
+    pub fn on_heartbeat(&mut self, hb: &Heartbeat) -> Result<()> {
+        let processed = self.process_heartbeat(hb);
+        let flushed = if self.flush_due(hb.mono_ms) {
+            self.flush()
+        } else {
+            Ok(())
+        };
+        processed.and(flushed)
+    }
+
+    /// True once every [`FLUSH_INTERVAL_MS`] of monotonic time; the first
+    /// heartbeat starts the interval.
+    fn flush_due(&mut self, mono_ms: u64) -> bool {
+        match self.last_flush_mono {
+            Some(last) if mono_ms.saturating_sub(last) < FLUSH_INTERVAL_MS => false,
+            Some(_) => {
+                self.last_flush_mono = Some(mono_ms);
+                true
+            }
+            None => {
+                self.last_flush_mono = Some(mono_ms);
+                false
+            }
+        }
+    }
+
+    fn process_heartbeat(&mut self, hb: &Heartbeat) -> Result<()> {
+        if self.event_mono_ms.is_some_and(|m| hb.mono_ms < m) {
+            tracing::debug!("heartbeat sampled before the last system event dropped");
+            return Ok(());
+        }
+        self.check_gap(hb)?;
+        if hb.ts_ms < self.floor_ms {
+            tracing::debug!("heartbeat before the end of stored time dropped");
+            return Ok(());
+        }
+        if let Some(reason) = self.away.reason() {
+            return self.merge(self.sample_start(hb.ts_ms), SampleKey::away(reason));
+        }
+        let input_ms = hb.input_ms().max(self.input_floor_ms);
+        let eval = self.state.tick(hb.ts_ms, input_ms);
+        if eval.input_advanced {
+            self.pending.confirm(input_ms);
+        }
+        // Passive policy is `none` until task 5.4: no signal is ever allowed.
+        let signal = PassiveReason::NONE;
+        let state = match eval.phase {
+            Phase::Active => State::Active,
+            Phase::Crossing => {
+                self.resolve_pending()?;
+                state::idle_state(signal)
+            }
+            Phase::Idle => state::idle_state(signal),
+        };
+        let key = self.sample_key(hb, state)?;
+        // After the rewrite, which may have replaced the open segment.
+        let ts_ms = self.sample_start(hb.ts_ms);
+        if state == State::Active {
+            self.pending.push(ts_ms, key, signal);
+        }
+        self.merge(ts_ms, key)
+    }
+
+    /// Where a sample taken at `ts_ms` starts: never before the open
+    /// segment's end. That only differs from `ts_ms` for sampler jitter or
+    /// a backward clock correction under [`CLOCK_JUMP_MS`]; the merger and
+    /// the pending buffer then both see the same shifted sample, so pending
+    /// runs keep matching the stored segments and the rewrite never leaves
+    /// an overlap.
+    fn sample_start(&self, ts_ms: i64) -> i64 {
+        self.merger.open().map_or(ts_ms, |o| ts_ms.max(o.end_ms))
+    }
+
+    /// Processes a lock/sleep/disconnect/end-session event or its reverse.
+    ///
+    /// Going away: pending time stays `active` (it is already stored so), the
+    /// open segment is cut at the event time and an `away` segment starts
+    /// there. A change of away reason (lock, then sleep) switches segments at
+    /// the event time. Coming back: the `away` segment ends at the event
+    /// time, and the event counts as input. A change is flushed at once.
+    pub fn on_system_event(&mut self, ev: &SystemEvent) -> Result<()> {
+        self.event_mono_ms = Some(self.event_mono_ms.map_or(ev.mono_ms, |m| m.max(ev.mono_ms)));
+        let before = self.away.reason();
+        self.away.apply(ev.kind);
+        let after = self.away.reason();
+        if before == after {
+            return Ok(());
+        }
+        tracing::info!(event = ?ev.kind, ?before, ?after, "away state changed");
+        if before.is_none() {
+            self.pending.clear();
+        }
+        let cut_end = self.cut_open_at(ev.ts_ms);
+        match after {
+            Some(reason) => self.start_away(ev.ts_ms, cut_end, reason)?,
+            None => self.input_floor_ms = self.input_floor_ms.max(ev.ts_ms),
+        }
+        self.flush()
+    }
+
+    /// Gap and clock handling (SPEC §2.3), against the previous heartbeat.
+    ///
+    /// - Wall and monotonic deltas differ by > [`CLOCK_JUMP_MS`]: close the
+    ///   open segment and start fresh (see [`Self::on_clock_jump`]).
+    /// - Otherwise the hole is `mono delta - HEARTBEAT_MS`, the same measure
+    ///   as the merge rule. A system event inside it already set the
+    ///   boundaries. Without one, while away the `away` segment covers it;
+    ///   else a hole > [`UNKNOWN_AWAY_GAP_MS`] becomes `away/unknown` and one
+    ///   > [`MERGE_GAP_MS`] closes the open segment.
+    fn check_gap(&mut self, hb: &Heartbeat) -> Result<()> {
+        let Some((prev_ts, prev_mono)) = self.prev_hb.replace((hb.ts_ms, hb.mono_ms)) else {
+            return Ok(());
+        };
+        let mono_delta = i64::try_from(hb.mono_ms.saturating_sub(prev_mono)).unwrap_or(i64::MAX);
+        let wall_delta = hb.ts_ms.saturating_sub(prev_ts);
+        let skew = wall_delta.saturating_sub(mono_delta);
+        if skew.unsigned_abs() > CLOCK_JUMP_MS {
+            return self.on_clock_jump(hb.ts_ms, skew);
+        }
+        let hole = mono_delta.saturating_sub(HEARTBEAT_MS);
+        let event_in_gap = self.event_mono_ms.is_some_and(|m| m > prev_mono);
+        if hole <= MERGE_GAP_MS || event_in_gap {
+            return Ok(());
+        }
+        if self.away.reason().is_some() {
+            self.cut_open_at(hb.ts_ms);
+        } else if hole > UNKNOWN_AWAY_GAP_MS {
+            let start = prev_ts.saturating_add(HEARTBEAT_MS);
+            self.insert_unknown_away(start, hb.ts_ms)?;
+        } else {
+            self.close_open();
+        }
+        Ok(())
+    }
+
+    /// The wall clock moved by `skew_ms` relative to the monotonic clock:
+    /// close the open segment and forget pending time (it stays `active`,
+    /// its times are on the old clock). After a backward jump, time up to
+    /// the closed segment's end is already stored, so nothing new starts
+    /// before it ([`Self::floor_ms`]).
+    fn on_clock_jump(&mut self, now_ms: i64, skew_ms: i64) -> Result<()> {
+        tracing::info!(skew_ms, "wall clock jumped: starting a fresh segment");
+        self.pending.clear();
+        self.close_open();
+        // An unlock time on the old clock may lie in the future now.
+        self.input_floor_ms = self.input_floor_ms.min(now_ms);
+        Ok(())
+    }
+
+    /// A hole with no heartbeats and no event: the open segment ends where
+    /// it is, and `[start, end)` is stored as `away/unknown`. Pending time
+    /// stays `active` as stored. The away segment becomes the open one, so
+    /// the next sample starts right after it. A hole that lies wholly before
+    /// [`Self::floor_ms`] (the clock went back) is already stored: nothing
+    /// is inserted.
+    fn insert_unknown_away(&mut self, start_ms: i64, end_ms: i64) -> Result<()> {
+        self.pending.clear();
+        let open_end = self.close_open();
+        let start = open_end.unwrap_or(start_ms).max(self.floor_ms);
+        if start >= end_ms {
+            return Ok(());
+        }
+        let seg = Segment::new(start, end_ms, SampleKey::away(AwayReason::Unknown))?;
+        tracing::info!(
+            gap_ms = end_ms - start,
+            "gap without heartbeats stored as away"
+        );
+        self.reopen(seg);
+        Ok(())
+    }
+
+    /// Closes the open segment at its current end, queues it for writing
+    /// and returns that end. Nothing later starts before it
+    /// ([`Self::floor_ms`]).
+    fn close_open(&mut self) -> Option<i64> {
+        let seg = self.merger.close()?;
+        let end = seg.end_ms;
+        self.floor_ms = self.floor_ms.max(end);
+        self.queue_closed(seg);
+        Some(end)
+    }
+
+    /// Makes `seg` the open segment; the one it replaces is queued.
+    fn reopen(&mut self, seg: Segment) {
+        if let Some(prev) = self.merger.reopen(seg) {
+            self.queue_closed(prev);
+        }
+    }
+
+    /// Queues a segment that left the merger, unless it is stored as is.
+    fn queue_closed(&mut self, seg: Segment) {
+        if seg.id.is_none() || seg.end_ms != self.written_end_ms {
+            self.unwritten.push(seg);
+        }
+    }
+
+    /// Moves the open segment's end to `t_ms`. An `away` segment may grow
+    /// to `t_ms` (no heartbeats while asleep); any other segment is only cut
+    /// short. It stays the merger's open segment, so the next sample, having
+    /// another key, starts no earlier than its end. Returns that end.
+    fn cut_open_at(&mut self, t_ms: i64) -> Option<i64> {
+        let mut seg = self.merger.close()?;
+        let end = if seg.key.state == State::Away {
+            t_ms
+        } else {
+            t_ms.min(seg.end_ms)
+        };
+        seg.end_ms = end.max(seg.start_ms);
+        let end = seg.end_ms;
+        self.merger.reopen(seg);
+        Some(end)
+    }
+
+    /// Opens an empty `away` segment at `t_ms` (not before the end of the
+    /// segment just cut); heartbeats and the leave event extend it.
+    fn start_away(&mut self, t_ms: i64, after_ms: Option<i64>, reason: AwayReason) -> Result<()> {
+        let start = after_ms.map_or(t_ms, |e| t_ms.max(e)).max(self.floor_ms);
+        self.reopen(Segment::new(start, start, SampleKey::away(reason))?);
+        Ok(())
+    }
+
+    /// The retroactive rewrite (SPEC §4.3): the pending time since the last
+    /// input becomes `afk`/`passive` in one transaction. The last rewritten
+    /// segment becomes the open one, so the crossing sample extends it.
+    fn resolve_pending(&mut self) -> Result<()> {
+        let segs = self.pending.resolve()?;
+        if segs.is_empty() {
+            return Ok(());
+        }
+        // The rewrite cuts stored rows: store everything batched first.
+        self.flush()?;
+        self.merger.close();
+        let ids = self.store.replace_segments(&segs)?;
+        tracing::debug!(runs = segs.len(), "pending time reclassified");
+        if let (Some(mut last), Some(&id)) = (segs.into_iter().last(), ids.last()) {
+            last.id = Some(id);
+            self.written_end_ms = last.end_ms;
+            self.reopen(last);
+        }
+        Ok(())
+    }
+
+    fn merge(&mut self, ts_ms: i64, key: SampleKey) -> Result<()> {
+        if let Merge::Started { closed: Some(seg) } = self.merger.push(ts_ms, key)? {
+            self.queue_closed(seg);
+        }
+        Ok(())
+    }
+
+    /// Writes everything batched (closed segments, the open segment's
+    /// current end) in one transaction. Nothing to write: no transaction.
+    /// On error the batch is kept and retried by the next flush.
+    pub fn flush(&mut self) -> Result<()> {
+        let open = self
+            .merger
+            .open()
+            .filter(|o| o.id.is_none() || o.end_ms != self.written_end_ms)
+            .cloned();
+        if self.unwritten.is_empty() && open.is_none() {
+            return Ok(());
+        }
+        let mut batch = std::mem::take(&mut self.unwritten);
+        let open_end = open.as_ref().map(|o| o.end_ms);
+        batch.extend(open);
+        match self.store.write_segments(&batch) {
+            Ok(ids) => {
+                if let (Some(end), Some(&id)) = (open_end, ids.last()) {
+                    self.merger.set_open_id(id);
+                    self.written_end_ms = end;
+                }
+                Ok(())
+            }
+            Err(e) => {
+                if open_end.is_some() {
+                    batch.pop();
+                }
+                self.unwritten = batch;
+                Err(e)
+            }
+        }
+    }
+
+    fn sample_key(&mut self, hb: &Heartbeat, state: State) -> Result<SampleKey> {
+        let (app_id, title_id) = match &hb.window {
+            // Desktop, minimized or no window: used time without an app (SPEC §3.1).
+            None => (None, None),
+            Some(w) => {
+                let (app, title) = self.window_ids(w, hb.ts_ms)?;
+                (Some(app), title)
+            }
+        };
+        Ok(SampleKey {
+            layer: Layer::Main,
+            state,
+            app_id,
+            title_id,
+            url_id: None,
+            alias_id: None,
+            private: false,
+            away_reason: None,
+        })
+    }
+
+    fn window_ids(&mut self, w: &WindowInfo, now_ms: i64) -> Result<(AppId, Option<TitleId>)> {
+        if let Some(c) = &self.window
+            && c.matches(w)
+        {
+            return Ok((c.app_id, c.title_id));
+        }
+        let app_id = self.store.app_id(&w.exe_name, &w.exe_path, now_ms)?;
+        let title_id = if w.title.is_empty() {
+            None
+        } else {
+            Some(self.store.title_id(&w.title)?)
+        };
+        self.window = Some(CachedWindow {
+            exe_name: w.exe_name.clone(),
+            exe_path: w.exe_path.clone(),
+            title: w.title.clone(),
+            app_id,
+            title_id,
+        });
+        Ok((app_id, title_id))
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::db::open_in_memory;
+    use crate::model::{Clock, FakeClock, Rect, SystemEventKind};
+
+    const T0: i64 = 1_765_000_000_000;
+
+    /// A stored segment, read back for assertions: (start, end, state, exe, title).
+    type Row = (i64, i64, String, Option<String>, Option<String>);
+
+    fn window(exe: &str, title: &str) -> WindowInfo {
+        WindowInfo {
+            hwnd: 1,
+            pid: 100,
+            exe_name: exe.into(),
+            exe_path: format!(r"C:\Apps\{exe}"),
+            title: title.into(),
+            monitor: 1,
+            rect: Rect::default(),
+        }
+    }
+
+    /// Drives a collector (by default over an in-memory DB) with a fake clock.
+    struct Harness<S = Connection> {
+        clock: FakeClock,
+        collector: Collector<S>,
+        last_input_ms: i64,
+    }
+
+    impl Harness {
+        fn new() -> Self {
+            Harness::with_store(open_in_memory().expect("db"))
+        }
+    }
+
+    impl<S: SegmentStore> Harness<S> {
+        fn with_store(store: S) -> Self {
+            Self {
+                clock: FakeClock::new(T0),
+                collector: Collector::new(store),
+                last_input_ms: T0,
+            }
+        }
+
+        /// One heartbeat at the current time, then advance 1 s.
+        fn tick(&mut self, window: Option<&WindowInfo>, input: bool) {
+            self.try_tick(window, input).expect("heartbeat");
+        }
+
+        fn try_tick(&mut self, window: Option<&WindowInfo>, input: bool) -> Result<()> {
+            let ts_ms = self.clock.now_ms();
+            if input {
+                self.last_input_ms = ts_ms;
+            }
+            let hb = Heartbeat {
+                ts_ms,
+                mono_ms: self.clock.mono_ms(),
+                window: window.cloned(),
+                last_input_ms: self.last_input_ms,
+                last_gamepad_ms: None,
+                audio_focused: false,
+                fullscreen: false,
+                mic_active: false,
+                audible_others: Vec::new(),
+            };
+            let res = self.collector.on_heartbeat(&hb);
+            self.clock.advance(1000);
+            res
+        }
+
+        fn ticks(&mut self, n: usize, window: Option<&WindowInfo>, input: bool) {
+            for _ in 0..n {
+                self.tick(window, input);
+            }
+        }
+
+        /// A system event at the current time (between two ticks).
+        fn event(&mut self, kind: SystemEventKind) {
+            let ev = SystemEvent {
+                ts_ms: self.clock.now_ms(),
+                mono_ms: self.clock.mono_ms(),
+                kind,
+            };
+            self.collector.on_system_event(&ev).expect("event");
+        }
+
+        /// Skip `ms` without heartbeats (sleep, hung sampler).
+        fn skip(&mut self, ms: u64) {
+            self.clock.advance(ms);
+        }
+    }
+
+    impl Harness {
+        /// Stored rows, relative to T0, after a flush.
+        fn rows(&mut self) -> Vec<Row> {
+            self.collector.flush().expect("flush");
+            stored_rows(self.collector.store())
+        }
+    }
+
+    fn stored_rows(conn: &Connection) -> Vec<Row> {
+        let mut stmt = conn
+            .prepare(
+                "SELECT s.start_ms, s.end_ms, s.state, a.exe_name, t.text FROM segments s \
+                 LEFT JOIN apps a ON a.id = s.app_id LEFT JOIN titles t ON t.id = s.title_id \
+                 ORDER BY s.start_ms",
+            )
+            .expect("prepare");
+        stmt.query_map([], |r| {
+            Ok((
+                r.get::<_, i64>(0)? - T0,
+                r.get::<_, i64>(1)? - T0,
+                r.get(2)?,
+                r.get(3)?,
+                r.get(4)?,
+            ))
+        })
+        .expect("query")
+        .collect::<rusqlite::Result<_>>()
+        .expect("rows")
+    }
+
+    /// `away_reason` of every stored segment, in start order.
+    fn away_reasons(conn: &Connection) -> Vec<Option<String>> {
+        let mut stmt = conn
+            .prepare("SELECT away_reason FROM segments ORDER BY start_ms, id")
+            .expect("prepare");
+        stmt.query_map([], |r| r.get(0))
+            .expect("query")
+            .collect::<rusqlite::Result<_>>()
+            .expect("rows")
+    }
+
+    fn away(start_s: i64, end_s: i64) -> Row {
+        (start_s * 1000, end_s * 1000, "away".into(), None, None)
+    }
+
+    fn row(start_s: i64, end_s: i64, state: &str, exe: &str, title: &str) -> Row {
+        (
+            start_s * 1000,
+            end_s * 1000,
+            state.into(),
+            Some(exe.into()),
+            Some(title.into()),
+        )
+    }
+
+    // ---- SPEC §4.4 case 1 -------------------------------------------------
+
+    #[test]
+    fn case1_steady_input_ten_minutes_is_one_active_segment() {
+        let mut h = Harness::new();
+        let w = window("code.exe", "main.rs - Code");
+        h.ticks(600, Some(&w), true);
+        assert_eq!(
+            h.rows(),
+            [row(0, 600, "active", "code.exe", "main.rs - Code")]
+        );
+    }
+
+    // ---- SPEC §4.4 case 2 -------------------------------------------------
+
+    #[test]
+    fn case2_title_change_midway_gives_two_contiguous_segments() {
+        let mut h = Harness::new();
+        let a = window("code.exe", "a.rs - Code");
+        let b = window("code.exe", "b.rs - Code");
+        h.ticks(300, Some(&a), true);
+        h.ticks(300, Some(&b), true);
+        let rows = h.rows();
+        assert_eq!(
+            rows,
+            [
+                row(0, 300, "active", "code.exe", "a.rs - Code"),
+                row(300, 600, "active", "code.exe", "b.rs - Code"),
+            ]
+        );
+        assert_eq!(rows[0].1, rows[1].0, "contiguous");
+    }
+
+    #[test]
+    fn app_switch_and_back_reuses_dictionary_ids() {
+        let mut h = Harness::new();
+        let a = window("code.exe", "a.rs - Code");
+        let b = window("chrome.exe", "Docs");
+        h.ticks(5, Some(&a), true);
+        h.ticks(5, Some(&b), true);
+        h.ticks(5, Some(&a), true);
+        assert_eq!(h.rows().len(), 3);
+        let conn = h.collector.store();
+        let n = |t: &str| -> i64 {
+            conn.query_row(&format!("SELECT count(*) FROM {t}"), [], |r| r.get(0))
+                .expect("count")
+        };
+        assert_eq!((n("apps"), n("titles")), (2, 2));
+    }
+
+    // ---- SPEC §4.4 case 3 -------------------------------------------------
+
+    #[test]
+    fn case3_gap_of_2s_merges() {
+        let mut h = Harness::new();
+        let w = window("code.exe", "x");
+        h.ticks(10, Some(&w), true); // [0, 10)
+        h.skip(2000); // next heartbeat at 12 s: gap 2 s
+        h.ticks(10, Some(&w), true); // [12, 22)
+        assert_eq!(h.rows(), [row(0, 22, "active", "code.exe", "x")]);
+    }
+
+    #[test]
+    fn case3_gap_of_4s_splits() {
+        let mut h = Harness::new();
+        let w = window("code.exe", "x");
+        h.ticks(10, Some(&w), true);
+        h.skip(4000); // next heartbeat at 14 s: gap 4 s
+        h.ticks(10, Some(&w), true);
+        assert_eq!(
+            h.rows(),
+            [
+                row(0, 10, "active", "code.exe", "x"),
+                row(14, 24, "active", "code.exe", "x"),
+            ]
+        );
+    }
+
+    #[test]
+    fn case3_gap_of_90s_without_event_inserts_away_unknown() {
+        let mut h = Harness::new();
+        let w = window("code.exe", "x");
+        h.ticks(10, Some(&w), true); // [0, 10)
+        h.skip(90_000); // hung sampler: next heartbeat at 100 s
+        h.ticks(5, Some(&w), true);
+        assert_eq!(
+            h.rows(),
+            [
+                row(0, 10, "active", "code.exe", "x"),
+                away(10, 100),
+                row(100, 105, "active", "code.exe", "x"),
+            ]
+        );
+        assert_eq!(
+            away_reasons(h.collector.store()),
+            [None, Some("unknown".into()), None]
+        );
+    }
+
+    #[test]
+    fn gap_under_60s_splits_without_away() {
+        let mut h = Harness::new();
+        let w = window("code.exe", "x");
+        h.ticks(10, Some(&w), true);
+        h.skip(59_000); // a 59 s hole
+        h.ticks(5, Some(&w), true);
+        assert_eq!(
+            h.rows(),
+            [
+                row(0, 10, "active", "code.exe", "x"),
+                row(69, 74, "active", "code.exe", "x"),
+            ]
+        );
+    }
+
+    #[test]
+    fn gap_after_an_event_is_not_unknown() {
+        let mut h = Harness::new();
+        let w = window("code.exe", "x");
+        h.ticks(10, Some(&w), true);
+        h.event(SystemEventKind::Lock); // 10 s
+        h.skip(120_000);
+        h.event(SystemEventKind::Unlock); // 130 s
+        h.ticks(5, Some(&w), true);
+        assert_eq!(
+            h.rows(),
+            [
+                row(0, 10, "active", "code.exe", "x"),
+                away(10, 130),
+                row(130, 135, "active", "code.exe", "x"),
+            ]
+        );
+        assert_eq!(away_reasons(h.collector.store())[1], Some("lock".into()));
+    }
+
+    #[test]
+    fn gap_while_locked_is_covered_by_the_lock_segment() {
+        let mut h = Harness::new();
+        let w = window("code.exe", "x");
+        h.ticks(10, Some(&w), true);
+        h.event(SystemEventKind::Lock); // 10 s
+        h.ticks(10, Some(&w), false); // 10..=19 s while locked
+        h.skip(90_000); // no heartbeats, no event
+        h.ticks(5, Some(&w), false); // 110..=114 s, still locked
+        assert_eq!(
+            h.rows(),
+            [row(0, 10, "active", "code.exe", "x"), away(10, 115)]
+        );
+        assert_eq!(away_reasons(h.collector.store())[1], Some("lock".into()));
+    }
+
+    #[test]
+    fn unknown_gap_keeps_pending_time_active() {
+        let mut h = Harness::new();
+        let w = window("code.exe", "x");
+        h.ticks(10, Some(&w), true); // last input at 9 s
+        h.ticks(100, Some(&w), false); // 10..=109 s pending
+        h.skip(90_000); // hole 110..200 s
+        h.ticks(5, Some(&w), false); // idle 191 s at 200 s: crossing
+        assert_eq!(
+            h.rows(),
+            [
+                row(0, 110, "active", "code.exe", "x"),
+                away(110, 200),
+                row(200, 205, "afk", "code.exe", "x"),
+            ]
+        );
+    }
+
+    // ---- SPEC §4.4 case 4 -------------------------------------------------
+
+    #[test]
+    fn case4_no_input_for_200s_is_afk_back_to_the_last_input() {
+        let mut h = Harness::new();
+        let w = window("code.exe", "x");
+        h.ticks(20, Some(&w), true); // last input at 19 s
+        h.ticks(179, Some(&w), false); // ticks 20..=198: idle < 180 s
+        assert_eq!(
+            h.rows(),
+            [row(0, 199, "active", "code.exe", "x")],
+            "pending time is written as active until the crossing"
+        );
+        h.ticks(21, Some(&w), false); // crossing at 199 s, idle 200 s at 219 s
+        assert_eq!(
+            h.rows(),
+            [
+                row(0, 19, "active", "code.exe", "x"),
+                row(19, 220, "afk", "code.exe", "x"),
+            ]
+        );
+    }
+
+    #[test]
+    fn input_between_ticks_splits_at_the_input_time() {
+        let mut h = Harness::new();
+        let w = window("code.exe", "x");
+        h.ticks(10, Some(&w), true); // input at 9 s
+        h.last_input_ms = T0 + 9_500; // more input at 9.5 s, seen by the 10 s tick
+        h.ticks(185, Some(&w), false); // crossing at 189.5 s → tick 190
+        h.collector.flush().expect("flush");
+        let rows = stored_rows(h.collector.store());
+        assert_eq!(rows.len(), 2);
+        assert_eq!(
+            (rows[0].0, rows[0].1, rows[0].2.as_str()),
+            (0, 9_500, "active")
+        );
+        assert_eq!(
+            (rows[1].0, rows[1].1, rows[1].2.as_str()),
+            (9_500, 195_000, "afk")
+        );
+    }
+
+    #[test]
+    fn input_after_afk_starts_active_and_a_later_crossing_rewrites_only_new_time() {
+        let mut h = Harness::new();
+        let w = window("code.exe", "x");
+        h.tick(Some(&w), true); // input at 0
+        h.ticks(189, Some(&w), false); // crossing at 180 s; afk to 190 s
+        h.ticks(10, Some(&w), true); // input 190..=199 s
+        h.ticks(190, Some(&w), false); // crossing at 379 s; afk to 390 s
+        assert_eq!(
+            h.rows(),
+            [
+                // Input at exactly 0 s: no active time is left before it.
+                row(0, 190, "afk", "code.exe", "x"),
+                row(190, 199, "active", "code.exe", "x"),
+                row(199, 390, "afk", "code.exe", "x"),
+            ]
+        );
+    }
+
+    // ---- SPEC §4.4 case 8 -------------------------------------------------
+
+    #[test]
+    fn case8_input_resuming_at_170s_keeps_the_whole_stretch_active() {
+        let mut h = Harness::new();
+        let w = window("code.exe", "x");
+        h.ticks(20, Some(&w), true); // last input at 19 s
+        h.ticks(170, Some(&w), false); // ticks 20..=189: idle up to 170 s
+        h.ticks(30, Some(&w), true); // input resumes at 190 s
+        assert_eq!(h.rows(), [row(0, 220, "active", "code.exe", "x")]);
+    }
+
+    // ---- SPEC §4.4 case 9 -------------------------------------------------
+
+    #[test]
+    fn case9_focus_stolen_by_a_popup_reclassifies_both_apps() {
+        let mut h = Harness::new();
+        let code = window("code.exe", "x");
+        let popup = window("updater.exe", "Update available");
+        h.ticks(10, Some(&code), true); // last input at 9 s
+        h.ticks(50, Some(&code), false); // 10..=59 s
+        h.ticks(140, Some(&popup), false); // 60..=199 s, crossing at 189 s
+        assert_eq!(
+            h.rows(),
+            [
+                row(0, 9, "active", "code.exe", "x"),
+                row(9, 60, "afk", "code.exe", "x"),
+                row(60, 200, "afk", "updater.exe", "Update available"),
+            ]
+        );
+    }
+
+    #[test]
+    fn starting_while_idle_does_not_touch_earlier_rows() {
+        let mut h = Harness::new();
+        let w = window("code.exe", "x");
+        h.ticks(5, Some(&w), true);
+        h.collector.flush().expect("flush");
+        // A new collector (app restart) on the same DB, user idle for 10 min.
+        let conn = std::mem::replace(
+            &mut h.collector,
+            Collector::new(open_in_memory().expect("db")),
+        )
+        .store;
+        h.collector = Collector::new(conn);
+        h.skip(600_000);
+        h.ticks(3, Some(&w), false);
+        assert_eq!(
+            h.rows(),
+            [
+                row(0, 5, "active", "code.exe", "x"),
+                row(605, 608, "afk", "code.exe", "x"),
+            ]
+        );
+    }
+
+    #[test]
+    fn no_window_is_stored_without_app_or_title() {
+        let mut h = Harness::new();
+        let w = window("code.exe", "x");
+        h.ticks(3, Some(&w), true);
+        h.ticks(2, None, true);
+        assert_eq!(
+            h.rows(),
+            [
+                row(0, 3, "active", "code.exe", "x"),
+                (3000, 5000, "active".into(), None, None),
+            ]
+        );
+    }
+
+    #[test]
+    fn empty_title_is_stored_as_null() {
+        let mut h = Harness::new();
+        h.ticks(2, Some(&window("game.exe", "")), true);
+        assert_eq!(
+            h.rows(),
+            [(0, 2000, "active".into(), Some("game.exe".into()), None)]
+        );
+    }
+
+    // ---- Batched persistence (SPEC §3.2) ----------------------------------
+
+    /// A SQLite store that counts write transactions (calls that changed
+    /// rows) and can be made to fail.
+    struct CountingStore {
+        conn: Connection,
+        writes: usize,
+        fail: bool,
+    }
+
+    impl CountingStore {
+        fn new() -> Self {
+            Self {
+                conn: open_in_memory().expect("db"),
+                writes: 0,
+                fail: false,
+            }
+        }
+
+        fn counted<T>(&mut self, f: impl FnOnce(&mut Connection) -> Result<T>) -> Result<T> {
+            let before = self.conn.total_changes();
+            let out = f(&mut self.conn);
+            if self.conn.total_changes() != before {
+                self.writes += 1;
+            }
+            out
+        }
+    }
+
+    impl SegmentStore for CountingStore {
+        fn app_id(&mut self, exe_name: &str, exe_path: &str, now_ms: i64) -> Result<AppId> {
+            self.counted(|c| c.app_id(exe_name, exe_path, now_ms))
+        }
+
+        fn title_id(&mut self, text: &str) -> Result<TitleId> {
+            self.counted(|c| c.title_id(text))
+        }
+
+        fn write_segments(&mut self, segs: &[Segment]) -> Result<Vec<SegmentId>> {
+            if self.fail {
+                return Err(crate::error::Error::Invariant("disk full".into()));
+            }
+            self.counted(|c| c.write_segments(segs))
+        }
+
+        fn replace_segments(&mut self, segs: &[Segment]) -> Result<Vec<SegmentId>> {
+            self.counted(|c| c.replace_segments(segs))
+        }
+    }
+
+    /// Runs `n` ticks and returns the clock offsets (s) of the ticks that
+    /// wrote to the store.
+    fn write_times(
+        h: &mut Harness<CountingStore>,
+        n: usize,
+        mut window_at: impl FnMut(usize) -> WindowInfo,
+    ) -> Vec<i64> {
+        let mut times = Vec::new();
+        for i in 0..n {
+            let before = h.collector.store().writes;
+            let t = (h.clock.now_ms() - T0) / 1000;
+            h.tick(Some(&window_at(i)), true);
+            if h.collector.store().writes != before {
+                times.push(t);
+            }
+        }
+        times
+    }
+
+    fn assert_spaced(times: &[i64]) {
+        assert!(
+            times.windows(2).all(|p| p[1] - p[0] >= 10),
+            "writes closer than 10 s: {times:?}"
+        );
+    }
+
+    #[test]
+    fn steady_state_writes_at_most_one_transaction_per_10s() {
+        let mut h = Harness::with_store(CountingStore::new());
+        let w = window("code.exe", "main.rs - Code");
+        let times = write_times(&mut h, 600, |_| w.clone());
+        // The first tick writes the dictionary rows; then one flush every 10 s.
+        assert_eq!(times.first(), Some(&0));
+        assert_spaced(&times[1..]);
+        assert_eq!(times.len(), 1 + 59, "{times:?}");
+        h.collector.flush().expect("flush");
+        assert_eq!(
+            stored_rows(&h.collector.store().conn),
+            [row(0, 600, "active", "code.exe", "main.rs - Code")]
+        );
+    }
+
+    #[test]
+    fn switching_between_known_windows_is_still_batched() {
+        let mut h = Harness::with_store(CountingStore::new());
+        let (a, b) = (window("code.exe", "a"), window("chrome.exe", "b"));
+        // Learn both windows' dictionary ids first.
+        h.tick(Some(&a), true);
+        h.tick(Some(&b), true);
+        // Then switch every 2 s for 2 minutes: 60 segments, 12 transactions.
+        let times = write_times(&mut h, 120, |i| {
+            if i / 2 % 2 == 0 { a.clone() } else { b.clone() }
+        });
+        assert_spaced(&times);
+        assert_eq!(times.len(), 12, "{times:?}");
+        h.collector.flush().expect("flush");
+        let rows = stored_rows(&h.collector.store().conn);
+        assert_eq!(rows.len(), 2 + 60);
+        assert_sane(&rows);
+        assert_eq!(rows.last().map(|r| r.1), Some(122_000));
+    }
+
+    #[test]
+    fn nothing_is_stored_before_the_first_flush() {
+        let mut h = Harness::new();
+        let w = window("code.exe", "x");
+        h.ticks(5, Some(&w), true);
+        h.tick(Some(&window("code.exe", "y")), true);
+        assert!(stored_rows(h.collector.store()).is_empty());
+        // The 10 s flush writes the closed segment and the open one together.
+        h.ticks(5, Some(&w), true);
+        assert_eq!(
+            stored_rows(h.collector.store()),
+            [
+                row(0, 5, "active", "code.exe", "x"),
+                row(5, 6, "active", "code.exe", "y"),
+                row(6, 11, "active", "code.exe", "x"),
+            ]
+        );
+        // Afterwards the open segment's end is updated, not re-inserted.
+        h.ticks(10, Some(&w), true);
+        assert_eq!(
+            stored_rows(h.collector.store()).last(),
+            Some(&row(6, 21, "active", "code.exe", "x"))
+        );
+    }
+
+    #[test]
+    fn a_system_event_flushes_at_once() {
+        let mut h = Harness::new();
+        let w = window("code.exe", "x");
+        h.ticks(3, Some(&w), true);
+        h.event(SystemEventKind::Lock);
+        assert_eq!(
+            stored_rows(h.collector.store()),
+            [row(0, 3, "active", "code.exe", "x"), away(3, 3)]
+        );
+    }
+
+    #[test]
+    fn a_failed_flush_keeps_the_batch_and_retries() {
+        let mut h = Harness::with_store(CountingStore::new());
+        let (a, b) = (window("code.exe", "a"), window("code.exe", "b"));
+        h.ticks(4, Some(&a), true);
+        h.collector.store.fail = true;
+        h.ticks(6, Some(&b), true); // no flush due before 10 s
+        assert!(h.try_tick(Some(&b), true).is_err(), "the 10 s flush fails");
+        h.ticks(5, Some(&a), true);
+        h.collector.store.fail = false;
+        h.collector.flush().expect("retry");
+        assert_eq!(
+            stored_rows(&h.collector.store().conn),
+            [
+                row(0, 4, "active", "code.exe", "a"),
+                row(4, 11, "active", "code.exe", "b"),
+                row(11, 16, "active", "code.exe", "a"),
+            ]
+        );
+    }
+
+    // ---- SPEC §4.4 case 12 ------------------------------------------------
+
+    /// Every stored segment has `end ≥ start` and none overlap.
+    fn assert_sane(rows: &[Row]) {
+        assert!(
+            rows.iter().all(|r| r.1 >= r.0),
+            "negative duration: {rows:?}"
+        );
+        assert!(
+            rows.windows(2).all(|p| p[0].1 <= p[1].0),
+            "overlap: {rows:?}"
+        );
+    }
+
+    #[test]
+    fn case12_wall_clock_jump_back_closes_the_segment_without_overlap() {
+        let mut h = Harness::new();
+        let w = window("code.exe", "x");
+        h.ticks(60, Some(&w), true); // [0, 60)
+        h.clock.jump_wall(-30_000); // next heartbeat at wall 30 s
+        h.ticks(40, Some(&w), true); // wall 30..=69 s
+        let rows = h.rows();
+        assert_sane(&rows);
+        assert_eq!(
+            rows,
+            [
+                row(0, 60, "active", "code.exe", "x"),
+                // Wall 30..60 s is already stored: recording resumes at 60 s.
+                row(60, 70, "active", "code.exe", "x"),
+            ]
+        );
+    }
+
+    #[test]
+    fn case12_wall_clock_jump_forward_starts_fresh_without_away() {
+        let mut h = Harness::new();
+        let w = window("code.exe", "x");
+        h.ticks(60, Some(&w), true);
+        h.clock.jump_wall(3_600_000);
+        h.ticks(10, Some(&w), true);
+        let rows = h.rows();
+        assert_sane(&rows);
+        assert_eq!(
+            rows,
+            [
+                row(0, 60, "active", "code.exe", "x"),
+                row(3660, 3670, "active", "code.exe", "x"),
+            ]
+        );
+    }
+
+    #[test]
+    fn small_clock_corrections_keep_merging() {
+        let mut h = Harness::new();
+        let w = window("code.exe", "x");
+        h.ticks(10, Some(&w), true);
+        h.clock.jump_wall(2000); // NTP nudge under 5 s
+        h.ticks(10, Some(&w), true);
+        assert_eq!(h.rows(), [row(0, 22, "active", "code.exe", "x")]);
+    }
+
+    #[test]
+    fn clock_jump_back_inside_the_open_segment_never_shrinks_it() {
+        let mut h = Harness::new();
+        let w = window("code.exe", "x");
+        let b = window("chrome.exe", "y");
+        h.ticks(20, Some(&w), true); // [0, 20)
+        h.clock.jump_wall(-10_000); // wall 10 s
+        h.ticks(5, Some(&b), true); // 10..=14 s: before the floor, dropped
+        h.event(SystemEventKind::Lock); // wall 15 s
+        h.skip(10_000);
+        h.event(SystemEventKind::Unlock); // wall 25 s
+        h.ticks(5, Some(&b), true); // 25..=29 s
+        let rows = h.rows();
+        assert_sane(&rows);
+        assert_eq!(
+            rows,
+            [
+                row(0, 20, "active", "code.exe", "x"),
+                away(20, 25),
+                row(25, 30, "active", "chrome.exe", "y"),
+            ]
+        );
+    }
+
+    // Found by the case 15 property test: backward corrections under the
+    // 5 s jump threshold, and jumps the gap rules then act on.
+
+    #[test]
+    fn small_correction_back_after_a_gap_does_not_overlap() {
+        let mut h = Harness::new();
+        let w = window("code.exe", "x");
+        h.tick(Some(&w), true); // [0, 1)
+        h.skip(531);
+        h.clock.jump_wall(-3002); // under the jump threshold...
+        h.skip(2470); // ...and a 3 s hole closes the segment
+        h.ticks(2, Some(&w), true); // wall 999 ms (before the closed end: dropped), 1999 ms
+        let rows = h.rows();
+        assert_sane(&rows);
+        let spans: Vec<_> = rows.iter().map(|r| (r.0, r.1)).collect();
+        assert_eq!(spans, [(0, 1000), (1999, 2999)]);
+    }
+
+    #[test]
+    fn small_correction_back_during_pending_rewrites_without_overlap() {
+        let mut h = Harness::new();
+        let w = window("code.exe", "x");
+        h.tick(Some(&w), true); // input at 0
+        h.ticks(180, Some(&w), false); // crossing at 180 s: AFK from 0
+        h.clock.jump_wall(-2001);
+        h.tick(Some(&w), false); // wall 179 s, behind the AFK segment's end
+        h.last_input_ms = h.clock.now_ms() - 179_000; // input at 1 s seen late
+        h.ticks(2, Some(&w), false); // active, then crossing again
+        assert_sane(&h.rows());
+    }
+
+    #[test]
+    fn unknown_gap_wholly_before_stored_time_is_not_inserted() {
+        let mut h = Harness::new();
+        let w = window("code.exe", "x");
+        h.tick(Some(&w), true); // [0, 1)
+        h.clock.jump_wall(-327_618); // jump back: nothing before 1 s again
+        h.tick(Some(&w), true); // dropped
+        h.skip(60_001); // > 60 s hole, entirely before 1 s of wall time
+        h.ticks(103, Some(&w), true); // dropped
+        h.skip(162_618);
+        h.event(SystemEventKind::Suspend); // wall 1 ms: away starts at the 1 s floor
+        let rows = h.rows();
+        assert_sane(&rows);
+        assert_eq!(rows, [row(0, 1, "active", "code.exe", "x"), away(1, 1)]);
+    }
+
+    #[test]
+    fn clock_jump_back_during_pending_does_not_rewrite_old_time() {
+        let mut h = Harness::new();
+        let w = window("code.exe", "x");
+        h.tick(Some(&w), true); // input at 0
+        h.ticks(99, Some(&w), false); // 1..=99 s pending
+        h.clock.jump_wall(-50_000); // wall 50 s; the test's input stays at 0
+        h.ticks(150, Some(&w), false); // wall 50..=199 s: crossing at 180 s
+        let rows = h.rows();
+        assert_sane(&rows);
+        assert_eq!(
+            rows,
+            [
+                row(0, 100, "active", "code.exe", "x"),
+                row(100, 200, "afk", "code.exe", "x"),
+            ]
+        );
+    }
+
+    // ---- SPEC §4.4 case 10 ------------------------------------------------
+
+    #[test]
+    fn case10_lock_at_idle_100s_is_active_until_lock_then_away_then_active() {
+        let mut h = Harness::new();
+        let w = window("code.exe", "x");
+        h.ticks(20, Some(&w), true); // last input at 19 s
+        h.ticks(100, Some(&w), false); // 20..=119 s: idle 100 s, pending
+        h.event(SystemEventKind::Lock); // at 120 s
+        h.ticks(60, Some(&w), false); // the sampler keeps running while locked
+        h.event(SystemEventKind::Unlock); // at 180 s
+        // No input after the unlock: the unlock itself counts as input, so
+        // 20 s later (raw idle 181 s) it is still active.
+        h.ticks(20, Some(&w), false);
+        assert_eq!(
+            h.rows(),
+            [
+                row(0, 120, "active", "code.exe", "x"),
+                away(120, 180),
+                row(180, 200, "active", "code.exe", "x"),
+            ]
+        );
+        assert_eq!(
+            away_reasons(h.collector.store()),
+            [None, Some("lock".into()), None]
+        );
+    }
+
+    #[test]
+    fn unlock_counts_as_input_for_the_threshold() {
+        let mut h = Harness::new();
+        let w = window("code.exe", "x");
+        h.tick(Some(&w), true); // last input at 0
+        h.event(SystemEventKind::Lock); // at 1 s
+        h.skip(9_000);
+        h.event(SystemEventKind::Unlock); // at 10 s
+        h.ticks(181, Some(&w), false); // 10..=190 s: crossing at 190 s
+        assert_eq!(
+            h.rows(),
+            [
+                row(0, 1, "active", "code.exe", "x"),
+                away(1, 10),
+                row(10, 191, "afk", "code.exe", "x"),
+            ],
+            "AFK back to the unlock, not to the last real input"
+        );
+    }
+
+    #[test]
+    fn lock_while_afk_cuts_the_afk_segment() {
+        let mut h = Harness::new();
+        let w = window("code.exe", "x");
+        h.tick(Some(&w), true);
+        h.ticks(199, Some(&w), false); // crossing at 180 s, afk to 200 s
+        h.event(SystemEventKind::Lock); // at 200 s
+        h.ticks(5, Some(&w), false);
+        assert_eq!(
+            h.rows(),
+            [row(0, 200, "afk", "code.exe", "x"), away(200, 205)]
+        );
+    }
+
+    #[test]
+    fn lock_mid_tick_cuts_the_open_segment_at_the_event() {
+        let mut h = Harness::new();
+        let w = window("code.exe", "x");
+        h.ticks(10, Some(&w), true); // open segment [0, 10 s)
+        h.clock.advance(400);
+        // A lock 400 ms into the next tick, then that tick's heartbeat.
+        h.event(SystemEventKind::Lock);
+        h.tick(Some(&w), false);
+        let rows = h.rows();
+        assert_eq!(
+            rows.iter().map(|r| (r.0, r.1)).collect::<Vec<_>>(),
+            [(0, 10_000), (10_400, 11_400)]
+        );
+    }
+
+    // ---- SPEC §4.4 case 11 ------------------------------------------------
+
+    #[test]
+    fn case11_suspend_resume_is_one_away_segment_over_the_sleep() {
+        let mut h = Harness::new();
+        let w = window("code.exe", "x");
+        h.ticks(30, Some(&w), true);
+        h.event(SystemEventKind::Suspend); // at 30 s
+        h.skip(3_600_000); // asleep: no heartbeats
+        h.event(SystemEventKind::Resume); // at 3630 s
+        h.ticks(10, Some(&w), true);
+        assert_eq!(
+            h.rows(),
+            [
+                row(0, 30, "active", "code.exe", "x"),
+                away(30, 3630),
+                row(3630, 3640, "active", "code.exe", "x"),
+            ]
+        );
+        assert_eq!(
+            away_reasons(h.collector.store()),
+            [None, Some("sleep".into()), None]
+        );
+    }
+
+    #[test]
+    fn lock_sleep_resume_unlock_switches_reasons_at_each_event() {
+        let mut h = Harness::new();
+        let w = window("code.exe", "x");
+        h.ticks(10, Some(&w), true);
+        h.event(SystemEventKind::Lock); // 10 s
+        h.ticks(20, Some(&w), false);
+        h.event(SystemEventKind::Suspend); // 30 s
+        h.skip(600_000);
+        h.event(SystemEventKind::Resume); // 630 s: still on the lock screen
+        h.ticks(15, Some(&w), false);
+        h.event(SystemEventKind::Unlock); // 645 s
+        h.ticks(5, Some(&w), true);
+        assert_eq!(
+            h.rows(),
+            [
+                row(0, 10, "active", "code.exe", "x"),
+                away(10, 30),
+                away(30, 630),
+                away(630, 645),
+                row(645, 650, "active", "code.exe", "x"),
+            ]
+        );
+        assert_eq!(
+            away_reasons(h.collector.store()),
+            [
+                None,
+                Some("lock".into()),
+                Some("sleep".into()),
+                Some("lock".into()),
+                None
+            ]
+        );
+    }
+
+    #[test]
+    fn disconnect_and_reconnect_is_away_disconnect() {
+        let mut h = Harness::new();
+        let w = window("code.exe", "x");
+        h.ticks(5, Some(&w), true);
+        h.event(SystemEventKind::Disconnect);
+        h.skip(10_000);
+        h.event(SystemEventKind::Connect);
+        h.ticks(5, Some(&w), true);
+        assert_eq!(
+            h.rows(),
+            [
+                row(0, 5, "active", "code.exe", "x"),
+                away(5, 15),
+                row(15, 20, "active", "code.exe", "x"),
+            ]
+        );
+        assert_eq!(
+            away_reasons(h.collector.store())[1],
+            Some("disconnect".into())
+        );
+    }
+
+    #[test]
+    fn heartbeat_sampled_before_an_event_is_dropped() {
+        let mut h = Harness::new();
+        let w = window("code.exe", "x");
+        h.ticks(5, Some(&w), true);
+        // Sampled at 5 s, but delivered after a suspend received at 5.5 s.
+        let stale = Heartbeat {
+            ts_ms: h.clock.now_ms(),
+            mono_ms: h.clock.mono_ms(),
+            window: Some(w.clone()),
+            last_input_ms: h.clock.now_ms(),
+            last_gamepad_ms: None,
+            audio_focused: false,
+            fullscreen: false,
+            mic_active: false,
+            audible_others: Vec::new(),
+        };
+        h.clock.advance(500);
+        h.event(SystemEventKind::Suspend);
+        h.collector.on_heartbeat(&stale).expect("stale");
+        h.skip(60_000);
+        h.event(SystemEventKind::Resume); // 65.5 s
+        let rows = h.rows();
+        assert_eq!(
+            rows.iter()
+                .map(|r| (r.0, r.1, r.2.as_str()))
+                .collect::<Vec<_>>(),
+            [(0, 5_000, "active"), (5_500, 65_500, "away")]
+        );
+    }
+
+    #[test]
+    fn end_session_starts_a_final_shutdown_segment() {
+        let mut h = Harness::new();
+        let w = window("code.exe", "x");
+        h.ticks(5, Some(&w), true);
+        h.event(SystemEventKind::EndSession);
+        h.event(SystemEventKind::Unlock); // ignored: shutdown is final
+        h.ticks(2, Some(&w), true);
+        assert_eq!(h.rows(), [row(0, 5, "active", "code.exe", "x"), away(5, 7)]);
+        assert_eq!(
+            away_reasons(h.collector.store())[1],
+            Some("shutdown".into())
+        );
+    }
+
+    #[test]
+    fn repeated_events_change_nothing() {
+        let mut h = Harness::new();
+        let w = window("code.exe", "x");
+        h.ticks(5, Some(&w), true);
+        h.event(SystemEventKind::Unlock); // not locked: no-op
+        h.ticks(5, Some(&w), true);
+        h.event(SystemEventKind::Lock);
+        h.skip(1000);
+        h.event(SystemEventKind::Lock);
+        h.skip(1000);
+        h.event(SystemEventKind::Unlock);
+        h.ticks(1, Some(&w), true);
+        assert_eq!(
+            h.rows(),
+            [
+                row(0, 10, "active", "code.exe", "x"),
+                away(10, 12),
+                row(12, 13, "active", "code.exe", "x"),
+            ]
+        );
+    }
+
+    // ---- SPEC §4.4 case 15 ------------------------------------------------
+
+    mod invariant {
+        use proptest::prelude::*;
+
+        use super::*;
+
+        /// One scripted step of a random run.
+        #[derive(Debug, Clone)]
+        enum Op {
+            /// `n` heartbeats on window `w` (0: no window), with or without input.
+            Ticks {
+                n: usize,
+                w: usize,
+                input: bool,
+            },
+            /// Input between ticks, `ms` before now (may predate earlier ticks).
+            InputAt {
+                ms: u64,
+            },
+            /// No heartbeats for `ms` (sleep, hung sampler).
+            Skip {
+                ms: u64,
+            },
+            /// Sub-second advance, so events land between ticks.
+            Nudge {
+                ms: u64,
+            },
+            /// The wall clock moves by `ms` (an NTP nudge or a real jump).
+            Jump {
+                ms: i64,
+            },
+            Event(SystemEventKind),
+            Flush,
+        }
+
+        fn event_kind() -> impl Strategy<Value = SystemEventKind> {
+            prop_oneof![
+                4 => Just(SystemEventKind::Lock),
+                4 => Just(SystemEventKind::Unlock),
+                3 => Just(SystemEventKind::Suspend),
+                3 => Just(SystemEventKind::Resume),
+                2 => Just(SystemEventKind::Disconnect),
+                2 => Just(SystemEventKind::Connect),
+                1 => Just(SystemEventKind::EndSession),
+            ]
+        }
+
+        fn op() -> impl Strategy<Value = Op> {
+            prop_oneof![
+                // Short runs switch windows often; long idle runs cross the
+                // AFK threshold and trigger the retroactive rewrite.
+                10 => (1..15usize, 0..4usize, any::<bool>())
+                    .prop_map(|(n, w, input)| Op::Ticks { n, w, input }),
+                3 => (100..260usize, 0..4usize)
+                    .prop_map(|(n, w)| Op::Ticks { n, w, input: false }),
+                2 => (0..300_000u64).prop_map(|ms| Op::InputAt { ms }),
+                3 => prop_oneof![0..5_000u64, 5_000..200_000u64].prop_map(|ms| Op::Skip { ms }),
+                3 => (1..1000u64).prop_map(|ms| Op::Nudge { ms }),
+                2 => prop_oneof![-4_000..4_000i64, -600_000..600_000i64]
+                    .prop_map(|ms| Op::Jump { ms }),
+                5 => event_kind().prop_map(Op::Event),
+                1 => Just(Op::Flush),
+            ]
+        }
+
+        /// `(start, end)` of every stored `main` segment, by start.
+        fn main_spans(conn: &Connection) -> Vec<(i64, i64)> {
+            let mut stmt = conn
+                .prepare(
+                    "SELECT start_ms, end_ms FROM segments WHERE layer = 'main' \
+                     ORDER BY start_ms, end_ms",
+                )
+                .expect("prepare");
+            stmt.query_map([], |r| Ok((r.get(0)?, r.get(1)?)))
+                .expect("query")
+                .collect::<rusqlite::Result<_>>()
+                .expect("rows")
+        }
+
+        fn run(ops: &[Op]) -> Vec<(i64, i64)> {
+            let windows = [
+                None,
+                Some(window("code.exe", "a.rs - Code")),
+                Some(window("code.exe", "b.rs - Code")),
+                Some(window("chrome.exe", "Docs")),
+            ];
+            let mut h = Harness::new();
+            for op in ops {
+                match *op {
+                    Op::Ticks { n, w, input } => h.ticks(n, windows[w].as_ref(), input),
+                    Op::InputAt { ms } => {
+                        h.last_input_ms = h.clock.now_ms() - i64::try_from(ms).expect("ms");
+                    }
+                    Op::Skip { ms } | Op::Nudge { ms } => h.skip(ms),
+                    Op::Jump { ms } => h.clock.jump_wall(ms),
+                    Op::Event(kind) => h.event(kind),
+                    Op::Flush => h.collector.flush().expect("flush"),
+                }
+            }
+            h.collector.flush().expect("flush");
+            main_spans(h.collector.store())
+        }
+
+        proptest! {
+            #![proptest_config(ProptestConfig::with_cases(1000))]
+
+            /// SPEC §4.4 case 15: after any sequence of heartbeats, events,
+            /// gaps and clock jumps, every stored `main` segment has
+            /// `end ≥ start` and no two share any time. An empty segment
+            /// (`start == end`, e.g. a lock and unlock in the same ms) holds
+            /// no time, so it cannot overlap.
+            #[test]
+            fn case15_main_segments_never_overlap(ops in prop::collection::vec(op(), 1..40)) {
+                let spans = run(&ops);
+                for &(start, end) in &spans {
+                    prop_assert!(end >= start, "negative duration {start}..{end}: {spans:?}");
+                }
+                let timed: Vec<_> = spans.iter().filter(|s| s.1 > s.0).collect();
+                for p in timed.windows(2) {
+                    prop_assert!(p[0].1 <= p[1].0, "overlap {:?} / {:?}: {spans:?}", p[0], p[1]);
+                }
+            }
+        }
+    }
+}

@@ -89,22 +89,23 @@ struct AudioSource { pid: u32, exe_name: String /*lowercase*/, exe_path: String 
 
 | Signal | API | Notes |
 | --- | --- | --- |
-| Foreground window | `GetForegroundWindow`, `GetWindowTextW`, `GetWindowThreadProcessId` | `IsIconic` or shell classes (`Progman`, `WorkerW`, `Shell_TrayWnd`) → `window = None`. UWP: resolve `ApplicationFrameHost.exe` to the hosted child process via `EnumChildWindows`. |
-| Process info | `OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION)` + `QueryFullProcessImageNameW`; display name from the exe's `FileDescription` | Cached by `(pid, process creation time)` so a reused pid is not misidentified. If access is denied (elevated process), use `exe_name` = `"<elevated>"`, still tracked. |
+| Foreground window | `GetForegroundWindow`, `GetWindowTextW`, `GetWindowThreadProcessId` | `IsIconic` or shell classes (`Progman`, `WorkerW`, `Shell_TrayWnd`, `Shell_SecondaryTrayWnd`) → `window = None`. UWP: resolve `ApplicationFrameHost.exe` to the hosted child process via `EnumChildWindows` (the first child owned by another pid; if none yet, report the frame host). |
+| Process info | `OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION)` + `QueryFullProcessImageNameW`; display name from the exe's `FileDescription` | Cached by `(pid, process creation time)` so a reused pid is not misidentified. If access is denied (elevated process), use `exe_name` = `"<elevated>"` with an empty path, still tracked and not cached. The cache is LRU-bounded (64 processes). The `FileDescription` display name is read when an app is first stored, not per tick. |
 | Keyboard/mouse idle | `GetLastInputInfo` | Tick count → wall clock: `now_ms - (GetTickCount64() - dwTime)`. Handle 32-bit `dwTime` wrap. |
 | Gamepad | XInput (`XInputGetState`, packet number change = input; sticks with a deadzone, triggers > 30) | Poll connected slots every tick; re-probe disconnected slots every 5 s (probing an empty slot is slow). XInput works for background processes; Windows.Gaming.Input (gilrs default backend) may not. DirectInput-only pads: post-MVP via gilrs. |
 | Audio | Core Audio: `IMMDeviceEnumerator` → default render endpoint → `IAudioSessionManager2` → sessions → `IAudioSessionControl2::GetProcessId` + `IAudioMeterInformation::GetPeakValue` | See 2.4. Re-enumerate sessions every 2 s; read peak meters every tick. |
 | Microphone | Same, on the default **capture** endpoint: any session in `AudioSessionStateActive` | Global signal (a call in Discord counts while another app is focused). |
 | Fullscreen | `MonitorFromWindow` + `GetMonitorInfoW`; window rect (`DwmGetWindowAttribute(DWMWA_EXTENDED_FRAME_BOUNDS)`) equals the monitor rect, ±2 px | Shell classes excluded. |
-| Lock/unlock | `WTSRegisterSessionNotification` on a hidden message-only window: `WTS_SESSION_LOCK/UNLOCK`, `WTS_CONSOLE_DISCONNECT` | Runs on the system-events thread with its own message loop. |
-| Sleep/resume | `WM_POWERBROADCAST`: `PBT_APMSUSPEND`, `PBT_APMRESUMEAUTOMATIC` | Same hidden window. |
-| Shutdown/logoff | `WM_QUERYENDSESSION` / `WM_ENDSESSION` | Flush the open segment synchronously, then exit. |
+| Lock/unlock | `WTSRegisterSessionNotification` on a hidden top-level window (never shown): `WTS_SESSION_LOCK/UNLOCK`, `WTS_CONSOLE_DISCONNECT/CONNECT`, `WTS_REMOTE_DISCONNECT/CONNECT` | Runs on the system-events thread with its own message loop. Not a message-only window: those do not receive the `WM_POWERBROADCAST` and end-session broadcasts. |
+| Sleep/resume | `WM_POWERBROADCAST`: `PBT_APMSUSPEND`, `PBT_APMRESUMEAUTOMATIC` (and `PBT_APMRESUMESUSPEND`, a no-op duplicate) | Same hidden window. |
+| Shutdown/logoff | `WM_QUERYENDSESSION` (always allowed) / `WM_ENDSESSION` (wParam TRUE) | The window procedure sends `EndSession` and blocks until the collector has flushed the open segment (at most 4 s); Windows then ends the process. |
 
 ### 2.3 Gap and clock handling
 
-- `gap = hb.mono_ms - prev.mono_ms`. If `gap > 3000`: close the open segment at its current end.
-- If `gap > 60_000` and no explicit suspend event was received: insert an `away` segment with `away_reason = 'unknown'` for the gap (missed sleep, hung process).
-- If the wall-clock delta and the monotonic delta differ by > 5 s (time change or NTP jump): close the open segment and start fresh. Never write a segment with `end_ms < start_ms`.
+- `gap = hb.mono_ms - prev.mono_ms - 1000`: the hole between the end of the previous sample and this one, the same measure as the §3.2 merge rule. If `gap > 3000`: close the open segment at its current end.
+- If `gap > 60_000` and no system event was received during it: insert an `away` segment with `away_reason = 'unknown'` from the previous sample's end to this heartbeat (missed sleep, hung process). Pending time stays `active`, as when going away. If a system event was received, its boundaries (§4.3) already cover the gap. While already away, the current `away` segment is extended over the gap instead.
+- If the wall-clock delta and the monotonic delta differ by > 5 s (time change or NTP jump), this check replaces the gap rules: close the open segment and start fresh, and drop the pending buffer (its times are on the old clock; it stays stored as `active`). After a backward jump, the time up to the closed segment's end is already stored: heartbeats before it are dropped and no segment starts before it, so `main` segments never overlap. Never write a segment with `end_ms < start_ms`.
+- Smaller backward corrections (≤ 5 s) and sampler jitter are absorbed, not treated as jumps: a sample never starts before the open segment's end (the merger and the pending buffer see the same shifted sample, so the retroactive rewrite still lines up), and after any segment is closed outside the merger (gap, jump) nothing starts before its end; a heartbeat before it is dropped. An `away/unknown` gap that lies wholly before that point is already stored and is not inserted. "Never overlap" means no two `main` segments share any time; an empty segment (`start_ms == end_ms`) holds none.
 - On startup, gaps before the first heartbeat are not backfilled. The UI shows them as "not tracked".
 
 ### 2.4 Audio attribution
@@ -127,6 +128,8 @@ SampleKey { layer, state, app_id?, title_id?, url_id?, alias_id?, private: bool,
 
 A heartbeat at `ts` covers `[ts, ts + 1000)`.
 
+A heartbeat with `window = None` (desktop, minimized window, no foreground window) yields a `main` sample with `app_id` and `title_id` NULL. It counts as used time and is shown as "Desktop". An empty window title is stored as `title_id` NULL.
+
 ### 3.2 Merge rule
 
 ```
@@ -137,8 +140,10 @@ else:
 ```
 
 - Any key change (title change, tab change, state change) closes the segment. No minimum duration; the UI hides tiny segments by aggregation, not deletion.
-- **Persistence:** the open segment is inserted when created and its `end_ms` is updated at most every 10 s, and on close. A crash loses ≤ 10 s.
-- Writes are batched: one transaction per flush containing all closes, inserts and updates.
+- **Persistence:** segment writes are batched in memory and flushed every 10 s (monotonic time): one transaction containing all closed segments, inserts and the open segment's `end_ms`. A new segment is inserted by the next flush, not when created. A crash loses ≤ 10 s.
+- A flush also happens at once on a system event that changes the away state, before a retroactive rewrite (§4.3), on an explicit flush request (end session) and on shutdown. A failed flush keeps the batch and retries it at the next flush.
+- Dictionary rows (`apps`, `titles`, …) are written when first seen, since segments need their ids; a known window costs no write.
+- Readers (the UI) therefore see data up to 10 s old.
 - Main-layer segments never overlap (invariant, covered by a test helper `assert_no_overlap(layer)`).
 
 ### 3.3 Layers
@@ -197,8 +202,11 @@ new input (input_ms advanced): pending is confirmed active (dropped from memory)
 ```
 
 - **Pending buffer.** An in-memory run-length list `[(start, end, SampleKey, signal)]` covering `(input_ms, now]`, at most `T_max = 1800` entries, usually a few.
-- **Retroactive rewrite.** On the crossing tick the writer runs one transaction: trim or split every `main` segment overlapping `(input_ms, now]`, then insert the reclassified runs. Pending samples are written immediately as `active` so the live UI is correct in the common case.
+- **Retroactive rewrite.** On the crossing tick the writer runs one transaction: trim or split every `main` segment overlapping `(input_ms, now]`, then insert the reclassified runs. Pending samples are written immediately as `active` so the live UI is correct in the common case. Only the time the pending runs cover is rewritten: gaps between runs and time before the oldest kept run (buffer full, or the tracker started while already idle) stay as stored. Input confirms the time before `input_ms`; a run that contains `input_ms` keeps only its part after it.
 - Under-threshold reading or watching counts as `active` if input resumes before `T`.
+- **Overlapping away causes.** Lock, sleep and disconnect are tracked as separate flags, each cleared only by its own leave event: unlock clears lock and disconnect, resume clears sleep, connect clears disconnect. End session is final. The user is away while any flag is set; the reason is the strongest one set: `shutdown > sleep > disconnect > lock`. So lock → sleep → resume → unlock gives `away/lock`, `away/sleep`, `away/lock` segments, and resuming onto the lock screen stays away until the unlock.
+- **Away boundaries** are the event times: going away cuts the open segment at the event and opens an `away` segment there; heartbeats while away (the sampler keeps running) extend it; a reason change switches segments at the event; leaving away ends the `away` segment at the event, even across a sleep with no heartbeats (`[suspend, resume]`). Leaving away counts as input at the event time (`input_ms := max(input_ms, event)` from then on).
+- Events and heartbeats share the collector's channel. A heartbeat whose monotonic time is before the latest event's was sampled before it and is dropped.
 - Away segments get `app_id = NULL`. A lock while idle does **not** reclassify pending time as AFK. Pending is resolved as `active` at the lock moment if `idle < T`.
 - Injected or synthetic input (mouse jigglers, remote desktop) counts as input. This is a known limitation, documented in the UI help.
 
@@ -594,6 +602,8 @@ All commands are typed. TS wrappers live in `app/src/api/`.
 | Settings | `settings_get`, `settings_set(key, value)`, `apps_list`, `app_update(id, kind?, threshold?, policy?)` |
 
 🔒 = requires an unlocked PIN session (when a PIN is set).
+
+Temporary (phase 1, removed in task 3.3): `time_by_title(from_ms, to_ms)` returns main-layer time per (app, title) for the minimal "today" page.
 
 ## 10. Non-functional requirements
 

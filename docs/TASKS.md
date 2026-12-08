@@ -1,3 +1,4 @@
+
 # Tasks
 
 Work **one task at a time**, in order. After each task, run the build, tests and lint (see `CLAUDE.md`) and tick the box. Section numbers (§) refer to `docs/SPEC.md`.
@@ -12,28 +13,28 @@ Each phase ends with a **manual check** that a person can do by hand.
   *Done when:* `cargo fmt --all --check`, `cargo clippy --workspace --all-targets -- -D warnings` and `cargo test --workspace` pass on a clean tree.
 - [x] **1.2 Core model.** `model.rs`: `Heartbeat`, `WindowInfo`, `State`, `Layer`, `Segment`, `SampleKey`; `Clock` trait with `SystemClock` and `FakeClock`.
   *Done when:* types compile, and a `FakeClock` test advances time deterministically.
-- [ ] **1.3 DB schema + migrations.** `db/schema.rs`: connection setup pragmas (§5), `user_version` migrations, migration 001 with the full §5 schema; dictionary upserts (`apps`, `titles`, `sites`, `urls`).
+- [x] **1.3 DB schema + migrations.** `db/schema.rs`: connection setup pragmas (§5), `user_version` migrations, migration 001 with the full §5 schema; dictionary upserts (`apps`, `titles`, `sites`, `urls`).
   *Done when:* a test opens an in-memory DB, migrates, and re-running the migrations is a no-op; upserting the same exe twice returns the same id.
-- [ ] **1.4 Foreground window source.** `platform/windows/window.rs` + `process.rs`: foreground hwnd, title, pid, exe name/path (cached by pid + creation time), minimized/shell → `None`, UWP host resolution.
+- [x] **1.4 Foreground window source.** `platform/windows/window.rs` + `process.rs`: foreground hwnd, title, pid, exe name/path (cached by pid + creation time), minimized/shell → `None`, UWP host resolution.
   *Done when:* an `#[ignore]` smoke test prints the current foreground window, and unit tests cover the pid-reuse cache logic.
-- [ ] **1.5 Idle source.** `idle.rs`: `GetLastInputInfo` → wall-clock `last_input_ms`, with 32-bit tick wrap handled.
+- [x] **1.5 Idle source.** `idle.rs`: `GetLastInputInfo` → wall-clock `last_input_ms`, with 32-bit tick wrap handled.
   *Done when:* unit tests for the tick→wall conversion (including wrap) pass.
-- [ ] **1.6 Sampler + naive writer.** `runtime.rs`: 1 Hz drift-corrected sampler thread → collector thread that merges by (app, title) with the §3.2 rule and writes segments (state = `active` if idle < 180 s, else `afk`; no retroactivity yet).
+- [x] **1.6 Sampler + naive writer.** `runtime.rs`: 1 Hz drift-corrected sampler thread → collector thread that merges by (app, title) with the §3.2 rule and writes segments (state = `active` if idle < 180 s, else `afk`; no retroactivity yet).
   *Done when:* merge tests (§4.4 cases 1–3, without the away part) pass.
-- [ ] **1.7 Minimal output.** Wire the runtime into the Tauri app (`lib.rs`), with the DB in `app_local_data_dir`. Replace the template `greet` page with a plain table "today: app, title, duration" refreshed every 5 s. Remove the temporary `[workspace.lints.cargo] unused_dependencies = "allow"` from the root `Cargo.toml`.
+- [x] **1.7 Minimal output.** Wire the runtime into the Tauri app (`lib.rs`), with the DB in `app_local_data_dir`. Replace the template `greet` page with a plain table "today: app, title, duration" refreshed every 5 s. Remove the temporary `[workspace.lints.cargo] unused_dependencies = "allow"` from the root `Cargo.toml`.
   *Done when:* **manual check:** run `pnpm tauri dev`, switch between 3 apps for a few minutes, and the table shows them with plausible durations; `sqlite3 tracker.db "select count(*) from segments"` grows.
 
 ## Phase 2: Segment merging and active / AFK / away states
 
-- [ ] **2.1 Pending buffer + retroactive AFK.** `collector/pending.rs` and `state.rs` per §4.3 (no passive signals yet, policy treated as `none`), with a writer-side trim/split transaction for the retroactive rewrite.
+- [x] **2.1 Pending buffer + retroactive AFK.** `collector/pending.rs` and `state.rs` per §4.3 (no passive signals yet, policy treated as `none`), with a writer-side trim/split transaction for the retroactive rewrite.
   *Done when:* §4.4 cases 4, 8 and 9 pass.
-- [ ] **2.2 System events.** `events.rs`: hidden message-only window on its own thread; lock/unlock, suspend/resume, console disconnect, end session → `SystemEvent`s; the collector produces `away` segments with reasons, and shutdown flushes synchronously.
+- [x] **2.2 System events.** `events.rs`: hidden message-only window on its own thread; lock/unlock, suspend/resume, console disconnect, end session → `SystemEvent`s; the collector produces `away` segments with reasons, and shutdown flushes synchronously.
   *Done when:* cases 10 and 11 pass with fake events; **manual check:** lock the PC (Win+L) for 1 min, unlock, and the DB shows an `away/lock` segment of ~60 s.
-- [ ] **2.3 Gap and clock handling.** §2.3: gaps > 3 s split segments, > 60 s without an event → `away/unknown`, wall/monotonic divergence → fresh segment.
+- [x] **2.3 Gap and clock handling.** §2.3: gaps > 3 s split segments, > 60 s without an event → `away/unknown`, wall/monotonic divergence → fresh segment.
   *Done when:* cases 3 (away part) and 12 pass.
-- [ ] **2.4 Batched persistence.** The open segment is updated at most every 10 s; flushes are batched in one transaction; flush on shutdown.
+- [x] **2.4 Batched persistence.** The open segment is updated at most every 10 s; flushes are batched in one transaction; flush on shutdown.
   *Done when:* a test with a fake clock counts ≤ 1 write transaction per 10 s in steady state; killing the process loses ≤ 10 s (checked manually once).
-- [ ] **2.5 Overlap invariant property test.** `proptest` that generates random heartbeat/event sequences and asserts that no `main` segments overlap and that every `end ≥ start` (case 15).
+- [x] **2.5 Overlap invariant property test.** `proptest` that generates random heartbeat/event sequences and asserts that no `main` segments overlap and that every `end ≥ start` (case 15).
   *Done when:* it runs 1,000 cases green.
 - [ ] **2.6 Phase output.** The minimal page shows the state column and today's totals per state.
   *Done when:* **manual check:** leave the PC idle for 4 min, and the last ~4 min become AFK, including the 3 min before the threshold fired.

@@ -32,9 +32,15 @@ cd app && pnpm tauri dev              # run the app
 ```
 
 ## Workflow
-- **Work one task from `docs/TASKS.md` at a time.** After each task, run fmt, clippy, the build and the tests (plus the pnpm checks once they exist), and fix any failures before moving on. Then tick the task.
+- **Work one task from `docs/TASKS.md` at a time.** After each task, run fmt, clippy, the build and the tests (plus the pnpm checks once they exist), and fix any failures before moving on. Then tick the task and commit it (see Git).
 - Do not start the next task or phase unprompted. Report what changed and how the "done when" check was verified, including any manual check left for the owner.
 - If the spec is wrong or unclear, update `docs/SPEC.md` in the same change and say so. Do not silently diverge.
+
+## Git
+- **Commit after every finished task**, once fmt, clippy, the build and the tests pass and the task is ticked. One commit per task, including its `docs/` changes; the message starts with the task number (e.g. `2.5: overlap invariant property test`).
+- **Never leave files untracked.** Every new file is committed with its task; anything that must not be committed goes in `.gitignore` instead. `git status` is clean after each task.
+- Never commit `dist/`, `target/`, `*.db` or `.idea/workspace.xml` (all gitignored). Do commit `proptest-regressions/`.
+- **No push** unless asked.
 
 ## Coding rules
 - **Keep logic pure and testable.**
@@ -55,4 +61,3 @@ cd app && pnpm tauri dev              # run the app
 - **TS:**
   - `strict` mode; no `any`.
   - UI never computes stats from raw segments; ask Rust for aggregates.
-- **Commits:** do not commit `dist/`, `*.db`, or `.idea/workspace.xml`.

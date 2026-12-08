@@ -1,0 +1,239 @@
+//! Connection setup and schema migrations (SPEC §5).
+//!
+//! Migrations are embedded SQL files, applied in order. `PRAGMA user_version`
+//! holds the number of applied migrations. Each migration runs in its own
+//! transaction together with the `user_version` bump, so a failed migration
+//! leaves the database at the previous version.
+
+use std::path::Path;
+use std::time::Duration;
+
+use rusqlite::{Connection, OpenFlags};
+
+use crate::error::{Error, Result};
+
+/// Embedded migrations; index `i` brings the schema to version `i + 1`.
+/// Never edit an entry once it has shipped: append a new one.
+const MIGRATIONS: &[&str] = &[include_str!("migrations/001_initial.sql")];
+
+/// The schema version this build migrates to.
+pub const SCHEMA_VERSION: i64 = MIGRATIONS.len() as i64;
+
+/// How long a connection waits on a lock held by another connection.
+const BUSY_TIMEOUT: Duration = Duration::from_millis(2000);
+
+/// Opens (creating if needed) the database file, configures it and migrates it.
+pub fn open(path: &Path) -> Result<Connection> {
+    let mut conn = Connection::open(path)?;
+    configure(&conn)?;
+    migrate(&mut conn)?;
+    Ok(conn)
+}
+
+/// Opens an existing database read-only (for queries). It must already be migrated.
+pub fn open_read_only(path: &Path) -> Result<Connection> {
+    let conn = Connection::open_with_flags(
+        path,
+        OpenFlags::SQLITE_OPEN_READ_ONLY | OpenFlags::SQLITE_OPEN_NO_MUTEX,
+    )?;
+    conn.busy_timeout(BUSY_TIMEOUT)?;
+    conn.pragma_update(None, "foreign_keys", true)?;
+    Ok(conn)
+}
+
+/// A configured and migrated in-memory database, for tests.
+pub fn open_in_memory() -> Result<Connection> {
+    let mut conn = Connection::open_in_memory()?;
+    configure(&conn)?;
+    migrate(&mut conn)?;
+    Ok(conn)
+}
+
+/// Applies the connection pragmas from SPEC §5.
+///
+/// `journal_mode=WAL` is persistent in the file; in-memory databases report
+/// `memory` instead, which is fine.
+pub fn configure(conn: &Connection) -> Result<()> {
+    conn.pragma_update_and_check(None, "journal_mode", "WAL", |_| Ok(()))?;
+    conn.pragma_update(None, "synchronous", "NORMAL")?;
+    conn.pragma_update(None, "foreign_keys", true)?;
+    conn.busy_timeout(BUSY_TIMEOUT)?;
+    Ok(())
+}
+
+/// The current `user_version`.
+pub fn schema_version(conn: &Connection) -> Result<i64> {
+    Ok(conn.pragma_query_value(None, "user_version", |r| r.get(0))?)
+}
+
+/// Applies all pending migrations. Running it on an up-to-date database is a no-op.
+///
+/// Fails with [`Error::SchemaTooNew`] if the database comes from a newer build.
+pub fn migrate(conn: &mut Connection) -> Result<()> {
+    let current = schema_version(conn)?;
+    if current > SCHEMA_VERSION {
+        return Err(Error::SchemaTooNew {
+            found: current,
+            supported: SCHEMA_VERSION,
+        });
+    }
+    for (version, sql) in (1_i64..)
+        .zip(MIGRATIONS.iter())
+        .skip(current.max(0) as usize)
+    {
+        let tx = conn.transaction()?;
+        tx.execute_batch(sql)?;
+        tx.pragma_update(None, "user_version", version)?;
+        tx.commit()?;
+        tracing::info!(version, "applied database migration");
+    }
+    Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn table_count(conn: &Connection) -> i64 {
+        conn.query_row(
+            "SELECT count(*) FROM sqlite_schema WHERE type IN ('table', 'index')",
+            [],
+            |r| r.get(0),
+        )
+        .expect("count")
+    }
+
+    #[test]
+    fn in_memory_db_migrates_to_latest() {
+        let conn = open_in_memory().expect("open");
+        assert_eq!(schema_version(&conn).expect("version"), SCHEMA_VERSION);
+        for table in [
+            "apps",
+            "titles",
+            "sites",
+            "urls",
+            "categories",
+            "category_rules",
+            "aliases",
+            "privacy_rules",
+            "segments",
+            "settings",
+        ] {
+            let n: i64 = conn
+                .query_row(
+                    "SELECT count(*) FROM sqlite_schema WHERE type = 'table' AND name = ?1",
+                    [table],
+                    |r| r.get(0),
+                )
+                .expect("query");
+            assert_eq!(n, 1, "missing table {table}");
+        }
+    }
+
+    #[test]
+    fn rerunning_migrations_is_a_no_op() {
+        let mut conn = open_in_memory().expect("open");
+        let before = table_count(&conn);
+        migrate(&mut conn).expect("second migrate");
+        migrate(&mut conn).expect("third migrate");
+        assert_eq!(schema_version(&conn).expect("version"), SCHEMA_VERSION);
+        assert_eq!(table_count(&conn), before);
+    }
+
+    #[test]
+    fn newer_schema_is_rejected() {
+        let mut conn = open_in_memory().expect("open");
+        conn.pragma_update(None, "user_version", SCHEMA_VERSION + 1)
+            .expect("bump");
+        assert!(matches!(
+            migrate(&mut conn),
+            Err(Error::SchemaTooNew { found, supported })
+                if found == SCHEMA_VERSION + 1 && supported == SCHEMA_VERSION
+        ));
+    }
+
+    #[test]
+    fn pragmas_are_applied() {
+        let conn = open_in_memory().expect("open");
+        let fk: i64 = conn
+            .pragma_query_value(None, "foreign_keys", |r| r.get(0))
+            .expect("fk");
+        assert_eq!(fk, 1);
+        // synchronous: NORMAL = 1
+        let sync: i64 = conn
+            .pragma_query_value(None, "synchronous", |r| r.get(0))
+            .expect("sync");
+        assert_eq!(sync, 1);
+    }
+
+    #[test]
+    fn file_db_uses_wal_and_reopens_cleanly() {
+        let dir = std::env::temp_dir().join(format!(
+            "tracker-core-schema-test-{}-{}",
+            std::process::id(),
+            std::time::SystemTime::now()
+                .duration_since(std::time::UNIX_EPOCH)
+                .expect("time")
+                .as_nanos()
+        ));
+        std::fs::create_dir_all(&dir).expect("mkdir");
+        let path = dir.join("tracker.db");
+        {
+            let conn = open(&path).expect("open");
+            let mode: String = conn
+                .pragma_query_value(None, "journal_mode", |r| r.get(0))
+                .expect("mode");
+            assert_eq!(mode, "wal");
+        }
+        {
+            let conn = open(&path).expect("reopen");
+            assert_eq!(schema_version(&conn).expect("version"), SCHEMA_VERSION);
+            let ro = open_read_only(&path).expect("read-only");
+            assert!(ro.execute("DELETE FROM settings", []).is_err());
+        }
+        std::fs::remove_dir_all(&dir).expect("cleanup");
+    }
+
+    #[test]
+    fn schema_constraints_are_enforced() {
+        let conn = open_in_memory().expect("open");
+        // end before start
+        assert!(
+            conn.execute(
+                "INSERT INTO segments (start_ms, end_ms, state) VALUES (10, 5, 'active')",
+                [],
+            )
+            .is_err()
+        );
+        // unknown state
+        assert!(
+            conn.execute(
+                "INSERT INTO segments (start_ms, end_ms, state) VALUES (1, 5, 'idle')",
+                [],
+            )
+            .is_err()
+        );
+        // dangling foreign key
+        assert!(
+            conn.execute(
+                "INSERT INTO segments (start_ms, end_ms, state, app_id) VALUES (1, 5, 'active', 999)",
+                [],
+            )
+            .is_err()
+        );
+        // alias level requires alias_id
+        assert!(
+            conn.execute(
+                "INSERT INTO privacy_rules (match_type, pattern_enc, level, created_ms) \
+                 VALUES ('domain', x'00', 'alias', 0)",
+                [],
+            )
+            .is_err()
+        );
+        conn.execute(
+            "INSERT INTO segments (start_ms, end_ms, state) VALUES (1, 5, 'active')",
+            [],
+        )
+        .expect("valid segment");
+    }
+}

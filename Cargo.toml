@@ -7,19 +7,17 @@ edition = "2024"
 rust-version = "1.85"
 
 [workspace.dependencies]
+proptest = "1"
+rusqlite = { version = "0.43", features = ["bundled"] }
 thiserror = "2"
 tracing = "0.1"
+windows = "0.62"
 
 [workspace.lints.rust]
 unsafe_op_in_unsafe_fn = "deny"
 
 [workspace.lints.clippy]
 all = { level = "warn", priority = -1 }
-
-# TEMPORARY: `tracing` (tracker-core) and `tracker-core` (app) are declared ahead of use.
-# Remove this table in task 1.7 once the runtime is wired into the app.
-[workspace.lints.cargo]
-unused_dependencies = "allow"
 
 # https://tauri.app/concept/size/#cargo-configuration
 [profile.release]

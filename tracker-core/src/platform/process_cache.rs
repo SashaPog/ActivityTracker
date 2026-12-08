@@ -1,0 +1,291 @@
+//! Per-process exe info cache, keyed by `(pid, creation time)` (SPEC §2.2).
+//!
+//! Windows reuses pids, so a cached pid is only trusted while the process
+//! behind it has the same creation time. Checking the creation time is a cheap
+//! open + `GetProcessTimes`; the image path query only runs on a miss.
+//!
+//! The OS access is behind [`ProcessProbe`], so this logic is tested with a fake.
+
+use std::collections::HashMap;
+
+/// `exe_name` used when a process cannot be opened (elevated or protected).
+pub const ELEVATED_EXE_NAME: &str = "<elevated>";
+
+/// Default number of processes kept in the cache.
+pub const DEFAULT_CAPACITY: usize = 64;
+
+/// The exe behind a process.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct ProcessInfo {
+    /// Lowercase file name, e.g. `chrome.exe`.
+    pub exe_name: String,
+    /// Full image path; empty when unknown.
+    pub exe_path: String,
+}
+
+impl ProcessInfo {
+    /// Builds the info from a full image path.
+    pub fn from_path(path: &str) -> Self {
+        Self {
+            exe_name: exe_name_from_path(path),
+            exe_path: path.to_owned(),
+        }
+    }
+
+    /// The placeholder for a process we may not inspect.
+    pub fn elevated() -> Self {
+        Self {
+            exe_name: ELEVATED_EXE_NAME.to_owned(),
+            exe_path: String::new(),
+        }
+    }
+}
+
+/// Lowercase file name of a Windows path (`C:\X\Chrome.EXE` → `chrome.exe`).
+pub fn exe_name_from_path(path: &str) -> String {
+    path.rsplit(['\\', '/'])
+        .next()
+        .unwrap_or(path)
+        .to_lowercase()
+}
+
+/// Why a process could not be opened.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum OpenError {
+    /// The process exists but we lack rights (elevated/protected).
+    Denied,
+    /// The process is gone (or the pid is invalid).
+    Gone,
+}
+
+/// OS access needed by [`ProcessCache`].
+pub trait ProcessProbe {
+    /// An open process; closed on drop.
+    type Handle;
+
+    fn open(&mut self, pid: u32) -> Result<Self::Handle, OpenError>;
+    /// Creation time in any stable unit (FILETIME ticks on Windows).
+    fn creation_time(&mut self, handle: &Self::Handle) -> Option<u64>;
+    /// The full image path.
+    fn image_path(&mut self, handle: &Self::Handle) -> Option<String>;
+}
+
+struct Entry {
+    created: u64,
+    info: ProcessInfo,
+    last_used: u64,
+}
+
+/// Bounded LRU cache of [`ProcessInfo`] by pid, validated by creation time.
+pub struct ProcessCache<P: ProcessProbe> {
+    probe: P,
+    entries: HashMap<u32, Entry>,
+    capacity: usize,
+    /// Logical time for LRU eviction.
+    tick: u64,
+    elevated: ProcessInfo,
+}
+
+impl<P: ProcessProbe> ProcessCache<P> {
+    pub fn new(probe: P) -> Self {
+        Self::with_capacity(probe, DEFAULT_CAPACITY)
+    }
+
+    pub fn with_capacity(probe: P, capacity: usize) -> Self {
+        Self {
+            probe,
+            entries: HashMap::with_capacity(capacity),
+            capacity: capacity.max(1),
+            tick: 0,
+            elevated: ProcessInfo::elevated(),
+        }
+    }
+
+    /// Exe info for `pid`, or `None` if the process is gone.
+    ///
+    /// A process we may not open is reported as [`ELEVATED_EXE_NAME`] (still
+    /// tracked) and is not cached, since its identity cannot be verified.
+    pub fn get(&mut self, pid: u32) -> Option<&ProcessInfo> {
+        self.tick += 1;
+        let handle = match self.probe.open(pid) {
+            Ok(h) => h,
+            Err(OpenError::Denied) => return Some(&self.elevated),
+            Err(OpenError::Gone) => return None,
+        };
+        let Some(created) = self.probe.creation_time(&handle) else {
+            return Some(&self.elevated);
+        };
+
+        let hit = self.entries.get(&pid).is_some_and(|e| e.created == created);
+        if !hit {
+            let Some(path) = self.probe.image_path(&handle) else {
+                return Some(&self.elevated);
+            };
+            if !self.entries.contains_key(&pid) && self.entries.len() >= self.capacity {
+                self.evict_lru();
+            }
+            self.entries.insert(
+                pid,
+                Entry {
+                    created,
+                    info: ProcessInfo::from_path(&path),
+                    last_used: 0,
+                },
+            );
+        }
+
+        let entry = self.entries.get_mut(&pid)?;
+        entry.last_used = self.tick;
+        Some(&entry.info)
+    }
+
+    /// Number of cached processes.
+    pub fn len(&self) -> usize {
+        self.entries.len()
+    }
+
+    pub fn is_empty(&self) -> bool {
+        self.entries.is_empty()
+    }
+
+    fn evict_lru(&mut self) {
+        if let Some(pid) = self
+            .entries
+            .iter()
+            .min_by_key(|(_, e)| e.last_used)
+            .map(|(pid, _)| *pid)
+        {
+            self.entries.remove(&pid);
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// A fake process table: pid → (creation time, path) or an open error.
+    #[derive(Default)]
+    struct FakeProbe {
+        procs: HashMap<u32, Result<(u64, String), OpenError>>,
+        image_queries: usize,
+    }
+
+    impl FakeProbe {
+        fn spawn(&mut self, pid: u32, created: u64, path: &str) {
+            self.procs.insert(pid, Ok((created, path.to_owned())));
+        }
+    }
+
+    impl ProcessProbe for FakeProbe {
+        type Handle = (u64, String);
+
+        fn open(&mut self, pid: u32) -> Result<Self::Handle, OpenError> {
+            self.procs
+                .get(&pid)
+                .cloned()
+                .unwrap_or(Err(OpenError::Gone))
+        }
+
+        fn creation_time(&mut self, h: &Self::Handle) -> Option<u64> {
+            Some(h.0)
+        }
+
+        fn image_path(&mut self, h: &Self::Handle) -> Option<String> {
+            self.image_queries += 1;
+            Some(h.1.clone())
+        }
+    }
+
+    fn cache() -> ProcessCache<FakeProbe> {
+        ProcessCache::with_capacity(FakeProbe::default(), 3)
+    }
+
+    fn name(c: &mut ProcessCache<FakeProbe>, pid: u32) -> Option<String> {
+        c.get(pid).map(|i| i.exe_name.clone())
+    }
+
+    #[test]
+    fn same_process_is_queried_once() {
+        let mut c = cache();
+        c.probe.spawn(10, 100, r"C:\Apps\Chrome.exe");
+        for _ in 0..5 {
+            assert_eq!(name(&mut c, 10).as_deref(), Some("chrome.exe"));
+        }
+        assert_eq!(c.probe.image_queries, 1);
+        assert_eq!(
+            c.get(10).map(|i| i.exe_path.as_str()),
+            Some(r"C:\Apps\Chrome.exe")
+        );
+    }
+
+    #[test]
+    fn reused_pid_with_new_creation_time_is_requeried() {
+        let mut c = cache();
+        c.probe.spawn(10, 100, r"C:\a\chrome.exe");
+        assert_eq!(name(&mut c, 10).as_deref(), Some("chrome.exe"));
+
+        // chrome exits, and the pid is reused by another process.
+        c.probe.spawn(10, 200, r"C:\b\notepad.exe");
+        assert_eq!(name(&mut c, 10).as_deref(), Some("notepad.exe"));
+        assert_eq!(c.probe.image_queries, 2);
+        assert_eq!(c.len(), 1);
+
+        assert_eq!(name(&mut c, 10).as_deref(), Some("notepad.exe"));
+        assert_eq!(c.probe.image_queries, 2);
+    }
+
+    #[test]
+    fn exited_process_is_gone() {
+        let mut c = cache();
+        c.probe.spawn(10, 100, r"C:\a\x.exe");
+        assert!(c.get(10).is_some());
+        c.probe.procs.remove(&10);
+        assert_eq!(c.get(10), None);
+    }
+
+    #[test]
+    fn denied_process_is_elevated_and_not_cached() {
+        let mut c = cache();
+        c.probe.procs.insert(7, Err(OpenError::Denied));
+        assert_eq!(name(&mut c, 7).as_deref(), Some(ELEVATED_EXE_NAME));
+        assert_eq!(c.get(7).map(|i| i.exe_path.as_str()), Some(""));
+        assert!(c.is_empty());
+
+        // Once the process can be opened (e.g. pid reused), it is identified.
+        c.probe.spawn(7, 1, r"C:\x\Game.exe");
+        assert_eq!(name(&mut c, 7).as_deref(), Some("game.exe"));
+    }
+
+    #[test]
+    fn least_recently_used_is_evicted_at_capacity() {
+        let mut c = cache();
+        for pid in 1..=4 {
+            c.probe
+                .spawn(pid, u64::from(pid), &format!(r"C:\p{pid}.exe"));
+        }
+        name(&mut c, 1);
+        name(&mut c, 2);
+        name(&mut c, 3);
+        name(&mut c, 1); // 2 is now the least recently used
+        name(&mut c, 4);
+        assert_eq!(c.len(), 3);
+        assert!(!c.entries.contains_key(&2));
+        assert!(c.entries.contains_key(&1));
+
+        let before = c.probe.image_queries;
+        name(&mut c, 1);
+        assert_eq!(c.probe.image_queries, before, "1 stayed cached");
+    }
+
+    #[test]
+    fn exe_name_is_lowercase_file_name() {
+        assert_eq!(
+            exe_name_from_path(r"C:\Program Files\App\App.EXE"),
+            "app.exe"
+        );
+        assert_eq!(exe_name_from_path("c:/x/y.exe"), "y.exe");
+        assert_eq!(exe_name_from_path("Bare.exe"), "bare.exe");
+        assert_eq!(exe_name_from_path(""), "");
+    }
+}

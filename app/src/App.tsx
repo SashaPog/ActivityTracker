@@ -1,49 +1,89 @@
-import { useState } from "react";
-import reactLogo from "./assets/react.svg";
-import { invoke } from "@tauri-apps/api/core";
+import { useEffect, useState } from "react";
+import { timeByTitle, type CommandError, type TitleRow } from "./api";
 import "./App.css";
 
-function App() {
-  const [greetMsg, setGreetMsg] = useState("");
-  const [name, setName] = useState("");
+const REFRESH_MS = 5000;
 
-  async function greet() {
-    // Learn more about Tauri commands at https://tauri.app/develop/calling-rust/
-    setGreetMsg(await invoke("greet", { name }));
+/** `[local midnight, next local midnight)` for the current day. */
+function todayRange(): [number, number] {
+  const start = new Date();
+  start.setHours(0, 0, 0, 0);
+  const end = new Date(start);
+  end.setDate(end.getDate() + 1);
+  return [start.getTime(), end.getTime()];
+}
+
+/** "3 h 20 min", "12 min", "45 s" (SPEC §9.1). */
+function formatDuration(ms: number): string {
+  const totalS = Math.floor(ms / 1000);
+  if (totalS < 60) return `${totalS} s`;
+  const h = Math.floor(totalS / 3600);
+  const min = Math.floor((totalS % 3600) / 60);
+  return h > 0 ? `${h} h ${min} min` : `${min} min`;
+}
+
+function errorMessage(e: unknown): string {
+  if (typeof e === "object" && e !== null && "message" in e) {
+    return (e as CommandError).message;
   }
+  return String(e);
+}
+
+function App() {
+  const [rows, setRows] = useState<TitleRow[]>([]);
+  const [error, setError] = useState<string | null>(null);
+
+  useEffect(() => {
+    let cancelled = false;
+    const load = async () => {
+      try {
+        const [from, to] = todayRange();
+        const data = await timeByTitle(from, to);
+        if (!cancelled) {
+          setRows(data);
+          setError(null);
+        }
+      } catch (e) {
+        if (!cancelled) setError(errorMessage(e));
+      }
+    };
+    void load();
+    const id = setInterval(() => void load(), REFRESH_MS);
+    return () => {
+      cancelled = true;
+      clearInterval(id);
+    };
+  }, []);
 
   return (
     <main className="container">
-      <h1>Welcome to Tauri + React</h1>
-
-      <div className="row">
-        <a href="https://vite.dev" target="_blank">
-          <img src="/vite.svg" className="logo vite" alt="Vite logo" />
-        </a>
-        <a href="https://tauri.app" target="_blank">
-          <img src="/tauri.svg" className="logo tauri" alt="Tauri logo" />
-        </a>
-        <a href="https://react.dev" target="_blank">
-          <img src={reactLogo} className="logo react" alt="React logo" />
-        </a>
-      </div>
-      <p>Click on the Tauri, Vite, and React logos to learn more.</p>
-
-      <form
-        className="row"
-        onSubmit={(e) => {
-          e.preventDefault();
-          greet();
-        }}
-      >
-        <input
-          id="greet-input"
-          onChange={(e) => setName(e.currentTarget.value)}
-          placeholder="Enter a name..."
-        />
-        <button type="submit">Greet</button>
-      </form>
-      <p>{greetMsg}</p>
+      <h1>Today</h1>
+      {error && <p className="error">{error}</p>}
+      <table>
+        <thead>
+          <tr>
+            <th>App</th>
+            <th>Title</th>
+            <th className="num">Duration</th>
+          </tr>
+        </thead>
+        <tbody>
+          {rows.map((r) => (
+            <tr key={`${r.exe_name ?? ""}\u0000${r.title ?? ""}`}>
+              <td>{r.exe_name ?? "Desktop"}</td>
+              <td className="title">{r.title ?? "—"}</td>
+              <td className="num">{formatDuration(r.duration_ms)}</td>
+            </tr>
+          ))}
+          {rows.length === 0 && !error && (
+            <tr>
+              <td colSpan={3} className="empty">
+                Nothing tracked yet today.
+              </td>
+            </tr>
+          )}
+        </tbody>
+      </table>
     </main>
   );
 }

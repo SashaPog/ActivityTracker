@@ -115,6 +115,40 @@ impl Heartbeat {
 }
 
 // ---------------------------------------------------------------------------
+// System events (SPEC §2.2, §4.3)
+// ---------------------------------------------------------------------------
+
+/// A session or power change reported by the system-events thread.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub enum SystemEventKind {
+    /// The workstation was locked (`WTS_SESSION_LOCK`).
+    Lock,
+    /// `WTS_SESSION_UNLOCK`.
+    Unlock,
+    /// The machine is going to sleep (`PBT_APMSUSPEND`).
+    Suspend,
+    /// The machine woke up (`PBT_APMRESUMEAUTOMATIC` / `PBT_APMRESUMESUSPEND`).
+    Resume,
+    /// The session lost its console or remote connection (user switch, RDP).
+    Disconnect,
+    /// The session got a console or remote connection back.
+    Connect,
+    /// Log off or shut down is happening (`WM_ENDSESSION`). Final.
+    EndSession,
+}
+
+/// A [`SystemEventKind`] stamped with the time it was received.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct SystemEvent {
+    /// Wall clock, UTC epoch ms.
+    pub ts_ms: i64,
+    /// Monotonic ms, on the same clock as [`Heartbeat::mono_ms`]: heartbeats
+    /// sampled before the event are recognized by it.
+    pub mono_ms: u64,
+    pub kind: SystemEventKind,
+}
+
+// ---------------------------------------------------------------------------
 // Enums stored in the DB
 // ---------------------------------------------------------------------------
 

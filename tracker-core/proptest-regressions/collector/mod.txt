@@ -1,0 +1,12 @@
+# Seeds for failure cases proptest has generated in the past. It is
+# automatically read and these particular cases re-run before any
+# novel cases are generated.
+#
+# It is recommended to check this file in to source control so that
+# everyone who runs the test benefits from these saved cases.
+cc f34b4cc2370063c132f37f4cb47889b45ea554e5533f9d6f1249290dc9673dbb # shrinks to ops = [Ticks { n: 1, w: 0, input: false }, Jump { ms: -1001 }, Ticks { n: 1, w: 0, input: false }]
+cc ed3109beade0a1136c407592714bc729fc3c61b3c5a53e264d8ea0c853348187 # shrinks to ops = [Ticks { n: 1, w: 0, input: false }, Jump { ms: -327618 }, Ticks { n: 1, w: 0, input: false }, Skip { ms: 60001 }, Ticks { n: 103, w: 0, input: false }, Skip { ms: 162618 }, Event(Suspend)]
+cc 767bd3a4f50b32723c6b706deb8d311bff5c83f4761f0d406e708604f22e36b3 # shrinks to ops = [Ticks { n: 1, w: 0, input: false }, Skip { ms: 531 }, Jump { ms: -3002 }, Skip { ms: 2470 }, Ticks { n: 1, w: 0, input: false }]
+cc 56f05df0d72953d1718cf98ef0f207bfe786c22d687c4a552c18a7d77543500e # shrinks to ops = [Event(Disconnect), Jump { ms: -191000 }, Ticks { n: 1, w: 0, input: true }, Event(Unlock), Ticks { n: 181, w: 0, input: false }, Event(Lock), Skip { ms: 9001 }, Event(Unlock)]
+cc a756b755a395b98301f70a8e048a3943fff8d49729049f58a52ac1052b8b2416 # shrinks to ops = [Ticks { n: 1, w: 0, input: false }, Jump { ms: -3001 }, Ticks { n: 1, w: 0, input: false }, InputAt { ms: 178000 }, Ticks { n: 3, w: 0, input: false }]
+cc 44ca572a35bd1139e33c2b905b9a0055849f07c5e4cb118596489d901aac7351 # shrinks to ops = [Ticks { n: 181, w: 0, input: false }, Jump { ms: -2001 }, Ticks { n: 1, w: 0, input: false }, InputAt { ms: 179000 }, Ticks { n: 2, w: 0, input: false }]

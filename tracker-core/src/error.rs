@@ -10,6 +10,18 @@ pub enum Error {
     /// An invariant inside the tracker was violated. Indicates a bug.
     #[error("internal invariant violated: {0}")]
     Invariant(String),
+
+    /// A SQLite call failed.
+    #[error("database error: {0}")]
+    Db(#[from] rusqlite::Error),
+
+    /// The database was migrated by a newer build than this one.
+    #[error("database schema version {found} is newer than supported version {supported}")]
+    SchemaTooNew { found: i64, supported: i64 },
+
+    /// An OS API call failed. `code` is the HRESULT.
+    #[error("{api} failed with code {code:#010x}")]
+    Os { api: &'static str, code: i32 },
 }
 
 /// Convenience alias used throughout the crate.
