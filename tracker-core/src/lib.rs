@@ -6,6 +6,7 @@
 pub mod collector;
 pub mod db;
 pub mod error;
+pub mod logging;
 pub mod model;
 pub mod platform;
 pub mod runtime;

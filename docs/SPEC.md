@@ -626,7 +626,9 @@ Temporary (phase 1, removed in task 3.3): `time_by_title(from_ms, to_ms)` return
 - **Robustness:**
   - A panic in a source thread is caught and logged, and that source restarts after 5 s with its signal treated as "unknown" (falls back to false).
   - DB write failures are retried with in-memory buffering of up to 10 min of segments.
-- **Logging:** `tracing` to a rolling file in the app data dir, max 5 × 2 MB, at info level. **Never log titles, URLs or rule patterns** (log ids and lengths only).
+- **Logging:** `tracing` at info level to `logs/tracker.log` in the app data dir. Size-based rotation: when the next write would push the file past 2 MB it becomes `tracker.1.log` (older files shift up), keeping at most 5 files; the oldest is deleted. A write is never split, so one oversized event may exceed the cap. Debug builds also log to stderr. If the log file cannot be opened, the app runs on without it.
+  - **Never log window titles, URLs or rule patterns.** Allowed: ids, lengths, counts, states, exe names, error codes. (Phase 6 scrubs exe names of ignored or aliased apps, §6.)
+  - A test scans every `tracing` call in the Rust sources and fails if one mentions a title or URL.
 - **Autostart:** `tauri-plugin-autostart` (HKCU Run key), started with `--minimized` so the dashboard does not open.
 - **Security:**
   - Tauri capabilities are limited to the app's own commands, tray, autostart and notifications. No shell or fs plugins exposed to the UI.

@@ -40,6 +40,8 @@ Each phase ends with a **manual check** that a person can do by hand.
   *Done when:* **manual check:** leave the PC idle for 4 min, and the last ~4 min become AFK, including the 3 min before the threshold fired.
 - [x] **2.7 Physical input only.** §2.2.1: Raw Input (keyboard + mouse, `RIDEV_INPUTSINK`) on the system-events window as the idle source; only input with a device handle counts. `GetLastInputInfo` as fallback (registration failure, lost registration found by a 10 s check) and as a "synthetic input detected" diagnostic with the exe name. Jitter fix: keep the previous wall time while `dwTime` is unchanged. Tao's device event filter set to `Always`.
   *Done when:* unit tests for the jitter fix and the synthetic-input detector pass; an `#[ignore]` smoke test receives physical input; **manual check:** idle 4 min in Aion 2 (which injects input every ~50 s) and the last ~4 min become AFK; typing in an elevated window (e.g. an admin terminal) keeps the state `active`.
+- [x] **2.8 Log file.** §10 logging: `tracing-subscriber` in the app writing to a size-rotated `logs/tracker.log` (5 × 2 MB) in the app data dir, info level, plus stderr in debug builds; a source-scan test that no `tracing` call mentions titles or URLs.
+  *Done when:* rotation tests (cap, file count, oldest dropped, append on reopen) and the scan test pass; **manual check:** after `pnpm tauri dev`, `logs/tracker.log` in the app data dir shows "tracking started" and "raw input registered", and contains no window titles.
 
 ## Phase 3: Dashboard (top apps, compact mode), tray, autostart
 

@@ -10,6 +10,8 @@ use tracker_core::runtime::Runtime;
 
 /// Database file name inside `app_local_data_dir` (SPEC §5).
 const DB_FILE: &str = "tracker.db";
+/// Log folder inside `app_local_data_dir` (SPEC §10).
+const LOG_DIR: &str = "logs";
 
 /// Tracker state shared with commands.
 struct Tracker {
@@ -96,6 +98,34 @@ fn time_by_state(
         .collect())
 }
 
+/// Logs at info level to the size-rotated `logs/tracker.log` in `dir`, and
+/// to stderr in debug builds (SPEC §10). Without a log file the app runs on.
+fn init_logging(dir: &Path) {
+    use tracing_subscriber::fmt::writer::MakeWriterExt;
+    use tracker_core::logging::{LOG_KEEP_FILES, LOG_MAX_BYTES, RollingFile};
+
+    let builder = tracing_subscriber::fmt()
+        .with_max_level(tracing::Level::INFO)
+        .with_ansi(false)
+        .with_target(false);
+    let file = RollingFile::open(&dir.join(LOG_DIR), "tracker", LOG_MAX_BYTES, LOG_KEEP_FILES);
+    // `try_init`: a subscriber set earlier (tests, embedding) wins.
+    let result = match file {
+        Ok(file) if cfg!(debug_assertions) => builder
+            .with_writer(Mutex::new(file).and(std::io::stderr))
+            .try_init(),
+        Ok(file) => builder.with_writer(Mutex::new(file)).try_init(),
+        Err(e) => {
+            let result = builder.with_writer(std::io::stderr).try_init();
+            tracing::warn!(error = %e, "log file unavailable");
+            result
+        }
+    };
+    if result.is_ok() {
+        tracing::info!(version = env!("CARGO_PKG_VERSION"), "app starting");
+    }
+}
+
 /// Starts tracking into `db_path`. The writer opens (and migrates) the file
 /// first, so the reader can open it afterwards.
 fn start_tracker(db_path: &Path) -> tracker_core::Result<Tracker> {
@@ -123,6 +153,7 @@ pub fn run() {
         .setup(|app| {
             let dir = app.path().app_local_data_dir()?;
             std::fs::create_dir_all(&dir)?;
+            init_logging(&dir);
             app.manage(start_tracker(&dir.join(DB_FILE))?);
             Ok(())
         })
