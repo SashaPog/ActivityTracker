@@ -182,6 +182,40 @@ pub enum AwayReason {
     Unknown,
 }
 
+/// App kind (`apps.kind`, SPEC §4.2): picks the AFK threshold and passive
+/// policy defaults and the dashboard block.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub enum AppKind {
+    App,
+    Browser,
+    Game,
+    System,
+}
+
+/// Lowercase exe names of the built-in browsers (SPEC §4.2). Keep in step
+/// with migration 002, which classifies apps recorded before the list existed.
+pub const BROWSER_EXES: &[&str] = &[
+    "chrome.exe",
+    "msedge.exe",
+    "brave.exe",
+    "vivaldi.exe",
+    "opera.exe",
+    "chromium.exe",
+];
+
+impl AppKind {
+    /// The kind a newly seen app gets from its lowercase exe name: `Browser`
+    /// for the built-in list, else `App`. `Game` comes from categories or the
+    /// user, never from the exe name.
+    pub fn for_exe(exe_name_lower: &str) -> Self {
+        if BROWSER_EXES.contains(&exe_name_lower) {
+            AppKind::Browser
+        } else {
+            AppKind::App
+        }
+    }
+}
+
 /// Generates `as_str` / `parse` for an enum mapped to a DB `TEXT` column.
 macro_rules! db_text_enum {
     ($ty:ident { $($variant:ident => $text:literal),+ $(,)? }) => {
@@ -212,6 +246,7 @@ macro_rules! db_text_enum {
 
 db_text_enum!(State { Active => "active", Passive => "passive", Afk => "afk", Away => "away" });
 db_text_enum!(Layer { Main => "main", BgWatch => "bg_watch", BgAudio => "bg_audio" });
+db_text_enum!(AppKind { App => "app", Browser => "browser", Game => "game", System => "system" });
 db_text_enum!(AwayReason {
     Lock => "lock",
     Sleep => "sleep",
@@ -486,8 +521,22 @@ mod tests {
         for r in AwayReason::ALL {
             assert_eq!(AwayReason::parse(r.as_str()).expect("reason"), *r);
         }
+        for k in AppKind::ALL {
+            assert_eq!(AppKind::parse(k.as_str()).expect("kind"), *k);
+        }
         assert!(State::parse("idle").is_err());
         assert_eq!(Layer::BgWatch.as_str(), "bg_watch");
+    }
+
+    #[test]
+    fn browsers_come_from_the_exe_list() {
+        for exe in BROWSER_EXES {
+            assert_eq!(AppKind::for_exe(exe), AppKind::Browser, "{exe}");
+        }
+        assert_eq!(AppKind::for_exe("code.exe"), AppKind::App);
+        assert_eq!(AppKind::for_exe("firefox.exe"), AppKind::App);
+        // The list is lowercase and callers pass lowercase names.
+        assert!(BROWSER_EXES.iter().all(|e| *e == e.to_lowercase()));
     }
 
     #[test]

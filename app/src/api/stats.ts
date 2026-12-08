@@ -1,0 +1,81 @@
+import { call } from "./error";
+
+/** A calendar day, `"YYYY-MM-DD"` (SPEC §9.9 `DayKey`). */
+export type DayKey = string;
+
+/**
+ * A stats range: explicit UTC epoch ms, or the day / week / month containing
+ * `day`, resolved in Rust with the local zone and `day_start_hour` (§5.2).
+ */
+export type RangeArg =
+  | { kind: "ms"; from_ms: number; to_ms: number }
+  | { kind: "day" | "week" | "month"; day: DayKey };
+
+/** A dashboard block (SPEC §9.2); more arrive with their phases. */
+export type Block = "apps";
+
+/** A resolved range `[from_ms, to_ms)` in UTC epoch ms. */
+export interface TimeRange {
+  from_ms: number;
+  to_ms: number;
+}
+
+/** `main`-layer totals per state, in ms. */
+export interface Summary {
+  range: TimeRange;
+  active_ms: number;
+  passive_ms: number;
+  afk_ms: number;
+  away_ms: number;
+  /** Active + passive. */
+  used_ms: number;
+  /** Active + passive + AFK. */
+  tracked_ms: number;
+}
+
+/** What a top entry groups. */
+export type TopKey =
+  | { type: "app"; id: number }
+  | { type: "alias"; id: number }
+  | { type: "private" }
+  | { type: "desktop" };
+
+export interface TopEntry {
+  key: TopKey;
+  /** App display name or alias name; `null` for private and desktop. */
+  name: string | null;
+  /** Lowercase exe name, apps only. */
+  exe_name: string | null;
+  /** Active + passive. */
+  used_ms: number;
+  /** Active only ("played" for games). */
+  active_ms: number;
+  /** Active + passive + AFK. */
+  open_ms: number;
+}
+
+export interface Top {
+  range: TimeRange;
+  entries: TopEntry[];
+}
+
+/** Most entries `statsTop` accepts (`MAX_TOP_LIMIT` in Rust). */
+export const MAX_TOP_LIMIT = 100;
+
+export function statsSummary(range: RangeArg): Promise<Summary> {
+  return call<Summary>("stats_summary", { range });
+}
+
+/** Top entries of `block`, most used first; `limit` ≤ {@link MAX_TOP_LIMIT}. */
+export function statsTop(
+  range: RangeArg,
+  block: Block,
+  limit: number,
+): Promise<Top> {
+  return call<Top>("stats_top", { range, block, limit });
+}
+
+/** The day the current moment belongs to, honouring `day_start_hour`. */
+export function statsCurrentDay(): Promise<DayKey> {
+  return call<DayKey>("stats_current_day");
+}

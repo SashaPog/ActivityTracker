@@ -7,12 +7,14 @@
 use rusqlite::{Connection, OptionalExtension, params};
 
 use crate::error::{Error, Result};
-use crate::model::{AppId, AwayReason, Layer, Segment, SegmentId, SiteId, TitleId, UrlId};
+use crate::model::{AppId, AppKind, AwayReason, Layer, Segment, SegmentId, SiteId, TitleId, UrlId};
 
 /// Returns the id of the app `exe_name` (stored lowercase), inserting it if new.
 ///
 /// `exe_path` is the last seen full path: it is updated when it changes and a
 /// `None` never clears a known path. `now_ms` sets `first_seen_ms` on insert only.
+/// A new app gets its kind from the exe name ([`AppKind::for_exe`]); an
+/// existing app keeps its kind.
 pub fn upsert_app(
     conn: &Connection,
     exe_name: &str,
@@ -37,9 +39,15 @@ pub fn upsert_app(
         }
         None => {
             conn.prepare_cached(
-                "INSERT INTO apps (exe_name, exe_path, first_seen_ms) VALUES (?1, ?2, ?3)",
+                "INSERT INTO apps (exe_name, exe_path, kind, first_seen_ms) \
+                 VALUES (?1, ?2, ?3, ?4)",
             )?
-            .execute(params![exe_name, exe_path, now_ms])?;
+            .execute(params![
+                exe_name,
+                exe_path,
+                AppKind::for_exe(&exe_name).as_str(),
+                now_ms
+            ])?;
             Ok(AppId(conn.last_insert_rowid()))
         }
     }
@@ -234,6 +242,24 @@ mod tests {
         assert_eq!(count(&conn, "apps"), 1);
         let c = upsert_app(&conn, "code.exe", None, T0).expect("other");
         assert_ne!(a, c);
+    }
+
+    #[test]
+    fn new_apps_get_their_kind_from_the_exe_name() {
+        let conn = open_in_memory().expect("open");
+        let kind = |id: AppId| -> String {
+            conn.query_row("SELECT kind FROM apps WHERE id = ?1", [id.0], |r| r.get(0))
+                .expect("kind")
+        };
+        let edge = upsert_app(&conn, "MSEdge.exe", None, T0).expect("edge");
+        let code = upsert_app(&conn, "code.exe", None, T0).expect("code");
+        assert_eq!(kind(edge), "browser");
+        assert_eq!(kind(code), "app");
+        // A kind set later (by the user or categories) survives re-sightings.
+        conn.execute("UPDATE apps SET kind = 'game' WHERE id = ?1", [code.0])
+            .expect("set kind");
+        upsert_app(&conn, "code.exe", Some(r"C:\code.exe"), T0 + 1).expect("again");
+        assert_eq!(kind(code), "game");
     }
 
     #[test]

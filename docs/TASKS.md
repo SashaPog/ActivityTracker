@@ -51,7 +51,7 @@ Each phase ends with a **manual check** that a person can do by hand.
   *Done when:* all three scripts pass in `app/`.
 - [x] **3.2 Stats queries v1.** `stats/`: day ranges with `day_start_hour` (§5.2), clipping, `stats_summary` (used/active/passive/afk totals), `stats_top(block=apps)`. Tests use an in-memory DB with fixture segments, including midnight-crossing segments.
   *Done when:* query tests pass, including clipping at day boundaries.
-- [ ] **3.3 Typed command layer.** `commands.rs` + `app/src/api/` wrappers with shared error type; app kinds (`browser` exe list).
+- [x] **3.3 Typed command layer.** `commands.rs` + `app/src/api/` wrappers with shared error type; app kinds (`browser` exe list).
   *Done when:* the UI calls `stats_summary` and `stats_top` with type-checked results.
 - [ ] **3.4 App shell + Compact dashboard.** Nav, range picker (Day/Week/Month), Compact blocks (Browser, Games, Apps by app kind), active/passive/AFK bar, duration formatter (with Vitest tests). The detail-level switch is present but only Compact is enabled.
   *Done when:* **manual check:** the dashboard shows today's real numbers matching the phase-1 table; ◀ ▶ navigates days.

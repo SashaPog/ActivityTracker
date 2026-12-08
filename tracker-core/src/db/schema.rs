@@ -14,7 +14,10 @@ use crate::error::{Error, Result};
 
 /// Embedded migrations; index `i` brings the schema to version `i + 1`.
 /// Never edit an entry once it has shipped: append a new one.
-const MIGRATIONS: &[&str] = &[include_str!("migrations/001_initial.sql")];
+const MIGRATIONS: &[&str] = &[
+    include_str!("migrations/001_initial.sql"),
+    include_str!("migrations/002_browser_kinds.sql"),
+];
 
 /// The schema version this build migrates to.
 pub const SCHEMA_VERSION: i64 = MIGRATIONS.len() as i64;
@@ -138,6 +141,43 @@ mod tests {
         migrate(&mut conn).expect("third migrate");
         assert_eq!(schema_version(&conn).expect("version"), SCHEMA_VERSION);
         assert_eq!(table_count(&conn), before);
+    }
+
+    #[test]
+    fn migration_002_marks_known_browsers_unless_set_by_the_user() {
+        let mut conn = Connection::open_in_memory().expect("open");
+        conn.execute_batch(MIGRATIONS[0]).expect("001");
+        conn.pragma_update(None, "user_version", 1)
+            .expect("version");
+        for exe in crate::model::BROWSER_EXES {
+            conn.execute(
+                "INSERT INTO apps (exe_name, first_seen_ms) VALUES (?1, 0)",
+                [exe],
+            )
+            .expect("browser");
+        }
+        conn.execute_batch(
+            "INSERT INTO apps (exe_name, first_seen_ms) VALUES ('code.exe', 0); \
+             UPDATE apps SET kind = 'game', kind_manual = 1 WHERE exe_name = 'opera.exe';",
+        )
+        .expect("others");
+        migrate(&mut conn).expect("migrate");
+
+        let kind = |exe: &str| -> String {
+            conn.query_row("SELECT kind FROM apps WHERE exe_name = ?1", [exe], |r| {
+                r.get(0)
+            })
+            .expect("kind")
+        };
+        for exe in crate::model::BROWSER_EXES {
+            let expected = if *exe == "opera.exe" {
+                "game"
+            } else {
+                "browser"
+            };
+            assert_eq!(kind(exe), expected, "{exe}");
+        }
+        assert_eq!(kind("code.exe"), "app");
     }
 
     #[test]

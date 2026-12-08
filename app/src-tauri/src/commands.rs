@@ -1,0 +1,505 @@
+//! Tauri commands (SPEC §9.9): typed arguments and results for the UI, and the
+//! shared `{code, message}` error. TS wrappers live in `app/src/api/`.
+//!
+//! The pure parts (argument resolution and result mapping) take plain values
+//! so they can be tested without a running app.
+
+use std::sync::MutexGuard;
+
+use chrono::{Local, NaiveDate, TimeZone};
+use rusqlite::Connection;
+use serde::ser::SerializeStruct;
+use serde::{Deserialize, Serialize, Serializer};
+use tauri::State;
+use tracker_core::stats::range::DayKey;
+use tracker_core::stats::{self, Block, Summary, TimeRange, TopEntry, TopKey};
+
+use crate::Tracker;
+
+/// Most entries `stats_top` returns in one call.
+pub const MAX_TOP_LIMIT: u32 = 100;
+
+/// Error returned by every command, serialized as `{code, message}`.
+///
+/// Messages never contain titles, URLs or rule patterns (SPEC §10).
+#[derive(Debug, thiserror::Error)]
+pub enum CommandError {
+    /// The UI passed a value the command does not accept.
+    #[error("{0}")]
+    InvalidArgument(String),
+    /// A database call failed.
+    #[error("{0}")]
+    Db(String),
+    /// A bug or broken invariant inside the app.
+    #[error("{0}")]
+    Internal(String),
+}
+
+impl CommandError {
+    /// The stable `code` the UI switches on.
+    pub const fn code(&self) -> &'static str {
+        match self {
+            CommandError::InvalidArgument(_) => "invalid_argument",
+            CommandError::Db(_) => "db",
+            CommandError::Internal(_) => "internal",
+        }
+    }
+}
+
+impl Serialize for CommandError {
+    fn serialize<S: Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
+        let mut s = serializer.serialize_struct("CommandError", 2)?;
+        s.serialize_field("code", self.code())?;
+        s.serialize_field("message", &self.to_string())?;
+        s.end()
+    }
+}
+
+impl From<tracker_core::Error> for CommandError {
+    fn from(e: tracker_core::Error) -> Self {
+        match e {
+            tracker_core::Error::Db(_) | tracker_core::Error::SchemaTooNew { .. } => {
+                CommandError::Db(e.to_string())
+            }
+            _ => CommandError::Internal(e.to_string()),
+        }
+    }
+}
+
+type CmdResult<T> = Result<T, CommandError>;
+
+fn lock_reader(tracker: &Tracker) -> CmdResult<MutexGuard<'_, Connection>> {
+    tracker
+        .reader
+        .lock()
+        .map_err(|_| CommandError::Internal("reader lock poisoned".into()))
+}
+
+// ---------------------------------------------------------------------------
+// Arguments
+// ---------------------------------------------------------------------------
+
+/// A stats range (SPEC §9.9): explicit `{from_ms, to_ms}`, or the day, week
+/// or month containing a `DayKey` (`"YYYY-MM-DD"`), resolved in the local
+/// time zone with `day_start_hour` (SPEC §5.2).
+#[derive(Debug, Clone, PartialEq, Eq, Deserialize)]
+#[serde(tag = "kind", rename_all = "snake_case")]
+pub enum RangeArg {
+    Ms { from_ms: i64, to_ms: i64 },
+    Day { day: String },
+    Week { day: String },
+    Month { day: String },
+}
+
+/// A dashboard block (SPEC §9.2); more blocks arrive with their phases.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum BlockArg {
+    Apps,
+}
+
+impl From<BlockArg> for Block {
+    fn from(b: BlockArg) -> Self {
+        match b {
+            BlockArg::Apps => Block::Apps,
+        }
+    }
+}
+
+fn parse_day(day: &str) -> CmdResult<DayKey> {
+    day.parse::<NaiveDate>()
+        .map_err(|_| CommandError::InvalidArgument("invalid day: expected YYYY-MM-DD".into()))
+}
+
+fn format_day(day: DayKey) -> String {
+    day.format("%Y-%m-%d").to_string()
+}
+
+/// Resolves `arg` to UTC epoch ms in `tz` with `day_start_hour`.
+pub fn resolve_range<Tz: TimeZone>(
+    arg: &RangeArg,
+    tz: &Tz,
+    day_start_hour: u32,
+) -> CmdResult<TimeRange> {
+    let range = match arg {
+        RangeArg::Ms { from_ms, to_ms } => {
+            if from_ms > to_ms {
+                return Err(CommandError::InvalidArgument(
+                    "range ends before it starts".into(),
+                ));
+            }
+            TimeRange {
+                from_ms: *from_ms,
+                to_ms: *to_ms,
+            }
+        }
+        RangeArg::Day { day } => stats::day_range(tz, parse_day(day)?, day_start_hour)?,
+        RangeArg::Week { day } => stats::week_range(tz, parse_day(day)?, day_start_hour)?,
+        RangeArg::Month { day } => stats::month_range(tz, parse_day(day)?, day_start_hour)?,
+    };
+    Ok(range)
+}
+
+fn check_limit(limit: u32) -> CmdResult<u32> {
+    if limit <= MAX_TOP_LIMIT {
+        Ok(limit)
+    } else {
+        Err(CommandError::InvalidArgument(format!(
+            "limit must be at most {MAX_TOP_LIMIT}"
+        )))
+    }
+}
+
+// ---------------------------------------------------------------------------
+// Results
+// ---------------------------------------------------------------------------
+
+/// A resolved range, `[from_ms, to_ms)` in UTC epoch ms.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
+pub struct RangeDto {
+    pub from_ms: i64,
+    pub to_ms: i64,
+}
+
+impl From<TimeRange> for RangeDto {
+    fn from(r: TimeRange) -> Self {
+        Self {
+            from_ms: r.from_ms,
+            to_ms: r.to_ms,
+        }
+    }
+}
+
+/// `stats_summary` result: `main`-layer totals per state in ms.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+pub struct SummaryDto {
+    pub range: RangeDto,
+    pub active_ms: i64,
+    pub passive_ms: i64,
+    pub afk_ms: i64,
+    pub away_ms: i64,
+    /// Active + passive.
+    pub used_ms: i64,
+    /// Active + passive + AFK.
+    pub tracked_ms: i64,
+}
+
+impl SummaryDto {
+    fn new(range: TimeRange, s: Summary) -> Self {
+        Self {
+            range: range.into(),
+            active_ms: s.active_ms,
+            passive_ms: s.passive_ms,
+            afk_ms: s.afk_ms,
+            away_ms: s.away_ms,
+            used_ms: s.used_ms(),
+            tracked_ms: s.tracked_ms(),
+        }
+    }
+}
+
+/// What a top entry groups, tagged by `type`.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
+#[serde(tag = "type", rename_all = "snake_case")]
+pub enum TopKeyDto {
+    App { id: i64 },
+    Alias { id: i64 },
+    Private,
+    Desktop,
+}
+
+impl From<TopKey> for TopKeyDto {
+    fn from(k: TopKey) -> Self {
+        match k {
+            TopKey::App(id) => TopKeyDto::App { id: id.0 },
+            TopKey::Alias(id) => TopKeyDto::Alias { id: id.0 },
+            TopKey::Private => TopKeyDto::Private,
+            TopKey::Desktop => TopKeyDto::Desktop,
+        }
+    }
+}
+
+/// One `stats_top` row.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+pub struct TopEntryDto {
+    pub key: TopKeyDto,
+    pub name: Option<String>,
+    pub exe_name: Option<String>,
+    pub used_ms: i64,
+    pub active_ms: i64,
+    pub open_ms: i64,
+}
+
+impl From<TopEntry> for TopEntryDto {
+    fn from(e: TopEntry) -> Self {
+        Self {
+            key: e.key.into(),
+            name: e.name,
+            exe_name: e.exe_name,
+            used_ms: e.used_ms,
+            active_ms: e.active_ms,
+            open_ms: e.open_ms,
+        }
+    }
+}
+
+/// `stats_top` result.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+pub struct TopDto {
+    pub range: RangeDto,
+    pub entries: Vec<TopEntryDto>,
+}
+
+// ---------------------------------------------------------------------------
+// Query logic (testable with any connection and zone)
+// ---------------------------------------------------------------------------
+
+fn summary_in<Tz: TimeZone>(conn: &Connection, tz: &Tz, range: &RangeArg) -> CmdResult<SummaryDto> {
+    let r = resolve_range(range, tz, tracker_core::db::settings::day_start_hour(conn)?)?;
+    Ok(SummaryDto::new(r, stats::stats_summary(conn, r)?))
+}
+
+fn top_in<Tz: TimeZone>(
+    conn: &Connection,
+    tz: &Tz,
+    range: &RangeArg,
+    block: BlockArg,
+    limit: u32,
+) -> CmdResult<TopDto> {
+    let limit = check_limit(limit)?;
+    let r = resolve_range(range, tz, tracker_core::db::settings::day_start_hour(conn)?)?;
+    let entries = stats::stats_top(conn, r, block.into(), limit)?;
+    Ok(TopDto {
+        range: r.into(),
+        entries: entries.into_iter().map(Into::into).collect(),
+    })
+}
+
+fn current_day_in<Tz: TimeZone>(conn: &Connection, tz: &Tz, now_ms: i64) -> CmdResult<String> {
+    let hour = tracker_core::db::settings::day_start_hour(conn)?;
+    Ok(format_day(stats::day_of(tz, now_ms, hour)?))
+}
+
+// ---------------------------------------------------------------------------
+// Commands
+// ---------------------------------------------------------------------------
+
+/// `main`-layer totals per state in `range`.
+#[tauri::command]
+pub fn stats_summary(tracker: State<'_, Tracker>, range: RangeArg) -> CmdResult<SummaryDto> {
+    let conn = lock_reader(&tracker)?;
+    summary_in(&conn, &Local, &range)
+}
+
+/// The top `limit` (at most [`MAX_TOP_LIMIT`]) entries of `block` in `range`.
+#[tauri::command]
+pub fn stats_top(
+    tracker: State<'_, Tracker>,
+    range: RangeArg,
+    block: BlockArg,
+    limit: u32,
+) -> CmdResult<TopDto> {
+    let conn = lock_reader(&tracker)?;
+    top_in(&conn, &Local, &range, block, limit)
+}
+
+/// The `DayKey` (`"YYYY-MM-DD"`) the current moment belongs to, honouring
+/// `day_start_hour`: the starting point for day navigation.
+#[tauri::command]
+pub fn stats_current_day(tracker: State<'_, Tracker>) -> CmdResult<String> {
+    let conn = lock_reader(&tracker)?;
+    current_day_in(&conn, &Local, Local::now().timestamp_millis())
+}
+
+#[cfg(test)]
+mod tests {
+    use chrono::FixedOffset;
+    use serde_json::json;
+
+    use super::*;
+
+    const MIN: i64 = 60_000;
+    const HOUR: i64 = 60 * MIN;
+
+    fn utc2() -> FixedOffset {
+        FixedOffset::east_opt(2 * 3600).expect("offset")
+    }
+
+    fn day(d: &str) -> RangeArg {
+        RangeArg::Day { day: d.into() }
+    }
+
+    /// 2026-12-09 04:00 at UTC+2 (the default day start), in UTC ms.
+    fn dec9_start() -> i64 {
+        stats::day_range(
+            &utc2(),
+            NaiveDate::from_ymd_opt(2026, 12, 9).expect("date"),
+            4,
+        )
+        .expect("range")
+        .from_ms
+    }
+
+    #[test]
+    fn range_args_deserialize_from_tagged_json() {
+        let ms: RangeArg =
+            serde_json::from_value(json!({"kind": "ms", "from_ms": 1, "to_ms": 2})).expect("ms");
+        assert_eq!(
+            ms,
+            RangeArg::Ms {
+                from_ms: 1,
+                to_ms: 2
+            }
+        );
+        let d: RangeArg =
+            serde_json::from_value(json!({"kind": "week", "day": "2026-12-09"})).expect("week");
+        assert_eq!(
+            d,
+            RangeArg::Week {
+                day: "2026-12-09".into()
+            }
+        );
+        assert!(serde_json::from_value::<RangeArg>(json!({"kind": "year", "day": "x"})).is_err());
+        let b: BlockArg = serde_json::from_value(json!("apps")).expect("block");
+        assert_eq!(b, BlockArg::Apps);
+    }
+
+    #[test]
+    fn day_ranges_use_the_zone_and_day_start_hour() {
+        let r = resolve_range(&day("2026-12-09"), &utc2(), 4).expect("day");
+        assert_eq!(r.from_ms, dec9_start());
+        assert_eq!(r.len_ms(), 24 * HOUR);
+        let w = resolve_range(
+            &RangeArg::Week {
+                day: "2026-12-09".into(),
+            },
+            &utc2(),
+            4,
+        )
+        .expect("week");
+        assert_eq!(w.len_ms(), 7 * 24 * HOUR);
+        let m = resolve_range(
+            &RangeArg::Month {
+                day: "2026-12-09".into(),
+            },
+            &utc2(),
+            4,
+        )
+        .expect("month");
+        assert_eq!(m.len_ms(), 31 * 24 * HOUR);
+    }
+
+    #[test]
+    fn bad_arguments_are_invalid_argument_errors() {
+        for bad in ["2026-13-01", "yesterday", ""] {
+            let e = resolve_range(&day(bad), &utc2(), 4).expect_err("bad day");
+            assert_eq!(e.code(), "invalid_argument");
+        }
+        let e = resolve_range(
+            &RangeArg::Ms {
+                from_ms: 10,
+                to_ms: 5,
+            },
+            &utc2(),
+            4,
+        )
+        .expect_err("inverted");
+        assert_eq!(e.code(), "invalid_argument");
+        assert_eq!(
+            check_limit(MAX_TOP_LIMIT + 1).expect_err("limit").code(),
+            "invalid_argument"
+        );
+        assert_eq!(check_limit(MAX_TOP_LIMIT).expect("max"), MAX_TOP_LIMIT);
+    }
+
+    #[test]
+    fn errors_serialize_as_code_and_message() {
+        let e = CommandError::InvalidArgument("limit must be at most 100".into());
+        assert_eq!(
+            serde_json::to_value(&e).expect("json"),
+            json!({"code": "invalid_argument", "message": "limit must be at most 100"})
+        );
+        let db: CommandError = tracker_core::Error::Db(rusqlite::Error::InvalidQuery).into();
+        assert_eq!(db.code(), "db");
+        let internal: CommandError = tracker_core::Error::Invariant("x".into()).into();
+        assert_eq!(internal.code(), "internal");
+    }
+
+    #[test]
+    fn summary_and_top_return_typed_rows_for_the_day() {
+        let conn = tracker_core::db::open_in_memory().expect("db");
+        let start = dec9_start();
+        let code = tracker_core::db::upsert_app(&conn, "code.exe", None, 0).expect("app");
+        let chrome = tracker_core::db::upsert_app(&conn, "chrome.exe", None, 0).expect("app");
+        conn.execute_batch(&format!(
+            "INSERT INTO segments (start_ms, end_ms, state, app_id) VALUES \
+             ({a}, {b}, 'active', {code}), \
+             ({b}, {c}, 'afk', {code}), \
+             ({c}, {d}, 'active', {chrome}), \
+             ({d}, {e}, 'active', NULL);",
+            a = start - HOUR, // 1 h before the day: clipped away
+            b = start + HOUR,
+            c = start + HOUR + 10 * MIN,
+            d = start + 2 * HOUR,
+            e = start + 2 * HOUR + MIN,
+            code = code.0,
+            chrome = chrome.0,
+        ))
+        .expect("segments");
+
+        let summary = summary_in(&conn, &utc2(), &day("2026-12-09")).expect("summary");
+        assert_eq!(
+            summary,
+            SummaryDto {
+                range: RangeDto {
+                    from_ms: start,
+                    to_ms: start + 24 * HOUR
+                },
+                active_ms: HOUR + 50 * MIN + MIN,
+                passive_ms: 0,
+                afk_ms: 10 * MIN,
+                away_ms: 0,
+                used_ms: HOUR + 51 * MIN,
+                tracked_ms: 2 * HOUR + MIN,
+            }
+        );
+
+        // chrome.exe is a browser, so the Apps block leaves it out.
+        let top = top_in(&conn, &utc2(), &day("2026-12-09"), BlockArg::Apps, 10).expect("top");
+        assert_eq!(
+            serde_json::to_value(&top.entries).expect("json"),
+            json!([
+                {
+                    "key": {"type": "app", "id": code.0},
+                    "name": "code.exe",
+                    "exe_name": "code.exe",
+                    "used_ms": HOUR,
+                    "active_ms": HOUR,
+                    "open_ms": HOUR + 10 * MIN
+                },
+                {
+                    "key": {"type": "desktop"},
+                    "name": null,
+                    "exe_name": null,
+                    "used_ms": MIN,
+                    "active_ms": MIN,
+                    "open_ms": MIN
+                }
+            ])
+        );
+    }
+
+    #[test]
+    fn current_day_honours_day_start_hour() {
+        let conn = tracker_core::db::open_in_memory().expect("db");
+        let start = dec9_start();
+        assert_eq!(
+            current_day_in(&conn, &utc2(), start).expect("day"),
+            "2026-12-09"
+        );
+        assert_eq!(
+            current_day_in(&conn, &utc2(), start - 1).expect("day"),
+            "2026-12-08"
+        );
+    }
+}

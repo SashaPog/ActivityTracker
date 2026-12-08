@@ -47,7 +47,7 @@ tracker-core/              Rust library: model, collector, state machine, privac
   src/collector/           merger.rs, state.rs (AFK machine), pending.rs, mod.rs
   src/privacy/             rules.rs, hash.rs, pin.rs, dpapi.rs
   src/categories/          rules.rs, seed.rs
-  src/db/                  schema.rs, migrations/, repo.rs (writes), queries.rs (reads)
+  src/db/                  schema.rs, migrations/, repo.rs (writes), settings.rs
   src/stats/               aggregates, timeline, heatmap, focus sessions
   src/browser/             protocol.rs (message types), pipe_server.rs
   src/platform/windows/    window.rs, idle.rs, gamepad.rs, audio.rs, mic.rs, fullscreen.rs, events.rs, process.rs
@@ -196,7 +196,7 @@ Resolution order for the focused app: per-app setting → app kind default → g
 
 - Allowed range is 30–1800 s.
 - Game rule: a focused game playing audio or running fullscreen with no input is **AFK**, not passive. Only an active call (mic) makes it `passive`, so "played" time is `active` only.
-- App kind: `browser` comes from a built-in exe list (chrome, msedge, brave, vivaldi, opera, chromium). `game` applies when the app's category is under the root `Games` or the user sets the kind manually. Everything else is `app`.
+- App kind: `browser` comes from a built-in exe list (chrome, msedge, brave, vivaldi, opera, chromium), set when the app is first recorded (migration 002 classifies apps recorded earlier; a kind set by the user is kept). `game` applies when the app's category is under the root `Games` or the user sets the kind manually. Everything else is `app`.
 - Policy values: `all | mic_only | none`.
 
 ### 4.3 Transitions (per tick)
@@ -630,12 +630,13 @@ Blocks: **Browser**, **Games**, **Apps**, plus summary cards (Active/Passive/AFK
 
 All commands are typed. TS wrappers live in `app/src/api/`.
 
-- Stats commands take `{from_ms, to_ms}` or a `DayKey`.
-- Errors are a serialized `{code, message}` enum.
+- Stats commands take a `range`: `{kind: "ms", from_ms, to_ms}`, or `{kind: "day" | "week" | "month", day}` with a `DayKey` (`"YYYY-MM-DD"`), which Rust resolves in the local zone with `day_start_hour` (§5.2). Results carry the resolved `range`. `stats_current_day()` returns today's `DayKey`.
+- `stats_top` takes `block` (`"apps"` for now; more blocks arrive with their phases) and `limit` ≤ 100; it returns `{range, entries}`, each entry with a `key` tagged by `type` (`app`/`alias` with an `id`, `private`, `desktop`).
+- Errors are a serialized `{code, message}` enum; codes `invalid_argument`, `db`, `internal`. Messages never contain titles, URLs or patterns. The TS wrappers reject with an `ApiError` carrying the code.
 
 | Group | Commands |
 | --- | --- |
-| Stats | `stats_summary(range)`, `stats_top(range, block, limit)`, `stats_block_detail(range, block, key)`, `stats_timeline(day)`, `stats_heatmap(range)`, `stats_focus(range)`, `report_weekly(week, version)` |
+| Stats | `stats_summary(range)`, `stats_top(range, block, limit)`, `stats_current_day()`, `stats_block_detail(range, block, key)`, `stats_timeline(day)`, `stats_heatmap(range)`, `stats_focus(range)`, `report_weekly(week, version)` |
 | Edit | `segments_set_category(ids, category_id)`, `segments_set_category_range(from, to, category_id)` |
 | Categories | `categories_list/create/update/delete`, `category_rules_*`, `category_rule_test(input)` |
 | Privacy | `privacy_rules_list` 🔒, `privacy_rule_add`, `privacy_rule_update` 🔒, `privacy_rule_delete` 🔒, `aliases_*`, `privacy_purge_past(rule_id)` 🔒 |
@@ -644,8 +645,6 @@ All commands are typed. TS wrappers live in `app/src/api/`.
 | Settings | `settings_get`, `settings_set(key, value)`, `apps_list`, `app_update(id, kind?, threshold?, policy?)` |
 
 🔒 = requires an unlocked PIN session (when a PIN is set).
-
-Temporary (phase 1, removed in task 3.3): `time_by_title(from_ms, to_ms)` returns main-layer time per (app, title) for the minimal "today" page.
 
 ## 10. Non-functional requirements
 
