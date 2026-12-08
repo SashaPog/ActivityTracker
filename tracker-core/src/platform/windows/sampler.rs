@@ -1,18 +1,41 @@
-//! The Win32 [`HeartbeatSource`]: foreground window + keyboard/mouse idle.
+//! The Win32 [`HeartbeatSource`]: foreground window + keyboard/mouse input.
 //!
-//! Gamepad, audio, fullscreen and mic arrive in phase 5; until then they
-//! report "no signal".
+//! Keyboard/mouse input is the last *physical* input from Raw Input
+//! (SPEC §2.2.1), with `GetLastInputInfo` as the fallback and as a
+//! diagnostic for synthetic input. Gamepad, audio, fullscreen and mic arrive
+//! in phase 5; until then they report "no signal".
+
+use std::sync::Arc;
 
 use crate::model::Heartbeat;
+use crate::platform::input::{LogLimiter, PhysicalInput, StableInputTime, SyntheticInputDetector};
 use crate::runtime::HeartbeatSource;
 
-use super::{ForegroundWindowSource, last_input_ms};
+use super::raw_input;
+use super::{ForegroundWindowSource, last_input};
+
+/// How often the Raw Input registration is checked (SPEC §2.2.1).
+const REGISTRATION_CHECK_MS: u64 = 10_000;
+/// "Synthetic input detected" is logged at most this often per exe.
+const SYNTHETIC_LOG_INTERVAL_MS: u64 = 60 * 60 * 1000;
+/// Exe names remembered by the synthetic-input log limiter.
+const SYNTHETIC_LOG_EXES: usize = 32;
 
 /// Samples the Win32 sources once per tick.
 pub struct Win32HeartbeatSource {
     window: ForegroundWindowSource,
-    /// Last good idle reading, reused if `GetLastInputInfo` fails.
-    last_input_ms: Option<i64>,
+    /// Shared with the Raw Input window; `None`: `GetLastInputInfo` only.
+    physical: Option<Arc<PhysicalInput>>,
+    /// `GetLastInputInfo` with its per-tick jitter removed.
+    os_input: StableInputTime,
+    /// Last good `GetLastInputInfo` reading, reused if the call fails.
+    last_os_ms: Option<i64>,
+    synthetic: SyntheticInputDetector,
+    synthetic_log: LogLimiter,
+    /// Monotonic time of the next registration check.
+    next_check_mono: u64,
+    /// The fallback warning was logged (once per fallback period).
+    fallback_warned: bool,
 }
 
 impl Default for Win32HeartbeatSource {
@@ -22,31 +45,90 @@ impl Default for Win32HeartbeatSource {
 }
 
 impl Win32HeartbeatSource {
+    /// Without Raw Input: idle comes from `GetLastInputInfo` alone.
     pub fn new() -> Self {
         Self {
             window: ForegroundWindowSource::new(),
-            last_input_ms: None,
+            physical: None,
+            os_input: StableInputTime::new(),
+            last_os_ms: None,
+            synthetic: SyntheticInputDetector::new(),
+            synthetic_log: LogLimiter::new(SYNTHETIC_LOG_INTERVAL_MS, SYNTHETIC_LOG_EXES),
+            next_check_mono: REGISTRATION_CHECK_MS,
+            fallback_warned: false,
+        }
+    }
+
+    /// Idle comes from the physical input the Raw Input window records.
+    pub fn with_physical_input(physical: Arc<PhysicalInput>) -> Self {
+        Self {
+            physical: Some(physical),
+            ..Self::new()
+        }
+    }
+
+    /// The `GetLastInputInfo` wall time, stable while there is no new input.
+    fn os_input_ms(&mut self, ts_ms: i64) -> i64 {
+        match last_input(ts_ms) {
+            Ok(r) => {
+                let v = self.os_input.wall_ms(r.dw_time, r.wall_ms);
+                self.last_os_ms = Some(v);
+                v
+            }
+            Err(e) => {
+                tracing::debug!(error = %e, "idle source failed");
+                // Unknown: keep the last reading; with none yet, assume input now.
+                self.last_os_ms.unwrap_or(ts_ms)
+            }
+        }
+    }
+
+    /// Every [`REGISTRATION_CHECK_MS`]: if our Raw Input registration was
+    /// replaced, fall back and ask the window to register again; warn once
+    /// while Raw Input is not live.
+    fn check_registration(&mut self, physical: &PhysicalInput, mono_ms: u64) {
+        if mono_ms < self.next_check_mono {
+            return;
+        }
+        self.next_check_mono = mono_ms.saturating_add(REGISTRATION_CHECK_MS);
+        let target = physical.target();
+        if target != 0 && !raw_input::is_registered_to(target) {
+            if physical.is_live() {
+                physical.set_lost();
+                tracing::warn!("raw input registration was replaced; registering again");
+            }
+            raw_input::request_reregister(target);
+        }
+        if physical.is_live() {
+            self.fallback_warned = false;
+        } else if !self.fallback_warned {
+            self.fallback_warned = true;
+            tracing::warn!("raw input not live; idle falls back to GetLastInputInfo");
         }
     }
 }
 
 impl HeartbeatSource for Win32HeartbeatSource {
     fn sample(&mut self, ts_ms: i64, mono_ms: u64) -> Heartbeat {
-        let last_input = match last_input_ms(ts_ms) {
-            Ok(v) => {
-                self.last_input_ms = Some(v);
-                v
+        let os_ms = self.os_input_ms(ts_ms);
+        let window = self.window.sample();
+        let mut last_input = os_ms;
+        if let Some(physical) = self.physical.clone() {
+            self.check_registration(&physical, mono_ms);
+            if let Some(p) = physical.last_ms() {
+                last_input = p;
+                if self.synthetic.check(ts_ms, os_ms, Some(p)) {
+                    let exe = window.as_ref().map_or("<none>", |w| w.exe_name.as_str());
+                    if self.synthetic_log.allow(exe, mono_ms) {
+                        tracing::info!(exe, "synthetic input detected");
+                    }
+                }
             }
-            Err(e) => {
-                tracing::debug!(error = %e, "idle source failed");
-                // Unknown: keep the last reading; with none yet, assume input now.
-                self.last_input_ms.unwrap_or(ts_ms)
-            }
-        };
+        }
         Heartbeat {
             ts_ms,
             mono_ms,
-            window: self.window.sample(),
+            window,
             last_input_ms: last_input,
             last_gamepad_ms: None,
             audio_focused: false,
@@ -70,5 +152,19 @@ mod tests {
         let hb = src.sample(now, clock.mono_ms());
         assert_eq!(hb.ts_ms, now);
         assert!(hb.last_input_ms <= now);
+    }
+
+    #[test]
+    fn physical_input_is_used_when_live() {
+        let clock = SystemClock::new();
+        let physical = Arc::new(PhysicalInput::new());
+        let mut src = Win32HeartbeatSource::with_physical_input(Arc::clone(&physical));
+        let now = clock.now_ms();
+        // Not live yet: GetLastInputInfo.
+        assert!(src.sample(now, 0).last_input_ms <= now);
+        // Live, with an old physical input: that one, not Windows' value.
+        physical.record(now - 600_000);
+        physical.set_live(0); // target 0: no registration check
+        assert_eq!(src.sample(now, 1_000).last_input_ms, now - 600_000);
     }
 }

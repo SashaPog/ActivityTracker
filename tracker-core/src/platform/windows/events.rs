@@ -9,9 +9,12 @@
 //! On `WM_ENDSESSION` the window procedure blocks until the collector has
 //! written the open segment ([`EventSink::flush`]): Windows may end the
 //! process as soon as the message returns.
+//!
+//! The same window receives keyboard/mouse Raw Input (SPEC §2.2.1) and
+//! records physical input in a shared [`PhysicalInput`].
 
 use std::ffi::c_void;
-use std::sync::mpsc;
+use std::sync::{Arc, mpsc};
 use std::thread::{self, JoinHandle};
 use std::time::Duration;
 
@@ -26,7 +29,7 @@ use windows::Win32::UI::WindowsAndMessaging::{
     CreateWindowExW, DefWindowProcW, DestroyWindow, DispatchMessageW, GWLP_USERDATA, GetMessageW,
     GetWindowLongPtrW, MSG, PBT_APMRESUMEAUTOMATIC, PBT_APMRESUMESUSPEND, PBT_APMSUSPEND,
     PostMessageW, PostQuitMessage, RegisterClassExW, SetWindowLongPtrW, WINDOW_STYLE, WM_CLOSE,
-    WM_DESTROY, WM_ENDSESSION, WM_NCDESTROY, WM_POWERBROADCAST, WM_QUERYENDSESSION,
+    WM_DESTROY, WM_ENDSESSION, WM_INPUT, WM_NCDESTROY, WM_POWERBROADCAST, WM_QUERYENDSESSION,
     WM_WTSSESSION_CHANGE, WNDCLASSEXW, WS_EX_TOOLWINDOW, WTS_CONSOLE_CONNECT,
     WTS_CONSOLE_DISCONNECT, WTS_REMOTE_CONNECT, WTS_REMOTE_DISCONNECT, WTS_SESSION_LOCK,
     WTS_SESSION_UNLOCK,
@@ -35,7 +38,11 @@ use windows::core::{PCWSTR, w};
 
 use crate::error::{Error, Result};
 use crate::model::SystemEventKind;
+use crate::platform::input::PhysicalInput;
 use crate::runtime::EventSink;
+
+use super::idle::last_input;
+use super::raw_input::{self, WM_REREGISTER_RAW_INPUT};
 
 /// Window class of the hidden events window.
 const CLASS_NAME: PCWSTR = w!("ActivityTrackerSystemEvents");
@@ -70,6 +77,7 @@ pub fn power_event(code: u32) -> Option<SystemEventKind> {
 /// State the window procedure reaches through `GWLP_USERDATA`.
 struct WindowContext {
     sink: EventSink,
+    input: Arc<PhysicalInput>,
 }
 
 /// The running events thread. Stops it on drop.
@@ -82,12 +90,13 @@ pub struct SystemEventsThread {
 
 impl SystemEventsThread {
     /// Creates the window on a new thread and starts its message loop.
-    /// Returns once the window exists and is registered for notifications.
-    pub fn spawn(sink: EventSink) -> Result<Self> {
+    /// Returns once the window exists and is registered for notifications
+    /// and Raw Input (a Raw Input failure leaves `input` not live).
+    pub fn spawn(sink: EventSink, input: Arc<PhysicalInput>) -> Result<Self> {
         let (ready_tx, ready_rx) = mpsc::sync_channel::<Result<isize>>(1);
         let thread = thread::Builder::new()
             .name("tracker-system-events".into())
-            .spawn(move || run(sink, &ready_tx))
+            .spawn(move || run(sink, input, &ready_tx))
             .map_err(|e| Error::Invariant(format!("cannot spawn tracker thread: {e}")))?;
         let hwnd = match ready_rx.recv() {
             Ok(Ok(hwnd)) => hwnd,
@@ -149,7 +158,7 @@ fn os_error(api: &'static str, e: &windows::core::Error) -> Error {
 }
 
 /// Thread body: create the window, report it, pump messages, clean up.
-fn run(sink: EventSink, ready_tx: &mpsc::SyncSender<Result<isize>>) {
+fn run(sink: EventSink, input: Arc<PhysicalInput>, ready_tx: &mpsc::SyncSender<Result<isize>>) {
     let hwnd = match create_window() {
         Ok(h) => h,
         Err(e) => {
@@ -157,7 +166,8 @@ fn run(sink: EventSink, ready_tx: &mpsc::SyncSender<Result<isize>>) {
             return;
         }
     };
-    let ctx = Box::into_raw(Box::new(WindowContext { sink }));
+    register_raw_input(hwnd, &sink, &input);
+    let ctx = Box::into_raw(Box::new(WindowContext { sink, input }));
     // SAFETY: `hwnd` is our live window on this thread; `ctx` stays valid
     // until after the message loop ends, when the window no longer exists.
     unsafe { SetWindowLongPtrW(hwnd, GWLP_USERDATA, ctx as isize) };
@@ -179,8 +189,30 @@ fn run(sink: EventSink, ready_tx: &mpsc::SyncSender<Result<isize>>) {
 
     // SAFETY: the window is destroyed (WM_QUIT is posted from WM_DESTROY)
     // and WM_NCDESTROY cleared GWLP_USERDATA, so nothing else holds `ctx`.
-    drop(unsafe { Box::from_raw(ctx) });
+    let ctx = unsafe { Box::from_raw(ctx) };
+    // No window, no Raw Input: the sampler falls back.
+    ctx.input.set_lost();
+    drop(ctx);
     tracing::info!("system events stopped");
+}
+
+/// Registers Raw Input to `hwnd`; on success seeds the last physical input
+/// with the `GetLastInputInfo` time and marks it live.
+fn register_raw_input(hwnd: HWND, sink: &EventSink, input: &PhysicalInput) {
+    match raw_input::register(hwnd) {
+        Ok(()) => {
+            if input.last_ms_raw().is_none() {
+                let now = sink.now_ms();
+                input.record(last_input(now).map_or(now, |r| r.wall_ms));
+            }
+            input.set_live(hwnd.0 as isize);
+            tracing::info!("raw input registered");
+        }
+        Err(e) => {
+            input.set_lost();
+            tracing::warn!(error = %e, "raw input unavailable; idle falls back to GetLastInputInfo");
+        }
+    }
 }
 
 fn create_window() -> Result<HWND> {
@@ -235,6 +267,10 @@ extern "system" fn wnd_proc(hwnd: HWND, msg: u32, wparam: WPARAM, lparam: LPARAM
             // SAFETY: `hwnd` is the window being destroyed; unregistering a
             // window that was never registered just fails.
             let _ = unsafe { WTSUnRegisterSessionNotification(hwnd) };
+            // Only if still ours: another component may have taken it over.
+            if raw_input::is_registered_to(hwnd.0 as isize) {
+                raw_input::unregister();
+            }
             // SAFETY: no pointers; posts WM_QUIT to this thread's queue.
             unsafe { PostQuitMessage(0) };
             return LRESULT(0);
@@ -272,6 +308,16 @@ extern "system" fn wnd_proc(hwnd: HWND, msg: u32, wparam: WPARAM, lparam: LPARAM
                 }
                 return LRESULT(1);
             }
+            WM_INPUT => {
+                if raw_input::is_physical(lparam.0) == Some(true) {
+                    ctx.input.record(ctx.sink.now_ms());
+                }
+                // Fall through: DefWindowProcW must see WM_INPUT for cleanup.
+            }
+            WM_REREGISTER_RAW_INPUT => {
+                register_raw_input(hwnd, &ctx.sink, &ctx.input);
+                return LRESULT(0);
+            }
             // Never block log off or shut down.
             WM_QUERYENDSESSION => return LRESULT(1),
             WM_ENDSESSION => {
@@ -304,7 +350,21 @@ mod tests {
     use super::*;
     use crate::model::{Clock, SystemClock};
     use crate::runtime::CollectorMsg;
-    use std::sync::Arc;
+    use std::sync::Mutex;
+
+    /// Raw Input registration is per process: windows created by tests that
+    /// run in parallel would take it from each other.
+    static WINDOWS: Mutex<()> = Mutex::new(());
+
+    fn one_window_at_a_time() -> std::sync::MutexGuard<'static, ()> {
+        WINDOWS
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner)
+    }
+
+    fn input() -> Arc<PhysicalInput> {
+        Arc::new(PhysicalInput::new())
+    }
 
     #[test]
     fn session_codes_map_to_events() {
@@ -344,10 +404,11 @@ mod tests {
 
     #[test]
     fn window_starts_and_stops_twice() {
+        let _guard = one_window_at_a_time();
         // Twice: the second thread reuses the registered class.
         for _ in 0..2 {
             let (sink, rx) = sink();
-            let events = SystemEventsThread::spawn(sink).expect("spawn");
+            let events = SystemEventsThread::spawn(sink, input()).expect("spawn");
             events.stop();
             // The thread dropped its sink: the channel is closed and empty.
             assert!(rx.recv().is_err());
@@ -356,8 +417,9 @@ mod tests {
 
     #[test]
     fn end_session_message_sends_the_event_and_waits_for_the_flush() {
+        let _guard = one_window_at_a_time();
         let (sink, rx) = sink();
-        let events = SystemEventsThread::spawn(sink).expect("spawn");
+        let events = SystemEventsThread::spawn(sink, input()).expect("spawn");
         // Play the collector: acknowledge the flush.
         let collector = thread::spawn(move || {
             let mut got = Vec::new();
@@ -399,5 +461,70 @@ mod tests {
                 SystemEventKind::EndSession, // the flush request
             ]
         );
+    }
+
+    #[test]
+    fn raw_input_is_registered_seeded_and_removed_on_stop() {
+        let _guard = one_window_at_a_time();
+        let (sink, _rx) = sink();
+        let input = input();
+        let events = SystemEventsThread::spawn(sink, Arc::clone(&input)).expect("spawn");
+        assert!(input.is_live());
+        assert_eq!(input.target(), events.hwnd);
+        assert!(raw_input::is_registered_to(events.hwnd));
+        assert!(input.last_ms().is_some(), "seeded from GetLastInputInfo");
+        let hwnd = events.hwnd;
+        events.stop();
+        assert!(!input.is_live());
+        assert!(!raw_input::is_registered_to(hwnd));
+    }
+
+    #[test]
+    fn reregister_message_restores_a_replaced_registration() {
+        let _guard = one_window_at_a_time();
+        let (sink, _rx) = sink();
+        let input = input();
+        let events = SystemEventsThread::spawn(sink, Arc::clone(&input)).expect("spawn");
+        let seeded = input.last_ms_raw();
+        raw_input::unregister(); // as another component replacing it would
+        assert!(!raw_input::is_registered_to(events.hwnd));
+        // SAFETY: a live window of this process; SendMessageW blocks until
+        // the window procedure has handled the message.
+        unsafe {
+            windows::Win32::UI::WindowsAndMessaging::SendMessageW(
+                HWND(events.hwnd as *mut c_void),
+                WM_REREGISTER_RAW_INPUT,
+                None,
+                None,
+            );
+        }
+        assert!(raw_input::is_registered_to(events.hwnd));
+        assert!(input.is_live());
+        assert!(
+            input.last_ms_raw() >= seeded,
+            "re-registering keeps the recorded time"
+        );
+        events.stop();
+    }
+
+    /// Waits up to 15 s for physical keyboard/mouse input. Run with
+    /// `cargo test -p tracker-core -- --ignored --nocapture physical_input_smoke`
+    /// and move the mouse.
+    #[test]
+    #[ignore = "needs an interactive desktop and a person moving the mouse"]
+    fn physical_input_smoke() {
+        let _guard = one_window_at_a_time();
+        let (sink, _rx) = sink();
+        let input = input();
+        let events = SystemEventsThread::spawn(sink, Arc::clone(&input)).expect("spawn");
+        let start = input.last_ms().expect("live and seeded");
+        println!("move the mouse or press a key...");
+        let got = (0..150).any(|_| {
+            thread::sleep(Duration::from_millis(100));
+            input.last_ms().is_some_and(|t| t > start)
+        });
+        events.stop();
+        assert!(got, "no physical input received");
+        println!("physical input received");
     }
 }

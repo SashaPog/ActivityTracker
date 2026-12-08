@@ -117,6 +117,9 @@ fn start_tracker(db_path: &Path) -> tracker_core::Result<Tracker> {
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     let app = tauri::Builder::default()
+        // The tracker owns this process's keyboard/mouse Raw Input
+        // registration (SPEC §2.2.1); tao must not register its own.
+        .device_event_filter(tauri::DeviceEventFilter::Always)
         .setup(|app| {
             let dir = app.path().app_local_data_dir()?;
             std::fs::create_dir_all(&dir)?;

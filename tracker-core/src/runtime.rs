@@ -66,6 +66,11 @@ impl EventSink {
         Self { tx, clock }
     }
 
+    /// The runtime's wall clock, UTC epoch ms.
+    pub fn now_ms(&self) -> i64 {
+        self.clock.now_ms()
+    }
+
     /// Sends `kind` stamped with the current time. False if the collector
     /// has exited.
     pub fn send(&self, kind: SystemEventKind) -> bool {
@@ -118,14 +123,15 @@ impl Runtime {
     pub fn start_windows(db_path: &std::path::Path) -> Result<Self> {
         let conn = crate::db::open(db_path)?;
         let clock: Arc<dyn Clock> = Arc::new(crate::model::SystemClock::new());
-        let mut rt = Self::start(
-            conn,
-            clock,
-            TICK_MS,
-            crate::platform::windows::Win32HeartbeatSource::new,
-        )?;
+        // Physical input (SPEC §2.2.1): written by the events window's Raw
+        // Input, read by the sampler; it falls back while not live.
+        let physical = Arc::new(crate::platform::input::PhysicalInput::new());
+        let sampler_physical = Arc::clone(&physical);
+        let mut rt = Self::start(conn, clock, TICK_MS, move || {
+            crate::platform::windows::Win32HeartbeatSource::with_physical_input(sampler_physical)
+        })?;
         if let Some(sink) = rt.event_sink() {
-            match crate::platform::windows::SystemEventsThread::spawn(sink) {
+            match crate::platform::windows::SystemEventsThread::spawn(sink, physical) {
                 Ok(events) => rt.events = Some(events),
                 Err(e) => tracing::error!(error = %e, "system events unavailable"),
             }

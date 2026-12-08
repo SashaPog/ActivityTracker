@@ -73,7 +73,7 @@ struct Heartbeat {
     ts_ms: i64,                 // wall clock, UTC epoch ms
     mono_ms: u64,               // monotonic, for gap detection
     window: Option<WindowInfo>, // None: no foreground window, desktop, or minimized
-    last_input_ms: i64,         // wall-clock time of last kb/mouse input (GetLastInputInfo)
+    last_input_ms: i64,         // wall-clock time of last physical kb/mouse input (see 2.2.1)
     last_gamepad_ms: Option<i64>,
     audio_focused: bool,        // focused process family plays audible audio (see 2.4)
     fullscreen: bool,
@@ -91,7 +91,7 @@ struct AudioSource { pid: u32, exe_name: String /*lowercase*/, exe_path: String 
 | --- | --- | --- |
 | Foreground window | `GetForegroundWindow`, `GetWindowTextW`, `GetWindowThreadProcessId` | `IsIconic` or shell classes (`Progman`, `WorkerW`, `Shell_TrayWnd`, `Shell_SecondaryTrayWnd`) → `window = None`. UWP: resolve `ApplicationFrameHost.exe` to the hosted child process via `EnumChildWindows` (the first child owned by another pid; if none yet, report the frame host). |
 | Process info | `OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION)` + `QueryFullProcessImageNameW`; display name from the exe's `FileDescription` | Cached by `(pid, process creation time)` so a reused pid is not misidentified. If access is denied (elevated process), use `exe_name` = `"<elevated>"` with an empty path, still tracked and not cached. The cache is LRU-bounded (64 processes). The `FileDescription` display name is read when an app is first stored, not per tick. |
-| Keyboard/mouse idle | `GetLastInputInfo` | Tick count → wall clock: `now_ms - (GetTickCount64() - dwTime)`. Handle 32-bit `dwTime` wrap. |
+| Keyboard/mouse input | Raw Input (`RegisterRawInputDevices`, `WM_INPUT`); fallback `GetLastInputInfo` | Only input from a physical device counts. See 2.2.1. |
 | Gamepad | XInput (`XInputGetState`, packet number change = input; sticks with a deadzone, triggers > 30) | Poll connected slots every tick; re-probe disconnected slots every 5 s (probing an empty slot is slow). XInput works for background processes; Windows.Gaming.Input (gilrs default backend) may not. DirectInput-only pads: post-MVP via gilrs. |
 | Audio | Core Audio: `IMMDeviceEnumerator` → default render endpoint → `IAudioSessionManager2` → sessions → `IAudioSessionControl2::GetProcessId` + `IAudioMeterInformation::GetPeakValue` | See 2.4. Re-enumerate sessions every 2 s; read peak meters every tick. |
 | Microphone | Same, on the default **capture** endpoint: any session in `AudioSessionStateActive` | Global signal (a call in Discord counts while another app is focused). |
@@ -99,6 +99,18 @@ struct AudioSource { pid: u32, exe_name: String /*lowercase*/, exe_path: String 
 | Lock/unlock | `WTSRegisterSessionNotification` on a hidden top-level window (never shown): `WTS_SESSION_LOCK/UNLOCK`, `WTS_CONSOLE_DISCONNECT/CONNECT`, `WTS_REMOTE_DISCONNECT/CONNECT` | Runs on the system-events thread with its own message loop. Not a message-only window: those do not receive the `WM_POWERBROADCAST` and end-session broadcasts. |
 | Sleep/resume | `WM_POWERBROADCAST`: `PBT_APMSUSPEND`, `PBT_APMRESUMEAUTOMATIC` (and `PBT_APMRESUMESUSPEND`, a no-op duplicate) | Same hidden window. |
 | Shutdown/logoff | `WM_QUERYENDSESSION` (always allowed) / `WM_ENDSESSION` (wParam TRUE) | The window procedure sends `EndSession` and blocks until the collector has flushed the open segment (at most 4 s); Windows then ends the process. |
+
+### 2.2.1 Physical keyboard/mouse input
+
+`GetLastInputInfo` cannot be the idle source: it also counts synthetic input (`SendInput` and similar). Some games inject input to defeat their own AFK kick; Aion 2, for example, injects one mouse event every ~50 s, so an idle player never reached the AFK threshold. Raw Input tells the two apart: synthetic input arrives with a NULL device handle.
+
+- **Source.** The system-events window (the hidden top-level window above) registers Raw Input for generic mouse (usage page 1, usage 2) and keyboard (1, 6) with `RIDEV_INPUTSINK`, so input arrives while other apps are focused. On `WM_INPUT` it reads only the `RAWINPUTHEADER` (`GetRawInputData(RID_HEADER)`); if `hDevice` is not NULL, it stores the current wall-clock time as the last physical input (an atomic shared with the sampler). The message is then passed to `DefWindowProcW`, as Raw Input requires. This applies to every app; there is no per-app exception.
+- **Start.** On registration the last physical input is seeded with the `GetLastInputInfo` time, so the first ticks are not idle.
+- **Fallback.** If registration fails, or the window cannot be created, the sampler uses `GetLastInputInfo` and a warning is logged once. Raw Input registration is per process and per device type: a later registration by another component (tao registers mouse and keyboard when the event loop starts and on `set_device_event_filter`) silently replaces ours. The app sets tao's device event filter to `Always` (no registration), and the sampler checks `GetRegisteredRawInputDevices` every 10 s; if either device is no longer registered to our window, it falls back to `GetLastInputInfo` and asks the window to register again.
+- **Diagnostic.** The sampler still reads `GetLastInputInfo`. When the input time it reports advanced and, 1 s later, the last physical input is still more than 1 s older than it, the input was synthetic: log `synthetic input detected` at info level with the foreground exe name, at most once per exe per hour. It changes no data.
+- **Jitter.** The `GetLastInputInfo` wall time is recomputed every tick from two clocks of different resolution, so the same input reads a few ms differently. The sampler keeps the previous wall time while `dwTime` is unchanged, so the state machine does not see new input every tick.
+- **Gamepad** stays a separate source (XInput, §2.2 table); Raw Input is not used for it.
+- **Known limits** (accepted for now): input through remote desktop tools (TeamViewer, AnyDesk, Parsec) and the on-screen keyboard is usually injected, so it does not count; touch and pen input is not registered. A later setting may add "trust synthetic input" or a per-app exception list.
 
 ### 2.3 Gap and clock handling
 

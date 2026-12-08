@@ -5,6 +5,7 @@
 //! anywhere.
 
 pub mod idle;
+pub mod input;
 pub mod process_cache;
 
 #[cfg(windows)]
