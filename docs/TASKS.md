@@ -47,7 +47,7 @@ Each phase ends with a **manual check** that a person can do by hand.
 
 ## Phase 3: Dashboard (top apps, compact mode), tray, autostart
 
-- [ ] **3.1 Frontend tooling.** Add ESLint (typescript-eslint, react-hooks), Prettier, Vitest; `pnpm lint`, `pnpm test`, `pnpm typecheck` scripts; CSP per §10.
+- [x] **3.1 Frontend tooling.** Add ESLint (typescript-eslint, react-hooks), Prettier, Vitest; `pnpm lint`, `pnpm test`, `pnpm typecheck` scripts; CSP per §10.
   *Done when:* all three scripts pass in `app/`.
 - [ ] **3.2 Stats queries v1.** `stats/`: day ranges with `day_start_hour` (§5.2), clipping, `stats_summary` (used/active/passive/afk totals), `stats_top(block=apps)`. Tests use an in-memory DB with fixture segments, including midnight-crossing segments.
   *Done when:* query tests pass, including clipping at day boundaries.

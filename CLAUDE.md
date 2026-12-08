@@ -27,7 +27,7 @@ cargo fmt --all --check
 cargo clippy --workspace --all-targets -- -D warnings
 cargo test --workspace
 cargo build --workspace               # needs app/dist: run `pnpm build` in app/ first on a fresh clone
-cd app && pnpm install && pnpm typecheck && pnpm lint && pnpm test   # scripts are added in task 3.1
+cd app && pnpm install && pnpm typecheck && pnpm lint && pnpm test   # `pnpm format` fixes Prettier issues
 cd app && pnpm tauri dev              # run the app
 ```
 

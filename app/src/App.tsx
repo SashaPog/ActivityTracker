@@ -7,6 +7,7 @@ import {
   type StateRow,
   type TitleRow,
 } from "./api";
+import { formatDuration } from "./format";
 import "./App.css";
 
 const REFRESH_MS = 5000;
@@ -25,15 +26,6 @@ function todayRange(): [number, number] {
   const end = new Date(start);
   end.setDate(end.getDate() + 1);
   return [start.getTime(), end.getTime()];
-}
-
-/** "3 h 20 min", "12 min", "45 s" (SPEC §9.1). */
-function formatDuration(ms: number): string {
-  const totalS = Math.floor(ms / 1000);
-  if (totalS < 60) return `${totalS} s`;
-  const h = Math.floor(totalS / 3600);
-  const min = Math.floor((totalS % 3600) / 60);
-  return h > 0 ? `${h} h ${min} min` : `${min} min`;
 }
 
 /** Away segments have no app; a missing app otherwise means the desktop. */
@@ -105,7 +97,9 @@ function App() {
         </thead>
         <tbody>
           {rows.map((r) => (
-            <tr key={`${r.exe_name ?? ""}\u0000${r.title ?? ""}\u0000${r.state}`}>
+            <tr
+              key={`${r.exe_name ?? ""}\u0000${r.title ?? ""}\u0000${r.state}`}
+            >
               <td>{appLabel(r)}</td>
               <td className="title">{r.title ?? "—"}</td>
               <td className={`state-${r.state}`}>{STATE_LABEL[r.state]}</td>

@@ -658,7 +658,7 @@ Temporary (phase 1, removed in task 3.3): `time_by_title(from_ms, to_ms)` return
 - **Autostart:** `tauri-plugin-autostart` (HKCU Run key), started with `--minimized` so the dashboard does not open.
 - **Security:**
   - Tauri capabilities are limited to the app's own commands, tray, autostart and notifications. No shell or fs plugins exposed to the UI.
-  - CSP: `default-src 'self'; style-src 'self' 'unsafe-inline'`.
+  - CSP (`app.security.csp`, also used in dev): `default-src 'self'; connect-src 'self' ipc: http://ipc.localhost; style-src 'self' 'unsafe-inline'`. `ipc:` / `http://ipc.localhost` are Tauri's local IPC endpoints (WebView2 uses the latter); without them `invoke` falls back to the slower postMessage path. `connect-src 'self'` keeps Vite's HMR websocket working in dev. Tauri adds nonces/hashes for its own inline scripts. No remote origin is allowed.
 - **Tests:**
   - `tracker-core` logic (merger, state machine, privacy, categories, stats SQL against an in-memory DB) has unit tests.
   - Platform modules get smoke tests behind `#[cfg(windows)]` and `#[ignore]` where they need a desktop session.
