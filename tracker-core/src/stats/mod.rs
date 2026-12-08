@@ -1,0 +1,87 @@
+//! Statistics (SPEC §5.2, §8): day/week/month ranges and SQL aggregates over
+//! segments. Every query clips segments to its `[from_ms, to_ms)` range and
+//! returns pre-aggregated rows; the UI never sees raw segment lists here.
+
+pub mod range;
+pub mod summary;
+pub mod top;
+
+pub use range::{TimeRange, day_of, day_range, month_range, week_range};
+pub use summary::{Summary, stats_summary};
+pub use top::{Block, TopEntry, TopKey, stats_top};
+
+/// SQL for the `main`-layer segments overlapping `[?1, ?2)`, each with its
+/// clipped duration `dur` (SPEC §5.2: `min(end, to) - max(start, from)`).
+/// Used as a CTE by the queries in this module.
+pub(crate) const CLIPPED_MAIN: &str = "clipped AS ( \
+     SELECT s.*, min(s.end_ms, ?2) - max(s.start_ms, ?1) AS dur \
+     FROM segments s \
+     WHERE s.layer = 'main' AND s.end_ms > ?1 AND s.start_ms < ?2)";
+
+#[cfg(test)]
+pub(crate) mod fixture {
+    //! Helpers to insert fixture segments in tests.
+
+    use rusqlite::{Connection, params};
+
+    /// One fixture segment; fields default to an active, app-less `main` row.
+    #[derive(Clone, Copy)]
+    pub struct Seg {
+        pub start: i64,
+        pub end: i64,
+        pub layer: &'static str,
+        pub state: &'static str,
+        pub app: Option<i64>,
+        pub alias: Option<i64>,
+        pub private: bool,
+    }
+
+    impl Seg {
+        pub fn new(start: i64, end: i64, state: &'static str) -> Self {
+            Self {
+                start,
+                end,
+                layer: "main",
+                state,
+                app: None,
+                alias: None,
+                private: false,
+            }
+        }
+        pub fn app(mut self, id: i64) -> Self {
+            self.app = Some(id);
+            self
+        }
+        pub fn alias(mut self, id: i64) -> Self {
+            self.alias = Some(id);
+            self
+        }
+        pub fn private(mut self) -> Self {
+            self.private = true;
+            self
+        }
+        pub fn layer(mut self, layer: &'static str) -> Self {
+            self.layer = layer;
+            self
+        }
+        pub fn insert(self, conn: &Connection) {
+            let away_reason = (self.state == "away").then_some("lock");
+            conn.execute(
+                "INSERT INTO segments \
+                 (start_ms, end_ms, layer, state, app_id, alias_id, private, away_reason) \
+                 VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8)",
+                params![
+                    self.start,
+                    self.end,
+                    self.layer,
+                    self.state,
+                    self.app,
+                    self.alias,
+                    self.private,
+                    away_reason
+                ],
+            )
+            .expect("insert segment");
+        }
+    }
+}

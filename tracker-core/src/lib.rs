@@ -10,5 +10,6 @@ pub mod logging;
 pub mod model;
 pub mod platform;
 pub mod runtime;
+pub mod stats;
 
 pub use error::{Error, Result};

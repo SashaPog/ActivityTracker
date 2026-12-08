@@ -3,6 +3,7 @@
 pub mod queries;
 pub mod repo;
 pub mod schema;
+pub mod settings;
 
 pub use queries::{StateTotal, TitleTotal, time_by_state, time_by_title};
 pub use repo::{

@@ -361,6 +361,9 @@ Settings keys: `day_start_hour` (0–23, default 4), `afk.default_s`, `afk.brows
 
 - A "day" is `[local midnight + day_start_hour, next day same)` in the local time zone at query time.
 - Queries clip segments to the range: `max(start, from)`, `min(end, to)`.
+- Weeks run Monday to Sunday and months from the 1st; a multi-day range runs from the start of its first day to the start of the day after its last, so ranges tile.
+- Daylight saving: a day start that falls in a skipped hour moves to the first valid local time after it; one in a repeated hour uses its first occurrence. Days can be 23 or 25 h long.
+- A missing or invalid `day_start_hour` setting reads as the default, 4.
 - All aggregation is SQL in `stats/` and returns pre-aggregated rows to the UI. No raw segment lists are sent to the UI except for the timeline and detail views of one day.
 
 ### 5.3 Category resolution
@@ -534,6 +537,7 @@ The genre YouTube gives a video (its category: "Music", "Gaming", "Education", �
 | Played time (games) | active only |
 | Open time (app) | active + passive + afk while the app was focused |
 | Top apps / sites / games | group by `app_id` / `site_id` (eTLD+1) / app with kind `game`; alias segments grouped by `alias_id` and shown under the alias name |
+| Top entries (`stats_top`) | `main` layer, away excluded; ranked by used time, then open time, then name. Each entry reports used, active and open time. Private segments form one "Private time" entry; `main` samples without an app form "Desktop". The **Apps** block covers apps of kind `app` or `system`, plus Desktop; alias and private segments fall in the block of their app's kind (no app → Apps). |
 | Category share | used time per root category (children roll up) / total used time |
 | Focus session | maximal run of consecutive active/passive `main` segments in the same category (NULL category → same app), ignoring interruptions ≤ 30 s and AFK gaps ≤ 2 min. Reported: longest, count ≥ 25 min, average. |
 | Context switch | change of app (browsers: of site) between consecutive used segments, where the new one lasts ≥ 5 s. Reported per hour of used time. |

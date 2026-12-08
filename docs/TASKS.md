@@ -49,7 +49,7 @@ Each phase ends with a **manual check** that a person can do by hand.
 
 - [x] **3.1 Frontend tooling.** Add ESLint (typescript-eslint, react-hooks), Prettier, Vitest; `pnpm lint`, `pnpm test`, `pnpm typecheck` scripts; CSP per §10.
   *Done when:* all three scripts pass in `app/`.
-- [ ] **3.2 Stats queries v1.** `stats/`: day ranges with `day_start_hour` (§5.2), clipping, `stats_summary` (used/active/passive/afk totals), `stats_top(block=apps)`. Tests use an in-memory DB with fixture segments, including midnight-crossing segments.
+- [x] **3.2 Stats queries v1.** `stats/`: day ranges with `day_start_hour` (§5.2), clipping, `stats_summary` (used/active/passive/afk totals), `stats_top(block=apps)`. Tests use an in-memory DB with fixture segments, including midnight-crossing segments.
   *Done when:* query tests pass, including clipping at day boundaries.
 - [ ] **3.3 Typed command layer.** `commands.rs` + `app/src/api/` wrappers with shared error type; app kinds (`browser` exe list).
   *Done when:* the UI calls `stats_summary` and `stats_top` with type-checked results.
