@@ -3,88 +3,217 @@
   font-size: 14px;
   color: #0f0f0f;
   background-color: #f6f6f6;
+  --panel: #fff;
+  --border: #ddd;
+  --muted: #666;
+  --accent: #0969da;
+  --active: #1a7f37;
+  --passive: #54aeff;
+  --afk: #a0a0a0;
 }
 
-.container {
-  padding: 1rem 1.5rem;
+body {
+  margin: 0;
 }
 
-table {
-  width: 100%;
-  border-collapse: collapse;
-  table-layout: fixed;
+button {
+  font: inherit;
+  color: inherit;
+  background: var(--panel);
+  border: 1px solid var(--border);
+  border-radius: 4px;
+  padding: 0.25rem 0.7rem;
+  cursor: pointer;
 }
 
-th,
-td {
-  text-align: left;
-  padding: 0.3rem 0.5rem;
-  border-bottom: 1px solid #ddd;
+button:disabled {
+  cursor: default;
+  opacity: 0.45;
 }
 
-th:first-child {
-  width: 12rem;
-}
+/* Shell (SPEC §9.1) */
 
-th.num {
-  width: 8rem;
-}
-
-th.state {
-  width: 6rem;
-}
-
-.totals {
+.shell {
   display: flex;
-  gap: 2rem;
+  min-height: 100vh;
+}
+
+.nav {
+  width: 11rem;
+  flex-shrink: 0;
+  border-right: 1px solid var(--border);
+  background: var(--panel);
+  padding: 1rem 0.5rem;
+}
+
+.nav-title {
+  font-weight: 600;
+  padding: 0 0.5rem 1rem;
+}
+
+.nav ul {
   list-style: none;
-  margin: 0 0 1rem;
+  margin: 0;
   padding: 0;
 }
 
-.totals li {
+.nav-item {
+  display: block;
+  width: 100%;
+  text-align: left;
+  border: none;
+  background: none;
+  padding: 0.45rem 0.5rem;
+  margin-bottom: 2px;
+}
+
+.nav-item.current {
+  background: color-mix(in srgb, var(--accent) 14%, transparent);
+  font-weight: 600;
+}
+
+.main {
+  flex: 1;
+  min-width: 0;
+  padding: 0.75rem 1.5rem 1.5rem;
+}
+
+.topbar {
   display: flex;
-  flex-direction: column;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  flex-wrap: wrap;
+  margin-bottom: 1.25rem;
 }
 
-.totals .label {
-  font-size: 0.85rem;
+.segmented {
+  display: flex;
 }
 
-.totals .value {
+.segmented button {
+  border-radius: 0;
+  margin-left: -1px;
+}
+
+.segmented button:first-child {
+  border-radius: 4px 0 0 4px;
+  margin-left: 0;
+}
+
+.segmented button:last-child {
+  border-radius: 0 4px 4px 0;
+}
+
+.segmented button[aria-pressed="true"] {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: #fff;
+  opacity: 1;
+}
+
+.range-nav {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+}
+
+.range-label {
+  min-width: 11rem;
+  text-align: center;
+  font-weight: 600;
+}
+
+/* Dashboard (SPEC §9.2) */
+
+.blocks {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 1rem;
+  margin-bottom: 1rem;
+}
+
+.card {
+  background: var(--panel);
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  padding: 0.9rem 1.1rem;
+}
+
+.card h2 {
+  font-size: 0.95rem;
+  font-weight: 600;
+  margin: 0 0 0.4rem;
+}
+
+.big {
+  font-size: 1.9rem;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  margin: 0;
+}
+
+.sub {
+  color: var(--muted);
+  margin: 0.2rem 0 0;
+}
+
+.states h2 .big {
   font-size: 1.3rem;
-  font-variant-numeric: tabular-nums;
+  margin-left: 0.4rem;
 }
 
-.state-active {
-  color: #1a7f37;
-}
-
-.state-passive {
-  color: #0969da;
-}
-
-.state-afk {
-  color: #777;
-}
-
-.state-away {
-  color: #9a6700;
-}
-
-.num {
-  text-align: right;
-  font-variant-numeric: tabular-nums;
-}
-
-.title {
+.state-bar {
+  display: flex;
+  height: 14px;
+  border-radius: 7px;
   overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  background: var(--border);
+  margin: 0.6rem 0;
 }
 
-.empty {
-  color: #777;
+.state-bar .seg {
+  flex-basis: 0;
+}
+
+.active {
+  background: var(--active);
+}
+
+.passive {
+  background: var(--passive);
+}
+
+.afk {
+  background: var(--afk);
+}
+
+.legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 1.5rem;
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  font-variant-numeric: tabular-nums;
+}
+
+.legend li {
+  display: flex;
+  align-items: center;
+  gap: 0.35rem;
+}
+
+.swatch {
+  display: inline-block;
+  width: 10px;
+  height: 10px;
+  border-radius: 2px;
+}
+
+.pct,
+.legend .away {
+  color: var(--muted);
 }
 
 .error {
@@ -93,12 +222,14 @@ th.state {
 
 @media (prefers-color-scheme: dark) {
   :root {
-    color: #f6f6f6;
-    background-color: #2f2f2f;
-  }
-
-  th,
-  td {
-    border-bottom-color: #444;
+    color: #f0f0f0;
+    background-color: #1f1f1f;
+    --panel: #2b2b2b;
+    --border: #444;
+    --muted: #aaa;
+    --accent: #4493f8;
+    --active: #3fb950;
+    --passive: #6cb6ff;
+    --afk: #777;
   }
 }

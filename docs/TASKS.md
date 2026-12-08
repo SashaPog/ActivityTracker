@@ -53,7 +53,7 @@ Each phase ends with a **manual check** that a person can do by hand.
   *Done when:* query tests pass, including clipping at day boundaries.
 - [x] **3.3 Typed command layer.** `commands.rs` + `app/src/api/` wrappers with shared error type; app kinds (`browser` exe list).
   *Done when:* the UI calls `stats_summary` and `stats_top` with type-checked results.
-- [ ] **3.4 App shell + Compact dashboard.** Nav, range picker (Day/Week/Month), Compact blocks (Browser, Games, Apps by app kind), active/passive/AFK bar, duration formatter (with Vitest tests). The detail-level switch is present but only Compact is enabled.
+- [x] **3.4 App shell + Compact dashboard.** Nav, range picker (Day/Week/Month), Compact blocks (Browser, Games, Apps by app kind), active/passive/AFK bar, duration formatter (with Vitest tests). The detail-level switch is present but only Compact is enabled.
   *Done when:* **manual check:** the dashboard shows today's real numbers matching the phase-1 table; ◀ ▶ navigates days.
 - [ ] **3.5 Day strip.** ECharts custom series: one strip per day, colored by state for now.
   *Done when:* the strip shows AFK and away gaps at correct positions for a fixture day (snapshot of computed bars) and with real data.

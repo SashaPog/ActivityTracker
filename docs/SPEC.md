@@ -538,6 +538,7 @@ The genre YouTube gives a video (its category: "Music", "Gaming", "Education", �
 | Open time (app) | active + passive + afk while the app was focused |
 | Top apps / sites / games | group by `app_id` / `site_id` (eTLD+1) / app with kind `game`; alias segments grouped by `alias_id` and shown under the alias name |
 | Top entries (`stats_top`) | `main` layer, away excluded; ranked by used time, then open time, then name. Each entry reports used, active and open time. Private segments form one "Private time" entry; `main` samples without an app form "Desktop". The **Apps** block covers apps of kind `app` or `system`, plus Desktop; alias and private segments fall in the block of their app's kind (no app → Apps). |
+| Block totals (`stats_blocks`) | `main` layer, away excluded: used, active and open time per dashboard block, by the focused app's kind: **Browser** = `browser`, **Games** = `game`, **Apps** = everything else, including no app (Desktop). Alias and private segments count in their app's block. Backs the Compact big numbers (§9.2). |
 | Category share | used time per root category (children roll up) / total used time |
 | Focus session | maximal run of consecutive active/passive `main` segments in the same category (NULL category → same app), ignoring interruptions ≤ 30 s and AFK gaps ≤ 2 min. Reported: longest, count ≥ 25 min, average. |
 | Context switch | change of app (browsers: of site) between consecutive used segments, where the new one lasts ≥ 5 s. Reported per hour of used time. |
@@ -553,7 +554,7 @@ The genre YouTube gives a video (its category: "Music", "Gaming", "Education", �
 - **Tauri window:** 1100 × 720 default, min 800 × 560; light/dark follows the system.
 - **Close button** hides to the tray: the window is destroyed and the tray stays. Quit is in the tray menu only.
 - **Left nav:** Dashboard, Timeline, Reports, Categories, Privacy, Settings.
-- **Top bar:** range picker (Day / Week / Month, with ◀ ▶ and "Today"), detail-level switch (Compact · Intermediate · Detailed), tracking status pill (Tracking / Paused 12 min / Private / AFK).
+- **Top bar:** range picker (Day / Week / Month, with ◀ ▶ and "Today"; weeks run Monday–Sunday; ▶ and "Today" are disabled on the range containing today; switching Day/Week/Month keeps the selected day), detail-level switch (Compact · Intermediate · Detailed), tracking status pill (Tracking / Paused 12 min / Private / AFK).
 - Time format "3 h 20 min"; under 1 min "45 s".
 
 ### 9.2 Display modes (Dashboard)
@@ -632,11 +633,12 @@ All commands are typed. TS wrappers live in `app/src/api/`.
 
 - Stats commands take a `range`: `{kind: "ms", from_ms, to_ms}`, or `{kind: "day" | "week" | "month", day}` with a `DayKey` (`"YYYY-MM-DD"`), which Rust resolves in the local zone with `day_start_hour` (§5.2). Results carry the resolved `range`. `stats_current_day()` returns today's `DayKey`.
 - `stats_top` takes `block` (`"apps"` for now; more blocks arrive with their phases) and `limit` ≤ 100; it returns `{range, entries}`, each entry with a `key` tagged by `type` (`app`/`alias` with an `id`, `private`, `desktop`).
+- `stats_blocks(range)` returns `{range, browser, games, apps}`, each `{used_ms, active_ms, open_ms}` (§8 block totals).
 - Errors are a serialized `{code, message}` enum; codes `invalid_argument`, `db`, `internal`. Messages never contain titles, URLs or patterns. The TS wrappers reject with an `ApiError` carrying the code.
 
 | Group | Commands |
 | --- | --- |
-| Stats | `stats_summary(range)`, `stats_top(range, block, limit)`, `stats_current_day()`, `stats_block_detail(range, block, key)`, `stats_timeline(day)`, `stats_heatmap(range)`, `stats_focus(range)`, `report_weekly(week, version)` |
+| Stats | `stats_summary(range)`, `stats_blocks(range)`, `stats_top(range, block, limit)`, `stats_current_day()`, `stats_block_detail(range, block, key)`, `stats_timeline(day)`, `stats_heatmap(range)`, `stats_focus(range)`, `report_weekly(week, version)` |
 | Edit | `segments_set_category(ids, category_id)`, `segments_set_category_range(from, to, category_id)` |
 | Categories | `categories_list/create/update/delete`, `category_rules_*`, `category_rule_test(input)` |
 | Privacy | `privacy_rules_list` 🔒, `privacy_rule_add`, `privacy_rule_update` 🔒, `privacy_rule_delete` 🔒, `aliases_*`, `privacy_purge_past(rule_id)` 🔒 |

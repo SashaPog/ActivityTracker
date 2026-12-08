@@ -1,73 +1,46 @@
 import { useEffect, useState } from "react";
-import {
-  statsCurrentDay,
-  statsSummary,
-  statsTop,
-  toApiError,
-  type Summary,
-  type TopEntry,
-  type TopKey,
-} from "./api";
-import { formatDuration } from "./format";
+import { statsCurrentDay, toApiError, type DayKey } from "./api";
+import { Dashboard } from "./dashboard/Dashboard";
+import { shiftDay, type RangeKind } from "./range";
+import { Nav, type Screen } from "./shell/Nav";
+import { TopBar, type DetailLevel } from "./shell/TopBar";
 import "./App.css";
 
-const REFRESH_MS = 5000;
-const TOP_LIMIT = 20;
-
-/** Interim view of today (task 3.3); the Compact dashboard replaces it in 3.4. */
-const TOTALS: {
-  key: Exclude<keyof Summary, "range">;
-  label: string;
-  className: string;
-}[] = [
-  { key: "used_ms", label: "Used", className: "" },
-  { key: "active_ms", label: "Active", className: "state-active" },
-  { key: "passive_ms", label: "Passive", className: "state-passive" },
-  { key: "afk_ms", label: "AFK", className: "state-afk" },
-  { key: "away_ms", label: "Away", className: "state-away" },
-];
-
-function entryLabel(e: TopEntry): string {
-  switch (e.key.type) {
-    case "private":
-      return "Private time";
-    case "desktop":
-      return "Desktop";
-    default:
-      return e.name ?? e.exe_name ?? "—";
-  }
-}
-
-function keyId(k: TopKey): string {
-  return k.type === "app" || k.type === "alias" ? `${k.type}:${k.id}` : k.type;
-}
+const TODAY_REFRESH_MS = 60_000;
 
 function App() {
-  const [summary, setSummary] = useState<Summary | null>(null);
-  const [top, setTop] = useState<TopEntry[]>([]);
+  const [screen, setScreen] = useState<Screen>("dashboard");
+  const [kind, setKind] = useState<RangeKind>("day");
+  const [level, setLevel] = useState<DetailLevel>("compact");
+  const [today, setToday] = useState<DayKey | null>(null);
+  /** The shown range is the one of `kind` containing `day`. */
+  const [day, setDay] = useState<DayKey | null>(null);
   const [error, setError] = useState<string | null>(null);
 
+  /** Today per Rust (it honours `day_start_hour`); `show` also moves there. */
+  const loadToday = (show: boolean, isCancelled: () => boolean) =>
+    statsCurrentDay().then(
+      (d) => {
+        if (isCancelled()) return;
+        setToday(d);
+        if (show) setDay(d);
+        setError(null);
+      },
+      (e: unknown) => {
+        if (!isCancelled()) setError(toApiError(e).message);
+      },
+    );
+
+  // Start on today, and keep `today` current while the app stays open so
+  // the ▶ / "Today" buttons are right after the day rolls over.
   useEffect(() => {
     let cancelled = false;
-    const load = async () => {
-      try {
-        const day = await statsCurrentDay();
-        const range = { kind: "day", day } as const;
-        const [s, t] = await Promise.all([
-          statsSummary(range),
-          statsTop(range, "apps", TOP_LIMIT),
-        ]);
-        if (!cancelled) {
-          setSummary(s);
-          setTop(t.entries);
-          setError(null);
-        }
-      } catch (e) {
-        if (!cancelled) setError(toApiError(e).message);
-      }
-    };
-    void load();
-    const id = setInterval(() => void load(), REFRESH_MS);
+    const isCancelled = () => cancelled;
+    void loadToday(true, isCancelled);
+    const id = setInterval(
+      () => void loadToday(false, isCancelled),
+      TODAY_REFRESH_MS,
+    );
     return () => {
       cancelled = true;
       clearInterval(id);
@@ -75,48 +48,27 @@ function App() {
   }, []);
 
   return (
-    <main className="container">
-      <h1>Today</h1>
-      {error && <p className="error">{error}</p>}
-      {summary && (
-        <ul className="totals">
-          {TOTALS.map((t) => (
-            <li key={t.key}>
-              <span className={`label ${t.className}`}>{t.label}</span>
-              <span className="value">{formatDuration(summary[t.key])}</span>
-            </li>
-          ))}
-        </ul>
-      )}
-      <h2>Apps</h2>
-      <table>
-        <thead>
-          <tr>
-            <th>App</th>
-            <th className="num">Used</th>
-            <th className="num">Active</th>
-            <th className="num">Open</th>
-          </tr>
-        </thead>
-        <tbody>
-          {top.map((e) => (
-            <tr key={keyId(e.key)}>
-              <td>{entryLabel(e)}</td>
-              <td className="num">{formatDuration(e.used_ms)}</td>
-              <td className="num">{formatDuration(e.active_ms)}</td>
-              <td className="num">{formatDuration(e.open_ms)}</td>
-            </tr>
-          ))}
-          {top.length === 0 && !error && (
-            <tr>
-              <td colSpan={4} className="empty">
-                Nothing tracked yet today.
-              </td>
-            </tr>
-          )}
-        </tbody>
-      </table>
-    </main>
+    <div className="shell">
+      <Nav current={screen} onSelect={setScreen} />
+      <div className="main">
+        {day && (
+          <TopBar
+            kind={kind}
+            day={day}
+            today={today}
+            level={level}
+            onKind={setKind}
+            onStep={(delta) => {
+              setDay(shiftDay(day, kind, delta));
+            }}
+            onToday={() => void loadToday(true, () => false)}
+            onLevel={setLevel}
+          />
+        )}
+        {error && <p className="error">{error}</p>}
+        {screen === "dashboard" && <Dashboard kind={kind} day={day} />}
+      </div>
+    </div>
   );
 }
 

@@ -12,7 +12,7 @@ use serde::ser::SerializeStruct;
 use serde::{Deserialize, Serialize, Serializer};
 use tauri::State;
 use tracker_core::stats::range::DayKey;
-use tracker_core::stats::{self, Block, Summary, TimeRange, TopEntry, TopKey};
+use tracker_core::stats::{self, Block, BlockTotals, Blocks, Summary, TimeRange, TopEntry, TopKey};
 
 use crate::Tracker;
 
@@ -198,6 +198,47 @@ impl SummaryDto {
     }
 }
 
+/// One block's totals in ms.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
+pub struct BlockTotalsDto {
+    /// Active + passive.
+    pub used_ms: i64,
+    /// Active only ("played" for games).
+    pub active_ms: i64,
+    /// Active + passive + AFK.
+    pub open_ms: i64,
+}
+
+impl From<BlockTotals> for BlockTotalsDto {
+    fn from(t: BlockTotals) -> Self {
+        Self {
+            used_ms: t.used_ms,
+            active_ms: t.active_ms,
+            open_ms: t.open_ms,
+        }
+    }
+}
+
+/// `stats_blocks` result: the totals of each dashboard block.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
+pub struct BlocksDto {
+    pub range: RangeDto,
+    pub browser: BlockTotalsDto,
+    pub games: BlockTotalsDto,
+    pub apps: BlockTotalsDto,
+}
+
+impl BlocksDto {
+    fn new(range: TimeRange, b: Blocks) -> Self {
+        Self {
+            range: range.into(),
+            browser: b.browser.into(),
+            games: b.games.into(),
+            apps: b.apps.into(),
+        }
+    }
+}
+
 /// What a top entry groups, tagged by `type`.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
 #[serde(tag = "type", rename_all = "snake_case")]
@@ -259,6 +300,11 @@ fn summary_in<Tz: TimeZone>(conn: &Connection, tz: &Tz, range: &RangeArg) -> Cmd
     Ok(SummaryDto::new(r, stats::stats_summary(conn, r)?))
 }
 
+fn blocks_in<Tz: TimeZone>(conn: &Connection, tz: &Tz, range: &RangeArg) -> CmdResult<BlocksDto> {
+    let r = resolve_range(range, tz, tracker_core::db::settings::day_start_hour(conn)?)?;
+    Ok(BlocksDto::new(r, stats::stats_blocks(conn, r)?))
+}
+
 fn top_in<Tz: TimeZone>(
     conn: &Connection,
     tz: &Tz,
@@ -289,6 +335,13 @@ fn current_day_in<Tz: TimeZone>(conn: &Connection, tz: &Tz, now_ms: i64) -> CmdR
 pub fn stats_summary(tracker: State<'_, Tracker>, range: RangeArg) -> CmdResult<SummaryDto> {
     let conn = lock_reader(&tracker)?;
     summary_in(&conn, &Local, &range)
+}
+
+/// Totals per dashboard block (Browser, Games, Apps) in `range`.
+#[tauri::command]
+pub fn stats_blocks(tracker: State<'_, Tracker>, range: RangeArg) -> CmdResult<BlocksDto> {
+    let conn = lock_reader(&tracker)?;
+    blocks_in(&conn, &Local, &range)
 }
 
 /// The top `limit` (at most [`MAX_TOP_LIMIT`]) entries of `block` in `range`.
@@ -462,6 +515,17 @@ mod tests {
                 used_ms: HOUR + 51 * MIN,
                 tracked_ms: 2 * HOUR + MIN,
             }
+        );
+
+        let blocks = blocks_in(&conn, &utc2(), &day("2026-12-09")).expect("blocks");
+        assert_eq!(
+            serde_json::to_value(blocks).expect("json"),
+            json!({
+                "range": {"from_ms": start, "to_ms": start + 24 * HOUR},
+                "browser": {"used_ms": 50 * MIN, "active_ms": 50 * MIN, "open_ms": 50 * MIN},
+                "games": {"used_ms": 0, "active_ms": 0, "open_ms": 0},
+                "apps": {"used_ms": HOUR + MIN, "active_ms": HOUR + MIN, "open_ms": HOUR + 11 * MIN}
+            })
         );
 
         // chrome.exe is a browser, so the Apps block leaves it out.

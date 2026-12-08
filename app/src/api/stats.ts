@@ -33,6 +33,24 @@ export interface Summary {
   tracked_ms: number;
 }
 
+/** A dashboard block's totals, in ms. */
+export interface BlockTotals {
+  /** Active + passive. */
+  used_ms: number;
+  /** Active only ("played" for games). */
+  active_ms: number;
+  /** Active + passive + AFK. */
+  open_ms: number;
+}
+
+/** Totals per dashboard block (SPEC §9.2), split by app kind. */
+export interface Blocks {
+  range: TimeRange;
+  browser: BlockTotals;
+  games: BlockTotals;
+  apps: BlockTotals;
+}
+
 /** What a top entry groups. */
 export type TopKey =
   | { type: "app"; id: number }
@@ -64,6 +82,10 @@ export const MAX_TOP_LIMIT = 100;
 
 export function statsSummary(range: RangeArg): Promise<Summary> {
   return call<Summary>("stats_summary", { range });
+}
+
+export function statsBlocks(range: RangeArg): Promise<Blocks> {
+  return call<Blocks>("stats_blocks", { range });
 }
 
 /** Top entries of `block`, most used first; `limit` ≤ {@link MAX_TOP_LIMIT}. */

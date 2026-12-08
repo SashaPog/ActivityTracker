@@ -2,10 +2,12 @@
 //! segments. Every query clips segments to its `[from_ms, to_ms)` range and
 //! returns pre-aggregated rows; the UI never sees raw segment lists here.
 
+pub mod blocks;
 pub mod range;
 pub mod summary;
 pub mod top;
 
+pub use blocks::{BlockTotals, Blocks, stats_blocks};
 pub use range::{TimeRange, day_of, day_range, month_range, week_range};
 pub use summary::{Summary, stats_summary};
 pub use top::{Block, TopEntry, TopKey, stats_top};

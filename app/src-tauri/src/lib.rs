@@ -87,6 +87,7 @@ pub fn run() {
         })
         .invoke_handler(tauri::generate_handler![
             commands::stats_summary,
+            commands::stats_blocks,
             commands::stats_top,
             commands::stats_current_day,
         ])

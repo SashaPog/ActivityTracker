@@ -2,6 +2,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { invoke } from "@tauri-apps/api/core";
 import {
   ApiError,
+  statsBlocks,
   statsCurrentDay,
   statsSummary,
   statsTop,
@@ -38,6 +39,7 @@ describe("stats wrappers", () => {
     invokeMock.mockResolvedValue({});
     await statsSummary({ kind: "day", day: "2026-12-09" });
     await statsTop({ kind: "ms", from_ms: 0, to_ms: 10 }, "apps", 5);
+    await statsBlocks({ kind: "week", day: "2026-12-09" });
     invokeMock.mockResolvedValue("2026-12-09");
     await expect(statsCurrentDay()).resolves.toBe("2026-12-09");
     expect(invokeMock.mock.calls).toEqual([
@@ -50,6 +52,7 @@ describe("stats wrappers", () => {
           limit: 5,
         },
       ],
+      ["stats_blocks", { range: { kind: "week", day: "2026-12-09" } }],
       ["stats_current_day", undefined],
     ]);
   });
