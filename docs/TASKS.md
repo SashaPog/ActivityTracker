@@ -133,6 +133,8 @@ Each phase ends with a **manual check** that a person can do by hand.
   *Done when:* **manual check:** the widget opens from the tray and closing it leaves no WebView process.
 - [ ] **7.9 MVP hardening.** 1 h soak with a game running: RAM, CPU, DB growth recorded in `docs/PERF.md`; source-thread panic restart (§10).
   *Done when:* the budgets in SPEC §0 are met and the numbers are written down.
+- [ ] **7.10 YouTube genre → categories.** §7.6: first verify on the live site where the video category can be read (player data `microformat.playerMicroformatRenderer.category`) and that it updates on in-page navigation; then a MAIN-world + isolated content script on YouTube, `genre` in `tab`/`audible` messages (accepted only for the matching video id), migration with `genres`, `urls.genre_id` and the `genre` rule type, precedence `url_prefix` > `genre` > `domain`, seed rule `Music` → Music, the rule test box shows the stored genre. Privacy: genre stored only with a stored URL.
+  *Done when:* protocol round-trip tests with and without `genre`; category precedence tests (`genre` beats `domain`, loses to `url_prefix`, no genre → domain rule); a test that an aliased/ignored YouTube URL stores no genre; a late genre does not split the segment; **manual check:** play a music video and a non-music video on YouTube (also one in a background tab), and the dashboard shows the first under Music and the second under Video.
 
 ## Phase 8: Post-MVP (to be detailed before starting)
 

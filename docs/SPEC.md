@@ -339,6 +339,15 @@ CREATE INDEX seg_site   ON segments(site_id, start_ms);
 CREATE TABLE settings (key TEXT PRIMARY KEY, value TEXT NOT NULL);   -- JSON values
 ```
 
+Later migration (task 7.10, page genre, §7.6):
+
+```sql
+CREATE TABLE genres (id INTEGER PRIMARY KEY, name TEXT NOT NULL UNIQUE);  -- as the site reports it, e.g. 'Music'
+ALTER TABLE urls ADD COLUMN genre_id INTEGER REFERENCES genres(id);       -- latest genre seen for this URL
+-- category_rules is rebuilt (SQLite cannot change a CHECK) with:
+--   match_type IN ('app','domain','url_prefix','genre','title'); genre pattern: genre name, case-insensitive
+```
+
 Settings keys: `day_start_hour` (0–23, default 4), `afk.default_s`, `afk.browser_s`, `afk.game_s`, `ui.default_level`, `ui.block_levels` (JSON map), `pin.hash` (Argon2id PHC string), `pin.detailed_requires_pin`, `pin.failures`, `pin.locked_until_ms`, `tracking.paused_until_ms`, `tracking.private_mode`, `blacklist.apps` (JSON array; same effect as an ignore app rule without `record_duration`), `autostart`, `url.query_allowlist` (JSON map domain → keys).
 
 ### 5.1 URL normalization
@@ -360,7 +369,7 @@ Resolution happens at write time; precedence:
 
 1. `category_manual` (user fix).
 2. Alias's category (alias segments).
-3. Rules by specificity: `url_prefix` > `domain` (longest suffix wins) > `title` > `app`.
+3. Rules by specificity: `url_prefix` > `genre` (the URL's genre, §7.6) > `domain` (longest suffix wins) > `title` > `app`.
 4. NULL (shown as "Uncategorized").
 
 Ties are broken by `priority` desc, then lower id.
@@ -378,7 +387,7 @@ Seed categories:
 | Games | | wasting |
 | System | | neutral |
 
-Seed rules: `code.exe`, `devenv.exe`, `idea64.exe` → Programming; `youtube.com`, `twitch.tv` → Video; `reddit.com`, `x.com` → Social; `discord.exe`, `slack.exe`, `teams.exe` → Communication; `steam.exe` → Games. Users can edit or remove all of them.
+Seed rules: `code.exe`, `devenv.exe`, `idea64.exe` → Programming; `youtube.com`, `twitch.tv` → Video; `reddit.com`, `x.com` → Social; `discord.exe`, `slack.exe`, `teams.exe` → Communication; `steam.exe` → Games; genre `Music` → Music (task 7.10). Users can edit or remove all of them.
 
 ## 6. Privacy
 
@@ -411,6 +420,7 @@ Precedence is most specific first (`url` > `domain` (longest) > `title` > `app`)
 - The state (active/afk/...) is always computed normally, so alias time is honest in the totals.
 - Aliases apply everywhere because the real data is simply not there: dashboard, reports, tray tooltip, (later) export and notifications.
 - Live state in memory (tray tooltip "now: …") uses the same filtered sample, never the raw heartbeat.
+- A page genre (§7.6) is stored only on a stored URL, so only at Normal level. Alias and ignore segments have no `url_id`, and the filter drops the genre with the URL.
 
 ### 6.4 Hashing, salt and rule storage
 
@@ -473,9 +483,9 @@ Extension → app:
 | `t` | Fields | When |
 | --- | --- | --- |
 | `hello` | `browser` (`chrome`/`edge`/`brave`/…, from `navigator.userAgentData`), `ext_version` | on connect |
-| `tab` | `ts`, `window_id`, `tab_id`, `url`, `title`, `audible` | active tab of the focused window changed: `tabs.onActivated`, `tabs.onUpdated` (url/title/audible), `windows.onFocusChanged` |
+| `tab` | `ts`, `window_id`, `tab_id`, `url`, `title`, `audible`, `genre?` (§7.6) | active tab of the focused window changed: `tabs.onActivated`, `tabs.onUpdated` (url/title/audible), `windows.onFocusChanged` |
 | `focus_none` | `ts` | `windows.onFocusChanged(WINDOW_ID_NONE)`. The browser lost focus, or an incognito/devtools window got it. |
-| `audible` | `tabs: [{window_id, tab_id, url, title}]` | set of audible tabs changed (background layers) |
+| `audible` | `tabs: [{window_id, tab_id, url, title, genre?}]` | set of audible tabs changed (background layers) |
 | `keepalive` | `ts` | every 20 s (also keeps the MV3 service worker alive while the port is open) |
 | `quick_add` | `req_id`, `host`, `level` (`ignore`/`alias`), `alias_name?` | popup "Hide this site" |
 
@@ -497,12 +507,23 @@ The collector keeps `BrowserState` per connected extension instance: last `tab`,
 2. If the last event is `focus_none` → incognito/private handling (6.6).
 3. Else, if the window title starts with the tab title (the window title is `"<tab title> - <Browser name>"`), use the tab's URL/title. On a title mismatch (a transient during navigation), use the tab data if it is < 2 s old, otherwise fall back to "no extension data" handling.
 
-The extension filters nothing itself: privacy is enforced in the app, in one place. URLs and titles go only through stdio and the pipe, never to the network. The extension has no `host_permissions` and only the permissions `tabs` and `nativeMessaging`.
+The extension filters nothing itself: privacy is enforced in the app, in one place. URLs, titles and genres go only through stdio and the pipe, never to the network. The extension has the permissions `tabs` and `nativeMessaging`, no `host_permissions`, and one content script on YouTube watch pages for the genre (§7.6); it reads the page and never fetches anything.
 
 ### 7.5 Extension UI
 
 - **Popup:** status (tracking / paused / private / app not running), current site, "Hide this site" (Ignore / Alias…).
 - No options page in the MVP.
+
+### 7.6 Page genre (YouTube)
+
+The genre YouTube gives a video (its category: "Music", "Gaming", "Education", …) lets category rules tell music apart from other videos on the same site.
+
+- **Source.** A content script on `https://www.youtube.com/*` and `https://m.youtube.com/*`. The isolated-world script cannot see page variables, so a small `"world": "MAIN"` script reads the player data (`microformat.playerMicroformatRenderer.category`, from the player's current response) and passes `{video_id, genre}` to it with `window.postMessage`. It re-reads after YouTube's in-page navigation (`yt-navigate-finish`). The genre is accepted only when `video_id` equals the tab URL's `v`, so a genre from the previous video is never sent. *These are YouTube internals: the task first verifies them on the live site, and a missing value simply means no genre.*
+- **Flow.** The content script sends `{video_id, genre}` to the service worker (`runtime.sendMessage`), which keeps it per tab and adds `genre` to `tab` and `audible` messages for that tab while its URL's `v` matches. A genre that arrives after the `tab` message triggers a fresh `tab` (or `audible`) message.
+- **Validation.** In the app, the genre is trimmed and dropped if empty or longer than 64 characters.
+- **Storage.** The genre belongs to the video, not to the visit: it is stored on the normalized URL (`urls.genre_id`, latest value wins), not in the segment key. A genre that arrives a moment late does not split the segment. The open segment's category is resolved again when it is flushed, so it picks the genre up.
+- **Category rules.** Match type `genre`, pattern = genre name, case-insensitive exact match, applied only when the URL has a genre. The precedence is in §5.3.
+- **Language.** If YouTube reports localized category names, rules match whatever text is stored. The rule test box (§9.5) shows a URL's stored genre, so users can see the exact text.
 
 ## 8. Statistics definitions
 
@@ -568,7 +589,7 @@ Blocks: **Browser**, **Games**, **Apps**, plus summary cards (Active/Passive/AFK
 ### 9.5 Categories screen
 
 - Tree editor: add, rename, move (drag), color, rating.
-- Rule list per category with match type and pattern, a test box ("youtube.com/watch?v=…" → which rule wins) and a "re-apply to history" progress indicator.
+- Rule list per category with match type and pattern, a test box ("youtube.com/watch?v=…" → which rule wins, with the URL's stored genre if any) and a "re-apply to history" progress indicator.
 
 ### 9.6 Privacy screen (PIN-gated when a PIN exists)
 
