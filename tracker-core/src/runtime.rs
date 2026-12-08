@@ -326,6 +326,7 @@ mod tests {
                 }),
                 last_input_ms: ts_ms,
                 last_gamepad_ms: None,
+                last_synthetic_ms: None,
                 audio_focused: false,
                 fullscreen: false,
                 mic_active: false,

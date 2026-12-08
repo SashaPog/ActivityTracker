@@ -99,6 +99,9 @@ pub struct Heartbeat {
     /// Wall-clock time of the last keyboard/mouse input.
     pub last_input_ms: i64,
     pub last_gamepad_ms: Option<i64>,
+    /// Diagnostic only, never used for state: the latest synthetic
+    /// keyboard/mouse input (SPEC §2.2.1).
+    pub last_synthetic_ms: Option<i64>,
     /// The focused process family plays audible audio (SPEC §2.4).
     pub audio_focused: bool,
     pub fullscreen: bool,
@@ -527,6 +530,7 @@ mod tests {
             window: None,
             last_input_ms: T0 - 5000,
             last_gamepad_ms: None,
+            last_synthetic_ms: None,
             audio_focused: false,
             fullscreen: false,
             mic_active: false,

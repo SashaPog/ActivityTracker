@@ -309,8 +309,10 @@ extern "system" fn wnd_proc(hwnd: HWND, msg: u32, wparam: WPARAM, lparam: LPARAM
                 return LRESULT(1);
             }
             WM_INPUT => {
-                if raw_input::is_physical(lparam.0) == Some(true) {
-                    ctx.input.record(ctx.sink.now_ms());
+                match raw_input::is_physical(lparam.0) {
+                    Some(true) => ctx.input.record(ctx.sink.now_ms()),
+                    Some(false) => ctx.input.record_injected(),
+                    None => {}
                 }
                 // Fall through: DefWindowProcW must see WM_INPUT for cleanup.
             }

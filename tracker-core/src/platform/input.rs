@@ -5,9 +5,9 @@
 //! sampler reads it. `GetLastInputInfo` also counts synthetic input, so it is
 //! only a fallback and a diagnostic: [`StableInputTime`] removes its per-tick
 //! jitter and [`SyntheticInputDetector`] spots input that Windows saw but no
-//! device produced.
+//! device produced. [`SyntheticStats`] sums the diagnostics per minute.
 
-use std::sync::atomic::{AtomicBool, AtomicI64, AtomicIsize, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicI64, AtomicIsize, AtomicU32, Ordering};
 
 /// No physical input recorded yet.
 const NONE: i64 = i64::MIN;
@@ -25,6 +25,8 @@ pub struct PhysicalInput {
     live: AtomicBool,
     /// The window the devices are registered to, as an integer handle.
     target: AtomicIsize,
+    /// Raw Input events without a device since the sampler last took them.
+    injected: AtomicU32,
 }
 
 impl Default for PhysicalInput {
@@ -39,7 +41,19 @@ impl PhysicalInput {
             last_ms: AtomicI64::new(NONE),
             live: AtomicBool::new(false),
             target: AtomicIsize::new(0),
+            injected: AtomicU32::new(0),
         }
+    }
+
+    /// A Raw Input event without a device (synthetic input).
+    pub fn record_injected(&self) {
+        // Taken (reset) every tick: it cannot get near wrapping.
+        self.injected.fetch_add(1, Ordering::Relaxed);
+    }
+
+    /// Synthetic Raw Input events since the last call; resets the count.
+    pub fn take_injected(&self) -> u32 {
+        self.injected.swap(0, Ordering::Relaxed)
     }
 
     /// Physical input at wall-clock `ms` (UTC epoch).
@@ -160,47 +174,87 @@ impl SyntheticInputDetector {
     }
 }
 
-/// Limits how often something is logged per key (an exe name).
-#[derive(Debug, Clone)]
-pub struct LogLimiter {
-    interval_ms: u64,
-    capacity: usize,
-    last: Vec<(String, u64)>,
+/// How long [`SyntheticStats`] sums before reporting.
+pub const SYNTHETIC_PERIOD_MS: u64 = 60_000;
+/// Exes reported per period; the rest are summed as [`OTHER_EXE`].
+pub const SYNTHETIC_MAX_EXES: usize = 32;
+/// The row that collects exes beyond [`SYNTHETIC_MAX_EXES`].
+pub const OTHER_EXE: &str = "<other>";
+
+/// Synthetic input in one period for one foreground exe.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct SyntheticCount {
+    pub exe: String,
+    /// Raw Input events without a device.
+    pub injected: u32,
+    /// `GetLastInputInfo` input with no matching physical Raw Input.
+    pub unmatched: u32,
 }
 
-impl LogLimiter {
-    /// At most once per `interval_ms` per key; remembers `capacity` keys,
-    /// forgetting the least recently logged one.
-    pub fn new(interval_ms: u64, capacity: usize) -> Self {
+/// Sums synthetic input per foreground exe and hands the sums out once per
+/// period. Allocates only when there is synthetic input.
+#[derive(Debug, Clone)]
+pub struct SyntheticStats {
+    period_ms: u64,
+    max_exes: usize,
+    start_mono: Option<u64>,
+    rows: Vec<SyntheticCount>,
+}
+
+impl SyntheticStats {
+    pub fn new(period_ms: u64, max_exes: usize) -> Self {
         Self {
-            interval_ms,
-            capacity: capacity.max(1),
-            last: Vec::new(),
+            period_ms: period_ms.max(1),
+            max_exes: max_exes.max(1),
+            start_mono: None,
+            rows: Vec::new(),
         }
     }
 
-    /// True if `key` may be logged at monotonic `mono_ms`; records it.
-    pub fn allow(&mut self, key: &str, mono_ms: u64) -> bool {
-        if let Some(entry) = self.last.iter_mut().find(|(k, _)| k == key) {
-            if mono_ms.saturating_sub(entry.1) < self.interval_ms {
-                return false;
-            }
-            entry.1 = mono_ms;
-            return true;
+    /// Adds counts for the foreground `exe`; zero counts are ignored.
+    pub fn add(&mut self, exe: &str, injected: u32, unmatched: u32) {
+        if injected == 0 && unmatched == 0 {
+            return;
         }
-        if self.last.len() >= self.capacity
-            && let Some(oldest) = self
-                .last
-                .iter()
-                .enumerate()
-                .min_by_key(|(_, (_, t))| *t)
-                .map(|(i, _)| i)
-        {
-            self.last.swap_remove(oldest);
+        let key = if self.rows.iter().any(|r| r.exe == exe) || self.rows.len() < self.max_exes {
+            exe
+        } else {
+            OTHER_EXE
+        };
+        if let Some(row) = self.rows.iter_mut().find(|r| r.exe == key) {
+            row.injected = row.injected.saturating_add(injected);
+            row.unmatched = row.unmatched.saturating_add(unmatched);
+        } else {
+            self.rows.push(SyntheticCount {
+                exe: key.to_owned(),
+                injected,
+                unmatched,
+            });
         }
-        self.last.push((key.to_owned(), mono_ms));
-        true
     }
+
+    /// At the end of each period: the period's rows (empty if there was no
+    /// synthetic input), and a new period starts. `None` mid-period. The
+    /// first call starts the first period.
+    pub fn take_due(&mut self, mono_ms: u64) -> Option<Vec<SyntheticCount>> {
+        let start = *self.start_mono.get_or_insert(mono_ms);
+        if mono_ms.saturating_sub(start) < self.period_ms {
+            return None;
+        }
+        self.start_mono = Some(mono_ms);
+        Some(std::mem::take(&mut self.rows))
+    }
+}
+
+/// How recent synthetic input must be for an AFK crossing to be logged with
+/// it (SPEC §2.2.1).
+pub const SYNTHETIC_RECENT_MS: i64 = 60_000;
+
+/// The age of the synthetic input at `now_ms` if it is recent enough to
+/// mention when time turns AFK; `None` otherwise.
+pub fn recent_synthetic_age(now_ms: i64, last_synthetic_ms: Option<i64>) -> Option<i64> {
+    let age = now_ms.saturating_sub(last_synthetic_ms?);
+    (0..=SYNTHETIC_RECENT_MS).contains(&age).then_some(age)
 }
 
 #[cfg(test)]
@@ -283,21 +337,67 @@ mod tests {
     }
 
     #[test]
-    fn limiter_allows_once_per_interval_per_key() {
-        let mut l = LogLimiter::new(1_000, 8);
-        assert!(l.allow("a.exe", 0));
-        assert!(!l.allow("a.exe", 999));
-        assert!(l.allow("b.exe", 999));
-        assert!(l.allow("a.exe", 1_000));
+    fn injected_count_is_taken_and_reset() {
+        let p = PhysicalInput::new();
+        p.record_injected();
+        p.record_injected();
+        assert_eq!(p.take_injected(), 2);
+        assert_eq!(p.take_injected(), 0);
+    }
+
+    fn count(exe: &str, injected: u32, unmatched: u32) -> SyntheticCount {
+        SyntheticCount {
+            exe: exe.into(),
+            injected,
+            unmatched,
+        }
     }
 
     #[test]
-    fn limiter_forgets_the_oldest_key_when_full() {
-        let mut l = LogLimiter::new(1_000, 2);
-        assert!(l.allow("a.exe", 0));
-        assert!(l.allow("b.exe", 10));
-        assert!(l.allow("c.exe", 20)); // evicts a.exe
-        assert!(l.allow("a.exe", 30), "a.exe was forgotten");
-        assert!(!l.allow("c.exe", 40));
+    fn stats_sum_per_exe_and_report_once_per_period() {
+        let mut s = SyntheticStats::new(60_000, 8);
+        assert_eq!(s.take_due(0), None, "first call starts the period");
+        s.add("aion2.exe", 1, 1);
+        s.add("code.exe", 0, 0); // ignored
+        s.add("aion2.exe", 1, 0);
+        s.add("rustrover64.exe", 0, 1);
+        assert_eq!(s.take_due(59_999), None);
+        assert_eq!(
+            s.take_due(60_000),
+            Some(vec![
+                count("aion2.exe", 2, 1),
+                count("rustrover64.exe", 0, 1)
+            ])
+        );
+        assert_eq!(s.take_due(90_000), None, "new period started at 60 s");
+        assert_eq!(s.take_due(120_000), Some(vec![]), "quiet period");
+    }
+
+    #[test]
+    fn stats_sum_extra_exes_as_other() {
+        let mut s = SyntheticStats::new(1_000, 2);
+        s.take_due(0);
+        s.add("a.exe", 1, 0);
+        s.add("b.exe", 1, 0);
+        s.add("c.exe", 0, 2);
+        s.add("d.exe", 1, 0);
+        s.add("a.exe", 1, 0); // known exe still counted under its name
+        assert_eq!(
+            s.take_due(1_000),
+            Some(vec![
+                count("a.exe", 2, 0),
+                count("b.exe", 1, 0),
+                count(OTHER_EXE, 1, 2),
+            ])
+        );
+    }
+
+    #[test]
+    fn recent_synthetic_is_within_the_last_minute() {
+        assert_eq!(recent_synthetic_age(100_000, None), None);
+        assert_eq!(recent_synthetic_age(100_000, Some(100_000)), Some(0));
+        assert_eq!(recent_synthetic_age(100_000, Some(40_000)), Some(60_000));
+        assert_eq!(recent_synthetic_age(100_000, Some(39_999)), None);
+        assert_eq!(recent_synthetic_age(100_000, Some(100_500)), None, "future");
     }
 }

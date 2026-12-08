@@ -107,7 +107,11 @@ fn init_logging(dir: &Path) {
     let builder = tracing_subscriber::fmt()
         .with_max_level(tracing::Level::INFO)
         .with_ansi(false)
-        .with_target(false);
+        .with_target(false)
+        // Local time with the UTC offset, e.g. 2026-12-09T01:03:39.435+02:00.
+        .with_timer(tracing_subscriber::fmt::time::ChronoLocal::new(
+            "%Y-%m-%dT%H:%M:%S%.3f%:z".to_owned(),
+        ));
     let file = RollingFile::open(&dir.join(LOG_DIR), "tracker", LOG_MAX_BYTES, LOG_KEEP_FILES);
     // `try_init`: a subscriber set earlier (tests, embedding) wins.
     let result = match file {

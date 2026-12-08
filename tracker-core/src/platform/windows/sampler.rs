@@ -8,7 +8,10 @@
 use std::sync::Arc;
 
 use crate::model::Heartbeat;
-use crate::platform::input::{LogLimiter, PhysicalInput, StableInputTime, SyntheticInputDetector};
+use crate::platform::input::{
+    PhysicalInput, SYNTHETIC_MAX_EXES, SYNTHETIC_PERIOD_MS, StableInputTime,
+    SyntheticInputDetector, SyntheticStats,
+};
 use crate::runtime::HeartbeatSource;
 
 use super::raw_input;
@@ -16,10 +19,6 @@ use super::{ForegroundWindowSource, last_input};
 
 /// How often the Raw Input registration is checked (SPEC §2.2.1).
 const REGISTRATION_CHECK_MS: u64 = 10_000;
-/// "Synthetic input detected" is logged at most this often per exe.
-const SYNTHETIC_LOG_INTERVAL_MS: u64 = 60 * 60 * 1000;
-/// Exe names remembered by the synthetic-input log limiter.
-const SYNTHETIC_LOG_EXES: usize = 32;
 
 /// Samples the Win32 sources once per tick.
 pub struct Win32HeartbeatSource {
@@ -31,7 +30,10 @@ pub struct Win32HeartbeatSource {
     /// Last good `GetLastInputInfo` reading, reused if the call fails.
     last_os_ms: Option<i64>,
     synthetic: SyntheticInputDetector,
-    synthetic_log: LogLimiter,
+    /// Per-minute sums of synthetic input, per foreground exe.
+    synthetic_stats: SyntheticStats,
+    /// The latest synthetic input (injected or unmatched), for the heartbeat.
+    last_synthetic_ms: Option<i64>,
     /// Monotonic time of the next registration check.
     next_check_mono: u64,
     /// The fallback warning was logged (once per fallback period).
@@ -53,7 +55,8 @@ impl Win32HeartbeatSource {
             os_input: StableInputTime::new(),
             last_os_ms: None,
             synthetic: SyntheticInputDetector::new(),
-            synthetic_log: LogLimiter::new(SYNTHETIC_LOG_INTERVAL_MS, SYNTHETIC_LOG_EXES),
+            synthetic_stats: SyntheticStats::new(SYNTHETIC_PERIOD_MS, SYNTHETIC_MAX_EXES),
+            last_synthetic_ms: None,
             next_check_mono: REGISTRATION_CHECK_MS,
             fallback_warned: false,
         }
@@ -115,13 +118,29 @@ impl HeartbeatSource for Win32HeartbeatSource {
         let mut last_input = os_ms;
         if let Some(physical) = self.physical.clone() {
             self.check_registration(&physical, mono_ms);
+            let injected = physical.take_injected();
+            if injected > 0 {
+                self.last_synthetic_ms = Some(ts_ms);
+            }
+            let mut unmatched = 0;
             if let Some(p) = physical.last_ms() {
                 last_input = p;
                 if self.synthetic.check(ts_ms, os_ms, Some(p)) {
-                    let exe = window.as_ref().map_or("<none>", |w| w.exe_name.as_str());
-                    if self.synthetic_log.allow(exe, mono_ms) {
-                        tracing::info!(exe, "synthetic input detected");
-                    }
+                    unmatched = 1;
+                    self.last_synthetic_ms =
+                        Some(self.last_synthetic_ms.map_or(os_ms, |l| l.max(os_ms)));
+                }
+            }
+            let exe = window.as_ref().map_or("<none>", |w| w.exe_name.as_str());
+            self.synthetic_stats.add(exe, injected, unmatched);
+            if let Some(rows) = self.synthetic_stats.take_due(mono_ms) {
+                for row in rows {
+                    tracing::info!(
+                        exe = %row.exe,
+                        injected = row.injected,
+                        unmatched = row.unmatched,
+                        "synthetic input in the last minute"
+                    );
                 }
             }
         }
@@ -131,6 +150,7 @@ impl HeartbeatSource for Win32HeartbeatSource {
             window,
             last_input_ms: last_input,
             last_gamepad_ms: None,
+            last_synthetic_ms: self.last_synthetic_ms,
             audio_focused: false,
             fullscreen: false,
             mic_active: false,

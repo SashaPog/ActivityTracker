@@ -75,6 +75,7 @@ struct Heartbeat {
     window: Option<WindowInfo>, // None: no foreground window, desktop, or minimized
     last_input_ms: i64,         // wall-clock time of last physical kb/mouse input (see 2.2.1)
     last_gamepad_ms: Option<i64>,
+    last_synthetic_ms: Option<i64>, // diagnostic only: last synthetic kb/mouse input (see 2.2.1)
     audio_focused: bool,        // focused process family plays audible audio (see 2.4)
     fullscreen: bool,
     mic_active: bool,
@@ -107,7 +108,11 @@ struct AudioSource { pid: u32, exe_name: String /*lowercase*/, exe_path: String 
 - **Source.** The system-events window (the hidden top-level window above) registers Raw Input for generic mouse (usage page 1, usage 2) and keyboard (1, 6) with `RIDEV_INPUTSINK`, so input arrives while other apps are focused. On `WM_INPUT` it reads only the `RAWINPUTHEADER` (`GetRawInputData(RID_HEADER)`); if `hDevice` is not NULL, it stores the current wall-clock time as the last physical input (an atomic shared with the sampler). The message is then passed to `DefWindowProcW`, as Raw Input requires. This applies to every app; there is no per-app exception.
 - **Start.** On registration the last physical input is seeded with the `GetLastInputInfo` time, so the first ticks are not idle.
 - **Fallback.** If registration fails, or the window cannot be created, the sampler uses `GetLastInputInfo` and a warning is logged once. Raw Input registration is per process and per device type: a later registration by another component (tao registers mouse and keyboard when the event loop starts and on `set_device_event_filter`) silently replaces ours. The app sets tao's device event filter to `Always` (no registration), and the sampler checks `GetRegisteredRawInputDevices` every 10 s; if either device is no longer registered to our window, it falls back to `GetLastInputInfo` and asks the window to register again.
-- **Diagnostic.** The sampler still reads `GetLastInputInfo`. When the input time it reports advanced and, 1 s later, the last physical input is still more than 1 s older than it, the input was synthetic: log `synthetic input detected` at info level with the foreground exe name, at most once per exe per hour. It changes no data.
+- **Diagnostics** (logs only; they change no data):
+  - *Injected:* the Raw Input window counts `WM_INPUT` events with a NULL device handle.
+  - *Unmatched:* the sampler still reads `GetLastInputInfo`. When the input time it reports advanced and, 1 s later, the last physical input is still more than 1 s older than it, Windows saw input that no physical Raw Input matched. This includes injected input, and also input that Raw Input never received (it would mean real input is being missed).
+  - Every 60 s the sampler logs, per foreground exe with a non-zero count, `synthetic input in the last minute` with `injected` and `unmatched` counts (at most 32 exes per minute; the rest are summed as `<other>`).
+  - The heartbeat carries `last_synthetic_ms` (the latest injected or unmatched input). When the collector turns time AFK (the crossing tick) and synthetic input was seen in the 60 s before it, it logs `turned AFK with recent synthetic input` with the exe, the idle time and the age of the synthetic input.
 - **Jitter.** The `GetLastInputInfo` wall time is recomputed every tick from two clocks of different resolution, so the same input reads a few ms differently. The sampler keeps the previous wall time while `dwTime` is unchanged, so the state machine does not see new input every tick.
 - **Gamepad** stays a separate source (XInput, §2.2 table); Raw Input is not used for it.
 - **Known limits** (accepted for now): input through remote desktop tools (TeamViewer, AnyDesk, Parsec) and the on-screen keyboard is usually injected, so it does not count; touch and pen input is not registered. A later setting may add "trust synthetic input" or a per-app exception list.
@@ -626,7 +631,7 @@ Temporary (phase 1, removed in task 3.3): `time_by_title(from_ms, to_ms)` return
 - **Robustness:**
   - A panic in a source thread is caught and logged, and that source restarts after 5 s with its signal treated as "unknown" (falls back to false).
   - DB write failures are retried with in-memory buffering of up to 10 min of segments.
-- **Logging:** `tracing` at info level to `logs/tracker.log` in the app data dir. Size-based rotation: when the next write would push the file past 2 MB it becomes `tracker.1.log` (older files shift up), keeping at most 5 files; the oldest is deleted. A write is never split, so one oversized event may exceed the cap. Debug builds also log to stderr. If the log file cannot be opened, the app runs on without it.
+- **Logging:** `tracing` at info level to `logs/tracker.log` in the app data dir, timestamps in local time with the UTC offset (`2026-12-09T01:03:39.435+02:00`). Size-based rotation: when the next write would push the file past 2 MB it becomes `tracker.1.log` (older files shift up), keeping at most 5 files; the oldest is deleted. A write is never split, so one oversized event may exceed the cap. Debug builds also log to stderr. If the log file cannot be opened, the app runs on without it.
   - **Never log window titles, URLs or rule patterns.** Allowed: ids, lengths, counts, states, exe names, error codes. (Phase 6 scrubs exe names of ignored or aliased apps, §6.)
   - A test scans every `tracing` call in the Rust sources and fails if one mentions a title or URL.
 - **Autostart:** `tauri-plugin-autostart` (HKCU Run key), started with `--minimized` so the dashboard does not open.

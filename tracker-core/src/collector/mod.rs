@@ -42,6 +42,7 @@ use crate::model::{
     AppId, AwayReason, HEARTBEAT_MS, Heartbeat, Layer, PassiveReason, SampleKey, Segment,
     SegmentId, State, SystemEvent, TitleId, WindowInfo,
 };
+use crate::platform::input::recent_synthetic_age;
 
 pub use away::AwayFlags;
 pub use merger::{MERGE_GAP_MS, Merge, Merger};
@@ -227,7 +228,20 @@ impl<S: SegmentStore> Collector<S> {
             Phase::Active => State::Active,
             Phase::Crossing => {
                 self.resolve_pending()?;
-                state::idle_state(signal)
+                let state = state::idle_state(signal);
+                if state == State::Afk
+                    && let Some(synthetic_age_ms) =
+                        recent_synthetic_age(hb.ts_ms, hb.last_synthetic_ms)
+                {
+                    let exe = hb.window.as_ref().map_or("<none>", |w| w.exe_name.as_str());
+                    tracing::info!(
+                        exe,
+                        idle_ms = hb.ts_ms.saturating_sub(input_ms),
+                        synthetic_age_ms,
+                        "turned AFK with recent synthetic input"
+                    );
+                }
+                state
             }
             Phase::Idle => state::idle_state(signal),
         };
@@ -564,6 +578,7 @@ mod tests {
                 window: window.cloned(),
                 last_input_ms: self.last_input_ms,
                 last_gamepad_ms: None,
+                last_synthetic_ms: None,
                 audio_focused: false,
                 fullscreen: false,
                 mic_active: false,
@@ -1477,6 +1492,7 @@ mod tests {
             window: Some(w.clone()),
             last_input_ms: h.clock.now_ms(),
             last_gamepad_ms: None,
+            last_synthetic_ms: None,
             audio_focused: false,
             fullscreen: false,
             mic_active: false,
