@@ -1,8 +1,22 @@
 import { useEffect, useState } from "react";
-import { timeByTitle, type CommandError, type TitleRow } from "./api";
+import {
+  timeByState,
+  timeByTitle,
+  type CommandError,
+  type SegmentState,
+  type StateRow,
+  type TitleRow,
+} from "./api";
 import "./App.css";
 
 const REFRESH_MS = 5000;
+
+const STATE_LABEL: Record<SegmentState, string> = {
+  active: "Active",
+  passive: "Passive",
+  afk: "AFK",
+  away: "Away",
+};
 
 /** `[local midnight, next local midnight)` for the current day. */
 function todayRange(): [number, number] {
@@ -22,6 +36,12 @@ function formatDuration(ms: number): string {
   return h > 0 ? `${h} h ${min} min` : `${min} min`;
 }
 
+/** Away segments have no app; a missing app otherwise means the desktop. */
+function appLabel(r: TitleRow): string {
+  if (r.exe_name !== null) return r.exe_name;
+  return r.state === "away" ? "—" : "Desktop";
+}
+
 function errorMessage(e: unknown): string {
   if (typeof e === "object" && e !== null && "message" in e) {
     return (e as CommandError).message;
@@ -31,6 +51,7 @@ function errorMessage(e: unknown): string {
 
 function App() {
   const [rows, setRows] = useState<TitleRow[]>([]);
+  const [totals, setTotals] = useState<StateRow[]>([]);
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
@@ -38,9 +59,13 @@ function App() {
     const load = async () => {
       try {
         const [from, to] = todayRange();
-        const data = await timeByTitle(from, to);
+        const [byTitle, byState] = await Promise.all([
+          timeByTitle(from, to),
+          timeByState(from, to),
+        ]);
         if (!cancelled) {
-          setRows(data);
+          setRows(byTitle);
+          setTotals(byState);
           setError(null);
         }
       } catch (e) {
@@ -59,25 +84,37 @@ function App() {
     <main className="container">
       <h1>Today</h1>
       {error && <p className="error">{error}</p>}
+      <ul className="totals">
+        {totals.map((t) => (
+          <li key={t.state}>
+            <span className={`label state-${t.state}`}>
+              {STATE_LABEL[t.state]}
+            </span>
+            <span className="value">{formatDuration(t.duration_ms)}</span>
+          </li>
+        ))}
+      </ul>
       <table>
         <thead>
           <tr>
             <th>App</th>
             <th>Title</th>
+            <th className="state">State</th>
             <th className="num">Duration</th>
           </tr>
         </thead>
         <tbody>
           {rows.map((r) => (
-            <tr key={`${r.exe_name ?? ""}\u0000${r.title ?? ""}`}>
-              <td>{r.exe_name ?? "Desktop"}</td>
+            <tr key={`${r.exe_name ?? ""}\u0000${r.title ?? ""}\u0000${r.state}`}>
+              <td>{appLabel(r)}</td>
               <td className="title">{r.title ?? "—"}</td>
+              <td className={`state-${r.state}`}>{STATE_LABEL[r.state]}</td>
               <td className="num">{formatDuration(r.duration_ms)}</td>
             </tr>
           ))}
           {rows.length === 0 && !error && (
             <tr>
-              <td colSpan={3} className="empty">
+              <td colSpan={4} className="empty">
                 Nothing tracked yet today.
               </td>
             </tr>

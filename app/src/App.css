@@ -30,6 +30,48 @@ th.num {
   width: 8rem;
 }
 
+th.state {
+  width: 6rem;
+}
+
+.totals {
+  display: flex;
+  gap: 2rem;
+  list-style: none;
+  margin: 0 0 1rem;
+  padding: 0;
+}
+
+.totals li {
+  display: flex;
+  flex-direction: column;
+}
+
+.totals .label {
+  font-size: 0.85rem;
+}
+
+.totals .value {
+  font-size: 1.3rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.state-active {
+  color: #1a7f37;
+}
+
+.state-passive {
+  color: #0969da;
+}
+
+.state-afk {
+  color: #777;
+}
+
+.state-away {
+  color: #9a6700;
+}
+
 .num {
   text-align: right;
   font-variant-numeric: tabular-nums;

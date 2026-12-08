@@ -40,26 +40,57 @@ impl From<tracker_core::Error> for CommandError {
 struct TitleRow {
     exe_name: Option<String>,
     title: Option<String>,
+    state: String,
     duration_ms: i64,
 }
 
-/// Main-layer time per (app, title) in `[from_ms, to_ms)`.
+/// Today's total for one state.
+#[derive(Debug, Serialize)]
+struct StateRow {
+    state: String,
+    duration_ms: i64,
+}
+
+fn lock_reader(tracker: &Tracker) -> Result<std::sync::MutexGuard<'_, Connection>, CommandError> {
+    tracker.reader.lock().map_err(|_| CommandError {
+        code: "internal",
+        message: "reader lock poisoned".into(),
+    })
+}
+
+/// Main-layer time per (app, title, state) in `[from_ms, to_ms)`.
 #[tauri::command]
 fn time_by_title(
     tracker: State<'_, Tracker>,
     from_ms: i64,
     to_ms: i64,
 ) -> Result<Vec<TitleRow>, CommandError> {
-    let conn = tracker.reader.lock().map_err(|_| CommandError {
-        code: "internal",
-        message: "reader lock poisoned".into(),
-    })?;
+    let conn = lock_reader(&tracker)?;
     let rows = tracker_core::db::time_by_title(&conn, from_ms, to_ms)?;
     Ok(rows
         .into_iter()
         .map(|r| TitleRow {
             exe_name: r.exe_name,
             title: r.title,
+            state: r.state,
+            duration_ms: r.duration_ms,
+        })
+        .collect())
+}
+
+/// Main-layer time per state in `[from_ms, to_ms)`.
+#[tauri::command]
+fn time_by_state(
+    tracker: State<'_, Tracker>,
+    from_ms: i64,
+    to_ms: i64,
+) -> Result<Vec<StateRow>, CommandError> {
+    let conn = lock_reader(&tracker)?;
+    let rows = tracker_core::db::time_by_state(&conn, from_ms, to_ms)?;
+    Ok(rows
+        .into_iter()
+        .map(|r| StateRow {
+            state: r.state,
             duration_ms: r.duration_ms,
         })
         .collect())
@@ -92,7 +123,7 @@ pub fn run() {
             app.manage(start_tracker(&dir.join(DB_FILE))?);
             Ok(())
         })
-        .invoke_handler(tauri::generate_handler![time_by_title])
+        .invoke_handler(tauri::generate_handler![time_by_title, time_by_state])
         .build(tauri::generate_context!())
         .expect("error while building tauri application");
 

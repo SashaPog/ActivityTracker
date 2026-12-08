@@ -36,7 +36,7 @@ Each phase ends with a **manual check** that a person can do by hand.
   *Done when:* a test with a fake clock counts ≤ 1 write transaction per 10 s in steady state; killing the process loses ≤ 10 s (checked manually once).
 - [x] **2.5 Overlap invariant property test.** `proptest` that generates random heartbeat/event sequences and asserts that no `main` segments overlap and that every `end ≥ start` (case 15).
   *Done when:* it runs 1,000 cases green.
-- [ ] **2.6 Phase output.** The minimal page shows the state column and today's totals per state.
+- [x] **2.6 Phase output.** The minimal page shows the state column and today's totals per state.
   *Done when:* **manual check:** leave the PC idle for 4 min, and the last ~4 min become AFK, including the 3 min before the threshold fired.
 
 ## Phase 3: Dashboard (top apps, compact mode), tray, autostart
