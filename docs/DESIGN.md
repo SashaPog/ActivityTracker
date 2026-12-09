@@ -1,0 +1,86 @@
+# Design system
+
+The UI's visual rules. **Every UI task uses these tokens**: the CSS variables in `app/src/styles/tokens.css`. Do not put raw colors, radii or font stacks anywhere else. When a new value is needed, add a token here and in `tokens.css` in the same change.
+
+Mockups: `docs/design/design-compact.html` and `docs/design/design-detailed.html`. They come from another design tool. Read them for the visual design only; ignore `<x-dc>`, `<sc-for>`, `{{...}}` and the script block. They load Google Fonts; the app must not (no network, CLAUDE.md), so the fonts are bundled (see Type).
+
+## Theme
+
+Dark only for now (`color-scheme: dark`). A light theme would be a second set of values for the same tokens; it is not planned yet.
+
+## Tokens
+
+### Surfaces
+
+| Token | Value | Use |
+| --- | --- | --- |
+| `--bg` | `#0f1115` | page background |
+| `--sidebar` | `#13161c` | left nav |
+| `--card` | `#171a21` | cards, segmented-control track, icon buttons |
+| `--border` | `#232733` | 1px border of cards, nav and controls |
+| `--raised` | `#262c3a` | raised / selected control |
+| `--nav-current` | `#1e2433` | current nav item |
+| `--track` | `#1d212b` | empty bar or strip background |
+
+### Text
+
+| Token | Value | Use |
+| --- | --- | --- |
+| `--text` | `#e8eaef` | body text |
+| `--text-strong` | `#ffffff` | selected control, current nav item |
+| `--text-secondary` | `#c9ced8` | card titles, legend names |
+| `--muted` | `#9aa1ad` | labels, sublines, percentages |
+| `--muted-control` | `#a3aab7` | unselected controls and nav items |
+| `--faint` | `#8a919e` | axis labels, fine print |
+| `--disabled` | `#4a505c` | disabled controls |
+
+### Accent and states
+
+| Token | Value | Use |
+| --- | --- | --- |
+| `--accent` | `#5b8cff` | focus ring, logo arc, primary emphasis |
+| `--accent-soft` | `rgb(91 140 255 / 20%)` | halo around a live dot |
+| `--link` | `#9db8ff` | links |
+| `--state-active` | `#5b8cff` | active time |
+| `--state-passive` | `#2dd4bf` | passive time |
+| `--state-afk` | `#f5a524` | AFK time |
+| `--state-away` | `#3a404d` | away time (timeline gaps) |
+| `--danger` | `#ff6b6b` | error text |
+
+The state colors are the same everywhere: summary bar, block bars, legends and (task 3.5) the day strip. The classes `.active`, `.passive`, `.afk` and `.away` set the matching background.
+
+### Shape
+
+| Token | Value |
+| --- | --- |
+| `--radius-card` | 16px |
+| `--radius-control` | 10px (buttons, segmented controls, nav items) |
+| `--radius-control-inner` | 7px (buttons inside a segmented control) |
+| `--radius-swatch` | 3px (legend swatches) |
+
+Bars are pill-shaped (radius = half their height): 14px for the summary bar, 6px for the thin bars in block cards. Segments sit 2px apart.
+
+### Type
+
+| Token | Font | Use |
+| --- | --- | --- |
+| `--font-display` | Space Grotesk (variable) | headings, big numbers, brand |
+| `--font-body` | Inter (variable) | everything else |
+
+Both are bundled from npm (`@fontsource-variable/inter`, `@fontsource-variable/space-grotesk`) and served from the app, with Segoe UI as the fallback. Sizes: page title 30px/700; summary number 44px/700; block number 30px/700; card title 14px; body 14px; labels and controls 13px; fine print 12px. Numbers use `tabular-nums`.
+
+### Spacing
+
+`--space-1` … `--space-8` = 4, 8, 12, 16, 20, 24, 28, 32 px. The main column uses 28/32px padding and 20px between sections; cards use 20–24px padding; grids use 16px gaps.
+
+## Layout
+
+- **Sidebar** (220px): logo + "Activity Tracker", then the nav items (icon + label, 44px high). Screens that don't exist yet are disabled.
+- **Header**: the title ("Today", "This week", "This month", or the date for other ranges) with the date and "day starts at 04:00" below it. On the right: the Day/Week/Month segmented control, ◀ ▶ icon buttons, "Today", and the Compact/Intermediate/Detailed segmented control.
+- **Summary card**: "Used today" with the big used time; away and desktop time below it ("not counted"); the stacked active/passive/AFK bar with a three-column legend (duration + %).
+- **Block cards** (Browser, Games, Apps): icon + title, big used time, a subline. Games adds a thin played/passive/AFK bar and "open … · played …".
+- **Day timeline** (task 3.5): a 36px strip on `--track`, colored by state, with a legend and hour labels.
+
+## Not built yet
+
+These mockup elements belong to later tasks: the "Now" live bar (live UI updates task), the tracking status and pause box in the sidebar (3.7), site and app names under the block numbers (Intermediate data; sites arrive in phase 4), the day timeline (3.5), and everything in the Detailed mockup (phase 7).

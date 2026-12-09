@@ -4,6 +4,7 @@ A personal Windows desktop app that tracks focused attention (apps, browser tabs
 
 - Spec: `docs/SPEC.md` (the source of truth)
 - Task list: `docs/TASKS.md`
+- Design system: `docs/DESIGN.md`. All UI uses its tokens (`app/src/styles/tokens.css`); no raw colors, radii or fonts elsewhere.
 - Original idea: `IDEA.md`
 
 ## Stack

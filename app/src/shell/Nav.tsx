@@ -1,14 +1,32 @@
+import type { ReactNode } from "react";
+import { icons, Logo } from "./icons";
+
 /** The left nav's screens (SPEC §9.1). */
 export type Screen =
   "dashboard" | "timeline" | "reports" | "categories" | "privacy" | "settings";
 
-const ITEMS: { screen: Screen; label: string; ready: boolean }[] = [
-  { screen: "dashboard", label: "Dashboard", ready: true },
-  { screen: "timeline", label: "Timeline", ready: false },
-  { screen: "reports", label: "Reports", ready: false },
-  { screen: "categories", label: "Categories", ready: false },
-  { screen: "privacy", label: "Privacy", ready: false },
-  { screen: "settings", label: "Settings", ready: false },
+const ITEMS: {
+  screen: Screen;
+  label: string;
+  icon: ReactNode;
+  ready: boolean;
+}[] = [
+  {
+    screen: "dashboard",
+    label: "Dashboard",
+    icon: icons.dashboard,
+    ready: true,
+  },
+  { screen: "timeline", label: "Timeline", icon: icons.timeline, ready: false },
+  { screen: "reports", label: "Reports", icon: icons.reports, ready: false },
+  {
+    screen: "categories",
+    label: "Categories",
+    icon: icons.categories,
+    ready: false,
+  },
+  { screen: "privacy", label: "Privacy", icon: icons.privacy, ready: false },
+  { screen: "settings", label: "Settings", icon: icons.settings, ready: false },
 ];
 
 export function Nav({
@@ -19,8 +37,11 @@ export function Nav({
   onSelect: (s: Screen) => void;
 }) {
   return (
-    <nav className="nav" aria-label="Screens">
-      <div className="nav-title">Activity Tracker</div>
+    <nav className="nav" aria-label="Main">
+      <div className="nav-brand">
+        <Logo />
+        Activity Tracker
+      </div>
       <ul>
         {ITEMS.map((item) => (
           <li key={item.screen}>
@@ -36,6 +57,7 @@ export function Nav({
                 onSelect(item.screen);
               }}
             >
+              {item.icon}
               {item.label}
             </button>
           </li>

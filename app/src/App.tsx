@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { settingsGet, statsCurrentDay, toApiError, type DayKey } from "./api";
 import { Dashboard } from "./dashboard/Dashboard";
-import { shiftDay, type RangeKind } from "./range";
+import { containsDay, shiftDay, type RangeKind } from "./range";
 import { Nav, type Screen } from "./shell/Nav";
 import { TopBar, type DetailLevel } from "./shell/TopBar";
 import "./App.css";
@@ -76,7 +76,15 @@ function App() {
           />
         )}
         {error && <p className="error">{error}</p>}
-        {screen === "dashboard" && <Dashboard kind={kind} day={day} />}
+        {screen === "dashboard" && (
+          <Dashboard
+            kind={kind}
+            day={day}
+            isCurrent={
+              day !== null && today !== null && containsDay(day, kind, today)
+            }
+          />
+        )}
       </div>
     </div>
   );

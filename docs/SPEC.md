@@ -557,10 +557,11 @@ The genre YouTube gives a video (its category: "Music", "Gaming", "Education", �
 
 ### 9.1 Shell
 
-- **Tauri window:** 1100 × 720 default, min 800 × 560; light/dark follows the system.
+- **Tauri window:** 1100 × 720 default, min 800 × 560; dark theme (a light theme is not planned yet).
+- **Visual design:** `docs/DESIGN.md` (tokens in `app/src/styles/tokens.css`); every UI task uses its tokens.
 - **Close button** hides to the tray: the window is destroyed and the tray stays. Quit is in the tray menu only.
 - **Left nav:** Dashboard, Timeline, Reports, Categories, Privacy, Settings.
-- **Top bar:** range picker (Day / Week / Month, with ◀ ▶ and "Today"; weeks run Monday–Sunday; ▶ and "Today" are disabled on the range containing today; switching Day/Week/Month keeps the selected day; when `day_start_hour` is not 0, a muted "Day starts at 04:00" line sits under the date so that 02:00 belonging to the previous day does not look like a bug), detail-level switch (Compact · Intermediate · Detailed), tracking status pill (Tracking / Paused 12 min / Private / AFK).
+- **Top bar:** range picker (Day / Week / Month, with ◀ ▶ and "Today"; weeks run Monday–Sunday; ▶ and "Today" are disabled on the range containing today; switching Day/Week/Month keeps the selected day; when `day_start_hour` is not 0, a muted "day starts at 04:00" note sits next to the date under the header title so that 02:00 belonging to the previous day does not look like a bug), detail-level switch (Compact · Intermediate · Detailed), tracking status pill (Tracking / Paused 12 min / Private / AFK).
 - Time format "3 h 20 min"; under 1 min "45 s".
 
 ### 9.2 Display modes (Dashboard)

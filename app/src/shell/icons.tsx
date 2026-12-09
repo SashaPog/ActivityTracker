@@ -1,0 +1,112 @@
+/** Line icons (24 × 24, stroke = currentColor) from the design mockups. */
+
+import type { ReactNode } from "react";
+
+function Icon({ size = 18, children }: { size?: number; children: ReactNode }) {
+  return (
+    <svg
+      width={size}
+      height={size}
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="2"
+      aria-hidden="true"
+    >
+      {children}
+    </svg>
+  );
+}
+
+export const icons = {
+  dashboard: (
+    <Icon>
+      <rect x="3" y="3" width="7" height="9" rx="1.5" />
+      <rect x="14" y="3" width="7" height="5" rx="1.5" />
+      <rect x="14" y="12" width="7" height="9" rx="1.5" />
+      <rect x="3" y="16" width="7" height="5" rx="1.5" />
+    </Icon>
+  ),
+  timeline: (
+    <Icon>
+      <path d="M3 6h10M3 12h16M3 18h7" />
+    </Icon>
+  ),
+  reports: (
+    <Icon>
+      <path d="M7 3h7l5 5v13H7z" />
+      <path d="M10 13h6M10 17h6" />
+    </Icon>
+  ),
+  categories: (
+    <Icon>
+      <path d="M3 12V4h8l10 10-8 8z" />
+      <circle cx="7.5" cy="8.5" r="1.5" />
+    </Icon>
+  ),
+  privacy: (
+    <Icon>
+      <rect x="5" y="11" width="14" height="10" rx="2" />
+      <path d="M8 11V8a4 4 0 0 1 8 0v3" />
+    </Icon>
+  ),
+  settings: (
+    <Icon>
+      <circle cx="12" cy="12" r="3" />
+      <path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9l2.1 2.1M17 17l2.1 2.1M4.9 19.1 7 17M17 7l2.1-2.1" />
+    </Icon>
+  ),
+  browser: (
+    <Icon>
+      <circle cx="12" cy="12" r="9" />
+      <path d="M3 12h18M12 3c3 3 3 15 0 18M12 3c-3 3-3 15 0 18" />
+    </Icon>
+  ),
+  games: (
+    <Icon>
+      <rect x="2" y="7" width="20" height="11" rx="5" />
+      <path d="M7 11v3M5.5 12.5h3" />
+      <circle cx="16" cy="11.5" r="1" />
+      <circle cx="18" cy="13.5" r="1" />
+    </Icon>
+  ),
+  apps: (
+    <Icon>
+      <rect x="3" y="4" width="18" height="14" rx="2" />
+      <path d="M8 21h8" />
+    </Icon>
+  ),
+  prev: (
+    <Icon size={16}>
+      <path d="M15 5l-7 7 7 7" />
+    </Icon>
+  ),
+  next: (
+    <Icon size={16}>
+      <path d="M9 5l7 7-7 7" />
+    </Icon>
+  ),
+};
+
+/** The app mark: a ring with an accent arc. */
+export function Logo() {
+  return (
+    <svg width="26" height="26" viewBox="0 0 26 26" aria-hidden="true">
+      <circle
+        cx="13"
+        cy="13"
+        r="10"
+        fill="none"
+        stroke="var(--raised)"
+        strokeWidth="4"
+      />
+      <path
+        d="M13 3a10 10 0 0 1 10 10"
+        fill="none"
+        stroke="var(--accent)"
+        strokeWidth="4"
+        strokeLinecap="round"
+      />
+    </svg>
+  );
+}

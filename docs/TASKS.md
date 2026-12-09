@@ -61,6 +61,8 @@ Each phase ends with a **manual check** that a person can do by hand.
   *Done when:* summary, block and top tests show desktop time only in `desktop_ms`; private and alias time without an app still count.
 - [x] **3.4.3 Day start hint** (review after 3.4). `settings_get` returns `day_start_hour`; the top bar shows "Day starts at 04:00" under the date (hidden for midnight).
   *Done when:* command and formatter tests pass; **manual check:** between 00:00 and 04:00 the picker shows the previous date with the hint under it.
+- [x] **3.4.4 Design system** (review after 3.4). Tokens from the review in `app/src/styles/tokens.css`, documented in `docs/DESIGN.md`; Inter and Space Grotesk bundled locally (`@fontsource-variable`); shell and Compact dashboard restyled to the mockups (sidebar with icons, header with title/date, summary card, block cards).
+  *Done when:* typecheck, lint and tests pass (header text tests); the build has no remote URLs; **manual check:** `pnpm tauri dev` looks like `docs/design/design-compact.html` minus the parts listed under "Not built yet" in DESIGN.md.
 - [ ] **3.5 Day strip.** ECharts custom series: one strip per day, colored by state for now.
   *Done when:* the strip shows AFK and away gaps at correct positions for a fixture day (snapshot of computed bars) and with real data.
 - [ ] **3.6 Tray + window lifecycle.** Tray icon/menu (Open, Pause submenu, Resume, Quit). Close destroys the WebView; single-instance plugin; tooltip with today's used time.

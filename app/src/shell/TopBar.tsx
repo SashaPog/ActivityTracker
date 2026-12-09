@@ -1,6 +1,7 @@
 import type { DayKey } from "../api";
-import { dayStartHint } from "../format";
-import { isAtOrAfter, rangeLabel, type RangeKind } from "../range";
+import { isAtOrAfter, type RangeKind } from "../range";
+import { headerText } from "./header";
+import { icons } from "./icons";
 
 /** Dashboard detail level (SPEC §9.2). */
 export type DetailLevel = "compact" | "intermediate" | "detailed";
@@ -35,66 +36,73 @@ export interface TopBarProps {
 
 export function TopBar(p: TopBarProps) {
   const atToday = p.today !== null && isAtOrAfter(p.day, p.kind, p.today);
-  const hint = p.dayStartHour === null ? null : dayStartHint(p.dayStartHour);
+  const { title, sub } = headerText(p.day, p.kind, p.today, p.dayStartHour);
   return (
     <header className="topbar">
-      <div className="segmented" role="group" aria-label="Range">
-        {KINDS.map(({ kind, label }) => (
-          <button
-            key={kind}
-            type="button"
-            aria-pressed={kind === p.kind}
-            onClick={() => {
-              p.onKind(kind);
-            }}
-          >
-            {label}
-          </button>
-        ))}
+      <div className="topbar-title">
+        <h1>{title}</h1>
+        {sub && <div className="topbar-sub">{sub}</div>}
       </div>
-      <div className="range-nav">
+      <div className="topbar-controls">
+        <div className="segmented" role="group" aria-label="Range">
+          {KINDS.map(({ kind, label }) => (
+            <button
+              key={kind}
+              type="button"
+              aria-pressed={kind === p.kind}
+              onClick={() => {
+                p.onKind(kind);
+              }}
+            >
+              {label}
+            </button>
+          ))}
+        </div>
         <button
           type="button"
-          aria-label="Previous"
+          className="control icon"
+          aria-label={`Previous ${p.kind}`}
           onClick={() => {
             p.onStep(-1);
           }}
         >
-          ◀
+          {icons.prev}
         </button>
-        <span className="range-label">
-          {rangeLabel(p.day, p.kind)}
-          {hint && <small className="day-start">{hint}</small>}
-        </span>
         <button
           type="button"
-          aria-label="Next"
+          className="control icon"
+          aria-label={`Next ${p.kind}`}
           disabled={atToday}
           onClick={() => {
             p.onStep(1);
           }}
         >
-          ▶
+          {icons.next}
         </button>
-        <button type="button" disabled={atToday} onClick={p.onToday}>
+        <button
+          type="button"
+          className="control"
+          disabled={atToday}
+          onClick={p.onToday}
+        >
           Today
         </button>
-      </div>
-      <div className="segmented" role="group" aria-label="Detail level">
-        {LEVELS.map(({ level, label, ready }) => (
-          <button
-            key={level}
-            type="button"
-            aria-pressed={level === p.level}
-            disabled={!ready}
-            title={ready ? undefined : "Coming in a later phase"}
-            onClick={() => {
-              p.onLevel(level);
-            }}
-          >
-            {label}
-          </button>
-        ))}
+        <div className="segmented" role="group" aria-label="Detail level">
+          {LEVELS.map(({ level, label, ready }) => (
+            <button
+              key={level}
+              type="button"
+              aria-pressed={level === p.level}
+              disabled={!ready}
+              title={ready ? undefined : "Coming in a later phase"}
+              onClick={() => {
+                p.onLevel(level);
+              }}
+            >
+              {label}
+            </button>
+          ))}
+        </div>
       </div>
     </header>
   );
