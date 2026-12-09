@@ -30,7 +30,17 @@ pub fn open(path: &Path) -> Result<Connection> {
     let mut conn = Connection::open(path)?;
     configure(&conn)?;
     migrate(&mut conn)?;
+    refresh_kinds(&conn)?;
     Ok(conn)
+}
+
+/// Applies app-kind detection rules added since the apps were recorded.
+fn refresh_kinds(conn: &Connection) -> Result<()> {
+    let changed = super::repo::refresh_auto_kinds(conn)?;
+    if changed > 0 {
+        tracing::info!(changed, "app kinds detected");
+    }
+    Ok(())
 }
 
 /// Opens an existing database read-only (for queries). It must already be migrated.
@@ -49,6 +59,7 @@ pub fn open_in_memory() -> Result<Connection> {
     let mut conn = Connection::open_in_memory()?;
     configure(&conn)?;
     migrate(&mut conn)?;
+    refresh_kinds(&conn)?;
     Ok(conn)
 }
 

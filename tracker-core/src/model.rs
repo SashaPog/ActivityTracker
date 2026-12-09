@@ -203,17 +203,58 @@ pub const BROWSER_EXES: &[&str] = &[
     "chromium.exe",
 ];
 
+/// Lowercase exe names of games found outside game library folders (SPEC
+/// §4.2): Battle.net installs into `Program Files`, and some games ship
+/// their own launcher.
+pub const GAME_EXES: &[&str] = &[
+    "aion2.exe",
+    "wow.exe",
+    "wowclassic.exe",
+    "overwatch.exe",
+    "diablo iv.exe",
+    "diablo iii64.exe",
+    "hearthstone.exe",
+    "sc2_x64.exe",
+];
+
+/// Lowercase path fragments of game library folders (SPEC §4.2): an exe
+/// whose path contains one is a game. Paths are compared lowercase, with `/`
+/// turned into `\`.
+pub const GAME_DIRS: &[&str] = &[
+    r"\steamapps\common\",
+    r"\epic games\",
+    r"\gog galaxy\games\",
+    r"\gog games\",
+    r"\ea games\",
+    r"\ubisoft game launcher\games\",
+    r"\riot games\",
+    r"\xboxgames\",
+];
+
+/// Launchers inside [`GAME_DIRS`], which stay apps.
+pub const GAME_DIR_EXCLUDES: &[&str] = &[r"\epic games\launcher\", r"\riot games\riot client\"];
+
 impl AppKind {
-    /// The kind a newly seen app gets from its lowercase exe name: `Browser`
-    /// for the built-in list, else `App`. `Game` comes from categories or the
-    /// user, never from the exe name.
-    pub fn for_exe(exe_name_lower: &str) -> Self {
+    /// The automatic kind of an app (SPEC §4.2) from its lowercase exe name
+    /// and, when known, its full path: `Browser` for the built-in browser
+    /// list; `Game` for the built-in game list or an exe inside a game
+    /// library folder; else `App`. A kind the user set always wins over this.
+    pub fn detect(exe_name_lower: &str, exe_path: Option<&str>) -> Self {
         if BROWSER_EXES.contains(&exe_name_lower) {
             AppKind::Browser
+        } else if GAME_EXES.contains(&exe_name_lower) || exe_path.is_some_and(is_in_game_dir) {
+            AppKind::Game
         } else {
             AppKind::App
         }
     }
+}
+
+/// Whether `path` is inside a game library folder (and not a launcher there).
+fn is_in_game_dir(path: &str) -> bool {
+    let path = path.to_lowercase().replace('/', r"\");
+    GAME_DIRS.iter().any(|d| path.contains(d))
+        && !GAME_DIR_EXCLUDES.iter().any(|d| path.contains(d))
 }
 
 /// Generates `as_str` / `parse` for an enum mapped to a DB `TEXT` column.
@@ -531,12 +572,46 @@ mod tests {
     #[test]
     fn browsers_come_from_the_exe_list() {
         for exe in BROWSER_EXES {
-            assert_eq!(AppKind::for_exe(exe), AppKind::Browser, "{exe}");
+            assert_eq!(AppKind::detect(exe, None), AppKind::Browser, "{exe}");
         }
-        assert_eq!(AppKind::for_exe("code.exe"), AppKind::App);
-        assert_eq!(AppKind::for_exe("firefox.exe"), AppKind::App);
-        // The list is lowercase and callers pass lowercase names.
-        assert!(BROWSER_EXES.iter().all(|e| *e == e.to_lowercase()));
+        assert_eq!(AppKind::detect("code.exe", None), AppKind::App);
+        assert_eq!(AppKind::detect("firefox.exe", None), AppKind::App);
+        // The lists are lowercase and callers pass lowercase names.
+        for list in [BROWSER_EXES, GAME_EXES, GAME_DIRS, GAME_DIR_EXCLUDES] {
+            assert!(list.iter().all(|e| *e == e.to_lowercase()));
+        }
+    }
+
+    #[test]
+    fn games_come_from_the_exe_list_and_library_folders() {
+        assert_eq!(AppKind::detect("aion2.exe", None), AppKind::Game);
+        let detect = |path: &str| AppKind::detect("x.exe", Some(path));
+        for path in [
+            r"E:\SteamLibrary\steamapps\common\AION2\Aion2\Binaries\Win64\AION2.exe",
+            r"C:\Program Files (x86)\Steam\steamapps\common\Game\game.exe",
+            r"D:\Epic Games\Fortnite\FortniteClient-Win64-Shipping.exe",
+            r"C:\GOG Games\Witcher 3\bin\x64\witcher3.exe",
+            r"C:\Program Files (x86)\GOG Galaxy\Games\Cyberpunk 2077\bin\x64\Cyberpunk2077.exe",
+            r"C:\Riot Games\VALORANT\live\VALORANT.exe",
+            r"C:\XboxGames\Starfield\Content\Starfield.exe",
+            "c:/program files/ea games/game/game.exe",
+        ] {
+            assert_eq!(detect(path), AppKind::Game, "{path}");
+        }
+        for path in [
+            r"C:\Program Files (x86)\Steam\steam.exe",
+            r"C:\Program Files (x86)\Epic Games\Launcher\Portal\Binaries\Win64\EpicGamesLauncher.exe",
+            r"C:\Riot Games\Riot Client\RiotClientServices.exe",
+            r"C:\Program Files (x86)\GOG Galaxy\GalaxyClient.exe",
+            r"C:\Program Files\JetBrains\RustRover\bin\rustrover64.exe",
+        ] {
+            assert_eq!(detect(path), AppKind::App, "{path}");
+        }
+        // The browser list wins over a library folder.
+        assert_eq!(
+            AppKind::detect("chrome.exe", Some(r"C:\Riot Games\chrome.exe")),
+            AppKind::Browser
+        );
     }
 
     #[test]

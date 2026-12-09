@@ -11,6 +11,7 @@ use rusqlite::Connection;
 use serde::ser::SerializeStruct;
 use serde::{Deserialize, Serialize, Serializer};
 use tauri::State;
+use tracker_core::model::{AppId, AppKind};
 use tracker_core::stats::range::DayKey;
 use tracker_core::stats::{self, Block, BlockTotals, Blocks, Summary, TimeRange, TopEntry, TopKey};
 
@@ -61,6 +62,7 @@ impl From<tracker_core::Error> for CommandError {
             tracker_core::Error::Db(_) | tracker_core::Error::SchemaTooNew { .. } => {
                 CommandError::Db(e.to_string())
             }
+            tracker_core::Error::NotFound(_) => CommandError::InvalidArgument(e.to_string()),
             _ => CommandError::Internal(e.to_string()),
         }
     }
@@ -102,6 +104,27 @@ impl From<BlockArg> for Block {
     fn from(b: BlockArg) -> Self {
         match b {
             BlockArg::Apps => Block::Apps,
+        }
+    }
+}
+
+/// An app kind (`apps.kind`, SPEC §4.2) as the UI sends it.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum AppKindArg {
+    App,
+    Browser,
+    Game,
+    System,
+}
+
+impl From<AppKindArg> for AppKind {
+    fn from(k: AppKindArg) -> Self {
+        match k {
+            AppKindArg::App => AppKind::App,
+            AppKindArg::Browser => AppKind::Browser,
+            AppKindArg::Game => AppKind::Game,
+            AppKindArg::System => AppKind::System,
         }
     }
 }
@@ -321,6 +344,11 @@ fn top_in<Tz: TimeZone>(
     })
 }
 
+fn set_app_kind_in(conn: &Connection, id: i64, kind: Option<AppKindArg>) -> CmdResult<()> {
+    tracker_core::db::set_app_kind(conn, AppId(id), kind.map(Into::into))?;
+    Ok(())
+}
+
 fn current_day_in<Tz: TimeZone>(conn: &Connection, tz: &Tz, now_ms: i64) -> CmdResult<String> {
     let hour = tracker_core::db::settings::day_start_hour(conn)?;
     Ok(format_day(stats::day_of(tz, now_ms, hour)?))
@@ -362,6 +390,20 @@ pub fn stats_top(
 pub fn stats_current_day(tracker: State<'_, Tracker>) -> CmdResult<String> {
     let conn = lock_reader(&tracker)?;
     current_day_in(&conn, &Local, Local::now().timestamp_millis())
+}
+
+/// Sets an app's kind by hand, or with `kind: null` hands it back to
+/// automatic detection (SPEC §4.2). The Settings UI arrives with task 5.5.
+#[tauri::command]
+pub fn app_set_kind(
+    tracker: State<'_, Tracker>,
+    id: i64,
+    kind: Option<AppKindArg>,
+) -> CmdResult<()> {
+    // The reader is read-only; a short-lived writer is fine for a rare edit
+    // (WAL lets it run next to the collector's connection).
+    let conn = tracker_core::db::open(&tracker.db_path)?;
+    set_app_kind_in(&conn, id, kind)
 }
 
 #[cfg(test)]
@@ -550,6 +592,32 @@ mod tests {
                     "open_ms": MIN
                 }
             ])
+        );
+    }
+
+    #[test]
+    fn app_kind_can_be_set_by_hand_and_reset() {
+        let conn = tracker_core::db::open_in_memory().expect("db");
+        let aion = tracker_core::db::upsert_app(&conn, "aion2.exe", None, 0).expect("app");
+        let kind: Option<AppKindArg> = serde_json::from_value(json!("browser")).expect("kind");
+        set_app_kind_in(&conn, aion.0, kind).expect("set");
+        let row = || -> (String, bool) {
+            conn.query_row(
+                "SELECT kind, kind_manual FROM apps WHERE id = ?1",
+                [aion.0],
+                |r| Ok((r.get(0)?, r.get(1)?)),
+            )
+            .expect("row")
+        };
+        assert_eq!(row(), ("browser".into(), true));
+        let none: Option<AppKindArg> = serde_json::from_value(json!(null)).expect("null");
+        set_app_kind_in(&conn, aion.0, none).expect("reset");
+        assert_eq!(row(), ("game".into(), false));
+        assert_eq!(
+            set_app_kind_in(&conn, 999, None)
+                .expect_err("missing")
+                .code(),
+            "invalid_argument"
         );
     }
 

@@ -196,7 +196,12 @@ Resolution order for the focused app: per-app setting → app kind default → g
 
 - Allowed range is 30–1800 s.
 - Game rule: a focused game playing audio or running fullscreen with no input is **AFK**, not passive. Only an active call (mic) makes it `passive`, so "played" time is `active` only.
-- App kind: `browser` comes from a built-in exe list (chrome, msedge, brave, vivaldi, opera, chromium), set when the app is first recorded (migration 002 classifies apps recorded earlier; a kind set by the user is kept). `game` applies when the app's category is under the root `Games` or the user sets the kind manually. Everything else is `app`.
+- App kind (`apps.kind`) is automatic unless the user set it (`kind_manual = 1`); nothing automatic ever overrides a manual kind.
+  - `browser`: a built-in exe list (chrome, msedge, brave, vivaldi, opera, chromium).
+  - `game`: a built-in exe list for games outside library folders (`aion2.exe`, Battle.net games such as `wow.exe`), or an exe whose path is inside a game library folder: `\steamapps\common\`, `\Epic Games\`, `\GOG Galaxy\Games\`, `\GOG Games\`, `\EA Games\`, `\Ubisoft Game Launcher\games\`, `\Riot Games\`, `\XboxGames\` (case-insensitive), except the launchers inside them (`\Epic Games\Launcher\`, `\Riot Games\Riot Client\`). Also when the app's category is under the root `Games` (phase 7).
+  - `app`: everything else. `system` is only set by hand.
+  - Detection runs when an app is first recorded, when its path changes, and on every database open for apps whose kind is still the automatic `app`, so apps recorded before a rule existed pick it up. It only upgrades `app`; it never changes a manual kind or a kind set by categories. The lists live in `model.rs` (`BROWSER_EXES`, `GAME_EXES`, `GAME_DIRS`). Migration 002 (browsers) predates this and is kept.
+  - **Manual override:** `app_set_kind(id, kind)` stores the kind with `kind_manual = 1`; `kind: null` hands the app back to detection. The Settings UI for it comes with task 5.5.
 - Policy values: `all | mic_only | none`.
 
 ### 4.3 Transitions (per tick)
@@ -644,7 +649,7 @@ All commands are typed. TS wrappers live in `app/src/api/`.
 | Privacy | `privacy_rules_list` 🔒, `privacy_rule_add`, `privacy_rule_update` 🔒, `privacy_rule_delete` 🔒, `aliases_*`, `privacy_purge_past(rule_id)` 🔒 |
 | PIN | `pin_status`, `pin_set` (🔒 if set), `pin_unlock(pin)`, `pin_lock` |
 | Tracking | `tracking_status`, `tracking_pause(minutes?)`, `tracking_resume`, `private_mode_set(on)` (🔒 to turn off), `hide_current_app` |
-| Settings | `settings_get`, `settings_set(key, value)`, `apps_list`, `app_update(id, kind?, threshold?, policy?)` |
+| Settings | `settings_get`, `settings_set(key, value)`, `apps_list`, `app_set_kind(id, kind or null)`, `app_update(id, threshold?, policy?)` |
 
 🔒 = requires an unlocked PIN session (when a PIN is set).
 

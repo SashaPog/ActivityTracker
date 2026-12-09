@@ -13,8 +13,9 @@ use crate::model::{AppId, AppKind, AwayReason, Layer, Segment, SegmentId, SiteId
 ///
 /// `exe_path` is the last seen full path: it is updated when it changes and a
 /// `None` never clears a known path. `now_ms` sets `first_seen_ms` on insert only.
-/// A new app gets its kind from the exe name ([`AppKind::for_exe`]); an
-/// existing app keeps its kind.
+/// A new app gets its automatic kind ([`AppKind::detect`]). When a known
+/// app's path changes, an automatic `app` kind is upgraded if the new path
+/// says browser or game; a kind set by the user is never touched.
 pub fn upsert_app(
     conn: &Connection,
     exe_name: &str,
@@ -34,6 +35,14 @@ pub fn upsert_app(
             {
                 conn.prepare_cached("UPDATE apps SET exe_path = ?1 WHERE id = ?2")?
                     .execute(params![path, id])?;
+                let kind = AppKind::detect(&exe_name, Some(path));
+                if kind != AppKind::App {
+                    conn.prepare_cached(
+                        "UPDATE apps SET kind = ?1 \
+                         WHERE id = ?2 AND kind_manual = 0 AND kind = 'app'",
+                    )?
+                    .execute(params![kind.as_str(), id])?;
+                }
             }
             Ok(AppId(id))
         }
@@ -45,12 +54,65 @@ pub fn upsert_app(
             .execute(params![
                 exe_name,
                 exe_path,
-                AppKind::for_exe(&exe_name).as_str(),
+                AppKind::detect(&exe_name, exe_path).as_str(),
                 now_ms
             ])?;
             Ok(AppId(conn.last_insert_rowid()))
         }
     }
+}
+
+/// Re-runs [`AppKind::detect`] on apps whose kind is still the automatic
+/// `app`, so apps recorded before a detection rule existed pick it up (SPEC
+/// §4.2). Kinds set by the user, and kinds other than `app` (set by
+/// categories), are kept. Returns how many apps changed.
+pub fn refresh_auto_kinds(conn: &Connection) -> Result<usize> {
+    let candidates: Vec<(i64, String, Option<String>)> = conn
+        .prepare_cached(
+            "SELECT id, exe_name, exe_path FROM apps WHERE kind_manual = 0 AND kind = 'app'",
+        )?
+        .query_map([], |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?)))?
+        .collect::<rusqlite::Result<_>>()?;
+    let mut changed = 0;
+    for (id, exe_name, exe_path) in candidates {
+        let kind = AppKind::detect(&exe_name, exe_path.as_deref());
+        if kind != AppKind::App {
+            changed += conn
+                .prepare_cached("UPDATE apps SET kind = ?1 WHERE id = ?2")?
+                .execute(params![kind.as_str(), id])?;
+        }
+    }
+    Ok(changed)
+}
+
+/// Sets an app's kind by hand (`Some`), which automatic detection never
+/// overrides, or hands it back to detection (`None`). Fails with
+/// [`Error::NotFound`] for an unknown app.
+pub fn set_app_kind(conn: &Connection, app: AppId, kind: Option<AppKind>) -> Result<()> {
+    let updated = match kind {
+        Some(kind) => conn
+            .prepare_cached("UPDATE apps SET kind = ?1, kind_manual = 1 WHERE id = ?2")?
+            .execute(params![kind.as_str(), app.0])?,
+        None => {
+            let row: Option<(String, Option<String>)> = conn
+                .prepare_cached("SELECT exe_name, exe_path FROM apps WHERE id = ?1")?
+                .query_row([app.0], |r| Ok((r.get(0)?, r.get(1)?)))
+                .optional()?;
+            match row {
+                Some((exe_name, exe_path)) => conn
+                    .prepare_cached("UPDATE apps SET kind = ?1, kind_manual = 0 WHERE id = ?2")?
+                    .execute(params![
+                        AppKind::detect(&exe_name, exe_path.as_deref()).as_str(),
+                        app.0
+                    ])?,
+                None => 0,
+            }
+        }
+    };
+    if updated == 0 {
+        return Err(Error::NotFound("app"));
+    }
+    Ok(())
 }
 
 /// Returns the id of a window title, inserting it if new.
@@ -260,6 +322,98 @@ mod tests {
             .expect("set kind");
         upsert_app(&conn, "code.exe", Some(r"C:\code.exe"), T0 + 1).expect("again");
         assert_eq!(kind(code), "game");
+    }
+
+    fn kind_of(conn: &Connection, id: AppId) -> (String, bool) {
+        conn.query_row(
+            "SELECT kind, kind_manual FROM apps WHERE id = ?1",
+            [id.0],
+            |r| Ok((r.get(0)?, r.get(1)?)),
+        )
+        .expect("kind")
+    }
+
+    #[test]
+    fn games_are_detected_from_the_path_on_insert_and_on_path_change() {
+        let conn = open_in_memory().expect("open");
+        let steam_path = r"E:\SteamLibrary\steamapps\common\AION2\Aion2\Binaries\Win64\AION2.exe";
+        let aion = upsert_app(&conn, "AION2.exe", Some(steam_path), T0).expect("aion");
+        assert_eq!(kind_of(&conn, aion), ("game".into(), false));
+
+        // First seen without a path, then the path shows up.
+        let g = upsert_app(&conn, "game.exe", None, T0).expect("game");
+        assert_eq!(kind_of(&conn, g).0, "app");
+        upsert_app(&conn, "game.exe", Some(r"D:\Epic Games\G\game.exe"), T0).expect("again");
+        assert_eq!(kind_of(&conn, g).0, "game");
+
+        // A kind set by the user survives a path change.
+        let t = upsert_app(&conn, "tool.exe", None, T0).expect("tool");
+        set_app_kind(&conn, t, Some(AppKind::App)).expect("set");
+        upsert_app(&conn, "tool.exe", Some(r"D:\Epic Games\T\tool.exe"), T0).expect("again");
+        assert_eq!(kind_of(&conn, t), ("app".into(), true));
+    }
+
+    #[test]
+    fn refresh_auto_kinds_upgrades_only_automatic_app_kinds() {
+        let conn = open_in_memory().expect("open");
+        let insert = |exe: &str, path: Option<&str>, kind: &str, manual: bool| -> AppId {
+            conn.execute(
+                "INSERT INTO apps (exe_name, exe_path, kind, kind_manual, first_seen_ms) \
+                 VALUES (?1, ?2, ?3, ?4, 0)",
+                params![exe, path, kind, manual],
+            )
+            .expect("insert");
+            AppId(conn.last_insert_rowid())
+        };
+        let aion = insert("aion2.exe", None, "app", false);
+        let steam = insert(
+            "x.exe",
+            Some(r"C:\Steam\steamapps\common\X\x.exe"),
+            "app",
+            false,
+        );
+        let manual = insert(
+            "y.exe",
+            Some(r"C:\Steam\steamapps\common\Y\y.exe"),
+            "app",
+            true,
+        );
+        let system = insert(
+            "z.exe",
+            Some(r"C:\Steam\steamapps\common\Z\z.exe"),
+            "system",
+            false,
+        );
+        let code = insert("code.exe", None, "app", false);
+
+        assert_eq!(refresh_auto_kinds(&conn).expect("refresh"), 2);
+        assert_eq!(kind_of(&conn, aion).0, "game");
+        assert_eq!(kind_of(&conn, steam).0, "game");
+        assert_eq!(kind_of(&conn, manual), ("app".into(), true));
+        assert_eq!(kind_of(&conn, system).0, "system");
+        assert_eq!(kind_of(&conn, code).0, "app");
+        assert_eq!(refresh_auto_kinds(&conn).expect("again"), 0);
+    }
+
+    #[test]
+    fn set_app_kind_overrides_and_resets_to_detection() {
+        let conn = open_in_memory().expect("open");
+        let aion = upsert_app(&conn, "aion2.exe", None, T0).expect("aion");
+        set_app_kind(&conn, aion, Some(AppKind::Browser)).expect("set");
+        assert_eq!(kind_of(&conn, aion), ("browser".into(), true));
+        // A manual kind is kept by the refresh.
+        refresh_auto_kinds(&conn).expect("refresh");
+        assert_eq!(kind_of(&conn, aion), ("browser".into(), true));
+        set_app_kind(&conn, aion, None).expect("reset");
+        assert_eq!(kind_of(&conn, aion), ("game".into(), false));
+        assert!(matches!(
+            set_app_kind(&conn, AppId(999), Some(AppKind::Game)),
+            Err(Error::NotFound(_))
+        ));
+        assert!(matches!(
+            set_app_kind(&conn, AppId(999), None),
+            Err(Error::NotFound(_))
+        ));
     }
 
     #[test]

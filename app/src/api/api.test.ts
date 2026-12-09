@@ -2,6 +2,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { invoke } from "@tauri-apps/api/core";
 import {
   ApiError,
+  appSetKind,
   statsBlocks,
   statsCurrentDay,
   statsSummary,
@@ -66,5 +67,17 @@ describe("stats wrappers", () => {
       code: "invalid_argument",
       message: "bad",
     });
+  });
+});
+
+describe("appSetKind", () => {
+  it("sends the kind, or null to reset", async () => {
+    invokeMock.mockResolvedValue(null);
+    await appSetKind(7, "game");
+    await appSetKind(7, null);
+    expect(invokeMock.mock.calls).toEqual([
+      ["app_set_kind", { id: 7, kind: "game" }],
+      ["app_set_kind", { id: 7, kind: null }],
+    ]);
   });
 });

@@ -19,6 +19,10 @@ pub enum Error {
     #[error("database schema version {found} is newer than supported version {supported}")]
     SchemaTooNew { found: i64, supported: i64 },
 
+    /// A row the caller named (by id) does not exist. Holds the kind of row.
+    #[error("{0} not found")]
+    NotFound(&'static str),
+
     /// An OS API call failed. `code` is the HRESULT.
     #[error("{api} failed with code {code:#010x}")]
     Os { api: &'static str, code: i32 },

@@ -2,7 +2,7 @@
 
 mod commands;
 
-use std::path::Path;
+use std::path::{Path, PathBuf};
 use std::sync::Mutex;
 
 use rusqlite::Connection;
@@ -20,6 +20,8 @@ pub(crate) struct Tracker {
     runtime: Mutex<Option<Runtime>>,
     /// Read-only connection for UI queries (the collector owns the writer).
     pub(crate) reader: Mutex<Connection>,
+    /// The database file, for the rare commands that write.
+    pub(crate) db_path: PathBuf,
 }
 
 /// Logs at info level to the size-rotated `logs/tracker.log` in `dir`, and
@@ -69,6 +71,7 @@ fn start_tracker(db_path: &Path) -> tracker_core::Result<Tracker> {
     Ok(Tracker {
         runtime: Mutex::new(runtime),
         reader: Mutex::new(reader),
+        db_path: db_path.to_path_buf(),
     })
 }
 
@@ -90,6 +93,7 @@ pub fn run() {
             commands::stats_blocks,
             commands::stats_top,
             commands::stats_current_day,
+            commands::app_set_kind,
         ])
         .build(tauri::generate_context!())
         .expect("error while building tauri application");

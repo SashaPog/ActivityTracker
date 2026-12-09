@@ -55,6 +55,8 @@ Each phase ends with a **manual check** that a person can do by hand.
   *Done when:* the UI calls `stats_summary` and `stats_top` with type-checked results.
 - [x] **3.4 App shell + Compact dashboard.** Nav, range picker (Day/Week/Month), Compact blocks (Browser, Games, Apps by app kind), active/passive/AFK bar, duration formatter (with Vitest tests). The detail-level switch is present but only Compact is enabled.
   *Done when:* **manual check:** the dashboard shows today's real numbers matching the phase-1 table; ◀ ▶ navigates days.
+- [x] **3.4.1 Game detection and kind override** (review after 3.4). `AppKind::detect`: a built-in game exe list (incl. `aion2.exe`) and game library folders (Steam, Epic, GOG, EA, Ubisoft, Riot, Xbox; launchers excluded), applied on first record, on path change and on every DB open for automatic `app` kinds; `set_app_kind` storage and the `app_set_kind` command (`null` = back to automatic).
+  *Done when:* detection tests (library paths, launchers excluded, browser list wins), refresh tests (manual and non-`app` kinds kept) and override/reset tests pass; **manual check:** after a restart, the dashboard shows Aion 2 time under Games.
 - [ ] **3.5 Day strip.** ECharts custom series: one strip per day, colored by state for now.
   *Done when:* the strip shows AFK and away gaps at correct positions for a fixture day (snapshot of computed bars) and with real data.
 - [ ] **3.6 Tray + window lifecycle.** Tray icon/menu (Open, Pause submenu, Resume, Quit). Close destroys the WebView; single-instance plugin; tooltip with today's used time.
@@ -91,7 +93,7 @@ Each phase ends with a **manual check** that a person can do by hand.
   *Done when:* unit tests for deadzone/packet logic pass; **manual check:** moving a stick in a background window keeps the state `active`.
 - [ ] **5.4 Passive state + policies.** Signal flags in pending runs, `passive_reason` bits, policy `all/mic_only/none`, extension tab `audible` overrides process audio.
   *Done when:* §4.4 cases 5, 6 and 7 pass.
-- [ ] **5.5 Per-app thresholds and kinds.** Resolution order (§4.2), `apps.kind`/threshold/policy editing in Settings (AFK tab).
+- [ ] **5.5 Per-app thresholds and kinds.** Resolution order (§4.2), `apps.kind`/threshold/policy editing in Settings (AFK tab). Kind detection and `app_set_kind` exist since 3.4.1; this task adds their UI, including "back to automatic".
   *Done when:* case 13 passes; **manual check:** set a game to 30 s and confirm AFK after 30 s idle in it.
 - [ ] **5.6 Background layers.** `bg_watch` (other monitor + audible, or audible non-focused browser tab) and `bg_audio`.
   *Done when:* case 14 passes; **manual check:** a video on monitor 2 while typing on monitor 1 yields `bg_watch` segments and the main segments stay `active` in the editor.
