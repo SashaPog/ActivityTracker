@@ -40,7 +40,7 @@ use crate::db::repo;
 use crate::error::Result;
 use crate::model::{
     AppId, AwayReason, HEARTBEAT_MS, Heartbeat, Layer, PassiveReason, SampleKey, Segment,
-    SegmentId, State, SystemEvent, TitleId, WindowInfo,
+    SegmentId, State, SystemEvent, SystemEventKind, TitleId, WindowInfo,
 };
 use crate::platform::input::recent_synthetic_age;
 
@@ -126,9 +126,13 @@ pub struct Collector<S> {
     away: AwayFlags,
     /// Leaving away counts as input at that moment (SPEC §4.3).
     input_floor_ms: i64,
-    /// Monotonic time of the last system event: heartbeats sampled before
-    /// it arrive late and are dropped.
-    event_mono_ms: Option<u64>,
+    /// `(ts_ms, mono_ms)` of the latest system event. Heartbeats sampled
+    /// before it arrive late and are dropped; the clock check also measures
+    /// against it (SPEC §2.3).
+    last_event: Option<(i64, u64)>,
+    /// `(ts_ms, mono_ms)` of the last suspend, for the resume log line that
+    /// shows whether the monotonic clock counted the sleep (SPEC §2.3).
+    suspended_at: Option<(i64, u64)>,
     /// Closed segments not yet written (new, or with a changed end).
     unwritten: Vec<Segment>,
     /// `end_ms` of the open segment as last written; meaningful while the
@@ -156,7 +160,8 @@ impl<S: SegmentStore> Collector<S> {
             pending: Pending::new(),
             away: AwayFlags::new(),
             input_floor_ms: i64::MIN,
-            event_mono_ms: None,
+            last_event: None,
+            suspended_at: None,
             unwritten: Vec::new(),
             written_end_ms: i64::MIN,
             last_flush_mono: None,
@@ -205,7 +210,7 @@ impl<S: SegmentStore> Collector<S> {
     }
 
     fn process_heartbeat(&mut self, hb: &Heartbeat) -> Result<()> {
-        if self.event_mono_ms.is_some_and(|m| hb.mono_ms < m) {
+        if self.last_event.is_some_and(|(_, m)| hb.mono_ms < m) {
             tracing::debug!("heartbeat sampled before the last system event dropped");
             return Ok(());
         }
@@ -272,7 +277,10 @@ impl<S: SegmentStore> Collector<S> {
     /// the event time. Coming back: the `away` segment ends at the event
     /// time, and the event counts as input. A change is flushed at once.
     pub fn on_system_event(&mut self, ev: &SystemEvent) -> Result<()> {
-        self.event_mono_ms = Some(self.event_mono_ms.map_or(ev.mono_ms, |m| m.max(ev.mono_ms)));
+        if self.last_event.is_none_or(|(_, m)| ev.mono_ms >= m) {
+            self.last_event = Some((ev.ts_ms, ev.mono_ms));
+        }
+        self.log_sleep(ev);
         let before = self.away.reason();
         self.away.apply(ev.kind);
         let after = self.away.reason();
@@ -291,6 +299,24 @@ impl<S: SegmentStore> Collector<S> {
         self.flush()
     }
 
+    /// On resume, logs how long the sleep was on each clock: equal values
+    /// confirm that the monotonic clock counts sleep (SPEC §2.3).
+    fn log_sleep(&mut self, ev: &SystemEvent) {
+        match ev.kind {
+            SystemEventKind::Suspend => self.suspended_at = Some((ev.ts_ms, ev.mono_ms)),
+            SystemEventKind::Resume => {
+                if let Some((ts_ms, mono_ms)) = self.suspended_at.take() {
+                    tracing::info!(
+                        wall_ms = ev.ts_ms.saturating_sub(ts_ms),
+                        mono_ms = ev.mono_ms.saturating_sub(mono_ms),
+                        "resumed from sleep"
+                    );
+                }
+            }
+            _ => {}
+        }
+    }
+
     /// Gap and clock handling (SPEC §2.3), against the previous heartbeat.
     ///
     /// - Wall and monotonic deltas differ by > [`CLOCK_JUMP_MS`]: close the
@@ -305,13 +331,21 @@ impl<S: SegmentStore> Collector<S> {
             return Ok(());
         };
         let mono_delta = i64::try_from(hb.mono_ms.saturating_sub(prev_mono)).unwrap_or(i64::MAX);
-        let wall_delta = hb.ts_ms.saturating_sub(prev_ts);
-        let skew = wall_delta.saturating_sub(mono_delta);
+        let event_in_gap = self.last_event.is_some_and(|(_, m)| m > prev_mono);
+        // Against the previous heartbeat, and against an event since then:
+        // a jump right after the event is caught even if the monotonic clock
+        // did not count a sleep before it.
+        let mut skew = clock_skew(prev_ts, prev_mono, hb);
+        if let Some((ev_ts, ev_mono)) = self.last_event.filter(|_| event_in_gap) {
+            let since_event = clock_skew(ev_ts, ev_mono, hb);
+            if since_event.unsigned_abs() > skew.unsigned_abs() {
+                skew = since_event;
+            }
+        }
         if skew.unsigned_abs() > CLOCK_JUMP_MS {
             return self.on_clock_jump(hb.ts_ms, skew);
         }
         let hole = mono_delta.saturating_sub(HEARTBEAT_MS);
-        let event_in_gap = self.event_mono_ms.is_some_and(|m| m > prev_mono);
         if hole <= MERGE_GAP_MS || event_in_gap {
             return Ok(());
         }
@@ -517,11 +551,19 @@ impl<S: SegmentStore> Collector<S> {
     }
 }
 
+/// How far the wall clock moved beyond the monotonic clock between a
+/// reference point `(ts_ms, mono_ms)` and `hb`. Positive: the wall clock
+/// moved forward.
+fn clock_skew(ts_ms: i64, mono_ms: u64, hb: &Heartbeat) -> i64 {
+    let mono_delta = i64::try_from(hb.mono_ms.saturating_sub(mono_ms)).unwrap_or(i64::MAX);
+    hb.ts_ms.saturating_sub(ts_ms).saturating_sub(mono_delta)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
     use crate::db::open_in_memory;
-    use crate::model::{Clock, FakeClock, Rect, SystemEventKind};
+    use crate::model::{Clock, FakeClock, Rect};
 
     const T0: i64 = 1_765_000_000_000;
 
@@ -1217,6 +1259,96 @@ mod tests {
                 row(3660, 3670, "active", "code.exe", "x"),
             ]
         );
+    }
+
+    // Task 2.11: the wall clock jumps after a system event, before the next
+    // heartbeat (e.g. an NTP sync right after resume).
+
+    #[test]
+    fn clock_jump_back_after_resume_is_detected() {
+        let mut h = Harness::new();
+        let w = window("code.exe", "x");
+        h.ticks(30, Some(&w), true); // [0, 30)
+        h.event(SystemEventKind::Suspend); // 30 s
+        h.skip(600_000);
+        h.event(SystemEventKind::Resume); // 630 s
+        h.clock.jump_wall(-20_000); // wall 610 s
+        h.ticks(40, Some(&w), true); // wall 610..=649 s
+        let rows = h.rows();
+        assert_sane(&rows);
+        assert_eq!(
+            rows,
+            [
+                row(0, 30, "active", "code.exe", "x"),
+                away(30, 630),
+                // Wall 610..630 s is already stored as sleep.
+                row(630, 650, "active", "code.exe", "x"),
+            ]
+        );
+    }
+
+    #[test]
+    fn clock_jump_back_after_unlock_is_detected() {
+        let mut h = Harness::new();
+        let w = window("code.exe", "x");
+        h.ticks(10, Some(&w), true); // [0, 10)
+        h.event(SystemEventKind::Lock); // 10 s
+        h.skip(50_000);
+        h.event(SystemEventKind::Unlock); // 60 s
+        h.clock.jump_wall(-30_000); // wall 30 s
+        h.ticks(60, Some(&w), true); // wall 30..=89 s
+        let rows = h.rows();
+        assert_sane(&rows);
+        assert_eq!(
+            rows,
+            [
+                row(0, 10, "active", "code.exe", "x"),
+                away(10, 60),
+                row(60, 90, "active", "code.exe", "x"),
+            ]
+        );
+    }
+
+    #[test]
+    fn clock_jump_back_while_locked_keeps_the_lock_segment() {
+        let mut h = Harness::new();
+        let w = window("code.exe", "x");
+        h.ticks(10, Some(&w), true); // [0, 10)
+        h.event(SystemEventKind::Lock); // 10 s
+        h.ticks(20, Some(&w), false); // away 10..30 s
+        h.clock.jump_wall(-15_000); // wall 15 s
+        h.ticks(25, Some(&w), false); // wall 15..=39 s, still locked
+        h.event(SystemEventKind::Unlock); // wall 40 s
+        h.ticks(5, Some(&w), true); // wall 40..=44 s
+        let rows = h.rows();
+        assert_sane(&rows);
+        assert_eq!(
+            rows,
+            [
+                row(0, 10, "active", "code.exe", "x"),
+                away(10, 30),
+                away(30, 40),
+                row(40, 45, "active", "code.exe", "x"),
+            ]
+        );
+    }
+
+    #[test]
+    fn clock_jump_after_resume_is_detected_without_sleep_in_the_monotonic_clock() {
+        // If the monotonic clock stopped during sleep (it does not on
+        // Windows, SPEC §2.3), only the event itself can anchor the check.
+        let mut h = Harness::new();
+        let w = window("code.exe", "x");
+        h.ticks(30, Some(&w), true); // [0, 30)
+        h.event(SystemEventKind::Suspend); // 30 s
+        h.clock.jump_wall(600_000); // asleep: wall moves, monotonic does not
+        h.event(SystemEventKind::Resume); // wall 630 s
+        h.clock.jump_wall(-600_000); // NTP undoes it: wall 30 s
+        h.ticks(10, Some(&w), true); // wall 30..=39 s
+        let rows = h.rows();
+        assert_sane(&rows);
+        // Wall 30..630 s is stored as sleep; nothing is shifted after it.
+        assert_eq!(rows, [row(0, 30, "active", "code.exe", "x"), away(30, 630)]);
     }
 
     #[test]
