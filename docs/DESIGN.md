@@ -6,7 +6,7 @@ Mockups: `docs/design/design-compact.html` and `docs/design/design-detailed.html
 
 ## Theme
 
-Dark only for now (`color-scheme: dark`). A light theme would be a second set of values for the same tokens; it is not planned yet.
+Dark only for now (`color-scheme: dark`). A light theme that follows the system setting is planned in the polish phase (task P.1): a second set of values for the same tokens under `prefers-color-scheme: light`, so components need no change.
 
 ## Tokens
 

@@ -231,30 +231,79 @@ pub const GAME_DIRS: &[&str] = &[
     r"\xboxgames\",
 ];
 
-/// Launchers inside [`GAME_DIRS`], which stay apps.
-pub const GAME_DIR_EXCLUDES: &[&str] = &[r"\epic games\launcher\", r"\riot games\riot client\"];
+/// Folders inside [`GAME_DIRS`] that hold launchers and tools, not games
+/// (SPEC §4.2): their exes stay apps. Same matching as [`GAME_DIRS`].
+pub const NON_GAME_DIRS: &[&str] = &[
+    // Launchers
+    r"\epic games\launcher\",
+    r"\riot games\riot client\",
+    // Tools installed through Steam
+    r"\steamapps\common\wallpaper_engine\",
+    r"\steamapps\common\steamvr\",
+    r"\steamapps\common\soundpad\",
+    r"\steamapps\common\lossless scaling\",
+    r"\steamapps\common\steamworks shared\",
+    r"\steamapps\common\blender\",
+    r"\steamapps\common\fpsvr\",
+    r"\steamapps\common\ovr advanced settings\",
+    // Redistributable installers shipped with games
+    r"\_commonredist\",
+];
+
+/// Lowercase exe names of known non-game tools that launchers install
+/// (SPEC §4.2): they stay apps wherever they live, e.g. in a library folder
+/// renamed by the user.
+pub const NON_GAME_EXES: &[&str] = &[
+    "wallpaper32.exe",
+    "wallpaper64.exe",
+    "webwallpaper32.exe",
+    "vrmonitor.exe",
+    "vrserver.exe",
+    "vrcompositor.exe",
+    "vrdashboard.exe",
+    "vrstartup.exe",
+    "vrwebhelper.exe",
+    "soundpad.exe",
+    "losslessscaling.exe",
+    "blender.exe",
+    "fpsvr.exe",
+];
 
 impl AppKind {
     /// The automatic kind of an app (SPEC §4.2) from its lowercase exe name
     /// and, when known, its full path: `Browser` for the built-in browser
     /// list; `Game` for the built-in game list or an exe inside a game
-    /// library folder; else `App`. A kind the user set always wins over this.
+    /// library folder that is not a known tool ([`Self::is_known_tool`]);
+    /// else `App`. A kind the user set always wins over this.
     pub fn detect(exe_name_lower: &str, exe_path: Option<&str>) -> Self {
         if BROWSER_EXES.contains(&exe_name_lower) {
             AppKind::Browser
-        } else if GAME_EXES.contains(&exe_name_lower) || exe_path.is_some_and(is_in_game_dir) {
+        } else if GAME_EXES.contains(&exe_name_lower) {
+            AppKind::Game
+        } else if Self::is_known_tool(exe_name_lower, exe_path) {
+            AppKind::App
+        } else if exe_path.is_some_and(|p| GAME_DIRS.iter().any(|d| normalize_path(p).contains(d)))
+        {
             AppKind::Game
         } else {
             AppKind::App
         }
     }
+
+    /// Whether the app is a launcher or tool from [`NON_GAME_EXES`] or
+    /// [`NON_GAME_DIRS`]: never a game by detection, even inside a library.
+    pub fn is_known_tool(exe_name_lower: &str, exe_path: Option<&str>) -> bool {
+        NON_GAME_EXES.contains(&exe_name_lower)
+            || exe_path.is_some_and(|p| {
+                let p = normalize_path(p);
+                NON_GAME_DIRS.iter().any(|d| p.contains(d))
+            })
+    }
 }
 
-/// Whether `path` is inside a game library folder (and not a launcher there).
-fn is_in_game_dir(path: &str) -> bool {
-    let path = path.to_lowercase().replace('/', r"\");
-    GAME_DIRS.iter().any(|d| path.contains(d))
-        && !GAME_DIR_EXCLUDES.iter().any(|d| path.contains(d))
+/// A path lowercased with `\` separators, for matching the folder lists.
+fn normalize_path(path: &str) -> String {
+    path.to_lowercase().replace('/', r"\")
 }
 
 /// Generates `as_str` / `parse` for an enum mapped to a DB `TEXT` column.
@@ -577,9 +626,52 @@ mod tests {
         assert_eq!(AppKind::detect("code.exe", None), AppKind::App);
         assert_eq!(AppKind::detect("firefox.exe", None), AppKind::App);
         // The lists are lowercase and callers pass lowercase names.
-        for list in [BROWSER_EXES, GAME_EXES, GAME_DIRS, GAME_DIR_EXCLUDES] {
+        for list in [
+            BROWSER_EXES,
+            GAME_EXES,
+            GAME_DIRS,
+            NON_GAME_DIRS,
+            NON_GAME_EXES,
+        ] {
             assert!(list.iter().all(|e| *e == e.to_lowercase()));
         }
+    }
+
+    #[test]
+    fn known_tools_in_library_folders_stay_apps() {
+        let steam = r"E:\SteamLibrary\steamapps\common";
+        for (exe, path) in [
+            (
+                "wallpaper64.exe",
+                format!(r"{steam}\wallpaper_engine\wallpaper64.exe"),
+            ),
+            (
+                "ui32.exe",
+                format!(r"{steam}\wallpaper_engine\bin\ui32.exe"),
+            ),
+            (
+                "vrmonitor.exe",
+                format!(r"{steam}\SteamVR\bin\win64\vrmonitor.exe"),
+            ),
+            ("soundpad.exe", format!(r"{steam}\Soundpad\Soundpad.exe")),
+            (
+                "losslessscaling.exe",
+                format!(r"{steam}\Lossless Scaling\LosslessScaling.exe"),
+            ),
+            (
+                "vc_redist.x64.exe",
+                format!(r"{steam}\Game\_CommonRedist\vcredist\vc_redist.x64.exe"),
+            ),
+            // A known tool exe in an unexpected folder.
+            ("soundpad.exe", format!(r"{steam}\Sound Pad\soundpad.exe")),
+        ] {
+            assert!(AppKind::is_known_tool(exe, Some(&path)), "{path}");
+            assert_eq!(AppKind::detect(exe, Some(&path)), AppKind::App, "{path}");
+        }
+        // Games next to them are still games.
+        let game = format!(r"{steam}\SteamVRGame\game.exe");
+        assert_eq!(AppKind::detect("game.exe", Some(&game)), AppKind::Game);
+        assert!(!AppKind::is_known_tool("game.exe", Some(&game)));
     }
 
     #[test]

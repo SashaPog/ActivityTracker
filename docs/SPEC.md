@@ -198,9 +198,10 @@ Resolution order for the focused app: per-app setting → app kind default → g
 - Game rule: a focused game playing audio or running fullscreen with no input is **AFK**, not passive. Only an active call (mic) makes it `passive`, so "played" time is `active` only.
 - App kind (`apps.kind`) is automatic unless the user set it (`kind_manual = 1`); nothing automatic ever overrides a manual kind.
   - `browser`: a built-in exe list (chrome, msedge, brave, vivaldi, opera, chromium).
-  - `game`: a built-in exe list for games outside library folders (`aion2.exe`, Battle.net games such as `wow.exe`), or an exe whose path is inside a game library folder: `\steamapps\common\`, `\Epic Games\`, `\GOG Galaxy\Games\`, `\GOG Games\`, `\EA Games\`, `\Ubisoft Game Launcher\games\`, `\Riot Games\`, `\XboxGames\` (case-insensitive), except the launchers inside them (`\Epic Games\Launcher\`, `\Riot Games\Riot Client\`). Also when the app's category is under the root `Games` (phase 7).
+  - `game`: a built-in exe list for games outside library folders (`aion2.exe`, Battle.net games such as `wow.exe`), or an exe whose path is inside a game library folder: `\steamapps\common\`, `\Epic Games\`, `\GOG Galaxy\Games\`, `\GOG Games\`, `\EA Games\`, `\Ubisoft Game Launcher\games\`, `\Riot Games\`, `\XboxGames\` (case-insensitive). Also when the app's category is under the root `Games` (phase 7).
+  - **Known non-game tools stay `app`** even inside a library folder: launchers (`\Epic Games\Launcher\`, `\Riot Games\Riot Client\`), tools installed through Steam (Wallpaper Engine, SteamVR, Soundpad, Lossless Scaling, Blender, fpsVR, OVR Advanced Settings, Steamworks Shared) and `\_CommonRedist\` installers, matched by folder or by exe name (`wallpaper64.exe`, `vrmonitor.exe`, `soundpad.exe`, …). The built-in game exe list wins over this.
   - `app`: everything else. `system` is only set by hand.
-  - Detection runs when an app is first recorded, when its path changes, and on every database open for apps whose kind is still the automatic `app`, so apps recorded before a rule existed pick it up. It only upgrades `app`; it never changes a manual kind or a kind set by categories. The lists live in `model.rs` (`BROWSER_EXES`, `GAME_EXES`, `GAME_DIRS`). Migration 002 (browsers) predates this and is kept.
+  - Detection runs when an app is first recorded, when its path changes, and on every database open. On open it upgrades automatic `app` kinds (so apps recorded before a rule existed pick it up) and turns automatic `game` kinds of known tools back into `app`. It never changes a manual kind. The lists live in `model.rs` (`BROWSER_EXES`, `GAME_EXES`, `GAME_DIRS`, `NON_GAME_DIRS`, `NON_GAME_EXES`). Migration 002 (browsers) predates this and is kept.
   - **Manual override:** `app_set_kind(id, kind)` stores the kind with `kind_manual = 1`; `kind: null` hands the app back to detection. The Settings UI for it comes with task 5.5.
 - Policy values: `all | mic_only | none`.
 
@@ -557,7 +558,7 @@ The genre YouTube gives a video (its category: "Music", "Gaming", "Education", �
 
 ### 9.1 Shell
 
-- **Tauri window:** 1100 × 720 default, min 800 × 560; dark theme (a light theme is not planned yet).
+- **Tauri window:** 1100 × 720 default, min 800 × 560; dark theme for now; a light theme following the system setting comes in the polish phase (task P.1).
 - **Visual design:** `docs/DESIGN.md` (tokens in `app/src/styles/tokens.css`); every UI task uses its tokens.
 - **Close button** hides to the tray: the window is destroyed and the tray stays. Quit is in the tray menu only.
 - **Left nav:** Dashboard, Timeline, Reports, Categories, Privacy, Settings.

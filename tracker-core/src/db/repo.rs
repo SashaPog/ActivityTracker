@@ -64,8 +64,9 @@ pub fn upsert_app(
 
 /// Re-runs [`AppKind::detect`] on apps whose kind is still the automatic
 /// `app`, so apps recorded before a detection rule existed pick it up (SPEC
-/// §4.2). Kinds set by the user, and kinds other than `app` (set by
-/// categories), are kept. Returns how many apps changed.
+/// §4.2), and turns automatic `game` kinds of known tools
+/// ([`AppKind::is_known_tool`]) back into `app`. Kinds set by the user are
+/// never touched. Returns how many apps changed.
 pub fn refresh_auto_kinds(conn: &Connection) -> Result<usize> {
     let candidates: Vec<(i64, String, Option<String>)> = conn
         .prepare_cached(
@@ -80,6 +81,23 @@ pub fn refresh_auto_kinds(conn: &Connection) -> Result<usize> {
             changed += conn
                 .prepare_cached("UPDATE apps SET kind = ?1 WHERE id = ?2")?
                 .execute(params![kind.as_str(), id])?;
+        }
+    }
+
+    // Known tools that an earlier rule detected as games go back to `app`.
+    let games: Vec<(i64, String, Option<String>)> = conn
+        .prepare_cached(
+            "SELECT id, exe_name, exe_path FROM apps WHERE kind_manual = 0 AND kind = 'game'",
+        )?
+        .query_map([], |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?)))?
+        .collect::<rusqlite::Result<_>>()?;
+    for (id, exe_name, exe_path) in games {
+        if AppKind::is_known_tool(&exe_name, exe_path.as_deref())
+            && AppKind::detect(&exe_name, exe_path.as_deref()) == AppKind::App
+        {
+            changed += conn
+                .prepare_cached("UPDATE apps SET kind = 'app' WHERE id = ?1")?
+                .execute([id])?;
         }
     }
     Ok(changed)
@@ -385,13 +403,36 @@ mod tests {
             false,
         );
         let code = insert("code.exe", None, "app", false);
+        // Tools that an earlier rule marked as games: automatic ones go back
+        // to `app`, a game kind set by the user stays.
+        let wallpaper = insert(
+            "wallpaper64.exe",
+            Some(r"C:\Steam\steamapps\common\wallpaper_engine\wallpaper64.exe"),
+            "game",
+            false,
+        );
+        let soundpad = insert(
+            "soundpad.exe",
+            Some(r"C:\Steam\steamapps\common\Soundpad\Soundpad.exe"),
+            "game",
+            true,
+        );
+        let tool_in_steam = insert(
+            "x2.exe",
+            Some(r"C:\Steam\steamapps\common\wallpaper_engine\x2.exe"),
+            "app",
+            false,
+        );
 
-        assert_eq!(refresh_auto_kinds(&conn).expect("refresh"), 2);
+        assert_eq!(refresh_auto_kinds(&conn).expect("refresh"), 3);
         assert_eq!(kind_of(&conn, aion).0, "game");
         assert_eq!(kind_of(&conn, steam).0, "game");
         assert_eq!(kind_of(&conn, manual), ("app".into(), true));
         assert_eq!(kind_of(&conn, system).0, "system");
         assert_eq!(kind_of(&conn, code).0, "app");
+        assert_eq!(kind_of(&conn, wallpaper), ("app".into(), false));
+        assert_eq!(kind_of(&conn, soundpad), ("game".into(), true));
+        assert_eq!(kind_of(&conn, tool_in_steam).0, "app");
         assert_eq!(refresh_auto_kinds(&conn).expect("again"), 0);
     }
 
