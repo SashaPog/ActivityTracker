@@ -10,7 +10,8 @@ use crate::model::{AliasId, AppId};
 /// with their phases.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub enum Block {
-    /// Focused apps of kind `app` or `system`, plus "Desktop" (no window).
+    /// Focused apps of kind `app` or `system`. Desktop time (no app) is in no
+    /// block (SPEC §8).
     Apps,
 }
 
@@ -30,8 +31,6 @@ pub enum TopKey {
     Alias(AliasId),
     /// "Private time".
     Private,
-    /// No foreground window.
-    Desktop,
 }
 
 /// One row of a block's top list.
@@ -39,7 +38,7 @@ pub enum TopKey {
 pub struct TopEntry {
     pub key: TopKey,
     /// The app's display name (falls back to its exe name) or the alias name.
-    /// `None` for `Private` and `Desktop`, which the UI labels itself.
+    /// `None` for `Private`, which the UI labels itself.
     pub name: Option<String>,
     /// Lowercase exe name, for apps only.
     pub exe_name: Option<String>,
@@ -60,7 +59,7 @@ pub fn stats_top(
     block: Block,
     limit: u32,
 ) -> Result<Vec<TopEntry>> {
-    // `grp`: 0 private, 1 alias, 2 desktop, 3 app — precedence as in §6.3.
+    // `grp`: 0 private, 1 alias, 2 app — precedence as in §6.3.
     let sql = format!(
         "WITH {CLIPPED_MAIN} \
          SELECT grp, gid, name, exe_name, \
@@ -70,7 +69,7 @@ pub fn stats_top(
          FROM ( \
            SELECT c.state, c.dur, \
                   CASE WHEN c.private THEN 0 WHEN c.alias_id IS NOT NULL THEN 1 \
-                       WHEN c.app_id IS NULL THEN 2 ELSE 3 END AS grp, \
+                       ELSE 2 END AS grp, \
                   CASE WHEN c.private THEN NULL WHEN c.alias_id IS NOT NULL THEN c.alias_id \
                        ELSE c.app_id END AS gid, \
                   CASE WHEN c.private THEN NULL WHEN c.alias_id IS NOT NULL THEN al.name \
@@ -80,7 +79,7 @@ pub fn stats_top(
            FROM clipped c \
            LEFT JOIN apps a ON a.id = c.app_id \
            LEFT JOIN aliases al ON al.id = c.alias_id \
-           WHERE c.state != 'away' AND {kind} \
+           WHERE c.state != 'away' AND NOT c.desktop AND {kind} \
          ) \
          GROUP BY grp, gid \
          HAVING open > 0 \
@@ -95,7 +94,7 @@ pub fn stats_top(
                 r.get::<_, i64>(0)?,
                 r.get::<_, Option<i64>>(1)?,
                 TopEntry {
-                    key: TopKey::Desktop, // set below
+                    key: TopKey::Private, // set below
                     name: r.get(2)?,
                     exe_name: r.get(3)?,
                     used_ms: r.get(4)?,
@@ -111,8 +110,7 @@ pub fn stats_top(
             entry.key = match (grp, gid) {
                 (0, _) => TopKey::Private,
                 (1, Some(id)) => TopKey::Alias(AliasId(id)),
-                (2, _) => TopKey::Desktop,
-                (3, Some(id)) => TopKey::App(AppId(id)),
+                (2, Some(id)) => TopKey::App(AppId(id)),
                 _ => {
                     return Err(Error::Invariant(format!(
                         "unexpected top group {grp} (id present: {})",
@@ -182,7 +180,7 @@ mod tests {
             .insert(&conn);
         Seg::new(85 * MIN, 95 * MIN, "afk").app(calc).insert(&conn); // only AFK
         Seg::new(95 * MIN, 99 * MIN, "away").insert(&conn); // not counted
-        Seg::new(99 * MIN, 100 * MIN, "active").insert(&conn); // Desktop
+        Seg::new(99 * MIN, 100 * MIN, "active").insert(&conn); // Desktop: not listed
         Seg::new(0, HOUR, "passive")
             .app(vlc)
             .layer("bg_audio")
@@ -205,7 +203,6 @@ mod tests {
                     30 * MIN,
                     40 * MIN
                 ),
-                entry(TopKey::Desktop, None, MIN, MIN, MIN),
                 entry(TopKey::App(AppId(calc)), Some("calc.exe"), 0, 0, 10 * MIN),
             ]
         );

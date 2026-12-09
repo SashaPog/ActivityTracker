@@ -201,6 +201,9 @@ pub struct SummaryDto {
     pub passive_ms: i64,
     pub afk_ms: i64,
     pub away_ms: i64,
+    /// Non-away time without an app (desktop, shell, minimized windows);
+    /// not in the states above, nor in used or tracked time.
+    pub desktop_ms: i64,
     /// Active + passive.
     pub used_ms: i64,
     /// Active + passive + AFK.
@@ -215,6 +218,7 @@ impl SummaryDto {
             passive_ms: s.passive_ms,
             afk_ms: s.afk_ms,
             away_ms: s.away_ms,
+            desktop_ms: s.desktop_ms,
             used_ms: s.used_ms(),
             tracked_ms: s.tracked_ms(),
         }
@@ -269,7 +273,6 @@ pub enum TopKeyDto {
     App { id: i64 },
     Alias { id: i64 },
     Private,
-    Desktop,
 }
 
 impl From<TopKey> for TopKeyDto {
@@ -278,7 +281,6 @@ impl From<TopKey> for TopKeyDto {
             TopKey::App(id) => TopKeyDto::App { id: id.0 },
             TopKey::Alias(id) => TopKeyDto::Alias { id: id.0 },
             TopKey::Private => TopKeyDto::Private,
-            TopKey::Desktop => TopKeyDto::Desktop,
         }
     }
 }
@@ -550,12 +552,13 @@ mod tests {
                     from_ms: start,
                     to_ms: start + 24 * HOUR
                 },
-                active_ms: HOUR + 50 * MIN + MIN,
+                active_ms: HOUR + 50 * MIN,
                 passive_ms: 0,
                 afk_ms: 10 * MIN,
                 away_ms: 0,
-                used_ms: HOUR + 51 * MIN,
-                tracked_ms: 2 * HOUR + MIN,
+                desktop_ms: MIN,
+                used_ms: HOUR + 50 * MIN,
+                tracked_ms: 2 * HOUR,
             }
         );
 
@@ -566,11 +569,12 @@ mod tests {
                 "range": {"from_ms": start, "to_ms": start + 24 * HOUR},
                 "browser": {"used_ms": 50 * MIN, "active_ms": 50 * MIN, "open_ms": 50 * MIN},
                 "games": {"used_ms": 0, "active_ms": 0, "open_ms": 0},
-                "apps": {"used_ms": HOUR + MIN, "active_ms": HOUR + MIN, "open_ms": HOUR + 11 * MIN}
+                "apps": {"used_ms": HOUR, "active_ms": HOUR, "open_ms": HOUR + 10 * MIN}
             })
         );
 
-        // chrome.exe is a browser, so the Apps block leaves it out.
+        // chrome.exe is a browser, so the Apps block leaves it out; desktop
+        // time is in no block.
         let top = top_in(&conn, &utc2(), &day("2026-12-09"), BlockArg::Apps, 10).expect("top");
         assert_eq!(
             serde_json::to_value(&top.entries).expect("json"),
@@ -582,14 +586,6 @@ mod tests {
                     "used_ms": HOUR,
                     "active_ms": HOUR,
                     "open_ms": HOUR + 10 * MIN
-                },
-                {
-                    "key": {"type": "desktop"},
-                    "name": null,
-                    "exe_name": null,
-                    "used_ms": MIN,
-                    "active_ms": MIN,
-                    "open_ms": MIN
                 }
             ])
         );

@@ -27,6 +27,11 @@ export interface Summary {
   passive_ms: number;
   afk_ms: number;
   away_ms: number;
+  /**
+   * Non-away time without an app (desktop, shell, minimized windows); not in
+   * the states above, nor in used or tracked time.
+   */
+  desktop_ms: number;
   /** Active + passive. */
   used_ms: number;
   /** Active + passive + AFK. */
@@ -55,12 +60,11 @@ export interface Blocks {
 export type TopKey =
   | { type: "app"; id: number }
   | { type: "alias"; id: number }
-  | { type: "private" }
-  | { type: "desktop" };
+  | { type: "private" };
 
 export interface TopEntry {
   key: TopKey;
-  /** App display name or alias name; `null` for private and desktop. */
+  /** App display name or alias name; `null` for private time. */
   name: string | null;
   /** Lowercase exe name, apps only. */
   exe_name: string | null;

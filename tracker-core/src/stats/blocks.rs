@@ -24,7 +24,8 @@ pub struct Blocks {
     pub browser: BlockTotals,
     /// Focused apps of kind `game`.
     pub games: BlockTotals,
-    /// Everything else: kinds `app` and `system`, and no app (Desktop).
+    /// Everything else: kinds `app` and `system`, and alias or private time
+    /// without an app. Desktop time (no app at all) is not in any block.
     pub apps: BlockTotals,
 }
 
@@ -40,7 +41,7 @@ pub fn stats_blocks(conn: &Connection, range: TimeRange) -> Result<Blocks> {
            sum(c.dur) \
          FROM clipped c \
          LEFT JOIN apps a ON a.id = c.app_id \
-         WHERE c.state != 'away' \
+         WHERE c.state != 'away' AND NOT c.desktop \
          GROUP BY blk"
     );
     let mut stmt = conn.prepare_cached(&sql)?;
@@ -122,9 +123,9 @@ mod tests {
         Seg::new(85 * MIN, 86 * MIN, "active")
             .app(explorer)
             .insert(&conn);
-        Seg::new(86 * MIN, 87 * MIN, "active").insert(&conn); // Desktop
+        Seg::new(86 * MIN, 87 * MIN, "active").insert(&conn); // Desktop: in no block
         Seg::new(87 * MIN, 99 * MIN, "away").insert(&conn); // not counted
-        // Alias and private time follow their app's kind; no app → Apps.
+        // Alias and private time follow their app's kind; without an app → Apps.
         Seg::new(99 * MIN, 101 * MIN, "active")
             .app(chrome)
             .private()
@@ -149,7 +150,7 @@ mod tests {
             Blocks {
                 browser: totals(22 * MIN, 12 * MIN, 22 * MIN),
                 games: totals(40 * MIN, 30 * MIN, 60 * MIN),
-                apps: totals(10 * MIN, 10 * MIN, 10 * MIN),
+                apps: totals(9 * MIN, 9 * MIN, 9 * MIN),
             }
         );
     }

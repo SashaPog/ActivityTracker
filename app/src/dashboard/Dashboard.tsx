@@ -90,7 +90,13 @@ function StateCard({ summary }: { summary: Summary }) {
             <span className="pct">{shares[i] ?? 0}%</span>
           </li>
         ))}
-        <li className="away">Away {formatDuration(summary.away_ms)}</li>
+        <li className="apart">Away {formatDuration(summary.away_ms)}</li>
+        <li
+          className="apart"
+          title="No app in front: desktop, taskbar or a minimized window. Not used time."
+        >
+          Desktop {formatDuration(summary.desktop_ms)}
+        </li>
       </ul>
     </article>
   );

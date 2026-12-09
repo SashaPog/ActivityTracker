@@ -57,6 +57,8 @@ Each phase ends with a **manual check** that a person can do by hand.
   *Done when:* **manual check:** the dashboard shows today's real numbers matching the phase-1 table; ◀ ▶ navigates days.
 - [x] **3.4.1 Game detection and kind override** (review after 3.4). `AppKind::detect`: a built-in game exe list (incl. `aion2.exe`) and game library folders (Steam, Epic, GOG, EA, Ubisoft, Riot, Xbox; launchers excluded), applied on first record, on path change and on every DB open for automatic `app` kinds; `set_app_kind` storage and the `app_set_kind` command (`null` = back to automatic).
   *Done when:* detection tests (library paths, launchers excluded, browser list wins), refresh tests (manual and non-`app` kinds kept) and override/reset tests pass; **manual check:** after a restart, the dashboard shows Aion 2 time under Games.
+- [x] **3.4.2 Desktop time apart** (review after 3.4). `main` time with no app, alias or private flag is no longer used/tracked time or in the Apps block / top list; `stats_summary` reports `desktop_ms`, shown next to Away.
+  *Done when:* summary, block and top tests show desktop time only in `desktop_ms`; private and alias time without an app still count.
 - [ ] **3.5 Day strip.** ECharts custom series: one strip per day, colored by state for now.
   *Done when:* the strip shows AFK and away gaps at correct positions for a fixture day (snapshot of computed bars) and with real data.
 - [ ] **3.6 Tray + window lifecycle.** Tray icon/menu (Open, Pause submenu, Resume, Quit). Close destroys the WebView; single-instance plugin; tooltip with today's used time.

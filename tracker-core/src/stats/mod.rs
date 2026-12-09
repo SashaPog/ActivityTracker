@@ -13,10 +13,13 @@ pub use summary::{Summary, stats_summary};
 pub use top::{Block, TopEntry, TopKey, stats_top};
 
 /// SQL for the `main`-layer segments overlapping `[?1, ?2)`, each with its
-/// clipped duration `dur` (SPEC §5.2: `min(end, to) - max(start, from)`).
+/// clipped duration `dur` (SPEC §5.2: `min(end, to) - max(start, from)`) and
+/// `desktop`: true for time without an app, alias or private flag (desktop,
+/// shell or a minimized window), which is never used time (SPEC §8).
 /// Used as a CTE by the queries in this module.
 pub(crate) const CLIPPED_MAIN: &str = "clipped AS ( \
-     SELECT s.*, min(s.end_ms, ?2) - max(s.start_ms, ?1) AS dur \
+     SELECT s.*, min(s.end_ms, ?2) - max(s.start_ms, ?1) AS dur, \
+            (s.app_id IS NULL AND s.alias_id IS NULL AND NOT s.private) AS desktop \
      FROM segments s \
      WHERE s.layer = 'main' AND s.end_ms > ?1 AND s.start_ms < ?2)";
 

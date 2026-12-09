@@ -537,13 +537,14 @@ The genre YouTube gives a video (its category: "Music", "Gaming", "Education", �
 
 | Metric | Definition |
 | --- | --- |
-| Tracked time | sum of `main` segments in states active + passive + afk |
-| Used time | active + passive |
+| Desktop time | `main` time, away excluded, with no app, no alias and not private: the desktop, the taskbar or a minimized window (§3.1). It is **not** in active / passive / AFK, used or tracked time, nor in any block or top list; `stats_summary` reports it apart as `desktop_ms` and the dashboard shows it next to Away. |
+| Tracked time | sum of `main` segments in states active + passive + afk, desktop time excluded |
+| Used time | active + passive (desktop time excluded) |
 | Played time (games) | active only |
 | Open time (app) | active + passive + afk while the app was focused |
 | Top apps / sites / games | group by `app_id` / `site_id` (eTLD+1) / app with kind `game`; alias segments grouped by `alias_id` and shown under the alias name |
-| Top entries (`stats_top`) | `main` layer, away excluded; ranked by used time, then open time, then name. Each entry reports used, active and open time. Private segments form one "Private time" entry; `main` samples without an app form "Desktop". The **Apps** block covers apps of kind `app` or `system`, plus Desktop; alias and private segments fall in the block of their app's kind (no app → Apps). |
-| Block totals (`stats_blocks`) | `main` layer, away excluded: used, active and open time per dashboard block, by the focused app's kind: **Browser** = `browser`, **Games** = `game`, **Apps** = everything else, including no app (Desktop). Alias and private segments count in their app's block. Backs the Compact big numbers (§9.2). |
+| Top entries (`stats_top`) | `main` layer, away excluded; ranked by used time, then open time, then name. Each entry reports used, active and open time. Private segments form one "Private time" entry; desktop time is not listed. The **Apps** block covers apps of kind `app` or `system`; alias and private segments fall in the block of their app's kind (no app → Apps). |
+| Block totals (`stats_blocks`) | `main` layer, away excluded: used, active and open time per dashboard block, by the focused app's kind: **Browser** = `browser`, **Games** = `game`, **Apps** = everything else. Alias and private segments count in their app's block (no app → Apps); desktop time is in no block. Backs the Compact big numbers (§9.2). |
 | Category share | used time per root category (children roll up) / total used time |
 | Focus session | maximal run of consecutive active/passive `main` segments in the same category (NULL category → same app), ignoring interruptions ≤ 30 s and AFK gaps ≤ 2 min. Reported: longest, count ≥ 25 min, average. |
 | Context switch | change of app (browsers: of site) between consecutive used segments, where the new one lasts ≥ 5 s. Reported per hour of used time. |
