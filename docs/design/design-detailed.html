@@ -1,0 +1,137 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Dashboard — Detailed</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet">
+<style>
+body{margin:0;background:#0f1115}
+a{color:#9db8ff}a:hover{color:#c4d4ff}
+button{font-family:inherit}
+</style>
+</helmet>
+<div style="min-height:100vh;background:#0f1115;color:#e8eaef;font-family:Inter,system-ui,sans-serif;display:flex;flex-wrap:wrap">
+
+<nav aria-label="Main" style="flex:1 1 220px;box-sizing:border-box;padding:24px 14px;background:#13161c;border-right:1px solid #232733;display:flex;flex-direction:column;gap:4px">
+<div style="display:flex;align-items:center;gap:10px;padding:0 10px 20px">
+<svg width="26" height="26" viewBox="0 0 26 26" aria-hidden="true"><circle cx="13" cy="13" r="10" fill="none" stroke="#2a3040" stroke-width="4"></circle><path d="M13 3a10 10 0 0 1 10 10" fill="none" stroke="#5b8cff" stroke-width="4" stroke-linecap="round"></path></svg>
+<span style="font-family:'Space Grotesk',sans-serif;font-weight:700;font-size:17px">Activity Tracker</span>
+</div>
+<a href="Main.dc.html" style="display:flex;align-items:center;gap:12px;min-height:44px;padding:0 12px;border-radius:10px;background:#1e2433;color:#ffffff;text-decoration:none;font-size:14px;font-weight:600">Dashboard</a>
+<a href="#" style="display:flex;align-items:center;min-height:44px;padding:0 12px;border-radius:10px;color:#a3aab7;text-decoration:none;font-size:14px">Timeline</a>
+<a href="#" style="display:flex;align-items:center;min-height:44px;padding:0 12px;border-radius:10px;color:#a3aab7;text-decoration:none;font-size:14px">Reports</a>
+<a href="#" style="display:flex;align-items:center;min-height:44px;padding:0 12px;border-radius:10px;color:#a3aab7;text-decoration:none;font-size:14px">Categories</a>
+<a href="#" style="display:flex;align-items:center;min-height:44px;padding:0 12px;border-radius:10px;color:#a3aab7;text-decoration:none;font-size:14px">Privacy</a>
+<a href="#" style="display:flex;align-items:center;min-height:44px;padding:0 12px;border-radius:10px;color:#a3aab7;text-decoration:none;font-size:14px">Settings</a>
+</nav>
+
+<main style="flex:999 1 560px;min-width:0;box-sizing:border-box;padding:28px 32px 40px;display:flex;flex-direction:column;gap:20px">
+
+<div style="display:flex;flex-wrap:wrap;align-items:flex-end;justify-content:space-between;gap:16px">
+<div style="display:flex;flex-direction:column;gap:4px">
+<h1 style="margin:0;font-family:'Space Grotesk',sans-serif;font-size:30px;font-weight:700">Today, in detail</h1>
+<div style="font-size:13px;color:#9aa1ad">Tue, Dec 8 · used 6 h 35 min</div>
+</div>
+<div style="display:flex;padding:3px;background:#171a21;border:1px solid #232733;border-radius:10px">
+<a href="Main.dc.html" style="display:flex;align-items:center;min-height:34px;padding:0 14px;border-radius:7px;color:#a3aab7;font-size:13px;text-decoration:none">Compact</a>
+<button style="min-height:34px;padding:0 14px;border:0;border-radius:7px;background:transparent;color:#a3aab7;font-size:13px">Intermediate</button>
+<button style="min-height:34px;padding:0 14px;border:0;border-radius:7px;background:#262c3a;color:#ffffff;font-size:13px;font-weight:600">Detailed</button>
+</div>
+</div>
+
+<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(400px,1fr));gap:16px;align-items:start">
+
+<section aria-label="Browser" style="display:flex;flex-direction:column;gap:14px;padding:22px;background:#171a21;border:1px solid #232733;border-radius:16px">
+<div style="display:flex;justify-content:space-between;align-items:baseline">
+<h2 style="margin:0;font-family:'Space Grotesk',sans-serif;font-size:18px;font-weight:600">Browser</h2>
+<span style="font-size:15px;font-weight:600">1 h 12 min</span>
+</div>
+<sc-for list="{{sites}}" as="site" hint-placeholder-count="4">
+<div style="display:flex;flex-direction:column;gap:8px;padding:12px 0;border-top:1px solid #232733">
+<div style="display:flex;align-items:center;gap:10px;font-size:14px">
+<span style="font-weight:600">{{site.name}}</span>
+<sc-if value="{{site.alias}}" hint-placeholder-val="{{ false }}"><span style="padding:1px 7px;border-radius:5px;background:#2a2540;color:#c3b5ff;font-size:11px;font-weight:600">alias</span></sc-if>
+<span style="margin-left:auto;color:#c9ced8">{{site.time}}</span>
+</div>
+<div style="height:6px;border-radius:3px;background:#232733"><div style="{{site.bar}}"></div></div>
+<sc-for list="{{site.pages}}" as="p" hint-placeholder-count="0">
+<div style="display:flex;align-items:center;gap:10px;padding-left:14px;font-size:13px;color:#a3aab7">
+<span style="width:4px;height:4px;border-radius:50%;background:#5b6170"></span>
+<span style="flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">{{p.title}}</span>
+<sc-if value="{{p.tag}}" hint-placeholder-val="{{ false }}"><span style="padding:1px 7px;border-radius:5px;background:#133a37;color:#5fe3d1;font-size:11px">{{p.tag}}</span></sc-if>
+<span>{{p.time}}</span>
+</div>
+</sc-for>
+</div>
+</sc-for>
+</section>
+
+<div style="display:flex;flex-direction:column;gap:16px">
+<section aria-label="Games" style="display:flex;flex-direction:column;gap:14px;padding:22px;background:#171a21;border:1px solid #232733;border-radius:16px">
+<div style="display:flex;justify-content:space-between;align-items:baseline">
+<h2 style="margin:0;font-family:'Space Grotesk',sans-serif;font-size:18px;font-weight:600">Games · sessions</h2>
+<span style="font-size:15px;font-weight:600">2 h 40 min</span>
+</div>
+<sc-for list="{{games}}" as="g" hint-placeholder-count="2">
+<div style="display:flex;flex-direction:column;gap:8px;padding-top:12px;border-top:1px solid #232733">
+<div style="display:flex;gap:10px;font-size:14px"><span style="font-weight:600">{{g.name}}</span><span style="color:#8a919e">{{g.when}}</span><span style="margin-left:auto;color:#c9ced8">{{g.time}}</span></div>
+<div style="display:flex;height:10px;border-radius:5px;overflow:hidden;gap:2px"><div style="{{g.played}}"></div><div style="{{g.afk}}"></div></div>
+<div style="font-size:12px;color:#9aa1ad">{{g.note}}</div>
+</div>
+</sc-for>
+</section>
+
+<section aria-label="Apps" style="display:flex;flex-direction:column;gap:12px;padding:22px;background:#171a21;border:1px solid #232733;border-radius:16px">
+<div style="display:flex;justify-content:space-between;align-items:baseline">
+<h2 style="margin:0;font-family:'Space Grotesk',sans-serif;font-size:18px;font-weight:600">Apps</h2>
+<span style="font-size:15px;font-weight:600">2 h 43 min</span>
+</div>
+<sc-for list="{{apps}}" as="a" hint-placeholder-count="3">
+<div style="display:flex;flex-direction:column;gap:6px">
+<div style="display:flex;font-size:14px"><span>{{a.name}}</span><span style="margin-left:auto;color:#c9ced8">{{a.time}}</span></div>
+<div style="height:6px;border-radius:3px;background:#232733"><div style="{{a.bar}}"></div></div>
+</div>
+</sc-for>
+</section>
+</div>
+
+</div>
+</main>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1280,"height":1060}}'>
+class Component extends DCLogic {
+  renderVals() {
+    const bar = (m, max, col) => 'height:6px;border-radius:3px;width:' + Math.round(m / max * 100) + '%;background:' + col;
+    const sites = [
+      { name: 'youtube.com', time: '46 min', m: 46, pages: [
+        { title: 'Rust ownership, explained', time: '18 min', tag: '' },
+        { title: 'Tauri 2 tray apps walkthrough', time: '16 min', tag: '' },
+        { title: 'Lo-fi mix for coding', time: '12 min', tag: 'music · background' }
+      ] },
+      { name: 'github.com', time: '14 min', m: 14, pages: [] },
+      { name: 'docs.rs', time: '8 min', m: 8, pages: [] },
+      { name: 'Reading', time: '4 min', m: 4, alias: true, pages: [] }
+    ].map((s) => ({ ...s, alias: !!s.alias, bar: bar(s.m, 46, s.alias ? '#8b7bff' : '#5b8cff') }));
+    const seg = (pct, col) => 'width:' + pct + '%;background:' + col;
+    const games = [
+      { name: 'Aion 2', when: '22:10 – 00:30', time: '2 h 20 min', played: seg(79, '#5b8cff'), afk: seg(21, '#f5a524'), note: 'played 1 h 50 · AFK 30 min' },
+      { name: 'CS2', when: '18:05 – 18:25', time: '20 min', played: seg(75, '#5b8cff'), afk: seg(25, '#f5a524'), note: 'played 15 min · AFK 5 min' }
+    ];
+    const apps = [
+      { name: 'RustRover', time: '1 h 40 min', m: 100 },
+      { name: 'Claude', time: '48 min', m: 48 },
+      { name: 'Discord', time: '15 min', m: 15 }
+    ].map((a) => ({ ...a, bar: bar(a.m, 100, '#5b8cff') }));
+    return { sites, games, apps };
+  }
+}
+</script>
+</body>
+</html>

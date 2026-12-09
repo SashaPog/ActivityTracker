@@ -41,6 +41,8 @@ cd app && pnpm tauri dev              # run the app
 - **Never leave files untracked.** Every new file is committed with its task; anything that must not be committed goes in `.gitignore` instead. `git status` is clean after each task.
 - Never commit `dist/`, `target/`, `*.db` or `.idea/workspace.xml` (all gitignored). Do commit `proptest-regressions/`.
 - **No push** unless asked.
+- **Commit before risky edits.** Before running a script that rewrites files (bulk search/replace, codemods, formatters over many files), commit or stash so the change can be reviewed and reverted.
+- Work that is not a task from `docs/TASKS.md` (e.g. review fixes) gets a task entry first, so every commit still starts with a task number.
 
 ## Coding rules
 - **Keep logic pure and testable.**
