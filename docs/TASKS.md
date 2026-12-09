@@ -44,6 +44,10 @@ Each phase ends with a **manual check** that a person can do by hand.
   *Done when:* rotation tests (cap, file count, oldest dropped, append on reopen) and the scan test pass; **manual check:** after `pnpm tauri dev`, `logs/tracker.log` in the app data dir shows "tracking started" and "raw input registered", and contains no window titles.
 - [x] **2.9 Synthetic input diagnostics.** §2.2.1 diagnostics: count injected Raw Input events and unmatched `GetLastInputInfo` input per foreground exe, logged once a minute when non-zero; `Heartbeat::last_synthetic_ms` and a log line when time turns AFK with synthetic input in the last minute. Log timestamps in local time with offset (§10).
   *Done when:* tests for the per-minute aggregation and the AFK log condition pass; **manual check:** a day of normal use, then the log is reviewed for injected/unmatched input outside games.
+- [ ] **2.10 Elevated foreground windows** (review after 3.4). Unknown whether Raw Input reaches the (non-elevated) tracker while an elevated window is in front; if not, that time wrongly turns AFK. **Step 1, manual check (owner):** run `pnpm tauri dev` normally (not as admin); open *Terminal (Admin)* via Win+X; type in it steadily for 4 min without touching other windows; then (a) the dashboard shows the terminal as active, not AFK, and (b) `logs/tracker.log` has no `synthetic input in the last minute exe=windowsterminal.exe` lines with large `unmatched=` counts (`unmatched` = input Windows saw that Raw Input did not deliver). **Step 2, only if the check fails:** detect an elevated foreground process (token elevation, cached per pid like exe info); while one is in front, use `GetLastInputInfo` as the idle source and log once per switch "elevated foreground: using GetLastInputInfo" with the exe name.
+  *Done when:* the step-1 result is recorded here. If step 2 was needed: unit tests for the source selection (elevated → fallback, back to Raw Input after it loses focus), and the step-1 check passes.
+- [ ] **2.11 Clock jump after a system event** (review after 3.4). A backward wall-clock jump after a system event (e.g. resume) but before the next heartbeat is not detected (§2.3). First confirm whether Rust's monotonic clock (`Instant`, QPC on Windows) keeps counting during sleep, then decide the fix and update §2.3.
+  *Done when:* the sleep behavior is confirmed (a documented `#[ignore]` test or a manual sleep/resume run with logged deltas) and written into §2.3; if a fix is needed, a `FakeClock` test with event → `jump_wall` → heartbeat shows no overlap and no `end < start`.
 
 ## Phase 3: Dashboard (top apps, compact mode), tray, autostart
 
@@ -65,6 +69,8 @@ Each phase ends with a **manual check** that a person can do by hand.
   *Done when:* typecheck, lint and tests pass (header text tests); the build has no remote URLs; **manual check:** `pnpm tauri dev` looks like `docs/design/design-compact.html` minus the parts listed under "Not built yet" in DESIGN.md.
 - [ ] **3.5 Day strip.** ECharts custom series: one strip per day, colored by state for now.
   *Done when:* the strip shows AFK and away gaps at correct positions for a fixture day (snapshot of computed bars) and with real data.
+- [ ] **3.5.1 Live UI updates** (review after 3.4). DB writes stay every 10 s. While the window is open, the core emits a small event every second with the open segment and the pending buffer (app or alias or "Private time", state, duration so far), privacy-filtered like the tray sample; no events while the window is closed. The UI adds it on top of the DB stats without a full re-query per second, and shows the "Now" bar from the mockup. Tentative time during idle shows as "pending" (greyed, e.g. "last 40 s pending · no input") so the retroactive AFK rewrite does not look like a bug.
+  *Done when:* tests for the event payload (privacy filtering, pending vs settled time) and for merging live time into the displayed totals (no double counting after the next DB flush); **manual check:** the "Now" bar ticks every second, the totals grow without jumps at each 10 s flush, idle time shows as pending and then becomes AFK, and no events are sent with the window closed (log or debug counter).
 - [ ] **3.6 Tray + window lifecycle.** Tray icon/menu (Open, Pause submenu, Resume, Quit). Close destroys the WebView; single-instance plugin; tooltip with today's used time.
   *Done when:* **manual check:** close the window, and Task Manager shows no WebView2 processes for the app; the app process is < 50 MB; the tray "Open" brings the window back; a second launch focuses the existing one.
 - [ ] **3.7 Pause.** `tracking_pause/resume`, `paused_until_ms`, the status pill and tray icon state.
@@ -73,6 +79,9 @@ Each phase ends with a **manual check** that a person can do by hand.
   *Done when:* **manual check:** with autostart enabled, after a sign-out/sign-in the app runs in the tray without opening a window.
 
 ## Phase 4: Browser extension (active tab) via Native Messaging
+
+- [ ] **4.0 Ask: Firefox support?** (review after 3.4). The plan registers only Chromium browsers. Before starting phase 4, ask the owner whether Firefox is needed; if yes, update §7 (manifest location, `allowed_extensions` instead of `allowed_origins`, MV2/MV3 differences) and the phase 4 tasks first.
+  *Done when:* the owner's answer is recorded here and §7 matches it.
 
 - [ ] **4.1 Protocol types.** `browser/protocol.rs`: serde types for all §7.3 messages and a length-prefixed framing codec (read/write, 1 MB cap).
   *Done when:* round-trip tests for every message and the framing tests (partial reads, oversize rejection) pass.
@@ -84,6 +93,8 @@ Each phase ends with a **manual check** that a person can do by hand.
   *Done when:* **manual check:** load it unpacked in Chrome; the host process appears; switching tabs produces `tab` messages (seen in a debug log of message types only).
 - [ ] **4.5 URL normalization + tab attribution.** §5.1 normalization (with tests), §7.4 matching of tab to window, `url_id`/`site_id` on browser segments, "no extension data" fallback.
   *Done when:* unit tests for normalization (query allowlist, www, fragments) and attribution (title match, stale data) pass; **manual check:** switching between YouTube and GitHub tabs produces separate segments with domains.
+- [ ] **4.5.1 Per-item URL parameters** (review after 3.4). Check that §5.1 normalization keeps the parameters that identify one item, so each item is its own entry in Detailed mode: YouTube `v` (also on `m.youtube.com`, `youtu.be/<id>` and `/shorts/<id>`), and similar keys on other sites the owner uses (collect them from a day of real URLs, counts only). Extend the §5.1 allowlist where needed.
+  *Done when:* normalization tests show two YouTube videos give two URLs and tracking parameters (`t`, `si`, `utm_*`, `feature`) are dropped; §5.1 lists the final allowlist.
 - [ ] **4.6 Top sites.** `stats_top(block=browser)` grouped by eTLD+1 (embedded PSL subset); the Browser block shows sites.
   *Done when:* query tests pass, and the dashboard shows the top sites today.
 - [ ] **4.7 Popup.** Status (tracking/paused/app not running) and current site. The "Hide this site" button is present but disabled until phase 6.
@@ -143,6 +154,15 @@ Each phase ends with a **manual check** that a person can do by hand.
   *Done when:* the budgets in SPEC §0 are met and the numbers are written down.
 - [ ] **7.10 YouTube genre → categories.** §7.6: first verify on the live site where the video category can be read (player data `microformat.playerMicroformatRenderer.category`) and that it updates on in-page navigation; then a MAIN-world + isolated content script on YouTube, `genre` in `tab`/`audible` messages (accepted only for the matching video id), migration with `genres`, `urls.genre_id` and the `genre` rule type, precedence `url_prefix` > `genre` > `domain`, seed rule `Music` → Music, the rule test box shows the stored genre. Privacy: genre stored only with a stored URL.
   *Done when:* protocol round-trip tests with and without `genre`; category precedence tests (`genre` beats `domain`, loses to `url_prefix`, no genre → domain rule); a test that an aliased/ignored YouTube URL stores no genre; a late genre does not split the segment; **manual check:** play a music video and a non-music video on YouTube (also one in a background tab), and the dashboard shows the first under Music and the second under Video.
+- [ ] **7.11 Trust synthetic input** (review after 3.4). §2.2.1 known limits: a Settings toggle "trust synthetic input" and a per-app exception list (e.g. remote desktop tools, the on-screen keyboard) whose synthetic input counts as activity. Default off; the 2.9 diagnostics keep running.
+  *Done when:* tests that synthetic input keeps an excepted app active, does not for other apps, and does everywhere with the global toggle on; **manual check:** with `osk.exe` excepted, typing on the on-screen keyboard for 4 min keeps the state active.
+
+YouTube genre (review after 3.4) is already planned as task 7.10.
+
+## Polish (after phase 7)
+
+- [ ] **P.1 Polish pass** (review after 3.4). Animations (bar and number transitions, honoring `prefers-reduced-motion`), empty states ("No data yet" per card and range), loading states (skeletons instead of blank cards), and fine-tuning against a few weeks of real data. Uses `docs/DESIGN.md` tokens.
+  *Done when:* every dashboard card has an empty and a loading state (component tests for both); **manual check:** a fresh database, a future range and a slow first load each look intentional; reduced motion turns animations off.
 
 ## Phase 8: Post-MVP (to be detailed before starting)
 
@@ -154,5 +174,6 @@ Each phase ends with a **manual check** that a person can do by hand.
 - [ ] 8.6 CSV/JSON export (🔒, aliases applied).
 - [ ] 8.7 SQLCipher database encryption (opt-in, key handling via DPAPI or PIN).
 - [ ] 8.8 DirectInput gamepads via gilrs; data retention/compaction settings.
+- [ ] 8.9 Background analytics (review after 3.4): combinations of `main` and background layers ("during CS2 you mostly watch YouTube"), background time by site and title, and a separate **Background** block with Compact and Detailed modes. *Done when* (to be refined with its spec addition): query tests for overlap of a `main` app with `bg_watch`/`bg_audio` sites on fixtures, and the block shows them.
 
 Each post-MVP item gets a short spec addition in `docs/SPEC.md` and its own "done when" before work starts.
