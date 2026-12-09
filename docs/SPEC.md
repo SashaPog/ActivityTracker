@@ -560,7 +560,7 @@ The genre YouTube gives a video (its category: "Music", "Gaming", "Education", �
 - **Tauri window:** 1100 × 720 default, min 800 × 560; light/dark follows the system.
 - **Close button** hides to the tray: the window is destroyed and the tray stays. Quit is in the tray menu only.
 - **Left nav:** Dashboard, Timeline, Reports, Categories, Privacy, Settings.
-- **Top bar:** range picker (Day / Week / Month, with ◀ ▶ and "Today"; weeks run Monday–Sunday; ▶ and "Today" are disabled on the range containing today; switching Day/Week/Month keeps the selected day), detail-level switch (Compact · Intermediate · Detailed), tracking status pill (Tracking / Paused 12 min / Private / AFK).
+- **Top bar:** range picker (Day / Week / Month, with ◀ ▶ and "Today"; weeks run Monday–Sunday; ▶ and "Today" are disabled on the range containing today; switching Day/Week/Month keeps the selected day; when `day_start_hour` is not 0, a muted "Day starts at 04:00" line sits under the date so that 02:00 belonging to the previous day does not look like a bug), detail-level switch (Compact · Intermediate · Detailed), tracking status pill (Tracking / Paused 12 min / Private / AFK).
 - Time format "3 h 20 min"; under 1 min "45 s".
 
 ### 9.2 Display modes (Dashboard)
@@ -637,7 +637,7 @@ Blocks: **Browser**, **Games**, **Apps**, plus summary cards (Active/Passive/AFK
 
 All commands are typed. TS wrappers live in `app/src/api/`.
 
-- Stats commands take a `range`: `{kind: "ms", from_ms, to_ms}`, or `{kind: "day" | "week" | "month", day}` with a `DayKey` (`"YYYY-MM-DD"`), which Rust resolves in the local zone with `day_start_hour` (§5.2). Results carry the resolved `range`. `stats_current_day()` returns today's `DayKey`.
+- Stats commands take a `range`: `{kind: "ms", from_ms, to_ms}`, or `{kind: "day" | "week" | "month", day}` with a `DayKey` (`"YYYY-MM-DD"`), which Rust resolves in the local zone with `day_start_hour` (§5.2). Results carry the resolved `range`. `stats_current_day()` returns today's `DayKey`. `settings_get()` returns `{day_start_hour}` for now; more keys arrive with the Settings screen.
 - `stats_top` takes `block` (`"apps"` for now; more blocks arrive with their phases) and `limit` ≤ 100; it returns `{range, entries}`, each entry with a `key` tagged by `type` (`app`/`alias` with an `id`, `private`, `desktop`).
 - `stats_blocks(range)` returns `{range, browser, games, apps}`, each `{used_ms, active_ms, open_ms}` (§8 block totals).
 - Errors are a serialized `{code, message}` enum; codes `invalid_argument`, `db`, `internal`. Messages never contain titles, URLs or patterns. The TS wrappers reject with an `ApiError` carrying the code.

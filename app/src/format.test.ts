@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { formatDuration, percentShares } from "./format";
+import { dayStartHint, formatDuration, percentShares } from "./format";
 
 describe("formatDuration", () => {
   it("shows seconds under a minute", () => {
@@ -32,5 +32,13 @@ describe("percentShares", () => {
   it("gives zeros for an empty total and ignores negatives", () => {
     expect(percentShares([0, 0, 0])).toEqual([0, 0, 0]);
     expect(percentShares([-5, 10])).toEqual([0, 100]);
+  });
+});
+
+describe("dayStartHint", () => {
+  it("names the hour unless days start at midnight", () => {
+    expect(dayStartHint(4)).toBe("Day starts at 04:00");
+    expect(dayStartHint(12)).toBe("Day starts at 12:00");
+    expect(dayStartHint(0)).toBeNull();
   });
 });

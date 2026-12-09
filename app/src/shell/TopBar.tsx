@@ -1,4 +1,5 @@
 import type { DayKey } from "../api";
+import { dayStartHint } from "../format";
 import { isAtOrAfter, rangeLabel, type RangeKind } from "../range";
 
 /** Dashboard detail level (SPEC §9.2). */
@@ -23,6 +24,8 @@ export interface TopBarProps {
   /** `null` until the current day is known. */
   today: DayKey | null;
   level: DetailLevel;
+  /** `day_start_hour`, `null` until known. */
+  dayStartHour: number | null;
   onKind: (k: RangeKind) => void;
   /** Moves by one range: -1 for ◀, +1 for ▶. */
   onStep: (delta: -1 | 1) => void;
@@ -32,6 +35,7 @@ export interface TopBarProps {
 
 export function TopBar(p: TopBarProps) {
   const atToday = p.today !== null && isAtOrAfter(p.day, p.kind, p.today);
+  const hint = p.dayStartHour === null ? null : dayStartHint(p.dayStartHour);
   return (
     <header className="topbar">
       <div className="segmented" role="group" aria-label="Range">
@@ -58,7 +62,10 @@ export function TopBar(p: TopBarProps) {
         >
           ◀
         </button>
-        <span className="range-label">{rangeLabel(p.day, p.kind)}</span>
+        <span className="range-label">
+          {rangeLabel(p.day, p.kind)}
+          {hint && <small className="day-start">{hint}</small>}
+        </span>
         <button
           type="button"
           aria-label="Next"

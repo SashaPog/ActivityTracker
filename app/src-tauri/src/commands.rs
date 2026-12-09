@@ -309,6 +309,14 @@ impl From<TopEntry> for TopEntryDto {
     }
 }
 
+/// `settings_get` result: the settings the UI needs (SPEC §9.7); more keys
+/// arrive with the Settings screen.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
+pub struct SettingsDto {
+    /// Hour (0–23) at which a day starts (SPEC §5.2).
+    pub day_start_hour: u32,
+}
+
 /// `stats_top` result.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 pub struct TopDto {
@@ -349,6 +357,12 @@ fn top_in<Tz: TimeZone>(
 fn set_app_kind_in(conn: &Connection, id: i64, kind: Option<AppKindArg>) -> CmdResult<()> {
     tracker_core::db::set_app_kind(conn, AppId(id), kind.map(Into::into))?;
     Ok(())
+}
+
+fn settings_in(conn: &Connection) -> CmdResult<SettingsDto> {
+    Ok(SettingsDto {
+        day_start_hour: tracker_core::db::settings::day_start_hour(conn)?,
+    })
 }
 
 fn current_day_in<Tz: TimeZone>(conn: &Connection, tz: &Tz, now_ms: i64) -> CmdResult<String> {
@@ -392,6 +406,14 @@ pub fn stats_top(
 pub fn stats_current_day(tracker: State<'_, Tracker>) -> CmdResult<String> {
     let conn = lock_reader(&tracker)?;
     current_day_in(&conn, &Local, Local::now().timestamp_millis())
+}
+
+/// The settings the UI needs, e.g. `day_start_hour` for the "day starts at"
+/// hint next to the date.
+#[tauri::command]
+pub fn settings_get(tracker: State<'_, Tracker>) -> CmdResult<SettingsDto> {
+    let conn = lock_reader(&tracker)?;
+    settings_in(&conn)
 }
 
 /// Sets an app's kind by hand, or with `kind: null` hands it back to
@@ -615,6 +637,21 @@ mod tests {
                 .code(),
             "invalid_argument"
         );
+    }
+
+    #[test]
+    fn settings_report_day_start_hour() {
+        let conn = tracker_core::db::open_in_memory().expect("db");
+        assert_eq!(
+            serde_json::to_value(settings_in(&conn).expect("settings")).expect("json"),
+            json!({"day_start_hour": 4})
+        );
+        conn.execute(
+            "INSERT INTO settings (key, value) VALUES ('day_start_hour', '6')",
+            [],
+        )
+        .expect("set");
+        assert_eq!(settings_in(&conn).expect("settings").day_start_hour, 6);
     }
 
     #[test]
