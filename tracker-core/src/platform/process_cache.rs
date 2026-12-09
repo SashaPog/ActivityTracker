@@ -21,14 +21,17 @@ pub struct ProcessInfo {
     pub exe_name: String,
     /// Full image path; empty when unknown.
     pub exe_path: String,
+    /// The process runs with an elevated token (or could not be inspected).
+    pub elevated: bool,
 }
 
 impl ProcessInfo {
     /// Builds the info from a full image path.
-    pub fn from_path(path: &str) -> Self {
+    pub fn from_path(path: &str, elevated: bool) -> Self {
         Self {
             exe_name: exe_name_from_path(path),
             exe_path: path.to_owned(),
+            elevated,
         }
     }
 
@@ -37,6 +40,7 @@ impl ProcessInfo {
         Self {
             exe_name: ELEVATED_EXE_NAME.to_owned(),
             exe_path: String::new(),
+            elevated: true,
         }
     }
 }
@@ -68,6 +72,8 @@ pub trait ProcessProbe {
     fn creation_time(&mut self, handle: &Self::Handle) -> Option<u64>;
     /// The full image path.
     fn image_path(&mut self, handle: &Self::Handle) -> Option<String>;
+    /// Whether the process token is elevated; `None` if it cannot be read.
+    fn is_elevated(&mut self, handle: &Self::Handle) -> Option<bool>;
 }
 
 struct Entry {
@@ -105,6 +111,8 @@ impl<P: ProcessProbe> ProcessCache<P> {
     ///
     /// A process we may not open is reported as [`ELEVATED_EXE_NAME`] (still
     /// tracked) and is not cached, since its identity cannot be verified.
+    /// Elevation is read with the image path, so once per process; a token
+    /// that cannot be read counts as elevated (SPEC §2.2.1).
     pub fn get(&mut self, pid: u32) -> Option<&ProcessInfo> {
         self.tick += 1;
         let handle = match self.probe.open(pid) {
@@ -121,6 +129,7 @@ impl<P: ProcessProbe> ProcessCache<P> {
             let Some(path) = self.probe.image_path(&handle) else {
                 return Some(&self.elevated);
             };
+            let elevated = self.probe.is_elevated(&handle).unwrap_or(true);
             if !self.entries.contains_key(&pid) && self.entries.len() >= self.capacity {
                 self.evict_lru();
             }
@@ -128,7 +137,7 @@ impl<P: ProcessProbe> ProcessCache<P> {
                 pid,
                 Entry {
                     created,
-                    info: ProcessInfo::from_path(&path),
+                    info: ProcessInfo::from_path(&path, elevated),
                     last_used: 0,
                 },
             );
@@ -169,6 +178,9 @@ mod tests {
     struct FakeProbe {
         procs: HashMap<u32, Result<(u64, String), OpenError>>,
         image_queries: usize,
+        /// Token elevation per pid; missing: not elevated.
+        elevation: HashMap<u32, Option<bool>>,
+        elevation_queries: usize,
     }
 
     impl FakeProbe {
@@ -178,22 +190,28 @@ mod tests {
     }
 
     impl ProcessProbe for FakeProbe {
-        type Handle = (u64, String);
+        type Handle = (u32, u64, String);
 
         fn open(&mut self, pid: u32) -> Result<Self::Handle, OpenError> {
-            self.procs
-                .get(&pid)
-                .cloned()
-                .unwrap_or(Err(OpenError::Gone))
+            match self.procs.get(&pid).cloned() {
+                Some(Ok((created, path))) => Ok((pid, created, path)),
+                Some(Err(e)) => Err(e),
+                None => Err(OpenError::Gone),
+            }
         }
 
         fn creation_time(&mut self, h: &Self::Handle) -> Option<u64> {
-            Some(h.0)
+            Some(h.1)
         }
 
         fn image_path(&mut self, h: &Self::Handle) -> Option<String> {
             self.image_queries += 1;
-            Some(h.1.clone())
+            Some(h.2.clone())
+        }
+
+        fn is_elevated(&mut self, h: &Self::Handle) -> Option<bool> {
+            self.elevation_queries += 1;
+            self.elevation.get(&h.0).copied().unwrap_or(Some(false))
         }
     }
 
@@ -255,6 +273,39 @@ mod tests {
         // Once the process can be opened (e.g. pid reused), it is identified.
         c.probe.spawn(7, 1, r"C:\x\Game.exe");
         assert_eq!(name(&mut c, 7).as_deref(), Some("game.exe"));
+    }
+
+    fn elevated(c: &mut ProcessCache<FakeProbe>, pid: u32) -> Option<bool> {
+        c.get(pid).map(|i| i.elevated)
+    }
+
+    #[test]
+    fn elevation_is_read_once_per_process() {
+        let mut c = cache();
+        c.probe.spawn(10, 100, r"C:\Windows\System32\cmd.exe");
+        c.probe.elevation.insert(10, Some(true));
+        c.probe.spawn(11, 100, r"C:\x\notepad.exe");
+        for _ in 0..3 {
+            assert_eq!(elevated(&mut c, 10), Some(true));
+            assert_eq!(elevated(&mut c, 11), Some(false));
+        }
+        assert_eq!(c.probe.elevation_queries, 2, "cached with the exe info");
+
+        // The pid is reused by a non-elevated process: read again.
+        c.probe.spawn(10, 200, r"C:\x\calc.exe");
+        c.probe.elevation.insert(10, Some(false));
+        assert_eq!(elevated(&mut c, 10), Some(false));
+        assert_eq!(c.probe.elevation_queries, 3);
+    }
+
+    #[test]
+    fn unreadable_token_and_denied_open_count_as_elevated() {
+        let mut c = cache();
+        c.probe.spawn(10, 100, r"C:\x\svc.exe");
+        c.probe.elevation.insert(10, None);
+        assert_eq!(elevated(&mut c, 10), Some(true));
+        c.probe.procs.insert(7, Err(OpenError::Denied));
+        assert_eq!(elevated(&mut c, 7), Some(true));
     }
 
     #[test]

@@ -46,6 +46,8 @@ fn is_shell_class(class: &[u16]) -> bool {
 /// buffers, so a tick does not allocate beyond the returned strings.
 pub struct ForegroundWindowSource {
     processes: ProcessResolver,
+    /// The last sampled foreground process runs elevated.
+    elevated: bool,
     title_buf: Vec<u16>,
     class_buf: [u16; CLASS_BUF_LEN],
 }
@@ -60,14 +62,22 @@ impl ForegroundWindowSource {
     pub fn new() -> Self {
         Self {
             processes: ProcessResolver::win32(),
+            elevated: false,
             title_buf: vec![0; TITLE_BUF_LEN],
             class_buf: [0; CLASS_BUF_LEN],
         }
     }
 
+    /// Whether the process of the last [`Self::sample`] runs elevated;
+    /// `false` when it returned `None`.
+    pub fn foreground_elevated(&self) -> bool {
+        self.elevated
+    }
+
     /// The current foreground window, or `None` for no window, a minimized
     /// window, the shell, or a process that just exited.
     pub fn sample(&mut self) -> Option<WindowInfo> {
+        self.elevated = false;
         // SAFETY: no arguments; returns a possibly-null HWND.
         let hwnd = unsafe { GetForegroundWindow() };
         if hwnd.is_invalid() {
@@ -81,13 +91,16 @@ impl ForegroundWindowSource {
         let host_pid = window_pid(hwnd)?;
         let host = self.processes.get(host_pid)?;
         let mut resolved = (host_pid, host.exe_name.clone(), host.exe_path.clone());
+        let mut elevated = host.elevated;
         if resolved.1 == UWP_HOST_EXE
             && let Some(child) = hosted_child_pid(hwnd, host_pid)
             && let Some(app) = self.processes.get(child)
         {
             // Otherwise (app suspended or starting) the frame host is reported.
             resolved = (child, app.exe_name.clone(), app.exe_path.clone());
+            elevated = app.elevated;
         }
+        self.elevated = elevated;
         let (pid, exe_name, exe_path) = resolved;
 
         Some(WindowInfo {

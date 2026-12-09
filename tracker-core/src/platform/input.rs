@@ -246,6 +246,61 @@ impl SyntheticStats {
     }
 }
 
+/// Where the sampler takes keyboard/mouse input from while Raw Input is live.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum IdleSource {
+    /// Physical input from Raw Input (the normal case).
+    RawInput,
+    /// `GetLastInputInfo`: an elevated window is in front of a non-elevated
+    /// tracker, and Raw Input may not deliver its input (SPEC §2.2.1).
+    ElevatedForeground,
+}
+
+/// Picks the [`IdleSource`] each tick from the foreground process's
+/// elevation. Only a non-elevated tracker switches: an elevated one runs at
+/// the same level as any elevated window, so Raw Input reaches it.
+#[derive(Debug, Clone)]
+pub struct IdleSourceSelector {
+    self_elevated: bool,
+    current: IdleSource,
+}
+
+impl IdleSourceSelector {
+    pub const fn new(self_elevated: bool) -> Self {
+        Self {
+            self_elevated,
+            current: IdleSource::RawInput,
+        }
+    }
+
+    pub const fn current(&self) -> IdleSource {
+        self.current
+    }
+
+    /// Updates the source for this tick. Returns the new source when it
+    /// changed (to log once per switch), `None` otherwise.
+    pub fn update(&mut self, foreground_elevated: bool) -> Option<IdleSource> {
+        let next = if foreground_elevated && !self.self_elevated {
+            IdleSource::ElevatedForeground
+        } else {
+            IdleSource::RawInput
+        };
+        (next != self.current).then(|| {
+            self.current = next;
+            next
+        })
+    }
+
+    /// The last keyboard/mouse input for this tick: `physical_ms` under
+    /// [`IdleSource::RawInput`], else the `GetLastInputInfo` time `os_ms`.
+    pub const fn last_input_ms(&self, physical_ms: i64, os_ms: i64) -> i64 {
+        match self.current {
+            IdleSource::RawInput => physical_ms,
+            IdleSource::ElevatedForeground => os_ms,
+        }
+    }
+}
+
 /// How recent synthetic input must be for an AFK crossing to be logged with
 /// it (SPEC §2.2.1).
 pub const SYNTHETIC_RECENT_MS: i64 = 60_000;
@@ -390,6 +445,42 @@ mod tests {
                 count(OTHER_EXE, 1, 2),
             ])
         );
+    }
+
+    #[test]
+    fn elevated_foreground_falls_back_to_get_last_input_info() {
+        let mut s = IdleSourceSelector::new(false);
+        assert_eq!(s.update(false), None, "starts on Raw Input");
+        assert_eq!(s.last_input_ms(1_000, 5_000), 1_000);
+        assert_eq!(s.update(true), Some(IdleSource::ElevatedForeground));
+        assert_eq!(s.last_input_ms(1_000, 5_000), 5_000);
+    }
+
+    #[test]
+    fn raw_input_returns_after_the_elevated_window_loses_focus() {
+        let mut s = IdleSourceSelector::new(false);
+        s.update(true);
+        assert_eq!(s.update(false), Some(IdleSource::RawInput));
+        assert_eq!(s.current(), IdleSource::RawInput);
+        assert_eq!(s.last_input_ms(1_000, 5_000), 1_000);
+    }
+
+    #[test]
+    fn a_switch_is_reported_once() {
+        let mut s = IdleSourceSelector::new(false);
+        assert_eq!(s.update(true), Some(IdleSource::ElevatedForeground));
+        assert_eq!(s.update(true), None);
+        assert_eq!(s.update(true), None);
+        assert_eq!(s.update(false), Some(IdleSource::RawInput));
+        assert_eq!(s.update(false), None);
+    }
+
+    #[test]
+    fn an_elevated_tracker_keeps_raw_input() {
+        let mut s = IdleSourceSelector::new(true);
+        assert_eq!(s.update(true), None);
+        assert_eq!(s.current(), IdleSource::RawInput);
+        assert_eq!(s.last_input_ms(1_000, 5_000), 1_000);
     }
 
     #[test]

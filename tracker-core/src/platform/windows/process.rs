@@ -1,9 +1,13 @@
-//! Process exe lookup via `OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION)`.
+//! Process exe lookup via `OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION)`,
+//! and token elevation (SPEC §2.2.1).
+
+use std::ffi::c_void;
 
 use windows::Win32::Foundation::{CloseHandle, E_ACCESSDENIED, FILETIME, HANDLE};
+use windows::Win32::Security::{GetTokenInformation, TOKEN_ELEVATION, TOKEN_QUERY, TokenElevation};
 use windows::Win32::System::Threading::{
-    GetProcessTimes, OpenProcess, PROCESS_NAME_WIN32, PROCESS_QUERY_LIMITED_INFORMATION,
-    QueryFullProcessImageNameW,
+    GetCurrentProcess, GetProcessTimes, OpenProcess, OpenProcessToken, PROCESS_NAME_WIN32,
+    PROCESS_QUERY_LIMITED_INFORMATION, QueryFullProcessImageNameW,
 };
 use windows::core::PWSTR;
 
@@ -22,7 +26,40 @@ impl ProcessResolver {
     }
 }
 
-/// A process handle closed on drop.
+/// Whether this process runs elevated; `false` if its token cannot be read.
+pub fn current_process_elevated() -> bool {
+    // SAFETY: returns a pseudo-handle that needs no closing.
+    let process = unsafe { GetCurrentProcess() };
+    token_elevated(process).unwrap_or(false)
+}
+
+/// Token elevation of the process behind `process`; `None` if the token
+/// cannot be opened or queried.
+fn token_elevated(process: HANDLE) -> Option<bool> {
+    let mut token = HANDLE::default();
+    // SAFETY: `process` is an open process handle (or the current-process
+    // pseudo-handle); `token` is a valid out-pointer for the call.
+    unsafe { OpenProcessToken(process, TOKEN_QUERY, &mut token) }.ok()?;
+    let token = OwnedProcess(token); // any kernel handle; closed on drop
+    let mut info = TOKEN_ELEVATION::default();
+    let mut len = 0u32;
+    let size = u32::try_from(size_of::<TOKEN_ELEVATION>()).ok()?;
+    // SAFETY: the token is open with TOKEN_QUERY; `info` is a valid buffer of
+    // exactly `size` bytes and `len` a valid out-pointer.
+    unsafe {
+        GetTokenInformation(
+            token.0,
+            TokenElevation,
+            Some((&raw mut info).cast::<c_void>()),
+            size,
+            &mut len,
+        )
+    }
+    .ok()?;
+    Some(info.TokenIsElevated != 0)
+}
+
+/// A process (or token) handle closed on drop.
 pub struct OwnedProcess(HANDLE);
 
 impl Drop for OwnedProcess {
@@ -90,6 +127,10 @@ impl ProcessProbe for Win32Probe {
         let written = self.buf.get(..usize::try_from(len).ok()?)?;
         Some(String::from_utf16_lossy(written))
     }
+
+    fn is_elevated(&mut self, handle: &OwnedProcess) -> Option<bool> {
+        token_elevated(handle.0)
+    }
 }
 
 fn filetime_to_u64(ft: FILETIME) -> u64 {
@@ -117,6 +158,13 @@ mod tests {
         assert_eq!(info.exe_name, info.exe_name.to_lowercase());
         assert!(!info.exe_path.is_empty());
         assert_eq!(r.len(), 1);
+    }
+
+    #[test]
+    fn own_elevation_matches_the_cache() {
+        let mut r = ProcessResolver::win32();
+        let info = r.get(std::process::id()).expect("own process");
+        assert_eq!(info.elevated, current_process_elevated());
     }
 
     #[test]
