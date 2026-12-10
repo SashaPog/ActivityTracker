@@ -1,3 +1,4 @@
+import { useRef } from "react";
 import type { DayStrip as DayStripData } from "../api";
 import { DayStrip } from "./DayStrip";
 import { dayLabel, hourTicks, STRIP_STATES } from "./strip";
@@ -7,13 +8,14 @@ import { dayLabel, hourTicks, STRIP_STATES } from "./strip";
  * strips for a week, with a state legend and hour labels.
  */
 export function TimelineCard({ days }: { days: DayStripData[] }) {
+  const legend = useRef<HTMLDivElement>(null);
   if (days.length === 0) return null;
   const first = days[0];
   const week = days.length > 1;
   const ticks = hourTicks(first.range);
   return (
     <section className="card timeline" aria-label="Day timeline">
-      <div className="timeline-head">
+      <div className="timeline-head" ref={legend}>
         <h2>{week ? "Week timeline" : "Day timeline"}</h2>
         <ul className="timeline-legend">
           {STRIP_STATES.map((s) => (
@@ -34,7 +36,7 @@ export function TimelineCard({ days }: { days: DayStripData[] }) {
           return (
             <div className="timeline-row" key={d.day}>
               {week && <span className="timeline-day">{label}</span>}
-              <DayStrip strip={d} label={label} mini={week} />
+              <DayStrip strip={d} label={label} mini={week} avoid={legend} />
             </div>
           );
         })}

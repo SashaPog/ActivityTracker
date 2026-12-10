@@ -572,7 +572,7 @@ Blocks: **Browser**, **Games**, **Apps**, plus summary cards (Active/Passive/AFK
 
 | Level | Content |
 | --- | --- |
-| Compact (default) | **Blocks:** one big number each: used time for Browser and Apps; for Games, played (active) time labelled "played", with "open 4 h" beside it (owner's choice for now; configurable in P.3). **Summary cards:** a donut of category shares in %, an active / passive / AFK bar, one day strip colored by state, with desktop time in its own grey and hatched "no data" stretches (the tracker not running; the rest of today stays plain) (day range only; week shows 7 mini strips; month shows none). The strip is smoothed for display (gaps under 60 s closed, bars under 1 min absorbed by a touching neighbour); hovering anywhere shows the exact bar nearest the cursor or the no-data stretch. |
+| Compact (default) | **Blocks:** one big number each: used time for Browser and Apps; for Games, played (active) time labelled "played", with "open 4 h" beside it (owner's choice for now; configurable in P.3). **Summary cards:** a donut of category shares in %, an active / passive / AFK bar, one day strip colored by state, with desktop time in its own grey and hatched "no data" stretches (the tracker not running; the rest of today stays plain) (day range only; week shows 7 mini strips; month shows none). The strip is smoothed for display (gaps under 60 s closed, bars under 1 min absorbed by a touching neighbour); hovering anywhere shows the exact bar nearest the cursor or the no-data stretch, in a tooltip above the strip, or below it when there is no room above (the legend). Fitting the strip to the active hours is planned (task 4.8). |
 | Intermediate | each block shows its top 5 (sites, games, apps) with bars. No tabs, sessions or titles. |
 | Detailed | **Browser:** sites, expandable to pages/videos (titles). **Games:** sessions with open/played/passive/AFK. **Apps:** apps expandable to window titles. **Plus:** a minute-level timeline, an hour × weekday heatmap, focus sessions and context switches per hour. |
 
@@ -586,7 +586,7 @@ Blocks: **Browser**, **Games**, **Apps**, plus summary cards (Active/Passive/AFK
 - Day view: one horizontal strip per layer.
   - **Main strip:** colored by category, with AFK hatched grey, passive in a lighter tint and away as a gap with a label.
   - **Background strip:** thinner, below the main strip.
-- Zoom from the whole day to 5 min (wheel / pinch); a minute grid at high zoom.
+- Zoom from the whole day to 5 min (wheel / pinch, around the cursor); a minute grid at high zoom. Also: drag-select a range to zoom into it, presets (whole day / active hours / 6 h / 1 h) and panning (task 7.3 decides how drag-to-zoom and drag-to-select are told apart). Display smoothing scales with the zoom: zoomed in, bars get finer down to the exact segments.
 - Hovering a segment shows a tooltip: app/alias, title, URL, state, duration.
 - **Selecting a segment or drag-selecting a range** opens a side panel:
   - change the category: applies to the selected segments with `category_manual = 1`;

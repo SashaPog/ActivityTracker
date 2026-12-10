@@ -1,6 +1,13 @@
 import { describe, expect, it } from "vitest";
 import type { DayStrip, StripBar, StripState } from "../api";
-import { dayLabel, hourTicks, hoverAt, smoothBars, stripRects } from "./strip";
+import {
+  dayLabel,
+  hourTicks,
+  hoverAt,
+  smoothBars,
+  stripRects,
+  tooltipBelow,
+} from "./strip";
 
 const MIN = 60_000;
 const HOUR = 60 * MIN;
@@ -231,5 +238,22 @@ describe("hoverAt", () => {
   it("shows nothing in the future or outside the day", () => {
     expect(hover(at(21))).toBeNull();
     expect(hover(at(-1))).toBeNull();
+  });
+});
+
+describe("tooltipBelow", () => {
+  it("goes below when the legend leaves no room above", () => {
+    // Strip top at 300, legend ends at 290: 10 px of room for a 30 px tip.
+    expect(tooltipBelow(300, 290, 30)).toBe(true);
+    // A week row further down: plenty of room.
+    expect(tooltipBelow(400, 290, 30)).toBe(false);
+    expect(tooltipBelow(326, 290, 30)).toBe(false);
+    expect(tooltipBelow(325, 290, 30)).toBe(true);
+  });
+
+  it("goes below near the top of the window", () => {
+    expect(tooltipBelow(20, undefined, 30)).toBe(true);
+    expect(tooltipBelow(20, -500, 30)).toBe(true);
+    expect(tooltipBelow(200, undefined, 30)).toBe(false);
   });
 });

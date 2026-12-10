@@ -222,3 +222,20 @@ export function dayLabel(day: DayKey, locale?: string): string {
     timeZone: "UTC",
   }).format(date);
 }
+
+/** Space between a strip and its tooltip, in px (`.strip-tooltip`). */
+export const TOOLTIP_GAP_PX = 6;
+
+/**
+ * Whether a strip's tooltip goes below it: when the space above the strip
+ * (down from the bottom of `avoidBottom`, e.g. the legend, or the top of the
+ * window) is too small for the tooltip.
+ */
+export function tooltipBelow(
+  stripTop: number,
+  avoidBottom: number | undefined,
+  tipHeight: number,
+): boolean {
+  const ceiling = Math.max(avoidBottom ?? 0, 0);
+  return stripTop - ceiling < tipHeight + TOOLTIP_GAP_PX;
+}

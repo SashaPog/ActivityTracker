@@ -1,4 +1,11 @@
-import { useEffect, useMemo, useRef, useState, type MouseEvent } from "react";
+import {
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  type MouseEvent,
+  type RefObject,
+} from "react";
 import type { CustomSeriesRenderItem, EChartsType } from "echarts";
 import type { DayStrip as DayStripData, StripState } from "../api";
 import { echarts, token } from "../charts/echarts";
@@ -9,6 +16,7 @@ import {
   smoothBars,
   STRIP_STATES,
   stripRects,
+  tooltipBelow,
   type StripHover,
   type StripRect,
 } from "./strip";
@@ -48,19 +56,26 @@ export function DayStrip({
   strip,
   label,
   mini = false,
+  avoid,
 }: {
   strip: DayStripData;
   /** Accessible name, e.g. "Mon 7". */
   label: string;
   /** A thin strip, as in the week view. */
   mini?: boolean;
+  /** An element above the strip the tooltip must not cover (the legend). */
+  avoid?: RefObject<HTMLElement | null>;
 }) {
   const el = useRef<HTMLDivElement>(null);
   const chart = useRef<EChartsType | null>(null);
   const shown = useMemo(() => smoothBars(strip.bars), [strip]);
-  const [tip, setTip] = useState<{ x: number; w: number; text: string } | null>(
-    null,
-  );
+  const tipEl = useRef<HTMLDivElement>(null);
+  const [tip, setTip] = useState<{
+    x: number;
+    w: number;
+    text: string;
+    below: boolean;
+  } | null>(null);
 
   // One chart per element; resized with it, disposed with it.
   useEffect(() => {
@@ -146,7 +161,13 @@ export function DayStrip({
     const msPerPx = (to_ms - from_ms) / box.width;
     const t = from_ms + x * msPerPx;
     const h = hoverAt(strip, shown, t, SNAP_PX * msPerPx, Date.now());
-    setTip(h ? { x, w: box.width, text: describe(h) } : null);
+    // Until the tooltip has been measured, assume one line of 12px text.
+    const below = tooltipBelow(
+      box.top,
+      avoid?.current?.getBoundingClientRect().bottom,
+      tipEl.current?.offsetHeight ?? 30,
+    );
+    setTip(h ? { x, w: box.width, text: describe(h), below } : null);
   };
 
   const align = tip
@@ -173,7 +194,8 @@ export function DayStrip({
       />
       {tip && (
         <div
-          className={`strip-tooltip ${align}`}
+          ref={tipEl}
+          className={`strip-tooltip ${align}${tip.below ? " below" : ""}`}
           role="tooltip"
           style={{ left: `${String(tip.x)}px` }}
         >
