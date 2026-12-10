@@ -364,7 +364,7 @@ ALTER TABLE urls ADD COLUMN genre_id INTEGER REFERENCES genres(id);       -- lat
 --   match_type IN ('app','domain','url_prefix','genre','title'); genre pattern: genre name, case-insensitive
 ```
 
-Settings keys: `day_start_hour` (0–23, default 4), `afk.default_s`, `afk.browser_s`, `afk.game_s`, `ui.default_level`, `ui.block_levels` (JSON map), `pin.hash` (Argon2id PHC string), `pin.detailed_requires_pin`, `pin.failures`, `pin.locked_until_ms`, `tracking.paused_until_ms`, `tracking.private_mode`, `blacklist.apps` (JSON array; same effect as an ignore app rule without `record_duration`), `url.query_allowlist` (JSON map domain → keys), `app.last_version` (§10.1), `overlay.hotkey`, `overlay.corner`, `overlay.opacity`, `overlay.auto_hide` (§9.10).
+Settings keys: `day_start_hour` (0–23, default 4), `afk.default_s`, `afk.browser_s`, `afk.game_s`, `ui.default_level`, `ui.block_levels` (JSON map), `pin.hash` (Argon2id PHC string), `pin.detailed_requires_pin`, `pin.failures`, `pin.locked_until_ms`, `tracking.paused_until_ms`, `tracking.private_mode`, `blacklist.apps` (JSON array; same effect as an ignore app rule without `record_duration`), `url.query_allowlist` (JSON map domain → keys), `app.last_version` (§10.1), `overlay.enabled`, `overlay.visible`, `overlay.hotkey`, `overlay.position`, `overlay.items`, `overlay.opacity`, `overlay.auto_hide` (§9.10).
 
 ### 5.1 URL normalization
 
@@ -640,6 +640,7 @@ Blocks: **Browser**, **Games**, **Apps**, plus summary cards (Active/Passive/AFK
 - **General:** "Start with Windows" (prod only; dev shows a note instead, task 3.8), day start hour.
 - **AFK:** global/browser/game thresholds; per-app overrides (table of seen apps with kind, threshold and passive policy).
 - **Browser extension:** connection status per browser, extension ID, "re-register native host" button.
+- **Overlay** (§9.10): enable switch, hotkey (with the "held by another app" warning), position (corner presets, Move), items, opacity, auto-hide; the exclusive-fullscreen note.
 - **Data:** DB location and size.
 - **About.**
 
@@ -686,23 +687,26 @@ All commands are typed. TS wrappers live in `app/src/api/`.
 
 🔒 = requires an unlocked PIN session (when a PIN is set).
 
-### 9.10 In-game overlay (task 3.11)
+### 9.10 Overlay (task 3.11)
 
-A small always-on-top window over the game showing the current game, the session time and today's played / AFK time for it.
+A small always-on-top window over whatever is in front (any app, not only games) with the current app and today's time. (Owner change after 0.3.0: it was planned as an in-game overlay.)
 
-- **No injection, ever.** The overlay is an ordinary top-level window of the app. Nothing is injected into, hooked in or read from game processes (no DLLs, no graphics-API hooks, no memory reads): anti-cheat systems treat those as cheats.
-- **Window:** a separate Tauri window `overlay`: transparent, no decorations or shadow, always on top, not in the taskbar, never focused (shown without activation, so the game keeps focus and input) and click-through (`set_ignore_cursor_events(true)`). About 260 × 90 px, at the chosen corner of the monitor the game is on, with a 16 px margin.
-- **Fullscreen:** works over borderless-windowed (and windowed) games. **Exclusive fullscreen is not supported in v1:** the game owns the display there and topmost windows are not drawn over it. Settings and the README say so and suggest borderless mode. A later option for exclusive fullscreen is an Xbox Game Bar widget (task 8.10).
-- **Content** (privacy-filtered like the tray; an alias or "Private time" replaces the name):
-  - the game's display name;
-  - **session time:** since this game came to the front; it continues through AFK and through other apps in front for under 5 min, and restarts after longer;
-  - **played / AFK today** for this game (active and AFK, as in the Games block).
-  - Data comes from the live event (§3.2, task 3.5.1) plus the stored day totals; the overlay counts as an open window for the emitter.
-- **Showing and hiding:**
-  - A global hotkey toggles it (`overlay.hotkey`, default `Ctrl+Shift+O`; `tauri-plugin-global-shortcut`). A hotkey another app holds is reported in Settings, not retried.
-  - `overlay.auto_hide` (default on): shown only while a `game`-kind app is in front; it hides when another app comes to the front and reappears with the game (if toggled on).
-- **Settings** (first part of the Settings screen; the P.3 settings store takes them over): hotkey, corner (`top_left` / `top_right` / `bottom_left` / `bottom_right`, default `top_right`), opacity (30–100 %, default 85 %), auto-hide.
-- **Resource budget:** the window, and so its WebView, exists only while shown; hidden means destroyed, as with the dashboard. Shown, it adds one WebView2 renderer: its RAM and CPU are measured over a game session and recorded in `docs/PERF.md`. If that is far over budget, a native layered Win32 window drawing the few lines of text is the fallback (no WebView at all).
+- **No injection, ever.** The overlay is an ordinary top-level window of the app. Nothing is injected into, hooked in or read from other processes (no DLLs, no graphics-API hooks, no memory reads): anti-cheat systems treat those as cheats.
+- **Window:** a separate Tauri window `overlay`: transparent, no decorations or shadow, always on top, not in the taskbar, about 260 px wide and as tall as its shown items. It **never takes focus** (created without activation and `WS_EX_NOACTIVATE`, so the app in front keeps focus and input) and is **click-through** (`set_ignore_cursor_events(true)`), except in Move mode.
+- **Fullscreen:** works over windowed and borderless-windowed apps and games. **Exclusive fullscreen is not supported in v1:** the game owns the display there and topmost windows are not drawn over it. Settings and the README say so and suggest borderless mode. A later option for exclusive fullscreen is an Xbox Game Bar widget (task 8.10).
+- **Enable switch:** `overlay.enabled` (default off). Off: no window, no hotkey registered, no overlay work at all. On: the hotkey is registered and the overlay starts shown or hidden as it was last (`overlay.visible`, default on).
+- **Hotkey:** global, configurable (`overlay.hotkey`, default `Ctrl+Shift+O`; `tauri-plugin-global-shortcut`); it toggles `overlay.visible`. If registering fails (another app holds the shortcut), Settings shows a warning with the shortcut and the overlay can still be toggled from Settings; it is not retried until the hotkey or the switch changes. A changed hotkey is applied at once (old one unregistered first).
+- **Position:** `overlay.position`, either a corner preset (`top_left` / `top_right` / `bottom_left` / `bottom_right`, default `top_right`, 16 px from the work area edges of the monitor the window in front is on) or a custom position saved by Move mode: the monitor (by device name) and the window's top-left offset in physical px from that monitor's work area. A custom position is used on its monitor; if that monitor is gone, it falls back to the primary monitor; in both cases it is clamped so the whole overlay is on the work area (e.g. after a resolution change).
+- **Move mode** (a "Move" button in Settings): the overlay is shown, becomes interactive (not click-through, may take focus) with a visible frame, and can be dragged anywhere. "Done" on the overlay (or Esc) saves the custom position and makes it click-through again; "Cancel" keeps the old position. A corner preset picked in Settings replaces a custom position.
+- **Content** (privacy-filtered like the tray: an alias or "Private time" replaces the app name; never titles or URLs), each item toggleable in `overlay.items` (all on by default):
+  - `app`: the app in front (name, alias or Private time) and the **time on it**: since it last came to the front; AFK does not restart it; Away, Desktop or another app in front does. Desktop and Away show as such, without a time.
+  - `today`: today's used, active and AFK time (all apps, as the summary card), each shown separately (`used`, `active`, `afk` toggles).
+  - `game`: only while a `game`-kind app is in front: its played (active) and AFK time today (as the Games block, for this game).
+  - Numbers come from Rust (stored totals up to the settled point plus the live event, §3.2, task 3.5.1), never computed from raw segments in the UI. The overlay counts as an open window for the emitter.
+- **Opacity:** `overlay.opacity`, 30–100 %, default 85 %.
+- **Auto-hide:** `overlay.auto_hide`: `off` (default) or `games` (shown only while a `game`-kind app is in front; it hides when another app comes to the front and comes back with a game, if visible is on). Move mode ignores auto-hide.
+- **Settings:** an Overlay section in Settings (§9.7) with all of the above; the P.3 settings store takes these keys over.
+- **Resource budget:** the window, and so its WebView, exists only while shown; hidden (by the hotkey, auto-hide or the switch) means destroyed, as with the dashboard. Shown, it adds one WebView2 renderer: its RAM and CPU are measured shown and hidden and recorded in `docs/PERF.md`. If that is far over budget, a native layered Win32 window drawing the few lines of text is the fallback (no WebView at all). While enabled and hidden with auto-hide `games`, a once-a-second check of the front app's kind decides when to show it; nothing else runs.
 
 ## 10. Non-functional requirements
 
