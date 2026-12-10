@@ -356,6 +356,7 @@ mod tests {
             now_ms: now,
             pieces,
             current: current.map(|key| CurrentFocus { key, since_ms: 5 }),
+            session: None,
             pending_since_ms: None,
         }
     }

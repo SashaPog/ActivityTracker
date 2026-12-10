@@ -9,6 +9,7 @@ import {
   type WidgetPayload,
 } from "../api";
 import { formatDuration, nowLabelText } from "../format";
+import { appLineText } from "./appLine";
 import { blockBars, formatClock, stateBar } from "./view";
 
 const STATE_LABELS: Record<FocusState, string> = {
@@ -62,7 +63,7 @@ function Card({ w }: { w: Extract<WidgetPayload, { id: "card" }> }) {
     w.session_ms === null &&
     !w.bar &&
     w.used_ms === null &&
-    !w.game_on;
+    !w.app_line_on;
   return (
     <div className="ov-panel ov-card">
       {w.label && (
@@ -95,11 +96,15 @@ function Card({ w }: { w: Extract<WidgetPayload, { id: "card" }> }) {
           </span>
         </div>
       )}
-      {w.game_on && (
-        <div className="ov-line ov-muted">
-          {w.game &&
-            `${w.game.name} · played ${formatDuration(w.game.played_ms)} · AFK ${formatDuration(w.game.afk_ms)}`}
-        </div>
+      {w.app_line_on && (
+        <>
+          <div className="ov-line ov-muted">
+            {w.app_line && appLineText(w.app_line).main}
+          </div>
+          <div className="ov-line ov-muted">
+            {w.app_line && appLineText(w.app_line).site}
+          </div>
+        </>
       )}
       {empty && <span className="ov-muted">Card</span>}
     </div>

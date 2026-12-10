@@ -25,8 +25,8 @@ use tauri_plugin_global_shortcut::{GlobalShortcutExt, ShortcutState};
 use tracker_core::collector::LiveSnapshot;
 use tracker_core::model::{Rect, State as FocusState};
 use tracker_core::overlay::{
-    self as core, Game, Layout, Monitor, OverlayData, OverlaySettings, Panel, PanelPlan, Placement,
-    Today, WidgetId,
+    self as core, AppLine, Layout, Monitor, OverlayData, OverlaySettings, Panel, PanelPlan,
+    Placement, Today, WidgetId,
 };
 
 use crate::Tracker;
@@ -129,18 +129,31 @@ impl From<Today> for TodayDto {
 }
 
 #[derive(Debug, Clone, Serialize)]
-struct GameDto {
-    name: String,
-    played_ms: i64,
+struct AppLineDto {
+    label: NowLabelDto,
+    /// A game: `used_ms` is played time.
+    game: bool,
+    used_ms: i64,
     afk_ms: i64,
+    site: Option<SiteTodayDto>,
 }
 
-impl From<Game> for GameDto {
-    fn from(g: Game) -> Self {
+#[derive(Debug, Clone, Serialize)]
+struct SiteTodayDto {
+    domain: String,
+    today_ms: i64,
+}
+
+impl From<AppLine> for AppLineDto {
+    fn from(l: AppLine) -> Self {
         Self {
-            name: g.name,
-            played_ms: g.played_ms,
-            afk_ms: g.afk_ms,
+            label: l.label.into(),
+            game: l.game,
+            used_ms: l.used_ms,
+            afk_ms: l.afk_ms,
+            site: l
+                .site
+                .map(|(domain, today_ms)| SiteTodayDto { domain, today_ms }),
         }
     }
 }
@@ -166,9 +179,9 @@ enum WidgetDto {
         /// Today's used and AFK time.
         used_ms: Option<i64>,
         afk_ms: Option<i64>,
-        /// Whether the game line is on (it keeps its room).
-        game_on: bool,
-        game: Option<GameDto>,
+        /// Whether the app-today line is on (it keeps its room).
+        app_line_on: bool,
+        app_line: Option<AppLineDto>,
     },
     Blocks {
         label: Option<NowLabelDto>,
@@ -204,8 +217,8 @@ fn widget_dto(id: WidgetId, s: &OverlaySettings, d: &OverlayData) -> WidgetDto {
                 bar: v.bar.map(Into::into),
                 used_ms: v.today.map(|t| t.0),
                 afk_ms: v.today.map(|t| t.1),
-                game_on: s.widgets.card.items.game,
-                game: v.game.map(Into::into),
+                app_line_on: s.widgets.card.items.app_today,
+                app_line: v.app_line.map(Into::into),
             }
         }
         WidgetId::Blocks => {
@@ -535,9 +548,15 @@ pub fn prepare(app: &AppHandle, snap: Option<&LiveSnapshot>, conn: &Connection) 
     let data = snap
         .filter(|_| core::should_show(&settings, move_mode, front_game.unwrap_or(true)))
         .and_then(|snap| {
-            core::overlay_data(conn, &Local, day_start(conn), snap)
-                .map_err(|e| tracing::warn!(error = %e, "overlay update failed"))
-                .ok()
+            core::overlay_data(
+                conn,
+                &Local,
+                day_start(conn),
+                snap,
+                settings.session_keep_ms(),
+            )
+            .map_err(|e| tracing::warn!(error = %e, "overlay update failed"))
+            .ok()
         });
     Prepared {
         settings,
@@ -687,10 +706,12 @@ mod tests {
                 games_ms: 4,
                 apps_ms: 6,
             },
-            game: Some(Game {
-                name: "Space Game".into(),
-                played_ms: 7,
+            app_line: Some(AppLine {
+                label: NowLabel::App("Space Game".into()),
+                game: true,
+                used_ms: 7,
                 afk_ms: 1,
+                site: None,
             }),
         }
     }
@@ -732,8 +753,9 @@ mod tests {
                      "session_ms": 5000, "afk_ms": null},
                     {"id": "card", "label": {"type": "private"}, "site": null, "state": "active",
                      "session_ms": 5000, "bar": null, "used_ms": 13, "afk_ms": 2,
-                     "game_on": true,
-                     "game": {"name": "Space Game", "played_ms": 7, "afk_ms": 1}}
+                     "app_line_on": true,
+                     "app_line": {"label": {"type": "app", "name": "Space Game"}, "game": true,
+                                  "used_ms": 7, "afk_ms": 1, "site": null}}
                 ]
             })
         );

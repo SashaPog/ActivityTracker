@@ -75,6 +75,16 @@ impl TopEntry {
 
 /// The top `limit` entries of `block` in `range`: most used time first, then
 /// most active time, then by name. Away and desktop time are not counted.
+/// Used time of one site (registrable domain) in `range`, as the Browser
+/// block counts it (no alias or private time).
+pub fn site_used_ms(conn: &Connection, range: TimeRange, domain: &str) -> Result<i64> {
+    Ok(sites(conn, range)?
+        .iter()
+        .filter(|e| matches!(&e.key, TopKey::Site(d) if d == domain))
+        .map(|e| e.active_ms + e.passive_ms + e.afk_ms)
+        .sum())
+}
+
 pub fn stats_top(conn: &Connection, range: TimeRange, block: Block, limit: u32) -> Result<TopList> {
     let mut entries = match block {
         Block::Browser => sites(conn, range)?,

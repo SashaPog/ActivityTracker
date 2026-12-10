@@ -13,6 +13,8 @@
 //! Shorter pending time (the second or two since the last keypress during
 //! normal use) counts as the active time it almost always is.
 
+use std::collections::HashMap;
+
 use super::{Collector, SegmentStore};
 use crate::model::{AliasId, AppId, HEARTBEAT_MS, SampleKey, State};
 
@@ -47,12 +49,126 @@ pub struct LiveSnapshot {
     /// The time in `[settled_ms, now_ms)`, in order, not overlapping.
     pub pieces: Vec<LivePiece>,
     pub current: Option<CurrentFocus>,
+    /// The current focus's session chain (task 3.12.1): its runs since the
+    /// last Away, for the overlay's session rule.
+    pub session: Option<SessionChain>,
     /// Start of the shown pending time ("last 40 s pending · no input").
     pub pending_since_ms: Option<i64>,
 }
 
-/// Who is in front, ignoring the state and the title.
+/// The longest break a session can be kept over (Settings → Overlay
+/// "Keep for N min", N ≤ 30; task 3.12.1).
+pub const MAX_SESSION_KEEP_MS: i64 = 30 * 60_000;
+
+/// A break in a session chain: `gap_ms` with other apps (or desktop, or no
+/// samples) in front, then a run of the same app from `start_ms`.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct SessionBreak {
+    pub gap_ms: i64,
+    pub start_ms: i64,
+}
+
+/// The runs of one app (identity) since the last Away, linked by breaks of
+/// at most [`MAX_SESSION_KEEP_MS`]. Only the breaks that can end a session
+/// for some N are kept: each is longer than every later one, so the list
+/// stays short.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct SessionChain {
+    /// Start of the chain's first run.
+    pub start_ms: i64,
+    /// Oldest first, strictly decreasing `gap_ms`.
+    pub breaks: Vec<SessionBreak>,
+}
+
+impl SessionChain {
+    /// Where the session starts with `keep_ms` (`None`: "Restart on switch",
+    /// the current run's start `run_start_ms`). Breaks up to `keep_ms`
+    /// continue the session; a longer one starts it after the break.
+    pub fn session_start(&self, keep_ms: Option<i64>, run_start_ms: i64) -> i64 {
+        let Some(keep) = keep_ms else {
+            return run_start_ms;
+        };
+        self.breaks
+            .iter()
+            .rev()
+            .find(|b| b.gap_ms > keep)
+            .map_or(self.start_ms, |b| b.start_ms)
+    }
+}
+
+#[derive(Debug, Clone)]
+struct Tracked {
+    run_start_ms: i64,
+    last_end_ms: i64,
+    chain: SessionChain,
+}
+
+/// The session chain per identity, updated with each sample.
+#[derive(Debug, Default)]
+pub(super) struct Sessions {
+    chains: HashMap<Identity, Tracked>,
+}
+
+impl Sessions {
+    /// Notes the current focus run. Away ends every session.
+    pub(super) fn observe(&mut self, f: &Focus) {
+        if f.identity == Identity::Away {
+            self.chains.clear();
+            return;
+        }
+        match self.chains.get_mut(&f.identity) {
+            Some(t) if t.run_start_ms == f.since_ms => {
+                t.last_end_ms = t.last_end_ms.max(f.end_ms);
+            }
+            Some(t) => {
+                let gap = f.since_ms - t.last_end_ms;
+                if !(0..=MAX_SESSION_KEEP_MS).contains(&gap) {
+                    t.chain = SessionChain {
+                        start_ms: f.since_ms,
+                        breaks: Vec::new(),
+                    };
+                } else {
+                    while t.chain.breaks.last().is_some_and(|b| b.gap_ms <= gap) {
+                        t.chain.breaks.pop();
+                    }
+                    t.chain.breaks.push(SessionBreak {
+                        gap_ms: gap,
+                        start_ms: f.since_ms,
+                    });
+                }
+                t.run_start_ms = f.since_ms;
+                t.last_end_ms = f.end_ms;
+            }
+            None => {
+                self.chains.insert(
+                    f.identity,
+                    Tracked {
+                        run_start_ms: f.since_ms,
+                        last_end_ms: f.end_ms,
+                        chain: SessionChain {
+                            start_ms: f.since_ms,
+                            breaks: Vec::new(),
+                        },
+                    },
+                );
+            }
+        }
+        // Chains that can no longer continue.
+        if self.chains.len() > 1 {
+            let now = f.end_ms;
+            self.chains
+                .retain(|_, t| now - t.last_end_ms <= MAX_SESSION_KEEP_MS);
+        }
+    }
+
+    /// The chain of `f`'s identity.
+    pub(super) fn chain(&self, f: &Focus) -> Option<SessionChain> {
+        self.chains.get(&f.identity).map(|t| t.chain.clone())
+    }
+}
+
+/// Who is in front, ignoring the state and the title.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 enum Identity {
     Away,
     Focus {
@@ -178,15 +294,18 @@ impl<S: SegmentStore> Collector<S> {
         }
         pieces.sort_by_key(|p| p.start_ms);
 
-        let current = open.and(self.focus).map(|f| CurrentFocus {
+        let focus = open.and(self.focus);
+        let current = focus.map(|f| CurrentFocus {
             key: f.key,
             since_ms: f.since_ms,
         });
+        let session = focus.and_then(|f| self.sessions.chain(&f));
         LiveSnapshot {
             settled_ms,
             now_ms,
             pieces,
             current,
+            session,
             pending_since_ms,
         }
     }
@@ -209,5 +328,165 @@ fn push_clipped(
             key,
             pending,
         });
+    }
+}
+
+#[cfg(test)]
+mod session_tests {
+    use super::*;
+    use crate::model::{AwayReason, Layer};
+
+    const SEC: i64 = 1000;
+    const MIN: i64 = 60 * SEC;
+
+    /// Who a test sample is: an app id, desktop or away.
+    #[derive(Clone, Copy)]
+    enum Who {
+        App(i64),
+        AppAfk(i64),
+        Desktop,
+        Away,
+    }
+
+    fn key(w: Who) -> SampleKey {
+        let (app, state) = match w {
+            Who::App(a) => (Some(AppId(a)), State::Active),
+            Who::AppAfk(a) => (Some(AppId(a)), State::Afk),
+            Who::Desktop => (None, State::Active),
+            Who::Away => return SampleKey::away(AwayReason::Lock),
+        };
+        SampleKey {
+            layer: Layer::Main,
+            state,
+            app_id: app,
+            title_id: None,
+            url_id: None,
+            site_id: None,
+            alias_id: None,
+            private: false,
+            away_reason: None,
+        }
+    }
+
+    /// Feeds 1 s samples for each `(who, minutes)` in turn; returns the
+    /// session start of what is in front at the end for `keep_ms`.
+    fn session_start(timeline: &[(Who, i64)], keep_ms: Option<i64>) -> i64 {
+        let mut focus = None;
+        let mut sessions = Sessions::default();
+        let mut t = 0;
+        for &(who, minutes) in timeline {
+            let end = t + minutes * MIN;
+            while t < end {
+                Focus::track(&mut focus, &key(who), t);
+                if let Some(f) = &focus {
+                    sessions.observe(f);
+                }
+                t += SEC;
+            }
+        }
+        let f = focus.expect("focus");
+        sessions
+            .chain(&f)
+            .map_or(f.since_ms, |c| c.session_start(keep_ms, f.since_ms))
+    }
+
+    const KEEP5: Option<i64> = Some(5 * MIN);
+
+    #[test]
+    fn restart_on_switch_restarts_on_any_other_app() {
+        let t = [(Who::App(1), 10), (Who::App(2), 1), (Who::App(1), 3)];
+        assert_eq!(session_start(&t, None), 11 * MIN);
+    }
+
+    #[test]
+    fn keep_continues_a_b_a_within_n() {
+        let t = [(Who::App(1), 10), (Who::App(2), 3), (Who::App(1), 3)];
+        assert_eq!(session_start(&t, KEEP5), 0);
+        // Several short switches in a row still continue.
+        let t = [
+            (Who::App(1), 10),
+            (Who::App(2), 4),
+            (Who::App(1), 2),
+            (Who::App(3), 2),
+            (Who::App(1), 1),
+        ];
+        assert_eq!(session_start(&t, KEEP5), 0);
+    }
+
+    #[test]
+    fn keep_boundary_is_inclusive() {
+        // The gap runs from the last sample's end (1 s after it) to the
+        // next sample: B for exactly N minutes is a gap of N.
+        let t = [(Who::App(1), 10), (Who::App(2), 5), (Who::App(1), 1)];
+        assert_eq!(session_start(&t, KEEP5), 0);
+        let t = [
+            (Who::App(1), 10),
+            (Who::App(2), 5),
+            (Who::Desktop, 0),
+            (Who::App(1), 1),
+        ];
+        assert_eq!(session_start(&t, KEEP5), 0);
+        // One second longer restarts.
+        let mut focus = None;
+        let mut sessions = Sessions::default();
+        let mut t = 0;
+        let mut feed = |who: Who, ms: i64, t: &mut i64| {
+            let end = *t + ms;
+            while *t < end {
+                Focus::track(&mut focus, &key(who), *t);
+                if let Some(f) = &focus {
+                    sessions.observe(f);
+                }
+                *t += SEC;
+            }
+        };
+        feed(Who::App(1), 10 * MIN, &mut t);
+        feed(Who::App(2), 5 * MIN + SEC, &mut t);
+        feed(Who::App(1), MIN, &mut t);
+        let f = focus.expect("focus");
+        let start = sessions
+            .chain(&f)
+            .expect("chain")
+            .session_start(KEEP5, f.since_ms);
+        assert_eq!(start, 15 * MIN + SEC);
+    }
+
+    #[test]
+    fn keep_restarts_after_a_longer_break_and_n_is_per_call() {
+        let t = [(Who::App(1), 10), (Who::App(2), 8), (Who::App(1), 2)];
+        assert_eq!(session_start(&t, KEEP5), 18 * MIN);
+        assert_eq!(session_start(&t, Some(10 * MIN)), 0);
+    }
+
+    #[test]
+    fn desktop_counts_as_another_app() {
+        let t = [(Who::App(1), 10), (Who::Desktop, 8), (Who::App(1), 2)];
+        assert_eq!(session_start(&t, KEEP5), 18 * MIN);
+        let t = [(Who::App(1), 10), (Who::Desktop, 2), (Who::App(1), 2)];
+        assert_eq!(session_start(&t, KEEP5), 0);
+    }
+
+    #[test]
+    fn away_always_restarts_and_afk_never_does() {
+        let t = [(Who::App(1), 10), (Who::Away, 1), (Who::App(1), 2)];
+        assert_eq!(session_start(&t, KEEP5), 11 * MIN);
+        let t = [(Who::App(1), 10), (Who::AppAfk(1), 20), (Who::App(1), 2)];
+        assert_eq!(session_start(&t, KEEP5), 0);
+        assert_eq!(session_start(&t, None), 0);
+    }
+
+    #[test]
+    fn longer_old_breaks_still_end_the_session() {
+        // A 8-min break, then a 2-min one: N = 5 starts after the 8-min one.
+        let t = [
+            (Who::App(1), 10),
+            (Who::App(2), 8),
+            (Who::App(1), 3),
+            (Who::App(2), 2),
+            (Who::App(1), 1),
+        ];
+        assert_eq!(session_start(&t, KEEP5), 18 * MIN);
+        assert_eq!(session_start(&t, Some(MIN)), 23 * MIN);
+        assert_eq!(session_start(&t, Some(30 * MIN)), 0);
     }
 }

@@ -16,6 +16,8 @@ pub const POSITION: &str = "overlay.position";
 pub const WIDGETS: &str = "overlay.widgets";
 pub const OPACITY: &str = "overlay.opacity";
 pub const AUTO_HIDE: &str = "overlay.auto_hide";
+pub const SESSION_RULE: &str = "overlay.session_rule";
+pub const SESSION_KEEP_MIN: &str = "overlay.session_keep_min";
 /// The 3.11 item toggles, read only to migrate them into widget B.
 pub const LEGACY_ITEMS: &str = "overlay.items";
 
@@ -23,6 +25,9 @@ pub const DEFAULT_HOTKEY: &str = "Ctrl+Shift+O";
 pub const MIN_OPACITY: u8 = 30;
 pub const MAX_OPACITY: u8 = 100;
 pub const DEFAULT_OPACITY: u8 = 85;
+pub const MIN_SESSION_KEEP_MIN: u8 = 1;
+pub const MAX_SESSION_KEEP_MIN: u8 = 30;
+pub const DEFAULT_SESSION_KEEP_MIN: u8 = 5;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
@@ -107,8 +112,9 @@ pub struct CardItems {
     pub bar: bool,
     #[serde(default = "yes")]
     pub today: bool,
-    #[serde(default = "yes")]
-    pub game: bool,
+    /// The "app today" line (3.12.1; stored as `game` before).
+    #[serde(default = "yes", alias = "game")]
+    pub app_today: bool,
 }
 
 /// C: Browser / Games / Apps today.
@@ -141,7 +147,7 @@ all_on!(CardItems {
     session,
     bar,
     today,
-    game
+    app_today
 });
 all_on!(BlocksItems {
     app,
@@ -277,6 +283,18 @@ pub enum AutoHide {
     Games,
 }
 
+/// When the overlay's session clock restarts (task 3.12.1).
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum SessionRule {
+    /// Any other app in front restarts it.
+    Restart,
+    /// It continues when the same app comes back within
+    /// `session_keep_min` minutes (and no Away came between).
+    #[default]
+    Keep,
+}
+
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct OverlaySettings {
     pub enabled: bool,
@@ -290,6 +308,20 @@ pub struct OverlaySettings {
     /// 30–100 (%).
     pub opacity: u8,
     pub auto_hide: AutoHide,
+    pub session_rule: SessionRule,
+    /// 1–30 (min), for [`SessionRule::Keep`].
+    pub session_keep_min: u8,
+}
+
+impl OverlaySettings {
+    /// The longest break a session continues over; `None` restarts it on
+    /// any switch.
+    pub fn session_keep_ms(&self) -> Option<i64> {
+        match self.session_rule {
+            SessionRule::Restart => None,
+            SessionRule::Keep => Some(i64::from(self.session_keep_min) * 60_000),
+        }
+    }
 }
 
 impl Default for OverlaySettings {
@@ -303,6 +335,8 @@ impl Default for OverlaySettings {
             widgets: Widgets::default(),
             opacity: DEFAULT_OPACITY,
             auto_hide: AutoHide::Off,
+            session_rule: SessionRule::Keep,
+            session_keep_min: DEFAULT_SESSION_KEEP_MIN,
         }
     }
 }
@@ -408,6 +442,12 @@ pub fn validate(mut s: OverlaySettings) -> Result<OverlaySettings> {
             reason: "must be 30-100",
         });
     }
+    if !(MIN_SESSION_KEEP_MIN..=MAX_SESSION_KEEP_MIN).contains(&s.session_keep_min) {
+        return Err(Error::InvalidSetting {
+            key: SESSION_KEEP_MIN,
+            reason: "must be 1-30",
+        });
+    }
     s.widgets.normalize();
     Ok(s)
 }
@@ -457,7 +497,7 @@ fn migrate(items: LegacyItems) -> Widgets {
         session: items.app,
         bar: items.active,
         today: items.used || items.afk,
-        game: items.game,
+        app_today: items.game,
     };
     w
 }
@@ -474,6 +514,16 @@ pub fn load(conn: &Connection) -> Result<OverlaySettings> {
         }
     };
     let opacity: u8 = read(conn, OPACITY, d.opacity)?;
+    let keep: u8 = read(conn, SESSION_KEEP_MIN, d.session_keep_min)?;
+    let keep = if (MIN_SESSION_KEEP_MIN..=MAX_SESSION_KEEP_MIN).contains(&keep) {
+        keep
+    } else {
+        tracing::warn!(
+            key = SESSION_KEEP_MIN,
+            "invalid setting value; using the default"
+        );
+        d.session_keep_min
+    };
     let mut widgets = match read_opt::<Widgets>(conn, WIDGETS)? {
         Some(w) => w,
         None => read_opt::<LegacyItems>(conn, LEGACY_ITEMS)?
@@ -490,6 +540,8 @@ pub fn load(conn: &Connection) -> Result<OverlaySettings> {
         widgets,
         opacity: opacity.clamp(MIN_OPACITY, MAX_OPACITY),
         auto_hide: read(conn, AUTO_HIDE, d.auto_hide)?,
+        session_rule: read(conn, SESSION_RULE, d.session_rule)?,
+        session_keep_min: keep,
     })
 }
 
@@ -515,6 +567,8 @@ pub fn save(conn: &mut Connection, s: OverlaySettings) -> Result<OverlaySettings
     write(&tx, WIDGETS, &s.widgets)?;
     write(&tx, OPACITY, &s.opacity)?;
     write(&tx, AUTO_HIDE, &s.auto_hide)?;
+    write(&tx, SESSION_RULE, &s.session_rule)?;
+    write(&tx, SESSION_KEEP_MIN, &s.session_keep_min)?;
     tx.execute("DELETE FROM settings WHERE key = ?1", [LEGACY_ITEMS])?;
     tx.commit()?;
     Ok(s)
@@ -548,6 +602,42 @@ mod tests {
         assert_eq!(s.widgets.on_in_order(), [WidgetId::Card], "only B");
         assert_eq!(s.widgets.order, WidgetId::ALL);
         assert_eq!(s.widgets.card.items, CardItems::default());
+        assert_eq!(s.session_rule, SessionRule::Keep);
+        assert_eq!(s.session_keep_min, 5);
+        assert_eq!(s.session_keep_ms(), Some(5 * 60_000));
+    }
+
+    #[test]
+    fn session_rule_round_trips_and_restart_has_no_keep() {
+        let mut conn = open_in_memory().expect("db");
+        let s = OverlaySettings {
+            session_rule: SessionRule::Restart,
+            session_keep_min: 30,
+            ..OverlaySettings::default()
+        };
+        save(&mut conn, s.clone()).expect("save");
+        let back = load(&conn).expect("load");
+        assert_eq!(back, s);
+        assert_eq!(back.session_keep_ms(), None);
+        assert_eq!(
+            get_setting(&conn, SESSION_RULE).expect("get").as_deref(),
+            Some("\"restart\"")
+        );
+    }
+
+    #[test]
+    fn the_3_12_game_item_loads_as_app_today() {
+        let conn = open_in_memory().expect("db");
+        set(
+            &conn,
+            WIDGETS,
+            r#"{"order":["card","pill","blocks"],"card":{"on":true,"items":{"game":false}}}"#,
+        );
+        let s = load(&conn).expect("load");
+        assert!(!s.widgets.card.items.app_today);
+        assert!(s.widgets.card.items.today);
+        let json = serde_json::to_string(&s.widgets).expect("json");
+        assert!(json.contains("\"app_today\":false") && !json.contains("\"game\""));
     }
 
     #[test]
@@ -576,6 +666,8 @@ mod tests {
             widgets,
             opacity: 30,
             auto_hide: AutoHide::Games,
+            session_rule: SessionRule::Restart,
+            session_keep_min: 12,
         };
         let stored = save(&mut conn, s).expect("save");
         assert_eq!(stored.hotkey, "Ctrl+Shift+F9", "canonical form");
@@ -628,7 +720,7 @@ mod tests {
                 session: true,
                 bar: false,
                 today: true,
-                game: false
+                app_today: false
             }
         );
         save(&mut conn, s.clone()).expect("save");
@@ -655,6 +747,27 @@ mod tests {
             ..OverlaySettings::default()
         };
         assert!(save(&mut conn, s).is_err());
+        for keep in [0, 31, 255] {
+            let s = OverlaySettings {
+                enabled: true,
+                session_keep_min: keep,
+                ..OverlaySettings::default()
+            };
+            assert!(matches!(
+                save(&mut conn, s),
+                Err(Error::InvalidSetting {
+                    key: SESSION_KEEP_MIN,
+                    ..
+                })
+            ));
+        }
+        for keep in [1, 30] {
+            let s = OverlaySettings {
+                session_keep_min: keep,
+                ..OverlaySettings::default()
+            };
+            assert!(validate(s).is_ok());
+        }
         assert_eq!(get_setting(&conn, ENABLED).expect("get"), None);
     }
 
@@ -668,6 +781,8 @@ mod tests {
             (POSITION, "{\"type\":\"middle\"}"),
             (LAYOUT, "\"grid\""),
             (WIDGETS, "[1,2]"),
+            (SESSION_RULE, "\"sometimes\""),
+            (SESSION_KEEP_MIN, "45"),
         ] {
             set(&conn, k, v);
         }
@@ -678,6 +793,8 @@ mod tests {
         assert_eq!(s.position, Position::default());
         assert_eq!(s.layout, Layout::Combined);
         assert_eq!(s.widgets, Widgets::default());
+        assert_eq!(s.session_rule, SessionRule::Keep);
+        assert_eq!(s.session_keep_min, 5, "45 is out of range: default");
     }
 
     #[test]

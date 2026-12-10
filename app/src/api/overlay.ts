@@ -23,7 +23,8 @@ export interface CardItems {
   session: boolean;
   bar: boolean;
   today: boolean;
-  game: boolean;
+  /** The "app today" line (stored as `game` before 3.12.1). */
+  app_today: boolean;
 }
 
 export interface BlocksItems {
@@ -61,6 +62,10 @@ export interface OverlaySettings {
   /** 30–100 (%). */
   opacity: number;
   auto_hide: "off" | "games";
+  /** "keep": the session continues within `session_keep_min`; "restart": any switch restarts it. */
+  session_rule: "keep" | "restart";
+  /** 1–30 minutes. */
+  session_keep_min: number;
 }
 
 export interface OverlayStatus {
@@ -126,9 +131,9 @@ export type WidgetPayload =
       bar: TodayStates | null;
       used_ms: number | null;
       afk_ms: number | null;
-      /** The game line is on (it keeps its room while no game is in front). */
-      game_on: boolean;
-      game: { name: string; played_ms: number; afk_ms: number } | null;
+      /** The app-today line is on (it keeps its room). */
+      app_line_on: boolean;
+      app_line: AppLine | null;
     }
   | {
       id: "blocks";
@@ -164,4 +169,15 @@ export function onOverlay(
   return getCurrentWebviewWindow().listen<OverlayPayload>("overlay", (e) => {
     cb(e.payload);
   });
+}
+
+/** What is in front and its time today (task 3.12.1). */
+export interface AppLine {
+  label: NowLabel;
+  /** A game: `used_ms` is played time. */
+  game: boolean;
+  used_ms: number;
+  afk_ms: number;
+  /** Browsers: the site in front and its time today. */
+  site: { domain: string; today_ms: number } | null;
 }

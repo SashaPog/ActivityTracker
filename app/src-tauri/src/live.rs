@@ -350,6 +350,7 @@ mod tests {
                 since_ms: t + 3000,
             }),
             pending_since_ms: Some(t + 3000),
+            session: None,
         };
         let dto = live_dto_in(&conn, &tz, &snap).expect("dto");
         let v = serde_json::to_value(&dto).expect("json");

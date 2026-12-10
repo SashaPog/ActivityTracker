@@ -50,7 +50,10 @@ use crate::platform::input::recent_synthetic_age;
 
 pub use away::AwayFlags;
 pub use browser::{Attribution, BrowserTabs};
-pub use live::{CurrentFocus, LivePiece, LiveSnapshot, PENDING_SHOW_MS};
+pub use live::{
+    CurrentFocus, LivePiece, LiveSnapshot, MAX_SESSION_KEEP_MS, PENDING_SHOW_MS, SessionBreak,
+    SessionChain,
+};
 pub use merger::{MERGE_GAP_MS, Merge, Merger};
 pub use pending::{Pending, PendingRun};
 pub use state::{Eval, Phase, StateMachine};
@@ -201,6 +204,8 @@ pub struct Collector<S> {
     /// The current focus (app, alias, private, desktop or away) and since
     /// when, for the live "Now" bar.
     focus: Option<live::Focus>,
+    /// Session chains per app for the overlay's session rule (task 3.12.1).
+    sessions: live::Sessions,
     /// Tracking is paused (SPEC §6.6): heartbeats are dropped and system
     /// events only update the away flags.
     paused: bool,
@@ -230,6 +235,7 @@ impl<S: SegmentStore> Collector<S> {
             floor_ms: i64::MIN,
             stored_until_ms: i64::MIN,
             focus: None,
+            sessions: live::Sessions::default(),
             paused: false,
             browsers: BrowserTabs::default(),
             allowlist: QueryAllowlist::default(),
@@ -573,7 +579,9 @@ impl<S: SegmentStore> Collector<S> {
     fn start_away(&mut self, t_ms: i64, after_ms: Option<i64>, reason: AwayReason) -> Result<()> {
         let start = after_ms.map_or(t_ms, |e| t_ms.max(e)).max(self.floor_ms);
         let key = SampleKey::away(reason);
-        self.focus = Some(live::Focus::start(&key, start));
+        let focus = live::Focus::start(&key, start);
+        self.sessions.observe(&focus);
+        self.focus = Some(focus);
         self.reopen(Segment::new(start, start, key)?);
         Ok(())
     }
@@ -604,6 +612,9 @@ impl<S: SegmentStore> Collector<S> {
 
     fn merge(&mut self, ts_ms: i64, key: SampleKey) -> Result<()> {
         live::Focus::track(&mut self.focus, &key, ts_ms);
+        if let Some(f) = &self.focus {
+            self.sessions.observe(f);
+        }
         if let Merge::Started { closed: Some(seg) } = self.merger.push(ts_ms, key)? {
             self.queue_closed(seg);
         }

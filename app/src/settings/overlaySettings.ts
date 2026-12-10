@@ -19,7 +19,7 @@ const LABELS: { [W in WidgetId]: [keyof Widgets[W]["items"], string][] } = {
     ["session", "Session time"],
     ["bar", "Today's state bar"],
     ["today", "Today used / AFK"],
-    ["game", "Game line"],
+    ["app_today", "App today"],
   ],
   blocks: [
     ["app", "App and session"],
@@ -57,4 +57,10 @@ export function moveWidget(w: Widgets, id: WidgetId, by: -1 | 1): Widgets {
   order[j] = id;
   order[i] = other;
   return { ...w, order };
+}
+
+/** A valid "Keep for N min" value (1–30, whole minutes), or `null`. */
+export function clampKeep(n: number): number | null {
+  if (!Number.isFinite(n)) return null;
+  return Math.min(30, Math.max(1, Math.round(n)));
 }

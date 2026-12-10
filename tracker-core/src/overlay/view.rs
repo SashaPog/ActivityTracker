@@ -8,11 +8,12 @@ use chrono::TimeZone;
 use rusqlite::{Connection, OptionalExtension, params};
 
 use super::settings::{BlocksItems, CardItems, PillItems};
+use crate::browser::psl::registrable_domain;
 use crate::collector::LiveSnapshot;
 use crate::error::Result;
 use crate::model::{SampleKey, State};
 use crate::stats::{
-    CLIPPED_MAIN, LiveTotals, NowLabel, TimeRange, day_of, day_range, live, stats_blocks,
+    self, CLIPPED_MAIN, LiveTotals, NowLabel, TimeRange, day_of, day_range, live, stats_blocks,
     stats_summary,
 };
 
@@ -54,12 +55,18 @@ pub struct BlockUse {
     pub apps_ms: i64,
 }
 
-/// The game in front (under its own name) and its time today.
+/// The "app today" line (task 3.12.1): what is in front (app, alias or
+/// private time, named as the label) and its time today. Games show played
+/// (active) time; a browser adds the site in front with its time today.
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub struct Game {
-    pub name: String,
-    pub played_ms: i64,
+pub struct AppLine {
+    pub label: NowLabel,
+    /// A `game`-kind app under its own name: `used_ms` is played time.
+    pub game: bool,
+    pub used_ms: i64,
     pub afk_ms: i64,
+    /// The site (eTLD+1) and its used time today.
+    pub site: Option<(String, i64)>,
 }
 
 /// Everything the widgets need, computed once per tick.
@@ -68,7 +75,7 @@ pub struct OverlayData {
     pub front: Option<Front>,
     pub today: Today,
     pub blocks: BlockUse,
-    pub game: Option<Game>,
+    pub app_line: Option<AppLine>,
 }
 
 /// Whether the app in front is a `game`-kind app (whatever its privacy), for
@@ -93,35 +100,28 @@ fn app_kind(conn: &Connection, app: i64) -> Result<Option<String>> {
     Ok(kind)
 }
 
-/// Stored active and AFK time of the plain app `app` in `range`, without its
-/// alias and private time (those must not be tied to the app's name).
-fn stored_app(conn: &Connection, range: TimeRange, app: i64) -> Result<(i64, i64)> {
-    let sql = format!(
-        "WITH {CLIPPED_MAIN} \
-         SELECT coalesce(sum(CASE WHEN state = 'active' THEN dur END), 0), \
-                coalesce(sum(CASE WHEN state = 'afk' THEN dur END), 0) \
-         FROM clipped WHERE app_id = ?3 AND alias_id IS NULL AND NOT private"
-    );
-    let r = conn
-        .prepare_cached(&sql)?
-        .query_row(params![range.from_ms, range.to_ms, app], |r| {
-            Ok((r.get(0)?, r.get(1)?))
-        })?;
-    Ok(r)
+/// Time of one identity in a range: used (incl. pending), active, AFK.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+struct IdTime {
+    used: i64,
+    active: i64,
+    afk: i64,
 }
 
-/// Stored AFK time in `range` of exactly the identity of `key` (same app,
-/// alias and private flag).
-fn stored_identity_afk(conn: &Connection, range: TimeRange, key: &SampleKey) -> Result<i64> {
+/// Stored time in `range` of exactly the identity of `key` (same app,
+/// alias and private flag), never tying alias or private time to the app.
+fn stored_identity(conn: &Connection, range: TimeRange, key: &SampleKey) -> Result<IdTime> {
     if range.to_ms <= range.from_ms {
-        return Ok(0);
+        return Ok(IdTime::default());
     }
     let sql = format!(
         "WITH {CLIPPED_MAIN} \
-         SELECT coalesce(sum(dur), 0) FROM clipped \
-         WHERE state = 'afk' AND app_id IS ?3 AND alias_id IS ?4 AND private = ?5"
+         SELECT coalesce(sum(CASE WHEN state != 'away' THEN dur END), 0), \
+                coalesce(sum(CASE WHEN state = 'active' THEN dur END), 0), \
+                coalesce(sum(CASE WHEN state = 'afk' THEN dur END), 0) \
+         FROM clipped WHERE app_id IS ?3 AND alias_id IS ?4 AND private = ?5"
     );
-    let ms = conn.prepare_cached(&sql)?.query_row(
+    let t = conn.prepare_cached(&sql)?.query_row(
         params![
             range.from_ms,
             range.to_ms,
@@ -129,8 +129,69 @@ fn stored_identity_afk(conn: &Connection, range: TimeRange, key: &SampleKey) -> 
             key.alias_id.map(|a| a.0),
             key.private
         ],
-        |r| r.get(0),
+        |r| {
+            Ok(IdTime {
+                used: r.get(0)?,
+                active: r.get(1)?,
+                afk: r.get(2)?,
+            })
+        },
     )?;
+    Ok(t)
+}
+
+/// Live time in `range` of the identity of `key`; pending time is used
+/// time in no state.
+fn live_identity(snap: &LiveSnapshot, range: TimeRange, key: &SampleKey) -> IdTime {
+    let mut t = IdTime::default();
+    for p in &snap.pieces {
+        if p.key.state == State::Away || !same_identity(&p.key, key) {
+            continue;
+        }
+        let ms = clipped(p.start_ms, p.end_ms, range);
+        t.used += ms;
+        if p.pending {
+            continue;
+        }
+        match p.key.state {
+            State::Active => t.active += ms,
+            State::Afk => t.afk += ms,
+            _ => {}
+        }
+    }
+    t
+}
+
+fn add_id(a: IdTime, b: IdTime) -> IdTime {
+    IdTime {
+        used: a.used + b.used,
+        active: a.active + b.active,
+        afk: a.afk + b.afk,
+    }
+}
+
+/// Used time of `domain` (eTLD+1) today: stored in `stored` plus live in
+/// `range`, without alias and private time.
+fn site_today(
+    conn: &Connection,
+    stored: TimeRange,
+    range: TimeRange,
+    snap: &LiveSnapshot,
+    domain: &str,
+) -> Result<i64> {
+    let mut ms = stats::site_used_ms(conn, stored, domain)?;
+    let mut stmt = conn.prepare_cached("SELECT domain FROM sites WHERE id = ?1")?;
+    for p in &snap.pieces {
+        let k = &p.key;
+        if k.state == State::Away || k.private || k.alias_id.is_some() {
+            continue;
+        }
+        let Some(site) = k.site_id else { continue };
+        let name: Option<String> = stmt.query_row([site.0], |r| r.get(0)).optional()?;
+        if name.as_deref().map(registrable_domain) == Some(domain) {
+            ms += clipped(p.start_ms, p.end_ms, range);
+        }
+    }
     Ok(ms)
 }
 
@@ -140,25 +201,6 @@ fn same_identity(a: &SampleKey, b: &SampleKey) -> bool {
 
 fn clipped(start: i64, end: i64, range: TimeRange) -> i64 {
     (end.min(range.to_ms) - start.max(range.from_ms)).max(0)
-}
-
-/// Live (unsettled, not pending) active and AFK time of the plain app `app`
-/// within `range`.
-fn live_app(snap: &LiveSnapshot, range: TimeRange, app: i64) -> (i64, i64) {
-    let mut out = (0, 0);
-    for p in &snap.pieces {
-        let k = &p.key;
-        if p.pending || k.private || k.alias_id.is_some() || k.app_id.map(|a| a.0) != Some(app) {
-            continue;
-        }
-        let ms = clipped(p.start_ms, p.end_ms, range);
-        match k.state {
-            State::Active => out.0 += ms,
-            State::Afk => out.1 += ms,
-            _ => {}
-        }
-    }
-    out
 }
 
 fn add_live(t: &mut Today, l: &LiveTotals) {
@@ -179,6 +221,7 @@ pub fn overlay_data<Tz: TimeZone>(
     tz: &Tz,
     day_start_hour: u32,
     snap: &LiveSnapshot,
+    keep_ms: Option<i64>,
 ) -> Result<OverlayData> {
     let today_range = day_range(tz, day_of(tz, snap.now_ms, day_start_hour)?, day_start_hour)?;
     let stored_range = TimeRange {
@@ -211,34 +254,60 @@ pub fn overlay_data<Tz: TimeZone>(
     }
 
     let mut front = None;
+    let mut app_line = None;
     if let (Some(now), Some(cur)) = (lv.now.as_ref(), snap.current) {
         let in_session = matches!(
             now.label,
             NowLabel::App(_) | NowLabel::Alias(_) | NowLabel::Private
         );
-        let (session_ms, session_afk_ms) = if in_session {
+        let (mut session_ms, mut session_afk_ms) = (None, None);
+        if in_session {
+            // The session rule (task 3.12.1): the chain gives where the
+            // session starts; its clock is this identity's time since.
+            let start = snap
+                .session
+                .as_ref()
+                .map_or(cur.since_ms, |c| c.session_start(keep_ms, cur.since_ms))
+                .min(cur.since_ms);
             let session = TimeRange {
-                from_ms: cur.since_ms,
+                from_ms: start,
                 to_ms: snap.now_ms,
             };
             let stored_part = TimeRange {
-                from_ms: cur.since_ms,
-                to_ms: snap.settled_ms.clamp(cur.since_ms, snap.now_ms),
+                from_ms: start,
+                to_ms: snap.settled_ms.clamp(start, snap.now_ms.max(start)),
             };
-            let live_afk: i64 = snap
-                .pieces
-                .iter()
-                .filter(|p| !p.pending && p.key.state == State::Afk)
-                .filter(|p| same_identity(&p.key, &cur.key))
-                .map(|p| clipped(p.start_ms, p.end_ms, session))
-                .sum();
-            (
-                Some((snap.now_ms - cur.since_ms).max(0)),
-                Some(stored_identity_afk(conn, stored_part, &cur.key)? + live_afk),
-            )
-        } else {
-            (None, None)
-        };
+            let t = add_id(
+                stored_identity(conn, stored_part, &cur.key)?,
+                live_identity(snap, session, &cur.key),
+            );
+            session_ms = Some(t.used);
+            session_afk_ms = Some(t.afk);
+
+            let t = add_id(
+                stored_identity(conn, stored_range, &cur.key)?,
+                live_identity(snap, today_range, &cur.key),
+            );
+            let game = matches!(now.label, NowLabel::App(_))
+                && match cur.key.app_id {
+                    Some(app) => app_kind(conn, app.0)?.as_deref() == Some("game"),
+                    None => false,
+                };
+            let site = match &now.site {
+                Some(domain) => Some((
+                    domain.clone(),
+                    site_today(conn, stored_range, today_range, snap, domain)?,
+                )),
+                None => None,
+            };
+            app_line = Some(AppLine {
+                label: now.label.clone(),
+                game,
+                used_ms: if game { t.active } else { t.used },
+                afk_ms: t.afk,
+                site,
+            });
+        }
         front = Some(Front {
             label: now.label.clone(),
             site: now.site.clone(),
@@ -248,31 +317,11 @@ pub fn overlay_data<Tz: TimeZone>(
         });
     }
 
-    // The game line names the app, so only for plain (not alias, not
-    // private) game time in front.
-    let mut game = None;
-    if let Some(Front {
-        label: NowLabel::App(name),
-        site: None,
-        ..
-    }) = &front
-        && let Some(app_id) = snap.current.and_then(|c| c.key.app_id)
-        && app_kind(conn, app_id.0)?.as_deref() == Some("game")
-    {
-        let (sa, sf) = stored_app(conn, stored_range, app_id.0)?;
-        let (la, lf) = live_app(snap, today_range, app_id.0);
-        game = Some(Game {
-            name: name.clone(),
-            played_ms: sa + la,
-            afk_ms: sf + lf,
-        });
-    }
-
     Ok(OverlayData {
         front,
         today,
         blocks,
-        game,
+        app_line,
     })
 }
 
@@ -309,7 +358,7 @@ pub struct CardView {
     pub bar: Option<Today>,
     /// Today's used and AFK time.
     pub today: Option<(i64, i64)>,
-    pub game: Option<Game>,
+    pub app_line: Option<AppLine>,
 }
 
 pub fn card_view(d: &OverlayData, items: &CardItems) -> CardView {
@@ -321,7 +370,7 @@ pub fn card_view(d: &OverlayData, items: &CardItems) -> CardView {
         session_ms: f.filter(|_| items.session).and_then(|f| f.session_ms),
         bar: items.bar.then_some(d.today),
         today: items.today.then_some((d.today.used_ms(), d.today.afk_ms)),
-        game: d.game.clone().filter(|_| items.game),
+        app_line: d.app_line.clone().filter(|_| items.app_today),
     }
 }
 
@@ -455,11 +504,12 @@ mod tests {
                 since_ms: since,
             }),
             pending_since_ms: None,
+            session: None,
         }
     }
 
     fn data(d: &Db, s: &LiveSnapshot) -> OverlayData {
-        overlay_data(&d.conn, &tz(), 4, s).expect("data")
+        overlay_data(&d.conn, &tz(), 4, s, Some(5 * MIN)).expect("data")
     }
 
     #[test]
@@ -540,8 +590,81 @@ mod tests {
                 apps_ms: 10 * MIN + 30 * SEC,
             }
         );
-        assert_eq!(v.game, None, "no game in front");
+        assert_eq!(
+            v.app_line,
+            Some(AppLine {
+                label: NowLabel::App("VS Code".into()),
+                game: false,
+                used_ms: 10 * MIN + 30 * SEC,
+                afk_ms: 2 * MIN + 30 * SEC,
+                site: None,
+            }),
+            "any app has its line"
+        );
         assert!(!front_is_game(&d.conn, &s).expect("kind"));
+    }
+
+    #[test]
+    fn browser_line_has_the_site_and_its_time_today() {
+        let d = db();
+        let t0 = day_start();
+        let yt = crate::db::repo::upsert_site(&d.conn, "www.youtube.com").expect("site");
+        let gh = crate::db::repo::upsert_site(&d.conn, "github.com").expect("site");
+        let site_seg = |start: i64, end: i64, site: crate::model::SiteId| {
+            d.conn
+                .execute(
+                    "INSERT INTO segments (start_ms, end_ms, layer, state, app_id, site_id) \
+                     VALUES (?1, ?2, 'main', 'active', ?3, ?4)",
+                    params![start, end, d.chrome, site.0],
+                )
+                .expect("segment");
+        };
+        site_seg(t0, t0 + 40 * MIN, yt);
+        site_seg(t0 + 40 * MIN, t0 + 50 * MIN, gh);
+        let t = t0 + 50 * MIN;
+        let mut k = key(State::Active, Some(d.chrome));
+        k.site_id = Some(yt);
+        let s = snap(t, 6 * MIN, k, false, t);
+        let line = data(&d, &s).app_line.expect("line");
+        assert_eq!(line.label, NowLabel::App("chrome.exe".into()));
+        assert_eq!(line.used_ms, 56 * MIN, "the browser's time today");
+        assert_eq!(line.site, Some(("youtube.com".into(), 46 * MIN)));
+    }
+
+    #[test]
+    fn session_follows_the_rule() {
+        let d = db();
+        let t0 = day_start();
+        // Code 20 min, Chrome 3 min, Code again (live) 1 min.
+        seg(&d.conn, t0, t0 + 20 * MIN, "active", Some(d.code), false);
+        seg(
+            &d.conn,
+            t0 + 20 * MIN,
+            t0 + 23 * MIN,
+            "active",
+            Some(d.chrome),
+            false,
+        );
+        let t = t0 + 23 * MIN;
+        let mut s = snap(t, MIN, key(State::Active, Some(d.code)), false, t);
+        s.session = Some(crate::collector::SessionChain {
+            start_ms: t0,
+            breaks: vec![crate::collector::SessionBreak {
+                gap_ms: 3 * MIN,
+                start_ms: t,
+            }],
+        });
+        let session = |keep| {
+            overlay_data(&d.conn, &tz(), 4, &s, keep)
+                .expect("data")
+                .front
+                .and_then(|f| f.session_ms)
+        };
+        // Keep 5 min: the session continues, counting Code's time only.
+        assert_eq!(session(Some(5 * MIN)), Some(21 * MIN));
+        // Keep 2 min, or restart on switch: only the current run.
+        assert_eq!(session(Some(2 * MIN)), Some(MIN));
+        assert_eq!(session(None), Some(MIN));
     }
 
     #[test]
@@ -590,11 +713,13 @@ mod tests {
         let s = snap(t, 10 * SEC, key(State::Active, Some(d.game)), false, t);
         let v = data(&d, &s);
         assert_eq!(
-            v.game,
-            Some(Game {
-                name: "Space Game".into(),
-                played_ms: 30 * MIN + 10 * SEC,
+            v.app_line,
+            Some(AppLine {
+                label: NowLabel::App("Space Game".into()),
+                game: true,
+                used_ms: 30 * MIN + 10 * SEC,
                 afk_ms: 5 * MIN,
+                site: None,
             })
         );
         assert_eq!(
@@ -617,7 +742,11 @@ mod tests {
             v.front.map(|f| f.label),
             Some(NowLabel::Alias("Reading".into()))
         );
-        assert_eq!(v.game, None);
+        // The line names the alias, with the alias's time only: not a game.
+        let line = v.app_line.expect("line");
+        assert_eq!(line.label, NowLabel::Alias("Reading".into()));
+        assert!(!line.game);
+        assert_eq!(line.used_ms, 5 * SEC);
         assert!(
             front_is_game(&d.conn, &s).expect("kind"),
             "auto-hide still sees a game"
@@ -630,7 +759,9 @@ mod tests {
         let f = v.front.expect("front");
         assert_eq!(f.label, NowLabel::Private);
         assert_eq!(f.session_ms, Some(5 * SEC));
-        assert_eq!(v.game, None);
+        let line = v.app_line.expect("line");
+        assert_eq!((line.label, line.game), (NowLabel::Private, false));
+        assert_eq!(line.used_ms, 5 * SEC);
     }
 
     #[test]
@@ -641,6 +772,7 @@ mod tests {
         let f = data(&d, &s).front.expect("front");
         assert_eq!(f.label, NowLabel::Desktop);
         assert_eq!((f.session_ms, f.session_afk_ms), (None, None));
+        assert_eq!(data(&d, &s).app_line, None);
         let mut k = key(State::Away, None);
         k.away_reason = Some(AwayReason::Lock);
         let s = snap(t, 5 * SEC, k, false, t);
@@ -670,10 +802,12 @@ mod tests {
                 games_ms: 160 * MIN,
                 apps_ms: 60 * MIN,
             },
-            game: Some(Game {
-                name: "Space Game".into(),
-                played_ms: 125 * MIN,
+            app_line: Some(AppLine {
+                label: NowLabel::App("Space Game".into()),
+                game: true,
+                used_ms: 125 * MIN,
                 afk_ms: 35 * MIN,
+                site: None,
             }),
         }
     }
@@ -717,16 +851,16 @@ mod tests {
         let c = card_view(&d, &CardItems::default());
         assert_eq!(c.today, Some((292 * MIN, 42 * MIN)));
         assert_eq!(c.bar, Some(d.today));
-        assert_eq!(c.game.map(|g| g.played_ms), Some(125 * MIN));
+        assert_eq!(c.app_line.map(|g| g.used_ms), Some(125 * MIN));
         let c = card_view(
             &d,
             &CardItems {
-                game: false,
+                app_today: false,
                 bar: false,
                 ..CardItems::default()
             },
         );
-        assert_eq!((c.game, c.bar), (None, None));
+        assert_eq!((c.app_line, c.bar), (None, None));
 
         let b = blocks_view(&d, &BlocksItems::default());
         assert_eq!(

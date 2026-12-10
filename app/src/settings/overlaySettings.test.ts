@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { Widgets } from "../api";
-import { moveWidget, widgetItems } from "./overlaySettings";
+import { clampKeep, moveWidget, widgetItems } from "./overlaySettings";
 
 const corner = { type: "corner", corner: "top_right" } as const;
 
@@ -14,7 +14,13 @@ function widgets(): Widgets {
     },
     card: {
       on: true,
-      items: { state: true, session: true, bar: true, today: true, game: true },
+      items: {
+        state: true,
+        session: true,
+        bar: true,
+        today: true,
+        app_today: true,
+      },
       position: corner,
     },
     blocks: {
@@ -44,10 +50,10 @@ describe("widgetItems", () => {
       "session",
       "bar",
       "today",
-      "game",
+      "app_today",
     ]);
     const next = items[4].set(false);
-    expect(next.card.items.game).toBe(false);
+    expect(next.card.items.app_today).toBe(false);
     expect(next.card.items.bar).toBe(true);
     expect(next.pill).toBe(w.pill);
     expect(widgetItems(w, "pill").map((t) => t.label)).toEqual([
@@ -55,5 +61,15 @@ describe("widgetItems", () => {
       "Session time",
       "AFK in session",
     ]);
+  });
+});
+
+describe("clampKeep", () => {
+  it("keeps 1–30 whole minutes", () => {
+    expect(clampKeep(5)).toBe(5);
+    expect(clampKeep(0)).toBe(1);
+    expect(clampKeep(45)).toBe(30);
+    expect(clampKeep(2.6)).toBe(3);
+    expect(clampKeep(Number.NaN)).toBeNull();
   });
 });

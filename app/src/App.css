@@ -789,6 +789,11 @@ button:disabled {
   accent-color: var(--accent);
 }
 
+.control.session-keep {
+  width: 64px;
+  margin: 0 var(--space-1);
+}
+
 .control.hotkey {
   min-width: 140px;
   font-family: var(--font-display);

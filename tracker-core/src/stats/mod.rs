@@ -17,7 +17,7 @@ pub use live::{
 pub use range::{TimeRange, day_of, day_range, days_in, month_range, week_range};
 pub use strip::{StripBar, StripState, day_strip};
 pub use summary::{Summary, stats_summary};
-pub use top::{Block, TopEntry, TopKey, stats_top};
+pub use top::{Block, TopEntry, TopKey, site_used_ms, stats_top};
 
 /// SQL for the `main`-layer segments overlapping `[?1, ?2)`, each with its
 /// clipped duration `dur` (SPEC §5.2: `min(end, to) - max(start, from)`) and

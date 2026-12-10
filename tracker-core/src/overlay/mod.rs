@@ -8,10 +8,10 @@ pub mod view;
 pub use place::{Monitor, Panel, PanelPlan, Placement, custom_position, plan};
 pub use settings::{
     AutoHide, BlocksItems, CardItems, Corner, Hotkey, Layout, OverlaySettings, PillItems, Position,
-    WidgetId, Widgets, parse_hotkey,
+    SessionRule, WidgetId, Widgets, parse_hotkey,
 };
 pub use view::{
-    BlockUse, BlocksView, CardView, Front, Game, OverlayData, PillView, Today, blocks_view,
+    AppLine, BlockUse, BlocksView, CardView, Front, OverlayData, PillView, Today, blocks_view,
     card_view, front_is_game, overlay_data, pill_view,
 };
 

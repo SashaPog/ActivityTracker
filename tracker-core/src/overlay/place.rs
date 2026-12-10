@@ -90,7 +90,10 @@ pub fn widget_size(id: WidgetId, w: &Widgets) -> (u32, u32) {
                     (i.session, 24),
                     (i.bar, 5),
                     (i.today, 16),
-                    (i.game, 16),
+                    // The app-today line and, for browsers, the site line
+                    // under it: both keep their room (task 3.12.1).
+                    (i.app_today, 16),
+                    (i.app_today, 16),
                 ],
                 9,
             )
@@ -357,7 +360,7 @@ mod tests {
         assert_eq!(widget_size(WidgetId::Pill, &w), (236, 34));
         assert_eq!(
             widget_size(WidgetId::Card, &w),
-            (236, 24 + 18 + 24 + 5 + 16 + 16 + 4 * 9)
+            (236, 24 + 18 + 24 + 5 + 16 + 16 + 16 + 5 * 9)
         );
         assert_eq!(
             widget_size(WidgetId::Blocks, &w),
@@ -369,7 +372,7 @@ mod tests {
             session: true,
             bar: false,
             today: false,
-            game: false,
+            app_today: false,
         };
         assert_eq!(widget_size(WidgetId::Card, &few), (236, 24 + 24));
         few.card.items.session = false;
@@ -379,7 +382,7 @@ mod tests {
             "name row"
         );
         let stack = stack_size(&[WidgetId::Pill, WidgetId::Card], &w, true);
-        assert_eq!(stack, (236, 34 + 8 + 139 + 36));
+        assert_eq!(stack, (236, 34 + 8 + 164 + 36));
     }
 
     #[test]

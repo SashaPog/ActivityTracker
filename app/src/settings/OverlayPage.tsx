@@ -13,7 +13,12 @@ import {
   type Widgets,
 } from "../api";
 import { hotkeyFromEvent } from "../overlay/view";
-import { moveWidget, widgetItems, type ItemToggle } from "./overlaySettings";
+import {
+  moveWidget,
+  widgetItems,
+  type ItemToggle,
+  clampKeep,
+} from "./overlaySettings";
 
 const CORNERS: { corner: Corner; label: string }[] = [
   { corner: "top_left", label: "Top left" },
@@ -26,7 +31,7 @@ const WIDGET_INFO: Record<WidgetId, { name: string; hint: string }> = {
   pill: { name: "A · Mini pill", hint: "One line: app, session time, AFK." },
   card: {
     name: "B · Card",
-    hint: "Session time first, today's state bar, the game line with a game in front.",
+    hint: "Session time first, today's state bar, what is in front and its time today.",
   },
   blocks: {
     name: "C · Blocks",
@@ -210,6 +215,52 @@ export function OverlayPage() {
                 </span>
               </span>
             </label>
+
+            <div className="settings-field">
+              <span className="settings-label">Session</span>
+              <label className="settings-row">
+                <input
+                  type="radio"
+                  name="session-rule"
+                  checked={s.session_rule === "restart"}
+                  onChange={() => {
+                    save({ ...s, session_rule: "restart" });
+                  }}
+                />
+                <span className="settings-label">Restart on switch</span>
+              </label>
+              <label className="settings-row">
+                <input
+                  type="radio"
+                  name="session-rule"
+                  checked={s.session_rule === "keep"}
+                  onChange={() => {
+                    save({ ...s, session_rule: "keep" });
+                  }}
+                />
+                <span className="settings-label">
+                  Keep for{" "}
+                  <input
+                    type="number"
+                    className="control session-keep"
+                    min={1}
+                    max={30}
+                    value={s.session_keep_min}
+                    disabled={s.session_rule !== "keep"}
+                    onChange={(e) => {
+                      const n = clampKeep(Number(e.target.value));
+                      if (n !== null) save({ ...s, session_keep_min: n });
+                    }}
+                  />{" "}
+                  min
+                </span>
+              </label>
+              <span className="settings-hint">
+                Coming back to the same app within this time continues its
+                session; a longer break, or Away, starts a new one. AFK never
+                restarts it.
+              </span>
+            </div>
 
             <label className="settings-field">
               <span className="settings-label">Opacity {s.opacity}%</span>
