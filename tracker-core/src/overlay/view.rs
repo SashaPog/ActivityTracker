@@ -1,33 +1,58 @@
-//! The overlay's view model (SPEC §9.10): what it shows, from the stored
-//! totals up to the settled point plus the live snapshot. Privacy-filtered
-//! like the tray: names, aliases or "Private time", never titles or URLs.
+//! The overlay's view models (SPEC §9.10): one pass over the stored totals
+//! up to the settled point plus the live snapshot ([`overlay_data`]), then a
+//! pure projection per widget that honours its item toggles. Privacy-
+//! filtered like the tray: names, aliases or "Private time", never titles
+//! or URLs.
 
 use chrono::TimeZone;
 use rusqlite::{Connection, OptionalExtension, params};
 
-use super::settings::Items;
+use super::settings::{BlocksItems, CardItems, PillItems};
 use crate::collector::LiveSnapshot;
 use crate::error::Result;
 use crate::model::{SampleKey, State};
-use crate::stats::{CLIPPED_MAIN, NowLabel, TimeRange, day_of, day_range, live, stats_summary};
+use crate::stats::{
+    CLIPPED_MAIN, LiveTotals, NowLabel, TimeRange, day_of, day_range, live, stats_blocks,
+    stats_summary,
+};
 
-/// The app in front; `on_ms` (time since it came to the front) is `None`
-/// for Desktop and Away.
+/// What is in front. `session_ms` and `session_afk_ms` are `None` for
+/// Desktop and Away.
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub struct FrontApp {
+pub struct Front {
     pub label: NowLabel,
-    pub on_ms: Option<i64>,
+    pub state: State,
+    /// Since it last came to the front (AFK does not restart it).
+    pub session_ms: Option<i64>,
+    /// AFK time of the same app (or alias / private time) in the session.
+    pub session_afk_ms: Option<i64>,
 }
 
-/// Today's totals for all apps; an item turned off is `None`.
+/// Today's time for all apps, per state; `pending_ms` is tentative used
+/// time in no state.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
 pub struct Today {
-    pub used_ms: Option<i64>,
-    pub active_ms: Option<i64>,
-    pub afk_ms: Option<i64>,
+    pub active_ms: i64,
+    pub passive_ms: i64,
+    pub afk_ms: i64,
+    pub pending_ms: i64,
 }
 
-/// The game in front and its time today.
+impl Today {
+    pub fn used_ms(&self) -> i64 {
+        self.active_ms + self.passive_ms + self.afk_ms + self.pending_ms
+    }
+}
+
+/// Today's used time per dashboard block.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub struct BlockUse {
+    pub browser_ms: i64,
+    pub games_ms: i64,
+    pub apps_ms: i64,
+}
+
+/// The game in front (under its own name) and its time today.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Game {
     pub name: String,
@@ -35,10 +60,12 @@ pub struct Game {
     pub afk_ms: i64,
 }
 
+/// Everything the widgets need, computed once per tick.
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub struct OverlayView {
-    pub app: Option<FrontApp>,
+pub struct OverlayData {
+    pub front: Option<Front>,
     pub today: Today,
+    pub blocks: BlockUse,
     pub game: Option<Game>,
 }
 
@@ -64,8 +91,8 @@ fn app_kind(conn: &Connection, app: i64) -> Result<Option<String>> {
     Ok(kind)
 }
 
-/// Stored active and AFK time of `app` in `range`, without its alias and
-/// private time (those must not be tied to the app's name).
+/// Stored active and AFK time of the plain app `app` in `range`, without its
+/// alias and private time (those must not be tied to the app's name).
 fn stored_app(conn: &Connection, range: TimeRange, app: i64) -> Result<(i64, i64)> {
     let sql = format!(
         "WITH {CLIPPED_MAIN} \
@@ -81,16 +108,48 @@ fn stored_app(conn: &Connection, range: TimeRange, app: i64) -> Result<(i64, i64
     Ok(r)
 }
 
-/// Live (unsettled, not pending) active and AFK time of the plain app
-/// `app` within `range`.
+/// Stored AFK time in `range` of exactly the identity of `key` (same app,
+/// alias and private flag).
+fn stored_identity_afk(conn: &Connection, range: TimeRange, key: &SampleKey) -> Result<i64> {
+    if range.to_ms <= range.from_ms {
+        return Ok(0);
+    }
+    let sql = format!(
+        "WITH {CLIPPED_MAIN} \
+         SELECT coalesce(sum(dur), 0) FROM clipped \
+         WHERE state = 'afk' AND app_id IS ?3 AND alias_id IS ?4 AND private = ?5"
+    );
+    let ms = conn.prepare_cached(&sql)?.query_row(
+        params![
+            range.from_ms,
+            range.to_ms,
+            key.app_id.map(|a| a.0),
+            key.alias_id.map(|a| a.0),
+            key.private
+        ],
+        |r| r.get(0),
+    )?;
+    Ok(ms)
+}
+
+fn same_identity(a: &SampleKey, b: &SampleKey) -> bool {
+    a.app_id == b.app_id && a.alias_id == b.alias_id && a.private == b.private
+}
+
+fn clipped(start: i64, end: i64, range: TimeRange) -> i64 {
+    (end.min(range.to_ms) - start.max(range.from_ms)).max(0)
+}
+
+/// Live (unsettled, not pending) active and AFK time of the plain app `app`
+/// within `range`.
 fn live_app(snap: &LiveSnapshot, range: TimeRange, app: i64) -> (i64, i64) {
     let mut out = (0, 0);
     for p in &snap.pieces {
-        let k: &SampleKey = &p.key;
+        let k = &p.key;
         if p.pending || k.private || k.alias_id.is_some() || k.app_id.map(|a| a.0) != Some(app) {
             continue;
         }
-        let ms = (p.end_ms.min(range.to_ms) - p.start_ms.max(range.from_ms)).max(0);
+        let ms = clipped(p.start_ms, p.end_ms, range);
         match k.state {
             State::Active => out.0 += ms,
             State::Afk => out.1 += ms,
@@ -100,70 +159,104 @@ fn live_app(snap: &LiveSnapshot, range: TimeRange, app: i64) -> (i64, i64) {
     out
 }
 
-/// The overlay content at `snap.now_ms`, for the day (in `tz`, starting at
+fn add_live(t: &mut Today, l: &LiveTotals) {
+    t.active_ms += l.active_ms;
+    t.passive_ms += l.passive_ms;
+    t.afk_ms += l.afk_ms;
+    t.pending_ms += l.pending_ms;
+}
+
+fn live_used(l: &LiveTotals) -> i64 {
+    l.active_ms + l.passive_ms + l.afk_ms + l.pending_ms
+}
+
+/// The overlay data at `snap.now_ms`, for the day (in `tz`, starting at
 /// `day_start_hour`) that contains it.
-pub fn overlay_view<Tz: TimeZone>(
+pub fn overlay_data<Tz: TimeZone>(
     conn: &Connection,
     tz: &Tz,
     day_start_hour: u32,
     snap: &LiveSnapshot,
-    items: &Items,
-) -> Result<OverlayView> {
-    let today = day_range(tz, day_of(tz, snap.now_ms, day_start_hour)?, day_start_hour)?;
+) -> Result<OverlayData> {
+    let today_range = day_range(tz, day_of(tz, snap.now_ms, day_start_hour)?, day_start_hour)?;
     let stored_range = TimeRange {
-        from_ms: today.from_ms,
-        to_ms: snap.settled_ms.clamp(today.from_ms, today.to_ms),
+        from_ms: today_range.from_ms,
+        to_ms: snap
+            .settled_ms
+            .clamp(today_range.from_ms, today_range.to_ms),
     };
     let lv = live::live_overlay(conn, tz, day_start_hour, snap)?;
-    let now = lv.now.as_ref();
+    let live_day = lv.days.iter().find(|d| d.range == today_range);
 
-    let app = if items.app {
-        now.map(|n| FrontApp {
-            label: n.label.clone(),
-            on_ms: matches!(
-                n.label,
-                NowLabel::App(_) | NowLabel::Alias(_) | NowLabel::Private
-            )
-            .then(|| (snap.now_ms - n.since_ms).max(0)),
-        })
-    } else {
-        None
+    let stored = stats_summary(conn, stored_range)?;
+    let mut today = Today {
+        active_ms: stored.active_ms,
+        passive_ms: stored.passive_ms,
+        afk_ms: stored.afk_ms,
+        pending_ms: 0,
     };
-
-    let mut today_view = Today::default();
-    if items.used || items.active || items.afk {
-        let stored = stats_summary(conn, stored_range)?;
-        let live_today = lv
-            .days
-            .iter()
-            .find(|d| d.range == today)
-            .map(|d| d.summary)
-            .unwrap_or_default();
-        let active = stored.active_ms + live_today.active_ms;
-        let afk = stored.afk_ms + live_today.afk_ms;
-        let used = stored.used_ms()
-            + live_today.active_ms
-            + live_today.passive_ms
-            + live_today.afk_ms
-            + live_today.pending_ms;
-        today_view = Today {
-            used_ms: items.used.then_some(used),
-            active_ms: items.active.then_some(active),
-            afk_ms: items.afk.then_some(afk),
-        };
+    let sb = stats_blocks(conn, stored_range)?;
+    let mut blocks = BlockUse {
+        browser_ms: sb.browser.used_ms(),
+        games_ms: sb.games.used_ms(),
+        apps_ms: sb.apps.used_ms(),
+    };
+    if let Some(d) = live_day {
+        add_live(&mut today, &d.summary);
+        blocks.browser_ms += live_used(&d.blocks.browser);
+        blocks.games_ms += live_used(&d.blocks.games);
+        blocks.apps_ms += live_used(&d.blocks.apps);
     }
 
-    // The game item names the app, so only for plain (not alias, not
+    let mut front = None;
+    if let (Some(now), Some(cur)) = (lv.now.as_ref(), snap.current) {
+        let in_session = matches!(
+            now.label,
+            NowLabel::App(_) | NowLabel::Alias(_) | NowLabel::Private
+        );
+        let (session_ms, session_afk_ms) = if in_session {
+            let session = TimeRange {
+                from_ms: cur.since_ms,
+                to_ms: snap.now_ms,
+            };
+            let stored_part = TimeRange {
+                from_ms: cur.since_ms,
+                to_ms: snap.settled_ms.clamp(cur.since_ms, snap.now_ms),
+            };
+            let live_afk: i64 = snap
+                .pieces
+                .iter()
+                .filter(|p| !p.pending && p.key.state == State::Afk)
+                .filter(|p| same_identity(&p.key, &cur.key))
+                .map(|p| clipped(p.start_ms, p.end_ms, session))
+                .sum();
+            (
+                Some((snap.now_ms - cur.since_ms).max(0)),
+                Some(stored_identity_afk(conn, stored_part, &cur.key)? + live_afk),
+            )
+        } else {
+            (None, None)
+        };
+        front = Some(Front {
+            label: now.label.clone(),
+            state: now.state,
+            session_ms,
+            session_afk_ms,
+        });
+    }
+
+    // The game line names the app, so only for plain (not alias, not
     // private) game time in front.
     let mut game = None;
-    if items.game
-        && let Some(n) = now
-        && let NowLabel::App(name) = &n.label
+    if let Some(Front {
+        label: NowLabel::App(name),
+        ..
+    }) = &front
         && let Some(app_id) = snap.current.and_then(|c| c.key.app_id)
         && app_kind(conn, app_id.0)?.as_deref() == Some("game")
     {
         let (sa, sf) = stored_app(conn, stored_range, app_id.0)?;
-        let (la, lf) = live_app(snap, today, app_id.0);
+        let (la, lf) = live_app(snap, today_range, app_id.0);
         game = Some(Game {
             name: name.clone(),
             played_ms: sa + la,
@@ -171,11 +264,82 @@ pub fn overlay_view<Tz: TimeZone>(
         });
     }
 
-    Ok(OverlayView {
-        app,
-        today: today_view,
+    Ok(OverlayData {
+        front,
+        today,
+        blocks,
         game,
     })
+}
+
+/// A: the Mini pill. Each field is `None` when its item is off or it does
+/// not apply (no session on Desktop or Away).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct PillView {
+    pub label: Option<NowLabel>,
+    pub state: Option<State>,
+    pub session_ms: Option<i64>,
+    pub afk_ms: Option<i64>,
+}
+
+pub fn pill_view(d: &OverlayData, items: &PillItems) -> PillView {
+    let f = d.front.as_ref();
+    PillView {
+        label: f.filter(|_| items.app).map(|f| f.label.clone()),
+        state: f.filter(|_| items.app).map(|f| f.state),
+        session_ms: f.filter(|_| items.session).and_then(|f| f.session_ms),
+        afk_ms: f.filter(|_| items.afk).and_then(|f| f.session_afk_ms),
+    }
+}
+
+/// B: the Card.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct CardView {
+    pub label: Option<NowLabel>,
+    pub state: Option<State>,
+    pub session_ms: Option<i64>,
+    /// Today's state bar.
+    pub bar: Option<Today>,
+    /// Today's used and AFK time.
+    pub today: Option<(i64, i64)>,
+    pub game: Option<Game>,
+}
+
+pub fn card_view(d: &OverlayData, items: &CardItems) -> CardView {
+    let f = d.front.as_ref();
+    CardView {
+        label: f.filter(|_| items.state).map(|f| f.label.clone()),
+        state: f.filter(|_| items.state).map(|f| f.state),
+        session_ms: f.filter(|_| items.session).and_then(|f| f.session_ms),
+        bar: items.bar.then_some(d.today),
+        today: items.today.then_some((d.today.used_ms(), d.today.afk_ms)),
+        game: d.game.clone().filter(|_| items.game),
+    }
+}
+
+/// C: Blocks.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct BlocksView {
+    pub label: Option<NowLabel>,
+    pub state: Option<State>,
+    pub session_ms: Option<i64>,
+    pub browser_ms: Option<i64>,
+    pub games_ms: Option<i64>,
+    pub apps_ms: Option<i64>,
+    pub used_ms: Option<i64>,
+}
+
+pub fn blocks_view(d: &OverlayData, items: &BlocksItems) -> BlocksView {
+    let f = d.front.as_ref().filter(|_| items.app);
+    BlocksView {
+        label: f.map(|f| f.label.clone()),
+        state: f.map(|f| f.state),
+        session_ms: f.and_then(|f| f.session_ms),
+        browser_ms: items.browser.then_some(d.blocks.browser_ms),
+        games_ms: items.games.then_some(d.blocks.games_ms),
+        apps_ms: items.apps.then_some(d.blocks.apps_ms),
+        used_ms: items.today.then_some(d.today.used_ms()),
+    }
 }
 
 #[cfg(test)]
@@ -205,11 +369,13 @@ mod tests {
     struct Db {
         conn: Connection,
         code: i64,
+        chrome: i64,
         game: i64,
         alias: i64,
     }
 
-    /// code.exe ("VS Code"), game.exe (kind game, "Space Game"), an alias.
+    /// code.exe ("VS Code"), chrome.exe (browser), game.exe (game, "Space
+    /// Game"), an alias "Reading".
     fn db() -> Db {
         let conn = open_in_memory().expect("db");
         let code = upsert_app(&conn, "code.exe", None, 0).expect("app").0;
@@ -218,6 +384,9 @@ mod tests {
             [code],
         )
         .expect("name");
+        let chrome = upsert_app(&conn, "chrome.exe", None, 0).expect("app").0;
+        conn.execute("UPDATE apps SET kind = 'browser' WHERE id = ?1", [chrome])
+            .expect("kind");
         let game = upsert_app(&conn, "game.exe", None, 0).expect("app").0;
         conn.execute(
             "UPDATE apps SET kind = 'game', display_name = 'Space Game' WHERE id = ?1",
@@ -230,6 +399,7 @@ mod tests {
         Db {
             conn,
             code,
+            chrome,
             game,
             alias,
         }
@@ -277,61 +447,85 @@ mod tests {
         }
     }
 
-    fn all() -> Items {
-        Items::default()
+    fn data(d: &Db, s: &LiveSnapshot) -> OverlayData {
+        overlay_data(&d.conn, &tz(), 4, s).expect("data")
     }
 
     #[test]
-    fn app_in_front_with_today_totals_and_no_game() {
+    fn front_session_today_and_blocks() {
         let d = db();
         let t0 = day_start();
-        // Yesterday's time is not today's.
+        // Yesterday's part is not today's.
         seg(
             &d.conn,
             t0 - 30 * MIN,
             t0 + 10 * MIN,
             "active",
-            Some(d.code),
+            Some(d.chrome),
             false,
         );
         seg(
             &d.conn,
             t0 + 10 * MIN,
             t0 + 15 * MIN,
+            "active",
+            Some(d.code),
+            false,
+        );
+        // The current session (since t0 + 15 min) has 2 min AFK stored.
+        seg(
+            &d.conn,
+            t0 + 15 * MIN,
+            t0 + 17 * MIN,
             "afk",
             Some(d.code),
             false,
         );
         seg(
             &d.conn,
-            t0 + 15 * MIN,
+            t0 + 17 * MIN,
             t0 + 20 * MIN,
             "passive",
             Some(d.code),
             false,
         );
         let t = t0 + 20 * MIN;
-        let s = snap(
+        let mut s = snap(
             t,
             30 * SEC,
-            key(State::Active, Some(d.code)),
+            key(State::Afk, Some(d.code)),
             false,
             t0 + 15 * MIN,
         );
-        let v = overlay_view(&d.conn, &tz(), 4, &s, &all()).expect("view");
+        s.current = s.current.map(|mut c| {
+            c.key.state = State::Afk;
+            c
+        });
+        let v = data(&d, &s);
         assert_eq!(
-            v.app,
-            Some(FrontApp {
+            v.front,
+            Some(Front {
                 label: NowLabel::App("VS Code".into()),
-                on_ms: Some(5 * MIN + 30 * SEC)
+                state: State::Afk,
+                session_ms: Some(5 * MIN + 30 * SEC),
+                session_afk_ms: Some(2 * MIN + 30 * SEC),
             })
         );
         assert_eq!(
             v.today,
             Today {
-                used_ms: Some(20 * MIN + 30 * SEC),
-                active_ms: Some(10 * MIN + 30 * SEC),
-                afk_ms: Some(5 * MIN),
+                active_ms: 15 * MIN,
+                passive_ms: 3 * MIN,
+                afk_ms: 2 * MIN + 30 * SEC,
+                pending_ms: 0,
+            }
+        );
+        assert_eq!(
+            v.blocks,
+            BlockUse {
+                browser_ms: 10 * MIN,
+                games_ms: 0,
+                apps_ms: 10 * MIN + 30 * SEC,
             }
         );
         assert_eq!(v.game, None, "no game in front");
@@ -339,13 +533,15 @@ mod tests {
     }
 
     #[test]
-    fn pending_time_is_used_but_not_active() {
+    fn pending_time_is_used_but_in_no_state() {
         let d = db();
         let t = day_start() + 60 * MIN;
         let s = snap(t, 40 * SEC, key(State::Active, Some(d.code)), true, t);
-        let v = overlay_view(&d.conn, &tz(), 4, &s, &all()).expect("view");
-        assert_eq!(v.today.used_ms, Some(40 * SEC));
-        assert_eq!(v.today.active_ms, Some(0));
+        let v = data(&d, &s);
+        assert_eq!(v.today.used_ms(), 40 * SEC);
+        assert_eq!(v.today.active_ms, 0);
+        assert_eq!(v.today.pending_ms, 40 * SEC);
+        assert_eq!(v.blocks.apps_ms, 40 * SEC);
     }
 
     #[test]
@@ -380,7 +576,7 @@ mod tests {
         );
         let t = t0 + 60 * MIN;
         let s = snap(t, 10 * SEC, key(State::Active, Some(d.game)), false, t);
-        let v = overlay_view(&d.conn, &tz(), 4, &s, &all()).expect("view");
+        let v = data(&d, &s);
         assert_eq!(
             v.game,
             Some(Game {
@@ -388,6 +584,11 @@ mod tests {
                 played_ms: 30 * MIN + 10 * SEC,
                 afk_ms: 5 * MIN,
             })
+        );
+        assert_eq!(
+            v.blocks.games_ms,
+            50 * MIN + 10 * SEC,
+            "the block has it all"
         );
         assert!(front_is_game(&d.conn, &s).expect("kind"));
     }
@@ -399,9 +600,9 @@ mod tests {
         let mut k = key(State::Active, Some(d.game));
         k.alias_id = Some(AliasId(d.alias));
         let s = snap(t, 5 * SEC, k, false, t);
-        let v = overlay_view(&d.conn, &tz(), 4, &s, &all()).expect("view");
+        let v = data(&d, &s);
         assert_eq!(
-            v.app.map(|a| a.label),
+            v.front.map(|f| f.label),
             Some(NowLabel::Alias("Reading".into()))
         );
         assert_eq!(v.game, None);
@@ -413,56 +614,105 @@ mod tests {
         let mut k = key(State::Active, Some(d.game));
         k.private = true;
         let s = snap(t, 5 * SEC, k, false, t);
-        let v = overlay_view(&d.conn, &tz(), 4, &s, &all()).expect("view");
-        let app = v.app.expect("app");
-        assert_eq!(app.label, NowLabel::Private);
-        assert_eq!(app.on_ms, Some(5 * SEC));
+        let v = data(&d, &s);
+        let f = v.front.expect("front");
+        assert_eq!(f.label, NowLabel::Private);
+        assert_eq!(f.session_ms, Some(5 * SEC));
         assert_eq!(v.game, None);
     }
 
     #[test]
-    fn desktop_and_away_have_no_time_on_app() {
+    fn desktop_and_away_have_no_session() {
         let d = db();
         let t = day_start() + 60 * MIN;
         let s = snap(t, 5 * SEC, key(State::Active, None), false, t);
-        let v = overlay_view(&d.conn, &tz(), 4, &s, &all()).expect("view");
-        assert_eq!(
-            v.app,
-            Some(FrontApp {
-                label: NowLabel::Desktop,
-                on_ms: None
-            })
-        );
+        let f = data(&d, &s).front.expect("front");
+        assert_eq!(f.label, NowLabel::Desktop);
+        assert_eq!((f.session_ms, f.session_afk_ms), (None, None));
         let mut k = key(State::Away, None);
         k.away_reason = Some(AwayReason::Lock);
         let s = snap(t, 5 * SEC, k, false, t);
-        let v = overlay_view(&d.conn, &tz(), 4, &s, &all()).expect("view");
-        assert_eq!(v.app.map(|a| a.on_ms), Some(None));
+        let f = data(&d, &s).front.expect("front");
+        assert_eq!(f.label, NowLabel::Away(AwayReason::Lock));
+        assert_eq!(f.session_ms, None);
         assert!(!front_is_game(&d.conn, &s).expect("kind"));
     }
 
+    fn sample() -> OverlayData {
+        OverlayData {
+            front: Some(Front {
+                label: NowLabel::App("Space Game".into()),
+                state: State::Active,
+                session_ms: Some(72 * MIN),
+                session_afk_ms: Some(4 * MIN),
+            }),
+            today: Today {
+                active_ms: 200 * MIN,
+                passive_ms: 50 * MIN,
+                afk_ms: 42 * MIN,
+                pending_ms: 0,
+            },
+            blocks: BlockUse {
+                browser_ms: 72 * MIN,
+                games_ms: 160 * MIN,
+                apps_ms: 60 * MIN,
+            },
+            game: Some(Game {
+                name: "Space Game".into(),
+                played_ms: 125 * MIN,
+                afk_ms: 35 * MIN,
+            }),
+        }
+    }
+
     #[test]
-    fn items_turned_off_are_left_out() {
-        let d = db();
-        let t = day_start() + 60 * MIN;
-        let s = snap(t, 5 * SEC, key(State::Active, Some(d.game)), false, t);
-        let items = Items {
-            app: false,
-            used: true,
-            active: false,
-            afk: false,
-            game: false,
-        };
-        let v = overlay_view(&d.conn, &tz(), 4, &s, &items).expect("view");
-        assert_eq!(v.app, None);
-        assert_eq!(
-            v.today,
-            Today {
-                used_ms: Some(5 * SEC),
-                active_ms: None,
-                afk_ms: None
-            }
+    fn widgets_show_only_their_items() {
+        let d = sample();
+        let p = pill_view(&d, &PillItems::default());
+        assert_eq!(p.label, Some(NowLabel::App("Space Game".into())));
+        assert_eq!((p.session_ms, p.afk_ms), (Some(72 * MIN), Some(4 * MIN)));
+        let p = pill_view(
+            &d,
+            &PillItems {
+                app: false,
+                session: true,
+                afk: false,
+            },
         );
-        assert_eq!(v.game, None);
+        assert_eq!((p.label, p.state, p.afk_ms), (None, None, None));
+
+        let c = card_view(&d, &CardItems::default());
+        assert_eq!(c.today, Some((292 * MIN, 42 * MIN)));
+        assert_eq!(c.bar, Some(d.today));
+        assert_eq!(c.game.map(|g| g.played_ms), Some(125 * MIN));
+        let c = card_view(
+            &d,
+            &CardItems {
+                game: false,
+                bar: false,
+                ..CardItems::default()
+            },
+        );
+        assert_eq!((c.game, c.bar), (None, None));
+
+        let b = blocks_view(&d, &BlocksItems::default());
+        assert_eq!(
+            (b.browser_ms, b.games_ms, b.apps_ms, b.used_ms),
+            (
+                Some(72 * MIN),
+                Some(160 * MIN),
+                Some(60 * MIN),
+                Some(292 * MIN)
+            )
+        );
+        let b = blocks_view(
+            &d,
+            &BlocksItems {
+                app: false,
+                browser: false,
+                ..BlocksItems::default()
+            },
+        );
+        assert_eq!((b.label, b.session_ms, b.browser_ms), (None, None, None));
     }
 }

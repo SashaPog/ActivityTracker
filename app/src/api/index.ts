@@ -6,3 +6,4 @@ export * from "./live";
 export * from "./tracking";
 export * from "./autostart";
 export * from "./overlay";
+export * from "./data";

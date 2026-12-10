@@ -11,23 +11,36 @@ use crate::error::{Error, Result};
 pub const ENABLED: &str = "overlay.enabled";
 pub const VISIBLE: &str = "overlay.visible";
 pub const HOTKEY: &str = "overlay.hotkey";
+pub const LAYOUT: &str = "overlay.layout";
 pub const POSITION: &str = "overlay.position";
-pub const ITEMS: &str = "overlay.items";
+pub const WIDGETS: &str = "overlay.widgets";
 pub const OPACITY: &str = "overlay.opacity";
 pub const AUTO_HIDE: &str = "overlay.auto_hide";
+/// The 3.11 item toggles, read only to migrate them into widget B.
+pub const LEGACY_ITEMS: &str = "overlay.items";
 
 pub const DEFAULT_HOTKEY: &str = "Ctrl+Shift+O";
 pub const MIN_OPACITY: u8 = 30;
 pub const MAX_OPACITY: u8 = 100;
 pub const DEFAULT_OPACITY: u8 = 85;
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum Corner {
     TopLeft,
     TopRight,
     BottomLeft,
     BottomRight,
+}
+
+impl Corner {
+    pub fn is_bottom(self) -> bool {
+        matches!(self, Corner::BottomLeft | Corner::BottomRight)
+    }
+
+    pub fn is_left(self) -> bool {
+        matches!(self, Corner::TopLeft | Corner::BottomLeft)
+    }
 }
 
 /// A corner preset or a position saved by Move mode: the top-left offset in
@@ -51,33 +64,208 @@ const fn yes() -> bool {
     true
 }
 
-/// Which items the overlay shows; all on by default.
+/// The overlay widgets (SPEC §9.10).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum WidgetId {
+    Pill,
+    Card,
+    Blocks,
+}
+
+impl WidgetId {
+    pub const ALL: [WidgetId; 3] = [WidgetId::Pill, WidgetId::Card, WidgetId::Blocks];
+
+    pub fn as_str(self) -> &'static str {
+        match self {
+            WidgetId::Pill => "pill",
+            WidgetId::Card => "card",
+            WidgetId::Blocks => "blocks",
+        }
+    }
+}
+
+/// A: one line.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
-pub struct Items {
-    /// The app in front and the time on it.
+pub struct PillItems {
     #[serde(default = "yes")]
     pub app: bool,
     #[serde(default = "yes")]
-    pub used: bool,
-    #[serde(default = "yes")]
-    pub active: bool,
+    pub session: bool,
     #[serde(default = "yes")]
     pub afk: bool,
-    /// With a game in front: its played and AFK time today.
+}
+
+/// B: the card.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+pub struct CardItems {
+    #[serde(default = "yes")]
+    pub state: bool,
+    #[serde(default = "yes")]
+    pub session: bool,
+    #[serde(default = "yes")]
+    pub bar: bool,
+    #[serde(default = "yes")]
+    pub today: bool,
     #[serde(default = "yes")]
     pub game: bool,
 }
 
-impl Default for Items {
-    fn default() -> Self {
+/// C: Browser / Games / Apps today.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+pub struct BlocksItems {
+    #[serde(default = "yes")]
+    pub app: bool,
+    #[serde(default = "yes")]
+    pub browser: bool,
+    #[serde(default = "yes")]
+    pub games: bool,
+    #[serde(default = "yes")]
+    pub apps: bool,
+    #[serde(default = "yes")]
+    pub today: bool,
+}
+
+macro_rules! all_on {
+    ($t:ident { $($f:ident),* }) => {
+        impl Default for $t {
+            fn default() -> Self {
+                Self { $($f: true),* }
+            }
+        }
+    };
+}
+all_on!(PillItems { app, session, afk });
+all_on!(CardItems {
+    state,
+    session,
+    bar,
+    today,
+    game
+});
+all_on!(BlocksItems {
+    app,
+    browser,
+    games,
+    apps,
+    today
+});
+
+/// One widget: whether it is on, its items and (Separate layout) its own
+/// position.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Widget<I> {
+    #[serde(default)]
+    pub on: bool,
+    #[serde(default)]
+    pub items: I,
+    #[serde(default)]
+    pub position: Position,
+}
+
+impl<I: Default> Widget<I> {
+    fn new(on: bool) -> Self {
         Self {
-            app: true,
-            used: true,
-            active: true,
-            afk: true,
-            game: true,
+            on,
+            items: I::default(),
+            position: Position::default(),
         }
     }
+}
+
+/// The widgets and their order (stacking order in Combined, and at a shared
+/// corner in Separate).
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Widgets {
+    #[serde(default = "default_order")]
+    pub order: Vec<WidgetId>,
+    #[serde(default = "off")]
+    pub pill: Widget<PillItems>,
+    #[serde(default = "on")]
+    pub card: Widget<CardItems>,
+    #[serde(default = "off")]
+    pub blocks: Widget<BlocksItems>,
+}
+
+fn default_order() -> Vec<WidgetId> {
+    WidgetId::ALL.to_vec()
+}
+
+fn off<I: Default>() -> Widget<I> {
+    Widget::new(false)
+}
+
+fn on<I: Default>() -> Widget<I> {
+    Widget::new(true)
+}
+
+impl Default for Widgets {
+    /// Only B, the card, is on.
+    fn default() -> Self {
+        Self {
+            order: default_order(),
+            pill: off(),
+            card: on(),
+            blocks: off(),
+        }
+    }
+}
+
+impl Widgets {
+    pub fn is_on(&self, id: WidgetId) -> bool {
+        match id {
+            WidgetId::Pill => self.pill.on,
+            WidgetId::Card => self.card.on,
+            WidgetId::Blocks => self.blocks.on,
+        }
+    }
+
+    pub fn position(&self, id: WidgetId) -> &Position {
+        match id {
+            WidgetId::Pill => &self.pill.position,
+            WidgetId::Card => &self.card.position,
+            WidgetId::Blocks => &self.blocks.position,
+        }
+    }
+
+    pub fn set_position(&mut self, id: WidgetId, p: Position) {
+        match id {
+            WidgetId::Pill => self.pill.position = p,
+            WidgetId::Card => self.card.position = p,
+            WidgetId::Blocks => self.blocks.position = p,
+        }
+    }
+
+    /// The widgets that are on, in order.
+    pub fn on_in_order(&self) -> Vec<WidgetId> {
+        self.order
+            .iter()
+            .copied()
+            .filter(|&id| self.is_on(id))
+            .collect()
+    }
+
+    /// `order` with duplicates dropped and missing widgets appended, so it
+    /// always names each widget once.
+    fn normalize(&mut self) {
+        let mut seen = Vec::with_capacity(WidgetId::ALL.len());
+        for id in self.order.iter().copied().chain(WidgetId::ALL) {
+            if !seen.contains(&id) {
+                seen.push(id);
+            }
+        }
+        self.order = seen;
+    }
+}
+
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum Layout {
+    /// The widgets that are on, stacked in one panel.
+    #[default]
+    Combined,
+    /// Each widget its own panel and window.
+    Separate,
 }
 
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
@@ -95,8 +283,10 @@ pub struct OverlaySettings {
     pub visible: bool,
     /// Canonical form, e.g. `Ctrl+Shift+O` (see [`parse_hotkey`]).
     pub hotkey: String,
+    pub layout: Layout,
+    /// The Combined panel's position.
     pub position: Position,
-    pub items: Items,
+    pub widgets: Widgets,
     /// 30–100 (%).
     pub opacity: u8,
     pub auto_hide: AutoHide,
@@ -108,8 +298,9 @@ impl Default for OverlaySettings {
             enabled: false,
             visible: true,
             hotkey: DEFAULT_HOTKEY.to_owned(),
+            layout: Layout::Combined,
             position: Position::default(),
-            items: Items::default(),
+            widgets: Widgets::default(),
             opacity: DEFAULT_OPACITY,
             auto_hide: AutoHide::Off,
         }
@@ -207,7 +398,8 @@ pub fn parse_hotkey(text: &str) -> Result<Hotkey> {
     Ok(hk)
 }
 
-/// Checks `s` and returns it with the hotkey in canonical form.
+/// Checks `s` and returns it with the hotkey in canonical form and the
+/// widget order naming each widget once.
 pub fn validate(mut s: OverlaySettings) -> Result<OverlaySettings> {
     s.hotkey = parse_hotkey(&s.hotkey)?.canonical();
     if !(MIN_OPACITY..=MAX_OPACITY).contains(&s.opacity) {
@@ -216,25 +408,58 @@ pub fn validate(mut s: OverlaySettings) -> Result<OverlaySettings> {
             reason: "must be 30-100",
         });
     }
+    s.widgets.normalize();
     Ok(s)
 }
 
-/// One key's value, or `default` when unset or invalid (logged by length).
-fn read<T: for<'de> Deserialize<'de>>(conn: &Connection, key: &str, default: T) -> Result<T> {
+/// One key's value, `None` when unset or invalid (logged by length).
+fn read_opt<T: for<'de> Deserialize<'de>>(conn: &Connection, key: &str) -> Result<Option<T>> {
     let Some(raw) = get_setting(conn, key)? else {
-        return Ok(default);
+        return Ok(None);
     };
     match serde_json::from_str(&raw) {
-        Ok(v) => Ok(v),
+        Ok(v) => Ok(Some(v)),
         Err(_) => {
             tracing::warn!(
                 key,
                 len = raw.len(),
                 "invalid setting value; using the default"
             );
-            Ok(default)
+            Ok(None)
         }
     }
+}
+
+fn read<T: for<'de> Deserialize<'de>>(conn: &Connection, key: &str, default: T) -> Result<T> {
+    Ok(read_opt(conn, key)?.unwrap_or(default))
+}
+
+/// The 3.11 item toggles (all on by default).
+#[derive(Debug, Clone, Copy, Deserialize)]
+struct LegacyItems {
+    #[serde(default = "yes")]
+    app: bool,
+    #[serde(default = "yes")]
+    used: bool,
+    #[serde(default = "yes")]
+    active: bool,
+    #[serde(default = "yes")]
+    afk: bool,
+    #[serde(default = "yes")]
+    game: bool,
+}
+
+/// Widget B from the 3.11 items (SPEC §9.10 migration).
+fn migrate(items: LegacyItems) -> Widgets {
+    let mut w = Widgets::default();
+    w.card.items = CardItems {
+        state: items.app,
+        session: items.app,
+        bar: items.active,
+        today: items.used || items.afk,
+        game: items.game,
+    };
+    w
 }
 
 /// The stored settings; unset or invalid keys give their defaults.
@@ -249,12 +474,20 @@ pub fn load(conn: &Connection) -> Result<OverlaySettings> {
         }
     };
     let opacity: u8 = read(conn, OPACITY, d.opacity)?;
+    let mut widgets = match read_opt::<Widgets>(conn, WIDGETS)? {
+        Some(w) => w,
+        None => read_opt::<LegacyItems>(conn, LEGACY_ITEMS)?
+            .map(migrate)
+            .unwrap_or_default(),
+    };
+    widgets.normalize();
     Ok(OverlaySettings {
         enabled: read(conn, ENABLED, d.enabled)?,
         visible: read(conn, VISIBLE, d.visible)?,
         hotkey,
+        layout: read(conn, LAYOUT, d.layout)?,
         position: read(conn, POSITION, d.position)?,
-        items: read(conn, ITEMS, d.items)?,
+        widgets,
         opacity: opacity.clamp(MIN_OPACITY, MAX_OPACITY),
         auto_hide: read(conn, AUTO_HIDE, d.auto_hide)?,
     })
@@ -270,17 +503,19 @@ fn write<T: Serialize>(conn: &Connection, key: &str, value: &T) -> Result<()> {
 }
 
 /// Validates and stores all overlay settings in one transaction; returns
-/// what was stored.
+/// what was stored. The 3.11 items key is removed once widgets are stored.
 pub fn save(conn: &mut Connection, s: OverlaySettings) -> Result<OverlaySettings> {
     let s = validate(s)?;
     let tx = conn.transaction()?;
     write(&tx, ENABLED, &s.enabled)?;
     write(&tx, VISIBLE, &s.visible)?;
     write(&tx, HOTKEY, &s.hotkey)?;
+    write(&tx, LAYOUT, &s.layout)?;
     write(&tx, POSITION, &s.position)?;
-    write(&tx, ITEMS, &s.items)?;
+    write(&tx, WIDGETS, &s.widgets)?;
     write(&tx, OPACITY, &s.opacity)?;
     write(&tx, AUTO_HIDE, &s.auto_hide)?;
+    tx.execute("DELETE FROM settings WHERE key = ?1", [LEGACY_ITEMS])?;
     tx.commit()?;
     Ok(s)
 }
@@ -290,6 +525,14 @@ mod tests {
     use super::*;
     use crate::db::open_in_memory;
 
+    fn set(conn: &Connection, key: &str, value: &str) {
+        conn.execute(
+            "INSERT OR REPLACE INTO settings (key, value) VALUES (?1, ?2)",
+            [key, value],
+        )
+        .expect("insert");
+    }
+
     #[test]
     fn defaults_when_unset() {
         let conn = open_in_memory().expect("db");
@@ -298,39 +541,99 @@ mod tests {
         assert!(!s.enabled, "off until the owner turns it on");
         assert!(s.visible);
         assert_eq!(s.hotkey, "Ctrl+Shift+O");
-        assert_eq!(
-            s.position,
-            Position::Corner {
-                corner: Corner::TopRight
-            }
-        );
+        assert_eq!(s.layout, Layout::Combined);
+        assert_eq!(s.position, Position::default());
         assert_eq!(s.opacity, 85);
         assert_eq!(s.auto_hide, AutoHide::Off);
-        assert!(s.items.app && s.items.used && s.items.active && s.items.afk && s.items.game);
+        assert_eq!(s.widgets.on_in_order(), [WidgetId::Card], "only B");
+        assert_eq!(s.widgets.order, WidgetId::ALL);
+        assert_eq!(s.widgets.card.items, CardItems::default());
     }
 
     #[test]
     fn save_and_load_round_trip() {
         let mut conn = open_in_memory().expect("db");
+        let mut widgets = Widgets {
+            order: vec![WidgetId::Blocks, WidgetId::Pill, WidgetId::Card],
+            ..Widgets::default()
+        };
+        widgets.pill.on = true;
+        widgets.blocks.on = true;
+        widgets.blocks.items.browser = false;
+        widgets.pill.position = Position::Custom {
+            monitor: r"\\.\DISPLAY2".into(),
+            x: 40,
+            y: -3,
+        };
         let s = OverlaySettings {
             enabled: true,
             visible: false,
             hotkey: "shift + ctrl + f9".into(),
-            position: Position::Custom {
-                monitor: r"\\.\DISPLAY2".into(),
-                x: 40,
-                y: -3,
+            layout: Layout::Separate,
+            position: Position::Corner {
+                corner: Corner::BottomLeft,
             },
-            items: Items {
-                afk: false,
-                ..Items::default()
-            },
+            widgets,
             opacity: 30,
             auto_hide: AutoHide::Games,
         };
-        let stored = save(&mut conn, s.clone()).expect("save");
+        let stored = save(&mut conn, s).expect("save");
         assert_eq!(stored.hotkey, "Ctrl+Shift+F9", "canonical form");
-        assert_eq!(load(&conn).expect("load"), stored);
+        let loaded = load(&conn).expect("load");
+        assert_eq!(loaded, stored);
+        assert_eq!(
+            loaded.widgets.on_in_order(),
+            [WidgetId::Blocks, WidgetId::Pill, WidgetId::Card]
+        );
+    }
+
+    #[test]
+    fn widget_order_always_names_each_widget_once() {
+        let mut conn = open_in_memory().expect("db");
+        let s = OverlaySettings {
+            widgets: Widgets {
+                order: vec![WidgetId::Card, WidgetId::Card, WidgetId::Blocks],
+                ..Widgets::default()
+            },
+            ..OverlaySettings::default()
+        };
+        let stored = save(&mut conn, s).expect("save");
+        assert_eq!(
+            stored.widgets.order,
+            [WidgetId::Card, WidgetId::Blocks, WidgetId::Pill]
+        );
+        set(&conn, WIDGETS, r#"{"order":[],"pill":{"on":true}}"#);
+        let w = load(&conn).expect("load").widgets;
+        assert_eq!(w.order, WidgetId::ALL);
+        assert_eq!(w.on_in_order(), [WidgetId::Pill, WidgetId::Card]);
+        assert_eq!(w.pill.items, PillItems::default(), "missing items on");
+    }
+
+    #[test]
+    fn the_3_11_items_become_widget_b() {
+        let mut conn = open_in_memory().expect("db");
+        set(&conn, ENABLED, "true");
+        set(
+            &conn,
+            LEGACY_ITEMS,
+            r#"{"app":true,"used":false,"active":false,"afk":true,"game":false}"#,
+        );
+        let s = load(&conn).expect("load");
+        assert!(s.enabled);
+        assert_eq!(s.widgets.on_in_order(), [WidgetId::Card]);
+        assert_eq!(
+            s.widgets.card.items,
+            CardItems {
+                state: true,
+                session: true,
+                bar: false,
+                today: true,
+                game: false
+            }
+        );
+        save(&mut conn, s.clone()).expect("save");
+        assert_eq!(get_setting(&conn, LEGACY_ITEMS).expect("get"), None);
+        assert_eq!(load(&conn).expect("load"), s);
     }
 
     #[test]
@@ -363,17 +666,18 @@ mod tests {
             (HOTKEY, "\"nonsense\""),
             (OPACITY, "300"),
             (POSITION, "{\"type\":\"middle\"}"),
-            (ITEMS, "{\"afk\":false}"),
+            (LAYOUT, "\"grid\""),
+            (WIDGETS, "[1,2]"),
         ] {
-            conn.execute("INSERT INTO settings (key, value) VALUES (?1, ?2)", [k, v])
-                .expect("insert");
+            set(&conn, k, v);
         }
         let s = load(&conn).expect("load");
         assert!(s.enabled);
         assert_eq!(s.hotkey, DEFAULT_HOTKEY);
         assert_eq!(s.opacity, 85, "300 does not fit a u8: default");
         assert_eq!(s.position, Position::default());
-        assert!(!s.items.afk && s.items.app, "missing items default to on");
+        assert_eq!(s.layout, Layout::Combined);
+        assert_eq!(s.widgets, Widgets::default());
     }
 
     #[test]

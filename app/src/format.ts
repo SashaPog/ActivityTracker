@@ -99,3 +99,12 @@ export function nowLabelText(l: NowLabel): string {
       return AWAY_LABELS[l.reason];
   }
 }
+
+/** "163.8 MB", "512 KB", "0 B" (SI units, one decimal from MB up). */
+export function formatBytes(n: number): string {
+  const b = Math.max(0, n);
+  if (b < 1000) return `${String(b)}${NBSP}B`;
+  if (b < 1_000_000) return `${String(Math.round(b / 1000))}${NBSP}KB`;
+  if (b < 1_000_000_000) return `${(b / 1_000_000).toFixed(1)}${NBSP}MB`;
+  return `${(b / 1_000_000_000).toFixed(1)}${NBSP}GB`;
+}

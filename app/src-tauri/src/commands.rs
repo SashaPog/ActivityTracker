@@ -586,6 +586,35 @@ pub fn app_set_kind(
     set_app_kind_in(&conn, id, kind)
 }
 
+/// The Data page of Settings (SPEC §9.7): where the database is, how big
+/// it is (with its WAL file) and the app version.
+#[derive(Debug, Clone, Serialize)]
+pub struct DataInfoDto {
+    pub db_path: String,
+    pub db_bytes: u64,
+    pub version: String,
+}
+
+/// The database file plus its `-wal` file, in bytes (missing files count 0).
+fn db_bytes(path: &std::path::Path) -> u64 {
+    let mut wal = path.as_os_str().to_owned();
+    wal.push("-wal");
+    [path.to_path_buf(), std::path::PathBuf::from(wal)]
+        .iter()
+        .filter_map(|p| std::fs::metadata(p).ok())
+        .map(|m| m.len())
+        .sum()
+}
+
+#[tauri::command]
+pub fn data_info(app: tauri::AppHandle, tracker: State<'_, Tracker>) -> DataInfoDto {
+    DataInfoDto {
+        db_path: tracker.db_path.display().to_string(),
+        db_bytes: db_bytes(&tracker.db_path),
+        version: app.package_info().version.to_string(),
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use chrono::FixedOffset;

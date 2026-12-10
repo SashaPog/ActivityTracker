@@ -1,12 +1,164 @@
 import { useEffect, useState, type CSSProperties } from "react";
 import { getCurrentWindow } from "@tauri-apps/api/window";
-import { onOverlay, overlayMoveEnd, type OverlayPayload } from "../api/overlay";
-import { overlayRows } from "./view";
+import {
+  onOverlay,
+  overlayMoveEnd,
+  type FocusState,
+  type NowLabel,
+  type OverlayPayload,
+  type WidgetPayload,
+} from "../api";
+import { formatDuration, nowLabelText } from "../format";
+import { blockBars, formatClock, stateBar } from "./view";
+
+const STATE_LABELS: Record<FocusState, string> = {
+  active: "Active",
+  passive: "Passive",
+  afk: "AFK",
+  away: "Away",
+};
+
+/** Dot + name: the app in front (or alias / Private time / Desktop / Away). */
+function Who({
+  label,
+  state,
+}: {
+  label: NowLabel | null;
+  state: FocusState | null;
+}) {
+  if (!label) return null;
+  return (
+    <>
+      <span className={`ov-dot ${state ?? "away"}`} />
+      <span className="ov-name">{nowLabelText(label)}</span>
+    </>
+  );
+}
+
+function Pill({ w }: { w: Extract<WidgetPayload, { id: "pill" }> }) {
+  return (
+    <div className="ov-panel ov-pill">
+      <Who label={w.label} state={w.state} />
+      {w.session_ms !== null && (
+        <span className="ov-clock">{formatClock(w.session_ms)}</span>
+      )}
+      {w.afk_ms !== null && (
+        <span className="ov-muted">· AFK {formatDuration(w.afk_ms)}</span>
+      )}
+      {!w.label && w.session_ms === null && w.afk_ms === null && (
+        <span className="ov-muted">Mini pill</span>
+      )}
+    </div>
+  );
+}
+
+function Card({ w }: { w: Extract<WidgetPayload, { id: "card" }> }) {
+  const empty =
+    !w.label &&
+    w.session_ms === null &&
+    !w.bar &&
+    w.used_ms === null &&
+    !w.game_on;
+  return (
+    <div className="ov-panel ov-card">
+      {w.label && (
+        <div className="ov-head">
+          <Who label={w.label} state={w.state} />
+          {w.state && <span className="ov-badge">{STATE_LABELS[w.state]}</span>}
+        </div>
+      )}
+      {w.session_ms !== null && (
+        <div className="ov-big">{formatClock(w.session_ms)}</div>
+      )}
+      {w.bar && (
+        <div className="ov-bar">
+          {stateBar(w.bar).map((p) => (
+            <div
+              key={p.className}
+              className={p.className}
+              style={{ width: `${String(p.pct)}%` }}
+            />
+          ))}
+        </div>
+      )}
+      {(w.used_ms !== null || w.afk_ms !== null) && (
+        <div className="ov-split">
+          <span>
+            {w.used_ms !== null && `Today ${formatDuration(w.used_ms)}`}
+          </span>
+          <span className="ov-muted">
+            {w.afk_ms !== null && `AFK ${formatDuration(w.afk_ms)}`}
+          </span>
+        </div>
+      )}
+      {w.game_on && (
+        <div className="ov-line ov-muted">
+          {w.game &&
+            `${w.game.name} · played ${formatDuration(w.game.played_ms)} · AFK ${formatDuration(w.game.afk_ms)}`}
+        </div>
+      )}
+      {empty && <span className="ov-muted">Card</span>}
+    </div>
+  );
+}
+
+function Blocks({ w }: { w: Extract<WidgetPayload, { id: "blocks" }> }) {
+  const rows: [string, number | null][] = [
+    ["Browser", w.browser_ms],
+    ["Games", w.games_ms],
+    ["Apps", w.apps_ms],
+  ];
+  const bars = blockBars(rows.map(([, ms]) => ms));
+  const empty =
+    !w.label && rows.every(([, ms]) => ms === null) && w.used_ms === null;
+  return (
+    <div className="ov-panel ov-blocks">
+      {w.label && (
+        <div className="ov-head">
+          <Who label={w.label} state={w.state} />
+          {w.session_ms !== null && (
+            <span className="ov-clock right">{formatClock(w.session_ms)}</span>
+          )}
+        </div>
+      )}
+      {rows.map(([name, ms], i) =>
+        ms === null ? null : (
+          <div key={name} className="ov-block">
+            <div className="ov-split">
+              <span>{name}</span>
+              <span className="ov-value">{formatDuration(ms)}</span>
+            </div>
+            <div className="ov-track">
+              <div style={{ width: `${String(bars[i] ?? 0)}%` }} />
+            </div>
+          </div>
+        ),
+      )}
+      {w.used_ms !== null && (
+        <div className="ov-line ov-muted">
+          Today {formatDuration(w.used_ms)} used
+        </div>
+      )}
+      {empty && <span className="ov-muted">Blocks</span>}
+    </div>
+  );
+}
+
+function WidgetView({ w }: { w: WidgetPayload }) {
+  switch (w.id) {
+    case "pill":
+      return <Pill w={w} />;
+    case "card":
+      return <Card w={w} />;
+    case "blocks":
+      return <Blocks w={w} />;
+  }
+}
 
 /**
- * The overlay window (SPEC §9.10): a few lines over whatever is in front.
- * Click-through and never focused, except in Move mode, where it can be
- * dragged and ends with Done (or Esc) or Cancel.
+ * An overlay window (SPEC §9.10): its widgets' panels, stacked toward its
+ * corner. Click-through and never focused, except in Move mode, where it
+ * can be dragged and ends with Done (or Esc) or Cancel.
  */
 export function Overlay() {
   const [p, setP] = useState<OverlayPayload | null>(null);
@@ -33,47 +185,44 @@ export function Overlay() {
   }, [moving]);
 
   if (!p) return null;
-  const rows = overlayRows(p);
+  const cls = [
+    "ov-root",
+    p.align_right ? "right" : "left",
+    p.align_bottom ? "bottom" : "top",
+    moving ? "moving" : "",
+  ].join(" ");
   return (
-    <div className={`overlay-root anchor-${p.anchor}`}>
-      <div
-        className={moving ? "overlay-card moving" : "overlay-card"}
-        style={{ "--overlay-opacity": p.opacity } as CSSProperties}
-        onMouseDown={(e) => {
-          if (
-            moving &&
-            e.button === 0 &&
-            !(e.target instanceof HTMLButtonElement)
-          ) {
-            void getCurrentWindow().startDragging();
-          }
-        }}
-      >
-        {rows.length === 0 && <div className="overlay-row">Overlay</div>}
-        {rows.map((r) => (
-          <div key={r.key} className={`overlay-row ${r.kind}`}>
-            <span className="overlay-label">{r.label}</span>
-            {r.value !== null && (
-              <span className="overlay-value">{r.value}</span>
-            )}
-          </div>
-        ))}
-        {moving && (
-          <div className="overlay-move">
-            <span>Drag to move</span>
-            <button type="button" onClick={() => void overlayMoveEnd(false)}>
-              Cancel
-            </button>
-            <button
-              type="button"
-              className="primary"
-              onClick={() => void overlayMoveEnd(true)}
-            >
-              Done
-            </button>
-          </div>
-        )}
-      </div>
+    <div
+      className={cls}
+      style={{ "--overlay-opacity": p.opacity } as CSSProperties}
+      onMouseDown={(e) => {
+        if (
+          moving &&
+          e.button === 0 &&
+          !(e.target instanceof HTMLButtonElement)
+        ) {
+          void getCurrentWindow().startDragging();
+        }
+      }}
+    >
+      {p.widgets.map((w) => (
+        <WidgetView key={w.id} w={w} />
+      ))}
+      {moving && (
+        <div className="ov-move">
+          <span>Drag to move</span>
+          <button type="button" onClick={() => void overlayMoveEnd(false)}>
+            Cancel
+          </button>
+          <button
+            type="button"
+            className="primary"
+            onClick={() => void overlayMoveEnd(true)}
+          >
+            Done
+          </button>
+        </div>
+      )}
     </div>
   );
 }

@@ -715,3 +715,117 @@ button:disabled {
 .control[aria-pressed="true"] {
   border-color: var(--accent);
 }
+
+/* Settings sub-sections (task 3.12) */
+
+.settings-layout {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-6);
+}
+
+.settings-sections {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  width: 180px;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+}
+
+.settings-section {
+  width: 100%;
+  min-height: 40px;
+  padding: 0 var(--space-3);
+  border: 0;
+  border-radius: var(--radius-control);
+  background: transparent;
+  color: var(--muted-control);
+  text-align: left;
+}
+
+.settings-section.current {
+  background: var(--nav-current);
+  color: var(--text-strong);
+  font-weight: 600;
+}
+
+.settings-page {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-5);
+}
+
+.segmented.fit {
+  align-self: flex-start;
+}
+
+.settings-widget {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  padding-top: var(--space-4);
+  border-top: 1px solid var(--border);
+}
+
+.settings-widget-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: var(--space-4);
+}
+
+.settings-order {
+  display: flex;
+  gap: var(--space-1);
+}
+
+.settings-widget-body {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  padding-left: 28px;
+}
+
+.settings-items {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2) var(--space-4);
+}
+
+.settings-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  font-size: 13px;
+  color: var(--text-secondary);
+  cursor: pointer;
+}
+
+.settings-chip input {
+  margin: 0;
+  accent-color: var(--accent);
+}
+
+.settings-facts {
+  display: grid;
+  grid-template-columns: max-content 1fr;
+  gap: var(--space-2) var(--space-5);
+  margin: 0;
+  font-size: 14px;
+}
+
+.settings-facts dt {
+  color: var(--muted);
+}
+
+.settings-facts dd {
+  margin: 0;
+}
+
+.settings-path {
+  overflow-wrap: anywhere;
+}

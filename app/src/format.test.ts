@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   dayStartHint,
+  formatBytes,
   formatDuration,
   percentShares,
   splitUnits,
@@ -86,5 +87,14 @@ describe("dayStartHint", () => {
     expect(dayStartHint(4)).toBe("Day starts at 04:00");
     expect(dayStartHint(12)).toBe("Day starts at 12:00");
     expect(dayStartHint(0)).toBeNull();
+  });
+});
+
+describe("formatBytes", () => {
+  it("uses SI units", () => {
+    expect(formatBytes(0)).toBe("0\u00a0B");
+    expect(formatBytes(512_400)).toBe("512\u00a0KB");
+    expect(formatBytes(163_840_000)).toBe("163.8\u00a0MB");
+    expect(formatBytes(2_500_000_000)).toBe("2.5\u00a0GB");
   });
 });

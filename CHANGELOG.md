@@ -10,6 +10,11 @@ One entry per release (SPEC §10.1). Versions are `0.<phase>.<n>`.
   focus; hotkey Ctrl+Shift+O (changeable), corner presets or Move to place it
   anywhere, opacity, "only show over games". Exclusive fullscreen is not
   supported: use borderless.
+- Overlay widgets: A Mini pill, B Card, C Blocks, any combination, each with
+  its own items; Combined (one panel, chosen order) or Separate (one panel
+  per widget, each placed and moved on its own).
+- Settings has sections: General, Overlay, Tracking, Data (database location
+  and size).
 - Big numbers never break inside "47 s" and shrink in narrow cards.
 
 ## 0.3.0 (2026-12-10)

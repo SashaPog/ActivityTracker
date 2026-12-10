@@ -48,6 +48,9 @@
   --radius-control-inner: 7px; /* buttons inside a segmented control */
   --radius-swatch: 3px;
   --radius-strip: 8px; /* day strip */
+  --radius-panel: 12px; /* overlay panels */
+  --radius-badge: 5px; /* overlay state badge */
+  --radius-pill: 999px; /* overlay mini pill, dots */
 
   /* Type */
   --font-body: "Inter Variable", "Segoe UI", system-ui, sans-serif;

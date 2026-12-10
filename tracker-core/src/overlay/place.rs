@@ -1,17 +1,21 @@
-//! Where the overlay goes and how big it is (SPEC §9.10). Pure: monitors
-//! and the front window come in as plain rects in physical px.
+//! Where the overlay panels go and how big they are (SPEC §9.10). Pure:
+//! monitors and the front window come in as plain rects in physical px.
 
-use super::settings::{Corner, Items, Position};
+use super::settings::{Corner, Layout, OverlaySettings, Position, WidgetId, Widgets};
 use crate::model::Rect;
 
-/// Width in logical px.
-pub const WIDTH: u32 = 260;
+/// Panel width in logical px (the mockup's 236).
+pub const WIDTH: u32 = 236;
 /// Distance from the work area edges for corner presets, logical px.
 pub const MARGIN: u32 = 16;
-const PAD: u32 = 10;
-const ROW: u32 = 22;
-/// The Done / Cancel bar shown in Move mode.
-const MOVE_BAR: u32 = 36;
+/// Gap between stacked panels, logical px.
+pub const STACK_GAP: u32 = 8;
+/// The Done / Cancel bar shown in Move mode, logical px.
+pub const MOVE_BAR: u32 = 36;
+const PILL_HEIGHT: u32 = 34;
+const PAD: u32 = 12;
+/// A panel with no item on still shows the widget's name in one row.
+const EMPTY_ROW: u32 = 18;
 
 /// A monitor: its device name, work area (physical px) and scale factor.
 #[derive(Debug, Clone, PartialEq)]
@@ -22,7 +26,7 @@ pub struct Monitor {
     pub primary: bool,
 }
 
-/// The overlay's window rect in physical px.
+/// A window rect in physical px.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct Placement {
     pub x: i32,
@@ -31,25 +35,105 @@ pub struct Placement {
     pub height: u32,
 }
 
-/// Rows the window has room for. The game rows are kept even while no game
-/// is in front, so the window does not resize as apps change (the empty
-/// part is transparent and click-through).
-pub fn rows(items: &Items) -> u32 {
-    let flags = [items.app, items.used, items.active, items.afk];
-    let n = flags.iter().filter(|&&f| f).count() as u32;
-    // The game item is a heading row plus played and AFK.
-    n + if items.game { 3 } else { 0 }
+/// One overlay window: the Combined panel or one widget's (Separate).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub enum Panel {
+    Combined,
+    Widget(WidgetId),
 }
 
-/// Window size in logical px; at least one row so Move mode has a handle.
-pub fn size(items: &Items, move_mode: bool) -> (u32, u32) {
-    let h = 2 * PAD + rows(items).max(1) * ROW + if move_mode { MOVE_BAR } else { 0 };
+impl Panel {
+    /// The Tauri window label.
+    pub fn label(self) -> &'static str {
+        match self {
+            Panel::Combined => "overlay",
+            Panel::Widget(WidgetId::Pill) => "overlay-pill",
+            Panel::Widget(WidgetId::Card) => "overlay-card",
+            Panel::Widget(WidgetId::Blocks) => "overlay-blocks",
+        }
+    }
+
+    pub const LABELS: [&'static str; 4] =
+        ["overlay", "overlay-pill", "overlay-card", "overlay-blocks"];
+}
+
+/// A planned window: which widgets it shows (in order), where, and which
+/// side its panels hug (`true` = right, for the right corners).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct PanelPlan {
+    pub panel: Panel,
+    pub widgets: Vec<WidgetId>,
+    pub placement: Placement,
+    pub align_right: bool,
+    pub align_bottom: bool,
+}
+
+fn rows_height(rows: &[(bool, u32)], gap: u32) -> u32 {
+    let on: Vec<u32> = rows.iter().filter(|r| r.0).map(|r| r.1).collect();
+    if on.is_empty() {
+        return 2 * PAD + EMPTY_ROW;
+    }
+    let n = u32::try_from(on.len()).unwrap_or(0);
+    2 * PAD + on.iter().sum::<u32>() + gap * (n - 1)
+}
+
+/// One widget's panel size in logical px. Rows that come and go (the game
+/// line) keep their room.
+pub fn widget_size(id: WidgetId, w: &Widgets) -> (u32, u32) {
+    let h = match id {
+        WidgetId::Pill => PILL_HEIGHT,
+        WidgetId::Card => {
+            let i = &w.card.items;
+            rows_height(
+                &[
+                    (i.state, 18),
+                    (i.session, 24),
+                    (i.bar, 5),
+                    (i.today, 16),
+                    (i.game, 16),
+                ],
+                9,
+            )
+        }
+        WidgetId::Blocks => {
+            let i = &w.blocks.items;
+            rows_height(
+                &[
+                    (i.app, 18),
+                    (i.browser, 23),
+                    (i.games, 23),
+                    (i.apps, 23),
+                    (i.today, 16),
+                ],
+                8,
+            )
+        }
+    };
     (WIDTH, h)
+}
+
+/// The size of a window stacking `ids` (logical px), with the Move bar.
+pub fn stack_size(ids: &[WidgetId], w: &Widgets, move_mode: bool) -> (u32, u32) {
+    let mut h = 0;
+    for (n, &id) in ids.iter().enumerate() {
+        if n > 0 {
+            h += STACK_GAP;
+        }
+        h += widget_size(id, w).1;
+    }
+    (
+        WIDTH,
+        h.max(EMPTY_ROW) + if move_mode { MOVE_BAR } else { 0 },
+    )
 }
 
 fn scaled(v: u32, scale: f64) -> u32 {
     // Rounded; sizes are small, so the cast cannot overflow.
     (f64::from(v) * scale).round() as u32
+}
+
+fn to_i32(v: u32) -> i32 {
+    i32::try_from(v).unwrap_or(i32::MAX)
 }
 
 fn contains(r: &Rect, x: i32, y: i32) -> bool {
@@ -75,22 +159,22 @@ fn monitor_of<'m>(monitors: &'m [Monitor], rect: Option<&Rect>) -> Option<&'m Mo
 /// Clamps a `w`×`h` rect at (`x`, `y`) into `work`; a rect larger than the
 /// work area sticks to its top-left.
 fn clamp_into(work: &Rect, x: i32, y: i32, w: u32, h: u32) -> (i32, i32) {
-    let w = i32::try_from(w).unwrap_or(i32::MAX);
-    let h = i32::try_from(h).unwrap_or(i32::MAX);
-    let max_x = work.right.saturating_sub(w).max(work.left);
-    let max_y = work.bottom.saturating_sub(h).max(work.top);
+    let max_x = work.right.saturating_sub(to_i32(w)).max(work.left);
+    let max_y = work.bottom.saturating_sub(to_i32(h)).max(work.top);
     (x.clamp(work.left, max_x), y.clamp(work.top, max_y))
 }
 
-/// The window rect for `position`. Corner presets use the monitor of the
-/// window in front (`front`); a custom position uses its own monitor, or the
-/// primary one if that is gone, and is clamped onto the work area. `None`
-/// only when there is no monitor at all.
+/// The window rect for `position`, pushed `stack` logical px away from a
+/// corner (stacking at a shared corner). Corner presets use the monitor of
+/// the window in front (`front`); a custom position uses its own monitor,
+/// or the primary one if that is gone, and is clamped onto the work area.
+/// `None` only when there is no monitor at all.
 pub fn place(
     position: &Position,
     monitors: &[Monitor],
     front: Option<&Rect>,
     size_logical: (u32, u32),
+    stack: u32,
 ) -> Option<Placement> {
     let m = match position {
         Position::Corner { .. } => monitor_of(monitors, front)?,
@@ -106,21 +190,19 @@ pub fn place(
     let wk = &m.work;
     let (x, y) = match position {
         Position::Corner { corner } => {
-            let margin = i32::try_from(scaled(MARGIN, m.scale)).unwrap_or(0);
-            let (wi, hi) = (
-                i32::try_from(w).unwrap_or(i32::MAX),
-                i32::try_from(h).unwrap_or(i32::MAX),
-            );
-            let left = wk.left + margin;
-            let right = wk.right - margin - wi;
-            let top = wk.top + margin;
-            let bottom = wk.bottom - margin - hi;
-            match corner {
-                Corner::TopLeft => (left, top),
-                Corner::TopRight => (right, top),
-                Corner::BottomLeft => (left, bottom),
-                Corner::BottomRight => (right, bottom),
-            }
+            let margin = to_i32(scaled(MARGIN, m.scale));
+            let push = to_i32(scaled(stack, m.scale));
+            let x = if corner.is_left() {
+                wk.left + margin
+            } else {
+                wk.right - margin - to_i32(w)
+            };
+            let y = if corner.is_bottom() {
+                wk.bottom - margin - to_i32(h) - push
+            } else {
+                wk.top + margin + push
+            };
+            (x, y)
         }
         Position::Custom { x, y, .. } => (wk.left + x, wk.top + y),
     };
@@ -131,6 +213,80 @@ pub fn place(
         width: w,
         height: h,
     })
+}
+
+fn align(position: &Position) -> (bool, bool) {
+    match position {
+        Position::Corner { corner } => (!corner.is_left(), corner.is_bottom()),
+        Position::Custom { .. } => (false, false),
+    }
+}
+
+/// The overlay windows for `s`: one in Combined (if any widget is on), one
+/// per widget that is on in Separate. Widgets of Separate that share a corner
+/// preset are stacked there in order.
+pub fn plan(
+    s: &OverlaySettings,
+    monitors: &[Monitor],
+    front: Option<&Rect>,
+    move_mode: bool,
+) -> Vec<PanelPlan> {
+    let on = s.widgets.on_in_order();
+    if on.is_empty() {
+        return Vec::new();
+    }
+    match s.layout {
+        Layout::Combined => {
+            let size = stack_size(&on, &s.widgets, move_mode);
+            let (align_right, align_bottom) = align(&s.position);
+            place(&s.position, monitors, front, size, 0)
+                .map(|placement| PanelPlan {
+                    panel: Panel::Combined,
+                    widgets: on,
+                    placement,
+                    align_right,
+                    align_bottom,
+                })
+                .into_iter()
+                .collect()
+        }
+        Layout::Separate => {
+            // Logical px already used at each corner.
+            let mut used: Vec<(Corner, u32)> = Vec::new();
+            let mut out = Vec::with_capacity(on.len());
+            for id in on {
+                let position = s.widgets.position(id);
+                let size = stack_size(&[id], &s.widgets, move_mode);
+                let stack = match position {
+                    Position::Corner { corner } => {
+                        match used.iter_mut().find(|(c, _)| c == corner) {
+                            Some((_, u)) => {
+                                let at = *u;
+                                *u += size.1 + STACK_GAP;
+                                at
+                            }
+                            None => {
+                                used.push((*corner, size.1 + STACK_GAP));
+                                0
+                            }
+                        }
+                    }
+                    Position::Custom { .. } => 0,
+                };
+                let (align_right, align_bottom) = align(position);
+                if let Some(placement) = place(position, monitors, front, size, stack) {
+                    out.push(PanelPlan {
+                        panel: Panel::Widget(id),
+                        widgets: vec![id],
+                        placement,
+                        align_right,
+                        align_bottom,
+                    });
+                }
+            }
+            out
+        }
+    }
 }
 
 /// The custom position for a window dragged to `rect` in Move mode: the
@@ -151,6 +307,7 @@ pub fn custom_position(monitors: &[Monitor], rect: &Rect) -> Option<Position> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::overlay::settings::CardItems;
 
     fn rect(left: i32, top: i32, right: i32, bottom: i32) -> Rect {
         Rect {
@@ -184,79 +341,156 @@ mod tests {
         Position::Corner { corner: c }
     }
 
+    fn all_on() -> OverlaySettings {
+        let mut s = OverlaySettings {
+            enabled: true,
+            ..OverlaySettings::default()
+        };
+        s.widgets.pill.on = true;
+        s.widgets.blocks.on = true;
+        s
+    }
+
     #[test]
-    fn size_follows_items() {
-        let all = Items::default();
-        assert_eq!(rows(&all), 7);
-        assert_eq!(size(&all, false), (260, 20 + 7 * 22));
-        assert_eq!(size(&all, true), (260, 20 + 7 * 22 + 36));
-        let none = Items {
-            app: false,
-            used: false,
-            active: false,
-            afk: false,
+    fn sizes_follow_items() {
+        let w = Widgets::default();
+        assert_eq!(widget_size(WidgetId::Pill, &w), (236, 34));
+        assert_eq!(
+            widget_size(WidgetId::Card, &w),
+            (236, 24 + 18 + 24 + 5 + 16 + 16 + 4 * 9)
+        );
+        assert_eq!(
+            widget_size(WidgetId::Blocks, &w),
+            (236, 24 + 18 + 3 * 23 + 16 + 4 * 8)
+        );
+        let mut few = w.clone();
+        few.card.items = CardItems {
+            state: false,
+            session: true,
+            bar: false,
+            today: false,
             game: false,
         };
-        assert_eq!(size(&none, false), (260, 42), "one row for the handle");
+        assert_eq!(widget_size(WidgetId::Card, &few), (236, 24 + 24));
+        few.card.items.session = false;
+        assert_eq!(
+            widget_size(WidgetId::Card, &few),
+            (236, 24 + 18),
+            "name row"
+        );
+        let stack = stack_size(&[WidgetId::Pill, WidgetId::Card], &w, true);
+        assert_eq!(stack, (236, 34 + 8 + 139 + 36));
     }
 
     #[test]
     fn corners_sit_on_the_front_windows_monitor() {
         let m = monitors();
-        let s = (260, 100);
-        let p = place(&corner(Corner::TopRight), &m, None, s).expect("p");
+        let s = (236, 100);
+        let p = place(&corner(Corner::TopRight), &m, None, s, 0).expect("p");
         assert_eq!(
             (p.x, p.y, p.width, p.height),
-            (1920 - 16 - 260, 16, 260, 100)
+            (1920 - 16 - 236, 16, 236, 100)
         );
-        let p = place(&corner(Corner::BottomLeft), &m, None, s).expect("p");
+        let p = place(&corner(Corner::BottomLeft), &m, None, s, 0).expect("p");
         assert_eq!((p.x, p.y), (16, 1040 - 16 - 100));
         // A window mostly on D2: scaled size and margin there.
         let front = rect(2000, 100, 3000, 900);
-        let p = place(&corner(Corner::BottomRight), &m, Some(&front), s).expect("p");
-        assert_eq!((p.width, p.height), (390, 150));
-        assert_eq!((p.x, p.y), (4480 - 24 - 390, 1400 - 24 - 150));
+        let p = place(&corner(Corner::BottomRight), &m, Some(&front), s, 0).expect("p");
+        assert_eq!((p.width, p.height), (354, 150));
+        assert_eq!((p.x, p.y), (4480 - 24 - 354, 1400 - 24 - 150));
         // Front window off every monitor: the primary one.
         let off = rect(-5000, -5000, -4000, -4000);
-        let p = place(&corner(Corner::TopLeft), &m, Some(&off), s).expect("p");
+        let p = place(&corner(Corner::TopLeft), &m, Some(&off), s, 0).expect("p");
         assert_eq!((p.x, p.y), (16, 16));
     }
 
     #[test]
     fn custom_positions_stay_on_their_monitor_and_are_clamped() {
         let m = monitors();
-        let s = (260, 100);
+        let s = (236, 100);
         let on_d2 = Position::Custom {
             monitor: "D2".into(),
             x: 100,
             y: 200,
         };
         let front = rect(0, 0, 500, 500);
-        let p = place(&on_d2, &m, Some(&front), s).expect("p");
+        let p = place(&on_d2, &m, Some(&front), s, 0).expect("p");
         assert_eq!((p.x, p.y), (2020, 200), "ignores the front window");
-        // Saved near the edge of a bigger resolution: clamped back on.
         let far = Position::Custom {
             monitor: "D1".into(),
             x: 2500,
             y: 1200,
         };
-        let p = place(&far, &m, None, s).expect("p");
-        assert_eq!((p.x, p.y), (1920 - 260, 1040 - 100));
-        // Monitor unplugged: the primary one, clamped.
+        let p = place(&far, &m, None, s, 0).expect("p");
+        assert_eq!((p.x, p.y), (1920 - 236, 1040 - 100));
         let gone = Position::Custom {
             monitor: "D3".into(),
             x: 1800,
             y: 10,
         };
-        let p = place(&gone, &m, None, s).expect("p");
-        assert_eq!((p.x, p.y), (1920 - 260, 10));
-        assert_eq!(place(&gone, &[], None, s), None);
+        let p = place(&gone, &m, None, s, 0).expect("p");
+        assert_eq!((p.x, p.y), (1920 - 236, 10), "primary, clamped");
+        assert_eq!(place(&gone, &[], None, s, 0), None);
+    }
+
+    #[test]
+    fn combined_is_one_window_in_order() {
+        let mut s = all_on();
+        s.widgets.order = vec![WidgetId::Blocks, WidgetId::Pill, WidgetId::Card];
+        s.position = corner(Corner::BottomRight);
+        let plans = plan(&s, &monitors(), None, false);
+        assert_eq!(plans.len(), 1);
+        let p = &plans[0];
+        assert_eq!(p.panel, Panel::Combined);
+        assert_eq!(
+            p.widgets,
+            [WidgetId::Blocks, WidgetId::Pill, WidgetId::Card]
+        );
+        assert!(p.align_right && p.align_bottom);
+        let h = stack_size(&p.widgets, &s.widgets, false).1;
+        assert_eq!(p.placement.height, h);
+        assert_eq!(p.placement.y, 1040 - 16 - i32::try_from(h).expect("h"));
+        s.widgets = Widgets {
+            card: crate::overlay::settings::Widget {
+                on: false,
+                ..Widgets::default().card
+            },
+            ..Widgets::default()
+        };
+        assert!(plan(&s, &monitors(), None, false).is_empty(), "nothing on");
+    }
+
+    #[test]
+    fn separate_stacks_widgets_sharing_a_corner_and_keeps_custom_ones() {
+        let mut s = all_on();
+        s.layout = Layout::Separate;
+        s.widgets.order = vec![WidgetId::Card, WidgetId::Pill, WidgetId::Blocks];
+        s.widgets.blocks.position = Position::Custom {
+            monitor: "D1".into(),
+            x: 300,
+            y: 400,
+        };
+        let plans = plan(&s, &monitors(), None, false);
+        let labels: Vec<&str> = plans.iter().map(|p| p.panel.label()).collect();
+        assert_eq!(labels, ["overlay-card", "overlay-pill", "overlay-blocks"]);
+        let card_h = widget_size(WidgetId::Card, &s.widgets).1;
+        assert_eq!(plans[0].placement.y, 16);
+        assert_eq!(
+            plans[1].placement.y,
+            16 + i32::try_from(card_h + STACK_GAP).expect("h"),
+            "pill below the card at the same corner"
+        );
+        assert_eq!((plans[2].placement.x, plans[2].placement.y), (300, 400));
+        assert!(!plans[2].align_right);
+        // Move mode adds the bar to every panel.
+        let moving = plan(&s, &monitors(), None, true);
+        assert_eq!(moving[1].placement.height, 34 + MOVE_BAR);
     }
 
     #[test]
     fn a_dragged_window_becomes_a_custom_position() {
         let m = monitors();
-        let pos = custom_position(&m, &rect(2100, 50, 2490, 200)).expect("pos");
+        let pos = custom_position(&m, &rect(2100, 50, 2454, 200)).expect("pos");
         assert_eq!(
             pos,
             Position::Custom {
@@ -265,8 +499,7 @@ mod tests {
                 y: 50
             }
         );
-        // Dragged half off the left edge of D1: clamped onto it.
-        let pos = custom_position(&m, &rect(-100, 500, 160, 600)).expect("pos");
+        let pos = custom_position(&m, &rect(-100, 500, 136, 600)).expect("pos");
         assert_eq!(
             pos,
             Position::Custom {

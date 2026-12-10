@@ -186,6 +186,7 @@ pub fn run() {
             commands::stats_current_day,
             commands::settings_get,
             commands::app_set_kind,
+            commands::data_info,
             tracking::tracking_status,
             tracking::tracking_pause,
             tracking::tracking_resume,

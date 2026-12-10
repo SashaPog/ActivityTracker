@@ -1,13 +1,16 @@
-//! The overlay window (SPEC §9.10, task 3.11): a small transparent,
-//! always-on-top, click-through window over whatever is in front. It never
-//! takes focus (except in Move mode) and never touches other processes.
+//! The overlay windows (SPEC §9.10, tasks 3.11 and 3.12): small transparent,
+//! always-on-top, click-through panels over whatever is in front, made of
+//! widgets. One window per panel: `overlay` in Combined layout, one per
+//! widget in Separate. They never take focus (except in Move mode) and never
+//! touch other processes.
 //!
-//! The window exists only while shown. The live emitter thread drives it
-//! once a second (and at once when woken): it creates or destroys the
-//! window, places it and sends it the `overlay` event. Commands and the
-//! hotkey only change state and wake that thread, so window creation never
-//! runs on the event loop.
+//! Windows exist only while shown. The live emitter thread drives them once
+//! a second (and at once when woken): it creates or destroys them, places
+//! them and sends each its own `overlay` event. Commands and the hotkey only
+//! change state and wake that thread, so window creation never runs on the
+//! event loop.
 
+use std::collections::{HashMap, HashSet};
 use std::sync::mpsc::Sender;
 use std::sync::{Mutex, MutexGuard};
 
@@ -16,13 +19,14 @@ use rusqlite::Connection;
 use serde::Serialize;
 use tauri::{
     AppHandle, Emitter, Manager, PhysicalPosition, PhysicalSize, State, WebviewUrl, WebviewWindow,
-    WebviewWindowBuilder, Window,
+    WebviewWindowBuilder,
 };
 use tauri_plugin_global_shortcut::{GlobalShortcutExt, ShortcutState};
 use tracker_core::collector::LiveSnapshot;
-use tracker_core::model::Rect;
+use tracker_core::model::{Rect, State as FocusState};
 use tracker_core::overlay::{
-    self as core, Corner, Monitor, OverlaySettings, OverlayView, Placement, Position,
+    self as core, Game, Layout, Monitor, OverlayData, OverlaySettings, Panel, PanelPlan, Placement,
+    Today, WidgetId,
 };
 
 use crate::Tracker;
@@ -30,8 +34,7 @@ use crate::commands::CommandError;
 use crate::live::NowLabelDto;
 use crate::tray::MAIN_WINDOW;
 
-pub const OVERLAY_WINDOW: &str = "overlay";
-/// The overlay content, sent to the overlay window only.
+/// The overlay content, sent to each overlay window with its own widgets.
 const OVERLAY_EVENT: &str = "overlay";
 /// Sent to the dashboard when the settings or status change (hotkey).
 const CHANGED_EVENT: &str = "overlay-changed";
@@ -44,10 +47,10 @@ struct Inner {
     registered: Option<String>,
     /// Set when registering the hotkey failed (held by another app).
     hotkey_error: Option<String>,
-    /// What the window was last set to, so it is only moved on change.
-    placed: Option<Placement>,
-    /// Whether the window is in its Move-mode (interactive) state.
-    interactive: bool,
+    /// What each window was last set to, so it is only moved on change.
+    placed: HashMap<&'static str, Placement>,
+    /// Windows in their Move-mode (interactive) state.
+    interactive: HashSet<&'static str>,
 }
 
 /// Overlay state, managed by the app.
@@ -73,10 +76,10 @@ impl Overlay {
         }
     }
 
-    /// Whether the emitter needs a snapshot for the overlay this tick.
+    /// Whether the emitter needs to tick the overlay (also to close windows).
     pub fn wants_ticks(&self) -> bool {
         let i = lock(&self.inner);
-        (i.settings.enabled && (i.move_mode || i.settings.visible)) || i.placed.is_some()
+        (i.settings.enabled && (i.move_mode || i.settings.visible)) || !i.placed.is_empty()
     }
 }
 
@@ -97,17 +100,32 @@ fn status(i: &Inner) -> OverlayStatusDto {
     }
 }
 
-#[derive(Debug, Clone, Serialize)]
-struct FrontAppDto {
-    label: NowLabelDto,
-    on_ms: Option<i64>,
+fn state_str(s: FocusState) -> &'static str {
+    match s {
+        FocusState::Active => "active",
+        FocusState::Passive => "passive",
+        FocusState::Afk => "afk",
+        FocusState::Away => "away",
+    }
 }
 
-#[derive(Debug, Clone, Serialize)]
+#[derive(Debug, Clone, Copy, Serialize)]
 struct TodayDto {
-    used_ms: Option<i64>,
-    active_ms: Option<i64>,
-    afk_ms: Option<i64>,
+    active_ms: i64,
+    passive_ms: i64,
+    afk_ms: i64,
+    pending_ms: i64,
+}
+
+impl From<Today> for TodayDto {
+    fn from(t: Today) -> Self {
+        Self {
+            active_ms: t.active_ms,
+            passive_ms: t.passive_ms,
+            afk_ms: t.afk_ms,
+            pending_ms: t.pending_ms,
+        }
+    }
 }
 
 #[derive(Debug, Clone, Serialize)]
@@ -117,43 +135,107 @@ struct GameDto {
     afk_ms: i64,
 }
 
-/// The `overlay` event payload: durations only, formatted by the UI.
+impl From<Game> for GameDto {
+    fn from(g: Game) -> Self {
+        Self {
+            name: g.name,
+            played_ms: g.played_ms,
+            afk_ms: g.afk_ms,
+        }
+    }
+}
+
+/// One widget's content; `null` fields are items turned off or not
+/// applying. Durations only, formatted by the UI.
+#[derive(Debug, Clone, Serialize)]
+#[serde(tag = "id", rename_all = "snake_case")]
+enum WidgetDto {
+    Pill {
+        label: Option<NowLabelDto>,
+        state: Option<&'static str>,
+        session_ms: Option<i64>,
+        afk_ms: Option<i64>,
+    },
+    Card {
+        label: Option<NowLabelDto>,
+        state: Option<&'static str>,
+        session_ms: Option<i64>,
+        bar: Option<TodayDto>,
+        /// Today's used and AFK time.
+        used_ms: Option<i64>,
+        afk_ms: Option<i64>,
+        /// Whether the game line is on (it keeps its room).
+        game_on: bool,
+        game: Option<GameDto>,
+    },
+    Blocks {
+        label: Option<NowLabelDto>,
+        state: Option<&'static str>,
+        session_ms: Option<i64>,
+        browser_ms: Option<i64>,
+        games_ms: Option<i64>,
+        apps_ms: Option<i64>,
+        used_ms: Option<i64>,
+    },
+}
+
+fn widget_dto(id: WidgetId, s: &OverlaySettings, d: &OverlayData) -> WidgetDto {
+    match id {
+        WidgetId::Pill => {
+            let v = core::pill_view(d, &s.widgets.pill.items);
+            WidgetDto::Pill {
+                label: v.label.map(Into::into),
+                state: v.state.map(state_str),
+                session_ms: v.session_ms,
+                afk_ms: v.afk_ms,
+            }
+        }
+        WidgetId::Card => {
+            let v = core::card_view(d, &s.widgets.card.items);
+            WidgetDto::Card {
+                label: v.label.map(Into::into),
+                state: v.state.map(state_str),
+                session_ms: v.session_ms,
+                bar: v.bar.map(Into::into),
+                used_ms: v.today.map(|t| t.0),
+                afk_ms: v.today.map(|t| t.1),
+                game_on: s.widgets.card.items.game,
+                game: v.game.map(Into::into),
+            }
+        }
+        WidgetId::Blocks => {
+            let v = core::blocks_view(d, &s.widgets.blocks.items);
+            WidgetDto::Blocks {
+                label: v.label.map(Into::into),
+                state: v.state.map(state_str),
+                session_ms: v.session_ms,
+                browser_ms: v.browser_ms,
+                games_ms: v.games_ms,
+                apps_ms: v.apps_ms,
+                used_ms: v.used_ms,
+            }
+        }
+    }
+}
+
+/// The `overlay` event payload for one window.
 #[derive(Debug, Clone, Serialize)]
 struct OverlayDto {
     opacity: u8,
     move_mode: bool,
-    /// `bottom` for the bottom corners: content sticks to the bottom edge.
-    anchor: &'static str,
-    app: Option<FrontAppDto>,
-    today: TodayDto,
-    game: Option<GameDto>,
+    /// Panels hug this side of the window (the corner's side).
+    align_right: bool,
+    align_bottom: bool,
+    widgets: Vec<WidgetDto>,
 }
 
-fn overlay_dto(s: &OverlaySettings, move_mode: bool, v: OverlayView) -> OverlayDto {
-    let anchor = match s.position {
-        Position::Corner {
-            corner: Corner::BottomLeft | Corner::BottomRight,
-        } => "bottom",
-        _ => "top",
-    };
+fn overlay_dto(s: &OverlaySettings, move_mode: bool, p: &PanelPlan, d: &OverlayData) -> OverlayDto {
     OverlayDto {
         opacity: s.opacity,
         move_mode,
-        anchor,
-        app: v.app.map(|a| FrontAppDto {
-            label: a.label.into(),
-            on_ms: a.on_ms,
-        }),
-        today: TodayDto {
-            used_ms: v.today.used_ms,
-            active_ms: v.today.active_ms,
-            afk_ms: v.today.afk_ms,
-        },
-        game: v.game.map(|g| GameDto {
-            name: g.name,
-            played_ms: g.played_ms,
-            afk_ms: g.afk_ms,
-        }),
+        align_right: p.align_right,
+        align_bottom: p.align_bottom,
+        widgets: p.widgets.iter().map(|&id| widget_dto(id, s, d)).collect(),
     }
 }
 
@@ -284,7 +366,7 @@ pub fn overlay_set(
     Ok(out)
 }
 
-/// Starts Move mode (Settings): the overlay shows and can be dragged.
+/// Starts Move mode (Settings): every panel shows and can be dragged.
 #[tauri::command]
 pub fn overlay_move_start(state: State<'_, Overlay>) -> OverlayStatusDto {
     let mut i = lock(&state.inner);
@@ -297,17 +379,28 @@ pub fn overlay_move_start(state: State<'_, Overlay>) -> OverlayStatusDto {
     out
 }
 
-/// Ends Move mode (the overlay's Done / Esc, or Cancel with `save: false`).
-/// Saving stores the window's position as a custom position.
+fn window_rect(w: &WebviewWindow) -> Option<Rect> {
+    let pos = w.outer_position().ok()?;
+    let size = w.outer_size().ok()?;
+    Some(Rect {
+        left: pos.x,
+        top: pos.y,
+        right: pos.x + i32::try_from(size.width).unwrap_or(0),
+        bottom: pos.y + i32::try_from(size.height).unwrap_or(0),
+    })
+}
+
+/// Ends Move mode (Done / Esc on any panel, or Cancel with `save: false`).
+/// Saving stores every shown panel's position as a custom position: the
+/// Combined panel's, or each widget's in Separate.
 #[tauri::command]
 pub fn overlay_move_end(
     app: AppHandle,
-    window: Window,
     state: State<'_, Overlay>,
     tracker: State<'_, Tracker>,
     save: bool,
 ) -> Result<(), CommandError> {
-    let next = {
+    let mut next = {
         let i = lock(&state.inner);
         if !i.move_mode {
             return Ok(());
@@ -315,29 +408,40 @@ pub fn overlay_move_end(
         i.settings.clone()
     };
     if save {
-        let pos = window
-            .outer_position()
-            .map_err(|e| CommandError::Internal(e.to_string()))?;
-        let size = window
-            .outer_size()
-            .map_err(|e| CommandError::Internal(e.to_string()))?;
-        let rect = Rect {
-            left: pos.x,
-            top: pos.y,
-            right: pos.x + i32::try_from(size.width).unwrap_or(0),
-            bottom: pos.y + i32::try_from(size.height).unwrap_or(0),
+        let mons = monitors(&app);
+        let panels: Vec<Panel> = match next.layout {
+            Layout::Combined => vec![Panel::Combined],
+            Layout::Separate => next
+                .widgets
+                .on_in_order()
+                .into_iter()
+                .map(Panel::Widget)
+                .collect(),
         };
-        if let Some(position) = core::custom_position(&monitors(&app), &rect) {
-            let stored = store(&tracker, OverlaySettings { position, ..next })?;
-            tracing::info!("overlay position saved");
-            lock(&state.inner).settings = stored;
+        for panel in panels {
+            let Some(rect) = app
+                .get_webview_window(panel.label())
+                .and_then(|w| window_rect(&w))
+            else {
+                continue;
+            };
+            let Some(position) = core::custom_position(&mons, &rect) else {
+                continue;
+            };
+            match panel {
+                Panel::Combined => next.position = position,
+                Panel::Widget(id) => next.widgets.set_position(id, position),
+            }
         }
+        let stored = store(&tracker, next)?;
+        tracing::info!("overlay positions saved");
+        lock(&state.inner).settings = stored;
     }
     {
         let mut i = lock(&state.inner);
         i.move_mode = false;
-        // Re-place it from the settings on the next tick.
-        i.placed = None;
+        // Re-place them from the settings on the next tick.
+        i.placed.clear();
     }
     let _ = app.emit_to(MAIN_WINDOW, CHANGED_EVENT, ());
     state.wake();
@@ -382,8 +486,8 @@ fn front_rect() -> Option<Rect> {
     None
 }
 
-fn create(app: &AppHandle, p: Placement) -> tauri::Result<WebviewWindow> {
-    let w = WebviewWindowBuilder::new(app, OVERLAY_WINDOW, WebviewUrl::App("overlay.html".into()))
+fn create(app: &AppHandle, label: &'static str, p: Placement) -> tauri::Result<WebviewWindow> {
+    let w = WebviewWindowBuilder::new(app, label, WebviewUrl::App("overlay.html".into()))
         .title("Activity Tracker overlay")
         .transparent(true)
         .decorations(false)
@@ -400,7 +504,7 @@ fn create(app: &AppHandle, p: Placement) -> tauri::Result<WebviewWindow> {
     w.set_size(PhysicalSize::new(p.width, p.height))?;
     w.set_position(PhysicalPosition::new(p.x, p.y))?;
     w.show()?;
-    tracing::info!("overlay shown");
+    tracing::info!(window = label, "overlay shown");
     Ok(w)
 }
 
@@ -410,7 +514,7 @@ pub struct Prepared {
     move_mode: bool,
     /// `None` when the collector did not answer in time.
     front_game: Option<bool>,
-    view: Option<OverlayView>,
+    data: Option<OverlayData>,
 }
 
 /// First half of a tick (emitter thread, reader locked): the decision and
@@ -422,10 +526,10 @@ pub fn prepare(app: &AppHandle, snap: Option<&LiveSnapshot>, conn: &Connection) 
         (i.settings.clone(), i.move_mode)
     };
     let front_game = snap.map(|snap| core::front_is_game(conn, snap).unwrap_or(false));
-    let view = snap
+    let data = snap
         .filter(|_| core::should_show(&settings, move_mode, front_game.unwrap_or(true)))
         .and_then(|snap| {
-            core::overlay_view(conn, &Local, day_start(conn), snap, &settings.items)
+            core::overlay_data(conn, &Local, day_start(conn), snap)
                 .map_err(|e| tracing::warn!(error = %e, "overlay update failed"))
                 .ok()
         });
@@ -433,7 +537,16 @@ pub fn prepare(app: &AppHandle, snap: Option<&LiveSnapshot>, conn: &Connection) 
         settings,
         move_mode,
         front_game,
-        view,
+        data,
+    }
+}
+
+fn close(app: &AppHandle, label: &str) {
+    if let Some(w) = app.get_webview_window(label) {
+        match w.destroy() {
+            Ok(()) => tracing::info!(window = label, "overlay hidden"),
+            Err(e) => tracing::warn!(error = %e, "overlay close failed"),
+        }
     }
 }
 
@@ -441,47 +554,54 @@ pub fn prepare(app: &AppHandle, snap: Option<&LiveSnapshot>, conn: &Connection) 
 /// calls, which wait for the event loop): show, hide, place and update.
 pub fn apply(app: &AppHandle, p: Prepared) {
     let state = app.state::<Overlay>();
-    let window = app.get_webview_window(OVERLAY_WINDOW);
     // Without a snapshot keep the current state rather than flicker.
-    let front_game = p.front_game.unwrap_or(window.is_some());
-    if !core::should_show(&p.settings, p.move_mode, front_game) {
-        if let Some(w) = window {
-            match w.destroy() {
-                Ok(()) => tracing::info!("overlay hidden"),
-                Err(e) => tracing::warn!(error = %e, "overlay close failed"),
-            }
-        }
-        let mut i = lock(&state.inner);
-        i.placed = None;
-        i.interactive = false;
-        return;
-    }
-    let size = core::size(&p.settings.items, p.move_mode);
-    let placement = match (&window, p.move_mode) {
-        // Move mode keeps it where it is; it only grows by the Done bar.
-        (Some(w), true) => w.outer_position().ok().map(|pos| {
-            let scale = w.scale_factor().unwrap_or(1.0);
-            let px = |v: u32| (f64::from(v) * scale).round() as u32;
-            Placement {
-                x: pos.x,
-                y: pos.y,
-                width: px(size.0),
-                height: px(size.1),
-            }
-        }),
-        _ => core::place(
-            &p.settings.position,
+    let any_open = Panel::LABELS
+        .iter()
+        .any(|l| app.get_webview_window(l).is_some());
+    let front_game = p.front_game.unwrap_or(any_open);
+    let plans = if core::should_show(&p.settings, p.move_mode, front_game) {
+        core::plan(
+            &p.settings,
             &monitors(app),
             front_rect().as_ref(),
-            size,
-        ),
+            p.move_mode,
+        )
+    } else {
+        Vec::new()
     };
-    let Some(placement) = placement else {
-        return;
+    let wanted: Vec<&'static str> = plans.iter().map(|pl| pl.panel.label()).collect();
+    for label in Panel::LABELS {
+        if !wanted.contains(&label) {
+            close(app, label);
+            let mut i = lock(&state.inner);
+            i.placed.remove(label);
+            i.interactive.remove(label);
+        }
+    }
+    for plan in &plans {
+        show_panel(app, &state, &p, plan);
+    }
+}
+
+fn show_panel(app: &AppHandle, state: &Overlay, p: &Prepared, plan: &PanelPlan) {
+    let label = plan.panel.label();
+    let window = app.get_webview_window(label);
+    // Move mode keeps a shown panel where it is; it only grows by the bar.
+    let placement = match (&window, p.move_mode) {
+        (Some(w), true) => w
+            .outer_position()
+            .ok()
+            .map(|pos| Placement {
+                x: pos.x,
+                y: pos.y,
+                ..plan.placement
+            })
+            .unwrap_or(plan.placement),
+        _ => plan.placement,
     };
     let (placed, interactive) = {
         let i = lock(&state.inner);
-        (i.placed, i.interactive)
+        (i.placed.get(label).copied(), i.interactive.contains(label))
     };
     let (window, interactive) = match window {
         Some(w) => {
@@ -493,10 +613,10 @@ pub fn apply(app: &AppHandle, p: Prepared) {
             }
             (w, interactive)
         }
-        None => match create(app, placement) {
+        None => match create(app, label, placement) {
             Ok(w) => (w, false),
             Err(e) => {
-                tracing::error!(error = %e, "overlay window failed");
+                tracing::error!(error = %e, window = label, "overlay window failed");
                 return;
             }
         },
@@ -512,14 +632,18 @@ pub fn apply(app: &AppHandle, p: Prepared) {
     }
     {
         let mut i = lock(&state.inner);
-        i.placed = Some(placement);
-        i.interactive = p.move_mode;
+        i.placed.insert(label, placement);
+        if p.move_mode {
+            i.interactive.insert(label);
+        } else {
+            i.interactive.remove(label);
+        }
     }
-    if let Some(view) = p.view {
+    if let Some(data) = &p.data {
         let _ = app.emit_to(
-            OVERLAY_WINDOW,
+            label,
             OVERLAY_EVENT,
-            overlay_dto(&p.settings, p.move_mode, view),
+            overlay_dto(&p.settings, p.move_mode, plan, data),
         );
     }
 }
@@ -532,47 +656,86 @@ fn day_start(conn: &Connection) -> u32 {
 #[cfg(test)]
 mod tests {
     use serde_json::json;
-    use tracker_core::overlay::{FrontApp, Game, Today};
+    use tracker_core::overlay::{BlockUse, Corner, Front, Position};
     use tracker_core::stats::NowLabel;
 
     use super::*;
 
-    #[test]
-    fn payload_has_names_only_and_the_anchor() {
-        let s = OverlaySettings {
-            position: Position::Corner {
-                corner: Corner::BottomLeft,
-            },
-            opacity: 60,
-            ..OverlaySettings::default()
-        };
-        let v = OverlayView {
-            app: Some(FrontApp {
+    fn data() -> OverlayData {
+        OverlayData {
+            front: Some(Front {
                 label: NowLabel::Private,
-                on_ms: Some(5000),
+                state: FocusState::Active,
+                session_ms: Some(5000),
+                session_afk_ms: Some(0),
             }),
             today: Today {
-                used_ms: Some(10),
-                active_ms: None,
-                afk_ms: Some(2),
+                active_ms: 10,
+                passive_ms: 0,
+                afk_ms: 2,
+                pending_ms: 1,
+            },
+            blocks: BlockUse {
+                browser_ms: 3,
+                games_ms: 4,
+                apps_ms: 6,
             },
             game: Some(Game {
                 name: "Space Game".into(),
                 played_ms: 7,
                 afk_ms: 1,
             }),
+        }
+    }
+
+    #[test]
+    fn payload_has_names_only_and_each_windows_widgets() {
+        let mut s = OverlaySettings {
+            position: Position::Corner {
+                corner: Corner::BottomLeft,
+            },
+            opacity: 60,
+            ..OverlaySettings::default()
         };
-        let j = serde_json::to_value(overlay_dto(&s, false, v)).expect("json");
+        s.widgets.pill.on = true;
+        s.widgets.pill.items.afk = false;
+        s.widgets.card.items.bar = false;
+        let plan = PanelPlan {
+            panel: Panel::Combined,
+            widgets: vec![WidgetId::Pill, WidgetId::Card],
+            placement: Placement {
+                x: 0,
+                y: 0,
+                width: 1,
+                height: 1,
+            },
+            align_right: false,
+            align_bottom: true,
+        };
+        let j = serde_json::to_value(overlay_dto(&s, false, &plan, &data())).expect("json");
         assert_eq!(
             j,
             json!({
                 "opacity": 60,
                 "move_mode": false,
-                "anchor": "bottom",
-                "app": {"label": {"type": "private"}, "on_ms": 5000},
-                "today": {"used_ms": 10, "active_ms": null, "afk_ms": 2},
-                "game": {"name": "Space Game", "played_ms": 7, "afk_ms": 1}
+                "align_right": false,
+                "align_bottom": true,
+                "widgets": [
+                    {"id": "pill", "label": {"type": "private"}, "state": "active",
+                     "session_ms": 5000, "afk_ms": null},
+                    {"id": "card", "label": {"type": "private"}, "state": "active",
+                     "session_ms": 5000, "bar": null, "used_ms": 13, "afk_ms": 2,
+                     "game_on": true,
+                     "game": {"name": "Space Game", "played_ms": 7, "afk_ms": 1}}
+                ]
             })
+        );
+        let blocks = widget_dto(WidgetId::Blocks, &s, &data());
+        assert_eq!(
+            serde_json::to_value(blocks).expect("json"),
+            json!({"id": "blocks", "label": {"type": "private"}, "state": "active",
+                   "session_ms": 5000, "browser_ms": 3, "games_ms": 4, "apps_ms": 6,
+                   "used_ms": 13})
         );
     }
 }

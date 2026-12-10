@@ -39,6 +39,45 @@ monitors, 12 logical cores. Overlay with all items, 85 % opacity.
 - **CPU, overlay shown:** 828 ms over 60 s for the whole tree, about 1.4 %
   of one core (0.11 % of the machine): mostly the WebView repainting once a
   second.
-- **Over a game session:** not measured yet (needs a game run by the owner):
-  run a borderless game for ~30 min with the overlay shown and record RAM and
-  CPU here, with the app's tree measured as above.
+- **Over a game session:** see task 3.12 below (AION2, borderless).
+
+## Overlay widgets: window architecture (task 3.12, 2026-12-10)
+
+Release build (dev identifier), dashboard closed, `--minimized`. RAM is the
+private working set of the app and its WebView2 tree.
+
+**Spike over a normal app** (3.11 page, all panels updating every second;
+spike code not kept):
+
+| Variant | RAM | Renderers |
+| --- | --- | --- |
+| 1 small window | 77 MB | 1 |
+| 3 small windows | 110–112 MB | 3 |
+| 1 full-screen transparent click-through window (1920×1040) | 76 MB | 1 |
+
+App CPU was the same in all three (0.6–0.9 s per minute). DWM's CPU could
+not tell them apart on a desktop in use (the no-app baseline alone swung
+between 5 and 8 s per minute). `SHQueryUserNotificationState` was already
+"busy" before the app started, so whether a full-screen topmost window
+mutes notifications could not be seen on this PC.
+
+**Picked: one small window per panel.** Each extra panel costs one
+renderer (~17–20 MB), and only in Separate layout with several widgets on.
+A full-screen window would save that, but:
+- it covers the whole game, so the compositor blends a full-screen layer
+  into every frame;
+- it needs one window per monitor (with mixed DPI);
+- in Move mode, or if click-through ever failed, it would block input on
+  the whole screen.
+Small windows keep the overlay's footprint to the panels themselves.
+
+**Over a game** (AION2, borderless, in front the whole time; 2 min each):
+
+| Layout | RAM | Renderers | CPU (whole tree) |
+| --- | --- | --- | --- |
+| Combined: A + B + C in one panel | 81 MB | 1 | 1.5 % of one core |
+| Separate: A, B, C stacked at one corner | 120 MB | 3 | 2.6 % of one core |
+
+Clicks went through to the game in both. No game frame-rate effect was
+measured (no frame counter was used); a longer session with the game's own
+FPS display is left to the owner.

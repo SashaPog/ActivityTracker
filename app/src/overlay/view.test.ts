@@ -1,58 +1,35 @@
 import { describe, expect, it } from "vitest";
-import type { OverlayPayload } from "../api/overlay";
-import { hotkeyFromEvent, overlayRows } from "./view";
+import { blockBars, formatClock, hotkeyFromEvent, stateBar } from "./view";
 
-const nb = (s: string) => s.replace(/(\d) /g, "$1 ");
-
-function payload(p: Partial<OverlayPayload> = {}): OverlayPayload {
-  return {
-    opacity: 85,
-    move_mode: false,
-    anchor: "top",
-    app: { label: { type: "app", name: "VS Code" }, on_ms: 65_000 },
-    today: { used_ms: 3_600_000, active_ms: 1_800_000, afk_ms: 5_000 },
-    game: null,
-    ...p,
-  };
-}
-
-describe("overlayRows", () => {
-  it("shows the app with its time and today's totals", () => {
-    const rows = overlayRows(payload());
-    expect(rows.map((r) => [r.label, r.value])).toEqual([
-      ["VS Code", nb("1 min 5 s")],
-      ["Used today", nb("1 h 0 min 0 s")],
-      ["Active today", nb("30 min 0 s")],
-      ["AFK today", nb("5 s")],
-    ]);
+describe("formatClock", () => {
+  it("shows h:mm:ss", () => {
+    expect(formatClock(0)).toBe("0:00:00");
+    expect(formatClock(41 * 60_000 + 10_999)).toBe("0:41:10");
+    expect(formatClock((72 * 60 + 4) * 1000)).toBe("1:12:04");
+    expect(formatClock(25 * 3_600_000)).toBe("25:00:00");
+    expect(formatClock(-5)).toBe("0:00:00");
   });
+});
 
-  it("adds the game rows only with a game in front", () => {
-    const rows = overlayRows(
-      payload({ game: { name: "Space Game", played_ms: 120_000, afk_ms: 0 } }),
-    );
-    expect(rows.slice(4).map((r) => [r.kind, r.label, r.value])).toEqual([
-      ["heading", "Space Game", null],
-      ["stat", "Played today", nb("2 min 0 s")],
-      ["stat", "AFK in game", nb("0 s")],
+describe("stateBar", () => {
+  it("gives shares of the parts with time", () => {
+    expect(
+      stateBar({ active_ms: 720, passive_ms: 170, afk_ms: 110, pending_ms: 0 }),
+    ).toEqual([
+      { className: "active", pct: 72 },
+      { className: "passive", pct: 17 },
+      { className: "afk", pct: 11 },
     ]);
+    expect(
+      stateBar({ active_ms: 0, passive_ms: 0, afk_ms: 0, pending_ms: 0 }),
+    ).toEqual([]);
   });
+});
 
-  it("names private, desktop and away without leaking, and leaves out items turned off", () => {
-    const priv = overlayRows(
-      payload({
-        app: { label: { type: "private" }, on_ms: 1000 },
-        today: { used_ms: null, active_ms: 0, afk_ms: null },
-      }),
-    );
-    expect(priv.map((r) => r.label)).toEqual(["Private time", "Active today"]);
-    const away = overlayRows(
-      payload({
-        app: { label: { type: "away", reason: "lock" }, on_ms: null },
-      }),
-    );
-    expect(away[0]).toMatchObject({ label: "Locked", value: null });
-    expect(overlayRows(payload({ app: null }))[0]?.key).toBe("used");
+describe("blockBars", () => {
+  it("scales to the largest and keeps items that are off", () => {
+    expect(blockBars([72, 160, null, 0])).toEqual([45, 100, null, 0]);
+    expect(blockBars([0, null])).toEqual([0, null]);
   });
 });
 

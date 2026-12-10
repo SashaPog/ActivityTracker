@@ -1,4 +1,5 @@
 import { listen, type UnlistenFn } from "@tauri-apps/api/event";
+import { getCurrentWebviewWindow } from "@tauri-apps/api/webviewWindow";
 import { call } from "./error";
 import type { NowLabel } from "./live";
 
@@ -9,12 +10,43 @@ export type OverlayPosition =
   | { type: "corner"; corner: Corner }
   | { type: "custom"; monitor: string; x: number; y: number };
 
-export interface OverlayItems {
+export type WidgetId = "pill" | "card" | "blocks";
+
+export interface PillItems {
   app: boolean;
-  used: boolean;
-  active: boolean;
+  session: boolean;
   afk: boolean;
+}
+
+export interface CardItems {
+  state: boolean;
+  session: boolean;
+  bar: boolean;
+  today: boolean;
   game: boolean;
+}
+
+export interface BlocksItems {
+  app: boolean;
+  browser: boolean;
+  games: boolean;
+  apps: boolean;
+  today: boolean;
+}
+
+export interface Widget<I> {
+  on: boolean;
+  items: I;
+  /** The widget's own position (Separate layout). */
+  position: OverlayPosition;
+}
+
+export interface Widgets {
+  /** Stacking order (Combined) and order at a shared corner (Separate). */
+  order: WidgetId[];
+  pill: Widget<PillItems>;
+  card: Widget<CardItems>;
+  blocks: Widget<BlocksItems>;
 }
 
 export interface OverlaySettings {
@@ -22,8 +54,10 @@ export interface OverlaySettings {
   visible: boolean;
   /** Canonical form, e.g. "Ctrl+Shift+O". */
   hotkey: string;
+  layout: "combined" | "separate";
+  /** The Combined panel's position. */
   position: OverlayPosition;
-  items: OverlayItems;
+  widgets: Widgets;
   /** 30–100 (%). */
   opacity: number;
   auto_hide: "off" | "games";
@@ -61,24 +95,67 @@ export function onOverlayChanged(cb: () => void): Promise<UnlistenFn> {
   });
 }
 
-/** The `overlay` event payload (sent to the overlay window only). */
+export type FocusState = "active" | "passive" | "afk" | "away";
+
+/** Today's time per state (all apps). */
+export interface TodayStates {
+  active_ms: number;
+  passive_ms: number;
+  afk_ms: number;
+  pending_ms: number;
+}
+
+/** One widget's content; `null` = item off or not applying. */
+export type WidgetPayload =
+  | {
+      id: "pill";
+      label: NowLabel | null;
+      state: FocusState | null;
+      session_ms: number | null;
+      afk_ms: number | null;
+    }
+  | {
+      id: "card";
+      label: NowLabel | null;
+      state: FocusState | null;
+      session_ms: number | null;
+      bar: TodayStates | null;
+      used_ms: number | null;
+      afk_ms: number | null;
+      /** The game line is on (it keeps its room while no game is in front). */
+      game_on: boolean;
+      game: { name: string; played_ms: number; afk_ms: number } | null;
+    }
+  | {
+      id: "blocks";
+      label: NowLabel | null;
+      state: FocusState | null;
+      session_ms: number | null;
+      browser_ms: number | null;
+      games_ms: number | null;
+      apps_ms: number | null;
+      used_ms: number | null;
+    };
+
+/** The `overlay` event payload, sent to each overlay window with its own widgets. */
 export interface OverlayPayload {
   opacity: number;
   move_mode: boolean;
-  anchor: "top" | "bottom";
-  app: { label: NowLabel; on_ms: number | null } | null;
-  today: {
-    used_ms: number | null;
-    active_ms: number | null;
-    afk_ms: number | null;
-  };
-  game: { name: string; played_ms: number; afk_ms: number } | null;
+  /** Panels hug this side of the window. */
+  align_right: boolean;
+  align_bottom: boolean;
+  widgets: WidgetPayload[];
 }
 
+/**
+ * Calls `cb` with each `overlay` event sent to this window. Rust addresses
+ * each overlay window by its label; a global `listen` would also get the
+ * other windows' payloads.
+ */
 export function onOverlay(
   cb: (p: OverlayPayload) => void,
 ): Promise<UnlistenFn> {
-  return listen<OverlayPayload>("overlay", (e) => {
+  return getCurrentWebviewWindow().listen<OverlayPayload>("overlay", (e) => {
     cb(e.payload);
   });
 }

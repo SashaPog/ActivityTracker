@@ -61,6 +61,9 @@ The state colors are the same everywhere: summary bar, block bars, legends and t
 | `--radius-control-inner` | 7px (buttons inside a segmented control) |
 | `--radius-swatch` | 3px (legend swatches) |
 | `--radius-strip` | 8px (day strip) |
+| `--radius-panel` | 12px (overlay panels) |
+| `--radius-badge` | 5px (overlay state badge) |
+| `--radius-pill` | 999px (overlay mini pill, state dots) |
 
 Bars are pill-shaped (radius = half their height): 14px for the summary bar, 6px for the thin bars in block cards. Segments sit 2px apart.
 
@@ -91,3 +94,12 @@ Both are bundled from npm (`@fontsource-variable/inter`, `@fontsource-variable/s
 ## Not built yet
 
 These mockup elements belong to later tasks: site and app names under the block numbers (Intermediate data; sites arrive in phase 4), and everything in the Detailed mockup (phase 7).
+
+## Overlay (SPEC §9.10, task 3.12)
+
+Mockup: `design/design-overlay.html`. Panels are 236px wide, `--radius-panel`, background `--bg` faded by the opacity setting (default 85 %; text is never faded), a 1px border of `--text-strong` at 8 %, padding 12px 14px. A state dot (8px, `--radius-pill`, state color) leads the app name (13px/600).
+
+- **A Mini pill:** one line in a `--radius-pill` panel, padding 7px 12px: dot, name, session clock (Space Grotesk 600), "· AFK 4 min" in `--muted`.
+- **B Card:** header (dot, name, state badge 11px/600 in `--link` on `--accent-soft`, `--radius-badge`); session clock 24px/700 Space Grotesk; today's state bar 5px with 2px gaps; "Today 5 h 12 min" (12px `--text-secondary`) and "AFK 42 min" (`--muted`); the game line "<game> · played … · AFK …" (today) 12px `--muted`, cut with an ellipsis if too long.
+- **C Blocks:** header (dot, name, session clock right); Browser / Games / Apps rows (12px label, value right) over a 4px bar on `--border`, scaled to the largest; footer "Today … used" 12px `--muted`.
+- Session time is a clock (`1:12:04`); other durations as elsewhere. Stacked panels sit 8px apart and hug their corner's side. Move mode: dashed `--accent` frame and a Done / Cancel bar.

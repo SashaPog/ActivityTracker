@@ -5,12 +5,19 @@ pub mod place;
 pub mod settings;
 pub mod view;
 
-pub use place::{Monitor, Placement, custom_position, place, size};
-pub use settings::{AutoHide, Corner, Hotkey, Items, OverlaySettings, Position, parse_hotkey};
-pub use view::{FrontApp, Game, OverlayView, Today, front_is_game, overlay_view};
+pub use place::{Monitor, Panel, PanelPlan, Placement, custom_position, plan};
+pub use settings::{
+    AutoHide, BlocksItems, CardItems, Corner, Hotkey, Layout, OverlaySettings, PillItems, Position,
+    WidgetId, Widgets, parse_hotkey,
+};
+pub use view::{
+    BlockUse, BlocksView, CardView, Front, Game, OverlayData, PillView, Today, blocks_view,
+    card_view, front_is_game, overlay_data, pill_view,
+};
 
-/// Whether the overlay window should exist now: enabled, and in Move mode,
-/// or toggled visible and not hidden by auto-hide.
+/// Whether the overlay windows should exist now: enabled, and in Move mode,
+/// or toggled visible and not hidden by auto-hide. (Which windows: see
+/// [`plan`]; none when no widget is on.)
 pub fn should_show(s: &OverlaySettings, move_mode: bool, front_is_game: bool) -> bool {
     s.enabled && (move_mode || (s.visible && (s.auto_hide == AutoHide::Off || front_is_game)))
 }

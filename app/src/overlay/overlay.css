@@ -1,4 +1,4 @@
-/* The overlay window (SPEC §9.10). Values come from styles/tokens.css. */
+/* Overlay windows (SPEC §9.10, docs/DESIGN.md "Overlay"). Tokens only. */
 
 html,
 body {
@@ -18,88 +18,231 @@ body {
   height: 100%;
 }
 
-.overlay-root {
+.ov-root {
+  --ov-bg: color-mix(
+    in srgb,
+    var(--bg) calc(var(--overlay-opacity, 85) * 1%),
+    transparent
+  );
+  --ov-edge: color-mix(in srgb, var(--text-strong) 8%, transparent);
   height: 100%;
+  box-sizing: border-box;
   display: flex;
   flex-direction: column;
-  box-sizing: border-box;
+  gap: var(--space-2);
 }
 
-/* Bottom corners: the content sticks to the bottom edge. */
-.overlay-root.anchor-bottom {
+/* Panels hug their corner's side of the window. */
+.ov-root.right {
+  align-items: flex-end;
+}
+
+.ov-root.left {
+  align-items: flex-start;
+}
+
+.ov-root.bottom {
   justify-content: flex-end;
 }
 
-.overlay-card {
-  display: flex;
-  flex-direction: column;
-  padding: 10px var(--space-3);
-  /* The opacity setting fades the panel, not the text (--overlay-opacity). */
-  background: color-mix(
-    in srgb,
-    var(--card) calc(var(--overlay-opacity, 85) * 1%),
-    transparent
-  );
-  border: 1px solid
-    color-mix(
-      in srgb,
-      var(--border) calc(var(--overlay-opacity, 85) * 1%),
-      transparent
-    );
-  border-radius: var(--radius-control);
-  box-sizing: border-box;
-}
-
-.overlay-card.moving {
-  height: 100%;
+.ov-root.moving {
   border: 2px dashed var(--accent);
+  border-radius: var(--radius-panel);
+  justify-content: flex-start;
   cursor: move;
 }
 
-.overlay-row {
-  display: flex;
-  justify-content: space-between;
-  align-items: baseline;
-  gap: var(--space-2);
-  height: 22px;
-  line-height: 22px;
+.ov-panel {
+  box-sizing: border-box;
+  background: var(--ov-bg);
+  border: 1px solid var(--ov-edge);
+  overflow: hidden;
 }
 
-.overlay-label {
+.ov-dot {
+  flex: none;
+  width: 8px;
+  height: 8px;
+  border-radius: var(--radius-pill);
+  background: var(--state-away);
+}
+
+.ov-dot.active {
+  background: var(--state-active);
+}
+
+.ov-dot.passive {
+  background: var(--state-passive);
+}
+
+.ov-dot.afk {
+  background: var(--state-afk);
+}
+
+.ov-name {
+  min-width: 0;
   overflow: hidden;
   white-space: nowrap;
   text-overflow: ellipsis;
-  color: var(--muted);
-}
-
-.overlay-row.app .overlay-label,
-.overlay-row.heading .overlay-label {
-  color: var(--text-strong);
   font-weight: 600;
 }
 
-.overlay-value {
+.ov-clock {
   flex: none;
   font-family: var(--font-display);
+  font-weight: 600;
   font-variant-numeric: tabular-nums;
-  color: var(--text);
 }
 
-.overlay-move {
+.ov-clock.right {
+  margin-left: auto;
+}
+
+.ov-muted {
+  color: var(--muted);
+  white-space: nowrap;
+}
+
+/* A: Mini pill */
+
+.ov-pill {
+  max-width: 236px;
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  padding: 7px var(--space-3);
+  border-radius: var(--radius-pill);
+}
+
+/* B: Card and C: Blocks */
+
+.ov-card,
+.ov-blocks {
+  width: 236px;
+  padding: var(--space-3) 14px;
+  border-radius: var(--radius-panel);
+  display: flex;
+  flex-direction: column;
+}
+
+.ov-card {
+  gap: 9px;
+}
+
+.ov-blocks {
+  gap: var(--space-2);
+}
+
+.ov-head {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  height: 18px;
+}
+
+.ov-badge {
+  margin-left: auto;
+  padding: 1px 7px;
+  border-radius: var(--radius-badge);
+  background: var(--accent-soft);
+  color: var(--link);
+  font-size: 11px;
+  font-weight: 600;
+  text-shadow: none;
+}
+
+.ov-big {
+  font-family: var(--font-display);
+  font-size: 24px;
+  font-weight: 700;
+  line-height: 1;
+  font-variant-numeric: tabular-nums;
+}
+
+.ov-bar {
+  display: flex;
+  gap: 2px;
+  height: 5px;
+  border-radius: var(--radius-pill);
+  overflow: hidden;
+}
+
+.ov-bar .active {
+  background: var(--state-active);
+}
+
+.ov-bar .passive {
+  background: var(--state-passive);
+}
+
+.ov-bar .afk {
+  background: var(--state-afk);
+}
+
+.ov-bar .pending {
+  background: var(--state-pending);
+}
+
+.ov-split {
+  display: flex;
+  justify-content: space-between;
+  gap: var(--space-2);
+  font-size: 12px;
+  color: var(--text-secondary);
+  line-height: 16px;
+}
+
+.ov-value {
+  color: var(--text);
+  font-variant-numeric: tabular-nums;
+}
+
+.ov-line {
+  height: 16px;
+  font-size: 12px;
+  line-height: 16px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.ov-block {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+
+.ov-track {
+  height: 4px;
+  border-radius: var(--radius-pill);
+  background: var(--border);
+}
+
+.ov-track > div {
+  height: 100%;
+  border-radius: var(--radius-pill);
+  background: var(--state-active);
+}
+
+/* Move mode */
+
+.ov-move {
+  align-self: stretch;
   display: flex;
   align-items: center;
   gap: var(--space-2);
   margin-top: auto;
-  padding-top: var(--space-2);
+  padding: var(--space-1) var(--space-2);
+  background: var(--ov-bg);
+  border-radius: var(--radius-control-inner);
   color: var(--muted);
   font-size: 12px;
 }
 
-.overlay-move span {
+.ov-move span {
   flex: 1;
 }
 
-.overlay-move button {
+.ov-move button {
   font: inherit;
   padding: 3px var(--space-3);
   border: 1px solid var(--border);
@@ -107,9 +250,10 @@ body {
   background: var(--raised);
   color: var(--text);
   cursor: pointer;
+  text-shadow: none;
 }
 
-.overlay-move button.primary {
+.ov-move button.primary {
   background: var(--accent);
   border-color: var(--accent);
   color: var(--text-strong);
