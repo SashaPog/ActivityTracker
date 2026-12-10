@@ -282,6 +282,7 @@ mod tests {
             app_id: app.map(AppId),
             title_id: Some(TitleId(7)),
             url_id: None,
+            site_id: None,
             alias_id: None,
             private: false,
             away_reason: None,

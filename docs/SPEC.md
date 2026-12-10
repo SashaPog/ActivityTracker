@@ -368,9 +368,13 @@ Settings keys: `day_start_hour` (0–23, default 4), `afk.default_s`, `afk.brows
 
 ### 5.1 URL normalization
 
-- Lowercase the scheme and host; strip `www.`; drop the fragment.
+Implemented in `browser/url.rs` (task 4.5).
+
+- Lowercase the scheme and host; strip a leading `www.`; drop the fragment, any user info and default ports (80/443; other ports are kept in the URL, not in the domain).
 - Drop the query string except allowlisted keys per domain. Defaults: `youtube.com: [v, list]`, `twitch.tv: []`, `google.com: [q]` (search queries are only stored at Normal level).
-- Non-http(s) schemes (`chrome://`, `file://`, `about:`) are stored as `site = '(browser)'`, and the URL is kept only for `chrome://` pages.
+- An allowlisted domain also covers its subdomains (`m.youtube.com` uses `youtube.com`'s keys; the longest listed suffix wins). The `url.query_allowlist` setting replaces the keys of the domains it lists.
+- Non-http(s) schemes (`chrome://`, `file://`, `about:`) are stored as `site = '(browser)'`, and the URL (without query) is kept only for the browsers' own pages (`chrome:`, `edge:`, `brave:`, `opera:`, `vivaldi:`, `about:`). `file:`, `data:`, `blob:`, extension pages and the rest keep no URL.
+- URLs longer than 2048 bytes are cut.
 - The domain is the full host. "Registrable domain" grouping (eTLD+1) is done at query time with a small embedded public-suffix list.
 
 ### 5.2 Day boundaries and queries
@@ -545,7 +549,11 @@ The collector keeps `BrowserState` per connected extension instance: last `tab`,
 
 1. Find the extension instance whose `browser` matches the exe (`chrome.exe` → chrome, `msedge.exe` → edge, ...).
 2. If the last event is `focus_none` → incognito/private handling (6.6).
-3. Else, if the window title starts with the tab title (the window title is `"<tab title> - <Browser name>"`), use the tab's URL/title. On a title mismatch (a transient during navigation), use the tab data if it is < 2 s old, otherwise fall back to "no extension data" handling.
+3. Else, if the window title starts with the tab title (with several instances of one browser, i.e. profiles, the instance whose last tab title matches wins; otherwise the one with the latest event) (the window title is `"<tab title> - <Browser name>"`), use the tab's URL/title. On a title mismatch (a transient during navigation), use the tab data if it is < 2 s old, otherwise fall back to "no extension data" handling.
+
+- Exe → browser names: `chrome.exe` → chrome/chromium, `msedge.exe` → edge, `brave.exe` → brave, `opera.exe` → opera, `vivaldi.exe` → vivaldi/chrome/chromium (Vivaldi reports itself as Chrome), `chromium.exe` → chromium/chrome.
+- A tab segment stores the app (the browser), the tab title as `title_id`, and `url_id` / `site_id` from §5.1, so every page and video is its own entry (task 4.5). "No extension data" stores the app and window title as before. Private browsing stores the app with `private = 1`; the window title is not even written to `titles`. (The UI shows it as "Private time" until phase 6.)
+- Code: `collector/browser.rs` (attribution) and `Collector::sample_key`; a steady tab is two string compares per tick (cached ids).
 
 The extension filters nothing itself: privacy is enforced in the app, in one place. URLs, titles and genres go only through stdio and the pipe, never to the network. The extension has the permissions `tabs` and `nativeMessaging`, no `host_permissions`, and one content script on YouTube watch pages for the genre (§7.6); it reads the page and never fetches anything.
 

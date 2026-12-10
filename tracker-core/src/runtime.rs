@@ -64,6 +64,8 @@ pub enum CollectorMsg {
         ts_ms: i64,
         mono_ms: u64,
     },
+    /// What a browser extension said (SPEC §7.4).
+    Browser(crate::browser::hub::BrowserEvent),
 }
 
 /// Lets an event source talk to the collector: stamps events with the
@@ -99,6 +101,11 @@ impl EventSink {
             kind,
         };
         self.tx.send(CollectorMsg::Event(ev)).is_ok()
+    }
+
+    /// Hands a browser event to the collector. False if it has exited.
+    pub fn send_browser(&self, ev: crate::browser::hub::BrowserEvent) -> bool {
+        self.tx.send(CollectorMsg::Browser(ev)).is_ok()
     }
 
     /// Waits until the collector has processed everything sent before and
@@ -252,7 +259,12 @@ impl Runtime {
         let collector = thread::Builder::new()
             .name("tracker-collector".into())
             .spawn(move || {
+                let allowlist = crate::db::settings::get_setting(&conn, "url.query_allowlist")
+                    .unwrap_or_default();
                 let mut collector = Collector::new(conn);
+                collector.set_query_allowlist(crate::browser::url::QueryAllowlist::with_setting(
+                    allowlist.as_deref(),
+                ));
                 if initial.is_some()
                     && let Err(e) = collector.on_pause(start.0, start.1)
                 {
@@ -396,6 +408,7 @@ fn run_collector(
                 // The requester may have timed out and gone.
                 let _ = ack.try_send(());
             }
+            CollectorMsg::Browser(ev) => collector.on_browser_event(&ev),
             CollectorMsg::Snapshot(reply) => {
                 let _ = reply.try_send(collector.live_snapshot());
             }

@@ -30,6 +30,7 @@
 //! [`Connection`], which tests open in memory.
 
 pub mod away;
+pub mod browser;
 pub mod live;
 pub mod merger;
 pub mod pending;
@@ -37,15 +38,18 @@ pub mod state;
 
 use rusqlite::Connection;
 
+use crate::browser::hub::BrowserEvent;
+use crate::browser::url::{Normalized, QueryAllowlist, normalize};
 use crate::db::repo;
 use crate::error::Result;
 use crate::model::{
     AppId, AwayReason, HEARTBEAT_MS, Heartbeat, Layer, PassiveReason, SampleKey, Segment,
-    SegmentId, State, SystemEvent, SystemEventKind, TitleId, WindowInfo,
+    SegmentId, SiteId, State, SystemEvent, SystemEventKind, TitleId, UrlId, WindowInfo,
 };
 use crate::platform::input::recent_synthetic_age;
 
 pub use away::AwayFlags;
+pub use browser::{Attribution, BrowserTabs};
 pub use live::{CurrentFocus, LivePiece, LiveSnapshot, PENDING_SHOW_MS};
 pub use merger::{MERGE_GAP_MS, Merge, Merger};
 pub use pending::{Pending, PendingRun};
@@ -80,6 +84,8 @@ pub trait SegmentStore {
     ) -> Result<AppId>;
     /// Id of a non-empty window title.
     fn title_id(&mut self, text: &str) -> Result<TitleId>;
+    /// Ids of a site and, if given, a normalized URL on it (SPEC §5.1).
+    fn url_ids(&mut self, site: &str, url: Option<&str>) -> Result<(SiteId, Option<UrlId>)>;
     /// Writes `segs` in one transaction: a segment with an id has its end
     /// updated, one without is inserted. Returns their ids in order; on error
     /// nothing is written.
@@ -109,6 +115,14 @@ impl SegmentStore for Connection {
         repo::upsert_title(self, text)
     }
 
+    fn url_ids(&mut self, site: &str, url: Option<&str>) -> Result<(SiteId, Option<UrlId>)> {
+        let site_id = repo::upsert_site(self, site)?;
+        let url_id = url
+            .map(|u| repo::upsert_url(self, site_id, u))
+            .transpose()?;
+        Ok((site_id, url_id))
+    }
+
     fn write_segments(&mut self, segs: &[Segment]) -> Result<Vec<SegmentId>> {
         repo::write_segments(self, segs)
     }
@@ -126,6 +140,18 @@ struct CachedWindow {
     exe_path: String,
     title: String,
     app_id: AppId,
+    /// `None` until needed: a browser window with tab data never stores
+    /// its window title (an incognito title must not reach the DB).
+    title_id: Option<Option<TitleId>>,
+}
+
+/// Dictionary ids of the last attributed tab (SPEC §7.4).
+#[derive(Debug)]
+struct CachedTab {
+    url: String,
+    title: String,
+    site_id: SiteId,
+    url_id: Option<UrlId>,
     title_id: Option<TitleId>,
 }
 
@@ -178,6 +204,11 @@ pub struct Collector<S> {
     /// Tracking is paused (SPEC §6.6): heartbeats are dropped and system
     /// events only update the away flags.
     paused: bool,
+    /// What the browser extensions last reported (SPEC §7.4).
+    browsers: BrowserTabs,
+    /// Query keys kept per domain (SPEC §5.1).
+    allowlist: QueryAllowlist,
+    tab: Option<CachedTab>,
 }
 
 impl<S: SegmentStore> Collector<S> {
@@ -200,7 +231,22 @@ impl<S: SegmentStore> Collector<S> {
             stored_until_ms: i64::MIN,
             focus: None,
             paused: false,
+            browsers: BrowserTabs::default(),
+            allowlist: QueryAllowlist::default(),
+            tab: None,
         }
+    }
+
+    /// Sets the query keys kept per domain (the `url.query_allowlist`
+    /// setting over the defaults).
+    pub fn set_query_allowlist(&mut self, allowlist: QueryAllowlist) {
+        self.allowlist = allowlist;
+        self.tab = None;
+    }
+
+    /// Records what a browser extension said; used from the next heartbeat.
+    pub fn on_browser_event(&mut self, ev: &BrowserEvent) {
+        self.browsers.on_event(ev);
     }
 
     pub fn store(&self) -> &S {
@@ -601,48 +647,114 @@ impl<S: SegmentStore> Collector<S> {
     }
 
     fn sample_key(&mut self, hb: &Heartbeat, state: State) -> Result<SampleKey> {
-        let (app_id, title_id) = match &hb.window {
-            // Desktop, minimized or no window: used time without an app (SPEC §3.1).
-            None => (None, None),
-            Some(w) => {
-                let (app, title) = self.window_ids(w, hb.ts_ms)?;
-                (Some(app), title)
-            }
-        };
-        Ok(SampleKey {
+        let mut key = SampleKey {
             layer: Layer::Main,
             state,
-            app_id,
-            title_id,
+            app_id: None,
+            title_id: None,
             url_id: None,
+            site_id: None,
             alias_id: None,
             private: false,
             away_reason: None,
-        })
+        };
+        // Desktop, minimized or no window: used time without an app (SPEC §3.1).
+        let Some(w) = &hb.window else {
+            return Ok(key);
+        };
+        key.app_id = Some(self.app_id(w, hb.ts_ms)?);
+        let attribution = if browser::browser_names(&w.exe_name).is_empty() {
+            Attribution::NoData
+        } else {
+            self.browsers.attribute(&w.exe_name, &w.title, hb.ts_ms)
+        };
+        match attribution {
+            Attribution::NoData => key.title_id = self.window_title_id(w)?,
+            // Incognito / InPrivate: the browser, nothing else (SPEC §6.6).
+            Attribution::Private => key.private = true,
+            Attribution::Tab(tab) => {
+                // A steady tab costs two compares, no allocation.
+                let cached = self
+                    .tab
+                    .as_ref()
+                    .filter(|c| c.url == tab.url && c.title == tab.title);
+                let (site_id, url_id, title_id) = match cached {
+                    Some(c) => (Some(c.site_id), c.url_id, c.title_id),
+                    None => {
+                        let (url, title) = (tab.url.clone(), tab.title.clone());
+                        self.tab_ids(&url, &title)?
+                    }
+                };
+                key.site_id = site_id;
+                key.url_id = url_id;
+                key.title_id = title_id;
+            }
+        }
+        Ok(key)
     }
 
-    fn window_ids(&mut self, w: &WindowInfo, now_ms: i64) -> Result<(AppId, Option<TitleId>)> {
+    /// The app id of `w`, cached while the same window stays in front.
+    fn app_id(&mut self, w: &WindowInfo, now_ms: i64) -> Result<AppId> {
         if let Some(c) = &self.window
             && c.matches(w)
         {
-            return Ok((c.app_id, c.title_id));
+            return Ok(c.app_id);
         }
         let app_id =
             self.store
                 .app_id(&w.exe_name, &w.exe_path, w.description.as_deref(), now_ms)?;
-        let title_id = if w.title.is_empty() {
-            None
-        } else {
-            Some(self.store.title_id(&w.title)?)
-        };
         self.window = Some(CachedWindow {
             exe_name: w.exe_name.clone(),
             exe_path: w.exe_path.clone(),
             title: w.title.clone(),
             app_id,
+            title_id: None,
+        });
+        Ok(app_id)
+    }
+
+    /// The title id of the cached window `w` (call [`Self::app_id`] first).
+    fn window_title_id(&mut self, w: &WindowInfo) -> Result<Option<TitleId>> {
+        let cached = self.window.as_ref().and_then(|c| c.title_id);
+        if let Some(id) = cached {
+            return Ok(id);
+        }
+        let id = if w.title.is_empty() {
+            None
+        } else {
+            Some(self.store.title_id(&w.title)?)
+        };
+        if let Some(c) = &mut self.window {
+            c.title_id = Some(id);
+        }
+        Ok(id)
+    }
+
+    /// Site, URL and title ids of a new tab (SPEC §5.1), then cached. A URL
+    /// that does not parse keeps only the title.
+    fn tab_ids(
+        &mut self,
+        url: &str,
+        title: &str,
+    ) -> Result<(Option<SiteId>, Option<UrlId>, Option<TitleId>)> {
+        let title_id = if title.is_empty() {
+            None
+        } else {
+            Some(self.store.title_id(title)?)
+        };
+        let Some(Normalized { site, url: norm }) = normalize(url, &self.allowlist) else {
+            self.tab = None;
+            return Ok((None, None, title_id));
+        };
+        let (site_id, url_id) = self.store.url_ids(&site, norm.as_deref())?;
+        self.tab = Some(CachedTab {
+            url: url.to_owned(),
+            title: title.to_owned(),
+            site_id,
+            url_id,
             title_id,
         });
-        Ok((app_id, title_id))
+        Ok((Some(site_id), url_id, title_id))
     }
 }
 
@@ -1178,6 +1290,10 @@ mod tests {
 
         fn title_id(&mut self, text: &str) -> Result<TitleId> {
             self.counted(|c| c.title_id(text))
+        }
+
+        fn url_ids(&mut self, site: &str, url: Option<&str>) -> Result<(SiteId, Option<UrlId>)> {
+            self.counted(|c| c.url_ids(site, url))
         }
 
         fn write_segments(&mut self, segs: &[Segment]) -> Result<Vec<SegmentId>> {
@@ -2306,5 +2422,220 @@ mod tests {
         // No description: stays unset (the exe name is shown).
         h.ticks(1, Some(&window("tool.exe", "x")), true);
         assert_eq!(display_name(h.collector.store(), "tool.exe"), None);
+    }
+
+    // --- Browser tabs (SPEC §7.4, tasks 4.5 / 4.5.1) ---
+
+    use crate::browser::hub::BrowserEventKind;
+    use crate::browser::protocol::ExtMessage;
+
+    /// (start s, end s, site, url, title, private) of each stored segment.
+    type WebRow = (
+        i64,
+        i64,
+        Option<String>,
+        Option<String>,
+        Option<String>,
+        bool,
+    );
+
+    impl Harness {
+        fn browser(&mut self, kind: BrowserEventKind) {
+            let ev = BrowserEvent {
+                conn: 1,
+                received_ms: self.clock.now_ms(),
+                kind,
+            };
+            self.collector.on_browser_event(&ev);
+        }
+
+        fn hello(&mut self) {
+            self.browser(BrowserEventKind::Connected);
+            self.browser(BrowserEventKind::Message(ExtMessage::Hello {
+                browser: "chrome".into(),
+                ext_version: "0.4.0".into(),
+            }));
+        }
+
+        fn tab(&mut self, url: &str, title: &str) {
+            self.browser(BrowserEventKind::Message(ExtMessage::Tab {
+                ts: 0,
+                window_id: 1,
+                tab_id: 1,
+                url: url.into(),
+                title: title.into(),
+                audible: false,
+                genre: None,
+            }));
+        }
+
+        fn web_rows(&mut self) -> Vec<WebRow> {
+            self.collector.flush().expect("flush");
+            let conn = self.collector.store();
+            let mut stmt = conn
+                .prepare(
+                    "SELECT s.start_ms, s.end_ms, si.domain, u.url, t.text, s.private \
+                     FROM segments s LEFT JOIN sites si ON si.id = s.site_id \
+                     LEFT JOIN urls u ON u.id = s.url_id LEFT JOIN titles t ON t.id = s.title_id \
+                     ORDER BY s.start_ms",
+                )
+                .expect("prepare");
+            stmt.query_map([], |r| {
+                Ok((
+                    (r.get::<_, i64>(0)? - T0) / 1000,
+                    (r.get::<_, i64>(1)? - T0) / 1000,
+                    r.get(2)?,
+                    r.get(3)?,
+                    r.get(4)?,
+                    r.get(5)?,
+                ))
+            })
+            .expect("query")
+            .collect::<std::result::Result<_, _>>()
+            .expect("rows")
+        }
+    }
+
+    fn chrome(title: &str) -> WindowInfo {
+        window("chrome.exe", &format!("{title} - Google Chrome"))
+    }
+
+    fn web(start: i64, end: i64, site: &str, url: &str, title: &str) -> WebRow {
+        (
+            start,
+            end,
+            Some(site.into()),
+            Some(url.into()),
+            Some(title.into()),
+            false,
+        )
+    }
+
+    #[test]
+    fn switching_tabs_stores_separate_segments_with_sites() {
+        let mut h = Harness::new();
+        h.hello();
+        h.tab("https://www.youtube.com/watch?v=a&t=5", "Song - YouTube");
+        h.ticks(3, Some(&chrome("Song - YouTube")), true);
+        h.tab("https://github.com/rust-lang/rust", "rust-lang/rust");
+        h.ticks(2, Some(&chrome("rust-lang/rust")), true);
+        assert_eq!(
+            h.web_rows(),
+            vec![
+                web(
+                    0,
+                    3,
+                    "youtube.com",
+                    "https://youtube.com/watch?v=a",
+                    "Song - YouTube"
+                ),
+                web(
+                    3,
+                    5,
+                    "github.com",
+                    "https://github.com/rust-lang/rust",
+                    "rust-lang/rust"
+                ),
+            ]
+        );
+    }
+
+    #[test]
+    fn two_videos_in_one_tab_are_two_urls() {
+        let mut h = Harness::new();
+        h.hello();
+        h.tab("https://www.youtube.com/watch?v=one&si=x", "One - YouTube");
+        h.ticks(2, Some(&chrome("One - YouTube")), true);
+        h.tab("https://www.youtube.com/watch?v=two&t=30s", "Two - YouTube");
+        h.ticks(2, Some(&chrome("Two - YouTube")), true);
+        let rows = h.web_rows();
+        assert_eq!(rows.len(), 2);
+        assert_eq!(
+            rows[0].3.as_deref(),
+            Some("https://youtube.com/watch?v=one")
+        );
+        assert_eq!(
+            rows[1].3.as_deref(),
+            Some("https://youtube.com/watch?v=two")
+        );
+        let urls: i64 = h
+            .collector
+            .store()
+            .query_row("SELECT COUNT(*) FROM urls", [], |r| r.get(0))
+            .expect("count");
+        assert_eq!(urls, 2);
+    }
+
+    #[test]
+    fn without_extension_data_the_window_title_is_kept() {
+        let mut h = Harness::new();
+        h.ticks(2, Some(&chrome("Some page")), true);
+        assert_eq!(
+            h.web_rows(),
+            vec![(
+                0,
+                2,
+                None,
+                None,
+                Some("Some page - Google Chrome".into()),
+                false
+            )]
+        );
+    }
+
+    #[test]
+    fn stale_tab_data_falls_back_to_the_window_title() {
+        let mut h = Harness::new();
+        h.hello();
+        h.tab("https://a.example/", "A");
+        // A different window title, and the tab data is 2 s old by the 3rd tick.
+        h.ticks(3, Some(&chrome("Other")), true);
+        let rows = h.web_rows();
+        assert_eq!(rows[0].2.as_deref(), Some("a.example"));
+        assert_eq!(rows.last().and_then(|r| r.2.clone()), None);
+        assert_eq!(
+            rows.last().and_then(|r| r.4.clone()).as_deref(),
+            Some("Other - Google Chrome")
+        );
+    }
+
+    #[test]
+    fn private_browsing_stores_no_title_or_url() {
+        let mut h = Harness::new();
+        h.hello();
+        h.tab("https://a.example/", "A");
+        h.browser(BrowserEventKind::Message(ExtMessage::FocusNone { ts: 0 }));
+        h.ticks(2, Some(&chrome("Secret page")), true);
+        assert_eq!(h.web_rows(), vec![(0, 2, None, None, None, true)]);
+        let titles: i64 = h
+            .collector
+            .store()
+            .query_row("SELECT COUNT(*) FROM titles", [], |r| r.get(0))
+            .expect("count");
+        assert_eq!(titles, 0, "the incognito window title never reaches the DB");
+    }
+
+    #[test]
+    fn browser_pages_belong_to_the_browser_site() {
+        let mut h = Harness::new();
+        h.hello();
+        h.tab("chrome://settings/", "Settings");
+        h.ticks(1, Some(&chrome("Settings")), true);
+        h.tab("file:///C:/private.pdf", "private.pdf");
+        h.ticks(1, Some(&chrome("private.pdf")), true);
+        assert_eq!(
+            h.web_rows(),
+            vec![
+                web(0, 1, "(browser)", "chrome://settings/", "Settings"),
+                (
+                    1,
+                    2,
+                    Some("(browser)".into()),
+                    None,
+                    Some("private.pdf".into()),
+                    false
+                ),
+            ]
+        );
     }
 }

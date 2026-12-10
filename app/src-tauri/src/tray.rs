@@ -452,6 +452,7 @@ mod tests {
             app_id: app,
             title_id: None,
             url_id: None,
+            site_id: None,
             alias_id: None,
             private,
             away_reason: None,

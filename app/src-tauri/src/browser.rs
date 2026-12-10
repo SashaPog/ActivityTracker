@@ -71,7 +71,7 @@ pub fn init(app: &AppHandle, flavour: Flavour, data_dir: &Path) {
     let status_app = app.clone();
     let hub = Arc::new(BrowserHub::new(move || status(&status_app)));
     #[cfg(windows)]
-    start_server(flavour, &hub);
+    start_server(app, flavour, &hub);
     app.manage(Browser {
         hub,
         data_dir: data_dir.to_path_buf(),
@@ -81,7 +81,7 @@ pub fn init(app: &AppHandle, flavour: Flavour, data_dir: &Path) {
 }
 
 #[cfg(windows)]
-fn start_server(flavour: Flavour, hub: &Arc<BrowserHub>) {
+fn start_server(app: &AppHandle, flavour: Flavour, hub: &Arc<BrowserHub>) {
     use tracker_core::model::SystemClock;
     use tracker_core::platform::windows::pipe::current_user_sid;
 
@@ -92,8 +92,17 @@ fn start_server(flavour: Flavour, hub: &Arc<BrowserHub>) {
             return;
         }
     };
-    // The collector takes these over in task 4.5.
-    let on_event = Arc::new(|_ev: BrowserEvent| {});
+    // A sink per event, not one held for good: the runtime's shutdown
+    // waits until every sink is dropped.
+    let events_app = app.clone();
+    let on_event = Arc::new(move |ev: BrowserEvent| {
+        let sink = events_app
+            .try_state::<crate::Tracker>()
+            .and_then(|t| t.runtime.lock().ok()?.as_ref()?.event_sink());
+        if let Some(sink) = sink {
+            sink.send_browser(ev);
+        }
+    });
     if let Err(e) = tracker_core::browser::pipe_server::spawn(
         flavour.pipe_name(&sid),
         &sid,

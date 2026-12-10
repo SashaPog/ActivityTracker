@@ -435,7 +435,8 @@ mod tests {
                     CollectorMsg::Heartbeat(_)
                     | CollectorMsg::Snapshot(_)
                     | CollectorMsg::Pause { .. }
-                    | CollectorMsg::Resume { .. } => {}
+                    | CollectorMsg::Resume { .. }
+                    | CollectorMsg::Browser(_) => {}
                 }
             }
             got

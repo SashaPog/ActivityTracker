@@ -119,6 +119,7 @@ mod tests {
             app_id: Some(AppId(app)),
             title_id: Some(TitleId(1)),
             url_id: None,
+            site_id: None,
             alias_id: None,
             private: false,
             away_reason: None,

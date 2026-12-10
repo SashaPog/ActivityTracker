@@ -6,3 +6,4 @@ pub mod hub;
 pub mod pipe_server;
 pub mod protocol;
 pub mod registration;
+pub mod url;
