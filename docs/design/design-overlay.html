@@ -1,0 +1,109 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Overlay variants</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet">
+<style>
+body{margin:0;background:#0f1115}
+</style>
+</helmet>
+<div style="width:1280px;height:600px;box-sizing:border-box;padding:32px;background:#0f1115;color:#e8eaef;font-family:Inter,system-ui,sans-serif;display:flex;flex-direction:column;gap:24px">
+<div style="display:flex;flex-direction:column;gap:6px">
+<h1 style="margin:0;font-family:'Space Grotesk',sans-serif;font-size:28px;font-weight:700">Overlay: three variants</h1>
+<div style="font-size:14px;color:#9aa1ad">Shown over a stand-in screen. One style per preset in Settings → Overlay; every row stays toggleable.</div>
+</div>
+
+<div style="display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:32px">
+
+<div style="display:flex;flex-direction:column;gap:14px">
+<div style="position:relative;height:300px;border-radius:14px;overflow:hidden;background:#1b2433;border:1px solid #232733">
+<div style="position:absolute;left:0;right:0;bottom:0;height:110px;background:#151c28"></div>
+<div style="position:absolute;left:40px;bottom:110px;width:70px;height:120px;background:#202a3b;border-radius:6px 6px 0 0"></div>
+<div style="position:absolute;left:130px;bottom:110px;width:46px;height:80px;background:#202a3b;border-radius:6px 6px 0 0"></div>
+<div style="position:absolute;top:14px;right:14px;display:flex;align-items:center;gap:8px;padding:7px 12px;border-radius:999px;background:rgba(15,17,21,0.82);border:1px solid rgba(255,255,255,0.08);font-size:13px">
+<span style="width:8px;height:8px;border-radius:50%;background:#5b8cff"></span>
+<span style="font-weight:600">Aion 2</span>
+<span style="font-family:'Space Grotesk',sans-serif;font-weight:600">1:12:04</span>
+<span style="color:#9aa1ad">· AFK 4 min</span>
+</div>
+</div>
+<div style="display:flex;flex-direction:column;gap:4px">
+<div style="font-size:16px;font-weight:600">A · Mini pill</div>
+<div style="font-size:13px;color:#9aa1ad">One line: app, session time, AFK. For gaming, barely there.</div>
+</div>
+</div>
+
+<div style="display:flex;flex-direction:column;gap:14px">
+<div style="position:relative;height:300px;border-radius:14px;overflow:hidden;background:#1b2433;border:1px solid #232733">
+<div style="position:absolute;left:0;right:0;bottom:0;height:110px;background:#151c28"></div>
+<div style="position:absolute;left:40px;bottom:110px;width:70px;height:120px;background:#202a3b;border-radius:6px 6px 0 0"></div>
+<div style="position:absolute;top:14px;right:14px;width:236px;box-sizing:border-box;padding:12px 14px;border-radius:12px;background:rgba(15,17,21,0.82);border:1px solid rgba(255,255,255,0.08);display:flex;flex-direction:column;gap:9px">
+<div style="display:flex;align-items:center;gap:8px;font-size:13px">
+<span style="width:8px;height:8px;border-radius:50%;background:#5b8cff"></span>
+<span style="font-weight:600">Aion 2</span>
+<span style="margin-left:auto;padding:1px 7px;border-radius:5px;background:#1f2b4a;color:#9db8ff;font-size:11px;font-weight:600">Active</span>
+</div>
+<div style="font-family:'Space Grotesk',sans-serif;font-size:24px;font-weight:700;line-height:1">1:12:04</div>
+<div style="display:flex;height:5px;border-radius:3px;overflow:hidden;gap:2px"><div style="width:72%;background:#5b8cff"></div><div style="width:17%;background:#2dd4bf"></div><div style="width:11%;background:#f5a524"></div></div>
+<div style="display:flex;justify-content:space-between;font-size:12px;color:#c9ced8"><span>Today 5 h 12</span><span style="color:#9aa1ad">AFK 42 min</span></div>
+<div style="font-size:12px;color:#9aa1ad">Aion 2 today: played 2 h 05 · AFK 35</div>
+</div>
+</div>
+<div style="display:flex;flex-direction:column;gap:4px">
+<div style="font-size:16px;font-weight:600">B · Card</div>
+<div style="font-size:13px;color:#9aa1ad">Session time first, today's state bar, the game line when one is in front.</div>
+</div>
+</div>
+
+<div style="display:flex;flex-direction:column;gap:14px">
+<div style="position:relative;height:300px;border-radius:14px;overflow:hidden;background:#1b2433;border:1px solid #232733">
+<div style="position:absolute;left:0;right:0;bottom:0;height:110px;background:#151c28"></div>
+<div style="position:absolute;left:40px;bottom:110px;width:70px;height:120px;background:#202a3b;border-radius:6px 6px 0 0"></div>
+<div style="position:absolute;top:14px;right:14px;width:236px;box-sizing:border-box;padding:12px 14px;border-radius:12px;background:rgba(15,17,21,0.82);border:1px solid rgba(255,255,255,0.08);display:flex;flex-direction:column;gap:8px">
+<div style="display:flex;align-items:center;gap:8px;font-size:13px">
+<span style="width:8px;height:8px;border-radius:50%;background:#5b8cff"></span>
+<span style="font-weight:600">RustRover</span>
+<span style="margin-left:auto;font-family:'Space Grotesk',sans-serif;font-weight:600">0:41:10</span>
+</div>
+<sc-for list="{{cats}}" as="c" hint-placeholder-count="4">
+<div style="display:flex;flex-direction:column;gap:3px">
+<div style="display:flex;font-size:12px"><span style="color:#c9ced8">{{c.name}}</span><span style="margin-left:auto;color:#e8eaef">{{c.time}}</span></div>
+<div style="height:4px;border-radius:2px;background:#232733"><div style="{{c.bar}}"></div></div>
+</div>
+</sc-for>
+<div style="font-size:12px;color:#9aa1ad">Today 5 h 12 used</div>
+</div>
+</div>
+<div style="display:flex;flex-direction:column;gap:4px">
+<div style="font-size:16px;font-weight:600">C · Blocks</div>
+<div style="font-size:13px;color:#9aa1ad">Browser / Games / Apps today, as in Compact. Becomes top categories in phase 7.</div>
+</div>
+</div>
+
+</div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1280,"height":600}}'>
+class Component extends DCLogic {
+  renderVals() {
+    const list = [
+      ['Games', '2 h 40', 160, '#5b8cff'],
+      ['Apps', '2 h 43', 163, '#5b8cff'],
+      ['Browser', '1 h 12', 72, '#5b8cff']
+    ];
+    const cats = list.map(([name, time, m, col]) => ({
+      name, time, bar: 'height:4px;border-radius:2px;width:' + Math.round(m / 163 * 100) + '%;background:' + col
+    }));
+    return { cats };
+  }
+}
+</script>
+</body>
+</html>

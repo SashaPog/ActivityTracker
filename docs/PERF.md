@@ -20,10 +20,25 @@ monitors, 12 logical cores. Overlay with all items, 85 % opacity.
   tree, 0.08 % of the machine.
 - **Hidden means gone:** hiding (hotkey, auto-hide, switch off) destroys the
   window; with the dashboard closed no WebView2 process is left.
-- **Over budget while shown:** with the dashboard closed the overlay alone
-  costs about 92 MB, almost all of it WebView2's fixed processes (browser,
-  GPU, utilities); the overlay page itself is ~33 MB. Next to the dashboard
-  it adds only its renderer (~22–30 MB). SPEC §9.10 names the fallback: a
-  native layered Win32 window that draws the few lines itself (no WebView).
-  Owner decision pending; to be re-measured on a release build over a game
-  session.
+- **Decision (owner, after 3.11):** the WebView overlay stays. The 50 MB
+  budget is for the app with the dashboard and the overlay closed; the
+  overlay is opt-in and costs nothing hidden. A native Win32 window stays a
+  fallback idea for later.
+
+### Release build (2026-12-10)
+
+`pnpm tauri build --config src-tauri/tauri.dev.conf.json --no-bundle`
+(optimized, dev identifier so it uses the dev data), started with
+`--minimized`: dashboard closed, overlay shown over a normal app.
+
+| Case | Processes | RAM |
+| --- | --- | --- |
+| Overlay shown | app 7 + WebView2 (browser 25, GPU 18, utilities 9, renderer 17) | 78 MB |
+| Overlay hidden | app only | ~6 MB |
+
+- **CPU, overlay shown:** 828 ms over 60 s for the whole tree, about 1.4 %
+  of one core (0.11 % of the machine): mostly the WebView repainting once a
+  second.
+- **Over a game session:** not measured yet (needs a game run by the owner):
+  run a borderless game for ~30 min with the overlay shown and record RAM and
+  CPU here, with the app's tree measured as above.

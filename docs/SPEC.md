@@ -15,7 +15,7 @@ Status: draft v1 (2026-12-08). Source: `IDEA.md`. Task breakdown: `docs/TASKS.md
 | DB encryption | Post-MVP (SQLCipher). The MVP uses plain SQLite; the schema needs no changes to add it later. |
 | Charts | ECharts (tree-shaken via `echarts/core`). It covers heatmaps, the custom timeline and treemaps with one library. |
 | Network | None. No telemetry, no update checks, no remote fonts. CSP blocks all remote origins. Updates are a manual download. (The installer's embedded WebView2 bootstrapper may download WebView2 at install time if it is missing; the app itself never connects.) |
-| Resource budget | < 50 MB RAM (app process, dashboard closed); < 0.5 % average CPU of one core; DB writes batched to at most one transaction every 10 s in steady state. |
+| Resource budget | < 50 MB RAM (app process, dashboard and overlay closed; owner decision after 3.11: the overlay is opt-in and its cost while shown is documented in `docs/PERF.md`, §9.10); < 0.5 % average CPU of one core; DB writes batched to at most one transaction every 10 s in steady state. |
 
 Out of MVP (phase 8): goals and limits, Pomodoro focus mode, history search, editor project tracking, Steam and Spotify integrations, CSV/JSON export, SQLCipher, Linux/macOS.
 
@@ -707,7 +707,7 @@ A small always-on-top window over whatever is in front (any app, not only games)
 - **Auto-hide:** `overlay.auto_hide`: `off` (default) or `games` (shown only while a `game`-kind app is in front; it hides when another app comes to the front and comes back with a game, if visible is on). Move mode ignores auto-hide.
 - **Commands:** `overlay_get` (settings, hotkey warning, Move mode), `overlay_set(settings)` (validated, stored and applied at once), `overlay_move_start`, `overlay_move_end(save)`. Events: `overlay` (content, to the overlay window only, once a second) and `overlay-changed` (to the dashboard when the hotkey or Move mode changed something).
 - **Settings:** an Overlay section in Settings (§9.7) with all of the above; the P.3 settings store takes these keys over.
-- **Resource budget:** the window, and so its WebView, exists only while shown; hidden (by the hotkey, auto-hide or the switch) means destroyed, as with the dashboard. Shown, it adds one WebView2 renderer: its RAM and CPU are measured shown and hidden and recorded in `docs/PERF.md`. If that is far over budget, a native layered Win32 window drawing the few lines of text is the fallback (no WebView at all). While enabled and hidden with auto-hide `games`, a once-a-second check of the front app's kind decides when to show it; nothing else runs.
+- **Resource budget:** the window, and so its WebView, exists only while shown; hidden (by the hotkey, auto-hide or the switch) means destroyed, as with the dashboard. The 50 MB budget (§0) is for the app with the dashboard and the overlay closed. Shown, the overlay costs WebView2's processes (~78 MB in a release build with the dashboard closed, `docs/PERF.md`): **accepted** by the owner after 3.11, because the overlay is opt-in, hidden costs nothing and the cost is documented. While enabled and hidden with auto-hide `games`, a once-a-second check of the front app's kind decides when to show it; nothing else runs. A native layered Win32 window drawing the text itself (no WebView) stays a fallback idea for later.
 
 ## 10. Non-functional requirements
 
