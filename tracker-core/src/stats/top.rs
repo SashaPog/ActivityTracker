@@ -42,17 +42,21 @@ pub struct TopEntry {
     pub name: Option<String>,
     /// Lowercase exe name, for apps only.
     pub exe_name: Option<String>,
-    /// Active + passive.
-    pub used_ms: i64,
-    /// Active only ("played" for games).
+    /// Active ("played" for games).
     pub active_ms: i64,
-    /// Active + passive + afk ("open" time).
-    pub open_ms: i64,
+    pub passive_ms: i64,
+    pub afk_ms: i64,
+}
+
+impl TopEntry {
+    /// Used time (SPEC §8): active + passive + afk.
+    pub fn used_ms(&self) -> i64 {
+        self.active_ms + self.passive_ms + self.afk_ms
+    }
 }
 
 /// The top `limit` entries of `block` in `range`: most used time first, then
-/// most open time, then by name. Away time is not counted; entries with only
-/// AFK time are kept (they have open time).
+/// most active time, then by name. Away and desktop time are not counted.
 pub fn stats_top(
     conn: &Connection,
     range: TimeRange,
@@ -63,9 +67,10 @@ pub fn stats_top(
     let sql = format!(
         "WITH {CLIPPED_MAIN} \
          SELECT grp, gid, name, exe_name, \
-                sum(CASE WHEN state IN ('active', 'passive') THEN dur ELSE 0 END) AS used, \
-                sum(CASE WHEN state = 'active' THEN dur ELSE 0 END) AS active, \
-                sum(dur) AS open \
+                sum(CASE WHEN state = 'active'  THEN dur ELSE 0 END) AS active, \
+                sum(CASE WHEN state = 'passive' THEN dur ELSE 0 END) AS passive, \
+                sum(CASE WHEN state = 'afk'     THEN dur ELSE 0 END) AS afk, \
+                sum(dur) AS used \
          FROM ( \
            SELECT c.state, c.dur, \
                   CASE WHEN c.private THEN 0 WHEN c.alias_id IS NOT NULL THEN 1 \
@@ -82,8 +87,8 @@ pub fn stats_top(
            WHERE c.state != 'away' AND NOT c.desktop AND {kind} \
          ) \
          GROUP BY grp, gid \
-         HAVING open > 0 \
-         ORDER BY used DESC, open DESC, name IS NULL, name, grp, gid \
+         HAVING used > 0 \
+         ORDER BY used DESC, active DESC, name IS NULL, name, grp, gid \
          LIMIT ?3",
         kind = block.kind_filter(),
     );
@@ -97,9 +102,9 @@ pub fn stats_top(
                     key: TopKey::Private, // set below
                     name: r.get(2)?,
                     exe_name: r.get(3)?,
-                    used_ms: r.get(4)?,
-                    active_ms: r.get(5)?,
-                    open_ms: r.get(6)?,
+                    active_ms: r.get(4)?,
+                    passive_ms: r.get(5)?,
+                    afk_ms: r.get(6)?,
                 },
             ))
         })?
@@ -149,7 +154,7 @@ mod tests {
         conn.last_insert_rowid()
     }
 
-    fn entry(key: TopKey, name: Option<&str>, used: i64, active: i64, open: i64) -> TopEntry {
+    fn entry(key: TopKey, name: Option<&str>, active: i64, passive: i64, afk: i64) -> TopEntry {
         let exe_name = match key {
             TopKey::App(_) => name.map(Into::into),
             _ => None,
@@ -158,14 +163,14 @@ mod tests {
             key,
             name: name.map(Into::into),
             exe_name,
-            used_ms: used,
             active_ms: active,
-            open_ms: open,
+            passive_ms: passive,
+            afk_ms: afk,
         }
     }
 
     #[test]
-    fn ranks_apps_by_used_time_with_open_and_active() {
+    fn ranks_apps_by_used_time_then_active() {
         let conn = open_in_memory().expect("db");
         let code = app(&conn, "code.exe");
         let vlc = app(&conn, "vlc.exe");
@@ -192,16 +197,16 @@ mod tests {
                 entry(
                     TopKey::App(AppId(vlc)),
                     Some("vlc.exe"),
-                    45 * MIN,
                     5 * MIN,
-                    45 * MIN
+                    40 * MIN,
+                    0
                 ),
                 entry(
                     TopKey::App(AppId(code)),
                     Some("code.exe"),
                     30 * MIN,
-                    30 * MIN,
-                    40 * MIN
+                    0,
+                    10 * MIN
                 ),
                 entry(TopKey::App(AppId(calc)), Some("calc.exe"), 0, 0, 10 * MIN),
             ]
@@ -271,17 +276,17 @@ mod tests {
                 entry(
                     TopKey::Alias(AliasId(reading)),
                     Some("Reading"),
-                    25 * MIN,
                     20 * MIN,
-                    25 * MIN
+                    5 * MIN,
+                    0
                 ),
-                entry(TopKey::Private, None, 15 * MIN, 15 * MIN, 25 * MIN),
+                entry(TopKey::Private, None, 15 * MIN, 0, 10 * MIN),
                 entry(
                     TopKey::App(AppId(chrome)),
                     Some("notepad.exe"),
                     10 * MIN,
-                    10 * MIN,
-                    10 * MIN
+                    0,
+                    0
                 ),
             ]
         );
@@ -344,8 +349,8 @@ mod tests {
         assert_eq!(
             stats_top(&conn, d9, Block::Apps, 10).expect("query"),
             [
-                entry(TopKey::App(AppId(code)), Some("code.exe"), HOUR, HOUR, HOUR),
-                entry(TopKey::App(AppId(vlc)), Some("vlc.exe"), HOUR, 0, HOUR),
+                entry(TopKey::App(AppId(code)), Some("code.exe"), HOUR, 0, 0),
+                entry(TopKey::App(AppId(vlc)), Some("vlc.exe"), 0, HOUR, 0),
             ]
         );
         assert_eq!(
@@ -353,9 +358,9 @@ mod tests {
             [entry(
                 TopKey::App(AppId(vlc)),
                 Some("vlc.exe"),
-                2 * HOUR,
                 0,
-                2 * HOUR
+                2 * HOUR,
+                0
             )]
         );
     }

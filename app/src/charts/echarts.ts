@@ -4,10 +4,11 @@
  */
 import * as echarts from "echarts/core";
 import { CustomChart } from "echarts/charts";
-import { TooltipComponent } from "echarts/components";
 import { CanvasRenderer } from "echarts/renderers";
 
-echarts.use([CustomChart, TooltipComponent, CanvasRenderer]);
+// No ECharts tooltips: they render inside the chart element, which clips
+// them (task 3.5.2); charts draw their own tooltips in React.
+echarts.use([CustomChart, CanvasRenderer]);
 
 export { echarts };
 

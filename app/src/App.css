@@ -403,17 +403,30 @@ button:disabled {
   font-variant-numeric: tabular-nums;
 }
 
-.day-strip {
+.strip-wrap {
+  position: relative;
   flex: 1;
   min-width: 0;
-  height: 36px;
+}
+
+/* The hatch shows where there is no data; bars and the future cover it. */
+.day-strip,
+.swatch.no-data {
+  background: repeating-linear-gradient(
+    -45deg,
+    var(--track) 0 5px,
+    var(--no-data-hatch) 5px 8px
+  );
+}
+
+.day-strip {
+  height: 40px;
   border-radius: var(--radius-strip);
-  background: var(--track);
   overflow: hidden;
 }
 
 .day-strip.mini {
-  height: 14px;
+  height: 16px;
   border-radius: calc(var(--radius-strip) / 2);
 }
 
@@ -437,5 +450,29 @@ button:disabled {
 }
 
 .timeline-ticks span.last {
+  transform: translateX(-100%);
+}
+
+.strip-tooltip {
+  position: absolute;
+  bottom: calc(100% + 6px);
+  z-index: 1;
+  padding: 6px 10px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-control-inner);
+  background: var(--raised);
+  color: var(--text);
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  pointer-events: none;
+  transform: translateX(-50%);
+}
+
+.strip-tooltip.start {
+  transform: none;
+}
+
+.strip-tooltip.end {
   transform: translateX(-100%);
 }

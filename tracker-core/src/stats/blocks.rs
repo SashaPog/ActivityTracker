@@ -6,15 +6,20 @@ use rusqlite::{Connection, params};
 use super::{CLIPPED_MAIN, TimeRange};
 use crate::error::Result;
 
-/// A block's totals in ms.
+/// A block's time per state in ms.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
 pub struct BlockTotals {
-    /// Active + passive.
-    pub used_ms: i64,
-    /// Active only ("played" for games).
+    /// Active ("played" for games).
     pub active_ms: i64,
-    /// Active + passive + afk ("open" time).
-    pub open_ms: i64,
+    pub passive_ms: i64,
+    pub afk_ms: i64,
+}
+
+impl BlockTotals {
+    /// Used time (SPEC §8): active + passive + afk ("open" for games).
+    pub fn used_ms(&self) -> i64 {
+        self.active_ms + self.passive_ms + self.afk_ms
+    }
 }
 
 /// The totals of every block in a range.
@@ -36,9 +41,9 @@ pub fn stats_blocks(conn: &Connection, range: TimeRange) -> Result<Blocks> {
         "WITH {CLIPPED_MAIN} \
          SELECT \
            CASE a.kind WHEN 'browser' THEN 0 WHEN 'game' THEN 1 ELSE 2 END AS blk, \
-           sum(CASE WHEN c.state IN ('active', 'passive') THEN c.dur ELSE 0 END), \
-           sum(CASE WHEN c.state = 'active' THEN c.dur ELSE 0 END), \
-           sum(c.dur) \
+           sum(CASE WHEN c.state = 'active'  THEN c.dur ELSE 0 END), \
+           sum(CASE WHEN c.state = 'passive' THEN c.dur ELSE 0 END), \
+           sum(CASE WHEN c.state = 'afk'     THEN c.dur ELSE 0 END) \
          FROM clipped c \
          LEFT JOIN apps a ON a.id = c.app_id \
          WHERE c.state != 'away' AND NOT c.desktop \
@@ -49,9 +54,9 @@ pub fn stats_blocks(conn: &Connection, range: TimeRange) -> Result<Blocks> {
     let mut blocks = Blocks::default();
     while let Some(r) = rows.next()? {
         let totals = BlockTotals {
-            used_ms: r.get(1)?,
-            active_ms: r.get(2)?,
-            open_ms: r.get(3)?,
+            active_ms: r.get(1)?,
+            passive_ms: r.get(2)?,
+            afk_ms: r.get(3)?,
         };
         match r.get::<_, i64>(0)? {
             0 => blocks.browser = totals,
@@ -81,11 +86,11 @@ mod tests {
         id
     }
 
-    fn totals(used: i64, active: i64, open: i64) -> BlockTotals {
+    fn totals(active: i64, passive: i64, afk: i64) -> BlockTotals {
         BlockTotals {
-            used_ms: used,
             active_ms: active,
-            open_ms: open,
+            passive_ms: passive,
+            afk_ms: afk,
         }
     }
 
@@ -148,11 +153,14 @@ mod tests {
         assert_eq!(
             stats_blocks(&conn, r).expect("query"),
             Blocks {
-                browser: totals(22 * MIN, 12 * MIN, 22 * MIN),
-                games: totals(40 * MIN, 30 * MIN, 60 * MIN),
-                apps: totals(9 * MIN, 9 * MIN, 9 * MIN),
+                browser: totals(12 * MIN, 10 * MIN, 0),
+                games: totals(30 * MIN, 10 * MIN, 20 * MIN),
+                apps: totals(9 * MIN, 0, 0),
             }
         );
+        let blocks = stats_blocks(&conn, r).expect("query");
+        assert_eq!(blocks.games.used_ms(), 60 * MIN);
+        assert_eq!(blocks.browser.used_ms(), 22 * MIN);
     }
 
     #[test]
@@ -166,7 +174,7 @@ mod tests {
         };
         assert_eq!(
             stats_blocks(&conn, r).expect("query").games,
-            totals(30 * MIN, 30 * MIN, 30 * MIN)
+            totals(30 * MIN, 0, 0)
         );
     }
 }

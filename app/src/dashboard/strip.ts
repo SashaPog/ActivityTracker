@@ -1,4 +1,4 @@
-import type { DayKey, DayStrip, StripState, TimeRange } from "../api";
+import type { DayKey, DayStrip, StripBar, StripState, TimeRange } from "../api";
 
 /** Strip states in legend order, with their labels. */
 export const STRIP_STATES: readonly { state: StripState; label: string }[] = [
@@ -41,6 +41,138 @@ export function stripRects(strip: DayStrip): StripRect[] {
     });
   }
   return rects;
+}
+
+/**
+ * Display smoothing (task 3.5.2): gaps shorter than this between bars are
+ * closed, so same-state bars join and sampler hiccups do not show as dark
+ * slivers. A future Settings task makes it configurable (P.3).
+ */
+export const DISPLAY_MERGE_GAP_MS = 60_000;
+/** Bars shorter than this are absorbed into a touching neighbour. */
+export const DISPLAY_MIN_BAR_MS = 60_000;
+
+/** `a[i]`, typed as possibly missing (the tsconfig does not do that). */
+const at = <T>(a: readonly T[], i: number): T | undefined => a[i];
+
+/** Joins touching bars of the same state (input in time order). */
+function mergeSame(bars: StripBar[]): StripBar[] {
+  const out: StripBar[] = [];
+  for (const b of bars) {
+    const last = at(out, out.length - 1);
+    if (last && last.state === b.state && b.start_ms <= last.end_ms) {
+      last.end_ms = Math.max(last.end_ms, b.end_ms);
+    } else {
+      out.push({ ...b });
+    }
+  }
+  return out;
+}
+
+const length = (b: StripBar) => b.end_ms - b.start_ms;
+
+/**
+ * The bars to draw: a coarser copy of the exact bars (which stay as they are
+ * for the tooltip). Gaps under `gapMs` are closed by stretching the earlier
+ * bar; then, shortest first, each bar under `minMs` that touches a neighbour
+ * is absorbed by its longer touching neighbour. A short bar with no
+ * neighbour (alone between no-data stretches) is kept.
+ */
+export function smoothBars(
+  bars: readonly StripBar[],
+  gapMs = DISPLAY_MERGE_GAP_MS,
+  minMs = DISPLAY_MIN_BAR_MS,
+): StripBar[] {
+  const closed = [...bars]
+    .filter((b) => b.end_ms > b.start_ms)
+    .sort((a, b) => a.start_ms - b.start_ms)
+    .map((b) => ({ ...b }));
+  closed.forEach((cur, i) => {
+    const next = at(closed, i + 1);
+    if (
+      next &&
+      next.start_ms > cur.end_ms &&
+      next.start_ms - cur.end_ms < gapMs
+    ) {
+      cur.end_ms = next.start_ms;
+    }
+  });
+  let out = mergeSame(closed);
+  for (;;) {
+    // The shortest bar under `minMs` with a touching neighbour.
+    let pick: { i: number; prev?: StripBar; next?: StripBar } | undefined;
+    let pickLen = Infinity;
+    for (const [i, b] of out.entries()) {
+      if (length(b) >= minMs || length(b) >= pickLen) continue;
+      const p = at(out, i - 1);
+      const n = at(out, i + 1);
+      const prev = p && p.end_ms === b.start_ms ? p : undefined;
+      const next = n && n.start_ms === b.end_ms ? n : undefined;
+      if (!prev && !next) continue;
+      pick = { i, prev, next };
+      pickLen = length(b);
+    }
+    if (!pick) return out;
+    const { i, prev, next } = pick;
+    const b = at(out.splice(i, 1), 0);
+    if (!b) return out;
+    if (prev && (!next || length(prev) >= length(next))) prev.end_ms = b.end_ms;
+    else if (next) next.start_ms = b.start_ms;
+    out = mergeSame(out);
+  }
+}
+
+/** What the cursor points at on a strip. */
+export type StripHover =
+  | { kind: "bar"; bar: StripBar }
+  | { kind: "no_data"; start_ms: number; end_ms: number };
+
+/** Distance from `t` to the bar (0 inside it). */
+const distance = (b: StripBar, t: number) =>
+  t < b.start_ms ? b.start_ms - t : t >= b.end_ms ? t - b.end_ms + 1 : 0;
+
+/** The exact bar nearest to `t`, or `undefined` if there are none. */
+function nearest(bars: readonly StripBar[], t: number): StripBar | undefined {
+  let best: StripBar | undefined;
+  for (const b of bars) {
+    if (best === undefined || distance(b, t) < distance(best, t)) best = b;
+  }
+  return best;
+}
+
+/**
+ * What the tooltip shows for instant `t` on a strip: the exact bar under it
+ * or, when `t` falls on a drawn (smoothed) bar or within `snapMs` of one,
+ * the nearest exact bar; otherwise the no-data stretch around `t`. `null`
+ * after `nowMs` (the future of today) or outside the day.
+ */
+export function hoverAt(
+  strip: DayStrip,
+  shown: readonly StripBar[],
+  t: number,
+  snapMs: number,
+  nowMs: number,
+): StripHover | null {
+  const { from_ms, to_ms } = strip.range;
+  if (t < from_ms || t >= to_ms || t >= nowMs) return null;
+  const drawn = nearest(shown, t);
+  if (drawn && distance(drawn, t) <= snapMs) {
+    const clamped = Math.min(Math.max(t, drawn.start_ms), drawn.end_ms - 1);
+    const exact = nearest(
+      strip.bars.filter(
+        (b) => b.end_ms > drawn.start_ms && b.start_ms < drawn.end_ms,
+      ),
+      clamped,
+    );
+    if (exact) return { kind: "bar", bar: exact };
+  }
+  let start = from_ms;
+  let end = Math.min(to_ms, nowMs);
+  for (const b of shown) {
+    if (b.end_ms <= t) start = Math.max(start, b.end_ms);
+    else if (b.start_ms > t) end = Math.min(end, b.start_ms);
+  }
+  return { kind: "no_data", start_ms: start, end_ms: end };
 }
 
 /** An hour label under a strip, at `x` (fraction of the day). */

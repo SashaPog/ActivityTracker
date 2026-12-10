@@ -207,12 +207,10 @@ pub struct SummaryDto {
     pub afk_ms: i64,
     pub away_ms: i64,
     /// Non-away time without an app (desktop, shell, minimized windows);
-    /// not in the states above, nor in used or tracked time.
+    /// not in the states above, nor in used time.
     pub desktop_ms: i64,
-    /// Active + passive.
+    /// Used time (SPEC §8): active + passive + AFK.
     pub used_ms: i64,
-    /// Active + passive + AFK.
-    pub tracked_ms: i64,
 }
 
 impl SummaryDto {
@@ -225,28 +223,28 @@ impl SummaryDto {
             away_ms: s.away_ms,
             desktop_ms: s.desktop_ms,
             used_ms: s.used_ms(),
-            tracked_ms: s.tracked_ms(),
         }
     }
 }
 
-/// One block's totals in ms.
+/// One block's time per state in ms.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
 pub struct BlockTotalsDto {
-    /// Active + passive.
-    pub used_ms: i64,
-    /// Active only ("played" for games).
+    /// Active ("played" for games).
     pub active_ms: i64,
-    /// Active + passive + AFK.
-    pub open_ms: i64,
+    pub passive_ms: i64,
+    pub afk_ms: i64,
+    /// Used time: active + passive + AFK ("open" for games).
+    pub used_ms: i64,
 }
 
 impl From<BlockTotals> for BlockTotalsDto {
     fn from(t: BlockTotals) -> Self {
         Self {
-            used_ms: t.used_ms,
             active_ms: t.active_ms,
-            open_ms: t.open_ms,
+            passive_ms: t.passive_ms,
+            afk_ms: t.afk_ms,
+            used_ms: t.used_ms(),
         }
     }
 }
@@ -296,20 +294,24 @@ pub struct TopEntryDto {
     pub key: TopKeyDto,
     pub name: Option<String>,
     pub exe_name: Option<String>,
-    pub used_ms: i64,
     pub active_ms: i64,
-    pub open_ms: i64,
+    pub passive_ms: i64,
+    pub afk_ms: i64,
+    /// Used time: active + passive + AFK.
+    pub used_ms: i64,
 }
 
 impl From<TopEntry> for TopEntryDto {
     fn from(e: TopEntry) -> Self {
+        let used_ms = e.used_ms();
         Self {
             key: e.key.into(),
             name: e.name,
             exe_name: e.exe_name,
-            used_ms: e.used_ms,
             active_ms: e.active_ms,
-            open_ms: e.open_ms,
+            passive_ms: e.passive_ms,
+            afk_ms: e.afk_ms,
+            used_ms,
         }
     }
 }
@@ -679,9 +681,12 @@ mod tests {
                 afk_ms: 10 * MIN,
                 away_ms: 0,
                 desktop_ms: MIN,
-                used_ms: HOUR + 50 * MIN,
-                tracked_ms: 2 * HOUR,
+                used_ms: 2 * HOUR,
             }
+        );
+        assert_eq!(
+            summary.used_ms,
+            summary.active_ms + summary.passive_ms + summary.afk_ms
         );
 
         let blocks = blocks_in(&conn, &utc2(), &day("2026-12-09")).expect("blocks");
@@ -689,9 +694,9 @@ mod tests {
             serde_json::to_value(blocks).expect("json"),
             json!({
                 "range": {"from_ms": start, "to_ms": start + 24 * HOUR},
-                "browser": {"used_ms": 50 * MIN, "active_ms": 50 * MIN, "open_ms": 50 * MIN},
-                "games": {"used_ms": 0, "active_ms": 0, "open_ms": 0},
-                "apps": {"used_ms": HOUR, "active_ms": HOUR, "open_ms": HOUR + 10 * MIN}
+                "browser": {"active_ms": 50 * MIN, "passive_ms": 0, "afk_ms": 0, "used_ms": 50 * MIN},
+                "games": {"active_ms": 0, "passive_ms": 0, "afk_ms": 0, "used_ms": 0},
+                "apps": {"active_ms": HOUR, "passive_ms": 0, "afk_ms": 10 * MIN, "used_ms": HOUR + 10 * MIN}
             })
         );
 
@@ -705,9 +710,10 @@ mod tests {
                     "key": {"type": "app", "id": code.0},
                     "name": "code.exe",
                     "exe_name": "code.exe",
-                    "used_ms": HOUR,
                     "active_ms": HOUR,
-                    "open_ms": HOUR + 10 * MIN
+                    "passive_ms": 0,
+                    "afk_ms": 10 * MIN,
+                    "used_ms": HOUR + 10 * MIN
                 }
             ])
         );

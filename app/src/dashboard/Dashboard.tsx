@@ -1,8 +1,9 @@
 import type { ReactNode } from "react";
 import type { BlockTotals, DayKey, Summary } from "../api";
-import { formatDuration, percentShares } from "../format";
+import { formatDuration } from "../format";
 import type { RangeKind } from "../range";
 import { icons } from "../shell/icons";
+import { usedParts, type UsedPart } from "./summary";
 import { TimelineCard } from "./TimelineCard";
 import { useDashboardStats } from "./useDashboardStats";
 
@@ -55,28 +56,19 @@ export function Dashboard({
   );
 }
 
-const STATES = [
-  { key: "active_ms", label: "Active", className: "active" },
-  { key: "passive_ms", label: "Passive", className: "passive" },
-  { key: "afk_ms", label: "AFK", className: "afk" },
-] as const;
-
-/** A stacked bar of `parts` (ms) in state colors; empty parts take no room. */
+/** A stacked bar of used-time parts in state colors; empty parts take no room. */
 function StateBar({
   parts,
   thin = false,
 }: {
-  parts: readonly { className: string; ms: number; label: string }[];
+  parts: readonly UsedPart[];
   thin?: boolean;
 }) {
-  const shares = percentShares(parts.map((p) => p.ms));
   return (
     <div
       className={thin ? "state-bar thin" : "state-bar"}
       role="img"
-      aria-label={parts
-        .map((p, i) => `${p.label} ${String(shares[i] ?? 0)}%`)
-        .join(", ")}
+      aria-label={parts.map((p) => `${p.label} ${String(p.pct)}%`).join(", ")}
     >
       {parts
         .filter((p) => p.ms > 0)
@@ -91,14 +83,12 @@ function StateBar({
   );
 }
 
-/** Used time, the active / passive / AFK bar and legend; away and desktop apart. */
+/**
+ * Used time (active + passive + AFK), its bar and legend; away and desktop
+ * time apart, not counted.
+ */
 function SummaryCard({ summary, label }: { summary: Summary; label: string }) {
-  const parts = STATES.map((s) => ({
-    className: s.className,
-    label: s.label,
-    ms: summary[s.key],
-  }));
-  const shares = percentShares(parts.map((p) => p.ms));
+  const parts = usedParts(summary);
   return (
     <section className="card summary" aria-label="Summary">
       <div className="summary-total">
@@ -117,15 +107,14 @@ function SummaryCard({ summary, label }: { summary: Summary; label: string }) {
       <div className="summary-states">
         <StateBar parts={parts} />
         <ul className="legend">
-          {parts.map((p, i) => (
+          {parts.map((p) => (
             <li key={p.className}>
               <span className="legend-name">
                 <span className={`swatch ${p.className}`} />
                 {p.label}
               </span>
               <span className="legend-value">
-                {formatDuration(p.ms)}{" "}
-                <span className="pct">{shares[i] ?? 0}%</span>
+                {formatDuration(p.ms)} <span className="pct">{p.pct}%</span>
               </span>
             </li>
           ))}
@@ -135,6 +124,10 @@ function SummaryCard({ summary, label }: { summary: Summary; label: string }) {
   );
 }
 
+/**
+ * A block's big number: used time, or for Games played (active) time with
+ * the open (used) time beside it (owner's choice, task 3.5.2).
+ */
 function BlockCard({
   title,
   icon,
@@ -146,29 +139,20 @@ function BlockCard({
   totals: BlockTotals;
   games?: boolean;
 }) {
-  const passive = totals.used_ms - totals.active_ms;
-  const afk = totals.open_ms - totals.used_ms;
   return (
     <article className="card block">
       <h2>
         {icon}
         {title}
       </h2>
-      <div className="big">{formatDuration(totals.used_ms)}</div>
-      {games && totals.open_ms > 0 && (
-        <StateBar
-          thin
-          parts={[
-            { className: "active", label: "Played", ms: totals.active_ms },
-            { className: "passive", label: "Passive", ms: passive },
-            { className: "afk", label: "AFK", ms: afk },
-          ]}
-        />
+      <div className="big">
+        {formatDuration(games ? totals.active_ms : totals.used_ms)}
+      </div>
+      {games && totals.used_ms > 0 && (
+        <StateBar thin parts={usedParts(totals, { active: "Played" })} />
       )}
       <div className="label">
-        {games
-          ? `open ${formatDuration(totals.open_ms)} · played ${formatDuration(totals.active_ms)}`
-          : "used"}
+        {games ? `played · open ${formatDuration(totals.used_ms)}` : "used"}
       </div>
     </article>
   );

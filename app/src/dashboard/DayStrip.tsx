@@ -1,9 +1,17 @@
-import { useEffect, useRef } from "react";
+import { useEffect, useMemo, useRef, useState, type MouseEvent } from "react";
 import type { CustomSeriesRenderItem, EChartsType } from "echarts";
 import type { DayStrip as DayStripData, StripState } from "../api";
 import { echarts, token } from "../charts/echarts";
 import { formatDuration } from "../format";
-import { localTime, STRIP_STATES, stripRects, type StripRect } from "./strip";
+import {
+  hoverAt,
+  localTime,
+  smoothBars,
+  STRIP_STATES,
+  stripRects,
+  type StripHover,
+  type StripRect,
+} from "./strip";
 
 const STATE_TOKENS: Record<StripState, `--${string}`> = {
   active: "--state-active",
@@ -17,14 +25,24 @@ const STATE_LABELS = Object.fromEntries(
   STRIP_STATES.map((s) => [s.state, s.label]),
 ) as Record<StripState, string>;
 
-/** "Active 09:00–11:00 · 2 h 0 min" for the tooltip. */
-function describe(r: StripRect): string {
-  return `${STATE_LABELS[r.state]} ${localTime(r.start_ms)}–${localTime(r.end_ms)} · ${formatDuration(r.end_ms - r.start_ms)}`;
+/** Hovering within this many pixels of a bar shows that bar. */
+const SNAP_PX = 8;
+
+/** "Active 09:00–11:00 · 2 h 0 min" */
+function describe(h: StripHover): string {
+  const [label, start, end] =
+    h.kind === "bar"
+      ? [STATE_LABELS[h.bar.state], h.bar.start_ms, h.bar.end_ms]
+      : ["No data", h.start_ms, h.end_ms];
+  return `${label} ${localTime(start)}–${localTime(end)} · ${formatDuration(end - start)}`;
 }
 
 /**
- * One day as a strip of bars colored by state (ECharts custom series). The
- * track behind it and its size come from CSS (`.day-strip`).
+ * One day as a strip of bars colored by state (ECharts custom series).
+ * The bars are smoothed for display; the tooltip, drawn by React outside
+ * the clipped strip, shows the exact bar nearest the cursor. Time with no
+ * data shows the hatched track (`.day-strip`); the rest of today after now
+ * is plain track.
  */
 export function DayStrip({
   strip,
@@ -39,6 +57,10 @@ export function DayStrip({
 }) {
   const el = useRef<HTMLDivElement>(null);
   const chart = useRef<EChartsType | null>(null);
+  const shown = useMemo(() => smoothBars(strip.bars), [strip]);
+  const [tip, setTip] = useState<{ x: number; w: number; text: string } | null>(
+    null,
+  );
 
   // One chart per element; resized with it, disposed with it.
   useEffect(() => {
@@ -60,10 +82,25 @@ export function DayStrip({
   useEffect(() => {
     const c = chart.current;
     if (!c) return;
-    const rects = stripRects(strip);
+    const { from_ms, to_ms } = strip.range;
+    const now = Date.now();
+    const rects = stripRects({ ...strip, bars: shown });
+    // The future of today is not "no data": cover the hatch with plain track.
+    if (now < to_ms) {
+      const start = Math.max(now, from_ms);
+      rects.push({
+        x0: (start - from_ms) / (to_ms - from_ms),
+        x1: 1,
+        state: "active", // unused: drawn with `future`
+        start_ms: start,
+        end_ms: to_ms,
+      });
+    }
+    const futureIndex = now < to_ms ? rects.length - 1 : -1;
     const colors = Object.fromEntries(
       STRIP_STATES.map(({ state }) => [state, token(STATE_TOKENS[state])]),
     ) as Record<StripState, string>;
+    const track = token("--track");
     const renderItem: CustomSeriesRenderItem = (params, api) => {
       const r = rects[params.dataIndex] as StripRect | undefined;
       if (!r) return null;
@@ -71,39 +108,27 @@ export function DayStrip({
       const x = r.x0 * w;
       return {
         type: "rect",
-        // At least 1px, so short AFK or away stretches stay visible.
+        silent: true,
+        // At least 1px, so a short bar on its own stays visible.
         shape: {
           x,
           y: 0,
           width: Math.max(1, r.x1 * w - x),
           height: api.getHeight(),
         },
-        style: { fill: colors[r.state] },
+        style: {
+          fill: params.dataIndex === futureIndex ? track : colors[r.state],
+        },
       };
     };
     c.setOption(
       {
         animation: false,
-        tooltip: {
-          trigger: "item",
-          backgroundColor: token("--raised"),
-          borderColor: token("--border"),
-          textStyle: {
-            color: token("--text"),
-            fontFamily: token("--font-body"),
-            fontSize: 12,
-          },
-          formatter: (p: unknown) => {
-            const i = (p as { dataIndex?: number }).dataIndex;
-            const r =
-              i === undefined ? undefined : (rects[i] as StripRect | undefined);
-            return r ? describe(r) : "";
-          },
-        },
         series: [
           {
             type: "custom",
             coordinateSystem: "none",
+            silent: true,
             renderItem,
             data: rects.map((r) => [r.x0, r.x1]),
           },
@@ -111,19 +136,55 @@ export function DayStrip({
       },
       { notMerge: true },
     );
-  }, [strip]);
+  }, [strip, shown]);
+
+  const onMove = (e: MouseEvent<HTMLDivElement>) => {
+    const box = e.currentTarget.getBoundingClientRect();
+    if (box.width <= 0) return;
+    const x = e.clientX - box.left;
+    const { from_ms, to_ms } = strip.range;
+    const msPerPx = (to_ms - from_ms) / box.width;
+    const t = from_ms + x * msPerPx;
+    const h = hoverAt(strip, shown, t, SNAP_PX * msPerPx, Date.now());
+    setTip(h ? { x, w: box.width, text: describe(h) } : null);
+  };
+
+  const align = tip
+    ? tip.x < tip.w * 0.15
+      ? "start"
+      : tip.x > tip.w * 0.85
+        ? "end"
+        : "middle"
+    : "middle";
 
   return (
     <div
-      ref={el}
-      className={mini ? "day-strip mini" : "day-strip"}
-      role="img"
-      aria-label={`${label}: ${rectsSummary(strip)}`}
-    />
+      className="strip-wrap"
+      onMouseMove={onMove}
+      onMouseLeave={() => {
+        setTip(null);
+      }}
+    >
+      <div
+        ref={el}
+        className={mini ? "day-strip mini" : "day-strip"}
+        role="img"
+        aria-label={`${label}: ${rectsSummary(strip)}`}
+      />
+      {tip && (
+        <div
+          className={`strip-tooltip ${align}`}
+          role="tooltip"
+          style={{ left: `${String(tip.x)}px` }}
+        >
+          {tip.text}
+        </div>
+      )}
+    </div>
   );
 }
 
-/** Screen-reader text: total time per state on the strip. */
+/** Screen-reader text: total time per state on the strip (exact bars). */
 function rectsSummary(strip: DayStripData): string {
   const totals = new Map<StripState, number>();
   for (const r of stripRects(strip)) {

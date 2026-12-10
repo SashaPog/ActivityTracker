@@ -540,21 +540,20 @@ The genre YouTube gives a video (its category: "Music", "Gaming", "Education", �
 
 | Metric | Definition |
 | --- | --- |
-| Desktop time | `main` time, away excluded, with no app, no alias and not private: the desktop, the taskbar or a minimized window (§3.1). It is **not** in active / passive / AFK, used or tracked time, nor in any block or top list; `stats_summary` reports it apart as `desktop_ms` and the dashboard shows it next to Away. |
-| Tracked time | sum of `main` segments in states active + passive + afk, desktop time excluded |
-| Used time | active + passive (desktop time excluded) |
+| Desktop time | `main` time, away excluded, with no app, no alias and not private: the desktop, the taskbar or a minimized window (§3.1). It is **not** in active / passive / AFK or used time, nor in any block or top list; `stats_summary` reports it apart as `desktop_ms` and the dashboard shows it next to Away. |
+| Used time | **the** total everywhere (summary, blocks, top entries): `main` time in states active + passive + afk. Away and desktop time are excluded. The summary's active / passive / AFK parts and their percentages always add up to it (owner decision, task 3.5.2; there is no separate "tracked" total). |
 | Played time (games) | active only |
-| Open time (app) | active + passive + afk while the app was focused |
+| Open time (games) | the word the Games block uses for a game's used time ("played 1 h · open 1 h 30 min") |
 | Top apps / sites / games | group by `app_id` / `site_id` (eTLD+1) / app with kind `game`; alias segments grouped by `alias_id` and shown under the alias name |
-| Top entries (`stats_top`) | `main` layer, away excluded; ranked by used time, then open time, then name. Each entry reports used, active and open time. Private segments form one "Private time" entry; desktop time is not listed. The **Apps** block covers apps of kind `app` or `system`; alias and private segments fall in the block of their app's kind (no app → Apps). |
-| Block totals (`stats_blocks`) | `main` layer, away excluded: used, active and open time per dashboard block, by the focused app's kind: **Browser** = `browser`, **Games** = `game`, **Apps** = everything else. Alias and private segments count in their app's block (no app → Apps); desktop time is in no block. Backs the Compact big numbers (§9.2). |
+| Top entries (`stats_top`) | `main` layer, away excluded; ranked by used time, then active time, then name. Each entry reports its active, passive and AFK time and their sum, used time. Private segments form one "Private time" entry; desktop time is not listed. The **Apps** block covers apps of kind `app` or `system`; alias and private segments fall in the block of their app's kind (no app → Apps). |
+| Block totals (`stats_blocks`) | `main` layer, away excluded: active, passive and AFK time and their sum (used time) per dashboard block, by the focused app's kind: **Browser** = `browser`, **Games** = `game`, **Apps** = everything else. Alias and private segments count in their app's block (no app → Apps); desktop time is in no block. Backs the Compact big numbers (§9.2). |
 | Category share | used time per root category (children roll up) / total used time |
 | Focus session | maximal run of consecutive active/passive `main` segments in the same category (NULL category → same app), ignoring interruptions ≤ 30 s and AFK gaps ≤ 2 min. Reported: longest, count ≥ 25 min, average. |
 | Context switch | change of app (browsers: of site) between consecutive used segments, where the new one lasts ≥ 5 s. Reported per hour of used time. |
 | Heatmap | 7 × 24 grid: average used minutes per weekday-hour over the range |
 | Game session | run of segments of one game with gaps < 5 min; shows open, played (active), passive, afk |
 | Trend | per root category: this week vs previous week, absolute and % delta |
-| Background | `bg_watch` and `bg_audio` totals are shown separately, never added to tracked time |
+| Background | `bg_watch` and `bg_audio` totals are shown separately, never added to used time |
 
 ## 9. UI
 
@@ -573,7 +572,7 @@ Blocks: **Browser**, **Games**, **Apps**, plus summary cards (Active/Passive/AFK
 
 | Level | Content |
 | --- | --- |
-| Compact (default) | **Blocks:** one big number each (used time), with open time for Games ("open 4 h · played 2 h 30 min"). **Summary cards:** a donut of category shares in %, an active / passive / AFK bar, one day strip colored by state, with desktop time in its own grey (day range only; week shows 7 mini strips; month shows none). |
+| Compact (default) | **Blocks:** one big number each: used time for Browser and Apps; for Games, played (active) time labelled "played", with "open 4 h" beside it (owner's choice for now; configurable in P.3). **Summary cards:** a donut of category shares in %, an active / passive / AFK bar, one day strip colored by state, with desktop time in its own grey and hatched "no data" stretches (the tracker not running; the rest of today stays plain) (day range only; week shows 7 mini strips; month shows none). The strip is smoothed for display (gaps under 60 s closed, bars under 1 min absorbed by a touching neighbour); hovering anywhere shows the exact bar nearest the cursor or the no-data stretch. |
 | Intermediate | each block shows its top 5 (sites, games, apps) with bars. No tabs, sessions or titles. |
 | Detailed | **Browser:** sites, expandable to pages/videos (titles). **Games:** sessions with open/played/passive/AFK. **Apps:** apps expandable to window titles. **Plus:** a minute-level timeline, an hour × weekday heatmap, focus sessions and context switches per hour. |
 
@@ -642,8 +641,8 @@ Blocks: **Browser**, **Games**, **Apps**, plus summary cards (Active/Passive/AFK
 All commands are typed. TS wrappers live in `app/src/api/`.
 
 - Stats commands take a `range`: `{kind: "ms", from_ms, to_ms}`, or `{kind: "day" | "week" | "month", day}` with a `DayKey` (`"YYYY-MM-DD"`), which Rust resolves in the local zone with `day_start_hour` (§5.2). Results carry the resolved `range`. `stats_current_day()` returns today's `DayKey`. `settings_get()` returns `{day_start_hour}` for now; more keys arrive with the Settings screen.
-- `stats_top` takes `block` (`"apps"` for now; more blocks arrive with their phases) and `limit` ≤ 100; it returns `{range, entries}`, each entry with a `key` tagged by `type` (`app`/`alias` with an `id`, `private`, `desktop`).
-- `stats_blocks(range)` returns `{range, browser, games, apps}`, each `{used_ms, active_ms, open_ms}` (§8 block totals).
+- `stats_top` takes `block` (`"apps"` for now; more blocks arrive with their phases) and `limit` ≤ 100; it returns `{range, entries}`, each entry with a `key` tagged by `type` (`app`/`alias` with an `id`, `private`), `name`, `exe_name` and `{active_ms, passive_ms, afk_ms, used_ms}`. `stats_summary` returns `{range, active_ms, passive_ms, afk_ms, away_ms, desktop_ms, used_ms}`.
+- `stats_blocks(range)` returns `{range, browser, games, apps}`, each `{active_ms, passive_ms, afk_ms, used_ms}` (§8 block totals; `used_ms` is their sum).
 - `stats_strips(range)` returns `{range, days}`: one entry per day overlapping the range (at most 31), each `{day, range, bars}` with the day's full range and its `main`-layer bars `{start_ms, end_ms, state}`, clipped to the requested range. Adjacent segments of the same state up to 1 s apart are merged into one bar. `state` is `active`/`passive`/`afk`/`away`, or `desktop` for non-away time without an app, alias or private flag (§8: not used time); time with no segment has no bar.
 - Errors are a serialized `{code, message}` enum; codes `invalid_argument`, `db`, `internal`. Messages never contain titles, URLs or patterns. The TS wrappers reject with an `ApiError` carrying the code.
 

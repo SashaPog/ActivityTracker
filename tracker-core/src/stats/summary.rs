@@ -20,14 +20,10 @@ pub struct Summary {
 }
 
 impl Summary {
-    /// Used time: active + passive.
+    /// Used time (SPEC §8): active + passive + afk. Away and desktop time
+    /// are not used time.
     pub fn used_ms(&self) -> i64 {
-        self.active_ms + self.passive_ms
-    }
-
-    /// Tracked time: active + passive + afk.
-    pub fn tracked_ms(&self) -> i64 {
-        self.used_ms() + self.afk_ms
+        self.active_ms + self.passive_ms + self.afk_ms
     }
 }
 
@@ -110,7 +106,24 @@ mod tests {
             }
         );
         assert_eq!(s.used_ms(), 12 * MIN);
-        assert_eq!(s.tracked_ms(), 12 * MIN);
+    }
+
+    #[test]
+    fn used_time_is_the_sum_of_active_passive_and_afk() {
+        let conn = db();
+        // Shaped like the Dec 8 check: mostly active, some AFK, away and
+        // desktop time that must stay out of used time.
+        seg(0, 3 * HOUR + 6 * MIN, "active").insert(&conn);
+        seg(3 * HOUR + 6 * MIN, 3 * HOUR + 17 * MIN, "afk").insert(&conn);
+        seg(3 * HOUR + 17 * MIN, 3 * HOUR + 28 * MIN, "passive").insert(&conn);
+        Seg::new(4 * HOUR, 5 * HOUR, "away").insert(&conn);
+        Seg::new(5 * HOUR, 5 * HOUR + 7 * MIN, "active").insert(&conn); // desktop
+
+        let s = stats_summary(&conn, range(0, 6 * HOUR)).expect("query");
+        assert_eq!(s.used_ms(), s.active_ms + s.passive_ms + s.afk_ms);
+        assert_eq!(s.used_ms(), 3 * HOUR + 28 * MIN);
+        assert_eq!(s.away_ms, HOUR);
+        assert_eq!(s.desktop_ms, 7 * MIN);
     }
 
     #[test]
@@ -144,8 +157,7 @@ mod tests {
                 desktop_ms: 0,
             }
         );
-        assert_eq!(s.used_ms(), 16 * MIN);
-        assert_eq!(s.tracked_ms(), 19 * MIN);
+        assert_eq!(s.used_ms(), 19 * MIN);
     }
 
     #[test]

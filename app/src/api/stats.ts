@@ -29,23 +29,21 @@ export interface Summary {
   away_ms: number;
   /**
    * Non-away time without an app (desktop, shell, minimized windows); not in
-   * the states above, nor in used or tracked time.
+   * the states above, nor in used time.
    */
   desktop_ms: number;
-  /** Active + passive. */
+  /** Used time (SPEC §8): active + passive + AFK. */
   used_ms: number;
-  /** Active + passive + AFK. */
-  tracked_ms: number;
 }
 
-/** A dashboard block's totals, in ms. */
+/** A dashboard block's time per state, in ms. */
 export interface BlockTotals {
-  /** Active + passive. */
-  used_ms: number;
-  /** Active only ("played" for games). */
+  /** Active ("played" for games). */
   active_ms: number;
-  /** Active + passive + AFK. */
-  open_ms: number;
+  passive_ms: number;
+  afk_ms: number;
+  /** Used time: active + passive + AFK ("open" for games). */
+  used_ms: number;
 }
 
 /** Totals per dashboard block (SPEC §9.2), split by app kind. */
@@ -68,12 +66,12 @@ export interface TopEntry {
   name: string | null;
   /** Lowercase exe name, apps only. */
   exe_name: string | null;
-  /** Active + passive. */
-  used_ms: number;
-  /** Active only ("played" for games). */
+  /** Active ("played" for games). */
   active_ms: number;
-  /** Active + passive + AFK. */
-  open_ms: number;
+  passive_ms: number;
+  afk_ms: number;
+  /** Used time: active + passive + AFK. */
+  used_ms: number;
 }
 
 export interface Top {

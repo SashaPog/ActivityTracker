@@ -22,6 +22,10 @@ export function TimelineCard({ days }: { days: DayStripData[] }) {
               {s.label}
             </li>
           ))}
+          <li title="The tracker was not running.">
+            <span className="swatch no-data" />
+            No data
+          </li>
         </ul>
       </div>
       <div className={week ? "timeline-rows week" : "timeline-rows"}>

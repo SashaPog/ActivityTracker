@@ -13,6 +13,7 @@
   --raised: #262c3a; /* raised / selected control */
   --nav-current: #1e2433;
   --track: #1d212b; /* empty bar / strip background */
+  --no-data-hatch: #2b303c; /* stripes over --track: no data (day strip) */
 
   /* Text */
   --text: #e8eaef;

@@ -21,6 +21,7 @@ Dark only for now (`color-scheme: dark`). A light theme that follows the system 
 | `--raised` | `#262c3a` | raised / selected control |
 | `--nav-current` | `#1e2433` | current nav item |
 | `--track` | `#1d212b` | empty bar or strip background |
+| `--no-data-hatch` | `#2b303c` | stripes over `--track`: no data on the day strip |
 
 ### Text
 
@@ -48,7 +49,7 @@ Dark only for now (`color-scheme: dark`). A light theme that follows the system 
 | `--state-desktop` | `#5c6370` | desktop time, no app in front (day strip) |
 | `--danger` | `#ff6b6b` | error text |
 
-The state colors are the same everywhere: summary bar, block bars, legends and the day strip. The classes `.active`, `.passive`, `.afk`, `.away` and `.desktop` set the matching background. Charts (ECharts) take colors as values, so they read the tokens at draw time (`token()` in `app/src/charts/echarts.ts`).
+The state colors are the same everywhere: summary bar, block bars, legends and the day strip. The classes `.active`, `.passive`, `.afk`, `.away` and `.desktop` set the matching background. Charts (ECharts) take colors as values, so they read the tokens at draw time (`token()` in `app/src/charts/echarts.ts`). ECharts tooltips are not used: they render inside the (clipped) chart element; charts draw their own tooltips in React.
 
 ### Shape
 
@@ -80,8 +81,8 @@ Both are bundled from npm (`@fontsource-variable/inter`, `@fontsource-variable/s
 - **Sidebar** (220px): logo + "Activity Tracker", then the nav items (icon + label, 44px high). Screens that don't exist yet are disabled.
 - **Header**: the title ("Today", "This week", "This month", or the date for other ranges) with the date and "day starts at 04:00" below it. On the right: the Day/Week/Month segmented control, ◀ ▶ icon buttons, "Today", and the Compact/Intermediate/Detailed segmented control.
 - **Summary card**: "Used today" with the big used time; away and desktop time below it ("not counted"); the stacked active/passive/AFK bar with a three-column legend (duration + %).
-- **Block cards** (Browser, Games, Apps): icon + title, big used time, a subline. Games adds a thin played/passive/AFK bar and "open … · played …".
-- **Day timeline**: a 36px strip on `--track`, colored by state (desktop time in `--state-desktop`), with a five-state legend and hour labels every 4 h from the day start; hovering a bar shows its state, times and duration. A week shows seven 14px strips labelled by day; a month shows none.
+- **Block cards** (Browser, Games, Apps): icon + title, big number, a subline. Browser and Apps show used time with "used"; Games shows played (active) time with a thin played/passive/AFK bar and "played · open …".
+- **Day timeline**: a 40px strip, colored by state (desktop time in `--state-desktop`). Where there is no data the strip shows diagonal `--no-data-hatch` stripes on `--track`; the rest of today after now is plain `--track`. Legend: the five states plus "No data" (hatched swatch); hour labels every 4 h from the day start. Bars are smoothed for display (gaps under 60 s closed, bars under 1 min absorbed). Hovering anywhere on the strip shows a tooltip above it (`--raised`, `--border`, 12px) with the exact bar nearest the cursor (within 8px) or the no-data stretch. A week shows seven 16px strips labelled by day; a month shows none.
 
 ## Not built yet
 
