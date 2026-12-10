@@ -9,7 +9,8 @@
     "preview": "vite preview",
     "tauri": "node scripts/tauri.mjs",
     "db:copy-prod": "cargo run -q -p devtools --bin copy-prod-db",
-    "typecheck": "tsc && tsc -p tsconfig.node.json",
+    "ext:dev": "node scripts/ext-dev.mjs",
+    "typecheck": "tsc && tsc -p tsconfig.node.json && tsc -p tsconfig.ext.json",
     "lint": "eslint . && prettier --check .",
     "format": "prettier --write .",
     "test": "vitest run"
@@ -25,6 +26,7 @@
   "devDependencies": {
     "@eslint/js": "^10.0.1",
     "@tauri-apps/cli": "^2",
+    "@types/chrome": "^0.3.10",
     "@types/node": "^26.6.11",
     "@types/react": "^19.1.8",
     "@types/react-dom": "^19.1.6",

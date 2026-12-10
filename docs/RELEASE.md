@@ -7,9 +7,10 @@ dev is `pnpm tauri dev` (`com.activitytracker.app.dev`). See SPEC §0 and
 ## Cut a release
 
 1. Finish the phase's tasks; `git status` is clean on `master`.
-2. Pick the version `0.<phase>.<n>` and set it in all four places:
+2. Pick the version `0.<phase>.<n>` and set it in all six places:
    `app/src-tauri/tauri.conf.json` (`version`), `app/package.json`,
-   `app/src-tauri/Cargo.toml` and `tracker-core/Cargo.toml`. Run
+   `app/src-tauri/Cargo.toml`, `tracker-core/Cargo.toml`,
+   `native-host/Cargo.toml` and `browser-extension/manifest.json`. Run
    `cargo build --workspace` so `Cargo.lock` follows.
 3. Rename `## Unreleased` in `CHANGELOG.md` to `## <version> (<date>)` and
    check its lines.

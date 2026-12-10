@@ -7,3 +7,4 @@ dist/
 .idea/workspace.xml
 .idea/shelf/
 .idea/usage.statistics.xml
+/browser-extension-dev/
