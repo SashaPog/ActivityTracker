@@ -36,6 +36,8 @@ cd app && pnpm tauri dev              # run the app
 - **Work one task from `docs/TASKS.md` at a time.** After each task, run fmt, clippy, the build and the tests (plus the pnpm checks once they exist), and fix any failures before moving on. Then tick the task and commit it (see Git).
 - Do not start the next task or phase unprompted. Report what changed and how the "done when" check was verified, including any manual check left for the owner.
 - If the spec is wrong or unclear, update `docs/SPEC.md` in the same change and say so. Do not silently diverge.
+- Keep end-of-task reports short: what changed, what I should check, decisions needed.
+- Save tokens: read big files by section (`grep -n`, then a line range), not whole; filter test and build output to the summary and failures; check library APIs in the installed sources (`app/node_modules`, `~/.cargo/registry`) rather than from memory or the web.
 
 ## Git
 - **Commit after every finished task**, once fmt, clippy, the build and the tests pass and the task is ticked. One commit per task, including its `docs/` changes; the message starts with the task number (e.g. `2.5: overlap invariant property test`).
