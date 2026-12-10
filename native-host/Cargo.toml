@@ -1,0 +1,12 @@
+[package]
+name = "native-host"
+version = "0.3.1"
+description = "Native Messaging relay: browser stdio <-> the app's named pipe"
+edition.workspace = true
+rust-version.workspace = true
+
+[dependencies]
+tracker-core = { path = "../tracker-core" }
+
+[lints]
+workspace = true

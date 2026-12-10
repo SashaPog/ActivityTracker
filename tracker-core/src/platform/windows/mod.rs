@@ -4,6 +4,7 @@ pub mod dialog;
 pub mod events;
 pub mod idle;
 pub mod instance;
+pub mod pipe;
 pub mod process;
 pub mod raw_input;
 pub mod sampler;

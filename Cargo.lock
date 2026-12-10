@@ -2216,6 +2216,13 @@ dependencies = [
 ]
 
 [[package]]
+name = "native-host"
+version = "0.3.1"
+dependencies = [
+ "tracker-core",
+]
+
+[[package]]
 name = "ndk"
 version = "0.9.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"

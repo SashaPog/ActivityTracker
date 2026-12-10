@@ -123,7 +123,7 @@ Each phase ends with a **manual check** that a person can do by hand.
 
 - [x] **4.1 Protocol types.** `browser/protocol.rs`: serde types for all §7.3 messages and a length-prefixed framing codec (read/write, 1 MB cap).
   *Done when:* round-trip tests for every message and the framing tests (partial reads, oversize rejection) pass.
-- [ ] **4.2 native-host crate.** Add `native-host` to the workspace: stdio ⇄ pipe relay, retry every 5 s, exit on stdin EOF. One binary for both flavours: it maps the caller origin (first argument) to the prod or dev pipe and exits on an unknown origin (§7.1).
+- [x] **4.2 native-host crate.** Add `native-host` to the workspace: stdio ⇄ pipe relay, retry every 5 s, exit on stdin EOF. One binary for both flavours: it maps the caller origin (first argument) to the prod or dev pipe and exits on an unknown origin (§7.1).
   *Done when:* an integration test with an in-process pipe server relays frames both ways; the release binary is < 1 MB.
 - [ ] **4.3 Pipe server + registration.** Named pipe with a current-user-only DACL; the app writes the host manifest and HKCU registry keys for all Chromium browsers on startup (idempotent). Pipe name, host name and manifest location per flavour (§7.1).
   *Done when:* after app start, `reg query` shows the keys and the manifest path exists; a test client can connect and receives `hello_ack`.

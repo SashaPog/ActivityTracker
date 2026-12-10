@@ -5,6 +5,8 @@
       <sourceFolder url="file://$MODULE_DIR$/app/src-tauri/src" isTestSource="false" />
       <sourceFolder url="file://$MODULE_DIR$/tracker-core/src" isTestSource="false" />
       <sourceFolder url="file://$MODULE_DIR$/devtools/src" isTestSource="false" />
+      <sourceFolder url="file://$MODULE_DIR$/native-host/src" isTestSource="false" />
+      <sourceFolder url="file://$MODULE_DIR$/native-host/tests" isTestSource="true" />
       <excludeFolder url="file://$MODULE_DIR$/target" />
     </content>
     <orderEntry type="inheritedJdk" />

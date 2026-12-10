@@ -8,6 +8,11 @@ pub const PROD_IDENTIFIER: &str = "com.activitytracker.app";
 /// `pnpm tauri dev` (the `tauri.dev.conf.json` overlay).
 pub const DEV_IDENTIFIER: &str = "com.activitytracker.app.dev";
 
+/// Extension IDs (§7.1), derived from the public `key` in the extension
+/// manifests (first 32 hex digits of its SHA-256, mapped `0-f` → `a-p`).
+pub const PROD_EXTENSION_ID: &str = "egnhcmfflkbnaklomgapkgdhcfpghbkb";
+pub const DEV_EXTENSION_ID: &str = "fmfgnfafdjfgjmpdknnoildfbpiigbod";
+
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Flavour {
     Prod,
@@ -38,6 +43,32 @@ impl Flavour {
             Flavour::Prod => "com.activitytracker.host",
             Flavour::Dev => "com.activitytracker.host.dev",
         }
+    }
+
+    /// The extension ID of this flavour, fixed by the `key` in its manifest
+    /// (§7.1): `browser-extension/` is prod, the generated
+    /// `browser-extension-dev/` is dev.
+    pub fn extension_id(self) -> &'static str {
+        match self {
+            Flavour::Prod => PROD_EXTENSION_ID,
+            Flavour::Dev => DEV_EXTENSION_ID,
+        }
+    }
+
+    /// The `allowed_origins` entry of this flavour's host manifest.
+    pub fn extension_origin(self) -> String {
+        format!("chrome-extension://{}/", self.extension_id())
+    }
+
+    /// The flavour of a Native Messaging caller, from the origin the browser
+    /// passes as the host's first argument (`chrome-extension://<ID>/`).
+    /// `None` for any other caller (§7.1: the host exits then).
+    pub fn from_origin(origin: &str) -> Option<Self> {
+        let id = origin.strip_prefix("chrome-extension://")?;
+        let id = id.strip_suffix('/').unwrap_or(id);
+        [Flavour::Prod, Flavour::Dev]
+            .into_iter()
+            .find(|f| f.extension_id() == id)
     }
 
     /// The host ⇄ app pipe for the user with SID `sid` (§7.1).
@@ -97,6 +128,25 @@ mod tests {
         );
         assert_eq!(Flavour::Prod.label(), None);
         assert_eq!(Flavour::Dev.label(), Some("DEV"));
+    }
+
+    #[test]
+    fn origins_map_to_flavours() {
+        for f in [Flavour::Prod, Flavour::Dev] {
+            assert_eq!(Flavour::from_origin(&f.extension_origin()), Some(f));
+            let bare = format!("chrome-extension://{}", f.extension_id());
+            assert_eq!(Flavour::from_origin(&bare), Some(f));
+        }
+        assert_ne!(PROD_EXTENSION_ID, DEV_EXTENSION_ID);
+        for other in [
+            "",
+            "chrome-extension://aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa/",
+            "moz-extension://egnhcmfflkbnaklomgapkgdhcfpghbkb/",
+            "egnhcmfflkbnaklomgapkgdhcfpghbkb",
+            "chrome-extension://egnhcmfflkbnaklomgapkgdhcfpghbkb/x",
+        ] {
+            assert_eq!(Flavour::from_origin(other), None, "{other}");
+        }
     }
 
     #[test]

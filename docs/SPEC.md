@@ -68,7 +68,7 @@ docs/                      SPEC.md, TASKS.md, DESIGN.md, RELEASE.md
 CHANGELOG.md               one entry per release
 ```
 
-`native-host` is a separate crate added to the layout from `IDEA.md`. Chrome starts a fresh host process for each connection, and that process must stay tiny and must not touch the DB.
+`native-host` is a separate crate added to the layout from `IDEA.md`. Chrome starts a fresh host process for each connection, and that process must stay tiny and must not touch the DB. It uses only `tracker-core`'s framing (`browser/protocol.rs`), flavour names and pipe client (`platform/windows/pipe.rs`); the release binary is about 170 KB (task 4.2).
 
 ## 2. Data collection
 
@@ -504,7 +504,9 @@ extension (service worker) ⇄ stdio ⇄ native-host.exe ⇄ named pipe ⇄ app 
 - The host: reads one stdin frame and writes it to the pipe (and the reverse).
   - If the pipe is unavailable, it retries every 5 s and drops browser messages meanwhile. They describe current state, so nothing is lost after the resync.
   - It exits when stdin closes.
-  - It writes no files and keeps no state.
+  - It writes no files and keeps no state. It never parses messages (browser-neutral, §0).
+  - An unknown caller origin exits with code 2 before touching the pipe.
+- Both pipe ends use overlapped I/O, so a read waiting on the peer never blocks a write on the same handle (Windows serializes I/O on synchronous handles).
 
 ### 7.3 Messages
 
