@@ -9,6 +9,12 @@ export const STRIP_STATES: readonly { state: StripState; label: string }[] = [
   { state: "desktop", label: "Desktop" },
 ];
 
+/** Live tentative time (task 3.5.1); in the legend only while shown. */
+export const PENDING_STATE: { state: StripState; label: string } = {
+  state: "pending",
+  label: "Pending",
+};
+
 /** A bar placed on a strip: `x0`, `x1` are fractions (0–1) of the day. */
 export interface StripRect {
   x0: number;
@@ -76,7 +82,8 @@ const length = (b: StripBar) => b.end_ms - b.start_ms;
  * for the tooltip). Gaps under `gapMs` are closed by stretching the earlier
  * bar; then, shortest first, each bar under `minMs` that touches a neighbour
  * is absorbed by its longer touching neighbour. A short bar with no
- * neighbour (alone between no-data stretches) is kept.
+ * neighbour (alone between no-data stretches) is kept. Live pending bars
+ * are never absorbed and absorb nothing, so a short pending tail shows.
  */
 export function smoothBars(
   bars: readonly StripBar[],
@@ -104,10 +111,13 @@ export function smoothBars(
     let pickLen = Infinity;
     for (const [i, b] of out.entries()) {
       if (length(b) >= minMs || length(b) >= pickLen) continue;
+      if (b.state === "pending") continue;
       const p = at(out, i - 1);
       const n = at(out, i + 1);
-      const prev = p && p.end_ms === b.start_ms ? p : undefined;
-      const next = n && n.start_ms === b.end_ms ? n : undefined;
+      const touches = (x: StripBar | undefined, edge: number, other: number) =>
+        x !== undefined && x.state !== "pending" && edge === other;
+      const prev = p && touches(p, p.end_ms, b.start_ms) ? p : undefined;
+      const next = n && touches(n, n.start_ms, b.end_ms) ? n : undefined;
       if (!prev && !next) continue;
       pick = { i, prev, next };
       pickLen = length(b);

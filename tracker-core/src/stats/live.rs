@@ -1,0 +1,459 @@
+//! Live overlay (task 3.5.1): the collector's [`LiveSnapshot`] aggregated
+//! the way the dashboard shows it, per day: state totals, block totals and
+//! strip bars, plus what is in front now. The UI adds it to the stats it
+//! queried up to `settled_ms` and never sums raw time itself.
+//!
+//! Privacy: only names leave here, never titles or URLs. Private time is
+//! "Private time" with no app; alias time shows the alias name, never the
+//! app behind it (SPEC §6).
+
+use std::collections::HashMap;
+
+use chrono::TimeZone;
+use rusqlite::{Connection, OptionalExtension};
+
+use super::TimeRange;
+use super::range::{DayKey, days_in};
+use super::strip::StripState;
+use crate::collector::{LivePiece, LiveSnapshot};
+use crate::error::Result;
+use crate::model::{AwayReason, SampleKey, State};
+
+/// The live time spans at most a few seconds (or the pending stretch, up to
+/// the 30 min pending cap) and so at most two days; three is a safe cap.
+const MAX_LIVE_DAYS: usize = 3;
+
+/// Live time per state in ms. `pending_ms` is tentative time (it becomes
+/// active, or AFK on the crossing tick); it is used time but in no state.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub struct LiveTotals {
+    pub active_ms: i64,
+    pub passive_ms: i64,
+    pub afk_ms: i64,
+    pub pending_ms: i64,
+    pub away_ms: i64,
+    pub desktop_ms: i64,
+}
+
+/// Live block totals (away and desktop time are in no block).
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub struct LiveBlocks {
+    pub browser: LiveTotals,
+    pub games: LiveTotals,
+    pub apps: LiveTotals,
+}
+
+/// A live strip bar; `pending` bars are drawn greyed.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct LiveBar {
+    pub start_ms: i64,
+    pub end_ms: i64,
+    pub state: StripState,
+    pub pending: bool,
+}
+
+/// The live time of one day.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct LiveDay {
+    pub day: DayKey,
+    pub range: TimeRange,
+    pub summary: LiveTotals,
+    pub blocks: LiveBlocks,
+    pub bars: Vec<LiveBar>,
+}
+
+/// What the "Now" bar names, privacy-filtered.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum NowLabel {
+    App(String),
+    Alias(String),
+    Private,
+    Desktop,
+    Away(AwayReason),
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct LiveNow {
+    pub label: NowLabel,
+    pub state: State,
+    pub since_ms: i64,
+    pub pending_since_ms: Option<i64>,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct LiveOverlay {
+    pub settled_ms: i64,
+    pub now_ms: i64,
+    pub days: Vec<LiveDay>,
+    pub now: Option<LiveNow>,
+}
+
+/// Desktop time: not away, no app, alias or private flag (SPEC §8).
+fn is_desktop(key: &SampleKey) -> bool {
+    key.state != State::Away && key.app_id.is_none() && key.alias_id.is_none() && !key.private
+}
+
+/// App kinds and names, looked up once per app per overlay.
+struct Apps<'c> {
+    conn: &'c Connection,
+    kinds: HashMap<i64, Block3>,
+}
+
+/// The dashboard block of a segment (SPEC §8 block totals).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum Block3 {
+    Browser,
+    Games,
+    Apps,
+}
+
+impl<'c> Apps<'c> {
+    fn block(&mut self, key: &SampleKey) -> Result<Block3> {
+        let Some(app) = key.app_id else {
+            return Ok(Block3::Apps);
+        };
+        if let Some(b) = self.kinds.get(&app.0) {
+            return Ok(*b);
+        }
+        let kind: Option<String> = self
+            .conn
+            .query_row("SELECT kind FROM apps WHERE id = ?1", [app.0], |r| r.get(0))
+            .optional()?;
+        let b = match kind.as_deref() {
+            Some("browser") => Block3::Browser,
+            Some("game") => Block3::Games,
+            _ => Block3::Apps,
+        };
+        self.kinds.insert(app.0, b);
+        Ok(b)
+    }
+}
+
+impl LiveTotals {
+    fn add(&mut self, key: &SampleKey, pending: bool, ms: i64) {
+        let slot = match key.state {
+            State::Away => &mut self.away_ms,
+            _ if is_desktop(key) => &mut self.desktop_ms,
+            _ if pending => &mut self.pending_ms,
+            State::Active => &mut self.active_ms,
+            State::Passive => &mut self.passive_ms,
+            State::Afk => &mut self.afk_ms,
+        };
+        *slot += ms;
+    }
+}
+
+fn strip_state(key: &SampleKey) -> StripState {
+    match key.state {
+        State::Away => StripState::Away,
+        _ if is_desktop(key) => StripState::Desktop,
+        State::Active => StripState::Active,
+        State::Passive => StripState::Passive,
+        State::Afk => StripState::Afk,
+    }
+}
+
+fn add_piece(day: &mut LiveDay, apps: &mut Apps<'_>, p: &LivePiece) -> Result<()> {
+    let start = p.start_ms.max(day.range.from_ms);
+    let end = p.end_ms.min(day.range.to_ms);
+    if end <= start {
+        return Ok(());
+    }
+    let ms = end - start;
+    day.summary.add(&p.key, p.pending, ms);
+    if p.key.state != State::Away && !is_desktop(&p.key) {
+        let block = match apps.block(&p.key)? {
+            Block3::Browser => &mut day.blocks.browser,
+            Block3::Games => &mut day.blocks.games,
+            Block3::Apps => &mut day.blocks.apps,
+        };
+        block.add(&p.key, p.pending, ms);
+    }
+    let state = strip_state(&p.key);
+    let pending = p.pending && state != StripState::Desktop;
+    match day.bars.last_mut() {
+        Some(last) if last.state == state && last.pending == pending && last.end_ms == start => {
+            last.end_ms = end;
+        }
+        _ => day.bars.push(LiveBar {
+            start_ms: start,
+            end_ms: end,
+            state,
+            pending,
+        }),
+    }
+    Ok(())
+}
+
+fn now_label(conn: &Connection, key: &SampleKey) -> Result<NowLabel> {
+    if let Some(reason) = key.away_reason.filter(|_| key.state == State::Away) {
+        return Ok(NowLabel::Away(reason));
+    }
+    if key.private {
+        return Ok(NowLabel::Private);
+    }
+    if let Some(alias) = key.alias_id {
+        let name: Option<String> = conn
+            .query_row("SELECT name FROM aliases WHERE id = ?1", [alias.0], |r| {
+                r.get(0)
+            })
+            .optional()?;
+        // An alias never falls back to the app behind it.
+        return Ok(NowLabel::Alias(name.unwrap_or_default()));
+    }
+    let Some(app) = key.app_id else {
+        return Ok(NowLabel::Desktop);
+    };
+    let name: Option<String> = conn
+        .query_row(
+            "SELECT coalesce(display_name, exe_name) FROM apps WHERE id = ?1",
+            [app.0],
+            |r| r.get(0),
+        )
+        .optional()?;
+    Ok(NowLabel::App(name.unwrap_or_default()))
+}
+
+/// Aggregates `snap` per day (days in `tz` starting at `day_start_hour`).
+pub fn live_overlay<Tz: TimeZone>(
+    conn: &Connection,
+    tz: &Tz,
+    day_start_hour: u32,
+    snap: &LiveSnapshot,
+) -> Result<LiveOverlay> {
+    let span = TimeRange {
+        from_ms: snap.pieces.first().map_or(snap.now_ms, |p| p.start_ms),
+        to_ms: snap.pieces.last().map_or(snap.now_ms, |p| p.end_ms),
+    };
+    let days = days_in(tz, span, day_start_hour, MAX_LIVE_DAYS)?.unwrap_or_default();
+    let mut apps = Apps {
+        conn,
+        kinds: HashMap::new(),
+    };
+    let mut out = Vec::with_capacity(days.len());
+    for (day, range) in days {
+        let mut live = LiveDay {
+            day,
+            range,
+            summary: LiveTotals::default(),
+            blocks: LiveBlocks::default(),
+            bars: Vec::new(),
+        };
+        for p in &snap.pieces {
+            add_piece(&mut live, &mut apps, p)?;
+        }
+        out.push(live);
+    }
+    let now = snap
+        .current
+        .map(|c| -> Result<LiveNow> {
+            Ok(LiveNow {
+                label: now_label(conn, &c.key)?,
+                state: c.key.state,
+                since_ms: c.since_ms,
+                pending_since_ms: snap.pending_since_ms,
+            })
+        })
+        .transpose()?;
+    Ok(LiveOverlay {
+        settled_ms: snap.settled_ms,
+        now_ms: snap.now_ms,
+        days: out,
+        now,
+    })
+}
+
+#[cfg(test)]
+mod tests {
+    use chrono::{FixedOffset, NaiveDate};
+
+    use super::*;
+    use crate::collector::CurrentFocus;
+    use crate::db::{open_in_memory, upsert_app};
+    use crate::model::{AliasId, AppId, Layer, TitleId};
+    use crate::stats::day_range;
+
+    const SEC: i64 = 1000;
+
+    fn key(state: State, app: Option<i64>) -> SampleKey {
+        SampleKey {
+            layer: Layer::Main,
+            state,
+            app_id: app.map(AppId),
+            title_id: Some(TitleId(7)),
+            url_id: None,
+            alias_id: None,
+            private: false,
+            away_reason: None,
+        }
+    }
+
+    fn piece(start: i64, end: i64, key: SampleKey, pending: bool) -> LivePiece {
+        LivePiece {
+            start_ms: start,
+            end_ms: end,
+            key,
+            pending,
+        }
+    }
+
+    fn tz() -> FixedOffset {
+        FixedOffset::east_opt(2 * 3600).expect("offset")
+    }
+
+    /// A DB with code.exe (app, "VS Code"), chrome.exe (browser) and
+    /// game.exe (game), and an alias "Reading".
+    fn db() -> (Connection, i64, i64, i64, i64) {
+        let conn = open_in_memory().expect("db");
+        let code = upsert_app(&conn, "code.exe", None, 0).expect("app").0;
+        conn.execute(
+            "UPDATE apps SET display_name = 'VS Code' WHERE id = ?1",
+            [code],
+        )
+        .expect("name");
+        let chrome = upsert_app(&conn, "chrome.exe", None, 0).expect("app").0;
+        let game = upsert_app(&conn, "game.exe", None, 0).expect("app").0;
+        conn.execute("UPDATE apps SET kind = 'game' WHERE id = ?1", [game])
+            .expect("kind");
+        conn.execute("INSERT INTO aliases (name) VALUES ('Reading')", [])
+            .expect("alias");
+        let alias = conn.last_insert_rowid();
+        (conn, code, chrome, game, alias)
+    }
+
+    fn snap(pieces: Vec<LivePiece>, current: Option<SampleKey>) -> LiveSnapshot {
+        let now = pieces.last().map_or(0, |p| p.end_ms);
+        LiveSnapshot {
+            settled_ms: pieces.first().map_or(0, |p| p.start_ms),
+            now_ms: now,
+            pieces,
+            current: current.map(|key| CurrentFocus { key, since_ms: 5 }),
+            pending_since_ms: None,
+        }
+    }
+
+    #[test]
+    fn totals_split_settled_and_pending_time_by_state_and_block() {
+        let (conn, code, chrome, game, _) = db();
+        let d = day_range(
+            &tz(),
+            NaiveDate::from_ymd_opt(2026, 12, 9).expect("date"),
+            4,
+        )
+        .expect("day");
+        let t = |s: i64| d.from_ms + 3_600_000 + s * SEC;
+        let s = snap(
+            vec![
+                piece(t(0), t(4), key(State::Active, Some(code)), false),
+                piece(t(4), t(6), key(State::Afk, Some(game)), false),
+                piece(t(6), t(9), key(State::Active, None), false), // desktop
+                piece(t(9), t(20), key(State::Active, Some(chrome)), true),
+                piece(t(20), t(25), key(State::Active, None), true), // desktop beats pending
+            ],
+            None,
+        );
+        let o = live_overlay(&conn, &tz(), 4, &s).expect("overlay");
+        assert_eq!(o.days.len(), 1);
+        let day = &o.days[0];
+        assert_eq!(day.day, NaiveDate::from_ymd_opt(2026, 12, 9).expect("date"));
+        assert_eq!(
+            day.summary,
+            LiveTotals {
+                active_ms: 4 * SEC,
+                afk_ms: 2 * SEC,
+                pending_ms: 11 * SEC,
+                desktop_ms: 8 * SEC,
+                ..LiveTotals::default()
+            }
+        );
+        assert_eq!(day.blocks.apps.active_ms, 4 * SEC);
+        assert_eq!(day.blocks.games.afk_ms, 2 * SEC);
+        assert_eq!(day.blocks.browser.pending_ms, 11 * SEC);
+        assert_eq!(day.blocks.browser.active_ms, 0);
+        let bars: Vec<_> = day
+            .bars
+            .iter()
+            .map(|b| ((b.end_ms - b.start_ms) / SEC, b.state, b.pending))
+            .collect();
+        assert_eq!(
+            bars,
+            [
+                (4, StripState::Active, false),
+                (2, StripState::Afk, false),
+                (3, StripState::Desktop, false),
+                (11, StripState::Active, true),
+                (5, StripState::Desktop, false),
+            ]
+        );
+    }
+
+    #[test]
+    fn live_time_crossing_the_day_start_is_split() {
+        let (conn, code, ..) = db();
+        let d10 = day_range(
+            &tz(),
+            NaiveDate::from_ymd_opt(2026, 12, 10).expect("date"),
+            4,
+        )
+        .expect("day");
+        let s = snap(
+            vec![piece(
+                d10.from_ms - 3 * SEC,
+                d10.from_ms + 2 * SEC,
+                key(State::Active, Some(code)),
+                false,
+            )],
+            None,
+        );
+        let o = live_overlay(&conn, &tz(), 4, &s).expect("overlay");
+        let per_day: Vec<_> = o
+            .days
+            .iter()
+            .map(|d| (d.day.to_string(), d.summary.active_ms))
+            .collect();
+        assert_eq!(
+            per_day,
+            [
+                ("2026-12-09".into(), 3 * SEC),
+                ("2026-12-10".into(), 2 * SEC)
+            ]
+        );
+    }
+
+    #[test]
+    fn now_label_is_privacy_filtered() {
+        let (conn, code, ..) = db();
+        let label = |k: SampleKey| {
+            live_overlay(&conn, &tz(), 4, &snap(Vec::new(), Some(k)))
+                .expect("overlay")
+                .now
+                .expect("now")
+                .label
+        };
+        assert_eq!(
+            label(key(State::Active, Some(code))),
+            NowLabel::App("VS Code".into())
+        );
+        // Private time names nothing, even with an app and a title behind it.
+        let mut private = key(State::Active, Some(code));
+        private.private = true;
+        assert_eq!(label(private), NowLabel::Private);
+        // An alias shows its name, never the app.
+        let mut alias = key(State::Active, Some(code));
+        alias.alias_id = Some(AliasId(1));
+        assert_eq!(label(alias), NowLabel::Alias("Reading".into()));
+        assert_eq!(label(key(State::Afk, None)), NowLabel::Desktop);
+        assert_eq!(
+            label(SampleKey::away(AwayReason::Lock)),
+            NowLabel::Away(AwayReason::Lock)
+        );
+    }
+
+    #[test]
+    fn empty_snapshot_has_no_days() {
+        let (conn, ..) = db();
+        let o = live_overlay(&conn, &tz(), 4, &snap(Vec::new(), None)).expect("overlay");
+        assert!(o.days.is_empty());
+        assert!(o.now.is_none());
+    }
+}

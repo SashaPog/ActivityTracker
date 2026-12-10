@@ -35,6 +35,9 @@
   --state-afk: #f5a524;
   --state-away: #3a404d;
   --state-desktop: #5c6370; /* no app in front (day strip) */
+  --state-pending: rgb(
+    91 140 255 / 40%
+  ); /* live tentative time: faded active */
 
   /* Feedback */
   --danger: #ff6b6b;

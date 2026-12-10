@@ -4,12 +4,16 @@
 //! (the day strip merges segments into same-state bars).
 
 pub mod blocks;
+pub mod live;
 pub mod range;
 pub mod strip;
 pub mod summary;
 pub mod top;
 
 pub use blocks::{BlockTotals, Blocks, stats_blocks};
+pub use live::{
+    LiveBar, LiveBlocks, LiveDay, LiveNow, LiveOverlay, LiveTotals, NowLabel, live_overlay,
+};
 pub use range::{TimeRange, day_of, day_range, days_in, month_range, week_range};
 pub use strip::{StripBar, StripState, day_strip};
 pub use summary::{Summary, stats_summary};

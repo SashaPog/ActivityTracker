@@ -1,0 +1,353 @@
+//! Live UI updates (task 3.5.1): while a window is open, a `live` event every
+//! second with the time not yet settled in the database, aggregated by
+//! `tracker_core::stats::live_overlay` and privacy-filtered there (names
+//! only, never titles or URLs). No snapshots and no events while no window
+//! exists.
+
+use std::thread;
+use std::time::Duration;
+
+use chrono::{Local, TimeZone};
+use rusqlite::Connection;
+use serde::Serialize;
+use tauri::{AppHandle, Emitter, Manager};
+use tracker_core::collector::LiveSnapshot;
+use tracker_core::model::{AwayReason, State};
+use tracker_core::stats::{
+    LiveBar, LiveBlocks, LiveDay, LiveNow, LiveOverlay, LiveTotals, NowLabel, StripState,
+    live_overlay,
+};
+
+use crate::Tracker;
+use crate::commands::{CommandError, RangeDto};
+
+/// The event name the UI listens to.
+pub const LIVE_EVENT: &str = "live";
+/// How often the event is sent while a window is open.
+const PERIOD: Duration = Duration::from_secs(1);
+/// How long to wait for the collector (busy only during a slow write).
+const SNAPSHOT_TIMEOUT: Duration = Duration::from_millis(500);
+
+/// Live time per state in ms; `pending_ms` is tentative used time.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
+pub struct LiveTotalsDto {
+    pub active_ms: i64,
+    pub passive_ms: i64,
+    pub afk_ms: i64,
+    pub pending_ms: i64,
+    pub away_ms: i64,
+    pub desktop_ms: i64,
+}
+
+impl From<LiveTotals> for LiveTotalsDto {
+    fn from(t: LiveTotals) -> Self {
+        Self {
+            active_ms: t.active_ms,
+            passive_ms: t.passive_ms,
+            afk_ms: t.afk_ms,
+            pending_ms: t.pending_ms,
+            away_ms: t.away_ms,
+            desktop_ms: t.desktop_ms,
+        }
+    }
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
+pub struct LiveBlocksDto {
+    pub browser: LiveTotalsDto,
+    pub games: LiveTotalsDto,
+    pub apps: LiveTotalsDto,
+}
+
+impl From<LiveBlocks> for LiveBlocksDto {
+    fn from(b: LiveBlocks) -> Self {
+        Self {
+            browser: b.browser.into(),
+            games: b.games.into(),
+            apps: b.apps.into(),
+        }
+    }
+}
+
+/// A live strip bar: the strip states plus `pending` (drawn greyed).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
+pub struct LiveBarDto {
+    pub start_ms: i64,
+    pub end_ms: i64,
+    pub state: &'static str,
+}
+
+impl From<LiveBar> for LiveBarDto {
+    fn from(b: LiveBar) -> Self {
+        let state = if b.pending {
+            "pending"
+        } else {
+            match b.state {
+                StripState::Active => "active",
+                StripState::Passive => "passive",
+                StripState::Afk => "afk",
+                StripState::Away => "away",
+                StripState::Desktop => "desktop",
+            }
+        };
+        Self {
+            start_ms: b.start_ms,
+            end_ms: b.end_ms,
+            state,
+        }
+    }
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+pub struct LiveDayDto {
+    pub day: String,
+    pub range: RangeDto,
+    pub summary: LiveTotalsDto,
+    pub blocks: LiveBlocksDto,
+    pub bars: Vec<LiveBarDto>,
+}
+
+impl From<LiveDay> for LiveDayDto {
+    fn from(d: LiveDay) -> Self {
+        Self {
+            day: d.day.format("%Y-%m-%d").to_string(),
+            range: d.range.into(),
+            summary: d.summary.into(),
+            blocks: d.blocks.into(),
+            bars: d.bars.into_iter().map(Into::into).collect(),
+        }
+    }
+}
+
+/// What is in front, tagged by `type`; only names, never titles.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+#[serde(tag = "type", rename_all = "snake_case")]
+pub enum NowLabelDto {
+    App { name: String },
+    Alias { name: String },
+    Private,
+    Desktop,
+    Away { reason: &'static str },
+}
+
+impl From<NowLabel> for NowLabelDto {
+    fn from(l: NowLabel) -> Self {
+        match l {
+            NowLabel::App(name) => NowLabelDto::App { name },
+            NowLabel::Alias(name) => NowLabelDto::Alias { name },
+            NowLabel::Private => NowLabelDto::Private,
+            NowLabel::Desktop => NowLabelDto::Desktop,
+            NowLabel::Away(r) => NowLabelDto::Away {
+                reason: match r {
+                    AwayReason::Lock => "lock",
+                    AwayReason::Sleep => "sleep",
+                    AwayReason::Shutdown => "shutdown",
+                    AwayReason::Disconnect => "disconnect",
+                    AwayReason::Unknown => "unknown",
+                },
+            },
+        }
+    }
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+pub struct LiveNowDto {
+    pub label: NowLabelDto,
+    pub state: &'static str,
+    pub since_ms: i64,
+    /// Start of the shown pending time, if any.
+    pub pending_since_ms: Option<i64>,
+}
+
+impl From<LiveNow> for LiveNowDto {
+    fn from(n: LiveNow) -> Self {
+        Self {
+            label: n.label.into(),
+            state: match n.state {
+                State::Active => "active",
+                State::Passive => "passive",
+                State::Afk => "afk",
+                State::Away => "away",
+            },
+            since_ms: n.since_ms,
+            pending_since_ms: n.pending_since_ms,
+        }
+    }
+}
+
+/// The `live` event payload.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+pub struct LiveDto {
+    /// Stored time before this is final: query stats with `until_ms` = this.
+    pub settled_ms: i64,
+    pub now_ms: i64,
+    /// Live time from `settled_ms` on, per day.
+    pub days: Vec<LiveDayDto>,
+    pub now: Option<LiveNowDto>,
+}
+
+impl From<LiveOverlay> for LiveDto {
+    fn from(o: LiveOverlay) -> Self {
+        Self {
+            settled_ms: o.settled_ms,
+            now_ms: o.now_ms,
+            days: o.days.into_iter().map(Into::into).collect(),
+            now: o.now.map(Into::into),
+        }
+    }
+}
+
+/// The payload for `snap`, with days in `tz` and the stored `day_start_hour`.
+pub fn live_dto_in<Tz: TimeZone>(
+    conn: &Connection,
+    tz: &Tz,
+    snap: &LiveSnapshot,
+) -> Result<LiveDto, CommandError> {
+    let hour = tracker_core::db::settings::day_start_hour(conn)?;
+    Ok(live_overlay(conn, tz, hour, snap)?.into())
+}
+
+/// One tick: the payload, or `None` when there is nothing to send.
+fn live_payload(app: &AppHandle) -> Option<LiveDto> {
+    let tracker = app.try_state::<Tracker>()?;
+    let snap = {
+        let rt = tracker.runtime.lock().ok()?;
+        rt.as_ref()?.live_snapshot(SNAPSHOT_TIMEOUT)?
+    };
+    let conn = tracker.reader.lock().ok()?;
+    match live_dto_in(&conn, &Local, &snap) {
+        Ok(dto) => Some(dto),
+        Err(e) => {
+            tracing::warn!(error = %e, "live update failed");
+            None
+        }
+    }
+}
+
+/// Starts the thread that sends the `live` event every second while a
+/// window exists. It logs when sending starts and stops, with the count.
+pub fn spawn_emitter(app: AppHandle) {
+    let spawned = thread::Builder::new()
+        .name("live-ui".into())
+        .spawn(move || {
+            let mut open = false;
+            let mut sent: u64 = 0;
+            loop {
+                thread::sleep(PERIOD);
+                let now_open = !app.webview_windows().is_empty();
+                if now_open != open {
+                    open = now_open;
+                    if open {
+                        tracing::info!("live updates started");
+                    } else {
+                        tracing::info!(sent, "live updates stopped: no window");
+                    }
+                    sent = 0;
+                }
+                if !open {
+                    continue;
+                }
+                if let Some(dto) = live_payload(&app)
+                    && app.emit(LIVE_EVENT, dto).is_ok()
+                {
+                    sent += 1;
+                }
+            }
+        });
+    if let Err(e) = spawned {
+        tracing::error!(error = %e, "live updates unavailable");
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use chrono::{FixedOffset, NaiveDate};
+    use serde_json::json;
+    use tracker_core::collector::{CurrentFocus, LivePiece};
+    use tracker_core::model::{AppId, Layer, SampleKey, TitleId};
+
+    use super::*;
+
+    fn key(state: State, app: Option<i64>, private: bool) -> SampleKey {
+        SampleKey {
+            layer: Layer::Main,
+            state,
+            app_id: app.map(AppId),
+            title_id: Some(TitleId(1)),
+            url_id: None,
+            alias_id: None,
+            private,
+            away_reason: None,
+        }
+    }
+
+    #[test]
+    fn payload_has_names_and_pending_but_no_titles() {
+        let conn = tracker_core::db::open_in_memory().expect("db");
+        let code = tracker_core::db::upsert_app(&conn, "code.exe", None, 0).expect("app");
+        conn.execute("INSERT INTO titles (text) VALUES ('secret plan.docx')", [])
+            .expect("title");
+        let tz = FixedOffset::east_opt(2 * 3600).expect("offset");
+        let d = tracker_core::stats::day_range(
+            &tz,
+            NaiveDate::from_ymd_opt(2026, 12, 9).expect("date"),
+            4,
+        )
+        .expect("day");
+        let t = d.from_ms + 3_600_000;
+        let snap = LiveSnapshot {
+            settled_ms: t,
+            now_ms: t + 15_000,
+            pieces: vec![
+                LivePiece {
+                    start_ms: t,
+                    end_ms: t + 3000,
+                    key: key(State::Active, Some(code.0), false),
+                    pending: false,
+                },
+                LivePiece {
+                    start_ms: t + 3000,
+                    end_ms: t + 15_000,
+                    key: key(State::Active, Some(code.0), true),
+                    pending: true,
+                },
+            ],
+            current: Some(CurrentFocus {
+                key: key(State::Active, Some(code.0), true),
+                since_ms: t + 3000,
+            }),
+            pending_since_ms: Some(t + 3000),
+        };
+        let dto = live_dto_in(&conn, &tz, &snap).expect("dto");
+        let v = serde_json::to_value(&dto).expect("json");
+        assert!(!v.to_string().contains("secret"), "no titles");
+        assert!(
+            !v.to_string().contains("code.exe"),
+            "private time names no app"
+        );
+        assert_eq!(v["settled_ms"], json!(t));
+        assert_eq!(
+            v["now"],
+            json!({
+                "label": {"type": "private"},
+                "state": "active",
+                "since_ms": t + 3000,
+                "pending_since_ms": t + 3000
+            })
+        );
+        assert_eq!(v["days"][0]["day"], json!("2026-12-09"));
+        assert_eq!(
+            v["days"][0]["summary"],
+            json!({"active_ms": 3000, "passive_ms": 0, "afk_ms": 0,
+                   "pending_ms": 12_000, "away_ms": 0, "desktop_ms": 0})
+        );
+        assert_eq!(
+            v["days"][0]["bars"],
+            json!([
+                {"start_ms": t, "end_ms": t + 3000, "state": "active"},
+                {"start_ms": t + 3000, "end_ms": t + 15_000, "state": "pending"}
+            ])
+        );
+        assert_eq!(v["days"][0]["blocks"]["apps"]["pending_ms"], json!(12_000));
+    }
+}

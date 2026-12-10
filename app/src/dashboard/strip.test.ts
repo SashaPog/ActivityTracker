@@ -183,6 +183,18 @@ describe("smoothBars", () => {
     expect(slivers[0]).toEqual(bar(0, 20 * SEC, "active")); // input untouched
   });
 
+  it("keeps a short live pending tail, and gives it nothing", () => {
+    const bars = [
+      bar(0, 10 * MIN, "active"),
+      bar(10 * MIN, 10 * MIN + 20 * SEC, "desktop"),
+      bar(10 * MIN + 20 * SEC, 10 * MIN + 50 * SEC, "pending"),
+    ];
+    expect(smoothBars(bars)).toEqual([
+      bar(0, 10 * MIN + 20 * SEC, "active"),
+      bar(10 * MIN + 20 * SEC, 10 * MIN + 50 * SEC, "pending"),
+    ]);
+  });
+
   it("keeps the fixture day as it is (nothing short, no small gaps)", () => {
     expect(smoothBars(FIXTURE.bars)).toEqual(FIXTURE.bars);
   });

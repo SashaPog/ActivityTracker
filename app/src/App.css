@@ -309,6 +309,10 @@ button:disabled {
   background: var(--state-desktop);
 }
 
+.pending {
+  background: var(--state-pending);
+}
+
 /* Block cards */
 
 .blocks {
@@ -480,4 +484,54 @@ button:disabled {
 
 .strip-tooltip.end {
   transform: translateX(-100%);
+}
+
+/* Now bar (task 3.5.1) */
+
+.now-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-3);
+  padding: var(--space-3) var(--space-4);
+  background: var(--card);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-control);
+  font-size: 14px;
+}
+
+.now-dot {
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  box-shadow: 0 0 0 4px var(--accent-soft);
+}
+
+.now-label {
+  color: var(--muted);
+}
+
+.now-name {
+  font-weight: 600;
+}
+
+.now-state {
+  padding: 2px var(--space-2);
+  border-radius: var(--radius-swatch);
+  background: var(--raised);
+  color: var(--link);
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.now-duration {
+  color: var(--text-secondary);
+  font-variant-numeric: tabular-nums;
+}
+
+.now-pending {
+  margin-left: auto;
+  color: var(--faint);
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
 }

@@ -41,4 +41,17 @@ describe("usedParts", () => {
     const parts = usedParts({ active_ms: 0, passive_ms: 0, afk_ms: 0 });
     expect(parts.map((p) => p.pct)).toEqual([0, 0, 0]);
   });
+
+  it("adds live pending time as its own part, still summing to used", () => {
+    const parts = usedParts({ ...DEC8, pending_ms: 2 * MIN });
+    expect(parts.map((p) => p.className)).toEqual([
+      "active",
+      "passive",
+      "afk",
+      "pending",
+    ]);
+    const used = DEC8.used_ms + 2 * MIN;
+    expect(parts.reduce((a, p) => a + p.ms, 0)).toBe(used);
+    expect(parts.reduce((a, p) => a + p.pct, 0)).toBe(100);
+  });
 });

@@ -1,0 +1,62 @@
+import { listen, type UnlistenFn } from "@tauri-apps/api/event";
+import type { DayKey, StripBar, TimeRange } from "./stats";
+
+/** The event Rust sends every second while a window is open (task 3.5.1). */
+export const LIVE_EVENT = "live";
+
+/** Live time per state in ms; `pending_ms` is tentative used time. */
+export interface LiveTotals {
+  active_ms: number;
+  passive_ms: number;
+  afk_ms: number;
+  pending_ms: number;
+  away_ms: number;
+  desktop_ms: number;
+}
+
+export interface LiveDay {
+  day: DayKey;
+  range: TimeRange;
+  summary: LiveTotals;
+  blocks: { browser: LiveTotals; games: LiveTotals; apps: LiveTotals };
+  /** Live strip bars; `pending` ones are tentative. */
+  bars: StripBar[];
+}
+
+/** What is in front, privacy-filtered: names only, never titles. */
+export type NowLabel =
+  | { type: "app"; name: string }
+  | { type: "alias"; name: string }
+  | { type: "private" }
+  | { type: "desktop" }
+  | {
+      type: "away";
+      reason: "lock" | "sleep" | "shutdown" | "disconnect" | "unknown";
+    };
+
+export interface LiveNow {
+  label: NowLabel;
+  state: "active" | "passive" | "afk" | "away";
+  since_ms: number;
+  /** Start of the shown pending time ("last 40 s pending · no input"). */
+  pending_since_ms: number | null;
+}
+
+/** The `live` event payload. */
+export interface Live {
+  /**
+   * Stored time before this is final: stats are queried with `untilMs` =
+   * this and `days` holds the time from it on.
+   */
+  settled_ms: number;
+  now_ms: number;
+  days: LiveDay[];
+  now: LiveNow | null;
+}
+
+/** Calls `onUpdate` with each `live` event; resolves to the unsubscriber. */
+export function onLive(onUpdate: (live: Live) => void): Promise<UnlistenFn> {
+  return listen<Live>(LIVE_EVENT, (e) => {
+    onUpdate(e.payload);
+  });
+}

@@ -24,7 +24,7 @@ use std::time::Duration;
 
 use rusqlite::Connection;
 
-use crate::collector::Collector;
+use crate::collector::{Collector, LiveSnapshot};
 use crate::error::{Error, Result};
 use crate::model::{Clock, Heartbeat, SystemEvent, SystemEventKind};
 
@@ -45,6 +45,8 @@ pub enum CollectorMsg {
     Event(SystemEvent),
     /// Write the open segment now, then signal the sender.
     Flush(mpsc::SyncSender<()>),
+    /// Reply with the live snapshot (task 3.5.1).
+    Snapshot(mpsc::SyncSender<LiveSnapshot>),
 }
 
 /// Lets an event source talk to the collector: stamps events with the
@@ -90,6 +92,14 @@ impl EventSink {
             return false;
         }
         ack_rx.recv_timeout(timeout).is_ok()
+    }
+
+    /// The collector's live snapshot, waiting at most `timeout`. `None` if
+    /// the collector has exited or is busy (a slow write).
+    pub fn live_snapshot(&self, timeout: Duration) -> Option<LiveSnapshot> {
+        let (tx, rx) = mpsc::sync_channel(1);
+        self.tx.send(CollectorMsg::Snapshot(tx)).ok()?;
+        rx.recv_timeout(timeout).ok()
     }
 }
 
@@ -144,6 +154,11 @@ impl Runtime {
     /// [`stop`](Self::stop), or it waits for them.
     pub fn event_sink(&self) -> Option<EventSink> {
         self.sink.clone()
+    }
+
+    /// The collector's live snapshot, waiting at most `timeout`.
+    pub fn live_snapshot(&self, timeout: Duration) -> Option<LiveSnapshot> {
+        self.sink.as_ref()?.live_snapshot(timeout)
     }
 
     /// Starts the sampler and collector threads.
@@ -271,6 +286,9 @@ fn run_collector(conn: Connection, msg_rx: &mpsc::Receiver<CollectorMsg>) {
                 }
                 // The requester may have timed out and gone.
                 let _ = ack.try_send(());
+            }
+            CollectorMsg::Snapshot(reply) => {
+                let _ = reply.try_send(collector.live_snapshot());
             }
         }
     }
@@ -408,6 +426,20 @@ mod tests {
         // ~15 heartbeats 10 ms apart, the last one covering a full second.
         assert!(dur >= 1000, "flushed end, got {dur} ms");
         drop(conn);
+        std::fs::remove_dir_all(&dir).expect("cleanup");
+    }
+
+    #[test]
+    fn live_snapshot_is_served_by_the_running_collector() {
+        let dir = temp_db("live");
+        let conn = crate::db::open(&dir.join("tracker.db")).expect("open");
+        let rt =
+            Runtime::start(conn, Arc::new(SystemClock::new()), 10, || FakeSource).expect("start");
+        std::thread::sleep(Duration::from_millis(50));
+        let snap = rt.live_snapshot(Duration::from_secs(5)).expect("snapshot");
+        assert!(snap.current.is_some(), "test.exe is in front");
+        assert!(snap.now_ms >= snap.settled_ms);
+        rt.stop();
         std::fs::remove_dir_all(&dir).expect("cleanup");
     }
 }

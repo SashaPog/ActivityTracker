@@ -168,6 +168,19 @@ pub fn resolve_range<Tz: TimeZone>(
     Ok(range)
 }
 
+/// `range` cut at `until_ms` (task 3.5.1): the UI asks for stored time up to
+/// the live snapshot's settled point and adds live time after it. The cut
+/// range never ends before it starts.
+pub fn clip_until(range: TimeRange, until_ms: Option<i64>) -> TimeRange {
+    match until_ms {
+        Some(u) => TimeRange {
+            from_ms: range.from_ms,
+            to_ms: range.to_ms.min(u).max(range.from_ms),
+        },
+        None => range,
+    }
+}
+
 fn check_limit(limit: u32) -> CmdResult<u32> {
     if limit <= MAX_TOP_LIMIT {
         Ok(limit)
@@ -393,33 +406,55 @@ pub struct TopDto {
 // Query logic (testable with any connection and zone)
 // ---------------------------------------------------------------------------
 
-fn summary_in<Tz: TimeZone>(conn: &Connection, tz: &Tz, range: &RangeArg) -> CmdResult<SummaryDto> {
+fn summary_in<Tz: TimeZone>(
+    conn: &Connection,
+    tz: &Tz,
+    range: &RangeArg,
+    until: Option<i64>,
+) -> CmdResult<SummaryDto> {
     let r = resolve_range(range, tz, tracker_core::db::settings::day_start_hour(conn)?)?;
-    Ok(SummaryDto::new(r, stats::stats_summary(conn, r)?))
+    Ok(SummaryDto::new(
+        r,
+        stats::stats_summary(conn, clip_until(r, until))?,
+    ))
 }
 
-fn blocks_in<Tz: TimeZone>(conn: &Connection, tz: &Tz, range: &RangeArg) -> CmdResult<BlocksDto> {
+fn blocks_in<Tz: TimeZone>(
+    conn: &Connection,
+    tz: &Tz,
+    range: &RangeArg,
+    until: Option<i64>,
+) -> CmdResult<BlocksDto> {
     let r = resolve_range(range, tz, tracker_core::db::settings::day_start_hour(conn)?)?;
-    Ok(BlocksDto::new(r, stats::stats_blocks(conn, r)?))
+    Ok(BlocksDto::new(
+        r,
+        stats::stats_blocks(conn, clip_until(r, until))?,
+    ))
 }
 
 fn top_in<Tz: TimeZone>(
     conn: &Connection,
     tz: &Tz,
     range: &RangeArg,
+    until: Option<i64>,
     block: BlockArg,
     limit: u32,
 ) -> CmdResult<TopDto> {
     let limit = check_limit(limit)?;
     let r = resolve_range(range, tz, tracker_core::db::settings::day_start_hour(conn)?)?;
-    let entries = stats::stats_top(conn, r, block.into(), limit)?;
+    let entries = stats::stats_top(conn, clip_until(r, until), block.into(), limit)?;
     Ok(TopDto {
         range: r.into(),
         entries: entries.into_iter().map(Into::into).collect(),
     })
 }
 
-fn strips_in<Tz: TimeZone>(conn: &Connection, tz: &Tz, range: &RangeArg) -> CmdResult<StripsDto> {
+fn strips_in<Tz: TimeZone>(
+    conn: &Connection,
+    tz: &Tz,
+    range: &RangeArg,
+    until: Option<i64>,
+) -> CmdResult<StripsDto> {
     let hour = tracker_core::db::settings::day_start_hour(conn)?;
     let r = resolve_range(range, tz, hour)?;
     let days = stats::days_in(tz, r, hour, MAX_STRIP_DAYS)?.ok_or_else(|| {
@@ -428,10 +463,13 @@ fn strips_in<Tz: TimeZone>(conn: &Connection, tz: &Tz, range: &RangeArg) -> CmdR
     let days = days
         .into_iter()
         .map(|(day, day_r)| {
-            let clipped = TimeRange {
-                from_ms: day_r.from_ms.max(r.from_ms),
-                to_ms: day_r.to_ms.min(r.to_ms),
-            };
+            let clipped = clip_until(
+                TimeRange {
+                    from_ms: day_r.from_ms.max(r.from_ms),
+                    to_ms: day_r.to_ms.min(r.to_ms),
+                },
+                until,
+            );
             Ok(DayStripDto {
                 day: format_day(day),
                 range: day_r.into(),
@@ -468,18 +506,27 @@ fn current_day_in<Tz: TimeZone>(conn: &Connection, tz: &Tz, now_ms: i64) -> CmdR
 // Commands
 // ---------------------------------------------------------------------------
 
-/// `main`-layer totals per state in `range`.
+/// `main`-layer totals per state in `range`, up to `until_ms` if given
+/// (the live snapshot's settled point; the result's `range` stays whole).
 #[tauri::command]
-pub fn stats_summary(tracker: State<'_, Tracker>, range: RangeArg) -> CmdResult<SummaryDto> {
+pub fn stats_summary(
+    tracker: State<'_, Tracker>,
+    range: RangeArg,
+    until_ms: Option<i64>,
+) -> CmdResult<SummaryDto> {
     let conn = lock_reader(&tracker)?;
-    summary_in(&conn, &Local, &range)
+    summary_in(&conn, &Local, &range, until_ms)
 }
 
 /// Totals per dashboard block (Browser, Games, Apps) in `range`.
 #[tauri::command]
-pub fn stats_blocks(tracker: State<'_, Tracker>, range: RangeArg) -> CmdResult<BlocksDto> {
+pub fn stats_blocks(
+    tracker: State<'_, Tracker>,
+    range: RangeArg,
+    until_ms: Option<i64>,
+) -> CmdResult<BlocksDto> {
     let conn = lock_reader(&tracker)?;
-    blocks_in(&conn, &Local, &range)
+    blocks_in(&conn, &Local, &range, until_ms)
 }
 
 /// The top `limit` (at most [`MAX_TOP_LIMIT`]) entries of `block` in `range`.
@@ -487,19 +534,24 @@ pub fn stats_blocks(tracker: State<'_, Tracker>, range: RangeArg) -> CmdResult<B
 pub fn stats_top(
     tracker: State<'_, Tracker>,
     range: RangeArg,
+    until_ms: Option<i64>,
     block: BlockArg,
     limit: u32,
 ) -> CmdResult<TopDto> {
     let conn = lock_reader(&tracker)?;
-    top_in(&conn, &Local, &range, block, limit)
+    top_in(&conn, &Local, &range, until_ms, block, limit)
 }
 
 /// One day strip per day overlapping `range` (at most [`MAX_STRIP_DAYS`]):
 /// `main`-layer time as bars colored by state.
 #[tauri::command]
-pub fn stats_strips(tracker: State<'_, Tracker>, range: RangeArg) -> CmdResult<StripsDto> {
+pub fn stats_strips(
+    tracker: State<'_, Tracker>,
+    range: RangeArg,
+    until_ms: Option<i64>,
+) -> CmdResult<StripsDto> {
     let conn = lock_reader(&tracker)?;
-    strips_in(&conn, &Local, &range)
+    strips_in(&conn, &Local, &range, until_ms)
 }
 
 /// The `DayKey` (`"YYYY-MM-DD"`) the current moment belongs to, honouring
@@ -668,7 +720,7 @@ mod tests {
         ))
         .expect("segments");
 
-        let summary = summary_in(&conn, &utc2(), &day("2026-12-09")).expect("summary");
+        let summary = summary_in(&conn, &utc2(), &day("2026-12-09"), None).expect("summary");
         assert_eq!(
             summary,
             SummaryDto {
@@ -689,7 +741,7 @@ mod tests {
             summary.active_ms + summary.passive_ms + summary.afk_ms
         );
 
-        let blocks = blocks_in(&conn, &utc2(), &day("2026-12-09")).expect("blocks");
+        let blocks = blocks_in(&conn, &utc2(), &day("2026-12-09"), None).expect("blocks");
         assert_eq!(
             serde_json::to_value(blocks).expect("json"),
             json!({
@@ -702,7 +754,8 @@ mod tests {
 
         // chrome.exe is a browser, so the Apps block leaves it out; desktop
         // time is in no block.
-        let top = top_in(&conn, &utc2(), &day("2026-12-09"), BlockArg::Apps, 10).expect("top");
+        let top =
+            top_in(&conn, &utc2(), &day("2026-12-09"), None, BlockArg::Apps, 10).expect("top");
         assert_eq!(
             serde_json::to_value(&top.entries).expect("json"),
             json!([
@@ -794,7 +847,7 @@ mod tests {
         ))
         .expect("segments");
 
-        let strips = strips_in(&conn, &utc2(), &day("2026-12-09")).expect("strips");
+        let strips = strips_in(&conn, &utc2(), &day("2026-12-09"), None).expect("strips");
         assert_eq!(
             serde_json::to_value(&strips).expect("json"),
             json!({
@@ -818,6 +871,7 @@ mod tests {
             &RangeArg::Week {
                 day: "2026-12-09".into(),
             },
+            None,
         )
         .expect("week");
         let days: Vec<&str> = week.days.iter().map(|d| d.day.as_str()).collect();
@@ -849,6 +903,7 @@ mod tests {
                 from_ms: start + 90 * MIN,
                 to_ms: start + 2 * HOUR + 5 * MIN,
             },
+            None,
         )
         .expect("ms");
         assert_eq!(part.days.len(), 1);
@@ -872,8 +927,39 @@ mod tests {
                 from_ms: start,
                 to_ms: start + 40 * 24 * HOUR,
             },
+            None,
         )
         .expect_err("too long");
         assert_eq!(too_long.code(), "invalid_argument");
+    }
+
+    #[test]
+    fn until_ms_cuts_the_queried_time_but_not_the_range() {
+        let conn = tracker_core::db::open_in_memory().expect("db");
+        let start = dec9_start();
+        let code = tracker_core::db::upsert_app(&conn, "code.exe", None, 0).expect("app");
+        conn.execute(
+            "INSERT INTO segments (start_ms, end_ms, state, app_id) VALUES (?1, ?2, 'active', ?3)",
+            rusqlite::params![start, start + HOUR, code.0],
+        )
+        .expect("segment");
+        let until = Some(start + 20 * MIN);
+        let s = summary_in(&conn, &utc2(), &day("2026-12-09"), until).expect("summary");
+        assert_eq!(s.active_ms, 20 * MIN);
+        assert_eq!(s.range.to_ms, start + 24 * HOUR, "the range stays whole");
+        let b = blocks_in(&conn, &utc2(), &day("2026-12-09"), until).expect("blocks");
+        assert_eq!(b.apps.used_ms, 20 * MIN);
+        let top =
+            top_in(&conn, &utc2(), &day("2026-12-09"), until, BlockArg::Apps, 5).expect("top");
+        assert_eq!(top.entries[0].used_ms, 20 * MIN);
+        let strips = strips_in(&conn, &utc2(), &day("2026-12-09"), until).expect("strips");
+        assert_eq!(strips.days[0].bars[0].end_ms, start + 20 * MIN);
+        assert_eq!(strips.days[0].range.to_ms, start + 24 * HOUR);
+        // Before the range or after it: nothing, or everything.
+        let none = summary_in(&conn, &utc2(), &day("2026-12-09"), Some(start - HOUR)).expect("s");
+        assert_eq!(none.active_ms, 0);
+        let all =
+            summary_in(&conn, &utc2(), &day("2026-12-09"), Some(start + 48 * HOUR)).expect("s");
+        assert_eq!(all.active_ms, HOUR);
     }
 }

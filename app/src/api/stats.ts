@@ -83,7 +83,14 @@ export interface Top {
  * What a strip bar shows. `desktop` is time with no app in front (not used
  * time); time with no segment at all has no bar.
  */
-export type StripState = "active" | "passive" | "afk" | "away" | "desktop";
+export type StripState =
+  | "active"
+  | "passive"
+  | "afk"
+  | "away"
+  | "desktop"
+  /** Live only: tentative time that may still turn into AFK. */
+  | "pending";
 
 /** One strip bar `[start_ms, end_ms)` in UTC epoch ms. */
 export interface StripBar {
@@ -110,12 +117,27 @@ export const MAX_STRIP_DAYS = 31;
 /** Most entries `statsTop` accepts (`MAX_TOP_LIMIT` in Rust). */
 export const MAX_TOP_LIMIT = 100;
 
-export function statsSummary(range: RangeArg): Promise<Summary> {
-  return call<Summary>("stats_summary", { range });
+/**
+ * Stats commands take an optional `untilMs`: only stored time before it is
+ * counted (the result's `range` stays whole). The dashboard passes the live
+ * snapshot's `settled_ms` and adds the live time after it (task 3.5.1).
+ */
+function rangeArgs(range: RangeArg, untilMs: number | null | undefined) {
+  return untilMs == null ? { range } : { range, untilMs };
 }
 
-export function statsBlocks(range: RangeArg): Promise<Blocks> {
-  return call<Blocks>("stats_blocks", { range });
+export function statsSummary(
+  range: RangeArg,
+  untilMs?: number | null,
+): Promise<Summary> {
+  return call<Summary>("stats_summary", rangeArgs(range, untilMs));
+}
+
+export function statsBlocks(
+  range: RangeArg,
+  untilMs?: number | null,
+): Promise<Blocks> {
+  return call<Blocks>("stats_blocks", rangeArgs(range, untilMs));
 }
 
 /** Top entries of `block`, most used first; `limit` ≤ {@link MAX_TOP_LIMIT}. */
@@ -123,13 +145,21 @@ export function statsTop(
   range: RangeArg,
   block: Block,
   limit: number,
+  untilMs?: number | null,
 ): Promise<Top> {
-  return call<Top>("stats_top", { range, block, limit });
+  return call<Top>("stats_top", {
+    ...rangeArgs(range, untilMs),
+    block,
+    limit,
+  });
 }
 
 /** One day strip per day of `range` (at most {@link MAX_STRIP_DAYS}). */
-export function statsStrips(range: RangeArg): Promise<Strips> {
-  return call<Strips>("stats_strips", { range });
+export function statsStrips(
+  range: RangeArg,
+  untilMs?: number | null,
+): Promise<Strips> {
+  return call<Strips>("stats_strips", rangeArgs(range, untilMs));
 }
 
 /** The day the current moment belongs to, honouring `day_start_hour`. */

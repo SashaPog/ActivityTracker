@@ -1,6 +1,7 @@
 //! Tauri app: starts the tracker runtime and serves read-only queries to the UI.
 
 mod commands;
+mod live;
 
 use std::path::{Path, PathBuf};
 use std::sync::Mutex;
@@ -86,6 +87,7 @@ pub fn run() {
             std::fs::create_dir_all(&dir)?;
             init_logging(&dir);
             app.manage(start_tracker(&dir.join(DB_FILE))?);
+            live::spawn_emitter(app.handle().clone());
             Ok(())
         })
         .invoke_handler(tauri::generate_handler![

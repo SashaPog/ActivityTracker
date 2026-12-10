@@ -1,0 +1,30 @@
+import type { Live } from "../api";
+import { formatDuration } from "../format";
+import { nowText } from "./live";
+
+/**
+ * The live "Now" bar (task 3.5.1): what is in front, its state and for how
+ * long, and the tentative tail while there is no input ("last 40 s
+ * pending · no input"), which turns into AFK at the threshold.
+ */
+export function NowBar({ live }: { live: Live | null }) {
+  const t = nowText(live);
+  if (!t) return null;
+  return (
+    <section className="now-bar" aria-label="Now" aria-live="off">
+      <span className={`now-dot ${t.state}`} />
+      <span className="now-label">Now</span>
+      <span className="now-name">{t.label}</span>
+      <span className="now-state">{t.stateLabel}</span>
+      <span className="now-duration">{formatDuration(t.durationMs)}</span>
+      {t.pendingMs !== null && (
+        <span
+          className="now-pending"
+          title="Without input this time turns into AFK at the threshold."
+        >
+          last {formatDuration(t.pendingMs)} pending · no input
+        </span>
+      )}
+    </section>
+  );
+}

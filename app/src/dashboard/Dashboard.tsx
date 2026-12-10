@@ -1,8 +1,10 @@
 import type { ReactNode } from "react";
-import type { BlockTotals, DayKey, Summary } from "../api";
+import type { DayKey } from "../api";
 import { formatDuration } from "../format";
 import type { RangeKind } from "../range";
 import { icons } from "../shell/icons";
+import type { ShownBlockTotals, ShownSummary } from "./live";
+import { NowBar } from "./NowBar";
 import { usedParts, type UsedPart } from "./summary";
 import { TimelineCard } from "./TimelineCard";
 import { useDashboardStats } from "./useDashboardStats";
@@ -21,10 +23,11 @@ export function Dashboard({
   /** Whether the range contains today ("Used today"). */
   isCurrent: boolean;
 }) {
-  const { stats, error } = useDashboardStats(kind, day);
+  const { stats, live, error } = useDashboardStats(kind, day);
   return (
     <>
       {error && <p className="error">{error}</p>}
+      {isCurrent && <NowBar live={live} />}
       {stats && (
         <>
           <SummaryCard
@@ -87,7 +90,13 @@ function StateBar({
  * Used time (active + passive + AFK), its bar and legend; away and desktop
  * time apart, not counted.
  */
-function SummaryCard({ summary, label }: { summary: Summary; label: string }) {
+function SummaryCard({
+  summary,
+  label,
+}: {
+  summary: ShownSummary;
+  label: string;
+}) {
   const parts = usedParts(summary);
   return (
     <section className="card summary" aria-label="Summary">
@@ -136,7 +145,7 @@ function BlockCard({
 }: {
   title: string;
   icon: ReactNode;
-  totals: BlockTotals;
+  totals: ShownBlockTotals;
   games?: boolean;
 }) {
   return (

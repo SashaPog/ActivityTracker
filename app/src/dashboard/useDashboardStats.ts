@@ -1,37 +1,101 @@
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import {
+  onLive,
   statsBlocks,
   statsStrips,
   statsSummary,
   toApiError,
-  type Blocks,
   type DayKey,
-  type DayStrip,
-  type Summary,
+  type Live,
 } from "../api";
 import type { RangeKind } from "../range";
+import {
+  fits,
+  queryUntil,
+  withLive,
+  type Queried,
+  type ShownStats,
+} from "./live";
 
-/** How often a shown range is re-queried while the app is open. */
-const REFRESH_MS = 10_000;
+/** Without live events for this long, the dashboard polls instead. */
+const LIVE_STALE_MS = 5_000;
+/** The polling period then (and before the first live event). */
+const POLL_MS = 10_000;
 
-export interface DashboardStats {
-  summary: Summary;
-  blocks: Blocks;
-  /** Day strips: one for a day, seven for a week, none for a month. */
-  strips: DayStrip[];
+/**
+ * The latest `live` event; `null` before the first one and once none came
+ * for {@link LIVE_STALE_MS}. `lastAt` is when the last one came.
+ */
+function useLive(): { live: Live | null; lastAt: React.RefObject<number> } {
+  const [live, setLive] = useState<Live | null>(null);
+  const lastAt = useRef(0);
+  useEffect(() => {
+    const id = setInterval(() => {
+      if (Date.now() - lastAt.current > LIVE_STALE_MS) setLive(null);
+    }, LIVE_STALE_MS);
+    return () => {
+      clearInterval(id);
+    };
+  }, []);
+  useEffect(() => {
+    let unlisten: (() => void) | undefined;
+    let cancelled = false;
+    void onLive((l) => {
+      lastAt.current = Date.now();
+      setLive(l);
+    }).then(
+      (u) => {
+        if (cancelled) u();
+        else unlisten = u;
+      },
+      () => {
+        // No event bridge (not running in Tauri): polling only.
+      },
+    );
+    return () => {
+      cancelled = true;
+      unlisten?.();
+    };
+  }, []);
+  return { live, lastAt };
 }
 
 /**
- * The Compact dashboard's aggregates for the range of `kind` containing
- * `day` (nothing while `day` is `null`), refreshed every
- * {@link REFRESH_MS}. Keeps the previous data while a new range loads.
+ * The Compact dashboard's stats for the range of `kind` containing `day`
+ * (nothing while `day` is `null`), with live time (task 3.5.1).
+ *
+ * Stored stats are queried up to the live snapshot's settled point and the
+ * live time after it is added; they are re-queried only when that point
+ * moves (each 10 s flush) or the range changes, not every second. While a
+ * re-query is in flight the last combined result stays on screen, so
+ * totals never dip or count time twice. Without live events (none yet, or
+ * the event bridge is down) it polls every {@link POLL_MS}.
  */
 export function useDashboardStats(
   kind: RangeKind,
   day: DayKey | null,
-): { stats: DashboardStats | null; error: string | null } {
-  const [stats, setStats] = useState<DashboardStats | null>(null);
+): { stats: ShownStats | null; live: Live | null; error: string | null } {
+  const { live, lastAt } = useLive();
+  const [queried, setQueried] = useState<(Queried & { key: string }) | null>(
+    null,
+  );
   const [error, setError] = useState<string | null>(null);
+  const [poll, setPoll] = useState(0);
+  const key = `${kind}:${day ?? ""}`;
+
+  // Poll while live events are missing.
+  useEffect(() => {
+    const id = setInterval(() => {
+      if (Date.now() - lastAt.current > LIVE_STALE_MS) setPoll((n) => n + 1);
+    }, POLL_MS);
+    return () => {
+      clearInterval(id);
+    };
+  }, [lastAt]);
+
+  const rangeTo =
+    queried?.key === key ? queried.stats.summary.range.to_ms : null;
+  const until = queryUntil(live, rangeTo);
 
   useEffect(() => {
     if (day === null) return;
@@ -40,12 +104,16 @@ export function useDashboardStats(
     const load = async () => {
       try {
         const [summary, blocks, strips] = await Promise.all([
-          statsSummary(arg),
-          statsBlocks(arg),
-          kind === "month" ? null : statsStrips(arg),
+          statsSummary(arg, until),
+          statsBlocks(arg, until),
+          kind === "month" ? null : statsStrips(arg, until),
         ]);
         if (!cancelled) {
-          setStats({ summary, blocks, strips: strips?.days ?? [] });
+          setQueried({
+            key: `${kind}:${day}`,
+            untilMs: until,
+            stats: { summary, blocks, strips: strips?.days ?? [] },
+          });
           setError(null);
         }
       } catch (e) {
@@ -53,12 +121,18 @@ export function useDashboardStats(
       }
     };
     void load();
-    const id = setInterval(() => void load(), REFRESH_MS);
     return () => {
       cancelled = true;
-      clearInterval(id);
     };
-  }, [kind, day]);
+  }, [kind, day, until, poll]);
 
-  return { stats, error };
+  // Stored + live when they fit; else the last combined result.
+  const combined = useMemo(() => {
+    if (queried === null || queried.key !== key) return null;
+    return fits(queried, live) ? withLive(queried.stats, live) : null;
+  }, [queried, key, live]);
+  const [lastShown, setLastShown] = useState<ShownStats | null>(null);
+  if (combined !== null && combined !== lastShown) setLastShown(combined);
+
+  return { stats: combined ?? lastShown, live, error };
 }

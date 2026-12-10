@@ -12,6 +12,7 @@ import { echarts, token } from "../charts/echarts";
 import { formatDuration } from "../format";
 import {
   hoverAt,
+  PENDING_STATE,
   localTime,
   smoothBars,
   STRIP_STATES,
@@ -27,10 +28,11 @@ const STATE_TOKENS: Record<StripState, `--${string}`> = {
   afk: "--state-afk",
   away: "--state-away",
   desktop: "--state-desktop",
+  pending: "--state-pending",
 };
 
 const STATE_LABELS = Object.fromEntries(
-  STRIP_STATES.map((s) => [s.state, s.label]),
+  [...STRIP_STATES, PENDING_STATE].map((s) => [s.state, s.label]),
 ) as Record<StripState, string>;
 
 /** Hovering within this many pixels of a bar shows that bar. */
@@ -113,7 +115,10 @@ export function DayStrip({
     }
     const futureIndex = now < to_ms ? rects.length - 1 : -1;
     const colors = Object.fromEntries(
-      STRIP_STATES.map(({ state }) => [state, token(STATE_TOKENS[state])]),
+      [...STRIP_STATES, PENDING_STATE].map(({ state }) => [
+        state,
+        token(STATE_TOKENS[state]),
+      ]),
     ) as Record<StripState, string>;
     const track = token("--track");
     const renderItem: CustomSeriesRenderItem = (params, api) => {

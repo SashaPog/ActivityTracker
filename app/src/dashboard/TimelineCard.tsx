@@ -1,7 +1,7 @@
 import { useRef } from "react";
 import type { DayStrip as DayStripData } from "../api";
 import { DayStrip } from "./DayStrip";
-import { dayLabel, hourTicks, STRIP_STATES } from "./strip";
+import { dayLabel, hourTicks, PENDING_STATE, STRIP_STATES } from "./strip";
 
 /**
  * The day timeline card (SPEC §9.2): one strip for a day, seven mini
@@ -13,12 +13,16 @@ export function TimelineCard({ days }: { days: DayStripData[] }) {
   const first = days[0];
   const week = days.length > 1;
   const ticks = hourTicks(first.range);
+  const pending = days.some((d) => d.bars.some((b) => b.state === "pending"));
+  const legendStates = pending
+    ? [...STRIP_STATES, PENDING_STATE]
+    : STRIP_STATES;
   return (
     <section className="card timeline" aria-label="Day timeline">
       <div className="timeline-head" ref={legend}>
         <h2>{week ? "Week timeline" : "Day timeline"}</h2>
         <ul className="timeline-legend">
-          {STRIP_STATES.map((s) => (
+          {legendStates.map((s) => (
             <li key={s.state}>
               <span className={`swatch ${s.state}`} />
               {s.label}

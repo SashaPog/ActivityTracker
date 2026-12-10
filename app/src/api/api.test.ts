@@ -1,16 +1,20 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { invoke } from "@tauri-apps/api/core";
+import { listen } from "@tauri-apps/api/event";
 import {
   ApiError,
   appSetKind,
+  onLive,
   statsBlocks,
   statsCurrentDay,
+  statsStrips,
   statsSummary,
   statsTop,
   toApiError,
 } from ".";
 
 vi.mock("@tauri-apps/api/core", () => ({ invoke: vi.fn() }));
+vi.mock("@tauri-apps/api/event", () => ({ listen: vi.fn() }));
 
 const invokeMock = vi.mocked(invoke);
 
@@ -58,6 +62,19 @@ describe("stats wrappers", () => {
     ]);
   });
 
+  it("pass untilMs only when given", async () => {
+    invokeMock.mockResolvedValue({});
+    const day = { kind: "day", day: "2026-12-09" } as const;
+    await statsSummary(day, 1234);
+    await statsStrips(day, null);
+    await statsTop(day, "apps", 3, 99);
+    expect(invokeMock.mock.calls).toEqual([
+      ["stats_summary", { range: day, untilMs: 1234 }],
+      ["stats_strips", { range: day }],
+      ["stats_top", { range: day, untilMs: 99, block: "apps", limit: 3 }],
+    ]);
+  });
+
   it("reject with ApiError", async () => {
     invokeMock.mockRejectedValue({ code: "invalid_argument", message: "bad" });
     await expect(
@@ -79,5 +96,21 @@ describe("appSetKind", () => {
       ["app_set_kind", { id: 7, kind: "game" }],
       ["app_set_kind", { id: 7, kind: null }],
     ]);
+  });
+});
+
+describe("onLive", () => {
+  it("listens to the live event and passes the payload on", async () => {
+    const listenMock = vi.mocked(listen);
+    const unlisten = vi.fn();
+    listenMock.mockResolvedValue(unlisten);
+    const got: unknown[] = [];
+    const un = await onLive((l) => got.push(l));
+    const [name, handler] = listenMock.mock.calls[0] ?? [];
+    expect(name).toBe("live");
+    const payload = { settled_ms: 1, now_ms: 2, days: [], now: null };
+    handler({ event: "live", id: 1, payload });
+    expect(got).toEqual([payload]);
+    expect(un).toBe(unlisten);
   });
 });

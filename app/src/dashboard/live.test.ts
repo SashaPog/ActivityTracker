@@ -1,0 +1,187 @@
+import { describe, expect, it } from "vitest";
+import type { Blocks, Live, LiveDay, LiveTotals, Summary } from "../api";
+import {
+  fits,
+  nowText,
+  queryUntil,
+  withLive,
+  type DashboardStats,
+  type Queried,
+} from "./live";
+
+const SEC = 1000;
+const MIN = 60 * SEC;
+const HOUR = 60 * MIN;
+const D = Date.UTC(2026, 11, 9, 2); // Dec 9, 04:00 at UTC+2
+const DAY = { from_ms: D, to_ms: D + 24 * HOUR };
+
+const zero: LiveTotals = {
+  active_ms: 0,
+  passive_ms: 0,
+  afk_ms: 0,
+  pending_ms: 0,
+  away_ms: 0,
+  desktop_ms: 0,
+};
+
+/** Stored stats: `active`/`afk` ms in the Apps block. */
+function stored(active: number, afk = 0, range = DAY): DashboardStats {
+  const summary: Summary = {
+    range,
+    active_ms: active,
+    passive_ms: 0,
+    afk_ms: afk,
+    away_ms: 0,
+    desktop_ms: 0,
+    used_ms: active + afk,
+  };
+  const none = { active_ms: 0, passive_ms: 0, afk_ms: 0, used_ms: 0 };
+  const blocks: Blocks = {
+    range,
+    browser: none,
+    games: none,
+    apps: {
+      active_ms: active,
+      passive_ms: 0,
+      afk_ms: afk,
+      used_ms: active + afk,
+    },
+  };
+  return {
+    summary,
+    blocks,
+    strips: [{ day: "2026-12-09", range, bars: [] }],
+  };
+}
+
+/** A live update for Dec 9 with `t` in the summary and the Apps block. */
+function live(settled: number, now: number, t: Partial<LiveTotals>): Live {
+  const totals = { ...zero, ...t };
+  const day: LiveDay = {
+    day: "2026-12-09",
+    range: DAY,
+    summary: totals,
+    blocks: { browser: zero, games: zero, apps: totals },
+    bars: [{ start_ms: settled, end_ms: now, state: "active" }],
+  };
+  return { settled_ms: settled, now_ms: now, days: [day], now: null };
+}
+
+const used = (q: Queried, l: Live) => withLive(q.stats, l).summary.used_ms;
+
+describe("withLive", () => {
+  it("adds live time after the settled point to the stored time", () => {
+    const c1 = D + 2 * HOUR;
+    const l = live(c1, c1 + 10 * SEC, {
+      active_ms: 8 * SEC,
+      pending_ms: 2 * SEC,
+    });
+    const shown = withLive(stored(2 * HOUR), l);
+    expect(shown.summary.used_ms).toBe(2 * HOUR + 10 * SEC);
+    expect(shown.summary.pending_ms).toBe(2 * SEC);
+    const s = shown.summary;
+    expect(s.active_ms + s.passive_ms + s.afk_ms + s.pending_ms).toBe(
+      s.used_ms,
+    );
+    expect(shown.blocks.apps.used_ms).toBe(2 * HOUR + 10 * SEC);
+    expect(shown.strips[0]?.bars).toHaveLength(1);
+  });
+
+  it("counts nothing twice across a flush", () => {
+    const c1 = D + 2 * HOUR;
+    // Before the flush: 2 h stored up to c1, 10 s live.
+    const q1: Queried = { stats: stored(2 * HOUR), untilMs: c1 };
+    const l1 = live(c1, c1 + 10 * SEC, { active_ms: 10 * SEC });
+    expect(fits(q1, l1)).toBe(true);
+    const before = used(q1, l1);
+    // The flush stores those 10 s and moves the settled point.
+    const c2 = c1 + 10 * SEC;
+    const l2 = live(c2, c2 + SEC, { active_ms: SEC });
+    // The old query no longer fits: the caller keeps the last result...
+    expect(fits(q1, l2)).toBe(false);
+    // ...until the re-query up to c2 returns.
+    const q2: Queried = { stats: stored(2 * HOUR + 10 * SEC), untilMs: c2 };
+    expect(fits(q2, l2)).toBe(true);
+    expect(used(q2, l2) - before).toBe(SEC);
+  });
+
+  it("keeps used time steady when pending time turns into AFK", () => {
+    const p = D + 3 * HOUR; // last input
+    const q: Queried = { stats: stored(3 * HOUR), untilMs: p };
+    const idle = live(p, p + 180 * SEC, { pending_ms: 180 * SEC });
+    const before = withLive(q.stats, idle);
+    // The crossing rewrites the pending time as AFK and stores it.
+    const c = p + 180 * SEC;
+    const q2: Queried = { stats: stored(3 * HOUR, 180 * SEC), untilMs: c };
+    const after = withLive(q2.stats, live(c, c + SEC, { afk_ms: SEC }));
+    expect(after.summary.used_ms - before.summary.used_ms).toBe(SEC);
+    expect(before.summary.pending_ms).toBe(180 * SEC);
+    expect(after.summary.pending_ms).toBe(0);
+    expect(after.summary.afk_ms).toBe(181 * SEC);
+  });
+
+  it("adds live days only to ranges that contain them", () => {
+    const week = { from_ms: D - 2 * 24 * HOUR, to_ms: D + 5 * 24 * HOUR };
+    const stats = stored(HOUR, 0, week);
+    const l = live(D + HOUR, D + HOUR + 5 * SEC, { active_ms: 5 * SEC });
+    expect(withLive(stats, l).summary.used_ms).toBe(HOUR + 5 * SEC);
+    const past = stored(HOUR, 0, { from_ms: D - 24 * HOUR, to_ms: D });
+    expect(withLive(past, l).summary.used_ms).toBe(HOUR);
+  });
+});
+
+describe("queryUntil and fits", () => {
+  const l = live(D + HOUR, D + HOUR + SEC, { active_ms: SEC });
+
+  it("cuts ranges that reach the settled point, not past ones", () => {
+    expect(queryUntil(null, null)).toBeNull();
+    expect(queryUntil(l, null)).toBe(D + HOUR);
+    expect(queryUntil(l, D + 24 * HOUR)).toBe(D + HOUR);
+    expect(queryUntil(l, D)).toBeNull(); // yesterday: not re-queried
+  });
+
+  it("an uncut query fits only without live data or for a past range", () => {
+    expect(fits({ stats: stored(0), untilMs: null }, null)).toBe(true);
+    expect(fits({ stats: stored(0), untilMs: null }, l)).toBe(false);
+    const past = stored(0, 0, { from_ms: D - 24 * HOUR, to_ms: D });
+    expect(fits({ stats: past, untilMs: null }, l)).toBe(true);
+    expect(fits({ stats: stored(0), untilMs: D + HOUR }, null)).toBe(false);
+  });
+});
+
+describe("nowText", () => {
+  const base = live(D, D + 100 * SEC, {});
+
+  it("names the app, its state and time, and the pending tail", () => {
+    const t = nowText({
+      ...base,
+      now: {
+        label: { type: "app", name: "RustRover" },
+        state: "active",
+        since_ms: D,
+        pending_since_ms: D + 60 * SEC,
+      },
+    });
+    expect(t).toEqual({
+      label: "RustRover",
+      state: "active",
+      stateLabel: "Active",
+      durationMs: 100 * SEC,
+      pendingMs: 40 * SEC,
+    });
+  });
+
+  it("shows private, desktop and away without names", () => {
+    const label = (l: NonNullable<Live["now"]>["label"]) =>
+      nowText({
+        ...base,
+        now: { label: l, state: "active", since_ms: D, pending_since_ms: null },
+      })?.label;
+    expect(label({ type: "private" })).toBe("Private time");
+    expect(label({ type: "desktop" })).toBe("Desktop");
+    expect(label({ type: "away", reason: "lock" })).toBe("Locked");
+    expect(label({ type: "alias", name: "Reading" })).toBe("Reading");
+    expect(nowText(base)).toBeNull();
+    expect(nowText(null)).toBeNull();
+  });
+});

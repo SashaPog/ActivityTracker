@@ -30,6 +30,7 @@
 //! [`Connection`], which tests open in memory.
 
 pub mod away;
+pub mod live;
 pub mod merger;
 pub mod pending;
 pub mod state;
@@ -45,6 +46,7 @@ use crate::model::{
 use crate::platform::input::recent_synthetic_age;
 
 pub use away::AwayFlags;
+pub use live::{CurrentFocus, LivePiece, LiveSnapshot, PENDING_SHOW_MS};
 pub use merger::{MERGE_GAP_MS, Merge, Merger};
 pub use pending::{Pending, PendingRun};
 pub use state::{Eval, Phase, StateMachine};
@@ -148,6 +150,13 @@ pub struct Collector<S> {
     /// clamp to the open segment's end, `main` segments never overlap, even
     /// after the wall clock moved back.
     floor_ms: i64,
+    /// Everything before this wall time is written (the end of the furthest
+    /// segment written); `i64::MIN` before the first write. The live
+    /// snapshot's settled point (task 3.5.1).
+    stored_until_ms: i64,
+    /// The current focus (app, alias, private, desktop or away) and since
+    /// when, for the live "Now" bar.
+    focus: Option<live::Focus>,
 }
 
 impl<S: SegmentStore> Collector<S> {
@@ -167,6 +176,8 @@ impl<S: SegmentStore> Collector<S> {
             last_flush_mono: None,
             prev_hb: None,
             floor_ms: i64::MIN,
+            stored_until_ms: i64::MIN,
+            focus: None,
         }
     }
 
@@ -442,7 +453,9 @@ impl<S: SegmentStore> Collector<S> {
     /// segment just cut); heartbeats and the leave event extend it.
     fn start_away(&mut self, t_ms: i64, after_ms: Option<i64>, reason: AwayReason) -> Result<()> {
         let start = after_ms.map_or(t_ms, |e| t_ms.max(e)).max(self.floor_ms);
-        self.reopen(Segment::new(start, start, SampleKey::away(reason))?);
+        let key = SampleKey::away(reason);
+        self.focus = Some(live::Focus::start(&key, start));
+        self.reopen(Segment::new(start, start, key)?);
         Ok(())
     }
 
@@ -459,6 +472,9 @@ impl<S: SegmentStore> Collector<S> {
         self.merger.close();
         let ids = self.store.replace_segments(&segs)?;
         tracing::debug!(runs = segs.len(), "pending time reclassified");
+        if let Some(end) = segs.iter().map(|s| s.end_ms).max() {
+            self.stored_until_ms = self.stored_until_ms.max(end);
+        }
         if let (Some(mut last), Some(&id)) = (segs.into_iter().last(), ids.last()) {
             last.id = Some(id);
             self.written_end_ms = last.end_ms;
@@ -468,6 +484,7 @@ impl<S: SegmentStore> Collector<S> {
     }
 
     fn merge(&mut self, ts_ms: i64, key: SampleKey) -> Result<()> {
+        live::Focus::track(&mut self.focus, &key, ts_ms);
         if let Merge::Started { closed: Some(seg) } = self.merger.push(ts_ms, key)? {
             self.queue_closed(seg);
         }
@@ -491,6 +508,9 @@ impl<S: SegmentStore> Collector<S> {
         batch.extend(open);
         match self.store.write_segments(&batch) {
             Ok(ids) => {
+                if let Some(end) = batch.iter().map(|s| s.end_ms).max() {
+                    self.stored_until_ms = self.stored_until_ms.max(end);
+                }
                 if let (Some(end), Some(&id)) = (open_end, ids.last()) {
                     self.merger.set_open_id(id);
                     self.written_end_ms = end;
@@ -1806,5 +1826,155 @@ mod tests {
                 }
             }
         }
+    }
+
+    // ---- Live snapshot (task 3.5.1) ----
+
+    /// Live time per (state, pending) in seconds.
+    fn live_secs(snap: &LiveSnapshot) -> Vec<(State, bool, i64)> {
+        snap.pieces
+            .iter()
+            .map(|p| (p.key.state, p.pending, (p.end_ms - p.start_ms) / 1000))
+            .collect()
+    }
+
+    /// Stored `main` time per state before `until`, in seconds.
+    fn stored_secs(conn: &Connection, until: i64) -> crate::stats::Summary {
+        crate::stats::stats_summary(
+            conn,
+            crate::stats::TimeRange {
+                from_ms: T0 - 3_600_000,
+                to_ms: until,
+            },
+        )
+        .expect("summary")
+    }
+
+    #[test]
+    fn live_snapshot_covers_unwritten_time_from_the_settled_point() {
+        let mut h = Harness::new();
+        let code = window("code.exe", "a.rs");
+        h.ticks(5, Some(&code), true);
+        let snap = h.collector.live_snapshot();
+        // Nothing written yet: everything is live.
+        assert_eq!(snap.settled_ms, T0);
+        assert_eq!(snap.now_ms, T0 + 5000);
+        assert_eq!(live_secs(&snap), [(State::Active, false, 5)]);
+        assert_eq!(snap.pending_since_ms, None);
+        let cur = snap.current.expect("current");
+        assert_eq!(cur.since_ms, T0);
+
+        // The periodic flush (10 s) settles the written time.
+        h.ticks(7, Some(&code), true);
+        let snap = h.collector.live_snapshot();
+        assert_eq!(snap.settled_ms, T0 + 11_000);
+        assert_eq!(live_secs(&snap), [(State::Active, false, 1)]);
+        // A title change is the same focus: `since` stays.
+        h.ticks(2, Some(&window("code.exe", "b.rs")), true);
+        let snap = h.collector.live_snapshot();
+        assert_eq!(snap.current.expect("current").since_ms, T0);
+        assert_eq!(
+            live_secs(&snap),
+            [(State::Active, false, 1), (State::Active, false, 2)]
+        );
+    }
+
+    #[test]
+    fn short_pending_time_counts_as_active_long_pending_is_shown() {
+        let mut h = Harness::new();
+        let code = window("code.exe", "a.rs");
+        h.ticks(20, Some(&code), true);
+        h.ticks(5, Some(&code), false);
+        let snap = h.collector.live_snapshot();
+        assert_eq!(
+            snap.pending_since_ms, None,
+            "5 s without input is not shown"
+        );
+        assert!(snap.pieces.iter().all(|p| !p.pending));
+
+        h.ticks(10, Some(&code), false);
+        let snap = h.collector.live_snapshot();
+        // Last input at 19 s: pending from 19 s (the run containing the input
+        // keeps its part after it), shown once it is 10 s long.
+        let since = snap.pending_since_ms.expect("pending shown");
+        assert_eq!(since, T0 + 19_000);
+        assert_eq!(
+            snap.settled_ms, since,
+            "settled moves back to the pending start"
+        );
+        let pending: i64 = snap
+            .pieces
+            .iter()
+            .filter(|p| p.pending)
+            .map(|p| p.end_ms - p.start_ms)
+            .sum();
+        assert_eq!(pending, snap.now_ms - since);
+        assert!(
+            snap.pieces
+                .iter()
+                .all(|p| p.pending && p.key.state == State::Active)
+        );
+
+        // Input confirms it: no pending, settled back at the written end.
+        h.tick(Some(&code), true);
+        let snap = h.collector.live_snapshot();
+        assert_eq!(snap.pending_since_ms, None);
+        assert!(snap.pieces.iter().all(|p| !p.pending));
+        assert!(snap.settled_ms > since);
+    }
+
+    /// The UI adds live time to the stats queried up to `settled_ms`. At
+    /// every tick that sum must equal all recorded time, with no time counted
+    /// twice or lost across flushes, the AFK rewrite and a lock.
+    #[test]
+    fn stored_before_settled_plus_live_is_all_recorded_time() {
+        let mut h = Harness::new();
+        let code = window("code.exe", "a.rs");
+        let vlc = window("vlc.exe", "film");
+        let check = |h: &mut Harness, label: &str| {
+            let snap = h.collector.live_snapshot();
+            let db = stored_secs(h.collector.store(), snap.settled_ms);
+            let live: i64 = snap.pieces.iter().map(|p| p.end_ms - p.start_ms).sum();
+            let stored = db.active_ms + db.passive_ms + db.afk_ms + db.away_ms + db.desktop_ms;
+            assert_eq!(stored + live, snap.now_ms - T0, "{label}");
+            for w in snap.pieces.windows(2) {
+                assert!(w[0].end_ms <= w[1].start_ms, "{label}: pieces overlap");
+            }
+            assert!(
+                snap.pieces.iter().all(|p| p.start_ms >= snap.settled_ms),
+                "{label}"
+            );
+            snap
+        };
+        for i in 0..30 {
+            h.tick(Some(&code), true);
+            check(&mut h, &format!("active {i}"));
+        }
+        h.tick(Some(&vlc), true);
+        let mut afk_seen = false;
+        for i in 0..200 {
+            h.tick(Some(&vlc), false);
+            let snap = check(&mut h, &format!("idle {i}"));
+            afk_seen |= snap.pieces.iter().any(|p| p.key.state == State::Afk);
+        }
+        assert!(afk_seen, "the crossing turned the idle time into AFK");
+        h.event(SystemEventKind::Lock);
+        for i in 0..20 {
+            h.tick(Some(&vlc), false);
+            check(&mut h, &format!("locked {i}"));
+        }
+        h.event(SystemEventKind::Unlock);
+        for i in 0..15 {
+            h.tick(Some(&code), true);
+            check(&mut h, &format!("back {i}"));
+        }
+        // After a flush the database alone holds it all.
+        h.collector.flush().expect("flush");
+        let snap = h.collector.live_snapshot();
+        assert!(snap.pieces.is_empty());
+        let db = stored_secs(h.collector.store(), snap.settled_ms);
+        let total = db.active_ms + db.passive_ms + db.afk_ms + db.away_ms + db.desktop_ms;
+        assert_eq!(total, snap.now_ms - T0);
+        assert!(db.afk_ms > 0 && db.away_ms > 0);
     }
 }

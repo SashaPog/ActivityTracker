@@ -47,6 +47,7 @@ Dark only for now (`color-scheme: dark`). A light theme that follows the system 
 | `--state-afk` | `#f5a524` | AFK time |
 | `--state-away` | `#3a404d` | away time (timeline gaps) |
 | `--state-desktop` | `#5c6370` | desktop time, no app in front (day strip) |
+| `--state-pending` | `rgb(91 140 255 / 40%)` | live tentative time (faded active): summary bar, strip |
 | `--danger` | `#ff6b6b` | error text |
 
 The state colors are the same everywhere: summary bar, block bars, legends and the day strip. The classes `.active`, `.passive`, `.afk`, `.away` and `.desktop` set the matching background. Charts (ECharts) take colors as values, so they read the tokens at draw time (`token()` in `app/src/charts/echarts.ts`). ECharts tooltips are not used: they render inside the (clipped) chart element; charts draw their own tooltips in React.
@@ -82,8 +83,10 @@ Both are bundled from npm (`@fontsource-variable/inter`, `@fontsource-variable/s
 - **Header**: the title ("Today", "This week", "This month", or the date for other ranges) with the date and "day starts at 04:00" below it. On the right: the Day/Week/Month segmented control, ◀ ▶ icon buttons, "Today", and the Compact/Intermediate/Detailed segmented control.
 - **Summary card**: "Used today" with the big used time; away and desktop time below it ("not counted"); the stacked active/passive/AFK bar with a three-column legend (duration + %).
 - **Block cards** (Browser, Games, Apps): icon + title, big number, a subline. Browser and Apps show used time with "used"; Games shows played (active) time with a thin played/passive/AFK bar and "played · open …".
+- **Now bar** (today only): a `--card` bar with a state-colored dot and `--accent-soft` halo, "Now", the app (or alias, "Private time", "Desktop", "Locked"), a state badge (`--raised`, `--link` text), the time with it, and on the right in `--faint` "last 40 s pending · no input" while there is shown pending time.
+- **Pending**: live tentative time shows in `--state-pending` as a fourth part of the summary bar and legend, and at the end of the strip (then "Pending" joins the strip legend). The strip never absorbs a pending bar.
 - **Day timeline**: a 40px strip, colored by state (desktop time in `--state-desktop`). Where there is no data the strip shows diagonal `--no-data-hatch` stripes on `--track`; the rest of today after now is plain `--track`. Legend: the five states plus "No data" (hatched swatch); hour labels every 4 h from the day start. Bars are smoothed for display (gaps under 60 s closed, bars under 1 min absorbed). Hovering anywhere on the strip shows a tooltip above it (`--raised`, `--border`, 12px) with the exact bar nearest the cursor (within 8px) or the no-data stretch. It goes below the strip when the legend or the window top leaves no room above. A week shows seven 16px strips labelled by day; a month shows none.
 
 ## Not built yet
 
-These mockup elements belong to later tasks: the "Now" live bar (live UI updates task), the tracking status and pause box in the sidebar (3.7), site and app names under the block numbers (Intermediate data; sites arrive in phase 4), and everything in the Detailed mockup (phase 7).
+These mockup elements belong to later tasks: the tracking status and pause box in the sidebar (3.7), site and app names under the block numbers (Intermediate data; sites arrive in phase 4), and everything in the Detailed mockup (phase 7).
