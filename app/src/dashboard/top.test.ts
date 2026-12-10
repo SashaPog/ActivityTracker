@@ -1,0 +1,67 @@
+import { describe, expect, it } from "vitest";
+import type { Top, TopEntry, TopKey } from "../api";
+import { topRows } from "./top";
+
+const MIN = 60_000;
+
+function entry(
+  key: TopKey,
+  used: number,
+  name: string | null = null,
+): TopEntry {
+  return {
+    key,
+    name,
+    exe_name: null,
+    active_ms: used,
+    passive_ms: 0,
+    afk_ms: 0,
+    used_ms: used,
+  };
+}
+
+function top(entries: TopEntry[], total = entries.length): Top {
+  return { range: { from_ms: 0, to_ms: 1 }, entries, total };
+}
+
+describe("topRows", () => {
+  it("scales bars to the largest and counts the rest", () => {
+    const t = top(
+      [
+        entry({ type: "site", domain: "youtube.com" }, 46 * MIN),
+        entry({ type: "site", domain: "github.com" }, 14 * MIN),
+        entry({ type: "no_site" }, 8 * MIN),
+        entry({ type: "private" }, 4 * MIN),
+        entry({ type: "site", domain: "(browser)" }, 10),
+      ],
+      10,
+    );
+    const { rows, more } = topRows(t, 4);
+    expect(rows.map((r) => [r.label, r.letter, r.pct])).toEqual([
+      ["youtube.com", "Y", 100],
+      ["github.com", "G", 30],
+      ["No site data", "N", 17],
+      ["Private time", "P", 9],
+    ]);
+    expect(more).toBe(6);
+  });
+
+  it("labels browser pages and aliases, keeps tiny bars visible", () => {
+    const { rows } = topRows(
+      top([
+        entry({ type: "alias", id: 3 }, 60 * MIN, "Reading"),
+        entry({ type: "site", domain: "(browser)" }, 1000),
+      ]),
+      4,
+    );
+    expect(rows.map((r) => [r.id, r.label, r.letter, r.pct])).toEqual([
+      ["alias:3", "Reading", "R", 100],
+      ["site:(browser)", "Browser pages", "B", 2],
+    ]);
+  });
+
+  it("is empty without data", () => {
+    expect(topRows(null, 4)).toEqual({ rows: [], more: 0 });
+    expect(topRows(top([]), 4)).toEqual({ rows: [], more: 0 });
+  });
+});

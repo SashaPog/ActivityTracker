@@ -4,6 +4,7 @@ import {
   statsBlocks,
   statsStrips,
   statsSummary,
+  statsTop,
   toApiError,
   type DayKey,
   type Live,
@@ -21,6 +22,8 @@ import {
 const LIVE_STALE_MS = 5_000;
 /** The polling period then (and before the first live event). */
 const POLL_MS = 10_000;
+/** Sites listed in the Browser block (task 4.6, mockup). */
+export const TOP_SITES = 4;
 
 /**
  * The latest `live` event; `null` before the first one and once none came
@@ -103,16 +106,17 @@ export function useDashboardStats(
     let cancelled = false;
     const load = async () => {
       try {
-        const [summary, blocks, strips] = await Promise.all([
+        const [summary, blocks, strips, sites] = await Promise.all([
           statsSummary(arg, until),
           statsBlocks(arg, until),
           kind === "month" ? null : statsStrips(arg, until),
+          statsTop(arg, "browser", TOP_SITES, until),
         ]);
         if (!cancelled) {
           setQueried({
             key: `${kind}:${day}`,
             untilMs: until,
-            stats: { summary, blocks, strips: strips?.days ?? [] },
+            stats: { summary, blocks, strips: strips?.days ?? [], sites },
           });
           setError(null);
         }

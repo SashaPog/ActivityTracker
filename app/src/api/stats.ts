@@ -12,7 +12,7 @@ export type RangeArg =
   | { kind: "day" | "week" | "month"; day: DayKey };
 
 /** A dashboard block (SPEC §9.2); more arrive with their phases. */
-export type Block = "apps";
+export type Block = "browser" | "games" | "apps";
 
 /** A resolved range `[from_ms, to_ms)` in UTC epoch ms. */
 export interface TimeRange {
@@ -58,7 +58,11 @@ export interface Blocks {
 export type TopKey =
   | { type: "app"; id: number }
   | { type: "alias"; id: number }
-  | { type: "private" };
+  | { type: "private" }
+  /** A registrable domain, or `(browser)` for browser pages (Browser block). */
+  | { type: "site"; domain: string }
+  /** Browser time without extension data (Browser block). */
+  | { type: "no_site" };
 
 export interface TopEntry {
   key: TopKey;
@@ -77,6 +81,8 @@ export interface TopEntry {
 export interface Top {
   range: TimeRange;
   entries: TopEntry[];
+  /** All entries before the limit ("+ N more"). */
+  total: number;
 }
 
 /**

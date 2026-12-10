@@ -67,6 +67,8 @@ The state colors are the same everywhere: summary bar, block bars, legends and t
 
 Bars are pill-shaped (radius = half their height): 14px for the summary bar, 6px for the thin bars in block cards. Segments sit 2px apart.
 
+**Top lists in block cards** (task 4.6, mockup `design/design-p4-dashboard.html`): rows 13px with a 20px initial tile (`--raised`, `--radius-badge`, 11px/700 `--text-secondary`), the name (ellipsis) and the time in `--text-secondary`; under each, a 4px `--accent` bar on `--track`, indented 30px, scaled to the largest row. "+ N more" in `--link`.
+
 ### Type
 
 | Token | Font | Use |

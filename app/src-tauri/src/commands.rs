@@ -100,16 +100,20 @@ pub enum RangeArg {
     Month { day: String },
 }
 
-/// A dashboard block (SPEC §9.2); more blocks arrive with their phases.
+/// A dashboard block (SPEC §9.2).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum BlockArg {
+    Browser,
+    Games,
     Apps,
 }
 
 impl From<BlockArg> for Block {
     fn from(b: BlockArg) -> Self {
         match b {
+            BlockArg::Browser => Block::Browser,
+            BlockArg::Games => Block::Games,
             BlockArg::Apps => Block::Apps,
         }
     }
@@ -285,12 +289,22 @@ impl BlocksDto {
 }
 
 /// What a top entry groups, tagged by `type`.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 #[serde(tag = "type", rename_all = "snake_case")]
 pub enum TopKeyDto {
-    App { id: i64 },
-    Alias { id: i64 },
+    App {
+        id: i64,
+    },
+    Alias {
+        id: i64,
+    },
     Private,
+    /// A registrable domain, or `(browser)` (Browser block).
+    Site {
+        domain: String,
+    },
+    /// Browser time without extension data (Browser block).
+    NoSite,
 }
 
 impl From<TopKey> for TopKeyDto {
@@ -299,6 +313,8 @@ impl From<TopKey> for TopKeyDto {
             TopKey::App(id) => TopKeyDto::App { id: id.0 },
             TopKey::Alias(id) => TopKeyDto::Alias { id: id.0 },
             TopKey::Private => TopKeyDto::Private,
+            TopKey::Site(domain) => TopKeyDto::Site { domain },
+            TopKey::NoSite => TopKeyDto::NoSite,
         }
     }
 }
@@ -402,6 +418,8 @@ pub struct StripsDto {
 pub struct TopDto {
     pub range: RangeDto,
     pub entries: Vec<TopEntryDto>,
+    /// Entries before the limit ("+ N more" = `total - entries.length`).
+    pub total: usize,
 }
 
 // ---------------------------------------------------------------------------
@@ -444,10 +462,11 @@ fn top_in<Tz: TimeZone>(
 ) -> CmdResult<TopDto> {
     let limit = check_limit(limit)?;
     let r = resolve_range(range, tz, tracker_core::db::settings::day_start_hour(conn)?)?;
-    let entries = stats::stats_top(conn, clip_until(r, until), block.into(), limit)?;
+    let top = stats::stats_top(conn, clip_until(r, until), block.into(), limit)?;
     Ok(TopDto {
         range: r.into(),
-        entries: entries.into_iter().map(Into::into).collect(),
+        entries: top.entries.into_iter().map(Into::into).collect(),
+        total: top.total,
     })
 }
 

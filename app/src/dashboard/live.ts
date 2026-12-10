@@ -6,6 +6,7 @@ import type {
   LiveTotals,
   Summary,
   TimeRange,
+  Top,
 } from "../api";
 import { nowLabelText } from "../format";
 
@@ -15,6 +16,8 @@ export interface DashboardStats {
   blocks: Blocks;
   /** Day strips: one for a day, seven for a week, none for a month. */
   strips: DayStrip[];
+  /** The Browser block's top sites (task 4.6), stored time only. */
+  sites?: Top | null;
 }
 
 /** The query result and the `untilMs` it was cut at (`null`: not cut). */
@@ -40,6 +43,7 @@ export interface ShownStats {
     apps: ShownBlockTotals;
   };
   strips: DayStrip[];
+  sites?: Top | null;
 }
 
 /**
@@ -145,6 +149,7 @@ export function withLive(stats: DashboardStats, live: Live | null): ShownStats {
       apps: addBlock(stats.blocks.apps, blockSum("apps")),
     },
     strips,
+    sites: stats.sites ?? null,
   };
 }
 

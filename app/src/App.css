@@ -442,6 +442,78 @@ button:disabled {
   font-size: min(30px, 12cqi);
 }
 
+/* A block's top entries (task 4.6, mockup design-p4-dashboard.html) */
+
+.top-list {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  font-size: 13px;
+}
+
+.top-list li {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+
+.top-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+}
+
+.top-tile {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 20px;
+  height: 20px;
+  border-radius: var(--radius-badge);
+  background: var(--raised);
+  color: var(--text-secondary);
+  font-size: 11px;
+  font-weight: 700;
+}
+
+.top-name {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.top-time {
+  flex: none;
+  color: var(--text-secondary);
+  white-space: nowrap;
+}
+
+.top-bar {
+  height: 4px;
+  margin-left: 30px;
+  border-radius: var(--radius-pill);
+  background: var(--track);
+}
+
+.top-bar span {
+  display: block;
+  height: 100%;
+  border-radius: var(--radius-pill);
+  background: var(--accent);
+}
+
+.top-more {
+  font-size: 13px;
+  color: var(--link);
+}
+
 /* Day timeline (task 3.5) */
 
 .timeline {

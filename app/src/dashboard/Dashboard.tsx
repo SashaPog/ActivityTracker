@@ -1,5 +1,5 @@
 import type { ReactNode } from "react";
-import type { DayKey } from "../api";
+import type { DayKey, Top } from "../api";
 import { formatDuration } from "../format";
 import type { RangeKind } from "../range";
 import { icons } from "../shell/icons";
@@ -13,7 +13,8 @@ import { usedParts, type UsedPart } from "./summary";
  */
 const SHOW_LIVE_SECONDS = true as boolean;
 import { TimelineCard } from "./TimelineCard";
-import { useDashboardStats } from "./useDashboardStats";
+import { topRows } from "./top";
+import { TOP_SITES, useDashboardStats } from "./useDashboardStats";
 
 /**
  * The Compact dashboard (SPEC §9.2): a summary card, one card per block and
@@ -49,6 +50,8 @@ export function Dashboard({
               icon={icons.browser}
               totals={stats.blocks.browser}
               seconds={seconds}
+              top={stats.sites}
+              moreNoun="sites"
             />
             <BlockCard
               title="Games"
@@ -159,6 +162,8 @@ function BlockCard({
   totals,
   games = false,
   seconds,
+  top,
+  moreNoun,
 }: {
   title: string;
   icon: ReactNode;
@@ -166,6 +171,10 @@ function BlockCard({
   games?: boolean;
   /** Show seconds (live on Today), else minutes. */
   seconds: boolean;
+  /** Top entries listed under the number (Browser: sites, task 4.6). */
+  top?: Top | null;
+  /** "+ N more <noun>". */
+  moreNoun?: string;
 }) {
   const fmt = (ms: number) => formatDuration(ms, { seconds });
   return (
@@ -183,6 +192,44 @@ function BlockCard({
       <div className="label">
         {games ? `played · open ${fmt(totals.used_ms)}` : "used"}
       </div>
+      {top !== undefined && <TopList top={top} noun={moreNoun ?? "more"} />}
     </article>
+  );
+}
+
+/**
+ * A block's top entries with bars scaled to the largest, and "+ N more"
+ * (task 4.6). Stored time only: it follows the 10 s flushes, not every
+ * second.
+ */
+function TopList({ top, noun }: { top: Top | null; noun: string }) {
+  const { rows, more } = topRows(top, TOP_SITES);
+  if (rows.length === 0) return null;
+  return (
+    <>
+      <ul className="top-list">
+        {rows.map((r) => (
+          <li key={r.id}>
+            <div className="top-row">
+              <span className="top-tile" aria-hidden="true">
+                {r.letter}
+              </span>
+              <span className="top-name" title={r.label}>
+                {r.label}
+              </span>
+              <span className="top-time">{formatDuration(r.usedMs)}</span>
+            </div>
+            <div className="top-bar">
+              <span style={{ width: `${String(r.pct)}%` }} />
+            </div>
+          </li>
+        ))}
+      </ul>
+      {more > 0 && (
+        <div className="top-more">
+          + {more} more {noun}
+        </div>
+      )}
+    </>
   );
 }
