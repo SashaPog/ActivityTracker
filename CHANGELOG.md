@@ -2,7 +2,7 @@
 
 One entry per release (SPEC §10.1). Versions are `0.<phase>.<n>`.
 
-## Unreleased (0.3.0)
+## 0.3.0 (2026-12-10)
 
 The first prod release: the daily install, with everything from phase 3.
 

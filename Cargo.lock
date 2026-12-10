@@ -4,7 +4,7 @@ version = 4
 
 [[package]]
 name = "activity-tracker"
-version = "0.1.0"
+version = "0.3.0"
 dependencies = [
  "chrono",
  "rusqlite",
@@ -4075,7 +4075,7 @@ dependencies = [
 
 [[package]]
 name = "tracker-core"
-version = "0.1.0"
+version = "0.3.0"
 dependencies = [
  "chrono",
  "proptest",
