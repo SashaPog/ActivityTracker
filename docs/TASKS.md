@@ -121,7 +121,7 @@ Each phase ends with a **manual check** that a person can do by hand.
   *Done when:* the owner's answer is recorded here and §7 matches it.
   **Answer (owner, Dec 11):** no Firefox for now, Chromium browsers only (§0, §7.1). Firefox support is a later task (8.11). The protocol and the native host stay browser-neutral (no Chrome-only fields or assumptions beyond the origin argument), so adding Firefox needs no rework. Phase 4 mockups: `docs/design/design-p4-dashboard.html`, `design-p4-popup.html`, `design-p4-settings.html` (only the parts marked "NEW" change; numbers, sites and the extension ID are placeholders).
 
-- [ ] **4.1 Protocol types.** `browser/protocol.rs`: serde types for all §7.3 messages and a length-prefixed framing codec (read/write, 1 MB cap).
+- [x] **4.1 Protocol types.** `browser/protocol.rs`: serde types for all §7.3 messages and a length-prefixed framing codec (read/write, 1 MB cap).
   *Done when:* round-trip tests for every message and the framing tests (partial reads, oversize rejection) pass.
 - [ ] **4.2 native-host crate.** Add `native-host` to the workspace: stdio ⇄ pipe relay, retry every 5 s, exit on stdin EOF. One binary for both flavours: it maps the caller origin (first argument) to the prod or dev pipe and exits on an unknown origin (§7.1).
   *Done when:* an integration test with an in-process pipe server relays frames both ways; the release binary is < 1 MB.

@@ -1,0 +1,464 @@
+//! Browser messages (SPEC §7.3) and their framing (§7.2).
+//!
+//! Every frame is a 4-byte little-endian length followed by that many bytes
+//! of UTF-8 JSON, on the browser's stdio and on the host ⇄ app pipe alike.
+//! Every message is a JSON object with `"t"` (its type) and `"v": 1`.
+//!
+//! Nothing here is browser-specific (§0, task 4.0): the same messages serve
+//! every Chromium browser and, later, Firefox (task 8.11).
+
+use std::io::{self, Read, Write};
+
+use serde::{Deserialize, Serialize};
+use thiserror::Error;
+
+/// The protocol version every message carries as `"v"`.
+pub const PROTOCOL_VERSION: u8 = 1;
+
+/// The largest frame either side accepts (§7.2: host → browser ≤ 1 MB; the
+/// same cap protects the app from a broken or hostile peer).
+pub const MAX_FRAME: usize = 1024 * 1024;
+
+/// A framing or message error. Never carries message contents (titles and
+/// URLs must not reach the log, §10).
+#[derive(Debug, Error)]
+pub enum FrameError {
+    #[error("i/o error: {0}")]
+    Io(#[from] io::Error),
+    /// A frame announced (or a writer tried to send) more than `MAX_FRAME`.
+    #[error("frame of {0} bytes exceeds the limit")]
+    TooLarge(usize),
+    /// The stream ended inside a frame.
+    #[error("stream ended inside a frame")]
+    Truncated,
+    /// The frame is not a valid message (bad JSON, unknown type, wrong
+    /// version). Holds the frame length only.
+    #[error("invalid message ({len} bytes)")]
+    Invalid { len: usize },
+}
+
+/// Reads one frame. `Ok(None)` is a clean end of stream between frames.
+/// Short reads are retried until the frame is complete.
+pub fn read_frame(r: &mut impl Read) -> Result<Option<Vec<u8>>, FrameError> {
+    let mut len_buf = [0u8; 4];
+    let mut got = 0;
+    while got < len_buf.len() {
+        match r.read(&mut len_buf[got..]) {
+            Ok(0) if got == 0 => return Ok(None),
+            Ok(0) => return Err(FrameError::Truncated),
+            Ok(n) => got += n,
+            Err(e) if e.kind() == io::ErrorKind::Interrupted => {}
+            Err(e) => return Err(e.into()),
+        }
+    }
+    let len = u32::from_le_bytes(len_buf) as usize;
+    if len > MAX_FRAME {
+        return Err(FrameError::TooLarge(len));
+    }
+    let mut body = vec![0u8; len];
+    match r.read_exact(&mut body) {
+        Ok(()) => Ok(Some(body)),
+        Err(e) if e.kind() == io::ErrorKind::UnexpectedEof => Err(FrameError::Truncated),
+        Err(e) => Err(e.into()),
+    }
+}
+
+/// Writes one frame (length and body) and flushes.
+pub fn write_frame(w: &mut impl Write, body: &[u8]) -> Result<(), FrameError> {
+    if body.len() > MAX_FRAME {
+        return Err(FrameError::TooLarge(body.len()));
+    }
+    // The cast cannot truncate: MAX_FRAME fits in u32.
+    let len = (body.len() as u32).to_le_bytes();
+    w.write_all(&len)?;
+    w.write_all(body)?;
+    w.flush()?;
+    Ok(())
+}
+
+/// One audible tab (§7.3 `audible`).
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct AudibleTab {
+    pub window_id: i64,
+    pub tab_id: i64,
+    pub url: String,
+    pub title: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub genre: Option<String>,
+}
+
+/// Privacy level of a quick-add rule (§6.6).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum QuickAddLevel {
+    Ignore,
+    Alias,
+}
+
+/// Extension → app (§7.3).
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(tag = "t", rename_all = "snake_case")]
+pub enum ExtMessage {
+    /// On connect. `browser` comes from `navigator.userAgentData`
+    /// (`chrome`, `edge`, `brave`, `opera`, `vivaldi`, `chromium`, …).
+    Hello {
+        browser: String,
+        ext_version: String,
+    },
+    /// The active tab of the focused window changed.
+    Tab {
+        ts: i64,
+        window_id: i64,
+        tab_id: i64,
+        url: String,
+        title: String,
+        audible: bool,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        genre: Option<String>,
+    },
+    /// The browser lost focus, or an incognito/devtools window got it.
+    FocusNone { ts: i64 },
+    /// The set of audible tabs changed (background layers, phase 5).
+    Audible { tabs: Vec<AudibleTab> },
+    /// Every 20 s while connected.
+    Keepalive { ts: i64 },
+    /// Popup "Hide this site" (phase 6).
+    QuickAdd {
+        req_id: u32,
+        host: String,
+        level: QuickAddLevel,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        alias_name: Option<String>,
+    },
+    /// Popup: alias names for quick add (phase 6).
+    GetAliases,
+    /// Popup opened: asks for a fresh `status` (task 4.7).
+    GetStatus,
+}
+
+/// The current site as the popup shows it (task 4.7): privacy-filtered,
+/// registrable domain only.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct SiteStatus {
+    pub domain: String,
+    /// Used time on this site today.
+    pub today_ms: i64,
+}
+
+/// Tracking status (§7.3 `hello_ack` and `status`).
+#[derive(Debug, Clone, PartialEq, Eq, Default, Serialize, Deserialize)]
+pub struct TrackingStatus {
+    /// Not paused.
+    pub tracking: bool,
+    /// End of a timed pause (UTC epoch ms); absent when not paused or
+    /// paused until resumed.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub paused_until: Option<i64>,
+    pub private_mode: bool,
+    /// Today's used time (§8), for the popup.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub today_used_ms: Option<i64>,
+    /// The site in front, if a browser with extension data is in front and
+    /// the time is stored under its own name.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub site: Option<SiteStatus>,
+    /// The app's version.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub app_version: Option<String>,
+}
+
+/// App → extension (§7.3).
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(tag = "t", rename_all = "snake_case")]
+pub enum AppMessage {
+    /// After `hello`.
+    HelloAck(TrackingStatus),
+    /// The app (re)connected: the extension sends a fresh `tab` and `audible`.
+    Resync,
+    /// Tracking status changed, or the popup asked (`get_status`).
+    Status(TrackingStatus),
+    QuickAddResult {
+        req_id: u32,
+        ok: bool,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        error: Option<String>,
+    },
+    /// Alias names only, never patterns.
+    Aliases { names: Vec<String> },
+}
+
+/// A message with the `"v"` field around it.
+#[derive(Serialize, Deserialize)]
+struct Envelope<M> {
+    v: u8,
+    #[serde(flatten)]
+    msg: M,
+}
+
+/// Serializes a message with `"v": 1`.
+pub fn encode<M: Serialize>(msg: &M) -> Vec<u8> {
+    let env = Envelope {
+        v: PROTOCOL_VERSION,
+        msg,
+    };
+    // Serializing these plain structs to a Vec cannot fail (no maps with
+    // non-string keys, no failing Serialize impls); fall back to an empty
+    // object rather than panic.
+    serde_json::to_vec(&env).unwrap_or_else(|_| b"{}".to_vec())
+}
+
+/// Parses a message; any other version, an unknown type or bad JSON is
+/// `FrameError::Invalid`.
+pub fn decode<M: for<'de> Deserialize<'de>>(body: &[u8]) -> Result<M, FrameError> {
+    let invalid = FrameError::Invalid { len: body.len() };
+    let env: Envelope<M> = serde_json::from_slice(body).map_err(|_| invalid)?;
+    if env.v != PROTOCOL_VERSION {
+        return Err(FrameError::Invalid { len: body.len() });
+    }
+    Ok(env.msg)
+}
+
+/// Reads and decodes one message. `Ok(None)` is a clean end of stream.
+pub fn read_message<M: for<'de> Deserialize<'de>>(
+    r: &mut impl Read,
+) -> Result<Option<M>, FrameError> {
+    match read_frame(r)? {
+        None => Ok(None),
+        Some(body) => decode(&body).map(Some),
+    }
+}
+
+/// Encodes and writes one message.
+pub fn write_message<M: Serialize>(w: &mut impl Write, msg: &M) -> Result<(), FrameError> {
+    write_frame(w, &encode(msg))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use serde_json::{Value, json};
+
+    fn ext_samples() -> Vec<ExtMessage> {
+        vec![
+            ExtMessage::Hello {
+                browser: "chrome".into(),
+                ext_version: "0.4.0".into(),
+            },
+            ExtMessage::Tab {
+                ts: 1_765_400_000_000,
+                window_id: 7,
+                tab_id: 42,
+                url: "https://www.youtube.com/watch?v=abc&t=10".into(),
+                title: "Video – ünïcødé".into(),
+                audible: true,
+                genre: Some("Music".into()),
+            },
+            ExtMessage::Tab {
+                ts: 1,
+                window_id: 1,
+                tab_id: 2,
+                url: "chrome://newtab/".into(),
+                title: String::new(),
+                audible: false,
+                genre: None,
+            },
+            ExtMessage::FocusNone { ts: 5 },
+            ExtMessage::Audible {
+                tabs: vec![AudibleTab {
+                    window_id: 1,
+                    tab_id: 3,
+                    url: "https://music.example/".into(),
+                    title: "Song".into(),
+                    genre: None,
+                }],
+            },
+            ExtMessage::Audible { tabs: vec![] },
+            ExtMessage::Keepalive { ts: 9 },
+            ExtMessage::QuickAdd {
+                req_id: 3,
+                host: "reddit.com".into(),
+                level: QuickAddLevel::Alias,
+                alias_name: Some("Reading".into()),
+            },
+            ExtMessage::QuickAdd {
+                req_id: 4,
+                host: "reddit.com".into(),
+                level: QuickAddLevel::Ignore,
+                alias_name: None,
+            },
+            ExtMessage::GetAliases,
+            ExtMessage::GetStatus,
+        ]
+    }
+
+    fn app_samples() -> Vec<AppMessage> {
+        let status = TrackingStatus {
+            tracking: false,
+            paused_until: Some(1_765_400_900_000),
+            private_mode: false,
+            today_used_ms: Some(3_600_000),
+            site: Some(SiteStatus {
+                domain: "youtube.com".into(),
+                today_ms: 60_000,
+            }),
+            app_version: Some("0.4.0".into()),
+        };
+        vec![
+            AppMessage::HelloAck(TrackingStatus {
+                tracking: true,
+                ..TrackingStatus::default()
+            }),
+            AppMessage::HelloAck(status.clone()),
+            AppMessage::Resync,
+            AppMessage::Status(status),
+            AppMessage::QuickAddResult {
+                req_id: 3,
+                ok: false,
+                error: Some("pin".into()),
+            },
+            AppMessage::QuickAddResult {
+                req_id: 4,
+                ok: true,
+                error: None,
+            },
+            AppMessage::Aliases {
+                names: vec!["Reading".into(), "Project B".into()],
+            },
+        ]
+    }
+
+    #[test]
+    fn every_message_round_trips_through_a_frame() {
+        let mut buf = Vec::new();
+        for m in ext_samples() {
+            write_message(&mut buf, &m).unwrap();
+        }
+        for m in app_samples() {
+            write_message(&mut buf, &m).unwrap();
+        }
+        let mut r = buf.as_slice();
+        for m in ext_samples() {
+            assert_eq!(read_message::<ExtMessage>(&mut r).unwrap(), Some(m));
+        }
+        for m in app_samples() {
+            assert_eq!(read_message::<AppMessage>(&mut r).unwrap(), Some(m));
+        }
+        assert!(read_message::<ExtMessage>(&mut r).unwrap().is_none());
+    }
+
+    #[test]
+    fn wire_format_matches_the_spec() {
+        let v: Value = serde_json::from_slice(&encode(&ExtMessage::FocusNone { ts: 5 })).unwrap();
+        assert_eq!(v, json!({"t": "focus_none", "v": 1, "ts": 5}));
+        let v: Value = serde_json::from_slice(&encode(&AppMessage::Resync)).unwrap();
+        assert_eq!(v, json!({"t": "resync", "v": 1}));
+        let v: Value = serde_json::from_slice(&encode(&AppMessage::HelloAck(TrackingStatus {
+            tracking: true,
+            ..TrackingStatus::default()
+        })))
+        .unwrap();
+        assert_eq!(
+            v,
+            json!({"t": "hello_ack", "v": 1, "tracking": true, "private_mode": false})
+        );
+        // What the extension sends: optional fields absent, extra fields ignored.
+        let tab: ExtMessage = decode(
+            br#"{"t":"tab","v":1,"ts":1,"window_id":2,"tab_id":3,"url":"u","title":"x","audible":false,"extra":1}"#,
+        )
+        .unwrap();
+        assert!(matches!(tab, ExtMessage::Tab { genre: None, .. }));
+    }
+
+    #[test]
+    fn bad_messages_are_invalid() {
+        for body in [
+            &br#"{"t":"tab","v":2,"ts":1}"#[..],
+            br#"{"t":"nope","v":1}"#,
+            br#"{"v":1}"#,
+            br#"{"t":"keepalive","ts":1}"#,
+            br#"not json"#,
+        ] {
+            assert!(
+                matches!(decode::<ExtMessage>(body), Err(FrameError::Invalid { len }) if len == body.len())
+            );
+        }
+    }
+
+    /// A reader that hands out at most `step` bytes per call.
+    struct Trickle<'a> {
+        data: &'a [u8],
+        step: usize,
+    }
+
+    impl Read for Trickle<'_> {
+        fn read(&mut self, buf: &mut [u8]) -> io::Result<usize> {
+            let n = self.step.min(buf.len()).min(self.data.len());
+            buf[..n].copy_from_slice(&self.data[..n]);
+            self.data = &self.data[n..];
+            Ok(n)
+        }
+    }
+
+    #[test]
+    fn partial_reads_assemble_whole_frames() {
+        let mut buf = Vec::new();
+        write_frame(&mut buf, b"hello").unwrap();
+        write_frame(&mut buf, b"").unwrap();
+        write_frame(&mut buf, &[7u8; 1000]).unwrap();
+        for step in [1, 3, 4, 5, 64] {
+            let mut r = Trickle { data: &buf, step };
+            assert_eq!(read_frame(&mut r).unwrap().unwrap(), b"hello");
+            assert_eq!(read_frame(&mut r).unwrap().unwrap(), b"");
+            assert_eq!(read_frame(&mut r).unwrap().unwrap(), vec![7u8; 1000]);
+            assert!(read_frame(&mut r).unwrap().is_none());
+        }
+    }
+
+    #[test]
+    fn truncated_streams_are_errors() {
+        let mut buf = Vec::new();
+        write_frame(&mut buf, b"hello").unwrap();
+        // Inside the length.
+        assert!(matches!(
+            read_frame(&mut &buf[..2]),
+            Err(FrameError::Truncated)
+        ));
+        // Inside the body.
+        assert!(matches!(
+            read_frame(&mut &buf[..7]),
+            Err(FrameError::Truncated)
+        ));
+    }
+
+    #[test]
+    fn oversize_frames_are_rejected() {
+        let max = vec![b'x'; MAX_FRAME];
+        let mut buf = Vec::new();
+        write_frame(&mut buf, &max).unwrap();
+        assert_eq!(
+            read_frame(&mut buf.as_slice()).unwrap().unwrap().len(),
+            MAX_FRAME
+        );
+
+        let too_big = vec![b'x'; MAX_FRAME + 1];
+        let mut out = Vec::new();
+        assert!(matches!(
+            write_frame(&mut out, &too_big),
+            Err(FrameError::TooLarge(n)) if n == MAX_FRAME + 1
+        ));
+        assert!(out.is_empty(), "nothing is written for an oversize frame");
+
+        // A peer announcing more than the cap is refused before reading the body.
+        let mut announced = ((MAX_FRAME + 1) as u32).to_le_bytes().to_vec();
+        announced.extend_from_slice(b"short");
+        assert!(matches!(
+            read_frame(&mut announced.as_slice()),
+            Err(FrameError::TooLarge(n)) if n == MAX_FRAME + 1
+        ));
+        let huge = u32::MAX.to_le_bytes();
+        assert!(matches!(
+            read_frame(&mut huge.as_slice()),
+            Err(FrameError::TooLarge(_))
+        ));
+    }
+}

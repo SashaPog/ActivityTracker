@@ -508,7 +508,7 @@ extension (service worker) ⇄ stdio ⇄ native-host.exe ⇄ named pipe ⇄ app 
 
 ### 7.3 Messages
 
-All messages are JSON objects with `"t"` (type) and `"v": 1`.
+All messages are JSON objects with `"t"` (type) and `"v": 1`. Types, framing and round-trip tests: `tracker-core/src/browser/protocol.rs` (task 4.1). Unknown fields are ignored; an unknown type, another version or bad JSON is dropped by the receiver (logged by length only).
 
 Extension → app:
 
@@ -520,16 +520,20 @@ Extension → app:
 | `audible` | `tabs: [{window_id, tab_id, url, title, genre?}]` | set of audible tabs changed (background layers) |
 | `keepalive` | `ts` | every 20 s (also keeps the MV3 service worker alive while the port is open) |
 | `quick_add` | `req_id`, `host`, `level` (`ignore`/`alias`), `alias_name?` | popup "Hide this site" |
+| `get_aliases` | | popup, alias picker (phase 6) |
+| `get_status` | | popup opened (task 4.7); the app answers with `status` |
 
 App → extension:
 
 | `t` | Fields | When |
 | --- | --- | --- |
-| `hello_ack` | `tracking` (bool), `paused_until?`, `private_mode` | after `hello` |
+| `hello_ack` | `tracking` (bool), `paused_until?`, `private_mode`, `today_used_ms?`, `site?` (`{domain, today_ms}`), `app_version?` | after `hello` |
 | `resync` | | app (re)connected to the host; the extension replies with a fresh `tab` and `audible` |
 | `status` | same fields as `hello_ack` | when tracking status changes (popup shows it) |
 | `quick_add_result` | `req_id`, `ok`, `error?` | after `quick_add` |
 | `aliases` | `names: [string]` | on request `t:"get_aliases"`. Alias names only, never patterns. |
+
+`site` in `hello_ack` / `status` is the site in front for the popup: the registrable domain (eTLD+1) of the privacy-filtered live sample and its used time today; absent when no browser with extension data is in front or the time is alias or private.
 
 ### 7.4 Attribution of tab to window
 

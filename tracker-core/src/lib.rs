@@ -3,6 +3,7 @@
 //!
 //! See `docs/SPEC.md` for the specification.
 
+pub mod browser;
 pub mod collector;
 pub mod db;
 pub mod error;
