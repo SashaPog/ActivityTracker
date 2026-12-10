@@ -2,6 +2,7 @@
 
 mod commands;
 mod live;
+mod tray;
 
 use std::path::{Path, PathBuf};
 use std::sync::Mutex;
@@ -79,6 +80,10 @@ fn start_tracker(db_path: &Path) -> tracker_core::Result<Tracker> {
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     let app = tauri::Builder::default()
+        // First, so a second launch only focuses this one (SPEC §1).
+        .plugin(tauri_plugin_single_instance::init(|app, _args, _cwd| {
+            tray::open_dashboard(app);
+        }))
         // The tracker owns this process's keyboard/mouse Raw Input
         // registration (SPEC §2.2.1); tao must not register its own.
         .device_event_filter(tauri::DeviceEventFilter::Always)
@@ -88,6 +93,7 @@ pub fn run() {
             init_logging(&dir);
             app.manage(start_tracker(&dir.join(DB_FILE))?);
             live::spawn_emitter(app.handle().clone());
+            tray::create(app.handle())?;
             Ok(())
         })
         .invoke_handler(tauri::generate_handler![
@@ -102,10 +108,19 @@ pub fn run() {
         .build(tauri::generate_context!())
         .expect("error while building tauri application");
 
-    app.run(|handle, event| {
-        if let RunEvent::Exit = event
-            && let Some(tracker) = handle.try_state::<Tracker>()
-        {
+    app.run(|handle, event| match event {
+        // Closing the last window destroys it but keeps the app in the
+        // tray; only Quit (`exit` with a code) ends it (SPEC §9.1).
+        RunEvent::ExitRequested {
+            code: None, api, ..
+        } => {
+            api.prevent_exit();
+            tracing::info!("dashboard closed; running in the tray");
+        }
+        RunEvent::Exit => {
+            let Some(tracker) = handle.try_state::<Tracker>() else {
+                return;
+            };
             // Stop the threads so the open segment is flushed before exit.
             let runtime = match tracker.runtime.lock() {
                 Ok(mut guard) => guard.take(),
@@ -115,5 +130,6 @@ pub fn run() {
                 rt.stop();
             }
         }
+        _ => {}
     });
 }

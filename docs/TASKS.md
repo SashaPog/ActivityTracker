@@ -86,7 +86,7 @@ Each phase ends with a **manual check** that a person can do by hand.
   *Done when:* SPEC has no statement contradicting a later task's decision found in a full scan.
 - [x] **3.5.6 Token usage review** (owner request after 3.5.1). Evaluated Graphify and Context7: neither installed (see the commit message). CLAUDE.md gets short end-of-task reports and token-saving reading rules.
   *Done when:* CLAUDE.md stays under ~80 lines.
-- [ ] **3.6 Tray + window lifecycle.** Tray icon/menu (Open, Pause submenu, Resume, Quit). Close destroys the WebView; single-instance plugin; tooltip with today's used time.
+- [x] **3.6 Tray + window lifecycle.** Tray icon/menu (Open, Pause submenu, Resume, Quit). Close destroys the WebView; single-instance plugin; tooltip with today's used time.
   *Done when:* **manual check:** close the window, and Task Manager shows no WebView2 processes for the app; the app process is < 50 MB; the tray "Open" brings the window back; a second launch focuses the existing one.
 - [ ] **3.7 Pause.** `tracking_pause/resume`, `paused_until_ms`, the status pill and tray icon state.
   *Done when:* pausing 15 min stops new segments and resumes automatically (test with a fake clock + manual check).

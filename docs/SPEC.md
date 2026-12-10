@@ -625,7 +625,8 @@ Blocks: **Browser**, **Games**, **Apps**, plus summary cards (Active/Passive/AFK
 ### 9.8 Tray
 
 - **Icon** reflects the state: tracking, paused, private, AFK (grey).
-- **Tooltip:** "Today: 5 h 12 min used · now: <app or alias or Private time>". Uses the privacy-filtered live sample.
+- **Tooltip:** "Today: 5 h 12 min used · now: <app or alias or Private time>". Uses the privacy-filtered live sample. Refreshed when the pointer enters the icon (no timer), from stored time up to the settled point plus the live overlay (incl. pending); "now" is Desktop or Away when nothing is in front.
+- **Left click** opens the dashboard; the menu is on right click. Items of later phases (widget, private mode, hide current app) are added by their tasks; Pause and Resume stay disabled until 3.7.
 - **Menu:**
   - Open dashboard
   - Show widget
