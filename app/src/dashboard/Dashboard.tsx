@@ -6,6 +6,12 @@ import { icons } from "../shell/icons";
 import type { ShownBlockTotals, ShownSummary } from "./live";
 import { NowBar } from "./NowBar";
 import { usedParts, type UsedPart } from "./summary";
+
+/**
+ * Live timers show seconds on Today (task 3.5.4). A setting in P.3 ("Show
+ * seconds in live timers", default on) will drive this.
+ */
+const SHOW_LIVE_SECONDS = true as boolean;
 import { TimelineCard } from "./TimelineCard";
 import { useDashboardStats } from "./useDashboardStats";
 
@@ -24,6 +30,8 @@ export function Dashboard({
   isCurrent: boolean;
 }) {
   const { stats, live, error } = useDashboardStats(kind, day);
+  // Seconds only where time runs live: today's day view.
+  const seconds = SHOW_LIVE_SECONDS && isCurrent && kind === "day";
   return (
     <>
       {error && <p className="error">{error}</p>}
@@ -33,23 +41,27 @@ export function Dashboard({
           <SummaryCard
             summary={stats.summary}
             label={isCurrent && kind === "day" ? "Used today" : "Used"}
+            seconds={seconds}
           />
           <section className="blocks" aria-label="Blocks">
             <BlockCard
               title="Browser"
               icon={icons.browser}
               totals={stats.blocks.browser}
+              seconds={seconds}
             />
             <BlockCard
               title="Games"
               icon={icons.games}
               totals={stats.blocks.games}
               games
+              seconds={seconds}
             />
             <BlockCard
               title="Apps"
               icon={icons.apps}
               totals={stats.blocks.apps}
+              seconds={seconds}
             />
           </section>
           <TimelineCard days={stats.strips} />
@@ -93,24 +105,28 @@ function StateBar({
 function SummaryCard({
   summary,
   label,
+  seconds,
 }: {
   summary: ShownSummary;
   label: string;
+  /** Show seconds (live on Today), else minutes. */
+  seconds: boolean;
 }) {
-  const parts = usedParts(summary);
+  // Under a minute every duration shows seconds anyway (SPEC §9.1).
+  const unitMs = seconds || summary.used_ms < 60_000 ? 1000 : 60_000;
+  const parts = usedParts(summary, {}, unitMs);
+  const fmt = (ms: number) => formatDuration(ms, { seconds });
   return (
     <section className="card summary" aria-label="Summary">
       <div className="summary-total">
         <div className="label">{label}</div>
-        <div className="big">{formatDuration(summary.used_ms)}</div>
-        <div className="label">
-          Away {formatDuration(summary.away_ms)}, not counted
-        </div>
+        <div className="big">{fmt(summary.used_ms)}</div>
+        <div className="label">Away {fmt(summary.away_ms)}, not counted</div>
         <div
           className="label"
           title="No app in front: desktop, taskbar or a minimized window."
         >
-          Desktop {formatDuration(summary.desktop_ms)}, not counted
+          Desktop {fmt(summary.desktop_ms)}, not counted
         </div>
       </div>
       <div className="summary-states">
@@ -123,7 +139,7 @@ function SummaryCard({
                 {p.label}
               </span>
               <span className="legend-value">
-                {formatDuration(p.ms)} <span className="pct">{p.pct}%</span>
+                {fmt(p.shownMs)} <span className="pct">{p.pct}%</span>
               </span>
             </li>
           ))}
@@ -142,12 +158,16 @@ function BlockCard({
   icon,
   totals,
   games = false,
+  seconds,
 }: {
   title: string;
   icon: ReactNode;
   totals: ShownBlockTotals;
   games?: boolean;
+  /** Show seconds (live on Today), else minutes. */
+  seconds: boolean;
 }) {
+  const fmt = (ms: number) => formatDuration(ms, { seconds });
   return (
     <article className="card block">
       <h2>
@@ -155,13 +175,13 @@ function BlockCard({
         {title}
       </h2>
       <div className="big">
-        {formatDuration(games ? totals.active_ms : totals.used_ms)}
+        {fmt(games ? totals.active_ms : totals.used_ms)}
       </div>
       {games && totals.used_ms > 0 && (
         <StateBar thin parts={usedParts(totals, { active: "Played" })} />
       )}
       <div className="label">
-        {games ? `played · open ${formatDuration(totals.used_ms)}` : "used"}
+        {games ? `played · open ${fmt(totals.used_ms)}` : "used"}
       </div>
     </article>
   );

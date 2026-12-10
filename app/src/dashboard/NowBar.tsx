@@ -16,13 +16,16 @@ export function NowBar({ live }: { live: Live | null }) {
       <span className="now-label">Now</span>
       <span className="now-name">{t.label}</span>
       <span className="now-state">{t.stateLabel}</span>
-      <span className="now-duration">{formatDuration(t.durationMs)}</span>
+      <span className="now-duration">
+        {formatDuration(t.durationMs, { seconds: true })}
+      </span>
       {t.pendingMs !== null && (
         <span
           className="now-pending"
           title="Without input this time turns into AFK at the threshold."
         >
-          last {formatDuration(t.pendingMs)} pending · no input
+          last {formatDuration(t.pendingMs, { seconds: true })} pending · no
+          input
         </span>
       )}
     </section>

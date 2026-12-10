@@ -564,7 +564,7 @@ The genre YouTube gives a video (its category: "Music", "Gaming", "Education", �
 - **Close button** hides to the tray: the window is destroyed and the tray stays. Quit is in the tray menu only.
 - **Left nav:** Dashboard, Timeline, Reports, Categories, Privacy, Settings.
 - **Top bar:** range picker (Day / Week / Month, with ◀ ▶ and "Today"; weeks run Monday–Sunday; ▶ and "Today" are disabled on the range containing today; switching Day/Week/Month keeps the selected day; when `day_start_hour` is not 0, a muted "day starts at 04:00" note sits next to the date under the header title so that 02:00 belonging to the previous day does not look like a bug), detail-level switch (Compact · Intermediate · Detailed), tracking status pill (Tracking / Paused 12 min / Private / AFK).
-- Time format "3 h 20 min"; under 1 min "45 s".
+- Time format "3 h 20 min"; under 1 min "45 s". Live timers show seconds ("54 min 12 s", ticking every second): the summary, its parts and the blocks on today's day view, and the Now bar (task 3.5.4; P.3 adds the setting "Show seconds in live timers", default on). Past days, weeks and months show minutes. Shown parts are rounded so they add up to the shown total.
 
 ### 9.2 Display modes (Dashboard)
 

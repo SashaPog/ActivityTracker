@@ -87,6 +87,34 @@ describe("withLive", () => {
     expect(shown.strips[0]?.bars).toHaveLength(1);
   });
 
+  it("shows used time equal to the sum of the blocks", () => {
+    const stats = stored(2 * HOUR, 3 * MIN);
+    stats.blocks.browser = {
+      active_ms: 20 * MIN,
+      passive_ms: 0,
+      afk_ms: 0,
+      used_ms: 20 * MIN,
+    };
+    stats.blocks.apps = {
+      active_ms: 100 * MIN,
+      passive_ms: 0,
+      afk_ms: 3 * MIN,
+      used_ms: 103 * MIN,
+    };
+    const l = live(D + 3 * HOUR, D + 3 * HOUR + 7 * SEC, {
+      active_ms: 5 * SEC,
+      pending_ms: 2 * SEC,
+    });
+    const shown = withLive(stats, l);
+    const b = shown.blocks;
+    expect(b.browser.used_ms + b.games.used_ms + b.apps.used_ms).toBe(
+      shown.summary.used_ms,
+    );
+    // Only the block with the live time (Apps here) moved.
+    expect(b.browser.used_ms).toBe(20 * MIN);
+    expect(b.apps.used_ms).toBe(103 * MIN + 7 * SEC);
+  });
+
   it("counts nothing twice across a flush", () => {
     const c1 = D + 2 * HOUR;
     // Before the flush: 2 h stored up to c1, 10 s live.

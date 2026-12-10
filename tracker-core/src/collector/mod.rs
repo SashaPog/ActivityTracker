@@ -1977,4 +1977,81 @@ mod tests {
         assert_eq!(total, snap.now_ms - T0);
         assert!(db.afk_ms > 0 && db.away_ms > 0);
     }
+
+    /// What the dashboard shows live (task 3.5.4): stored time up to the
+    /// settled point plus the live overlay. Returns (used, sum of the state
+    /// parts, sum of the three blocks, all recorded time incl. away/desktop).
+    fn shown_totals(h: &Harness) -> (i64, i64, i64, i64) {
+        use crate::stats::{TimeRange, live_overlay, stats_blocks, stats_summary};
+        let tz = chrono::FixedOffset::east_opt(0).expect("utc");
+        let snap = h.collector.live_snapshot();
+        let conn = h.collector.store();
+        let cut = TimeRange {
+            from_ms: T0 - 3_600_000,
+            to_ms: snap.settled_ms,
+        };
+        let s = stats_summary(conn, cut).expect("summary");
+        let b = stats_blocks(conn, cut).expect("blocks");
+        let o = live_overlay(conn, &tz, 4, &snap).expect("overlay");
+        let mut parts = s.active_ms + s.passive_ms + s.afk_ms;
+        let mut blocks = b.browser.used_ms() + b.games.used_ms() + b.apps.used_ms();
+        let mut all = parts + s.away_ms + s.desktop_ms;
+        for d in &o.days {
+            let l = &d.summary;
+            parts += l.active_ms + l.passive_ms + l.afk_ms + l.pending_ms;
+            all += l.active_ms + l.passive_ms + l.afk_ms + l.pending_ms + l.away_ms + l.desktop_ms;
+            for bl in [&d.blocks.browser, &d.blocks.games, &d.blocks.apps] {
+                blocks += bl.active_ms + bl.passive_ms + bl.afk_ms + bl.pending_ms;
+            }
+        }
+        // Used is defined once (SPEC §8): the UI shows the parts' sum.
+        let used = parts;
+        (used, parts, blocks, all - (snap.now_ms - T0))
+    }
+
+    #[test]
+    fn live_used_time_adds_up_every_second_across_blocks() {
+        let mut h = Harness::new();
+        let rust = window("rustrover64.exe", "main.rs");
+        let chrome = window("chrome.exe", "Docs");
+        let aion = window("aion2.exe", "AION2");
+        let mut prev_used = 0;
+        let mut steps = 0;
+        let mut run = |h: &mut Harness, w: &WindowInfo, input: bool, n: usize, label: &str| {
+            for i in 0..n {
+                h.tick(Some(w), input);
+                let (used, parts, blocks, lost) = shown_totals(h);
+                assert_eq!(used, parts, "{label} {i}: used = active + passive + AFK");
+                assert_eq!(used, blocks, "{label} {i}: used = sum of the blocks");
+                assert_eq!(lost, 0, "{label} {i}: nothing counted twice or dropped");
+                let delta = used - prev_used;
+                assert!(
+                    (0..=1000).contains(&delta),
+                    "{label} {i}: used jumped by {delta} ms"
+                );
+                prev_used = used;
+                steps += 1;
+            }
+        };
+        run(&mut h, &rust, true, 15, "rustrover");
+        run(&mut h, &chrome, true, 15, "chrome");
+        run(&mut h, &aion, true, 15, "aion");
+        run(&mut h, &aion, false, 200, "aion idle"); // crosses into AFK
+        h.event(SystemEventKind::Lock);
+        run(&mut h, &aion, false, 20, "locked");
+        h.event(SystemEventKind::Unlock);
+        run(&mut h, &chrome, true, 15, "chrome again");
+        run(&mut h, &rust, true, 15, "rustrover again");
+        assert_eq!(steps, 295);
+
+        h.collector.flush().expect("flush");
+        let all = crate::stats::TimeRange {
+            from_ms: T0,
+            to_ms: T0 + 3_600_000,
+        };
+        let b = crate::stats::stats_blocks(h.collector.store(), all).expect("blocks");
+        assert_eq!(b.apps.used_ms(), 30_000);
+        assert_eq!(b.browser.used_ms(), 30_000);
+        assert!(b.games.afk_ms > 0 && b.games.active_ms > 0);
+    }
 }

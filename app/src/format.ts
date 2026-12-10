@@ -1,10 +1,40 @@
-/** "3 h 20 min", "12 min", "45 s" (SPEC §9.1). Negative input counts as 0. */
-export function formatDuration(ms: number): string {
+/**
+ * "3 h 20 min", "12 min", "45 s" (SPEC §9.1); with `seconds` (live timers
+ * on Today, task 3.5.4) "3 h 20 min 5 s", "54 min 12 s". Rounds down.
+ * Negative input counts as 0.
+ */
+export function formatDuration(
+  ms: number,
+  opts: { seconds?: boolean } = {},
+): string {
   const totalS = Math.max(0, Math.floor(ms / 1000));
   if (totalS < 60) return `${totalS} s`;
   const h = Math.floor(totalS / 3600);
   const min = Math.floor((totalS % 3600) / 60);
-  return h > 0 ? `${h} h ${min} min` : `${min} min`;
+  const hm = h > 0 ? `${h} h ${min} min` : `${min} min`;
+  return opts.seconds ? `${hm} ${totalS % 60} s` : hm;
+}
+
+/**
+ * `parts` (ms) rounded down to whole `unitMs` so that they add up to their
+ * sum rounded down to whole units (largest remainder). Shown next to that
+ * sum, the rounded parts always add up to it. Negative parts count as 0.
+ */
+export function splitUnits(parts: readonly number[], unitMs: number): number[] {
+  const clamped = parts.map((p) => Math.max(0, p));
+  const total = Math.floor(clamped.reduce((a, b) => a + b, 0) / unitMs);
+  const exact = clamped.map((p) => p / unitMs);
+  const units = exact.map(Math.floor);
+  let left = total - units.reduce((a, b) => a + b, 0);
+  const order = exact
+    .map((e, i) => ({ i, rem: e - Math.floor(e) }))
+    .sort((a, b) => b.rem - a.rem || a.i - b.i);
+  for (const { i } of order) {
+    if (left <= 0) break;
+    units[i] = (units[i] ?? 0) + 1;
+    left--;
+  }
+  return units.map((u) => u * unitMs);
 }
 
 /**

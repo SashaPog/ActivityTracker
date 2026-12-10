@@ -1,5 +1,10 @@
 import { describe, expect, it } from "vitest";
-import { dayStartHint, formatDuration, percentShares } from "./format";
+import {
+  dayStartHint,
+  formatDuration,
+  percentShares,
+  splitUnits,
+} from "./format";
 
 describe("formatDuration", () => {
   it("shows seconds under a minute", () => {
@@ -17,6 +22,16 @@ describe("formatDuration", () => {
     expect(formatDuration((3 * 60 + 20) * 60_000)).toBe("3 h 20 min");
   });
 
+  it("adds seconds for live timers", () => {
+    const s = { seconds: true };
+    expect(formatDuration(45_999, s)).toBe("45 s");
+    expect(formatDuration(54 * 60_000 + 12_500, s)).toBe("54 min 12 s");
+    expect(formatDuration(3_600_000 + 2 * 60_000 + 3_000, s)).toBe(
+      "1 h 2 min 3 s",
+    );
+    expect(formatDuration(3_600_000, s)).toBe("1 h 0 min 0 s");
+  });
+
   it("clamps negative input to zero", () => {
     expect(formatDuration(-5_000)).toBe("0 s");
   });
@@ -32,6 +47,26 @@ describe("percentShares", () => {
   it("gives zeros for an empty total and ignores negatives", () => {
     expect(percentShares([0, 0, 0])).toEqual([0, 0, 0]);
     expect(percentShares([-5, 10])).toEqual([0, 100]);
+  });
+});
+
+describe("splitUnits", () => {
+  it("rounds parts so they add up to their rounded-down sum", () => {
+    // 1.6 s + 1.6 s + 1.6 s = 4.8 s, shown as 4 s: 2 + 1 + 1.
+    expect(splitUnits([1600, 1600, 1600], 1000)).toEqual([2000, 1000, 1000]);
+    expect(splitUnits([59_999, 1], 1000)).toEqual([60_000, 0]);
+    const parts = [197 * 60_000 + 59_400, 0, 11 * 60_000 + 700];
+    const shown = splitUnits(parts, 1000);
+    const sum = parts.reduce((a, b) => a + b, 0);
+    expect(shown.reduce((a, b) => a + b, 0)).toBe(
+      Math.floor(sum / 1000) * 1000,
+    );
+  });
+
+  it("works in minutes and with empty input", () => {
+    expect(splitUnits([90_000, 90_000], 60_000)).toEqual([120_000, 60_000]);
+    expect(splitUnits([0, 0], 1000)).toEqual([0, 0]);
+    expect(splitUnits([-5, 3000], 1000)).toEqual([0, 3000]);
   });
 });
 
