@@ -8,11 +8,13 @@ Status: draft v1 (2026-12-08). Source: `IDEA.md`. Task breakdown: `docs/TASKS.md
 | --- | --- |
 | Platform | Windows 10 1903+ / Windows 11 only. Platform code lives behind `cfg(windows)` modules; core logic is platform-neutral so it can be unit-tested anywhere. |
 | Process model | **One process.** The Tauri app runs the trackers in background threads and lives in the tray. Closing the dashboard window **destroys** the WebView (it is recreated on open), so idle memory stays low. |
-| Single instance | `tauri-plugin-single-instance`. A second launch focuses the existing dashboard. |
+| Single instance | `tauri-plugin-single-instance`, one instance **per flavour**: a second launch focuses the existing dashboard; prod and dev may run at the same time. The plugin names its lock after the Tauri identifier, so separate identifiers are enough. |
+| Flavours | **prod** (identifier `com.activitytracker.app`: the installed app used daily, task 3.9) and **dev** (`com.activitytracker.app.dev`: `pnpm tauri dev` with the `tauri.dev.conf.json` overlay). The flavour follows the identifier at run time. Each has its own data dir, DB, logs, single-instance lock, native host name, named pipe and extension ID (§7.1, §10.1). Dev shows "DEV" in the window title and tray tooltip and uses a different tray icon. A debug build with the prod identifier refuses to start, so development never writes to prod data. |
+| Distribution | Phase 3 ends with a local prod build (3.9), updated at the end of each phase. Sharing with other people is task P.4 (§10.1): NSIS installer and portable ZIP, per-user install with no admin rights, unsigned at first. |
 | Browsers | Chromium family only: Chrome, Edge, Brave, Vivaldi, Opera, Chromium. One MV3 extension. |
 | DB encryption | Post-MVP (SQLCipher). The MVP uses plain SQLite; the schema needs no changes to add it later. |
 | Charts | ECharts (tree-shaken via `echarts/core`). It covers heatmaps, the custom timeline and treemaps with one library. |
-| Network | None. No telemetry, no update checks, no remote fonts. CSP blocks all remote origins. |
+| Network | None. No telemetry, no update checks, no remote fonts. CSP blocks all remote origins. Updates are a manual download. (The installer's embedded WebView2 bootstrapper may download WebView2 at install time if it is missing; the app itself never connects.) |
 | Resource budget | < 50 MB RAM (app process, dashboard closed); < 0.5 % average CPU of one core; DB writes batched to at most one transaction every 10 s in steady state. |
 
 Out of MVP (phase 8): goals and limits, Pomodoro focus mode, history search, editor project tracking, Steam and Spotify integrations, CSV/JSON export, SQLCipher, Linux/macOS.
@@ -261,7 +263,7 @@ Connection setup: `journal_mode=WAL`, `synchronous=NORMAL`, `foreign_keys=ON`, `
 
 Migrations: `PRAGMA user_version`, embedded SQL files run in order inside a transaction.
 
-Times are UTC epoch **milliseconds** (`INTEGER`). The database file is `%LOCALAPPDATA%\com.activitytracker.app\tracker.db` (Tauri `app_local_data_dir`).
+Times are UTC epoch **milliseconds** (`INTEGER`). The database file is `%LOCALAPPDATA%\com.activitytracker.app\tracker.db` (Tauri `app_local_data_dir`; dev: `com.activitytracker.app.dev`, §0).
 
 ```sql
 -- Dictionary tables (dedupe repeated strings)
@@ -356,7 +358,7 @@ ALTER TABLE urls ADD COLUMN genre_id INTEGER REFERENCES genres(id);       -- lat
 --   match_type IN ('app','domain','url_prefix','genre','title'); genre pattern: genre name, case-insensitive
 ```
 
-Settings keys: `day_start_hour` (0–23, default 4), `afk.default_s`, `afk.browser_s`, `afk.game_s`, `ui.default_level`, `ui.block_levels` (JSON map), `pin.hash` (Argon2id PHC string), `pin.detailed_requires_pin`, `pin.failures`, `pin.locked_until_ms`, `tracking.paused_until_ms`, `tracking.private_mode`, `blacklist.apps` (JSON array; same effect as an ignore app rule without `record_duration`), `autostart`, `url.query_allowlist` (JSON map domain → keys).
+Settings keys: `day_start_hour` (0–23, default 4), `afk.default_s`, `afk.browser_s`, `afk.game_s`, `ui.default_level`, `ui.block_levels` (JSON map), `pin.hash` (Argon2id PHC string), `pin.detailed_requires_pin`, `pin.failures`, `pin.locked_until_ms`, `tracking.paused_until_ms`, `tracking.private_mode`, `blacklist.apps` (JSON array; same effect as an ignore app rule without `record_duration`), `autostart`, `url.query_allowlist` (JSON map domain → keys), `app.last_version` (§10.1).
 
 ### 5.1 URL normalization
 
@@ -470,16 +472,25 @@ Precedence is most specific first (`url` > `domain` (longest) > `title` > `app`)
 extension (service worker) ⇄ stdio ⇄ native-host.exe ⇄ named pipe ⇄ app (pipe-server thread → collector)
 ```
 
-- **Host name:** `com.activitytracker.host`.
-- **Host manifest** at `%LOCALAPPDATA%\com.activitytracker.app\native-host.json`:
-  `{ "name", "description", "path": "<abs path to native-host.exe>", "type": "stdio", "allowed_origins": ["chrome-extension://<ID>/"] }`.
-- The extension ID is fixed with a `key` in the extension `manifest.json` (dev and unpacked installs).
+- **Per flavour (§0):** every name below differs between prod and dev, so both can run side by side, each with its own extension, and never see each other's data.
+
+  | | prod | dev |
+  | --- | --- | --- |
+  | Host name | `com.activitytracker.host` | `com.activitytracker.host.dev` |
+  | Named pipe | `\\.\pipe\activity-tracker-<user SID>` | `\\.\pipe\activity-tracker-dev-<user SID>` |
+  | Extension | `browser-extension/` with the prod `key` | generated copy `browser-extension-dev/` with the dev `key`, name suffixed "DEV" |
+  | Data dir (host manifest, DB, logs) | `%LOCALAPPDATA%\com.activitytracker.app\` | `%LOCALAPPDATA%\com.activitytracker.app.dev\` |
+
+- **Host manifest** at `<data dir>\native-host.json`:
+  `{ "name", "description", "path": "<abs path to native-host.exe>", "type": "stdio", "allowed_origins": ["chrome-extension://<ID of this flavour>/"] }`.
+- The extension ID is fixed with a `key` in `manifest.json`; prod and dev have separate keys, so separate IDs. The extension has no build step: `browser-extension/` is the prod extension, and `pnpm ext:dev` writes `browser-extension-dev/` (gitignored): a copy with the dev `key`, a "DEV" name and the dev host name in `flavour.js`. The dev copy is loaded unpacked.
+- **One `native-host.exe` for both flavours.** Chrome passes the caller's origin (`chrome-extension://<ID>/`) as the host's first argument; the host maps the prod or dev extension ID to that flavour's pipe and exits on any other origin.
 - **Registration:** the app writes it idempotently on every start, to HKCU only (no admin): `Software\Google\Chrome\NativeMessagingHosts\<name>`, `Software\Microsoft\Edge\…`, `Software\BraveSoftware\Brave-Browser\…`, `Software\Chromium\…`, `Software\Vivaldi\…`. The default value is the manifest path.
 
 ### 7.2 Framing
 
 - **Browser ⇄ host:** Chrome stdio: a 4-byte little-endian length followed by UTF-8 JSON. Host → browser messages are ≤ 1 MB.
-- **Host ⇄ app:** the same framing over `\\.\pipe\activity-tracker-<user SID>`. The pipe DACL allows only the current user SID.
+- **Host ⇄ app:** the same framing over the flavour's pipe (§7.1). The pipe DACL allows only the current user SID.
 - The host: reads one stdin frame and writes it to the pipe (and the reverse).
   - If the pipe is unavailable, it retries every 5 s and drops browser messages meanwhile. They describe current state, so nothing is lost after the resync.
   - It exits when stdin closes.
@@ -677,7 +688,7 @@ All commands are typed. TS wrappers live in `app/src/api/`.
 - **Logging:** `tracing` at info level to `logs/tracker.log` in the app data dir, timestamps in local time with the UTC offset (`2026-12-09T01:03:39.435+02:00`). Size-based rotation: when the next write would push the file past 2 MB it becomes `tracker.1.log` (older files shift up), keeping at most 5 files; the oldest is deleted. A write is never split, so one oversized event may exceed the cap. Debug builds also log to stderr. If the log file cannot be opened, the app runs on without it.
   - **Never log window titles, URLs or rule patterns.** Allowed: ids, lengths, counts, states, exe names, error codes. (Phase 6 scrubs exe names of ignored or aliased apps, §6.)
   - A test scans every `tracing` call in the Rust sources and fails if one mentions a title or URL.
-- **Autostart:** `tauri-plugin-autostart` (HKCU Run key), started with `--minimized` so the dashboard does not open.
+- **Autostart:** `tauri-plugin-autostart` (HKCU Run key), started with `--minimized` so the dashboard does not open. **Prod only:** dev never registers autostart and hides the toggle.
 - **Security:**
   - Tauri capabilities are limited to the app's own commands, tray, autostart and notifications. No shell or fs plugins exposed to the UI.
   - CSP (`app.security.csp`, also used in dev): `default-src 'self'; connect-src 'self' ipc: http://ipc.localhost; style-src 'self' 'unsafe-inline'`. `ipc:` / `http://ipc.localhost` are Tauri's local IPC endpoints (WebView2 uses the latter); without them `invoke` falls back to the slower postMessage path. `connect-src 'self'` keeps Vite's HMR websocket working in dev. Tauri adds nonces/hashes for its own inline scripts. No remote origin is allowed.
@@ -685,3 +696,18 @@ All commands are typed. TS wrappers live in `app/src/api/`.
   - `tracker-core` logic (merger, state machine, privacy, categories, stats SQL against an in-memory DB) has unit tests.
   - Platform modules get smoke tests behind `#[cfg(windows)]` and `#[ignore]` where they need a desktop session.
   - UI: Vitest for formatting and view-model helpers.
+
+### 10.1 Flavours, releases and backups
+
+- **Flavours** (§0): `tauri.conf.json` is prod. `tauri.dev.conf.json` overrides `identifier` (`com.activitytracker.app.dev`), `productName` and the window title ("Activity Tracker DEV"); `pnpm tauri dev` always passes it. Rust reads the flavour from `app.config().identifier`; the dev tray icon is embedded and chosen at run time. The data collected during development so far, in `com.activitytracker.app`, becomes the prod DB; dev starts empty or from a copy.
+- **Release (prod):** `pnpm tauri build` makes an NSIS installer (per-user install, desktop and Start-menu shortcuts). One version number in `tauri.conf.json`, `app/package.json` and the Cargo manifests, `0.<phase>.<n>` (phase 3 → `0.3.0`); a git tag `v<version>`; a short entry per release in `CHANGELOG.md`. The steps are in `docs/RELEASE.md`.
+- **DB backup before upgrade:** on start, before migrating, the app compares its version and latest migration with the DB's (`settings` key `app.last_version`, the migrations table). If either differs, it copies the DB with SQLite's online backup to `<data dir>\backups\tracker-<old version>-<UTC date>.db` and keeps the last 5. If the backup fails, the app stops with an error (log and message box) instead of migrating without one. Migrations stay forward-only; going back means reinstalling the old version and restoring a backup by hand (`docs/RELEASE.md`).
+- **Copy prod → dev:** `pnpm db:copy-prod` copies the prod DB into the dev data dir with SQLite's online backup (consistent while prod runs; prod is opened read-only). It refuses while the dev app runs and backs up the existing dev DB first.
+- **Distribution to others** (task P.4):
+  - NSIS installer with the WebView2 bootstrapper embedded, and a portable ZIP. First run needs no setup: the DB is created in the user's app data.
+  - No admin rights anywhere (HKCU only). Windows 10 1903+ / 11.
+  - The uninstaller offers to delete the user's data too (unchecked by default).
+  - Updates are a manual download; the backup before migration above applies.
+  - A user README: what is collected, that nothing leaves the PC, how Raw Input is used (event header only, never key contents), and the SmartScreen "More info → Run anyway" step while builds are unsigned.
+  - Before the first share, the release build is checked for antivirus false positives (e.g. VirusTotal on the installer and exe).
+  - Browser extension: published to the Chrome Web Store later; until then the app works without it (the Browser block then has no site data).

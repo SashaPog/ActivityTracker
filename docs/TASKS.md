@@ -86,12 +86,16 @@ Each phase ends with a **manual check** that a person can do by hand.
   *Done when:* SPEC has no statement contradicting a later task's decision found in a full scan.
 - [x] **3.5.6 Token usage review** (owner request after 3.5.1). Evaluated Graphify and Context7: neither installed (see the commit message). CLAUDE.md gets short end-of-task reports and token-saving reading rules.
   *Done when:* CLAUDE.md stays under ~80 lines.
-- [x] **3.6 Tray + window lifecycle.** Tray icon/menu (Open, Pause submenu, Resume, Quit). Close destroys the WebView; single-instance plugin; tooltip with today's used time.
+- [x] **3.6 Tray + window lifecycle.** Tray icon/menu (Open, Pause submenu, Resume, Quit). Close destroys the WebView; single-instance plugin; tooltip with today's used time. (Single instance is per flavour once 3.9 adds the dev identifier; the plugin keys its lock on the identifier, so no change here.)
   *Done when:* **manual check:** close the window, and Task Manager shows no WebView2 processes for the app; the app process is < 50 MB; the tray "Open" brings the window back; a second launch focuses the existing one.
+- [x] **3.6.1 Plan local prod and distribution** (owner request after 3.6; docs only). SPEC §0 (flavours, single instance per flavour, distribution), §7.1 (host name, pipe and extension ID per flavour; one host maps the caller origin to its pipe), §10 (autostart prod only) and new §10.1 (flavours, release, DB backup before upgrade, copy prod → dev, distribution to others); tasks 3.9 and P.4 added, 3.8 and 4.2–4.4 updated.
+  *Done when:* SPEC and TASKS describe both plans with no contradiction to existing sections.
 - [ ] **3.7 Pause.** `tracking_pause/resume`, `paused_until_ms`, the status pill and tray icon state.
   *Done when:* pausing 15 min stops new segments and resumes automatically (test with a fake clock + manual check).
-- [ ] **3.8 Autostart.** `tauri-plugin-autostart` with `--minimized`, toggle in Settings.
+- [ ] **3.8 Autostart.** `tauri-plugin-autostart` with `--minimized`, toggle in Settings. **Prod flavour only** (§10): dev never registers it and hides the toggle (until 3.9 adds flavours, a debug build counts as dev).
   *Done when:* **manual check:** with autostart enabled, after a sign-out/sign-in the app runs in the tray without opening a window.
+- [ ] **3.9 Local prod build** (owner request after 3.6; §0, §10.1). Prod and dev flavours: `tauri.dev.conf.json` (identifier `com.activitytracker.app.dev`, "Activity Tracker DEV" title), `pnpm tauri dev` always uses it; flavour read from the identifier; "DEV" in the tray tooltip and a dev tray icon; a debug build with the prod identifier refuses to start. Autostart only in prod. DB backup before migration / version change (online backup, keep 5, failure stops the start). `pnpm db:copy-prod`. NSIS installer with desktop shortcut; version `0.3.0` in all manifests, tag `v0.3.0`, `CHANGELOG.md`; `docs/RELEASE.md` with the release, backup-restore and update steps.
+  *Done when:* tests for the flavour mapping (identifier → names, pipe, host name), the backup decision (version or migration differs → backup; same → none), backup rotation (keep 5) and failure handling; **manual check:** the installed prod app and `pnpm tauri dev` run side by side with separate data dirs, a second launch of each focuses its own window, dev shows "DEV" and its own tray icon, installing a new prod version leaves a backup in `backups\`, and `pnpm db:copy-prod` fills the dev DB while prod runs.
 
 ## Phase 4: Browser extension (active tab) via Native Messaging
 
@@ -100,11 +104,11 @@ Each phase ends with a **manual check** that a person can do by hand.
 
 - [ ] **4.1 Protocol types.** `browser/protocol.rs`: serde types for all §7.3 messages and a length-prefixed framing codec (read/write, 1 MB cap).
   *Done when:* round-trip tests for every message and the framing tests (partial reads, oversize rejection) pass.
-- [ ] **4.2 native-host crate.** Add `native-host` to the workspace: stdio ⇄ pipe relay, retry every 5 s, exit on stdin EOF.
+- [ ] **4.2 native-host crate.** Add `native-host` to the workspace: stdio ⇄ pipe relay, retry every 5 s, exit on stdin EOF. One binary for both flavours: it maps the caller origin (first argument) to the prod or dev pipe and exits on an unknown origin (§7.1).
   *Done when:* an integration test with an in-process pipe server relays frames both ways; the release binary is < 1 MB.
-- [ ] **4.3 Pipe server + registration.** Named pipe with a current-user-only DACL; the app writes the host manifest and HKCU registry keys for all Chromium browsers on startup (idempotent).
+- [ ] **4.3 Pipe server + registration.** Named pipe with a current-user-only DACL; the app writes the host manifest and HKCU registry keys for all Chromium browsers on startup (idempotent). Pipe name, host name and manifest location per flavour (§7.1).
   *Done when:* after app start, `reg query` shows the keys and the manifest path exists; a test client can connect and receives `hello_ack`.
-- [ ] **4.4 Extension MV3.** `manifest.json` (fixed `key`, `tabs` + `nativeMessaging`, `incognito: not_allowed`), service worker: connect, `hello`, `tab`/`focus_none`/`keepalive`/`resync` handling, reconnect with backoff.
+- [ ] **4.4 Extension MV3.** `manifest.json` (fixed `key`, `tabs` + `nativeMessaging`, `incognito: not_allowed`), service worker: connect, `hello`, `tab`/`focus_none`/`keepalive`/`resync` handling, reconnect with backoff. Prod and dev keys (two IDs); `pnpm ext:dev` writes the gitignored `browser-extension-dev/` copy with the dev key, "DEV" name and dev host name in `flavour.js` (§7.1).
   *Done when:* **manual check:** load it unpacked in Chrome; the host process appears; switching tabs produces `tab` messages (seen in a debug log of message types only).
 - [ ] **4.5 URL normalization + tab attribution.** §5.1 normalization (with tests), §7.4 matching of tab to window, `url_id`/`site_id` on browser segments, "no extension data" fallback.
   *Done when:* unit tests for normalization (query allowlist, www, fragments) and attribution (title match, stale data) pass; **manual check:** switching between YouTube and GitHub tabs produces separate segments with domains.
@@ -185,6 +189,8 @@ YouTube genre (review after 3.4) is already planned as task 7.10.
 
 - [ ] **P.3 Rich Settings screen** (owner request after the 3.5 check). Almost every display choice is configurable, with good defaults, a search box and "reset to defaults" (per setting and for all). Examples: what each block's big number shows (used / active / open), which blocks are visible and their order, the strip merge threshold and minimum bar length, the strip height, whether the dashboard strip fits to active hours by default (4.8), "Show seconds in live timers" (default on, 3.5.4), AFK thresholds, day start hour, time format. All settings live in one settings store (typed keys with defaults and validation in Rust, one `settings_get`/`settings_set` path), so a new setting is one entry plus its control. Extends §9.7; the AFK and extension tabs from 5.5 / phase 4 move into it.
   *Done when:* to be refined with its spec addition before work starts; at least store tests (defaults, validation, reset) and a search test.
+- [ ] **P.4 Distribution to other people** (owner request after 3.6; §10.1). NSIS installer (WebView2 bootstrapper embedded) and a portable ZIP; first run needs no setup; no admin rights anywhere (HKCU only); Windows 10 1903+ / 11. Uninstaller offers to delete user data. Manual updates with the 3.9 DB backup. User README (what is collected, nothing leaves the PC, Raw Input reads event headers only, SmartScreen "More info → Run anyway" while unsigned). Antivirus false-positive check before the first share. Chrome Web Store publishing planned; the app works without the extension.
+  *Done when:* **manual check:** on a clean Windows 10 and 11 user account without admin rights, the installer and the ZIP both run with no setup; uninstall with "delete data" leaves no data dir or HKCU keys; the AV scan result is recorded in `docs/RELEASE.md`.
 
 ## Phase 8: Post-MVP (to be detailed before starting)
 
