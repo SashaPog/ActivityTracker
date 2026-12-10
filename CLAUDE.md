@@ -20,7 +20,8 @@ A personal Windows desktop app that tracks focused attention (apps, browser tabs
 - `app/src-tauri/`: Tauri commands, tray, window lifecycle.
 - `app/src/`: React UI. Typed `invoke` wrappers go in `app/src/api/`.
 - `browser-extension/`: MV3 extension.
-- `docs/`: spec and tasks.
+- `devtools/`: dev-only helpers (copy-prod-db), not shipped.
+- `docs/`: spec, tasks, design, release steps (`RELEASE.md`).
 
 ## Commands (from the repo root unless noted)
 ```
@@ -29,7 +30,8 @@ cargo clippy --workspace --all-targets -- -D warnings
 cargo test --workspace
 cargo build --workspace               # needs app/dist: run `pnpm build` in app/ first on a fresh clone
 cd app && pnpm install && pnpm typecheck && pnpm lint && pnpm test   # `pnpm format` fixes Prettier issues
-cd app && pnpm tauri dev              # run the app
+cd app && pnpm tauri dev              # run the dev flavour (own data dir; never prod)
+cd app && pnpm db:copy-prod           # copy the prod DB into dev (dev app must be quit)
 ```
 
 ## Workflow

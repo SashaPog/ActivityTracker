@@ -10,10 +10,10 @@ use std::sync::Mutex;
 
 use rusqlite::Connection;
 use tauri::{Manager, RunEvent};
+use tracker_core::flavour::Flavour;
+use tracker_core::platform::error_box;
 use tracker_core::runtime::Runtime;
 
-/// Database file name inside `app_local_data_dir` (SPEC §5).
-const DB_FILE: &str = "tracker.db";
 /// Log folder inside `app_local_data_dir` (SPEC §10).
 const LOG_DIR: &str = "logs";
 
@@ -78,8 +78,52 @@ fn start_tracker(db_path: &Path) -> tracker_core::Result<Tracker> {
     })
 }
 
+/// Shown when a debug build has the prod identifier (SPEC §0).
+const REFUSED_START: &str = "This debug build has the prod identifier, so it would write to the \
+data you use daily. Start development builds with `pnpm tauri dev`, which uses \
+tauri.dev.conf.json (the dev flavour).";
+
+/// Backs the DB up if this build is new to it (SPEC §10.1). On failure the
+/// app stops before anything opens the DB.
+fn backup_or_exit(db_path: &Path, version: &str) {
+    match tracker_core::db::backup::backup_before_upgrade(db_path, version, chrono::Utc::now()) {
+        Ok(Some(path)) => tracing::info!(
+            file = %path.file_name().map(|n| n.to_string_lossy()).unwrap_or_default(),
+            "backup made"
+        ),
+        Ok(None) => {}
+        Err(e) => {
+            tracing::error!(error = %e, "backup before upgrade failed; not starting");
+            error_box(
+                "Activity Tracker",
+                &format!(
+                    "Could not back up the database before upgrading, so the app did not start \
+                     and nothing was changed.\n\n{e}"
+                ),
+            );
+            std::process::exit(1);
+        }
+    }
+}
+
+/// Stores the version that opened the DB, for the next start's backup check.
+fn record_version(db_path: &Path, version: &str) {
+    let result = tracker_core::db::open(db_path)
+        .and_then(|c| tracker_core::db::backup::record_version(&c, version));
+    if let Err(e) = result {
+        tracing::warn!(error = %e, "app version not recorded");
+    }
+}
+
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
+    let context = tauri::generate_context!();
+    let flavour = Flavour::from_identifier(&context.config().identifier);
+    if !flavour.may_start(cfg!(debug_assertions)) {
+        eprintln!("{REFUSED_START}");
+        error_box("Activity Tracker", REFUSED_START);
+        std::process::exit(1);
+    }
     let app = tauri::Builder::default()
         // First, so a second launch only focuses this one (SPEC §1).
         .plugin(tauri_plugin_single_instance::init(|app, _args, _cwd| {
@@ -88,11 +132,17 @@ pub fn run() {
         // The tracker owns this process's keyboard/mouse Raw Input
         // registration (SPEC §2.2.1); tao must not register its own.
         .device_event_filter(tauri::DeviceEventFilter::Always)
-        .setup(|app| {
+        .setup(move |app| {
             let dir = app.path().app_local_data_dir()?;
             std::fs::create_dir_all(&dir)?;
             init_logging(&dir);
-            app.manage(start_tracker(&dir.join(DB_FILE))?);
+            tracing::info!(flavour = ?flavour, "flavour");
+            app.manage(flavour);
+            let db_path = dir.join(tracker_core::db::DB_FILE);
+            let version = app.package_info().version.to_string();
+            backup_or_exit(&db_path, &version);
+            app.manage(start_tracker(&db_path)?);
+            record_version(&db_path, &version);
             live::spawn_emitter(app.handle().clone());
             app.manage(tracking::Shown::default());
             tray::create(app.handle())?;
@@ -112,7 +162,7 @@ pub fn run() {
             tracking::tracking_pause,
             tracking::tracking_resume,
         ])
-        .build(tauri::generate_context!())
+        .build(context)
         .expect("error while building tauri application");
 
     app.run(|handle, event| match event {

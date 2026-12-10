@@ -1,0 +1,15 @@
+[package]
+name = "devtools"
+version = "0.1.0"
+description = "Development helpers (not shipped)"
+edition.workspace = true
+rust-version.workspace = true
+publish = false
+
+[dependencies]
+chrono.workspace = true
+rusqlite.workspace = true
+tracker-core = { path = "../tracker-core" }
+
+[lints]
+workspace = true

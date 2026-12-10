@@ -43,23 +43,29 @@ Out of MVP (phase 8): goals and limits, Pomodoro focus mode, history search, edi
 ### 1.1 Repository layout
 
 ```
-Cargo.toml                 workspace: tracker-core, native-host, app/src-tauri
+Cargo.toml                 workspace: tracker-core, native-host, app/src-tauri, devtools
 tracker-core/              Rust library: model, collector, state machine, privacy, categories, db, stats, platform
   src/model.rs             Heartbeat, Segment, State, Layer, ids
   src/collector/           merger.rs, state.rs (AFK machine), pending.rs, away.rs, live.rs (live snapshot), mod.rs
   src/privacy/             rules.rs, hash.rs, pin.rs, dpapi.rs
   src/categories/          rules.rs, seed.rs
-  src/db/                  schema.rs, migrations/, repo.rs (writes), settings.rs
+  src/db/                  schema.rs, migrations/, repo.rs (writes), settings.rs, backup.rs (§10.1)
+  src/flavour.rs           prod/dev names (§0, §7.1)
+  src/pause.rs             pause switch (§6.6)
   src/stats/               aggregates, timeline, heatmap, focus sessions
   src/browser/             protocol.rs (message types), pipe_server.rs
-  src/platform/windows/    window.rs, idle.rs, gamepad.rs, audio.rs, mic.rs, fullscreen.rs, events.rs, process.rs
+  src/platform/windows/    window.rs, idle.rs, gamepad.rs, audio.rs, mic.rs, fullscreen.rs, events.rs, process.rs, dialog.rs, instance.rs
   src/runtime.rs           spawns threads, wires channels, shutdown
 native-host/               tiny Rust bin: Chrome stdio <-> named pipe relay (no Tauri, no SQLite)
+devtools/                  development helpers, not shipped: copy-prod-db (§10.1)
 app/                       Tauri 2 + React + TS (pnpm)
-  src-tauri/src/           commands.rs, tray.rs, windows.rs, lib.rs
+  src-tauri/src/           commands.rs, tray.rs, tracking.rs, live.rs, lib.rs
+  src-tauri/tauri.dev.conf.json   dev flavour overlay (§10.1)
+  scripts/tauri.mjs        `pnpm tauri` wrapper: adds the dev overlay to `tauri dev`
   src/                     React UI: pages/, components/, charts/, api/ (typed invoke wrappers)
 browser-extension/         MV3 extension, plain JS (ES modules, `// @ts-check`), no build step
-docs/                      SPEC.md, TASKS.md
+docs/                      SPEC.md, TASKS.md, DESIGN.md, RELEASE.md
+CHANGELOG.md               one entry per release
 ```
 
 `native-host` is a separate crate added to the layout from `IDEA.md`. Chrome starts a fresh host process for each connection, and that process must stay tiny and must not touch the DB.
@@ -721,10 +727,10 @@ A small always-on-top window over the game showing the current game, the session
 
 ### 10.1 Flavours, releases and backups
 
-- **Flavours** (§0): `tauri.conf.json` is prod. `tauri.dev.conf.json` overrides `identifier` (`com.activitytracker.app.dev`), `productName` and the window title ("Activity Tracker DEV"); `pnpm tauri dev` always passes it. Rust reads the flavour from `app.config().identifier`; the dev tray icon is embedded and chosen at run time. The data collected during development so far, in `com.activitytracker.app`, becomes the prod DB; dev starts empty or from a copy.
+- **Flavours** (§0): `tauri.conf.json` is prod. `tauri.dev.conf.json` overrides `identifier` (`com.activitytracker.app.dev`), `productName` and the window title ("Activity Tracker DEV"); `pnpm tauri dev` always passes it (`app/scripts/tauri.mjs` adds `--config` for `dev`). Rust reads the flavour from the identifier before building the app; a debug build with the prod identifier shows an error box and exits. The dev tray icon is the app icon recoloured orange at run time, and the tooltip starts with "DEV · ". The data collected during development so far, in `com.activitytracker.app`, becomes the prod DB; dev starts empty or from a copy.
 - **Release (prod):** `pnpm tauri build` makes an NSIS installer (per-user install, desktop and Start-menu shortcuts). One version number in `tauri.conf.json`, `app/package.json` and the Cargo manifests, `0.<phase>.<n>` (phase 3 → `0.3.0`, cut in task 3.10; no prod build is installed before it); a git tag `v<version>`; a short entry per release in `CHANGELOG.md`. The steps are in `docs/RELEASE.md`.
-- **DB backup before upgrade:** on start, before migrating, the app compares its version and latest migration with the DB's (`settings` key `app.last_version`, the migrations table). If either differs, it copies the DB with SQLite's online backup to `<data dir>\backups\tracker-<old version>-<UTC date>.db` and keeps the last 5. If the backup fails, the app stops with an error (log and message box) instead of migrating without one. Migrations stay forward-only; going back means reinstalling the old version and restoring a backup by hand (`docs/RELEASE.md`).
-- **Copy prod → dev:** `pnpm db:copy-prod` copies the prod DB into the dev data dir with SQLite's online backup (consistent while prod runs; prod is opened read-only). It refuses while the dev app runs and backs up the existing dev DB first.
+- **DB backup before upgrade:** on start, before migrating, the app compares its version and latest migration with the DB's (`settings` key `app.last_version`, the migrations table). If either differs (or the DB has no recorded version, as with data from before 3.9), it copies the DB with `VACUUM INTO` (a consistent copy) to `<data dir>\backups\tracker-<old version>-<UTC date>.db` and keeps the last 5. If the backup fails, the app stops with an error (log and message box) instead of migrating without one. Migrations stay forward-only; going back means reinstalling the old version and restoring a backup by hand (`docs/RELEASE.md`).
+- **Copy prod → dev:** `pnpm db:copy-prod` copies the prod DB into the dev data dir with SQLite's online backup (consistent while prod runs; prod is opened read-only). It refuses while the dev app runs (its single-instance mutex `<identifier>-sim` exists) and backs up the existing dev DB into the dev `backups\` first. A `devtools` binary, not shipped.
 - **Distribution to others** (task P.4):
   - NSIS installer with the WebView2 bootstrapper embedded, and a portable ZIP. First run needs no setup: the DB is created in the user's app data.
   - No admin rights anywhere (HKCU only). Windows 10 1903+ / 11.

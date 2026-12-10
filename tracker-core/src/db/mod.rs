@@ -1,6 +1,10 @@
 //! SQLite storage (SPEC §5): connection setup, migrations, settings and
 //! writes. Reads for the UI live in `stats/`.
 
+/// The database file name in the data dir (SPEC §5).
+pub const DB_FILE: &str = "tracker.db";
+
+pub mod backup;
 pub mod repo;
 pub mod schema;
 pub mod settings;

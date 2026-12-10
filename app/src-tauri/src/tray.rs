@@ -18,6 +18,7 @@ use tauri::menu::{Menu, MenuEvent, MenuItem, PredefinedMenuItem, Submenu};
 use tauri::tray::{MouseButton, MouseButtonState, TrayIcon, TrayIconBuilder, TrayIconEvent};
 use tauri::{AppHandle, Manager, WebviewWindowBuilder, Wry};
 use tracker_core::collector::LiveSnapshot;
+use tracker_core::flavour::Flavour;
 use tracker_core::pause::Pause;
 use tracker_core::stats::{self, NowLabel, live_overlay};
 
@@ -86,7 +87,14 @@ pub fn create(app: &AppHandle) -> tauri::Result<TrayIcon> {
         ],
     )?;
 
-    let icon = app.default_window_icon().map(|i| i.clone().to_owned());
+    let dev = flavour(app) == Flavour::Dev;
+    let icon = app.default_window_icon().map(|i| {
+        if dev {
+            Image::new_owned(dev_icon(i.rgba()), i.width(), i.height())
+        } else {
+            i.clone().to_owned()
+        }
+    });
     let paused_icon = icon.as_ref().map(|i| {
         Image::new_owned(
             paused_icon(i.rgba(), i.width(), i.height()),
@@ -95,7 +103,7 @@ pub fn create(app: &AppHandle) -> tauri::Result<TrayIcon> {
         )
     });
     let mut builder = TrayIconBuilder::with_id(TRAY_ID)
-        .tooltip(APP_NAME)
+        .tooltip(with_label(flavour(app), APP_NAME))
         .menu(&menu)
         .show_menu_on_left_click(false)
         .on_menu_event(on_menu_event)
@@ -208,7 +216,7 @@ fn refresh_tooltip(app: &AppHandle) {
     let spawned = thread::Builder::new()
         .name("tray-tooltip".into())
         .spawn(move || {
-            let text = tooltip_now(&app);
+            let text = with_label(flavour(&app), &tooltip_now(&app));
             if let Some(tray) = app.tray_by_id(TRAY_ID)
                 && let Err(e) = tray.set_tooltip(Some(text))
             {
@@ -218,6 +226,19 @@ fn refresh_tooltip(app: &AppHandle) {
         });
     if spawned.is_err() {
         REFRESHING.store(false, Ordering::Release);
+    }
+}
+
+/// The running flavour (managed at startup; prod if missing).
+fn flavour(app: &AppHandle) -> Flavour {
+    app.try_state::<Flavour>().map_or(Flavour::Prod, |f| *f)
+}
+
+/// `text` with the flavour's marker in front: "DEV · Today: …".
+pub fn with_label(flavour: Flavour, text: &str) -> String {
+    match flavour.label() {
+        Some(label) => format!("{label} · {text}"),
+        None => text.to_owned(),
     }
 }
 
@@ -345,6 +366,22 @@ pub fn paused_icon(rgba: &[u8], width: u32, height: u32) -> Vec<u8> {
             if let Some(px) = out.get_mut(i..i + 4) {
                 px.copy_from_slice(&[color[0], color[1], color[2], 255]);
             }
+        }
+    }
+    out
+}
+
+/// The dev tray icon: `rgba` recoloured orange by brightness (alpha kept),
+/// so a dev build is told apart from prod at a glance.
+pub fn dev_icon(rgba: &[u8]) -> Vec<u8> {
+    const DARK: [u32; 3] = [70, 38, 6];
+    const LIGHT: [u32; 3] = [255, 176, 48];
+    let mut out = rgba.to_vec();
+    for px in out.chunks_exact_mut(4) {
+        let lum = (u32::from(px[0]) * 30 + u32::from(px[1]) * 59 + u32::from(px[2]) * 11) / 100;
+        for c in 0..3 {
+            let v = (DARK[c] * (255 - lum) + LIGHT[c] * lum) / 255;
+            px[c] = u8::try_from(v).unwrap_or(u8::MAX);
         }
     }
     out
@@ -565,5 +602,21 @@ mod tests {
         assert_eq!(px(23, 24), &[24, 27, 34, 255], "gap between bars");
         assert_eq!(px(20, 16), &[24, 27, 34, 255], "above the bars");
         assert_eq!(px(16, 16), &[24, 27, 34, 255], "badge corner");
+    }
+
+    #[test]
+    fn dev_builds_are_marked() {
+        assert_eq!(
+            with_label(Flavour::Prod, "Today: 1 min used"),
+            "Today: 1 min used"
+        );
+        assert_eq!(
+            with_label(Flavour::Dev, "Today: 1 min used"),
+            "DEV · Today: 1 min used"
+        );
+        let blue = [91u8, 140, 255, 200];
+        let out = dev_icon(&blue);
+        assert!(out[0] > out[2], "orange, not blue: {out:?}");
+        assert_eq!(out[3], 200, "alpha kept");
     }
 }

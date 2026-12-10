@@ -10,3 +10,11 @@ pub mod process_cache;
 
 #[cfg(windows)]
 pub mod windows;
+
+/// Shows a blocking error message (Windows); elsewhere it only logs.
+pub fn error_box(caption: &str, text: &str) {
+    #[cfg(windows)]
+    windows::error_box(caption, text);
+    #[cfg(not(windows))]
+    tracing::error!(caption, text, "error box");
+}

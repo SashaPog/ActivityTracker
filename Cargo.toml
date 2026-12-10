@@ -1,6 +1,6 @@
 [workspace]
 resolver = "3"
-members = ["tracker-core", "app/src-tauri"]
+members = ["tracker-core", "app/src-tauri", "devtools"]
 
 [workspace.package]
 edition = "2024"
