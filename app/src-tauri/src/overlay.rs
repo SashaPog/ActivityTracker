@@ -152,12 +152,14 @@ impl From<Game> for GameDto {
 enum WidgetDto {
     Pill {
         label: Option<NowLabelDto>,
+        site: Option<String>,
         state: Option<&'static str>,
         session_ms: Option<i64>,
         afk_ms: Option<i64>,
     },
     Card {
         label: Option<NowLabelDto>,
+        site: Option<String>,
         state: Option<&'static str>,
         session_ms: Option<i64>,
         bar: Option<TodayDto>,
@@ -170,6 +172,7 @@ enum WidgetDto {
     },
     Blocks {
         label: Option<NowLabelDto>,
+        site: Option<String>,
         state: Option<&'static str>,
         session_ms: Option<i64>,
         browser_ms: Option<i64>,
@@ -185,6 +188,7 @@ fn widget_dto(id: WidgetId, s: &OverlaySettings, d: &OverlayData) -> WidgetDto {
             let v = core::pill_view(d, &s.widgets.pill.items);
             WidgetDto::Pill {
                 label: v.label.map(Into::into),
+                site: v.site,
                 state: v.state.map(state_str),
                 session_ms: v.session_ms,
                 afk_ms: v.afk_ms,
@@ -194,6 +198,7 @@ fn widget_dto(id: WidgetId, s: &OverlaySettings, d: &OverlayData) -> WidgetDto {
             let v = core::card_view(d, &s.widgets.card.items);
             WidgetDto::Card {
                 label: v.label.map(Into::into),
+                site: v.site,
                 state: v.state.map(state_str),
                 session_ms: v.session_ms,
                 bar: v.bar.map(Into::into),
@@ -207,6 +212,7 @@ fn widget_dto(id: WidgetId, s: &OverlaySettings, d: &OverlayData) -> WidgetDto {
             let v = core::blocks_view(d, &s.widgets.blocks.items);
             WidgetDto::Blocks {
                 label: v.label.map(Into::into),
+                site: v.site,
                 state: v.state.map(state_str),
                 session_ms: v.session_ms,
                 browser_ms: v.browser_ms,
@@ -665,6 +671,7 @@ mod tests {
         OverlayData {
             front: Some(Front {
                 label: NowLabel::Private,
+                site: None,
                 state: FocusState::Active,
                 session_ms: Some(5000),
                 session_afk_ms: Some(0),
@@ -721,9 +728,9 @@ mod tests {
                 "align_right": false,
                 "align_bottom": true,
                 "widgets": [
-                    {"id": "pill", "label": {"type": "private"}, "state": "active",
+                    {"id": "pill", "label": {"type": "private"}, "site": null, "state": "active",
                      "session_ms": 5000, "afk_ms": null},
-                    {"id": "card", "label": {"type": "private"}, "state": "active",
+                    {"id": "card", "label": {"type": "private"}, "site": null, "state": "active",
                      "session_ms": 5000, "bar": null, "used_ms": 13, "afk_ms": 2,
                      "game_on": true,
                      "game": {"name": "Space Game", "played_ms": 7, "afk_ms": 1}}
@@ -733,7 +740,7 @@ mod tests {
         let blocks = widget_dto(WidgetId::Blocks, &s, &data());
         assert_eq!(
             serde_json::to_value(blocks).expect("json"),
-            json!({"id": "blocks", "label": {"type": "private"}, "state": "active",
+            json!({"id": "blocks", "label": {"type": "private"}, "site": null, "state": "active",
                    "session_ms": 5000, "browser_ms": 3, "games_ms": 4, "apps_ms": 6,
                    "used_ms": 13})
         );

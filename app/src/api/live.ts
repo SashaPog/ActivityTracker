@@ -36,6 +36,8 @@ export type NowLabel =
 
 export interface LiveNow {
   label: NowLabel;
+  /** With a browser in front: the tab's domain (eTLD+1), never a title or URL. */
+  site: string | null;
   state: "active" | "passive" | "afk" | "away";
   since_ms: number;
   /** Start of the shown pending time ("last 40 s pending · no input"). */

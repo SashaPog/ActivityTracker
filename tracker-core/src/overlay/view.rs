@@ -21,6 +21,8 @@ use crate::stats::{
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Front {
     pub label: NowLabel,
+    /// The site with a browser in front (task 4.6.1).
+    pub site: Option<String>,
     pub state: State,
     /// Since it last came to the front (AFK does not restart it).
     pub session_ms: Option<i64>,
@@ -239,6 +241,7 @@ pub fn overlay_data<Tz: TimeZone>(
         };
         front = Some(Front {
             label: now.label.clone(),
+            site: now.site.clone(),
             state: now.state,
             session_ms,
             session_afk_ms,
@@ -250,6 +253,7 @@ pub fn overlay_data<Tz: TimeZone>(
     let mut game = None;
     if let Some(Front {
         label: NowLabel::App(name),
+        site: None,
         ..
     }) = &front
         && let Some(app_id) = snap.current.and_then(|c| c.key.app_id)
@@ -277,6 +281,7 @@ pub fn overlay_data<Tz: TimeZone>(
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct PillView {
     pub label: Option<NowLabel>,
+    pub site: Option<String>,
     pub state: Option<State>,
     pub session_ms: Option<i64>,
     pub afk_ms: Option<i64>,
@@ -286,6 +291,7 @@ pub fn pill_view(d: &OverlayData, items: &PillItems) -> PillView {
     let f = d.front.as_ref();
     PillView {
         label: f.filter(|_| items.app).map(|f| f.label.clone()),
+        site: f.filter(|_| items.app).and_then(|f| f.site.clone()),
         state: f.filter(|_| items.app).map(|f| f.state),
         session_ms: f.filter(|_| items.session).and_then(|f| f.session_ms),
         afk_ms: f.filter(|_| items.afk).and_then(|f| f.session_afk_ms),
@@ -296,6 +302,7 @@ pub fn pill_view(d: &OverlayData, items: &PillItems) -> PillView {
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct CardView {
     pub label: Option<NowLabel>,
+    pub site: Option<String>,
     pub state: Option<State>,
     pub session_ms: Option<i64>,
     /// Today's state bar.
@@ -309,6 +316,7 @@ pub fn card_view(d: &OverlayData, items: &CardItems) -> CardView {
     let f = d.front.as_ref();
     CardView {
         label: f.filter(|_| items.state).map(|f| f.label.clone()),
+        site: f.filter(|_| items.state).and_then(|f| f.site.clone()),
         state: f.filter(|_| items.state).map(|f| f.state),
         session_ms: f.filter(|_| items.session).and_then(|f| f.session_ms),
         bar: items.bar.then_some(d.today),
@@ -321,6 +329,7 @@ pub fn card_view(d: &OverlayData, items: &CardItems) -> CardView {
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct BlocksView {
     pub label: Option<NowLabel>,
+    pub site: Option<String>,
     pub state: Option<State>,
     pub session_ms: Option<i64>,
     pub browser_ms: Option<i64>,
@@ -333,6 +342,7 @@ pub fn blocks_view(d: &OverlayData, items: &BlocksItems) -> BlocksView {
     let f = d.front.as_ref().filter(|_| items.app);
     BlocksView {
         label: f.map(|f| f.label.clone()),
+        site: f.and_then(|f| f.site.clone()),
         state: f.map(|f| f.state),
         session_ms: f.and_then(|f| f.session_ms),
         browser_ms: items.browser.then_some(d.blocks.browser_ms),
@@ -507,6 +517,7 @@ mod tests {
             v.front,
             Some(Front {
                 label: NowLabel::App("VS Code".into()),
+                site: None,
                 state: State::Afk,
                 session_ms: Some(5 * MIN + 30 * SEC),
                 session_afk_ms: Some(2 * MIN + 30 * SEC),
@@ -643,6 +654,7 @@ mod tests {
         OverlayData {
             front: Some(Front {
                 label: NowLabel::App("Space Game".into()),
+                site: None,
                 state: State::Active,
                 session_ms: Some(72 * MIN),
                 session_afk_ms: Some(4 * MIN),
@@ -664,6 +676,26 @@ mod tests {
                 afk_ms: 35 * MIN,
             }),
         }
+    }
+
+    #[test]
+    fn widgets_show_the_site_with_the_app() {
+        let mut d = sample();
+        if let Some(f) = d.front.as_mut() {
+            f.label = NowLabel::App("Google Chrome".into());
+            f.site = Some("youtube.com".into());
+        }
+        let site = Some("youtube.com".to_owned());
+        assert_eq!(pill_view(&d, &PillItems::default()).site, site);
+        assert_eq!(card_view(&d, &CardItems::default()).site, site);
+        assert_eq!(blocks_view(&d, &BlocksItems::default()).site, site);
+        // Off with the app item.
+        let off = PillItems {
+            app: false,
+            session: true,
+            afk: true,
+        };
+        assert_eq!(pill_view(&d, &off).site, None);
     }
 
     #[test]

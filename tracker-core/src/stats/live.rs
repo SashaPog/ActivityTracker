@@ -75,6 +75,9 @@ pub enum NowLabel {
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct LiveNow {
     pub label: NowLabel,
+    /// With a browser in front under its own name: the tab's registrable
+    /// domain (task 4.6.1). Never for alias, private or browser pages.
+    pub site: Option<String>,
     pub state: State,
     pub since_ms: i64,
     pub pending_since_ms: Option<i64>,
@@ -214,6 +217,24 @@ fn now_label(conn: &Connection, key: &SampleKey) -> Result<NowLabel> {
     Ok(NowLabel::App(name.unwrap_or_default()))
 }
 
+/// The registrable domain of the key's site, if it has a real one.
+fn now_site(conn: &Connection, key: &SampleKey) -> Result<Option<String>> {
+    if key.private || key.alias_id.is_some() {
+        return Ok(None);
+    }
+    let Some(site) = key.site_id else {
+        return Ok(None);
+    };
+    let domain: Option<String> = conn
+        .query_row("SELECT domain FROM sites WHERE id = ?1", [site.0], |r| {
+            r.get(0)
+        })
+        .optional()?;
+    Ok(domain
+        .filter(|d| d != crate::browser::url::BROWSER_SITE)
+        .map(|d| crate::browser::psl::registrable_domain(&d).to_owned()))
+}
+
 /// Aggregates `snap` per day (days in `tz` starting at `day_start_hour`).
 pub fn live_overlay<Tz: TimeZone>(
     conn: &Connection,
@@ -247,8 +268,14 @@ pub fn live_overlay<Tz: TimeZone>(
     let now = snap
         .current
         .map(|c| -> Result<LiveNow> {
+            let label = now_label(conn, &c.key)?;
+            let site = match label {
+                NowLabel::App(_) => now_site(conn, &c.key)?,
+                _ => None,
+            };
             Ok(LiveNow {
-                label: now_label(conn, &c.key)?,
+                label,
+                site,
                 state: c.key.state,
                 since_ms: c.since_ms,
                 pending_since_ms: snap.pending_since_ms,
@@ -456,5 +483,35 @@ mod tests {
         let o = live_overlay(&conn, &tz(), 4, &snap(Vec::new(), None)).expect("overlay");
         assert!(o.days.is_empty());
         assert!(o.now.is_none());
+    }
+
+    #[test]
+    fn now_carries_the_site_of_a_browser_tab_only() {
+        let (conn, code, ..) = db();
+        let yt = crate::db::repo::upsert_site(&conn, "m.youtube.com").expect("site");
+        let internal = crate::db::repo::upsert_site(&conn, "(browser)").expect("site");
+        let site = |k: SampleKey| {
+            live_overlay(&conn, &tz(), 4, &snap(Vec::new(), Some(k)))
+                .expect("overlay")
+                .now
+                .expect("now")
+                .site
+        };
+        let mut tab = key(State::Active, Some(code));
+        tab.site_id = Some(yt);
+        assert_eq!(site(tab), Some("youtube.com".into()));
+        // No extension data: no site.
+        assert_eq!(site(key(State::Active, Some(code))), None);
+        // Browser pages: no site shown.
+        let mut page = tab;
+        page.site_id = Some(internal);
+        assert_eq!(site(page), None);
+        // Private and alias time never show one.
+        let mut private = tab;
+        private.private = true;
+        assert_eq!(site(private), None);
+        let mut alias = tab;
+        alias.alias_id = Some(AliasId(1));
+        assert_eq!(site(alias), None);
     }
 }

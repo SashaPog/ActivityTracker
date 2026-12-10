@@ -155,6 +155,8 @@ impl From<NowLabel> for NowLabelDto {
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 pub struct LiveNowDto {
     pub label: NowLabelDto,
+    /// The site with a browser in front (registrable domain, task 4.6.1).
+    pub site: Option<String>,
     pub state: &'static str,
     pub since_ms: i64,
     /// Start of the shown pending time, if any.
@@ -165,6 +167,7 @@ impl From<LiveNow> for LiveNowDto {
     fn from(n: LiveNow) -> Self {
         Self {
             label: n.label.into(),
+            site: n.site,
             state: match n.state {
                 State::Active => "active",
                 State::Passive => "passive",
@@ -360,6 +363,7 @@ mod tests {
             v["now"],
             json!({
                 "label": {"type": "private"},
+                "site": null,
                 "state": "active",
                 "since_ms": t + 3000,
                 "pending_since_ms": t + 3000

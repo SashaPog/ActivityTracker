@@ -15,6 +15,12 @@ export function NowBar({ live }: { live: Live | null }) {
       <span className={`now-dot ${t.state}`} />
       <span className="now-label">Now</span>
       <span className="now-name">{t.label}</span>
+      {t.site !== null && (
+        <>
+          <span className="now-sep">·</span>
+          <span className="now-site">{t.site}</span>
+        </>
+      )}
       <span className="now-state">{t.stateLabel}</span>
       <span className="now-duration">
         {formatDuration(t.durationMs, { seconds: true })}

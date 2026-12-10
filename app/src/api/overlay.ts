@@ -110,6 +110,8 @@ export type WidgetPayload =
   | {
       id: "pill";
       label: NowLabel | null;
+      /** The tab's domain with a browser in front (task 4.6.1). */
+      site: string | null;
       state: FocusState | null;
       session_ms: number | null;
       afk_ms: number | null;
@@ -117,6 +119,8 @@ export type WidgetPayload =
   | {
       id: "card";
       label: NowLabel | null;
+      /** The tab's domain with a browser in front (task 4.6.1). */
+      site: string | null;
       state: FocusState | null;
       session_ms: number | null;
       bar: TodayStates | null;
@@ -129,6 +133,8 @@ export type WidgetPayload =
   | {
       id: "blocks";
       label: NowLabel | null;
+      /** The tab's domain with a browser in front (task 4.6.1). */
+      site: string | null;
       state: FocusState | null;
       session_ms: number | null;
       browser_ms: number | null;

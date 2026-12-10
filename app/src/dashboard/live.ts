@@ -156,6 +156,8 @@ export function withLive(stats: DashboardStats, live: Live | null): ShownStats {
 /** The "Now" bar's text parts. */
 export interface NowText {
   label: string;
+  /** The site after the app ("Google Chrome · youtube.com"), or `null`. */
+  site: string | null;
   state: "active" | "passive" | "afk" | "away";
   stateLabel: string;
   /** Time with the same app (or alias, private time, desktop, away). */
@@ -177,6 +179,7 @@ export function nowText(live: Live | null): NowText | null {
   if (!live || !now) return null;
   return {
     label: nowLabelText(now.label),
+    site: now.label.type === "app" ? (now.site ?? null) : null,
     state: now.state,
     stateLabel: STATE_LABELS[now.state],
     durationMs: Math.max(0, live.now_ms - now.since_ms),

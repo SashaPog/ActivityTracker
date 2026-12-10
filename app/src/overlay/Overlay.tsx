@@ -21,16 +21,20 @@ const STATE_LABELS: Record<FocusState, string> = {
 /** Dot + name: the app in front (or alias / Private time / Desktop / Away). */
 function Who({
   label,
+  site,
   state,
 }: {
   label: NowLabel | null;
+  /** The tab's domain with a browser in front (task 4.6.1). */
+  site: string | null;
   state: FocusState | null;
 }) {
   if (!label) return null;
+  const name = nowLabelText(label);
   return (
     <>
       <span className={`ov-dot ${state ?? "away"}`} />
-      <span className="ov-name">{nowLabelText(label)}</span>
+      <span className="ov-name">{site ? `${name} · ${site}` : name}</span>
     </>
   );
 }
@@ -38,7 +42,7 @@ function Who({
 function Pill({ w }: { w: Extract<WidgetPayload, { id: "pill" }> }) {
   return (
     <div className="ov-panel ov-pill">
-      <Who label={w.label} state={w.state} />
+      <Who label={w.label} site={w.site} state={w.state} />
       {w.session_ms !== null && (
         <span className="ov-clock">{formatClock(w.session_ms)}</span>
       )}
@@ -63,7 +67,7 @@ function Card({ w }: { w: Extract<WidgetPayload, { id: "card" }> }) {
     <div className="ov-panel ov-card">
       {w.label && (
         <div className="ov-head">
-          <Who label={w.label} state={w.state} />
+          <Who label={w.label} site={w.site} state={w.state} />
           {w.state && <span className="ov-badge">{STATE_LABELS[w.state]}</span>}
         </div>
       )}
@@ -115,7 +119,7 @@ function Blocks({ w }: { w: Extract<WidgetPayload, { id: "blocks" }> }) {
     <div className="ov-panel ov-blocks">
       {w.label && (
         <div className="ov-head">
-          <Who label={w.label} state={w.state} />
+          <Who label={w.label} site={w.site} state={w.state} />
           {w.session_ms !== null && (
             <span className="ov-clock right">{formatClock(w.session_ms)}</span>
           )}

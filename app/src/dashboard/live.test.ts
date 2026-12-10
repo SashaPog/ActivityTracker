@@ -185,6 +185,7 @@ describe("nowText", () => {
       ...base,
       now: {
         label: { type: "app", name: "RustRover" },
+        site: null,
         state: "active",
         since_ms: D,
         pending_since_ms: D + 60 * SEC,
@@ -192,6 +193,7 @@ describe("nowText", () => {
     });
     expect(t).toEqual({
       label: "RustRover",
+      site: null,
       state: "active",
       stateLabel: "Active",
       durationMs: 100 * SEC,
@@ -203,7 +205,13 @@ describe("nowText", () => {
     const label = (l: NonNullable<Live["now"]>["label"]) =>
       nowText({
         ...base,
-        now: { label: l, state: "active", since_ms: D, pending_since_ms: null },
+        now: {
+          label: l,
+          site: null,
+          state: "active",
+          since_ms: D,
+          pending_since_ms: null,
+        },
       })?.label;
     expect(label({ type: "private" })).toBe("Private time");
     expect(label({ type: "desktop" })).toBe("Desktop");
@@ -211,5 +219,22 @@ describe("nowText", () => {
     expect(label({ type: "alias", name: "Reading" })).toBe("Reading");
     expect(nowText(base)).toBeNull();
     expect(nowText(null)).toBeNull();
+  });
+
+  it("puts the site after a browser's name, never after other labels", () => {
+    const site = (label: NonNullable<Live["now"]>["label"]) =>
+      nowText({
+        ...base,
+        now: {
+          label,
+          site: "youtube.com",
+          state: "active",
+          since_ms: D,
+          pending_since_ms: null,
+        },
+      })?.site;
+    expect(site({ type: "app", name: "Google Chrome" })).toBe("youtube.com");
+    expect(site({ type: "private" })).toBeNull();
+    expect(site({ type: "alias", name: "Reading" })).toBeNull();
   });
 });

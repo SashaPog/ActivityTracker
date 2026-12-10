@@ -687,6 +687,16 @@ button:disabled {
   font-weight: 600;
 }
 
+/* "Google Chrome · youtube.com" (task 4.6.1) */
+.now-sep {
+  color: var(--faint);
+}
+
+.now-site {
+  font-weight: 600;
+  color: var(--link);
+}
+
 .now-state {
   padding: 2px var(--space-2);
   border-radius: var(--radius-swatch);
