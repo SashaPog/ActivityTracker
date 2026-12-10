@@ -90,7 +90,7 @@ Each phase ends with a **manual check** that a person can do by hand.
   *Done when:* **manual check:** close the window, and Task Manager shows no WebView2 processes for the app; the app process is < 50 MB; the tray "Open" brings the window back; a second launch focuses the existing one.
 - [x] **3.6.1 Plan local prod and distribution** (owner request after 3.6; docs only). SPEC §0 (flavours, single instance per flavour, distribution), §7.1 (host name, pipe and extension ID per flavour; one host maps the caller origin to its pipe), §10 (autostart prod only) and new §10.1 (flavours, release, DB backup before upgrade, copy prod → dev, distribution to others); tasks 3.9 and P.4 added, 3.8 and 4.2–4.4 updated.
   *Done when:* SPEC and TASKS describe both plans with no contradiction to existing sections.
-- [ ] **3.7 Pause.** `tracking_pause/resume`, `paused_until_ms`, the status pill and tray icon state.
+- [x] **3.7 Pause.** `tracking_pause/resume`, `paused_until_ms`, the status pill (the sidebar status box of the mockup, §9.1) and tray icon state.
   *Done when:* pausing 15 min stops new segments and resumes automatically (test with a fake clock + manual check).
 - [ ] **3.8 Autostart.** `tauri-plugin-autostart` with `--minimized`, toggle in Settings. **Prod flavour only** (§10): dev never registers it and hides the toggle (until 3.9 adds flavours, a debug build counts as dev).
   *Done when:* **manual check:** with autostart enabled, after a sign-out/sign-in the app runs in the tray without opening a window.

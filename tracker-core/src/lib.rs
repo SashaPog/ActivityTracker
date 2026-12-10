@@ -8,6 +8,7 @@ pub mod db;
 pub mod error;
 pub mod logging;
 pub mod model;
+pub mod pause;
 pub mod platform;
 pub mod runtime;
 pub mod stats;

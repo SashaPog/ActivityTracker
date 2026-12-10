@@ -2,6 +2,7 @@
 
 mod commands;
 mod live;
+mod tracking;
 mod tray;
 
 use std::path::{Path, PathBuf};
@@ -93,7 +94,10 @@ pub fn run() {
             init_logging(&dir);
             app.manage(start_tracker(&dir.join(DB_FILE))?);
             live::spawn_emitter(app.handle().clone());
+            app.manage(tracking::Shown::default());
             tray::create(app.handle())?;
+            // Shows a pause restored from the DB in the tray.
+            tracking::sync(app.handle());
             Ok(())
         })
         .invoke_handler(tauri::generate_handler![
@@ -104,6 +108,9 @@ pub fn run() {
             commands::stats_current_day,
             commands::settings_get,
             commands::app_set_kind,
+            tracking::tracking_status,
+            tracking::tracking_pause,
+            tracking::tracking_resume,
         ])
         .build(tauri::generate_context!())
         .expect("error while building tauri application");

@@ -1,8 +1,14 @@
-//! Reads of the `settings` table (SPEC §5): JSON values by key.
+//! The `settings` table (SPEC §5): JSON values by key.
 
 use rusqlite::{Connection, OptionalExtension};
 
 use crate::error::Result;
+use crate::pause::Pause;
+
+/// Settings key for the current pause (SPEC §6.6): a number is the wall
+/// time it ends (UTC epoch ms), `null` means until resumed; no row means
+/// not paused.
+pub const PAUSED_UNTIL_MS: &str = "tracking.paused_until_ms";
 
 /// Settings key for the hour the day starts at (SPEC §5.2).
 pub const DAY_START_HOUR: &str = "day_start_hour";
@@ -34,6 +40,46 @@ pub fn day_start_hour(conn: &Connection) -> Result<u32> {
             Ok(DEFAULT_DAY_START_HOUR)
         }
     }
+}
+
+/// The stored pause, `None` when not paused. An invalid value is logged and
+/// read as not paused.
+pub fn paused_until(conn: &Connection) -> Result<Option<Pause>> {
+    let Some(raw) = get_setting(conn, PAUSED_UNTIL_MS)? else {
+        return Ok(None);
+    };
+    let raw = raw.trim();
+    if raw == "null" {
+        return Ok(Some(Pause::UntilResumed));
+    }
+    match raw.parse::<i64>() {
+        Ok(t) => Ok(Some(Pause::Until(t))),
+        Err(_) => {
+            tracing::warn!(
+                key = PAUSED_UNTIL_MS,
+                len = raw.len(),
+                "invalid setting value; not paused"
+            );
+            Ok(None)
+        }
+    }
+}
+
+/// Stores the pause; `None` removes it.
+pub fn set_paused_until(conn: &Connection, pause: Option<Pause>) -> Result<()> {
+    let value = match pause {
+        None => {
+            conn.execute("DELETE FROM settings WHERE key = ?1", [PAUSED_UNTIL_MS])?;
+            return Ok(());
+        }
+        Some(Pause::UntilResumed) => "null".to_owned(),
+        Some(Pause::Until(t)) => t.to_string(),
+    };
+    conn.execute(
+        "INSERT OR REPLACE INTO settings (key, value) VALUES (?1, ?2)",
+        [PAUSED_UNTIL_MS, value.as_str()],
+    )?;
+    Ok(())
 }
 
 #[cfg(test)]
@@ -71,5 +117,26 @@ mod tests {
             set(&conn, DAY_START_HOUR, bad);
             assert_eq!(day_start_hour(&conn).expect("read"), 4, "value {bad:?}");
         }
+    }
+
+    #[test]
+    fn pause_round_trips() {
+        let conn = open_in_memory().expect("db");
+        assert_eq!(paused_until(&conn).expect("read"), None);
+        for p in [
+            Some(Pause::Until(1_765_000_000_000)),
+            Some(Pause::UntilResumed),
+            None,
+        ] {
+            set_paused_until(&conn, p).expect("write");
+            assert_eq!(paused_until(&conn).expect("read"), p);
+        }
+    }
+
+    #[test]
+    fn invalid_pause_reads_as_not_paused() {
+        let conn = open_in_memory().expect("db");
+        set(&conn, PAUSED_UNTIL_MS, "\"soon\"");
+        assert_eq!(paused_until(&conn).expect("read"), None);
     }
 }

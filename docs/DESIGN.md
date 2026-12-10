@@ -90,4 +90,4 @@ Both are bundled from npm (`@fontsource-variable/inter`, `@fontsource-variable/s
 
 ## Not built yet
 
-These mockup elements belong to later tasks: the tracking status and pause box in the sidebar (3.7), site and app names under the block numbers (Intermediate data; sites arrive in phase 4), and everything in the Detailed mockup (phase 7).
+These mockup elements belong to later tasks: site and app names under the block numbers (Intermediate data; sites arrive in phase 4), and everything in the Detailed mockup (phase 7).

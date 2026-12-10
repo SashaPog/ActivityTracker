@@ -5,12 +5,16 @@ import {
   ApiError,
   appSetKind,
   onLive,
+  onTracking,
   statsBlocks,
   statsCurrentDay,
   statsStrips,
   statsSummary,
   statsTop,
   toApiError,
+  trackingPause,
+  trackingResume,
+  trackingStatus,
 } from ".";
 
 vi.mock("@tauri-apps/api/core", () => ({ invoke: vi.fn() }));
@@ -112,5 +116,34 @@ describe("onLive", () => {
     handler({ event: "live", id: 1, payload });
     expect(got).toEqual([payload]);
     expect(un).toBe(unlisten);
+  });
+});
+
+describe("tracking wrappers", () => {
+  it("sends minutes, or null until resumed", async () => {
+    invokeMock.mockResolvedValue(null);
+    await trackingPause(15);
+    await trackingPause(null);
+    await trackingResume();
+    expect(invokeMock.mock.calls).toEqual([
+      ["tracking_pause", { minutes: 15 }],
+      ["tracking_pause", { minutes: null }],
+      ["tracking_resume", undefined],
+    ]);
+  });
+
+  it("returns the status and passes tracking events on", async () => {
+    const status = { paused: true, paused_until_ms: 42 };
+    invokeMock.mockResolvedValue(status);
+    expect(await trackingStatus()).toEqual(status);
+    const listenMock = vi.mocked(listen);
+    listenMock.mockReset();
+    listenMock.mockResolvedValue(vi.fn());
+    const got: unknown[] = [];
+    await onTracking((s) => got.push(s));
+    const [name, handler] = listenMock.mock.calls[0] ?? [];
+    expect(name).toBe("tracking");
+    handler({ event: "tracking", id: 1, payload: status });
+    expect(got).toEqual([status]);
   });
 });

@@ -225,7 +225,8 @@ fn live_payload(app: &AppHandle) -> Option<LiveDto> {
 }
 
 /// Starts the thread that sends the `live` event every second while a
-/// window exists. It logs when sending starts and stops, with the count.
+/// window exists, and checks every second whether the pause changed. It
+/// logs when sending starts and stops, with the count.
 pub fn spawn_emitter(app: AppHandle) {
     let spawned = thread::Builder::new()
         .name("live-ui".into())
@@ -234,6 +235,8 @@ pub fn spawn_emitter(app: AppHandle) {
             let mut sent: u64 = 0;
             loop {
                 thread::sleep(PERIOD);
+                // A timed pause ends in the sampler: tell the tray and UI.
+                crate::tracking::sync(&app);
                 let now_open = !app.webview_windows().is_empty();
                 if now_open != open {
                     open = now_open;

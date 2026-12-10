@@ -1,5 +1,6 @@
 import type { ReactNode } from "react";
 import { icons, Logo } from "./icons";
+import { StatusBox } from "./StatusBox";
 
 /** The left nav's screens (SPEC §9.1). */
 export type Screen =
@@ -63,6 +64,7 @@ export function Nav({
           </li>
         ))}
       </ul>
+      <StatusBox />
     </nav>
   );
 }

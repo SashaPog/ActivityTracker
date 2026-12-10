@@ -456,7 +456,10 @@ Precedence is most specific first (`url` > `domain` (longest) > `title` > `app`)
 - **Incognito / InPrivate:** the extension never runs in incognito (`"incognito": "not_allowed"`). When a browser is foreground and the extension reports `focus: none` while that browser's process is focused, the segment is stored as `app = browser`, no title, no URL, `private = 1`, labelled "Private browsing". Title fallback patterns (`InPrivate`, `Incognito`) do the same when no extension is connected.
 - **Extension disconnected:** if any `domain`/`url` privacy rule exists, browser window titles from browsers without a fresh extension state (< 5 s) are **not stored**. The UI warns "Extension not connected: browser titles not recorded".
 - **Blacklist:** `blacklist.apps`; behaves like an `ignore` app rule.
-- **Pause N minutes:** `tracking.paused_until_ms`. No samples at all; the UI shows "Paused".
+- **Pause** (15 min / 30 min / 1 h from the tray, 15 min from the sidebar, or until resumed): stored in `tracking.paused_until_ms` (the end as UTC epoch ms, or JSON `null` for until resumed; no row = not paused), so it survives a restart; a stored pause that ran out is dropped on start.
+  - No samples at all: the sampler skips its tick. The open segment ends at the pause and is written at once; pending time stays `active`, as when going away. Paused time has no segments and shows as "No data" (never `away/unknown`: pause and resume count as system events for the §2.3 gap rule).
+  - A timed pause ends by itself on the first tick at or after its end. Resuming counts as input, like leaving away; if the session was locked meanwhile, an `away` segment starts at the resume instead. Lock and unlock while paused store nothing.
+  - The UI shows "Paused · 12 min left" or "Paused until resumed"; the tray icon turns grey with a pause badge and its tooltip names the pause.
 - **Private mode** ("everything now = Private time"): all main samples become `private = 1` with no app/title/url until turned off; state is still computed.
 - **Quick add:**
   - The extension's "Hide this site" offers *Ignore* or *Alias…*. It creates a `domain` rule for the current host; the alias name is chosen in the popup from existing aliases or typed new, with the neutral-name hint.
@@ -574,7 +577,8 @@ The genre YouTube gives a video (its category: "Music", "Gaming", "Education", �
 - **Visual design:** `docs/DESIGN.md` (tokens in `app/src/styles/tokens.css`); every UI task uses its tokens.
 - **Close button** hides to the tray: the window is destroyed and the tray stays. Quit is in the tray menu only.
 - **Left nav:** Dashboard, Timeline, Reports, Categories, Privacy, Settings.
-- **Top bar:** range picker (Day / Week / Month, with ◀ ▶ and "Today"; weeks run Monday–Sunday; ▶ and "Today" are disabled on the range containing today; switching Day/Week/Month keeps the selected day; when `day_start_hour` is not 0, a muted "day starts at 04:00" note sits next to the date under the header title so that 02:00 belonging to the previous day does not look like a bug), detail-level switch (Compact · Intermediate · Detailed), tracking status pill (Tracking / Paused 12 min / Private / AFK).
+- **Top bar:** range picker (Day / Week / Month, with ◀ ▶ and "Today"; weeks run Monday–Sunday; ▶ and "Today" are disabled on the range containing today; switching Day/Week/Month keeps the selected day; when `day_start_hour` is not 0, a muted "day starts at 04:00" note sits next to the date under the header title so that 02:00 belonging to the previous day does not look like a bug), detail-level switch (Compact · Intermediate · Detailed).
+- **Tracking status box** at the bottom of the left nav (per the mockup): a dot and "Tracking" / "AFK" (live state) / "Paused · 12 min left" / "Paused until resumed" (Private arrives in phase 6), and a "Pause 15 min" or "Resume" button. Other pause lengths are in the tray menu.
 - Time format "3 h 20 min"; under 1 min "45 s". Live timers show seconds ("54 min 12 s", ticking every second): the summary, its parts and the blocks on today's day view, and the Now bar (task 3.5.4; P.3 adds the setting "Show seconds in live timers", default on). Past days, weeks and months show minutes. Shown parts are rounded so they add up to the shown total.
 
 ### 9.2 Display modes (Dashboard)
@@ -637,7 +641,7 @@ Blocks: **Browser**, **Games**, **Apps**, plus summary cards (Active/Passive/AFK
 
 - **Icon** reflects the state: tracking, paused, private, AFK (grey).
 - **Tooltip:** "Today: 5 h 12 min used · now: <app or alias or Private time>". Uses the privacy-filtered live sample. Refreshed when the pointer enters the icon (no timer), from stored time up to the settled point plus the live overlay (incl. pending); "now" is Desktop or Away when nothing is in front.
-- **Left click** opens the dashboard; the menu is on right click. Items of later phases (widget, private mode, hide current app) are added by their tasks; Pause and Resume stay disabled until 3.7.
+- **Left click** opens the dashboard; the menu is on right click. Items of later phases (widget, private mode, hide current app) are added by their tasks. Resume is enabled only while paused; picking a Pause length while paused changes how long.
 - **Menu:**
   - Open dashboard
   - Show widget
@@ -671,7 +675,7 @@ All commands are typed. TS wrappers live in `app/src/api/`.
 | Categories | `categories_list/create/update/delete`, `category_rules_*`, `category_rule_test(input)` |
 | Privacy | `privacy_rules_list` 🔒, `privacy_rule_add`, `privacy_rule_update` 🔒, `privacy_rule_delete` 🔒, `aliases_*`, `privacy_purge_past(rule_id)` 🔒 |
 | PIN | `pin_status`, `pin_set` (🔒 if set), `pin_unlock(pin)`, `pin_lock` |
-| Tracking | `tracking_status`, `tracking_pause(minutes?)`, `tracking_resume`, `private_mode_set(on)` (🔒 to turn off), `hide_current_app` |
+| Tracking | `tracking_status` (`{paused, paused_until_ms}`, the latter `null` until resumed; the `tracking` event carries the same on every change, including a pause running out), `tracking_pause(minutes?)` (1–1440, `null` = until resumed), `tracking_resume`, `private_mode_set(on)` (🔒 to turn off), `hide_current_app` |
 | Settings | `settings_get`, `settings_set(key, value)`, `apps_list`, `app_set_kind(id, kind or null)`, `app_update(id, threshold?, policy?)` |
 
 🔒 = requires an unlocked PIN session (when a PIN is set).

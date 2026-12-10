@@ -3,7 +3,9 @@
 //! Closing the dashboard destroys its WebView; the app keeps running in the
 //! tray and the window is recreated from the config on "Open dashboard".
 //! The tooltip ("Today: 5 h 12 min used · now: …") is refreshed when the
-//! pointer enters the icon, from the privacy-filtered live snapshot.
+//! pointer enters the icon, from the privacy-filtered live snapshot. While
+//! tracking is paused the icon is grey with a pause badge, the tooltip says
+//! so and Resume is enabled (task 3.7).
 
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::thread;
@@ -11,10 +13,12 @@ use std::time::Duration;
 
 use chrono::{Local, TimeZone};
 use rusqlite::Connection;
+use tauri::image::Image;
 use tauri::menu::{Menu, MenuEvent, MenuItem, PredefinedMenuItem, Submenu};
 use tauri::tray::{MouseButton, MouseButtonState, TrayIcon, TrayIconBuilder, TrayIconEvent};
-use tauri::{AppHandle, Manager, WebviewWindowBuilder};
+use tauri::{AppHandle, Manager, WebviewWindowBuilder, Wry};
 use tracker_core::collector::LiveSnapshot;
+use tracker_core::pause::Pause;
 use tracker_core::stats::{self, NowLabel, live_overlay};
 
 use crate::Tracker;
@@ -40,15 +44,21 @@ mod id {
     pub const QUIT: &str = "quit";
 }
 
-/// Creates the tray icon with its menu. Pause and Resume are shown disabled
-/// until pausing exists (task 3.7).
+/// What the tray changes when the pause does.
+struct TrayState {
+    resume: MenuItem<Wry>,
+    icon: Option<Image<'static>>,
+    paused_icon: Option<Image<'static>>,
+}
+
+/// Creates the tray icon with its menu. Resume is enabled while paused.
 pub fn create(app: &AppHandle) -> tauri::Result<TrayIcon> {
     let open = MenuItem::with_id(app, id::OPEN, "Open dashboard", true, None::<&str>)?;
     let pause = Submenu::with_id_and_items(
         app,
         "pause",
         "Pause",
-        false,
+        true,
         &[
             &MenuItem::with_id(app, id::PAUSE_15, "15 min", true, None::<&str>)?,
             &MenuItem::with_id(app, id::PAUSE_30, "30 min", true, None::<&str>)?,
@@ -76,21 +86,65 @@ pub fn create(app: &AppHandle) -> tauri::Result<TrayIcon> {
         ],
     )?;
 
+    let icon = app.default_window_icon().map(|i| i.clone().to_owned());
+    let paused_icon = icon.as_ref().map(|i| {
+        Image::new_owned(
+            paused_icon(i.rgba(), i.width(), i.height()),
+            i.width(),
+            i.height(),
+        )
+    });
     let mut builder = TrayIconBuilder::with_id(TRAY_ID)
         .tooltip(APP_NAME)
         .menu(&menu)
         .show_menu_on_left_click(false)
         .on_menu_event(on_menu_event)
         .on_tray_icon_event(on_tray_event);
-    if let Some(icon) = app.default_window_icon() {
+    if let Some(icon) = &icon {
         builder = builder.icon(icon.clone());
     }
-    builder.build(app)
+    let tray = builder.build(app)?;
+    app.manage(TrayState {
+        resume,
+        icon,
+        paused_icon,
+    });
+    Ok(tray)
+}
+
+/// Shows `pause` in the tray: icon, Resume item and tooltip.
+pub fn show_pause(app: &AppHandle, pause: Option<Pause>) {
+    let Some(state) = app.try_state::<TrayState>() else {
+        return;
+    };
+    let _ = state.resume.set_enabled(pause.is_some());
+    if let Some(tray) = app.tray_by_id(TRAY_ID) {
+        let icon = if pause.is_some() {
+            &state.paused_icon
+        } else {
+            &state.icon
+        };
+        if let Err(e) = tray.set_icon(icon.clone()) {
+            tracing::warn!(error = %e, "tray icon not set");
+        }
+    }
+    refresh_tooltip(app);
+}
+
+fn pause_for(app: &AppHandle, minutes: Option<u32>) {
+    if let Err(e) = crate::tracking::pause(app, minutes) {
+        tracing::error!(error = %e, "pause failed");
+    }
 }
 
 fn on_menu_event(app: &AppHandle, event: MenuEvent) {
     match event.id().as_ref() {
         id::OPEN => open_dashboard(app),
+        id::PAUSE_15 => pause_for(app, Some(15)),
+        id::PAUSE_30 => pause_for(app, Some(30)),
+        id::PAUSE_60 => pause_for(app, Some(60)),
+        id::PAUSE_UNTIL_RESUMED => pause_for(app, None),
+        id::RESUME => crate::tracking::resume(app),
         // `exit` lets `RunEvent::Exit` stop the tracker and flush.
         id::QUIT => app.exit(0),
         _ => {}
@@ -177,8 +231,9 @@ fn tooltip_now(app: &AppHandle) -> String {
         .ok()
         .and_then(|rt| rt.as_ref()?.live_snapshot(SNAPSHOT_TIMEOUT));
     let now_ms = chrono::Utc::now().timestamp_millis();
+    let pause = crate::tracking::current(app);
     let result = match tracker.reader.lock() {
-        Ok(conn) => tooltip_in(&conn, &Local, snap.as_ref(), now_ms),
+        Ok(conn) => tooltip_in(&conn, &Local, snap.as_ref(), now_ms, pause),
         Err(_) => return APP_NAME.to_owned(),
     };
     match result {
@@ -190,17 +245,18 @@ fn tooltip_now(app: &AppHandle) -> String {
     }
 }
 
-/// The tooltip for "today" in `tz`: stored used time up to the snapshot's
-/// settled point plus the live (incl. pending) used time after it. Without
-/// a snapshot (tracker not running) only stored time counts.
+/// The tooltip for "today" (at `now_ms`) in `tz`: stored used time up to
+/// the snapshot's settled point plus the live (incl. pending) used time
+/// after it. Without a snapshot (tracker not running) only stored time
+/// counts. While paused it names the pause instead of what is in front.
 pub fn tooltip_in<Tz: TimeZone>(
     conn: &Connection,
     tz: &Tz,
     snap: Option<&LiveSnapshot>,
     now_ms: i64,
+    pause: Option<Pause>,
 ) -> Result<String, CommandError> {
     let hour = tracker_core::db::settings::day_start_hour(conn)?;
-    let now_ms = snap.map_or(now_ms, |s| s.now_ms);
     let day = stats::day_of(tz, now_ms, hour)?;
     let range = stats::day_range(tz, day, hour)?;
     let settled = snap.map_or(now_ms, |s| s.settled_ms);
@@ -214,7 +270,24 @@ pub fn tooltip_in<Tz: TimeZone>(
         }
         now = overlay.now.map(|n| n.label);
     }
+    if let Some(p) = pause {
+        return Ok(paused_text(used, p, now_ms));
+    }
     Ok(tooltip_text(used, now.as_ref()))
+}
+
+/// "Today: 5 h 12 min used · paused, 12 min left" (or "until resumed").
+pub fn paused_text(used_ms: i64, pause: Pause, now_ms: i64) -> String {
+    let rest = match pause {
+        // Rounded up: "1 min left" until the very end.
+        Pause::Until(t) => {
+            let left_ms = t.saturating_sub(now_ms).max(0);
+            let minutes = (left_ms + 59_999) / 60_000;
+            format!("paused, {} left", format_duration(minutes * 60_000))
+        }
+        Pause::UntilResumed => "paused until resumed".to_owned(),
+    };
+    format!("Today: {} used · {rest}", format_duration(used_ms))
 }
 
 /// "Today: 5 h 12 min used · now: Chrome". Names only, never titles.
@@ -235,6 +308,46 @@ pub fn tooltip_text(used_ms: i64, now: Option<&NowLabel>) -> String {
         text.push('…');
     }
     text
+}
+
+/// The paused tray icon: `rgba` (`width` × `height`) greyed and dimmed,
+/// with a white pause sign on a dark badge in the lower right corner.
+pub fn paused_icon(rgba: &[u8], width: u32, height: u32) -> Vec<u8> {
+    let (w, h) = (width as usize, height as usize);
+    let mut out = rgba.to_vec();
+    for px in out.chunks_exact_mut(4) {
+        let lum = (u32::from(px[0]) * 30 + u32::from(px[1]) * 59 + u32::from(px[2]) * 11) / 100;
+        // Dimmed to 60 %; fits in u8 since lum <= 255.
+        let grey = u8::try_from(lum * 3 / 5).unwrap_or(u8::MAX);
+        px[0] = grey;
+        px[1] = grey;
+        px[2] = grey;
+    }
+    // Badge: the lower right 55 % square; bars inside it.
+    let side = w.min(h) * 55 / 100;
+    let (bx, by) = (w - side, h - side);
+    let bar_w = (side * 22 / 100).max(1);
+    let gap = (side * 16 / 100).max(1);
+    let bar_h = side * 60 / 100;
+    let bars_x = bx + (side - 2 * bar_w - gap) / 2;
+    let bars_y = by + (side - bar_h) / 2;
+    for y in by..h {
+        for x in bx..w {
+            let in_bar = (bars_y..bars_y + bar_h).contains(&y)
+                && ((bars_x..bars_x + bar_w).contains(&x)
+                    || (bars_x + bar_w + gap..bars_x + 2 * bar_w + gap).contains(&x));
+            let color = if in_bar {
+                [255, 255, 255]
+            } else {
+                [24, 27, 34]
+            };
+            let i = (y * w + x) * 4;
+            if let Some(px) = out.get_mut(i..i + 4) {
+                px.copy_from_slice(&[color[0], color[1], color[2], 255]);
+            }
+        }
+    }
+    out
 }
 
 /// Same format as the UI's `formatDuration`: "42 s", "12 min", "5 h 12 min".
@@ -360,12 +473,12 @@ mod tests {
         };
         // 50 min + 1 min stored, 1 min live, 30 s pending.
         assert_eq!(
-            tooltip_in(&conn, &tz, Some(&snap), 0).expect("tooltip"),
+            tooltip_in(&conn, &tz, Some(&snap), snap.now_ms, None).expect("tooltip"),
             "Today: 52 min used · now: VS Code"
         );
         // No tracker: stored time up to now, no "now".
         assert_eq!(
-            tooltip_in(&conn, &tz, None, t + 120_000).expect("tooltip"),
+            tooltip_in(&conn, &tz, None, t + 120_000, None).expect("tooltip"),
             "Today: 52 min used"
         );
     }
@@ -394,7 +507,63 @@ mod tests {
             }),
             pending_since_ms: None,
         };
-        let text = tooltip_in(&conn, &tz, Some(&snap), 0).expect("tooltip");
+        let text = tooltip_in(&conn, &tz, Some(&snap), t + 5000, None).expect("tooltip");
         assert_eq!(text, "Today: 5 s used · now: Private time");
+    }
+
+    #[test]
+    fn paused_tooltip_names_the_pause() {
+        let used = (5 * 60 + 12) * 60_000;
+        assert_eq!(
+            paused_text(used, Pause::Until(1_000_000), 1_000_000 - 12 * 60_000),
+            "Today: 5 h 12 min used · paused, 12 min left"
+        );
+        assert_eq!(
+            paused_text(used, Pause::Until(1_000_000), 1_000_000 - 1000),
+            "Today: 5 h 12 min used · paused, 1 min left"
+        );
+        assert_eq!(
+            paused_text(used, Pause::UntilResumed, 0),
+            "Today: 5 h 12 min used · paused until resumed"
+        );
+    }
+
+    #[test]
+    fn paused_tooltip_uses_stored_time_without_now() {
+        let conn = tracker_core::db::open_in_memory().expect("db");
+        let tz = FixedOffset::east_opt(0).expect("offset");
+        let d = stats::day_range(&tz, NaiveDate::from_ymd_opt(2026, 12, 9).expect("d"), 4)
+            .expect("day");
+        let text = tooltip_in(
+            &conn,
+            &tz,
+            None,
+            d.from_ms + 1000,
+            Some(Pause::UntilResumed),
+        )
+        .expect("tooltip");
+        assert_eq!(text, "Today: 0 s used · paused until resumed");
+    }
+
+    #[test]
+    fn paused_icon_is_grey_with_a_white_pause_sign() {
+        let (w, h) = (32u32, 32u32);
+        let rgba: Vec<u8> = [91u8, 140, 255, 255].repeat((w * h) as usize);
+        let out = paused_icon(&rgba, w, h);
+        assert_eq!(out.len(), rgba.len());
+        let px = |x: usize, y: usize| &out[(y * 32 + x) * 4..(y * 32 + x) * 4 + 4];
+        let top_left = px(2, 2);
+        assert!(
+            top_left[0] == top_left[1] && top_left[1] == top_left[2],
+            "grey"
+        );
+        assert!(top_left[0] < 140, "dimmed");
+        // Badge: x, y in 15..32; bars 3 px wide at x 19..22 and 24..27,
+        // y 18..28.
+        assert_eq!(px(20, 24), &[255, 255, 255, 255], "left bar");
+        assert_eq!(px(25, 24), &[255, 255, 255, 255], "right bar");
+        assert_eq!(px(23, 24), &[24, 27, 34, 255], "gap between bars");
+        assert_eq!(px(20, 16), &[24, 27, 34, 255], "above the bars");
+        assert_eq!(px(16, 16), &[24, 27, 34, 255], "badge corner");
     }
 }

@@ -432,7 +432,10 @@ mod tests {
                         let _ = ack.try_send(());
                         got.push(SystemEventKind::EndSession);
                     }
-                    CollectorMsg::Heartbeat(_) | CollectorMsg::Snapshot(_) => {}
+                    CollectorMsg::Heartbeat(_)
+                    | CollectorMsg::Snapshot(_)
+                    | CollectorMsg::Pause { .. }
+                    | CollectorMsg::Resume { .. } => {}
                 }
             }
             got

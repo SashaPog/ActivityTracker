@@ -16,6 +16,11 @@
 //! what is queued, flushes the open segment and exits. On log off / shut
 //! down the system-events thread instead asks the running collector for a
 //! synchronous flush ([`EventSink::flush`]) before Windows ends the process.
+//!
+//! Pause (SPEC §6.6): [`Runtime::pause`] sets the shared [`PauseSwitch`] and
+//! tells the collector, which closes the open segment and stores the pause.
+//! While paused the sampler takes no samples; it ends a timed pause itself
+//! when its time has come. A pause stored in the DB is restored on start.
 
 use std::sync::Arc;
 use std::sync::mpsc::{self, RecvTimeoutError};
@@ -27,6 +32,7 @@ use rusqlite::Connection;
 use crate::collector::{Collector, LiveSnapshot};
 use crate::error::{Error, Result};
 use crate::model::{Clock, Heartbeat, SystemEvent, SystemEventKind};
+use crate::pause::{Pause, PauseSwitch};
 
 /// Sampler period (SPEC §2.1).
 pub const TICK_MS: u64 = 1000;
@@ -47,6 +53,17 @@ pub enum CollectorMsg {
     Flush(mpsc::SyncSender<()>),
     /// Reply with the live snapshot (task 3.5.1).
     Snapshot(mpsc::SyncSender<LiveSnapshot>),
+    /// Pause tracking at `ts_ms` (or change how long); stored in the DB.
+    Pause {
+        ts_ms: i64,
+        mono_ms: u64,
+        pause: Pause,
+    },
+    /// Resume tracking at `ts_ms`, unless a new pause is set by then.
+    Resume {
+        ts_ms: i64,
+        mono_ms: u64,
+    },
 }
 
 /// Lets an event source talk to the collector: stamps events with the
@@ -112,16 +129,25 @@ pub fn next_deadline(origin: u64, period: u64, now: u64) -> u64 {
 }
 
 /// The running tracker threads. Stops them on drop.
-#[derive(Debug)]
 pub struct Runtime {
     /// Kept to hand out [`EventSink`]s; dropped on shutdown so the
     /// collector's channel can close.
     sink: Option<EventSink>,
+    pause: Arc<PauseSwitch>,
+    clock: Arc<dyn Clock>,
     #[cfg(windows)]
     events: Option<crate::platform::windows::SystemEventsThread>,
     stop_tx: Option<mpsc::Sender<()>>,
     sampler: Option<JoinHandle<()>>,
     collector: Option<JoinHandle<()>>,
+}
+
+impl std::fmt::Debug for Runtime {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("Runtime")
+            .field("pause", &self.pause.get())
+            .finish_non_exhaustive()
+    }
 }
 
 impl Runtime {
@@ -161,7 +187,41 @@ impl Runtime {
         self.sink.as_ref()?.live_snapshot(timeout)
     }
 
-    /// Starts the sampler and collector threads.
+    /// The current pause, `None` while tracking.
+    pub fn pause_state(&self) -> Option<Pause> {
+        self.pause.get()
+    }
+
+    /// Pauses tracking now, or changes how long an ongoing pause lasts.
+    pub fn pause(&self, pause: Pause) {
+        self.pause.set(Some(pause));
+        if let Some(sink) = &self.sink {
+            let msg = CollectorMsg::Pause {
+                ts_ms: self.clock.now_ms(),
+                mono_ms: self.clock.mono_ms(),
+                pause,
+            };
+            let _ = sink.tx.send(msg);
+        }
+    }
+
+    /// Resumes tracking now. False if it was not paused.
+    pub fn resume(&self) -> bool {
+        if self.pause.set(None).is_none() {
+            return false;
+        }
+        if let Some(sink) = &self.sink {
+            let msg = CollectorMsg::Resume {
+                ts_ms: self.clock.now_ms(),
+                mono_ms: self.clock.mono_ms(),
+            };
+            let _ = sink.tx.send(msg);
+        }
+        true
+    }
+
+    /// Starts the sampler and collector threads, paused if the DB holds a
+    /// pause that has not run out.
     ///
     /// `conn` must be configured and migrated; the collector thread owns it.
     /// `make_source` runs on the sampler thread, so the source itself need not
@@ -180,19 +240,49 @@ impl Runtime {
         let (stop_tx, stop_rx) = mpsc::channel::<()>();
         let sink = EventSink::new(msg_tx.clone(), Arc::clone(&clock));
 
+        let mut initial = crate::db::settings::paused_until(&conn)?;
+        if initial.is_some_and(|p| p.is_over(clock.now_ms())) {
+            crate::db::settings::set_paused_until(&conn, None)?;
+            initial = None;
+        }
+        let pause = Arc::new(PauseSwitch::new(initial));
+        let start = (clock.now_ms(), clock.mono_ms());
+
+        let collector_pause = Arc::clone(&pause);
         let collector = thread::Builder::new()
             .name("tracker-collector".into())
-            .spawn(move || run_collector(conn, &msg_rx))
+            .spawn(move || {
+                let mut collector = Collector::new(conn);
+                if initial.is_some()
+                    && let Err(e) = collector.on_pause(start.0, start.1)
+                {
+                    tracing::error!(error = %e, "pause on start failed");
+                }
+                run_collector(collector, &msg_rx, &collector_pause);
+            })
             .map_err(|e| spawn_error(&e))?;
 
+        let sampler_clock = Arc::clone(&clock);
+        let sampler_pause = Arc::clone(&pause);
         let sampler = thread::Builder::new()
             .name("tracker-sampler".into())
-            .spawn(move || run_sampler(make_source(), clock.as_ref(), period_ms, &msg_tx, &stop_rx))
+            .spawn(move || {
+                run_sampler(
+                    make_source(),
+                    sampler_clock.as_ref(),
+                    period_ms,
+                    &msg_tx,
+                    &stop_rx,
+                    &sampler_pause,
+                );
+            })
             .map_err(|e| spawn_error(&e))?;
 
-        tracing::info!(period_ms, "tracking started");
+        tracing::info!(period_ms, paused = initial.is_some(), "tracking started");
         Ok(Self {
             sink: Some(sink),
+            pause,
+            clock,
             #[cfg(windows)]
             events: None,
             stop_tx: Some(stop_tx),
@@ -245,13 +335,29 @@ fn run_sampler<S: HeartbeatSource>(
     period_ms: u64,
     msg_tx: &mpsc::Sender<CollectorMsg>,
     stop_rx: &mpsc::Receiver<()>,
+    pause: &PauseSwitch,
 ) {
     let origin = clock.mono_ms();
     loop {
-        let hb = source.sample(clock.now_ms(), clock.mono_ms());
-        if msg_tx.send(CollectorMsg::Heartbeat(hb)).is_err() {
-            tracing::warn!("collector gone; sampler exiting");
-            return;
+        let mut paused = pause.get().is_some();
+        if paused && pause.expire(clock.now_ms()) {
+            tracing::info!("pause ran out");
+            let msg = CollectorMsg::Resume {
+                ts_ms: clock.now_ms(),
+                mono_ms: clock.mono_ms(),
+            };
+            if msg_tx.send(msg).is_err() {
+                return;
+            }
+            paused = false;
+        }
+        // Paused: no samples at all (SPEC §6.6).
+        if !paused {
+            let hb = source.sample(clock.now_ms(), clock.mono_ms());
+            if msg_tx.send(CollectorMsg::Heartbeat(hb)).is_err() {
+                tracing::warn!("collector gone; sampler exiting");
+                return;
+            }
         }
         let now = clock.mono_ms();
         let wait = next_deadline(origin, period_ms, now) - now;
@@ -262,8 +368,11 @@ fn run_sampler<S: HeartbeatSource>(
     }
 }
 
-fn run_collector(conn: Connection, msg_rx: &mpsc::Receiver<CollectorMsg>) {
-    let mut collector = Collector::new(conn);
+fn run_collector(
+    mut collector: Collector<Connection>,
+    msg_rx: &mpsc::Receiver<CollectorMsg>,
+    pause: &PauseSwitch,
+) {
     let mut failures: u64 = 0;
     // Error texts carry no titles: SQLite reports constraint names, not values.
     for msg in msg_rx {
@@ -290,10 +399,38 @@ fn run_collector(conn: Connection, msg_rx: &mpsc::Receiver<CollectorMsg>) {
             CollectorMsg::Snapshot(reply) => {
                 let _ = reply.try_send(collector.live_snapshot());
             }
+            CollectorMsg::Pause {
+                ts_ms,
+                mono_ms,
+                pause,
+            } => {
+                if let Err(e) = collector.on_pause(ts_ms, mono_ms) {
+                    tracing::error!(error = %e, "pause not stored");
+                }
+                store_pause(collector.store(), Some(pause));
+            }
+            CollectorMsg::Resume { ts_ms, mono_ms } => {
+                // A pause set after this resume was sent wins (it raced the
+                // sampler ending the previous one).
+                if pause.get().is_some() {
+                    continue;
+                }
+                if let Err(e) = collector.on_resume(ts_ms, mono_ms) {
+                    tracing::error!(error = %e, "resume not stored");
+                }
+                store_pause(collector.store(), None);
+            }
         }
     }
     if let Err(e) = collector.flush() {
         tracing::error!(error = %e, "final flush failed");
+    }
+}
+
+/// Keeps the pause across restarts; a failure only loses that.
+fn store_pause(conn: &Connection, pause: Option<Pause>) {
+    if let Err(e) = crate::db::settings::set_paused_until(conn, pause) {
+        tracing::error!(error = %e, "pause setting not stored");
     }
 }
 
@@ -440,6 +577,111 @@ mod tests {
         assert!(snap.current.is_some(), "test.exe is in front");
         assert!(snap.now_ms >= snap.settled_ms);
         rt.stop();
+        std::fs::remove_dir_all(&dir).expect("cleanup");
+    }
+
+    fn rows(path: &std::path::Path) -> Vec<(i64, i64, String)> {
+        let conn = crate::db::open(path).expect("reader");
+        conn.prepare("SELECT start_ms, end_ms, state FROM segments ORDER BY start_ms")
+            .expect("prepare")
+            .query_map([], |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?)))
+            .expect("query")
+            .collect::<rusqlite::Result<_>>()
+            .expect("rows")
+    }
+
+    fn stored_pause(path: &std::path::Path) -> Option<Pause> {
+        let conn = crate::db::open(path).expect("reader");
+        crate::db::settings::paused_until(&conn).expect("setting")
+    }
+
+    /// Real time for the threads to catch up with the fake clock.
+    fn settle() {
+        std::thread::sleep(Duration::from_millis(80));
+    }
+
+    #[test]
+    fn a_15_min_pause_stops_samples_and_runs_out_by_itself() {
+        use crate::model::FakeClock;
+        const T0: i64 = 1_765_000_000_000;
+        let dir = temp_db("pause");
+        let path = dir.join("tracker.db");
+        let clock = Arc::new(FakeClock::new(T0));
+        let conn = crate::db::open(&path).expect("open");
+        let rt = Runtime::start(conn, clock.clone(), 10, || FakeSource).expect("start");
+        settle();
+        clock.advance(10_000);
+        settle();
+
+        rt.pause(Pause::for_minutes(clock.now_ms(), Some(15)));
+        let until = T0 + 10_000 + 15 * 60_000;
+        assert_eq!(rt.pause_state(), Some(Pause::Until(until)));
+        settle();
+        assert_eq!(stored_pause(&path), Some(Pause::Until(until)));
+        clock.advance(5 * 60_000);
+        settle();
+        assert!(rt.pause_state().is_some(), "still paused after 5 min");
+
+        clock.advance(10 * 60_000);
+        settle();
+        assert_eq!(rt.pause_state(), None, "ran out after 15 min");
+        assert_eq!(stored_pause(&path), None, "setting cleared");
+        assert!(!rt.resume(), "nothing to resume");
+        rt.stop();
+
+        // The frozen fake clock lets same-time samples queue up after each
+        // other (and the pause falls on a sample's start), so check what
+        // matters rather than exact ends; empty rows hold no time.
+        let mut rows = rows(&path);
+        rows.retain(|r| r.1 > r.0);
+        let pause_at = T0 + 10_000;
+        assert!(
+            rows.iter().all(|r| r.2 == "active"),
+            "no away/unknown: {rows:?}"
+        );
+        assert!(
+            rows.iter().all(|r| r.1 <= pause_at || r.0 >= until),
+            "{rows:?}"
+        );
+        assert_eq!(rows.first().map(|r| r.0), Some(T0));
+        assert_eq!(
+            rows.last().map(|r| r.0),
+            Some(until),
+            "resumed at the end of the pause"
+        );
+        std::fs::remove_dir_all(&dir).expect("cleanup");
+    }
+
+    #[test]
+    fn a_stored_pause_is_restored_on_start_unless_it_ran_out() {
+        use crate::model::FakeClock;
+        const T0: i64 = 1_765_000_000_000;
+        let dir = temp_db("pause-restore");
+        let path = dir.join("tracker.db");
+        let clock = Arc::new(FakeClock::new(T0));
+
+        let conn = crate::db::open(&path).expect("open");
+        crate::db::settings::set_paused_until(&conn, Some(Pause::UntilResumed)).expect("set");
+        let rt = Runtime::start(conn, clock.clone(), 10, || FakeSource).expect("start");
+        settle();
+        assert_eq!(rt.pause_state(), Some(Pause::UntilResumed));
+        rt.stop();
+        assert!(rows(&path).is_empty(), "no samples while paused");
+
+        let conn = crate::db::open(&path).expect("open");
+        crate::db::settings::set_paused_until(&conn, Some(Pause::Until(T0 - 1))).expect("set");
+        let rt = Runtime::start(conn, clock.clone(), 10, || FakeSource).expect("start");
+        settle();
+        assert_eq!(rt.pause_state(), None);
+        assert!(!rt.resume());
+        rt.stop();
+        assert_eq!(stored_pause(&path), None);
+        let rows = rows(&path);
+        assert_eq!(
+            rows.first().map(|r| r.0),
+            Some(T0),
+            "tracking from the start"
+        );
         std::fs::remove_dir_all(&dir).expect("cleanup");
     }
 }

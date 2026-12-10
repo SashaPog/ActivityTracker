@@ -42,6 +42,8 @@ button:disabled {
   padding: var(--space-6) 14px;
   background: var(--sidebar);
   border-right: 1px solid var(--border);
+  display: flex;
+  flex-direction: column;
 }
 
 .nav-brand {
@@ -85,6 +87,45 @@ button:disabled {
 
 .nav-item:disabled {
   color: var(--disabled);
+}
+
+/* Tracking status box (sidebar bottom) */
+.status-box {
+  margin-top: auto;
+  padding: 14px var(--space-3);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-control);
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.status-line {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  font-size: 13px;
+  color: var(--text-secondary);
+}
+
+.status-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--state-active);
+}
+
+.status-dot.paused {
+  background: var(--muted);
+}
+
+.status-dot.afk {
+  background: var(--state-afk);
+}
+
+.status-error {
+  font-size: 12px;
+  color: var(--danger);
 }
 
 .main {

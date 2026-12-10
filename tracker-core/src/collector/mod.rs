@@ -157,6 +157,9 @@ pub struct Collector<S> {
     /// The current focus (app, alias, private, desktop or away) and since
     /// when, for the live "Now" bar.
     focus: Option<live::Focus>,
+    /// Tracking is paused (SPEC §6.6): heartbeats are dropped and system
+    /// events only update the away flags.
+    paused: bool,
 }
 
 impl<S: SegmentStore> Collector<S> {
@@ -178,6 +181,7 @@ impl<S: SegmentStore> Collector<S> {
             floor_ms: i64::MIN,
             stored_until_ms: i64::MIN,
             focus: None,
+            paused: false,
         }
     }
 
@@ -223,6 +227,9 @@ impl<S: SegmentStore> Collector<S> {
     fn process_heartbeat(&mut self, hb: &Heartbeat) -> Result<()> {
         if self.last_event.is_some_and(|(_, m)| hb.mono_ms < m) {
             tracing::debug!("heartbeat sampled before the last system event dropped");
+            return Ok(());
+        }
+        if self.paused {
             return Ok(());
         }
         self.check_gap(hb)?;
@@ -288,14 +295,14 @@ impl<S: SegmentStore> Collector<S> {
     /// the event time. Coming back: the `away` segment ends at the event
     /// time, and the event counts as input. A change is flushed at once.
     pub fn on_system_event(&mut self, ev: &SystemEvent) -> Result<()> {
-        if self.last_event.is_none_or(|(_, m)| ev.mono_ms >= m) {
-            self.last_event = Some((ev.ts_ms, ev.mono_ms));
-        }
+        self.note_event(ev.ts_ms, ev.mono_ms);
         self.log_sleep(ev);
         let before = self.away.reason();
         self.away.apply(ev.kind);
         let after = self.away.reason();
-        if before == after {
+        // While paused nothing is stored; the flags still follow, so resume
+        // knows whether the user is away.
+        if before == after || self.paused {
             return Ok(());
         }
         tracing::info!(event = ?ev.kind, ?before, ?after, "away state changed");
@@ -306,6 +313,54 @@ impl<S: SegmentStore> Collector<S> {
         match after {
             Some(reason) => self.start_away(ev.ts_ms, cut_end, reason)?,
             None => self.input_floor_ms = self.input_floor_ms.max(ev.ts_ms),
+        }
+        self.flush()
+    }
+
+    /// Remembers the latest event time: heartbeats sampled before it are
+    /// dropped, and a heartbeat gap containing it is not `away/unknown`.
+    fn note_event(&mut self, ts_ms: i64, mono_ms: u64) {
+        if self.last_event.is_none_or(|(_, m)| mono_ms >= m) {
+            self.last_event = Some((ts_ms, mono_ms));
+        }
+    }
+
+    /// True while tracking is paused.
+    pub fn is_paused(&self) -> bool {
+        self.paused
+    }
+
+    /// Pauses tracking at `ts_ms` (SPEC §6.6). As when going away, pending
+    /// time stays `active`; the open segment ends at the pause and is
+    /// written at once. Until [`Self::on_resume`] nothing is stored: the
+    /// paused time has no segments ("No data"). Pausing again is a no-op.
+    pub fn on_pause(&mut self, ts_ms: i64, mono_ms: u64) -> Result<()> {
+        if self.paused {
+            return Ok(());
+        }
+        self.note_event(ts_ms, mono_ms);
+        self.paused = true;
+        tracing::info!("tracking paused");
+        self.pending.clear();
+        self.cut_open_at(ts_ms);
+        self.close_open();
+        self.focus = None;
+        self.flush()
+    }
+
+    /// Resumes tracking at `ts_ms`. Resuming counts as input, like leaving
+    /// away; if the user is away (locked while paused), an `away` segment
+    /// starts here instead. Resuming while not paused is a no-op.
+    pub fn on_resume(&mut self, ts_ms: i64, mono_ms: u64) -> Result<()> {
+        if !self.paused {
+            return Ok(());
+        }
+        self.note_event(ts_ms, mono_ms);
+        self.paused = false;
+        tracing::info!("tracking resumed");
+        match self.away.reason() {
+            Some(reason) => self.start_away(ts_ms, None, reason)?,
+            None => self.input_floor_ms = self.input_floor_ms.max(ts_ms),
         }
         self.flush()
     }
@@ -2053,5 +2108,135 @@ mod tests {
         assert_eq!(b.apps.used_ms(), 30_000);
         assert_eq!(b.browser.used_ms(), 30_000);
         assert!(b.games.afk_ms > 0 && b.games.active_ms > 0);
+    }
+
+    // ---- Pause (SPEC §6.6, task 3.7) -------------------------------------
+
+    impl<S: SegmentStore> Harness<S> {
+        fn pause(&mut self) {
+            let (ts, mono) = (self.clock.now_ms(), self.clock.mono_ms());
+            self.collector.on_pause(ts, mono).expect("pause");
+        }
+
+        fn resume(&mut self) {
+            let (ts, mono) = (self.clock.now_ms(), self.clock.mono_ms());
+            self.collector.on_resume(ts, mono).expect("resume");
+        }
+    }
+
+    #[test]
+    fn a_15_min_pause_stores_nothing_and_tracking_resumes() {
+        let mut h = Harness::new();
+        let code = window("code.exe", "main.rs");
+        h.ticks(10, Some(&code), true);
+        h.pause(); // 10 s
+        // The pause is written at once, not at the next periodic flush.
+        assert_eq!(
+            stored_rows(h.collector.store()),
+            [row(0, 10, "active", "code.exe", "main.rs")]
+        );
+        h.ticks(900, Some(&code), true); // dropped
+        h.resume(); // 910 s
+        h.ticks(5, Some(&code), true);
+        assert_eq!(
+            h.rows(),
+            [
+                row(0, 10, "active", "code.exe", "main.rs"),
+                row(910, 915, "active", "code.exe", "main.rs"),
+            ],
+            "no segments and no away/unknown while paused"
+        );
+    }
+
+    #[test]
+    fn pausing_or_resuming_twice_changes_nothing() {
+        let mut h = Harness::new();
+        let code = window("code.exe", "main.rs");
+        h.ticks(5, Some(&code), true);
+        h.pause();
+        h.skip(5000);
+        h.pause();
+        assert!(h.collector.is_paused());
+        h.resume();
+        h.resume();
+        assert!(!h.collector.is_paused());
+        h.ticks(2, Some(&code), true);
+        assert_eq!(
+            h.rows(),
+            [
+                row(0, 5, "active", "code.exe", "main.rs"),
+                row(10, 12, "active", "code.exe", "main.rs"),
+            ]
+        );
+    }
+
+    #[test]
+    fn idle_time_before_a_pause_stays_active_and_resume_counts_as_input() {
+        let mut h = Harness::new();
+        let code = window("code.exe", "main.rs");
+        h.tick(Some(&code), true);
+        h.ticks(99, Some(&code), false); // pending, under the AFK threshold
+        h.pause(); // 100 s
+        h.skip(600_000);
+        h.resume(); // 700 s, last real input at 0 s
+        h.ticks(10, Some(&code), false);
+        assert_eq!(
+            h.rows(),
+            [
+                row(0, 100, "active", "code.exe", "main.rs"),
+                row(700, 710, "active", "code.exe", "main.rs"),
+            ]
+        );
+    }
+
+    #[test]
+    fn locking_while_paused_is_away_only_after_resume() {
+        let mut h = Harness::new();
+        let code = window("code.exe", "main.rs");
+        h.ticks(10, Some(&code), true);
+        h.pause(); // 10 s
+        h.skip(5000);
+        h.event(SystemEventKind::Lock); // 15 s: not stored
+        h.skip(5000);
+        h.resume(); // 20 s: still locked
+        h.ticks(5, None, false);
+        h.event(SystemEventKind::Unlock); // 25 s
+        h.ticks(2, Some(&code), true);
+        assert_eq!(
+            h.rows(),
+            [
+                row(0, 10, "active", "code.exe", "main.rs"),
+                away(20, 25),
+                row(25, 27, "active", "code.exe", "main.rs"),
+            ]
+        );
+    }
+
+    #[test]
+    fn heartbeats_sampled_before_the_pause_are_dropped() {
+        let mut h = Harness::new();
+        let code = window("code.exe", "main.rs");
+        h.ticks(3, Some(&code), true);
+        // The sampler took this one just before the pause; it arrives after.
+        let late = Heartbeat {
+            ts_ms: h.clock.now_ms(),
+            mono_ms: h.clock.mono_ms(),
+            window: Some(code.clone()),
+            last_input_ms: h.clock.now_ms(),
+            last_gamepad_ms: None,
+            last_synthetic_ms: None,
+            audio_focused: false,
+            fullscreen: false,
+            mic_active: false,
+            audible_others: Vec::new(),
+        };
+        h.clock.advance(1);
+        h.pause();
+        h.collector.on_heartbeat(&late).expect("late heartbeat");
+        assert_eq!(h.rows(), [row(0, 3, "active", "code.exe", "main.rs")]);
+        assert!(
+            h.collector.live_snapshot().current.is_none(),
+            "nothing in front"
+        );
     }
 }
