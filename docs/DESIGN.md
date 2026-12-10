@@ -45,9 +45,10 @@ Dark only for now (`color-scheme: dark`). A light theme that follows the system 
 | `--state-passive` | `#2dd4bf` | passive time |
 | `--state-afk` | `#f5a524` | AFK time |
 | `--state-away` | `#3a404d` | away time (timeline gaps) |
+| `--state-desktop` | `#5c6370` | desktop time, no app in front (day strip) |
 | `--danger` | `#ff6b6b` | error text |
 
-The state colors are the same everywhere: summary bar, block bars, legends and (task 3.5) the day strip. The classes `.active`, `.passive`, `.afk` and `.away` set the matching background.
+The state colors are the same everywhere: summary bar, block bars, legends and the day strip. The classes `.active`, `.passive`, `.afk`, `.away` and `.desktop` set the matching background. Charts (ECharts) take colors as values, so they read the tokens at draw time (`token()` in `app/src/charts/echarts.ts`).
 
 ### Shape
 
@@ -57,6 +58,7 @@ The state colors are the same everywhere: summary bar, block bars, legends and (
 | `--radius-control` | 10px (buttons, segmented controls, nav items) |
 | `--radius-control-inner` | 7px (buttons inside a segmented control) |
 | `--radius-swatch` | 3px (legend swatches) |
+| `--radius-strip` | 8px (day strip) |
 
 Bars are pill-shaped (radius = half their height): 14px for the summary bar, 6px for the thin bars in block cards. Segments sit 2px apart.
 
@@ -79,8 +81,8 @@ Both are bundled from npm (`@fontsource-variable/inter`, `@fontsource-variable/s
 - **Header**: the title ("Today", "This week", "This month", or the date for other ranges) with the date and "day starts at 04:00" below it. On the right: the Day/Week/Month segmented control, ◀ ▶ icon buttons, "Today", and the Compact/Intermediate/Detailed segmented control.
 - **Summary card**: "Used today" with the big used time; away and desktop time below it ("not counted"); the stacked active/passive/AFK bar with a three-column legend (duration + %).
 - **Block cards** (Browser, Games, Apps): icon + title, big used time, a subline. Games adds a thin played/passive/AFK bar and "open … · played …".
-- **Day timeline** (task 3.5): a 36px strip on `--track`, colored by state, with a legend and hour labels.
+- **Day timeline**: a 36px strip on `--track`, colored by state (desktop time in `--state-desktop`), with a five-state legend and hour labels every 4 h from the day start; hovering a bar shows its state, times and duration. A week shows seven 14px strips labelled by day; a month shows none.
 
 ## Not built yet
 
-These mockup elements belong to later tasks: the "Now" live bar (live UI updates task), the tracking status and pause box in the sidebar (3.7), site and app names under the block numbers (Intermediate data; sites arrive in phase 4), the day timeline (3.5), and everything in the Detailed mockup (phase 7).
+These mockup elements belong to later tasks: the "Now" live bar (live UI updates task), the tracking status and pause box in the sidebar (3.7), site and app names under the block numbers (Intermediate data; sites arrive in phase 4), and everything in the Detailed mockup (phase 7).

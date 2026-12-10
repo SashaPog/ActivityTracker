@@ -13,12 +13,17 @@ use serde::{Deserialize, Serialize, Serializer};
 use tauri::State;
 use tracker_core::model::{AppId, AppKind};
 use tracker_core::stats::range::DayKey;
-use tracker_core::stats::{self, Block, BlockTotals, Blocks, Summary, TimeRange, TopEntry, TopKey};
+use tracker_core::stats::{
+    self, Block, BlockTotals, Blocks, StripBar, StripState, Summary, TimeRange, TopEntry, TopKey,
+};
 
 use crate::Tracker;
 
 /// Most entries `stats_top` returns in one call.
 pub const MAX_TOP_LIMIT: u32 = 100;
+
+/// Most days `stats_strips` returns in one call (a month).
+pub const MAX_STRIP_DAYS: usize = 31;
 
 /// Error returned by every command, serialized as `{code, message}`.
 ///
@@ -317,6 +322,64 @@ pub struct SettingsDto {
     pub day_start_hour: u32,
 }
 
+/// What a strip bar shows (SPEC §9.2 day strip).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "snake_case")]
+pub enum StripStateDto {
+    Active,
+    Passive,
+    Afk,
+    Away,
+    /// No app in front (desktop, shell, a minimized window); not used time.
+    Desktop,
+}
+
+impl From<StripState> for StripStateDto {
+    fn from(s: StripState) -> Self {
+        match s {
+            StripState::Active => StripStateDto::Active,
+            StripState::Passive => StripStateDto::Passive,
+            StripState::Afk => StripStateDto::Afk,
+            StripState::Away => StripStateDto::Away,
+            StripState::Desktop => StripStateDto::Desktop,
+        }
+    }
+}
+
+/// One strip bar `[start_ms, end_ms)` in UTC epoch ms.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
+pub struct StripBarDto {
+    pub start_ms: i64,
+    pub end_ms: i64,
+    pub state: StripStateDto,
+}
+
+impl From<StripBar> for StripBarDto {
+    fn from(b: StripBar) -> Self {
+        Self {
+            start_ms: b.start_ms,
+            end_ms: b.end_ms,
+            state: b.state.into(),
+        }
+    }
+}
+
+/// One day's strip: the full day range and its bars, clipped to the
+/// requested range.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+pub struct DayStripDto {
+    pub day: String,
+    pub range: RangeDto,
+    pub bars: Vec<StripBarDto>,
+}
+
+/// `stats_strips` result: one strip per day overlapping the range.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+pub struct StripsDto {
+    pub range: RangeDto,
+    pub days: Vec<DayStripDto>,
+}
+
 /// `stats_top` result.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 pub struct TopDto {
@@ -351,6 +414,35 @@ fn top_in<Tz: TimeZone>(
     Ok(TopDto {
         range: r.into(),
         entries: entries.into_iter().map(Into::into).collect(),
+    })
+}
+
+fn strips_in<Tz: TimeZone>(conn: &Connection, tz: &Tz, range: &RangeArg) -> CmdResult<StripsDto> {
+    let hour = tracker_core::db::settings::day_start_hour(conn)?;
+    let r = resolve_range(range, tz, hour)?;
+    let days = stats::days_in(tz, r, hour, MAX_STRIP_DAYS)?.ok_or_else(|| {
+        CommandError::InvalidArgument(format!("range spans more than {MAX_STRIP_DAYS} days"))
+    })?;
+    let days = days
+        .into_iter()
+        .map(|(day, day_r)| {
+            let clipped = TimeRange {
+                from_ms: day_r.from_ms.max(r.from_ms),
+                to_ms: day_r.to_ms.min(r.to_ms),
+            };
+            Ok(DayStripDto {
+                day: format_day(day),
+                range: day_r.into(),
+                bars: stats::day_strip(conn, clipped)?
+                    .into_iter()
+                    .map(Into::into)
+                    .collect(),
+            })
+        })
+        .collect::<CmdResult<Vec<_>>>()?;
+    Ok(StripsDto {
+        range: r.into(),
+        days,
     })
 }
 
@@ -398,6 +490,14 @@ pub fn stats_top(
 ) -> CmdResult<TopDto> {
     let conn = lock_reader(&tracker)?;
     top_in(&conn, &Local, &range, block, limit)
+}
+
+/// One day strip per day overlapping `range` (at most [`MAX_STRIP_DAYS`]):
+/// `main`-layer time as bars colored by state.
+#[tauri::command]
+pub fn stats_strips(tracker: State<'_, Tracker>, range: RangeArg) -> CmdResult<StripsDto> {
+    let conn = lock_reader(&tracker)?;
+    strips_in(&conn, &Local, &range)
 }
 
 /// The `DayKey` (`"YYYY-MM-DD"`) the current moment belongs to, honouring
@@ -666,5 +766,108 @@ mod tests {
             current_day_in(&conn, &utc2(), start - 1).expect("day"),
             "2026-12-08"
         );
+    }
+
+    #[test]
+    fn strips_give_one_day_or_seven_with_typed_bars() {
+        let conn = tracker_core::db::open_in_memory().expect("db");
+        let start = dec9_start();
+        let code = tracker_core::db::upsert_app(&conn, "code.exe", None, 0).expect("app");
+        conn.execute_batch(&format!(
+            "INSERT INTO segments (start_ms, end_ms, state, app_id, away_reason) VALUES \
+             ({a}, {b}, 'active', {code}, NULL), \
+             ({b}, {c}, 'afk', {code}, NULL), \
+             ({c}, {d}, 'away', NULL, 'lock'), \
+             ({d}, {e}, 'active', NULL, NULL);",
+            a = start + HOUR,
+            b = start + 2 * HOUR,
+            c = start + 2 * HOUR + 10 * MIN,
+            d = start + 3 * HOUR,
+            e = start + 3 * HOUR + MIN,
+            code = code.0,
+        ))
+        .expect("segments");
+
+        let strips = strips_in(&conn, &utc2(), &day("2026-12-09")).expect("strips");
+        assert_eq!(
+            serde_json::to_value(&strips).expect("json"),
+            json!({
+                "range": {"from_ms": start, "to_ms": start + 24 * HOUR},
+                "days": [{
+                    "day": "2026-12-09",
+                    "range": {"from_ms": start, "to_ms": start + 24 * HOUR},
+                    "bars": [
+                        {"start_ms": start + HOUR, "end_ms": start + 2 * HOUR, "state": "active"},
+                        {"start_ms": start + 2 * HOUR, "end_ms": start + 2 * HOUR + 10 * MIN, "state": "afk"},
+                        {"start_ms": start + 2 * HOUR + 10 * MIN, "end_ms": start + 3 * HOUR, "state": "away"},
+                        {"start_ms": start + 3 * HOUR, "end_ms": start + 3 * HOUR + MIN, "state": "desktop"}
+                    ]
+                }]
+            })
+        );
+
+        let week = strips_in(
+            &conn,
+            &utc2(),
+            &RangeArg::Week {
+                day: "2026-12-09".into(),
+            },
+        )
+        .expect("week");
+        let days: Vec<&str> = week.days.iter().map(|d| d.day.as_str()).collect();
+        assert_eq!(
+            days,
+            [
+                "2026-12-07",
+                "2026-12-08",
+                "2026-12-09",
+                "2026-12-10",
+                "2026-12-11",
+                "2026-12-12",
+                "2026-12-13"
+            ]
+        );
+        assert_eq!(week.days[2].bars.len(), 4);
+        assert!(
+            week.days
+                .iter()
+                .filter(|d| d.day != "2026-12-09")
+                .all(|d| d.bars.is_empty())
+        );
+
+        // An ms range clips the bars but keeps the full day range.
+        let part = strips_in(
+            &conn,
+            &utc2(),
+            &RangeArg::Ms {
+                from_ms: start + 90 * MIN,
+                to_ms: start + 2 * HOUR + 5 * MIN,
+            },
+        )
+        .expect("ms");
+        assert_eq!(part.days.len(), 1);
+        assert_eq!(part.days[0].range.from_ms, start);
+        assert_eq!(
+            part.days[0]
+                .bars
+                .iter()
+                .map(|b| (b.start_ms, b.end_ms))
+                .collect::<Vec<_>>(),
+            [
+                (start + 90 * MIN, start + 2 * HOUR),
+                (start + 2 * HOUR, start + 2 * HOUR + 5 * MIN)
+            ]
+        );
+
+        let too_long = strips_in(
+            &conn,
+            &utc2(),
+            &RangeArg::Ms {
+                from_ms: start,
+                to_ms: start + 40 * 24 * HOUR,
+            },
+        )
+        .expect_err("too long");
+        assert_eq!(too_long.code(), "invalid_argument");
     }
 }

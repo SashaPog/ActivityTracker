@@ -573,7 +573,7 @@ Blocks: **Browser**, **Games**, **Apps**, plus summary cards (Active/Passive/AFK
 
 | Level | Content |
 | --- | --- |
-| Compact (default) | **Blocks:** one big number each (used time), with open time for Games ("open 4 h · played 2 h 30 min"). **Summary cards:** a donut of category shares in %, an active / passive / AFK bar, one day strip (day range only; week shows 7 mini strips). |
+| Compact (default) | **Blocks:** one big number each (used time), with open time for Games ("open 4 h · played 2 h 30 min"). **Summary cards:** a donut of category shares in %, an active / passive / AFK bar, one day strip colored by state, with desktop time in its own grey (day range only; week shows 7 mini strips; month shows none). |
 | Intermediate | each block shows its top 5 (sites, games, apps) with bars. No tabs, sessions or titles. |
 | Detailed | **Browser:** sites, expandable to pages/videos (titles). **Games:** sessions with open/played/passive/AFK. **Apps:** apps expandable to window titles. **Plus:** a minute-level timeline, an hour × weekday heatmap, focus sessions and context switches per hour. |
 
@@ -644,11 +644,12 @@ All commands are typed. TS wrappers live in `app/src/api/`.
 - Stats commands take a `range`: `{kind: "ms", from_ms, to_ms}`, or `{kind: "day" | "week" | "month", day}` with a `DayKey` (`"YYYY-MM-DD"`), which Rust resolves in the local zone with `day_start_hour` (§5.2). Results carry the resolved `range`. `stats_current_day()` returns today's `DayKey`. `settings_get()` returns `{day_start_hour}` for now; more keys arrive with the Settings screen.
 - `stats_top` takes `block` (`"apps"` for now; more blocks arrive with their phases) and `limit` ≤ 100; it returns `{range, entries}`, each entry with a `key` tagged by `type` (`app`/`alias` with an `id`, `private`, `desktop`).
 - `stats_blocks(range)` returns `{range, browser, games, apps}`, each `{used_ms, active_ms, open_ms}` (§8 block totals).
+- `stats_strips(range)` returns `{range, days}`: one entry per day overlapping the range (at most 31), each `{day, range, bars}` with the day's full range and its `main`-layer bars `{start_ms, end_ms, state}`, clipped to the requested range. Adjacent segments of the same state up to 1 s apart are merged into one bar. `state` is `active`/`passive`/`afk`/`away`, or `desktop` for non-away time without an app, alias or private flag (§8: not used time); time with no segment has no bar.
 - Errors are a serialized `{code, message}` enum; codes `invalid_argument`, `db`, `internal`. Messages never contain titles, URLs or patterns. The TS wrappers reject with an `ApiError` carrying the code.
 
 | Group | Commands |
 | --- | --- |
-| Stats | `stats_summary(range)`, `stats_blocks(range)`, `stats_top(range, block, limit)`, `stats_current_day()`, `stats_block_detail(range, block, key)`, `stats_timeline(day)`, `stats_heatmap(range)`, `stats_focus(range)`, `report_weekly(week, version)` |
+| Stats | `stats_summary(range)`, `stats_blocks(range)`, `stats_top(range, block, limit)`, `stats_strips(range)`, `stats_current_day()`, `stats_block_detail(range, block, key)`, `stats_timeline(day)`, `stats_heatmap(range)`, `stats_focus(range)`, `report_weekly(week, version)` |
 | Edit | `segments_set_category(ids, category_id)`, `segments_set_category_range(from, to, category_id)` |
 | Categories | `categories_list/create/update/delete`, `category_rules_*`, `category_rule_test(input)` |
 | Privacy | `privacy_rules_list` 🔒, `privacy_rule_add`, `privacy_rule_update` 🔒, `privacy_rule_delete` 🔒, `aliases_*`, `privacy_purge_past(rule_id)` 🔒 |

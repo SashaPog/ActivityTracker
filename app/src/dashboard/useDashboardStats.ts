@@ -1,10 +1,12 @@
 import { useEffect, useState } from "react";
 import {
   statsBlocks,
+  statsStrips,
   statsSummary,
   toApiError,
   type Blocks,
   type DayKey,
+  type DayStrip,
   type Summary,
 } from "../api";
 import type { RangeKind } from "../range";
@@ -15,6 +17,8 @@ const REFRESH_MS = 10_000;
 export interface DashboardStats {
   summary: Summary;
   blocks: Blocks;
+  /** Day strips: one for a day, seven for a week, none for a month. */
+  strips: DayStrip[];
 }
 
 /**
@@ -35,12 +39,13 @@ export function useDashboardStats(
     let cancelled = false;
     const load = async () => {
       try {
-        const [summary, blocks] = await Promise.all([
+        const [summary, blocks, strips] = await Promise.all([
           statsSummary(arg),
           statsBlocks(arg),
+          kind === "month" ? null : statsStrips(arg),
         ]);
         if (!cancelled) {
-          setStats({ summary, blocks });
+          setStats({ summary, blocks, strips: strips?.days ?? [] });
           setError(null);
         }
       } catch (e) {

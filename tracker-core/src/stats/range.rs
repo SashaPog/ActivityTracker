@@ -132,6 +132,33 @@ pub fn day_of<Tz: TimeZone>(tz: &Tz, ts_ms: i64, day_start_hour: u32) -> Result<
     }
 }
 
+/// The days overlapping `range`, each with its full day range, in order.
+/// `None` if there are more than `max_days` (the caller passed a too-long
+/// range).
+pub fn days_in<Tz: TimeZone>(
+    tz: &Tz,
+    range: TimeRange,
+    day_start_hour: u32,
+    max_days: usize,
+) -> Result<Option<Vec<(DayKey, TimeRange)>>> {
+    let mut days = Vec::new();
+    if range.len_ms() == 0 {
+        return Ok(Some(days));
+    }
+    let mut day = day_of(tz, range.from_ms, day_start_hour)?;
+    loop {
+        let r = day_range(tz, day, day_start_hour)?;
+        if r.from_ms >= range.to_ms {
+            return Ok(Some(days));
+        }
+        if days.len() == max_days {
+            return Ok(None);
+        }
+        days.push((day, r));
+        day = day.succ_opt().ok_or_else(out_of_range)?;
+    }
+}
+
 #[cfg(test)]
 pub(crate) mod tests {
     use chrono::{FixedOffset, MappedLocalTime, NaiveDateTime, Utc};
@@ -318,5 +345,64 @@ pub(crate) mod tests {
         let r = day_range(&DstZone, date(2026, 10, 25), 2).expect("range");
         assert_eq!(r.from_ms, utc(2026, 10, 25, 0, 0));
         assert_eq!(r.len_ms(), 25 * HOUR);
+    }
+
+    #[test]
+    fn days_in_lists_the_days_of_a_week() {
+        let tz = plus2();
+        let w = week_range(&tz, date(2026, 12, 9), 4).expect("week");
+        let days = days_in(&tz, w, 4, 7).expect("days").expect("7 days");
+        assert_eq!(days.len(), 7);
+        assert_eq!(days[0].0, date(2026, 12, 7));
+        assert_eq!(days[6].0, date(2026, 12, 13));
+        assert_eq!(days[0].1.from_ms, w.from_ms);
+        assert_eq!(days[6].1.to_ms, w.to_ms);
+        for pair in days.windows(2) {
+            assert_eq!(pair[0].1.to_ms, pair[1].1.from_ms);
+        }
+        assert_eq!(days_in(&tz, w, 4, 6).expect("days"), None);
+    }
+
+    #[test]
+    fn days_in_covers_partial_days_and_dst() {
+        let tz = plus2();
+        let d9 = day_range(&tz, date(2026, 12, 9), 4).expect("day");
+        // From the middle of Dec 9 to just past the start of Dec 10.
+        let r = TimeRange {
+            from_ms: d9.from_ms + 5 * HOUR,
+            to_ms: d9.to_ms + 1,
+        };
+        let days: Vec<DayKey> = days_in(&tz, r, 4, 31)
+            .expect("days")
+            .expect("within the cap")
+            .into_iter()
+            .map(|(d, _)| d)
+            .collect();
+        assert_eq!(days, vec![date(2026, 12, 9), date(2026, 12, 10)]);
+        let empty = TimeRange {
+            from_ms: d9.from_ms,
+            to_ms: d9.from_ms,
+        };
+        assert_eq!(days_in(&tz, empty, 4, 31).expect("days"), Some(vec![]));
+        // The week with the fall-back day: one 25-hour day among 24-hour ones.
+        let w = week_range(&DstZone, date(2026, 10, 25), 0).expect("week");
+        let lens: Vec<i64> = days_in(&DstZone, w, 0, 7)
+            .expect("days")
+            .expect("within the cap")
+            .into_iter()
+            .map(|(_, r)| r.len_ms())
+            .collect();
+        assert_eq!(
+            lens,
+            vec![
+                24 * HOUR,
+                24 * HOUR,
+                24 * HOUR,
+                24 * HOUR,
+                24 * HOUR,
+                24 * HOUR,
+                25 * HOUR
+            ]
+        );
     }
 }

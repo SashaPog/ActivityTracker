@@ -3,9 +3,13 @@ import type { BlockTotals, DayKey, Summary } from "../api";
 import { formatDuration, percentShares } from "../format";
 import type { RangeKind } from "../range";
 import { icons } from "../shell/icons";
+import { TimelineCard } from "./TimelineCard";
 import { useDashboardStats } from "./useDashboardStats";
 
-/** The Compact dashboard (SPEC §9.2): a summary card and one card per block. */
+/**
+ * The Compact dashboard (SPEC §9.2): a summary card, one card per block and
+ * the day timeline (day and week ranges).
+ */
 export function Dashboard({
   kind,
   day,
@@ -44,6 +48,7 @@ export function Dashboard({
               totals={stats.blocks.apps}
             />
           </section>
+          <TimelineCard days={stats.strips} />
         </>
       )}
     </>

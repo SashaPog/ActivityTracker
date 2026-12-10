@@ -33,6 +33,7 @@
   --state-passive: #2dd4bf;
   --state-afk: #f5a524;
   --state-away: #3a404d;
+  --state-desktop: #5c6370; /* no app in front (day strip) */
 
   /* Feedback */
   --danger: #ff6b6b;
@@ -42,6 +43,7 @@
   --radius-control: 10px;
   --radius-control-inner: 7px; /* buttons inside a segmented control */
   --radius-swatch: 3px;
+  --radius-strip: 8px; /* day strip */
 
   /* Type */
   --font-body: "Inter Variable", "Segoe UI", system-ui, sans-serif;

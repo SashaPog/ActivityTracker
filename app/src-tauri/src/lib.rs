@@ -92,6 +92,7 @@ pub fn run() {
             commands::stats_summary,
             commands::stats_blocks,
             commands::stats_top,
+            commands::stats_strips,
             commands::stats_current_day,
             commands::settings_get,
             commands::app_set_kind,

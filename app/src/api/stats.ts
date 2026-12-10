@@ -81,6 +81,34 @@ export interface Top {
   entries: TopEntry[];
 }
 
+/**
+ * What a strip bar shows. `desktop` is time with no app in front (not used
+ * time); time with no segment at all has no bar.
+ */
+export type StripState = "active" | "passive" | "afk" | "away" | "desktop";
+
+/** One strip bar `[start_ms, end_ms)` in UTC epoch ms. */
+export interface StripBar {
+  start_ms: number;
+  end_ms: number;
+  state: StripState;
+}
+
+/** One day's strip: the full day range and its bars (merged by state). */
+export interface DayStrip {
+  day: DayKey;
+  range: TimeRange;
+  bars: StripBar[];
+}
+
+export interface Strips {
+  range: TimeRange;
+  days: DayStrip[];
+}
+
+/** Most days `statsStrips` accepts (`MAX_STRIP_DAYS` in Rust). */
+export const MAX_STRIP_DAYS = 31;
+
 /** Most entries `statsTop` accepts (`MAX_TOP_LIMIT` in Rust). */
 export const MAX_TOP_LIMIT = 100;
 
@@ -99,6 +127,11 @@ export function statsTop(
   limit: number,
 ): Promise<Top> {
   return call<Top>("stats_top", { range, block, limit });
+}
+
+/** One day strip per day of `range` (at most {@link MAX_STRIP_DAYS}). */
+export function statsStrips(range: RangeArg): Promise<Strips> {
+  return call<Strips>("stats_strips", { range });
 }
 
 /** The day the current moment belongs to, honouring `day_start_hour`. */

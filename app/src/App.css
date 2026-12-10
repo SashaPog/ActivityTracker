@@ -305,6 +305,10 @@ button:disabled {
   background: var(--state-away);
 }
 
+.desktop {
+  background: var(--state-desktop);
+}
+
 /* Block cards */
 
 .blocks {
@@ -332,4 +336,106 @@ button:disabled {
 
 .block .big {
   font-size: 30px;
+}
+
+/* Day timeline (task 3.5) */
+
+.timeline {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  padding: var(--space-5) var(--space-6);
+}
+
+.timeline-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+}
+
+.timeline-head h2 {
+  margin: 0;
+  font-family: var(--font-display);
+  font-size: 17px;
+  font-weight: 600;
+}
+
+.timeline-legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 14px;
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  font-size: 12px;
+  color: var(--muted-control);
+}
+
+.timeline-legend li {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.timeline-rows {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+
+.timeline-rows.week {
+  gap: 6px;
+}
+
+.timeline-row {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+}
+
+.timeline-day {
+  width: 56px;
+  flex-shrink: 0;
+  font-size: 12px;
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+}
+
+.day-strip {
+  flex: 1;
+  min-width: 0;
+  height: 36px;
+  border-radius: var(--radius-strip);
+  background: var(--track);
+  overflow: hidden;
+}
+
+.day-strip.mini {
+  height: 14px;
+  border-radius: calc(var(--radius-strip) / 2);
+}
+
+.timeline-ticks {
+  position: relative;
+  flex: 1;
+  height: 16px;
+  font-size: 12px;
+  color: var(--faint);
+  font-variant-numeric: tabular-nums;
+}
+
+.timeline-ticks span {
+  position: absolute;
+  top: 0;
+  transform: translateX(-50%);
+}
+
+.timeline-ticks span.first {
+  transform: none;
+}
+
+.timeline-ticks span.last {
+  transform: translateX(-100%);
 }
