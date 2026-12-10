@@ -2,20 +2,27 @@
 
 One entry per release (SPEC §10.1). Versions are `0.<phase>.<n>`.
 
-## Unreleased
+## 0.3.1 (2026-12-11)
 
-- Overlay (Settings → Overlay, off by default): a small always-on-top panel
-  over any window with the app in front and its time, today's used / active /
-  AFK and, over a game, its played / AFK today. Click-through, never takes
-  focus; hotkey Ctrl+Shift+O (changeable), corner presets or Move to place it
-  anywhere, opacity, "only show over games". Exclusive fullscreen is not
-  supported: use borderless.
-- Overlay widgets: A Mini pill, B Card, C Blocks, any combination, each with
-  its own items; Combined (one panel, chosen order) or Separate (one panel
-  per widget, each placed and moved on its own).
-- Settings has sections: General, Overlay, Tracking, Data (database location
-  and size).
-- Big numbers never break inside "47 s" and shrink in narrow cards.
+The overlay, Settings sections and a fix.
+
+- Overlay (Settings → Overlay, off by default): small always-on-top panels
+  over any window. Click-through, never takes focus, no injection into any
+  process. Widgets, any combination, each with its own items:
+  - A Mini pill: app, session time, AFK in the session;
+  - B Card: session time, today's state bar, today used / AFK, and over a
+    game its played / AFK today;
+  - C Blocks: Browser / Games / Apps today with bars.
+  Combined layout (one panel, chosen order, corner or Move) or Separate (one
+  panel per widget, each with its own corner or dragged in Move mode,
+  positions kept per monitor). Hotkey Ctrl+Shift+O (changeable, with a
+  warning if another app holds it), opacity, "only show over games".
+  Exclusive fullscreen is not supported: use borderless. Hidden, it costs
+  nothing; shown, ~80 MB (one panel) to ~120 MB (three separate panels),
+  see `docs/PERF.md`.
+- Settings has sections: General, Overlay, Tracking, Data (database
+  location and size, version).
+- Fix: big numbers never break inside "47 s" and shrink in narrow cards.
 
 ## 0.3.0 (2026-12-10)
 
