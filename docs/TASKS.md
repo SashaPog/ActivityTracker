@@ -1,6 +1,12 @@
 
 # Tasks
 
+> **Handoff (2026-12-11).**
+> - **Done this session:** 4.0–4.6.1 (native host, pipe, MV3 extension, URL keys, top sites, site in Now bar / overlay) and 3.12.1 (overlay session rule, "App today" line).
+> - **Half-done:** 4.7 (popup + Settings → Tracking extension status) is **finished and was green** but kept in `git stash` ("4.7 popup + extension status") so 3.12.2 goes first. After 3.12.2: `git stash pop`, resolve any `docs/` conflicts, re-run all checks, tick 4.7, commit.
+> - **Next task:** 3.12.2 (docs consistency pass, incl. 7.11's missing "Done when"). Then 4.7 (stash), 4.8, 4.9, release 0.4.0.
+> - **Manual checks waiting:** 4.4 load `browser-extension-dev` unpacked (`pnpm ext:dev`) with `pnpm tauri dev` running, host process appears; 4.5 YouTube / GitHub tab switches give separate segments with domains; 4.6 Browser block lists top sites; 4.6.1 Now bar / overlay show "Google Chrome · youtube.com"; 3.12.1 overlay session continues after a 2-min switch, restarts after 6 min, Chrome shows the site line; optional `pnpm url-keys` on a copy of your Chrome history.
+
 Work **one task at a time**, in order. After each task, run the build, tests and lint (see `CLAUDE.md`) and tick the box. Section numbers (§) refer to `docs/SPEC.md`.
 
 Each phase ends with a **manual check** that a person can do by hand.
