@@ -10,7 +10,7 @@ Status: draft v1 (2026-12-08). Source: `IDEA.md`. Task breakdown: `docs/TASKS.md
 | Process model | **One process.** The Tauri app runs the trackers in background threads and lives in the tray. Closing the dashboard window **destroys** the WebView (it is recreated on open), so idle memory stays low. |
 | Single instance | `tauri-plugin-single-instance`, one instance **per flavour**: a second launch focuses the existing dashboard; prod and dev may run at the same time. The plugin names its lock after the Tauri identifier, so separate identifiers are enough. |
 | Flavours | **prod** (identifier `com.activitytracker.app`: the installed app used daily, task 3.9) and **dev** (`com.activitytracker.app.dev`: `pnpm tauri dev` with the `tauri.dev.conf.json` overlay). The flavour follows the identifier at run time. Each has its own data dir, DB, logs, single-instance lock, native host name, named pipe and extension ID (§7.1, §10.1). Dev shows "DEV" in the window title and tray tooltip and uses a different tray icon. A debug build with the prod identifier refuses to start, so development never writes to prod data. |
-| Distribution | Phase 3 ends with a local prod build (3.9), updated at the end of each phase. Sharing with other people is task P.4 (§10.1): NSIS installer and portable ZIP, per-user install with no admin rights, unsigned at first. |
+| Distribution | Phase 3 ends with a local prod build (set up in 3.9, released as 0.3.0 in 3.10), updated at the end of each phase. Sharing with other people is task P.4 (§10.1): NSIS installer and portable ZIP, per-user install with no admin rights, unsigned at first. |
 | Browsers | Chromium family only: Chrome, Edge, Brave, Vivaldi, Opera, Chromium. One MV3 extension. |
 | DB encryption | Post-MVP (SQLCipher). The MVP uses plain SQLite; the schema needs no changes to add it later. |
 | Charts | ECharts (tree-shaken via `echarts/core`). It covers heatmaps, the custom timeline and treemaps with one library. |
@@ -93,7 +93,7 @@ struct AudioSource { pid: u32, exe_name: String /*lowercase*/, exe_path: String 
 | Signal | API | Notes |
 | --- | --- | --- |
 | Foreground window | `GetForegroundWindow`, `GetWindowTextW`, `GetWindowThreadProcessId` | `IsIconic` or shell classes (`Progman`, `WorkerW`, `Shell_TrayWnd`, `Shell_SecondaryTrayWnd`) → `window = None`. UWP: resolve `ApplicationFrameHost.exe` to the hosted child process via `EnumChildWindows` (the first child owned by another pid; if none yet, report the frame host). |
-| Process info | `OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION)` + `QueryFullProcessImageNameW`; display name from the exe's `FileDescription` (version resource, read once per process on a cache miss, trimmed, ≤ 80 chars). It fills `apps.display_name` only while that is NULL, so a name set by hand is kept; an app without one shows its exe name. | Cached by `(pid, process creation time)` so a reused pid is not misidentified. If access is denied (elevated process), use `exe_name` = `"<elevated>"` with an empty path, still tracked and not cached. The cache is LRU-bounded (64 processes). The `FileDescription` display name is read when an app is first stored, not per tick. |
+| Process info | `OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION)` + `QueryFullProcessImageNameW`; display name from the exe's `FileDescription` (version resource, read once per process on a cache miss, trimmed, ≤ 80 chars). It fills `apps.display_name` only while that is NULL, so a name set by hand is kept; an app without one shows its exe name. | Cached by `(pid, process creation time)` so a reused pid is not misidentified. If access is denied (elevated process), use `exe_name` = `"<elevated>"` with an empty path, still tracked and not cached. The cache is LRU-bounded (64 processes). The `FileDescription` is read with the path on a cache miss (once per process), not per tick. |
 | Keyboard/mouse input | Raw Input (`RegisterRawInputDevices`, `WM_INPUT`); fallback `GetLastInputInfo` | Only input from a physical device counts. See 2.2.1. |
 | Gamepad | XInput (`XInputGetState`, packet number change = input; sticks with a deadzone, triggers > 30) | Poll connected slots every tick; re-probe disconnected slots every 5 s (probing an empty slot is slow). XInput works for background processes; Windows.Gaming.Input (gilrs default backend) may not. DirectInput-only pads: post-MVP via gilrs. |
 | Audio | Core Audio: `IMMDeviceEnumerator` → default render endpoint → `IAudioSessionManager2` → sessions → `IAudioSessionControl2::GetProcessId` + `IAudioMeterInformation::GetPeakValue` | See 2.4. Re-enumerate sessions every 2 s; read peak meters every tick. |
@@ -358,7 +358,7 @@ ALTER TABLE urls ADD COLUMN genre_id INTEGER REFERENCES genres(id);       -- lat
 --   match_type IN ('app','domain','url_prefix','genre','title'); genre pattern: genre name, case-insensitive
 ```
 
-Settings keys: `day_start_hour` (0–23, default 4), `afk.default_s`, `afk.browser_s`, `afk.game_s`, `ui.default_level`, `ui.block_levels` (JSON map), `pin.hash` (Argon2id PHC string), `pin.detailed_requires_pin`, `pin.failures`, `pin.locked_until_ms`, `tracking.paused_until_ms`, `tracking.private_mode`, `blacklist.apps` (JSON array; same effect as an ignore app rule without `record_duration`), `autostart`, `url.query_allowlist` (JSON map domain → keys), `app.last_version` (§10.1).
+Settings keys: `day_start_hour` (0–23, default 4), `afk.default_s`, `afk.browser_s`, `afk.game_s`, `ui.default_level`, `ui.block_levels` (JSON map), `pin.hash` (Argon2id PHC string), `pin.detailed_requires_pin`, `pin.failures`, `pin.locked_until_ms`, `tracking.paused_until_ms`, `tracking.private_mode`, `blacklist.apps` (JSON array; same effect as an ignore app rule without `record_duration`), `autostart`, `url.query_allowlist` (JSON map domain → keys), `app.last_version` (§10.1), `overlay.hotkey`, `overlay.corner`, `overlay.opacity`, `overlay.auto_hide` (§9.10).
 
 ### 5.1 URL normalization
 
@@ -680,6 +680,24 @@ All commands are typed. TS wrappers live in `app/src/api/`.
 
 🔒 = requires an unlocked PIN session (when a PIN is set).
 
+### 9.10 In-game overlay (task 3.11)
+
+A small always-on-top window over the game showing the current game, the session time and today's played / AFK time for it.
+
+- **No injection, ever.** The overlay is an ordinary top-level window of the app. Nothing is injected into, hooked in or read from game processes (no DLLs, no graphics-API hooks, no memory reads): anti-cheat systems treat those as cheats.
+- **Window:** a separate Tauri window `overlay`: transparent, no decorations or shadow, always on top, not in the taskbar, never focused (shown without activation, so the game keeps focus and input) and click-through (`set_ignore_cursor_events(true)`). About 260 × 90 px, at the chosen corner of the monitor the game is on, with a 16 px margin.
+- **Fullscreen:** works over borderless-windowed (and windowed) games. **Exclusive fullscreen is not supported in v1:** the game owns the display there and topmost windows are not drawn over it. Settings and the README say so and suggest borderless mode. A later option for exclusive fullscreen is an Xbox Game Bar widget (task 8.10).
+- **Content** (privacy-filtered like the tray; an alias or "Private time" replaces the name):
+  - the game's display name;
+  - **session time:** since this game came to the front; it continues through AFK and through other apps in front for under 5 min, and restarts after longer;
+  - **played / AFK today** for this game (active and AFK, as in the Games block).
+  - Data comes from the live event (§3.2, task 3.5.1) plus the stored day totals; the overlay counts as an open window for the emitter.
+- **Showing and hiding:**
+  - A global hotkey toggles it (`overlay.hotkey`, default `Ctrl+Shift+O`; `tauri-plugin-global-shortcut`). A hotkey another app holds is reported in Settings, not retried.
+  - `overlay.auto_hide` (default on): shown only while a `game`-kind app is in front; it hides when another app comes to the front and reappears with the game (if toggled on).
+- **Settings** (first part of the Settings screen; the P.3 settings store takes them over): hotkey, corner (`top_left` / `top_right` / `bottom_left` / `bottom_right`, default `top_right`), opacity (30–100 %, default 85 %), auto-hide.
+- **Resource budget:** the window, and so its WebView, exists only while shown; hidden means destroyed, as with the dashboard. Shown, it adds one WebView2 renderer: its RAM and CPU are measured over a game session and recorded in `docs/PERF.md`. If that is far over budget, a native layered Win32 window drawing the few lines of text is the fallback (no WebView at all).
+
 ## 10. Non-functional requirements
 
 - **Performance:**
@@ -704,7 +722,7 @@ All commands are typed. TS wrappers live in `app/src/api/`.
 ### 10.1 Flavours, releases and backups
 
 - **Flavours** (§0): `tauri.conf.json` is prod. `tauri.dev.conf.json` overrides `identifier` (`com.activitytracker.app.dev`), `productName` and the window title ("Activity Tracker DEV"); `pnpm tauri dev` always passes it. Rust reads the flavour from `app.config().identifier`; the dev tray icon is embedded and chosen at run time. The data collected during development so far, in `com.activitytracker.app`, becomes the prod DB; dev starts empty or from a copy.
-- **Release (prod):** `pnpm tauri build` makes an NSIS installer (per-user install, desktop and Start-menu shortcuts). One version number in `tauri.conf.json`, `app/package.json` and the Cargo manifests, `0.<phase>.<n>` (phase 3 → `0.3.0`); a git tag `v<version>`; a short entry per release in `CHANGELOG.md`. The steps are in `docs/RELEASE.md`.
+- **Release (prod):** `pnpm tauri build` makes an NSIS installer (per-user install, desktop and Start-menu shortcuts). One version number in `tauri.conf.json`, `app/package.json` and the Cargo manifests, `0.<phase>.<n>` (phase 3 → `0.3.0`, cut in task 3.10; no prod build is installed before it); a git tag `v<version>`; a short entry per release in `CHANGELOG.md`. The steps are in `docs/RELEASE.md`.
 - **DB backup before upgrade:** on start, before migrating, the app compares its version and latest migration with the DB's (`settings` key `app.last_version`, the migrations table). If either differs, it copies the DB with SQLite's online backup to `<data dir>\backups\tracker-<old version>-<UTC date>.db` and keeps the last 5. If the backup fails, the app stops with an error (log and message box) instead of migrating without one. Migrations stay forward-only; going back means reinstalling the old version and restoring a backup by hand (`docs/RELEASE.md`).
 - **Copy prod → dev:** `pnpm db:copy-prod` copies the prod DB into the dev data dir with SQLite's online backup (consistent while prod runs; prod is opened read-only). It refuses while the dev app runs and backs up the existing dev DB first.
 - **Distribution to others** (task P.4):
