@@ -112,6 +112,7 @@ pub fn sync(app: &AppHandle) {
     }
     crate::tray::show_pause(app, now);
     let _ = app.emit(TRACKING_EVENT, TrackingStatusDto::from(now));
+    crate::browser::broadcast_status(app);
 }
 
 #[tauri::command]

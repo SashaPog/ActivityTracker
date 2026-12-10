@@ -1,0 +1,9 @@
+{
+  "$schema": "https://schema.tauri.app/config/2",
+  "bundle": {
+    "resources": {
+      "../../target/release/native-host.exe": "native-host.exe",
+      "../../browser-extension/": "browser-extension/"
+    }
+  }
+}

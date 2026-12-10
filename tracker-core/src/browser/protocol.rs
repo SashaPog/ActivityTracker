@@ -136,6 +136,22 @@ pub enum ExtMessage {
     GetStatus,
 }
 
+impl ExtMessage {
+    /// The `"t"` value, for logs (never the contents).
+    pub fn kind(&self) -> &'static str {
+        match self {
+            ExtMessage::Hello { .. } => "hello",
+            ExtMessage::Tab { .. } => "tab",
+            ExtMessage::FocusNone { .. } => "focus_none",
+            ExtMessage::Audible { .. } => "audible",
+            ExtMessage::Keepalive { .. } => "keepalive",
+            ExtMessage::QuickAdd { .. } => "quick_add",
+            ExtMessage::GetAliases => "get_aliases",
+            ExtMessage::GetStatus => "get_status",
+        }
+    }
+}
+
 /// The current site as the popup shows it (task 4.7): privacy-filtered,
 /// registrable domain only.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]

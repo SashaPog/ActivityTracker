@@ -1,0 +1,128 @@
+//! Browser extension link (SPEC §7): registers the native host on start and
+//! runs the pipe server that the host connects to.
+
+use std::path::{Path, PathBuf};
+use std::sync::{Arc, Mutex};
+
+use tauri::{AppHandle, Manager};
+use tracker_core::browser::hub::{BrowserEvent, BrowserHub};
+use tracker_core::browser::protocol::TrackingStatus;
+use tracker_core::browser::registration::{self, HOST_EXE};
+use tracker_core::flavour::Flavour;
+use tracker_core::pause::Pause;
+
+/// Browser link state shared with commands.
+pub struct Browser {
+    pub hub: Arc<BrowserHub>,
+    pub data_dir: PathBuf,
+    pub host_src: PathBuf,
+    /// The last registration's outcome (error text has app paths only).
+    pub registered: Mutex<Result<(), String>>,
+}
+
+/// The tracking status the extension sees (§7.3).
+fn status(app: &AppHandle) -> TrackingStatus {
+    let pause = crate::tracking::current(app);
+    TrackingStatus {
+        tracking: pause.is_none(),
+        paused_until: match pause {
+            Some(Pause::Until(t)) => Some(t),
+            _ => None,
+        },
+        private_mode: false,
+        today_used_ms: None,
+        site: None,
+        app_version: Some(app.package_info().version.to_string()),
+    }
+}
+
+/// Writes the host manifest and registry keys. Logged; never fatal.
+pub fn register(flavour: Flavour, data_dir: &Path, host_src: &Path) -> Result<(), String> {
+    #[cfg(windows)]
+    {
+        match registration::register(flavour, data_dir, host_src) {
+            Ok(_) => {
+                tracing::info!("native host registered");
+                Ok(())
+            }
+            Err(e) => {
+                tracing::warn!(error = %e, "native host not registered");
+                Err(e.to_string())
+            }
+        }
+    }
+    #[cfg(not(windows))]
+    {
+        let _ = (flavour, data_dir, host_src);
+        Err("Windows only".into())
+    }
+}
+
+/// Registers the host and starts the pipe server. Without a pipe the app
+/// runs on; browser segments then have no site data.
+pub fn init(app: &AppHandle, flavour: Flavour, data_dir: &Path) {
+    let host_src = app
+        .path()
+        .resource_dir()
+        .map(|d| d.join(HOST_EXE))
+        .unwrap_or_else(|_| PathBuf::from(HOST_EXE));
+    let registered = register(flavour, data_dir, &host_src);
+
+    let status_app = app.clone();
+    let hub = Arc::new(BrowserHub::new(move || status(&status_app)));
+    #[cfg(windows)]
+    start_server(flavour, &hub);
+    app.manage(Browser {
+        hub,
+        data_dir: data_dir.to_path_buf(),
+        host_src,
+        registered: Mutex::new(registered),
+    });
+}
+
+#[cfg(windows)]
+fn start_server(flavour: Flavour, hub: &Arc<BrowserHub>) {
+    use tracker_core::model::SystemClock;
+    use tracker_core::platform::windows::pipe::current_user_sid;
+
+    let sid = match current_user_sid() {
+        Ok(sid) => sid,
+        Err(e) => {
+            tracing::error!(error = %e, "no user SID; browser pipe not started");
+            return;
+        }
+    };
+    // The collector takes these over in task 4.5.
+    let on_event = Arc::new(|_ev: BrowserEvent| {});
+    if let Err(e) = tracker_core::browser::pipe_server::spawn(
+        flavour.pipe_name(&sid),
+        &sid,
+        Arc::clone(hub),
+        Arc::new(SystemClock::new()),
+        on_event,
+    ) {
+        tracing::error!(error = %e, "browser pipe thread not started");
+    }
+}
+
+/// Tells connected extensions that the tracking status changed.
+pub fn broadcast_status(app: &AppHandle) {
+    if let Some(browser) = app.try_state::<Browser>() {
+        browser.hub.broadcast_status();
+    }
+}
+
+/// Writes the host manifest and registry keys again (Settings →
+/// "Re-register native host", task 4.7).
+#[tauri::command]
+pub fn browser_reregister(app: AppHandle) -> Result<(), crate::commands::CommandError> {
+    let browser = app.try_state::<Browser>().ok_or_else(|| {
+        crate::commands::CommandError::Internal("browser link not started".into())
+    })?;
+    let flavour = *app.state::<Flavour>();
+    let result = register(flavour, &browser.data_dir, &browser.host_src);
+    if let Ok(mut last) = browser.registered.lock() {
+        *last = result.clone();
+    }
+    result.map_err(crate::commands::CommandError::Internal)
+}

@@ -1,6 +1,7 @@
 //! Tauri app: starts the tracker runtime and serves read-only queries to the UI.
 
 mod autostart;
+mod browser;
 mod commands;
 mod live;
 mod overlay;
@@ -158,6 +159,7 @@ pub fn run() {
             backup_or_exit(&db_path, &version);
             app.manage(start_tracker(&db_path)?);
             record_version(&db_path, &version);
+            browser::init(app.handle(), flavour, &dir);
             app.manage(overlay::Overlay::default());
             if let Some(tracker) = app.try_state::<Tracker>()
                 && let Ok(conn) = tracker.reader.lock()
@@ -192,6 +194,7 @@ pub fn run() {
             tracking::tracking_resume,
             autostart::autostart_get,
             autostart::autostart_set,
+            browser::browser_reregister,
             overlay::overlay_get,
             overlay::overlay_set,
             overlay::overlay_move_start,

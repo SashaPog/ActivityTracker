@@ -53,8 +53,8 @@ tracker-core/              Rust library: model, collector, state machine, privac
   src/flavour.rs           prod/dev names (§0, §7.1)
   src/pause.rs             pause switch (§6.6)
   src/stats/               aggregates, timeline, heatmap, focus sessions
-  src/browser/             protocol.rs (message types), pipe_server.rs
-  src/platform/windows/    window.rs, idle.rs, gamepad.rs, audio.rs, mic.rs, fullscreen.rs, events.rs, process.rs, dialog.rs, instance.rs
+  src/browser/             protocol.rs (message types, framing), hub.rs (connections), pipe_server.rs, registration.rs
+  src/platform/windows/    pipe.rs, registry.rs, window.rs, idle.rs, gamepad.rs, audio.rs, mic.rs, fullscreen.rs, events.rs, process.rs, dialog.rs, instance.rs
   src/runtime.rs           spawns threads, wires channels, shutdown
 native-host/               tiny Rust bin: Chrome stdio <-> named pipe relay (no Tauri, no SQLite)
 devtools/                  development helpers, not shipped: copy-prod-db (§10.1)
@@ -495,7 +495,9 @@ extension (service worker) ⇄ stdio ⇄ native-host.exe ⇄ named pipe ⇄ app 
 - The extension ID is fixed with a `key` in `manifest.json`; prod and dev have separate keys, so separate IDs. The extension has no build step: `browser-extension/` is the prod extension, and `pnpm ext:dev` writes `browser-extension-dev/` (gitignored): a copy with the dev `key`, a "DEV" name and the dev host name in `flavour.js`. The dev copy is loaded unpacked.
 - **One `native-host.exe` for both flavours.** Chrome passes the caller's origin (`chrome-extension://<ID>/`) as the host's first argument; the host maps the prod or dev extension ID to that flavour's pipe and exits on any other origin.
 - **Firefox:** not supported for now (task 4.0); task 8.11 adds it (its own manifest location and registry key, `allowed_extensions` instead of `allowed_origins`, MV2/MV3 differences). Nothing in the messages or the host is Chrome-specific apart from mapping the caller origin, which 8.11 extends.
-- **Registration:** the app writes it idempotently on every start, to HKCU only (no admin): `Software\Google\Chrome\NativeMessagingHosts\<name>`, `Software\Microsoft\Edge\…`, `Software\BraveSoftware\Brave-Browser\…`, `Software\Chromium\…`, `Software\Vivaldi\…`. The default value is the manifest path.
+- **Registration:** the app writes it idempotently on every start (and on Settings → "Re-register native host", command `browser_reregister`), to HKCU only (no admin): `Software\Google\Chrome\NativeMessagingHosts\<name>` (also read by Opera), `Software\Microsoft\Edge\…`, `Software\BraveSoftware\Brave-Browser\…`, `Software\Chromium\…`, `Software\Vivaldi\…`. The default value is the manifest path. A failure is logged and the app runs on without site data.
+- **Host location:** `native-host.exe` ships next to the app (prod: bundled by `pnpm tauri build` via `tauri.bundle.conf.json`; dev: `pnpm tauri dev` builds it into `target/debug/`). The app copies it to `<data dir>\native-host\native-host-<content hash>.exe` and the manifest points to that copy, so a host still running in a browser never locks the file an update or rebuild replaces; older copies are deleted when no longer in use.
+- **Pipe server:** `browser/pipe_server.rs` accepts one connection per host, sends `resync` on connect, answers `hello` / `get_status` (`browser/hub.rs`), and hands the messages on to the collector. The first pipe instance is created with `FILE_FLAG_FIRST_PIPE_INSTANCE`, so another process cannot own the name first.
 
 ### 7.2 Framing
 

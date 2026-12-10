@@ -14,7 +14,9 @@ dev is `pnpm tauri dev` (`com.activitytracker.app.dev`). See SPEC §0 and
 3. Rename `## Unreleased` in `CHANGELOG.md` to `## <version> (<date>)` and
    check its lines.
 4. Run all checks (CLAUDE.md "Commands").
-5. Build the installer from `app/`: `pnpm tauri build`. It writes
+5. Build the installer from `app/`: `pnpm tauri build`. It builds
+   `native-host` (release) first and bundles it and `browser-extension/`
+   with the app (`tauri.bundle.conf.json`). It writes
    `target/release/bundle/nsis/Activity Tracker_<version>_x64-setup.exe`.
 6. Commit (`<task>: release <version>`) and tag: `git tag v<version>`.
 7. Install: run the setup exe (per-user, no admin). The app's first start

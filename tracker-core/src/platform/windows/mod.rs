@@ -7,6 +7,7 @@ pub mod instance;
 pub mod pipe;
 pub mod process;
 pub mod raw_input;
+pub mod registry;
 pub mod sampler;
 pub mod window;
 

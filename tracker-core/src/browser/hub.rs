@@ -1,0 +1,293 @@
+//! Connected extension instances (SPEC §7.3, §7.4): who is connected, what
+//! each last said, and the replies the app owes them (`resync` on connect,
+//! `hello_ack`, `status`). Transport-free so it can be tested without pipes;
+//! the pipe server (`pipe_server.rs`) feeds it.
+
+use std::collections::BTreeMap;
+use std::sync::{Arc, Mutex, PoisonError};
+
+use serde::Serialize;
+
+use super::protocol::{AppMessage, ExtMessage, TrackingStatus};
+
+/// One connection (one native host process, so one browser profile).
+pub type ConnId = u64;
+
+/// Somewhere to send app messages: the pipe to one host.
+pub trait Outbox: Send + Sync {
+    /// Sends one message; false if the connection is gone.
+    fn send(&self, msg: &AppMessage) -> bool;
+}
+
+/// What the collector hears from the browsers.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum BrowserEventKind {
+    Connected,
+    Message(ExtMessage),
+    Disconnected,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct BrowserEvent {
+    pub conn: ConnId,
+    /// Wall time it arrived, UTC epoch ms (the app's clock, not the
+    /// extension's `ts`).
+    pub received_ms: i64,
+    pub kind: BrowserEventKind,
+}
+
+/// What the Settings page shows per connection (task 4.7).
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+pub struct ConnInfo {
+    pub id: ConnId,
+    /// From `hello`: `chrome`, `edge`, … (cleaned: lowercase ASCII letters,
+    /// at most 32).
+    pub browser: Option<String>,
+    pub ext_version: Option<String>,
+    pub connected_ms: i64,
+    pub last_message_ms: Option<i64>,
+}
+
+/// Produces the current tracking status for `hello_ack` / `status`.
+pub type StatusFn = dyn Fn() -> TrackingStatus + Send + Sync;
+
+struct Conn {
+    out: Arc<dyn Outbox>,
+    info: ConnInfo,
+}
+
+#[derive(Default)]
+struct Inner {
+    next_id: ConnId,
+    conns: BTreeMap<ConnId, Conn>,
+}
+
+pub struct BrowserHub {
+    inner: Mutex<Inner>,
+    status: Box<StatusFn>,
+}
+
+impl std::fmt::Debug for BrowserHub {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("BrowserHub").finish_non_exhaustive()
+    }
+}
+
+/// Lowercase ASCII letters only, at most 32: a browser name from the
+/// extension is data from outside, and it reaches the log and the UI.
+pub fn clean_browser_name(s: &str) -> String {
+    s.chars()
+        .filter(char::is_ascii_alphabetic)
+        .map(|c| c.to_ascii_lowercase())
+        .take(32)
+        .collect()
+}
+
+/// Digits and dots, at most 16 (an extension version).
+fn clean_version(s: &str) -> String {
+    s.chars()
+        .filter(|c| c.is_ascii_digit() || *c == '.')
+        .take(16)
+        .collect()
+}
+
+impl BrowserHub {
+    pub fn new(status: impl Fn() -> TrackingStatus + Send + Sync + 'static) -> Self {
+        Self {
+            inner: Mutex::new(Inner::default()),
+            status: Box::new(status),
+        }
+    }
+
+    fn lock(&self) -> std::sync::MutexGuard<'_, Inner> {
+        self.inner.lock().unwrap_or_else(PoisonError::into_inner)
+    }
+
+    /// A host connected: asks the extension for its state (`resync`).
+    pub fn connect(&self, out: Arc<dyn Outbox>, now_ms: i64) -> ConnId {
+        let id = {
+            let mut inner = self.lock();
+            inner.next_id += 1;
+            let id = inner.next_id;
+            inner.conns.insert(
+                id,
+                Conn {
+                    out: Arc::clone(&out),
+                    info: ConnInfo {
+                        id,
+                        browser: None,
+                        ext_version: None,
+                        connected_ms: now_ms,
+                        last_message_ms: None,
+                    },
+                },
+            );
+            id
+        };
+        out.send(&AppMessage::Resync);
+        id
+    }
+
+    /// Records a message and sends the reply it needs, if any.
+    pub fn on_message(&self, id: ConnId, msg: &ExtMessage, now_ms: i64) {
+        let out = {
+            let mut inner = self.lock();
+            let Some(conn) = inner.conns.get_mut(&id) else {
+                return;
+            };
+            conn.info.last_message_ms = Some(now_ms);
+            if let ExtMessage::Hello {
+                browser,
+                ext_version,
+            } = msg
+            {
+                conn.info.browser = Some(clean_browser_name(browser));
+                conn.info.ext_version = Some(clean_version(ext_version));
+            }
+            Arc::clone(&conn.out)
+        };
+        // The status may read the DB: build it outside the lock.
+        match msg {
+            ExtMessage::Hello { .. } => {
+                out.send(&AppMessage::HelloAck((self.status)()));
+            }
+            ExtMessage::GetStatus => {
+                out.send(&AppMessage::Status((self.status)()));
+            }
+            _ => {}
+        }
+    }
+
+    pub fn disconnect(&self, id: ConnId) {
+        self.lock().conns.remove(&id);
+    }
+
+    /// Sends `status` to every connection (the pause changed).
+    pub fn broadcast_status(&self) {
+        let outs: Vec<_> = self
+            .lock()
+            .conns
+            .values()
+            .map(|c| Arc::clone(&c.out))
+            .collect();
+        if outs.is_empty() {
+            return;
+        }
+        let msg = AppMessage::Status((self.status)());
+        for out in outs {
+            out.send(&msg);
+        }
+    }
+
+    /// The connected instances, oldest first.
+    pub fn connections(&self) -> Vec<ConnInfo> {
+        self.lock().conns.values().map(|c| c.info.clone()).collect()
+    }
+
+    /// The browser name a connection announced, if it did.
+    pub fn browser_of(&self, id: ConnId) -> Option<String> {
+        self.lock().conns.get(&id)?.info.browser.clone()
+    }
+}
+
+#[cfg(test)]
+pub(crate) mod tests {
+    use super::*;
+
+    /// Records what the app sent.
+    #[derive(Default)]
+    pub(crate) struct Recorder(pub Mutex<Vec<AppMessage>>);
+
+    impl Outbox for Recorder {
+        fn send(&self, msg: &AppMessage) -> bool {
+            self.0.lock().unwrap().push(msg.clone());
+            true
+        }
+    }
+
+    impl Recorder {
+        pub(crate) fn take(&self) -> Vec<AppMessage> {
+            std::mem::take(&mut *self.0.lock().unwrap())
+        }
+    }
+
+    fn hub() -> BrowserHub {
+        BrowserHub::new(|| TrackingStatus {
+            tracking: true,
+            ..TrackingStatus::default()
+        })
+    }
+
+    fn hello(browser: &str) -> ExtMessage {
+        ExtMessage::Hello {
+            browser: browser.into(),
+            ext_version: "0.4.0".into(),
+        }
+    }
+
+    #[test]
+    fn connect_asks_for_a_resync_and_hello_gets_an_ack() {
+        let hub = hub();
+        let rec = Arc::new(Recorder::default());
+        let id = hub.connect(rec.clone(), 100);
+        assert_eq!(rec.take(), vec![AppMessage::Resync]);
+
+        hub.on_message(id, &hello("Chrome"), 150);
+        let ack = rec.take();
+        assert!(matches!(&ack[..], [AppMessage::HelloAck(s)] if s.tracking));
+        assert_eq!(
+            hub.connections(),
+            vec![ConnInfo {
+                id,
+                browser: Some("chrome".into()),
+                ext_version: Some("0.4.0".into()),
+                connected_ms: 100,
+                last_message_ms: Some(150),
+            }]
+        );
+        assert_eq!(hub.browser_of(id).as_deref(), Some("chrome"));
+    }
+
+    #[test]
+    fn get_status_is_answered_and_other_messages_are_not() {
+        let hub = hub();
+        let rec = Arc::new(Recorder::default());
+        let id = hub.connect(rec.clone(), 0);
+        rec.take();
+        hub.on_message(id, &ExtMessage::Keepalive { ts: 1 }, 10);
+        assert!(rec.take().is_empty());
+        hub.on_message(id, &ExtMessage::GetStatus, 20);
+        assert!(matches!(&rec.take()[..], [AppMessage::Status(_)]));
+        assert_eq!(hub.connections()[0].last_message_ms, Some(20));
+    }
+
+    #[test]
+    fn broadcast_reaches_every_connection_until_it_disconnects() {
+        let hub = hub();
+        let a = Arc::new(Recorder::default());
+        let b = Arc::new(Recorder::default());
+        let ia = hub.connect(a.clone(), 0);
+        let _ib = hub.connect(b.clone(), 0);
+        a.take();
+        b.take();
+        hub.broadcast_status();
+        assert_eq!(a.take().len(), 1);
+        assert_eq!(b.take().len(), 1);
+        hub.disconnect(ia);
+        hub.broadcast_status();
+        assert!(a.take().is_empty());
+        assert_eq!(b.take().len(), 1);
+        assert_eq!(hub.connections().len(), 1);
+        // Messages for a gone connection are ignored.
+        hub.on_message(ia, &hello("edge"), 5);
+        assert!(a.take().is_empty());
+    }
+
+    #[test]
+    fn names_from_outside_are_cleaned() {
+        assert_eq!(clean_browser_name("Edge"), "edge");
+        assert_eq!(clean_browser_name("<script>x</script>"), "scriptxscript");
+        assert_eq!(clean_browser_name(&"a".repeat(100)).len(), 32);
+        assert_eq!(clean_version("1.2.3-beta<b>"), "1.2.3");
+    }
+}
