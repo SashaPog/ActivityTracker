@@ -27,7 +27,7 @@ const ITEMS: {
     ready: false,
   },
   { screen: "privacy", label: "Privacy", icon: icons.privacy, ready: false },
-  { screen: "settings", label: "Settings", icon: icons.settings, ready: false },
+  { screen: "settings", label: "Settings", icon: icons.settings, ready: true },
 ];
 
 export function Nav({

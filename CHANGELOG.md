@@ -14,6 +14,7 @@ The first prod release: the daily install, with everything from phase 3.
   tooltip with today's used time. Closing the window keeps the app in the
   tray; a second launch focuses the window.
 - Pause from the sidebar or the tray; a timed pause resumes by itself.
+- Start with Windows (Settings), in the tray without a window.
 - App names from the exe's file description.
 - Prod and dev flavours with separate data; a database backup before every
   upgrade (the last 5 are kept).

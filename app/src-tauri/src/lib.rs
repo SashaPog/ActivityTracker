@@ -1,5 +1,6 @@
 //! Tauri app: starts the tracker runtime and serves read-only queries to the UI.
 
+mod autostart;
 mod commands;
 mod live;
 mod tracking;
@@ -124,11 +125,23 @@ pub fn run() {
         error_box("Activity Tracker", REFUSED_START);
         std::process::exit(1);
     }
-    let app = tauri::Builder::default()
-        // First, so a second launch only focuses this one (SPEC §1).
-        .plugin(tauri_plugin_single_instance::init(|app, _args, _cwd| {
-            tray::open_dashboard(app);
-        }))
+    let mut builder = tauri::Builder::default()
+        // First, so a second launch only focuses this one (SPEC §1). An
+        // autostart launch while running opens nothing.
+        .plugin(tauri_plugin_single_instance::init(|app, args, _cwd| {
+            if !autostart::starts_minimized(&args) {
+                tray::open_dashboard(app);
+            }
+        }));
+    // Prod only (SPEC §10): dev never registers autostart.
+    if flavour.allows_autostart() {
+        builder = builder.plugin(
+            tauri_plugin_autostart::Builder::new()
+                .args([autostart::MINIMIZED_ARG])
+                .build(),
+        );
+    }
+    let app = builder
         // The tracker owns this process's keyboard/mouse Raw Input
         // registration (SPEC §2.2.1); tao must not register its own.
         .device_event_filter(tauri::DeviceEventFilter::Always)
@@ -148,6 +161,13 @@ pub fn run() {
             tray::create(app.handle())?;
             // Shows a pause restored from the DB in the tray.
             tracking::sync(app.handle());
+            // The window is not created from the config (`create: false`):
+            // an autostart launch stays in the tray.
+            if autostart::starts_minimized(std::env::args()) {
+                tracing::info!("started minimized");
+            } else {
+                tray::open_dashboard(app.handle());
+            }
             Ok(())
         })
         .invoke_handler(tauri::generate_handler![
@@ -161,6 +181,8 @@ pub fn run() {
             tracking::tracking_status,
             tracking::tracking_pause,
             tracking::tracking_resume,
+            autostart::autostart_get,
+            autostart::autostart_set,
         ])
         .build(context)
         .expect("error while building tauri application");

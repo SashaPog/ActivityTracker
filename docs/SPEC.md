@@ -364,7 +364,7 @@ ALTER TABLE urls ADD COLUMN genre_id INTEGER REFERENCES genres(id);       -- lat
 --   match_type IN ('app','domain','url_prefix','genre','title'); genre pattern: genre name, case-insensitive
 ```
 
-Settings keys: `day_start_hour` (0–23, default 4), `afk.default_s`, `afk.browser_s`, `afk.game_s`, `ui.default_level`, `ui.block_levels` (JSON map), `pin.hash` (Argon2id PHC string), `pin.detailed_requires_pin`, `pin.failures`, `pin.locked_until_ms`, `tracking.paused_until_ms`, `tracking.private_mode`, `blacklist.apps` (JSON array; same effect as an ignore app rule without `record_duration`), `autostart`, `url.query_allowlist` (JSON map domain → keys), `app.last_version` (§10.1), `overlay.hotkey`, `overlay.corner`, `overlay.opacity`, `overlay.auto_hide` (§9.10).
+Settings keys: `day_start_hour` (0–23, default 4), `afk.default_s`, `afk.browser_s`, `afk.game_s`, `ui.default_level`, `ui.block_levels` (JSON map), `pin.hash` (Argon2id PHC string), `pin.detailed_requires_pin`, `pin.failures`, `pin.locked_until_ms`, `tracking.paused_until_ms`, `tracking.private_mode`, `blacklist.apps` (JSON array; same effect as an ignore app rule without `record_duration`), `url.query_allowlist` (JSON map domain → keys), `app.last_version` (§10.1), `overlay.hotkey`, `overlay.corner`, `overlay.opacity`, `overlay.auto_hide` (§9.10).
 
 ### 5.1 URL normalization
 
@@ -637,7 +637,7 @@ Blocks: **Browser**, **Games**, **Apps**, plus summary cards (Active/Passive/AFK
 
 ### 9.7 Settings screen
 
-- **General:** autostart, day start hour.
+- **General:** "Start with Windows" (prod only; dev shows a note instead, task 3.8), day start hour.
 - **AFK:** global/browser/game thresholds; per-app overrides (table of seen apps with kind, threshold and passive policy).
 - **Browser extension:** connection status per browser, extension ID, "re-register native host" button.
 - **Data:** DB location and size.
@@ -716,7 +716,7 @@ A small always-on-top window over the game showing the current game, the session
 - **Logging:** `tracing` at info level to `logs/tracker.log` in the app data dir, timestamps in local time with the UTC offset (`2026-12-09T01:03:39.435+02:00`). Size-based rotation: when the next write would push the file past 2 MB it becomes `tracker.1.log` (older files shift up), keeping at most 5 files; the oldest is deleted. A write is never split, so one oversized event may exceed the cap. Debug builds also log to stderr. If the log file cannot be opened, the app runs on without it.
   - **Never log window titles, URLs or rule patterns.** Allowed: ids, lengths, counts, states, exe names, error codes. (Phase 6 scrubs exe names of ignored or aliased apps, §6.)
   - A test scans every `tracing` call in the Rust sources and fails if one mentions a title or URL.
-- **Autostart:** `tauri-plugin-autostart` (HKCU Run key), started with `--minimized` so the dashboard does not open. **Prod only:** dev never registers autostart and hides the toggle.
+- **Autostart:** `tauri-plugin-autostart` (HKCU Run key), started with `--minimized` so the dashboard does not open. **Prod only:** dev never registers the plugin, its commands refuse, and Settings shows a note instead of the toggle. The HKCU Run key (value named after the product) is the only record: no setting is stored. The dashboard window has `create: false` in the config; setup opens it unless the app started with `--minimized`, and a second launch with `--minimized` opens nothing. Commands: `autostart_get` (`{available, enabled}`), `autostart_set(on)`.
 - **Security:**
   - Tauri capabilities are limited to the app's own commands, tray, autostart and notifications. No shell or fs plugins exposed to the UI.
   - CSP (`app.security.csp`, also used in dev): `default-src 'self'; connect-src 'self' ipc: http://ipc.localhost; style-src 'self' 'unsafe-inline'`. `ipc:` / `http://ipc.localhost` are Tauri's local IPC endpoints (WebView2 uses the latter); without them `invoke` falls back to the slower postMessage path. `connect-src 'self'` keeps Vite's HMR websocket working in dev. Tauri adds nonces/hashes for its own inline scripts. No remote origin is allowed.

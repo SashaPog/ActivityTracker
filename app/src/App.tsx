@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { settingsGet, statsCurrentDay, toApiError, type DayKey } from "./api";
 import { Dashboard } from "./dashboard/Dashboard";
+import { SettingsScreen } from "./settings/SettingsScreen";
 import { containsDay, shiftDay, type RangeKind } from "./range";
 import { Nav, type Screen } from "./shell/Nav";
 import { TopBar, type DetailLevel } from "./shell/TopBar";
@@ -60,7 +61,7 @@ function App() {
     <div className="shell">
       <Nav current={screen} onSelect={setScreen} />
       <div className="main">
-        {day && (
+        {screen === "dashboard" && day && (
           <TopBar
             kind={kind}
             day={day}
@@ -85,6 +86,7 @@ function App() {
             }
           />
         )}
+        {screen === "settings" && <SettingsScreen />}
       </div>
     </div>
   );

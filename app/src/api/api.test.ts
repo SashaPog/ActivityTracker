@@ -4,6 +4,8 @@ import { listen } from "@tauri-apps/api/event";
 import {
   ApiError,
   appSetKind,
+  autostartGet,
+  autostartSet,
   onLive,
   onTracking,
   statsBlocks,
@@ -145,5 +147,18 @@ describe("tracking wrappers", () => {
     expect(name).toBe("tracking");
     handler({ event: "tracking", id: 1, payload: status });
     expect(got).toEqual([status]);
+  });
+});
+
+describe("autostart wrappers", () => {
+  it("reads the status and sends on/off", async () => {
+    invokeMock.mockResolvedValueOnce({ available: true, enabled: false });
+    expect(await autostartGet()).toEqual({ available: true, enabled: false });
+    invokeMock.mockResolvedValue(null);
+    await autostartSet(true);
+    expect(invokeMock.mock.calls).toEqual([
+      ["autostart_get", undefined],
+      ["autostart_set", { on: true }],
+    ]);
   });
 });
