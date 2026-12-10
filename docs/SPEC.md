@@ -44,7 +44,7 @@ Out of MVP (phase 8): goals and limits, Pomodoro focus mode, history search, edi
 Cargo.toml                 workspace: tracker-core, native-host, app/src-tauri
 tracker-core/              Rust library: model, collector, state machine, privacy, categories, db, stats, platform
   src/model.rs             Heartbeat, Segment, State, Layer, ids
-  src/collector/           merger.rs, state.rs (AFK machine), pending.rs, mod.rs
+  src/collector/           merger.rs, state.rs (AFK machine), pending.rs, away.rs, live.rs (live snapshot), mod.rs
   src/privacy/             rules.rs, hash.rs, pin.rs, dpapi.rs
   src/categories/          rules.rs, seed.rs
   src/db/                  schema.rs, migrations/, repo.rs (writes), settings.rs
@@ -116,7 +116,7 @@ struct AudioSource { pid: u32, exe_name: String /*lowercase*/, exe_path: String 
   - The heartbeat carries `last_synthetic_ms` (the latest injected or unmatched input). When the collector turns time AFK (the crossing tick) and synthetic input was seen in the 60 s before it, it logs `turned AFK with recent synthetic input` with the exe, the idle time and the age of the synthetic input.
 - **Jitter.** The `GetLastInputInfo` wall time is recomputed every tick from two clocks of different resolution, so the same input reads a few ms differently. The sampler keeps the previous wall time while `dwTime` is unchanged, so the state machine does not see new input every tick.
 - **Gamepad** stays a separate source (XInput, §2.2 table); Raw Input is not used for it.
-- **Known limits** (accepted for now): input through remote desktop tools (TeamViewer, AnyDesk, Parsec) and the on-screen keyboard is usually injected, so it does not count; touch and pen input is not registered. A later setting may add "trust synthetic input" or a per-app exception list.
+- **Known limits** (accepted for now): input through remote desktop tools (TeamViewer, AnyDesk, Parsec) and the on-screen keyboard is usually injected, so it does not count; touch and pen input is not registered. A "trust synthetic input" setting and a per-app exception list are planned (task 7.11).
 
 ### 2.3 Gap and clock handling
 
@@ -125,7 +125,7 @@ struct AudioSource { pid: u32, exe_name: String /*lowercase*/, exe_path: String 
 - **Monotonic clock and sleep.** The monotonic clock is Rust's `Instant`, which is `QueryPerformanceCounter` on Windows. Microsoft documents that QPC counts "the time when the machine was in a sleep state such as standby, hibernate, or connected standby" (*Acquiring high-resolution time stamps*), so across a sleep the wall and monotonic deltas agree. Rust itself leaves this unspecified, so the check below does not rely on it. On resume the collector logs `resumed from sleep` with the sleep length on each clock (`wall_ms`, `mono_ms`); equal values confirm the behavior on a given machine.
 - If the wall-clock delta and the monotonic delta differ by > 5 s (time change or NTP jump), this check replaces the gap rules: close the open segment and start fresh, and drop the pending buffer (its times are on the old clock; it stays stored as `active`). The deltas are measured from the previous heartbeat and, if a system event arrived since, also from that event; the larger difference counts. So a jump right after an event (e.g. an NTP sync just after resume) is caught even if the monotonic clock had not counted the sleep before it. After a backward jump, the time up to the closed segment's end is already stored: heartbeats before it are dropped and no segment starts before it, so `main` segments never overlap. Never write a segment with `end_ms < start_ms`.
 - Smaller backward corrections (≤ 5 s) and sampler jitter are absorbed, not treated as jumps: a sample never starts before the open segment's end (the merger and the pending buffer see the same shifted sample, so the retroactive rewrite still lines up), and after any segment is closed outside the merger (gap, jump) nothing starts before its end; a heartbeat before it is dropped. An `away/unknown` gap that lies wholly before that point is already stored and is not inserted. "Never overlap" means no two `main` segments share any time; an empty segment (`start_ms == end_ms`) holds none.
-- On startup, gaps before the first heartbeat are not backfilled. The UI shows them as "not tracked".
+- On startup, gaps before the first heartbeat are not backfilled. The UI shows them as "No data" (hatched on the day strip, §9.2).
 
 ### 2.4 Audio attribution
 
@@ -147,7 +147,7 @@ SampleKey { layer, state, app_id?, title_id?, url_id?, alias_id?, private: bool,
 
 A heartbeat at `ts` covers `[ts, ts + 1000)`.
 
-A heartbeat with `window = None` (desktop, minimized window, no foreground window) yields a `main` sample with `app_id` and `title_id` NULL. It counts as used time and is shown as "Desktop". An empty window title is stored as `title_id` NULL.
+A heartbeat with `window = None` (desktop, minimized window, no foreground window) yields a `main` sample with `app_id` and `title_id` NULL, shown as "Desktop". Desktop time is **not** used time and is in no block or top list; the dashboard shows it apart, next to Away (§8). An empty window title is stored as `title_id` NULL.
 
 ### 3.2 Merge rule
 
@@ -162,7 +162,7 @@ else:
 - **Persistence:** segment writes are batched in memory and flushed every 10 s (monotonic time): one transaction containing all closed segments, inserts and the open segment's `end_ms`. A new segment is inserted by the next flush, not when created. A crash loses ≤ 10 s.
 - A flush also happens at once on a system event that changes the away state, before a retroactive rewrite (§4.3), on an explicit flush request (end session) and on shutdown. A failed flush keeps the batch and retries it at the next flush.
 - Dictionary rows (`apps`, `titles`, …) are written when first seen, since segments need their ids; a known window costs no write.
-- Readers (the UI) therefore see data up to 10 s old.
+- Readers therefore see stored data up to 10 s old; the dashboard adds the newer time from the collector's live snapshot (§9.9, live updates).
 - Main-layer segments never overlap (invariant, covered by a test helper `assert_no_overlap(layer)`).
 
 ### 3.3 Layers
@@ -233,7 +233,7 @@ new input (input_ms advanced): pending is confirmed active (dropped from memory)
 - **Away boundaries** are the event times: going away cuts the open segment at the event and opens an `away` segment there; heartbeats while away (the sampler keeps running) extend it; a reason change switches segments at the event; leaving away ends the `away` segment at the event, even across a sleep with no heartbeats (`[suspend, resume]`). Leaving away counts as input at the event time (`input_ms := max(input_ms, event)` from then on).
 - Events and heartbeats share the collector's channel. A heartbeat whose monotonic time is before the latest event's was sampled before it and is dropped.
 - Away segments get `app_id = NULL`. A lock while idle does **not** reclassify pending time as AFK. Pending is resolved as `active` at the lock moment if `idle < T`.
-- Injected or synthetic input (mouse jigglers, remote desktop) counts as input. This is a known limitation, documented in the UI help.
+- Only physical keyboard/mouse input (and gamepad) counts as input: injected or synthetic input is filtered out (§2.2.1). Its known limits (remote desktop tools and the on-screen keyboard do not count; touch and pen are not registered; synthetic input counts while an elevated window is in front of a non-elevated tracker) are in §2.2.1; an opt-in exception list is task 7.11.
 
 ### 4.4 Required unit tests (minimum)
 
@@ -559,7 +559,7 @@ The genre YouTube gives a video (its category: "Music", "Gaming", "Education", �
 
 ### 9.1 Shell
 
-- **Tauri window:** 1100 × 720 default, min 800 × 560; dark theme for now; a light theme following the system setting comes in the polish phase (task P.1).
+- **Tauri window:** 1100 × 720 default, min 800 × 560; dark theme for now; a light theme following the system setting comes in the polish phase (task P.2).
 - **Visual design:** `docs/DESIGN.md` (tokens in `app/src/styles/tokens.css`); every UI task uses its tokens.
 - **Close button** hides to the tray: the window is destroyed and the tray stays. Quit is in the tray menu only.
 - **Left nav:** Dashboard, Timeline, Reports, Categories, Privacy, Settings.
