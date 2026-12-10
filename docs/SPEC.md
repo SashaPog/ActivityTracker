@@ -371,7 +371,21 @@ Settings keys: `day_start_hour` (0–23, default 4), `afk.default_s`, `afk.brows
 Implemented in `browser/url.rs` (task 4.5).
 
 - Lowercase the scheme and host; strip a leading `www.`; drop the fragment, any user info and default ports (80/443; other ports are kept in the URL, not in the domain).
-- Drop the query string except allowlisted keys per domain. Defaults: `youtube.com: [v, list]`, `twitch.tv: []`, `google.com: [q]` (search queries are only stored at Normal level).
+- Drop the query string except allowlisted keys per domain (search queries are only stored at Normal level). The final default allowlist (task 4.5.1), the keys that name one item:
+
+  | Domain | Keys |
+  | --- | --- |
+  | `youtube.com` | `v`, `list` (`list` only without `v`: a video in a playlist is still that video) |
+  | `google.com`, `bing.com`, `duckduckgo.com`, `search.brave.com` | `q` |
+  | `yandex.ru`, `yandex.com` | `text` |
+  | `news.ycombinator.com`, `steamcommunity.com` | `id` |
+  | `facebook.com` | `v`, `story_fbid` |
+  | `wikipedia.org` | `title` |
+  | `twitch.tv` | none |
+
+  Every other key is dropped, including tracking keys (`t`, `si`, `feature`, `utm_*`, `fbclid`, …).
+- YouTube: one video is one URL however it is linked: `m.youtube.com` → `youtube.com`, `youtu.be/<id>` → `youtube.com/watch?v=<id>`; `/shorts/<id>` keeps its path (each short is its own URL). `music.youtube.com` stays its own host.
+- `pnpm url-keys [days] [History file]` (devtools, not shipped) prints which query keys have many distinct values per domain in a copy of a Chromium history file, counts only, to find more item keys for the owner's sites (added to the list above, or per user via the `url.query_allowlist` setting).
 - An allowlisted domain also covers its subdomains (`m.youtube.com` uses `youtube.com`'s keys; the longest listed suffix wins). The `url.query_allowlist` setting replaces the keys of the domains it lists.
 - Non-http(s) schemes (`chrome://`, `file://`, `about:`) are stored as `site = '(browser)'`, and the URL (without query) is kept only for the browsers' own pages (`chrome:`, `edge:`, `brave:`, `opera:`, `vivaldi:`, `about:`). `file:`, `data:`, `blob:`, extension pages and the rest keep no URL.
 - URLs longer than 2048 bytes are cut.

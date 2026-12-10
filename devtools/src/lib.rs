@@ -1,5 +1,7 @@
 //! Development helpers, never shipped (SPEC §10.1).
 
+pub mod url_keys;
+
 use std::path::{Path, PathBuf};
 
 use chrono::{DateTime, Utc};

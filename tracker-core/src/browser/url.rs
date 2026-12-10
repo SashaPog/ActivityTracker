@@ -23,11 +23,22 @@ pub const MAX_URL_LEN: usize = 2048;
 /// Schemes of the browsers' own pages: their URL is kept.
 const INTERNAL_SCHEMES: &[&str] = &["chrome", "edge", "brave", "opera", "vivaldi", "about"];
 
-/// Default query keys kept per domain (SPEC §5.1; final list in task 4.5.1).
+/// Default query keys kept per domain (SPEC §5.1, task 4.5.1): the keys
+/// that name one item (a video, a search, a story), so each item is its own
+/// URL. Everything else (`t`, `si`, `feature`, `utm_*`, …) is dropped.
 pub const DEFAULT_QUERY_ALLOWLIST: &[(&str, &[&str])] = &[
     ("youtube.com", &["v", "list"]),
     ("twitch.tv", &[]),
     ("google.com", &["q"]),
+    ("bing.com", &["q"]),
+    ("duckduckgo.com", &["q"]),
+    ("search.brave.com", &["q"]),
+    ("yandex.ru", &["text"]),
+    ("yandex.com", &["text"]),
+    ("news.ycombinator.com", &["id"]),
+    ("steamcommunity.com", &["id"]),
+    ("facebook.com", &["v", "story_fbid"]),
+    ("wikipedia.org", &["title"]),
 ];
 
 /// Query keys kept per domain.
@@ -151,8 +162,17 @@ fn normalize_web(scheme: &str, rest: &str, allow: &QueryAllowlist) -> Option<Nor
         None => (after, None),
     };
     let path = if path.is_empty() { "/" } else { path };
+    if let Some(n) = youtube_short_link(scheme, &host, path) {
+        return Some(n);
+    }
+    // One video, one URL: the mobile site is the same site.
+    let host = if host == "m.youtube.com" {
+        "youtube.com".to_owned()
+    } else {
+        host
+    };
     let keys = allow.keys_for(&host);
-    let kept: Vec<&str> = query
+    let mut kept: Vec<&str> = query
         .into_iter()
         .flat_map(|q| q.split('&'))
         .filter(|pair| {
@@ -160,6 +180,10 @@ fn normalize_web(scheme: &str, rest: &str, allow: &QueryAllowlist) -> Option<Nor
             !key.is_empty() && keys.iter().any(|k| k == key)
         })
         .collect();
+    // A video watched from a playlist is still that video.
+    if host == "youtube.com" && kept.iter().any(|p| p.starts_with("v=")) {
+        kept.retain(|p| !p.starts_with("list="));
+    }
     let mut url = format!("{scheme}://{host}{port}{path}");
     if !kept.is_empty() {
         url.push('?');
@@ -168,6 +192,21 @@ fn normalize_web(scheme: &str, rest: &str, allow: &QueryAllowlist) -> Option<Nor
     Some(Normalized {
         site: host,
         url: Some(cut(url)),
+    })
+}
+
+/// `youtu.be/<id>` is `youtube.com/watch?v=<id>` (task 4.5.1).
+fn youtube_short_link(scheme: &str, host: &str, path: &str) -> Option<Normalized> {
+    if host != "youtu.be" {
+        return None;
+    }
+    let id = path.trim_start_matches('/').split('/').next().unwrap_or("");
+    if id.is_empty() {
+        return None;
+    }
+    Some(Normalized {
+        site: "youtube.com".to_owned(),
+        url: Some(cut(format!("{scheme}://youtube.com/watch?v={id}"))),
     })
 }
 
@@ -252,12 +291,12 @@ mod tests {
     fn query_keeps_only_allowlisted_keys() {
         assert_eq!(
             url("https://www.youtube.com/watch?v=abc&t=10s&list=PL1&si=x#t=3"),
-            "https://youtube.com/watch?v=abc&list=PL1"
+            "https://youtube.com/watch?v=abc"
         );
         // Subdomains use the parent's keys.
         assert_eq!(
-            url("https://m.youtube.com/watch?feature=share&v=abc"),
-            "https://m.youtube.com/watch?v=abc"
+            url("https://music.youtube.com/watch?feature=share&v=abc"),
+            "https://music.youtube.com/watch?v=abc"
         );
         assert_eq!(
             url("https://www.google.com/search?q=rust&oq=rust&sourceid=chrome"),
@@ -351,5 +390,71 @@ mod tests {
         let u = url(&long);
         assert!(u.len() <= MAX_URL_LEN);
         assert!(u.starts_with("https://example.com/"));
+    }
+
+    // --- Task 4.5.1: one URL per item ---
+
+    #[test]
+    fn two_youtube_videos_are_two_urls_however_they_are_linked() {
+        let a = "https://youtube.com/watch?v=aaaaaaaaaaa";
+        for raw in [
+            "https://www.youtube.com/watch?v=aaaaaaaaaaa",
+            "https://m.youtube.com/watch?v=aaaaaaaaaaa&feature=share",
+            "https://youtu.be/aaaaaaaaaaa?si=xyz&t=42",
+            "https://www.youtube.com/watch?v=aaaaaaaaaaa&list=PLx&index=3&t=1m2s",
+            "https://youtube.com/watch?si=s&v=aaaaaaaaaaa&utm_source=x&pp=y",
+        ] {
+            assert_eq!(url(raw), a, "{raw}");
+            assert_eq!(n(raw).unwrap().0, "youtube.com", "{raw}");
+        }
+        assert_ne!(url("https://www.youtube.com/watch?v=bbbbbbbbbbb"), a);
+        assert_ne!(url("https://youtu.be/bbbbbbbbbbb"), a);
+    }
+
+    #[test]
+    fn shorts_and_playlists_are_their_own_items() {
+        assert_eq!(
+            url("https://www.youtube.com/shorts/ccccccccccc?feature=share"),
+            "https://youtube.com/shorts/ccccccccccc"
+        );
+        assert_ne!(
+            url("https://youtube.com/shorts/ccccccccccc"),
+            url("https://youtube.com/shorts/ddddddddddd")
+        );
+        // A playlist page (no video) keeps its list.
+        assert_eq!(
+            url("https://www.youtube.com/playlist?list=PL1&si=x"),
+            "https://youtube.com/playlist?list=PL1"
+        );
+    }
+
+    #[test]
+    fn tracking_parameters_are_dropped_everywhere() {
+        for raw in [
+            "https://example.com/a?utm_source=x&utm_medium=y&utm_campaign=z",
+            "https://example.com/a?fbclid=1&gclid=2&si=3&feature=4&t=5",
+        ] {
+            assert_eq!(url(raw), "https://example.com/a", "{raw}");
+        }
+    }
+
+    #[test]
+    fn listed_item_keys_are_kept() {
+        assert_eq!(
+            url("https://news.ycombinator.com/item?id=42&p=2"),
+            "https://news.ycombinator.com/item?id=42"
+        );
+        assert_eq!(
+            url("https://www.bing.com/search?q=x&form=QBLH"),
+            "https://bing.com/search?q=x"
+        );
+        assert_eq!(
+            url("https://steamcommunity.com/sharedfiles/filedetails/?id=7&searchtext="),
+            "https://steamcommunity.com/sharedfiles/filedetails/?id=7"
+        );
+        assert_eq!(
+            url("https://en.wikipedia.org/w/index.php?title=Rust&action=history"),
+            "https://en.wikipedia.org/w/index.php?title=Rust"
+        );
     }
 }
