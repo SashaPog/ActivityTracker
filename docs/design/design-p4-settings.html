@@ -1,0 +1,77 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Phase 4 — Settings, Tracking</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet">
+<style>
+body{margin:0;background:#0f1115}
+a{color:#9db8ff}a:hover{color:#c4d4ff}
+button{font-family:inherit}
+</style>
+</helmet>
+<div style="min-height:100vh;background:#0f1115;color:#e8eaef;font-family:Inter,system-ui,sans-serif;display:flex;flex-wrap:wrap">
+
+<nav aria-label="Main" style="flex:1 1 200px;box-sizing:border-box;padding:24px 14px;background:#13161c;border-right:1px solid #232733;display:flex;flex-direction:column;gap:4px">
+<div style="font-family:'Space Grotesk',sans-serif;font-weight:700;font-size:17px;padding:0 10px 20px">Activity Tracker</div>
+<a href="#" style="display:flex;align-items:center;min-height:44px;padding:0 12px;border-radius:10px;color:#a3aab7;text-decoration:none;font-size:14px">Dashboard</a>
+<a href="#" style="display:flex;align-items:center;min-height:44px;padding:0 12px;border-radius:10px;background:#1e2433;color:#ffffff;text-decoration:none;font-size:14px;font-weight:600">Settings</a>
+</nav>
+
+<main style="flex:999 1 560px;min-width:0;box-sizing:border-box;padding:28px 32px 40px;display:flex;flex-wrap:wrap;gap:24px;align-content:flex-start">
+<h1 style="flex:1 1 100%;margin:0;font-family:'Space Grotesk',sans-serif;font-size:30px;font-weight:700">Settings</h1>
+
+<div style="flex:1 1 160px;max-width:200px;display:flex;flex-direction:column;gap:4px">
+<a href="#" style="min-height:40px;display:flex;align-items:center;padding:0 12px;border-radius:8px;color:#a3aab7;text-decoration:none;font-size:14px">General</a>
+<a href="#" style="min-height:40px;display:flex;align-items:center;padding:0 12px;border-radius:8px;color:#a3aab7;text-decoration:none;font-size:14px">Overlay</a>
+<a href="#" style="min-height:40px;display:flex;align-items:center;padding:0 12px;border-radius:8px;background:#1e2433;color:#ffffff;text-decoration:none;font-size:14px;font-weight:600">Tracking</a>
+<a href="#" style="min-height:40px;display:flex;align-items:center;padding:0 12px;border-radius:8px;color:#a3aab7;text-decoration:none;font-size:14px">Data</a>
+</div>
+
+<section aria-label="Browser extension" style="flex:999 1 480px;min-width:0;display:flex;flex-direction:column;gap:18px;padding:24px;background:#171a21;border:1px solid #232733;border-radius:16px">
+<div style="display:flex;flex-direction:column;gap:4px">
+<h2 style="margin:0;font-family:'Space Grotesk',sans-serif;font-size:19px;font-weight:600">Browser extension</h2>
+<div style="font-size:13px;color:#9aa1ad">Sends the active tab's site to this app over a local pipe. Nothing leaves your PC.</div>
+</div>
+
+<div style="display:flex;flex-direction:column;border:1px solid #232733;border-radius:12px;overflow:hidden">
+<div style="display:flex;flex-wrap:wrap;align-items:center;gap:12px;padding:14px 16px;border-bottom:1px solid #232733;"><span style="font-size:14px;font-weight:600;min-width:120px">Google Chrome</span><span style="display:inline-flex;align-items:center;gap:6px;padding:3px 10px;border-radius:999px;font-size:12px;font-weight:600;background:#133a37;color:#5fe3d1"><span style="width:7px;height:7px;border-radius:50%;background:#2dd4bf"></span>Connected</span><span style="margin-left:auto;font-size:13px;color:#9aa1ad">last message 2 s ago · v0.4.0</span></div>
+<div style="display:flex;flex-wrap:wrap;align-items:center;gap:12px;padding:14px 16px;border-bottom:1px solid #232733;"><span style="font-size:14px;font-weight:600;min-width:120px">Microsoft Edge</span><span style="display:inline-flex;align-items:center;gap:6px;padding:3px 10px;border-radius:999px;font-size:12px;font-weight:600;background:#20242e;color:#a3aab7"><span style="width:7px;height:7px;border-radius:50%;background:#4a5160"></span>Not installed</span><span style="margin-left:auto;font-size:13px;color:#9aa1ad">host registered</span></div>
+<div style="display:flex;flex-wrap:wrap;align-items:center;gap:12px;padding:14px 16px;border-bottom:1px solid #232733;"><span style="font-size:14px;font-weight:600;min-width:120px">Brave</span><span style="display:inline-flex;align-items:center;gap:6px;padding:3px 10px;border-radius:999px;font-size:12px;font-weight:600;background:#20242e;color:#a3aab7"><span style="width:7px;height:7px;border-radius:50%;background:#4a5160"></span>Not installed</span><span style="margin-left:auto;font-size:13px;color:#9aa1ad">host registered</span></div>
+<div style="display:flex;flex-wrap:wrap;align-items:center;gap:12px;padding:14px 16px;"><span style="font-size:14px;font-weight:600;min-width:120px">Opera</span><span style="display:inline-flex;align-items:center;gap:6px;padding:3px 10px;border-radius:999px;font-size:12px;font-weight:600;background:#221c10;color:#f5c06a"><span style="width:7px;height:7px;border-radius:50%;background:#f5a524"></span>No messages</span><span style="margin-left:auto;font-size:13px;color:#9aa1ad">installed, no messages for 3 min</span></div>
+</div>
+
+<div style="display:flex;flex-wrap:wrap;gap:24px">
+<div style="display:flex;flex-direction:column;gap:6px;min-width:0">
+<div style="font-size:13px;color:#9aa1ad">Extension ID</div>
+<div style="font-family:ui-monospace,Consolas,monospace;font-size:13px;padding:8px 10px;border-radius:8px;background:#0f1115;border:1px solid #232733">kbfnbcaeplbcioakkpcpgfkobkghlhen</div>
+</div>
+<div style="display:flex;flex-direction:column;gap:6px">
+<div style="font-size:13px;color:#9aa1ad">Native host</div>
+<button style="min-height:38px;padding:0 14px;border-radius:8px;border:1px solid #2c3242;background:#1d212b;color:#e8eaef;font-size:13px;cursor:pointer">Re-register native host</button>
+</div>
+</div>
+
+<div style="display:flex;flex-direction:column;gap:6px;padding:14px 16px;border-radius:12px;background:#141a28;border:1px solid #223050">
+<div style="font-size:14px;font-weight:600">Install in Chrome</div>
+<div style="font-size:13px;color:#c9ced8;line-height:1.5">1. Open chrome://extensions and turn on Developer mode. 2. Load unpacked → the browser-extension folder. 3. The status above turns Connected within a few seconds.</div>
+</div>
+
+<div style="font-size:12px;color:#8a919e">Firefox is not supported yet (planned for later).</div>
+</section>
+</main>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1280,"height":760}}'>
+class Component extends DCLogic {
+  renderVals() { return {}; }
+}
+</script>
+</body>
+</html>

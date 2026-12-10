@@ -117,8 +117,9 @@ Each phase ends with a **manual check** that a person can do by hand.
 
 ## Phase 4: Browser extension (active tab) via Native Messaging
 
-- [ ] **4.0 Ask: Firefox support?** (review after 3.4). The plan registers only Chromium browsers. Before starting phase 4, ask the owner whether Firefox is needed; if yes, update §7 (manifest location, `allowed_extensions` instead of `allowed_origins`, MV2/MV3 differences) and the phase 4 tasks first.
+- [x] **4.0 Ask: Firefox support?** (review after 3.4). The plan registers only Chromium browsers. Before starting phase 4, ask the owner whether Firefox is needed; if yes, update §7 (manifest location, `allowed_extensions` instead of `allowed_origins`, MV2/MV3 differences) and the phase 4 tasks first.
   *Done when:* the owner's answer is recorded here and §7 matches it.
+  **Answer (owner, Dec 11):** no Firefox for now, Chromium browsers only (§0, §7.1). Firefox support is a later task (8.11). The protocol and the native host stay browser-neutral (no Chrome-only fields or assumptions beyond the origin argument), so adding Firefox needs no rework. Phase 4 mockups: `docs/design/design-p4-dashboard.html`, `design-p4-popup.html`, `design-p4-settings.html` (only the parts marked "NEW" change; numbers, sites and the extension ID are placeholders).
 
 - [ ] **4.1 Protocol types.** `browser/protocol.rs`: serde types for all §7.3 messages and a length-prefixed framing codec (read/write, 1 MB cap).
   *Done when:* round-trip tests for every message and the framing tests (partial reads, oversize rejection) pass.
@@ -128,16 +129,20 @@ Each phase ends with a **manual check** that a person can do by hand.
   *Done when:* after app start, `reg query` shows the keys and the manifest path exists; a test client can connect and receives `hello_ack`.
 - [ ] **4.4 Extension MV3.** `manifest.json` (fixed `key`, `tabs` + `nativeMessaging`, `incognito: not_allowed`), service worker: connect, `hello`, `tab`/`focus_none`/`keepalive`/`resync` handling, reconnect with backoff. Prod and dev keys (two IDs); `pnpm ext:dev` writes the gitignored `browser-extension-dev/` copy with the dev key, "DEV" name and dev host name in `flavour.js` (§7.1).
   *Done when:* **manual check:** load it unpacked in Chrome; the host process appears; switching tabs produces `tab` messages (seen in a debug log of message types only).
-- [ ] **4.5 URL normalization + tab attribution.** §5.1 normalization (with tests), §7.4 matching of tab to window, `url_id`/`site_id` on browser segments, "no extension data" fallback.
+- [ ] **4.5 URL normalization + tab attribution.** §5.1 normalization (with tests), §7.4 matching of tab to window, `url_id`/`site_id` on browser segments, "no extension data" fallback. Every page and video is stored as its own URL and tab title (`url_id`, `title_id`) on the segment, so the history for the detailed views (4.9, 7.5) is there from the start.
   *Done when:* unit tests for normalization (query allowlist, www, fragments) and attribution (title match, stale data) pass; **manual check:** switching between YouTube and GitHub tabs produces separate segments with domains.
 - [ ] **4.5.1 Per-item URL parameters** (review after 3.4). Check that §5.1 normalization keeps the parameters that identify one item, so each item is its own entry in Detailed mode: YouTube `v` (also on `m.youtube.com`, `youtu.be/<id>` and `/shorts/<id>`), and similar keys on other sites the owner uses (collect them from a day of real URLs, counts only). Extend the §5.1 allowlist where needed.
-  *Done when:* normalization tests show two YouTube videos give two URLs and tracking parameters (`t`, `si`, `utm_*`, `feature`) are dropped; §5.1 lists the final allowlist.
-- [ ] **4.6 Top sites.** `stats_top(block=browser)` grouped by eTLD+1 (embedded PSL subset); the Browser block shows sites.
+  *Done when:* normalization tests show two YouTube videos give two URLs and tracking parameters (`t`, `si`, `utm_*`, `feature`) are dropped; a collector test shows switching between two videos in one tab stores two segments with different `url_id`s; §5.1 lists the final allowlist.
+- [ ] **4.6 Top sites.** `stats_top(block=browser)` grouped by eTLD+1 (embedded PSL subset); the Browser block shows the top 4 sites with bars and "+ N more" (mockup `design-p4-dashboard.html`).
   *Done when:* query tests pass, and the dashboard shows the top sites today.
-- [ ] **4.7 Popup.** Status (tracking/paused/app not running) and current site. The "Hide this site" button is present but disabled until phase 6.
-  *Done when:* **manual check:** the popup reflects pause state within 2 s.
+- [ ] **4.6.1 Site in the Now bar and overlay** (owner request at the start of phase 4; mockup `design-p4-dashboard.html`). With a browser in front, the live label carries the site: the Now bar shows "app · site" (e.g. "Google Chrome · youtube.com"), and the overlay widgets show the site the same way. Privacy-filtered like the label (§9.9): domain only (eTLD+1), never titles or URLs; no site for alias, private or "no extension data" time.
+  *Done when:* tests for the live label (site present with extension data, absent without it and for private time) and the overlay view model; **manual check:** the Now bar and the overlay show "Google Chrome · youtube.com" on YouTube.
+- [ ] **4.7 Popup + extension status.** Popup (mockup `design-p4-popup.html`): status (Tracking / Paused / App not running), the current site with its time today, today's used time; the "Hide this site" button is present but disabled until 0.6. Settings → Tracking (mockup `design-p4-settings.html`, §9.7): per-browser connection status, this flavour's extension ID, "Re-register native host", short install steps for Chrome, "Firefox not supported yet".
+  *Done when:* **manual check:** the popup reflects pause state within 2 s; Settings → Tracking shows Chrome as connected while the extension runs.
 - [ ] **4.8 Dashboard strip: fit to active hours** (owner request after 3.5.2; dashboard, not browser). An option on the day timeline card to fit the strip to the active hours (first to last tracked minute of the day, with a small padding, e.g. 15 min rounded out to the hour) instead of the full day; hour labels follow the shown span; the week view fits all seven strips to one shared span. Its default comes from Settings (P.3).
-  *Done when:* tests for the fitted span (padding, rounding, empty day → full day, week → shared span) and for ticks on a fitted span; **manual check:** a day used 09:00–23:00 fills the strip with those hours.
+  *Done when:* tests for the fitted span (padding, rounding, empty day → full day, week → shared span) and for ticks on a fitted span; **manual check:** a day used 09:00–23:00 fills the strip with those hours. The toggle is "Whole day / Active hours" on the timeline card (mockup `design-p4-dashboard.html`).
+- [ ] **4.9 Detailed lite** (owner request at the start of phase 4, so details are visible before phase 7; §9.2). The Detailed level is enabled with simple lists for the selected range: **Browser** → sites, each expandable to its pages/videos (title + time); **Apps** → apps, each expandable to window titles (title + time); **Games** → games with played / AFK. Plain lists with bars, sorted by used time, top 20 per level with "show more". No heatmap, focus sessions, context switches or game sessions: those stay in 7.5, which later extends this view instead of replacing it. Intermediate stays disabled (7.4). No PIN until phase 6 adds it (§6.5).
+  *Done when:* query tests for the detail lists (sites → URLs, apps → titles, games played / AFK, alias and private entries not expandable, limits and "more" counts); **manual check:** Detailed shows today's sites and expands YouTube into its videos.
 
 ## Phase 5: Passive state, gamepad, per-app thresholds, background layers
 
@@ -181,7 +186,7 @@ Each phase ends with a **manual check** that a person can do by hand.
   *Done when:* **manual check:** recategorizing a range updates the dashboard totals; manual categories survive a rule re-apply (test).
 - [ ] **7.4 Intermediate mode.** Top 5 per block; category share donut.
   *Done when:* switching the level shows the top 5 lists matching the `stats_top` tests.
-- [ ] **7.5 Detailed mode + stats.** Block drill-downs (sites → pages, games → sessions, apps → titles), heatmap, focus sessions, context switches (§8) with SQL/logic tests; PIN gate when enabled.
+- [ ] **7.5 Detailed mode + stats.** Extends the 4.9 Detailed lite view (does not replace it): games → sessions, heatmap, focus sessions, context switches (§8) with SQL/logic tests; PIN gate when enabled.
   *Done when:* tests for focus sessions, context switches, game sessions and the heatmap pass on fixtures; **manual check:** the Detailed view shows today's game session with played vs AFK.
 - [ ] **7.6 Per-block levels + click-to-expand.** `ui.block_levels`, the "Always show as …" menu, Compact click expands only that block.
   *Done when:* **manual check:** set Games = Detailed, Browser = Compact; this persists across restarts.
@@ -225,5 +230,6 @@ YouTube genre (review after 3.4) is already planned as task 7.10.
 - [ ] 8.8 DirectInput gamepads via gilrs; data retention/compaction settings.
 - [ ] 8.9 Background analytics (review after 3.4): combinations of `main` and background layers ("during CS2 you mostly watch YouTube"), background time by site and title, and a separate **Background** block with Compact and Detailed modes. *Done when* (to be refined with its spec addition): query tests for overlap of a `main` app with `bg_watch`/`bg_audio` sites on fixtures, and the block shows them.
 - [ ] 8.10 Xbox Game Bar widget (owner request after 3.7): the overlay (§9.10) as a Game Bar widget, so it also works over exclusive-fullscreen games. Needs a packaged (MSIX) UWP widget talking to the app locally; to be detailed before starting.
+- [ ] 8.11 Firefox support (owner decision in 4.0): host manifest location and registry key for Firefox, `allowed_extensions` (extension id) instead of `allowed_origins`, MV2/MV3 differences (background script vs service worker, `browser.*` APIs), and the host's origin mapping for a Firefox caller. The protocol and native host are browser-neutral since phase 4, so no rework there.
 
 Each post-MVP item gets a short spec addition in `docs/SPEC.md` and its own "done when" before work starts.
