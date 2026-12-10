@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { statusView } from "./status";
+import { MORE_PAUSES, QUICK_PAUSE_MINUTES, statusView } from "./status";
 
 const T = 1_765_000_000_000;
 
@@ -43,5 +43,12 @@ describe("statusView", () => {
       tone: "paused",
       action: "resume",
     });
+  });
+});
+
+describe("pause lengths", () => {
+  it("offers the tray's lengths: 15 min on the button, the rest in the menu", () => {
+    expect(QUICK_PAUSE_MINUTES).toBe(15);
+    expect(MORE_PAUSES.map((p) => p.minutes)).toEqual([30, 60, null]);
   });
 });

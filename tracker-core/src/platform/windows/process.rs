@@ -1,17 +1,21 @@
 //! Process exe lookup via `OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION)`,
-//! and token elevation (SPEC §2.2.1).
+//! token elevation (SPEC §2.2.1) and the exe's FileDescription.
 
 use std::ffi::c_void;
+use std::iter::once;
 
 use windows::Win32::Foundation::{CloseHandle, E_ACCESSDENIED, FILETIME, HANDLE};
 use windows::Win32::Security::{GetTokenInformation, TOKEN_ELEVATION, TOKEN_QUERY, TokenElevation};
+use windows::Win32::Storage::FileSystem::{
+    GetFileVersionInfoSizeW, GetFileVersionInfoW, VerQueryValueW,
+};
 use windows::Win32::System::Threading::{
     GetCurrentProcess, GetProcessTimes, OpenProcess, OpenProcessToken, PROCESS_NAME_WIN32,
     PROCESS_QUERY_LIMITED_INFORMATION, QueryFullProcessImageNameW,
 };
-use windows::core::PWSTR;
+use windows::core::{PCWSTR, PWSTR, w};
 
-use crate::platform::process_cache::{OpenError, ProcessCache, ProcessProbe};
+use crate::platform::process_cache::{OpenError, ProcessCache, ProcessProbe, clean_description};
 
 /// Image path buffer, in UTF-16 units. Long enough for `\\?\` paths in practice.
 const PATH_BUF_LEN: usize = 1024;
@@ -131,6 +135,82 @@ impl ProcessProbe for Win32Probe {
     fn is_elevated(&mut self, handle: &OwnedProcess) -> Option<bool> {
         token_elevated(handle.0)
     }
+
+    fn description(&mut self, image_path: &str) -> Option<String> {
+        file_description(image_path)
+    }
+}
+
+/// NUL-terminated UTF-16 for Win32 string parameters.
+fn wide(s: &str) -> Vec<u16> {
+    s.encode_utf16().chain(once(0)).collect()
+}
+
+/// Language/code-page pairs tried after the file's own: US English with
+/// Unicode or Western code pages, and neutral.
+const FALLBACK_TRANSLATIONS: [(u16, u16); 3] = [(0x0409, 0x04B0), (0x0409, 0x04E4), (0, 0x04B0)];
+
+/// The FileDescription of the exe at `path` ("Google Chrome"), from its
+/// version resource. Runs once per new process (cache miss), not per tick.
+pub fn file_description(path: &str) -> Option<String> {
+    let path = wide(path);
+    let name = PCWSTR(path.as_ptr());
+    // SAFETY: `name` is NUL-terminated and outlives the call.
+    let size = unsafe { GetFileVersionInfoSizeW(name, None) };
+    if size == 0 {
+        return None;
+    }
+    let mut data = vec![0u8; usize::try_from(size).ok()?];
+    // SAFETY: `data` holds `size` writable bytes; `name` as above.
+    unsafe { GetFileVersionInfoW(name, None, size, data.as_mut_ptr().cast()) }.ok()?;
+    let block: *const c_void = data.as_ptr().cast();
+
+    let mut translations = Vec::new();
+    let mut ptr: *mut c_void = std::ptr::null_mut();
+    let mut len: u32 = 0;
+    // SAFETY: `block` is the version block filled above; the out pointers
+    // are valid. On success `ptr` points into `data`, which outlives its use.
+    if unsafe {
+        VerQueryValueW(
+            block,
+            w!("\\VarFileInfo\\Translation"),
+            &raw mut ptr,
+            &raw mut len,
+        )
+    }
+    .as_bool()
+        && !ptr.is_null()
+    {
+        let pairs = usize::try_from(len).ok()? / 4;
+        // SAFETY: the Translation value is `len` bytes of (language,
+        // code page) u16 pairs inside `data`, suitably aligned by the API.
+        let units = unsafe { std::slice::from_raw_parts(ptr.cast::<u16>(), pairs * 2) };
+        translations.extend(units.chunks_exact(2).map(|c| (c[0], c[1])));
+    }
+    translations.extend(FALLBACK_TRANSLATIONS);
+
+    for (lang, code_page) in translations {
+        let key = wide(&format!(
+            "\\StringFileInfo\\{lang:04x}{code_page:04x}\\FileDescription"
+        ));
+        let mut ptr: *mut c_void = std::ptr::null_mut();
+        let mut len: u32 = 0;
+        // SAFETY: as above; `key` is NUL-terminated and outlives the call.
+        let found =
+            unsafe { VerQueryValueW(block, PCWSTR(key.as_ptr()), &raw mut ptr, &raw mut len) }
+                .as_bool();
+        if !found || ptr.is_null() || len == 0 {
+            continue;
+        }
+        // SAFETY: a string value is `len` UTF-16 units (with its NUL)
+        // inside `data`.
+        let units =
+            unsafe { std::slice::from_raw_parts(ptr.cast::<u16>(), usize::try_from(len).ok()?) };
+        if let Some(d) = clean_description(&String::from_utf16_lossy(units)) {
+            return Some(d);
+        }
+    }
+    None
 }
 
 fn filetime_to_u64(ft: FILETIME) -> u64 {
@@ -140,6 +220,14 @@ fn filetime_to_u64(ft: FILETIME) -> u64 {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn reads_the_file_description_of_a_system_exe() {
+        let windir = std::env::var("WINDIR").unwrap_or_else(|_| r"C:\Windows".into());
+        let d = file_description(&format!(r"{windir}\explorer.exe"));
+        assert!(d.is_some_and(|d| !d.is_empty()), "explorer.exe has one");
+        assert_eq!(file_description(r"C:\definitely\missing.exe"), None);
+    }
 
     #[test]
     fn filetime_combines_high_and_low() {

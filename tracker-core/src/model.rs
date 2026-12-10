@@ -76,6 +76,9 @@ pub struct WindowInfo {
     pub title: String,
     pub monitor: isize,
     pub rect: Rect,
+    /// The exe's FileDescription, shown as the app's name; shared from the
+    /// per-process cache.
+    pub description: Option<std::sync::Arc<str>>,
 }
 
 /// A non-focused process that is currently audible (input to background layers).

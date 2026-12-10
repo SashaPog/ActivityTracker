@@ -90,18 +90,28 @@ impl ForegroundWindowSource {
 
         let host_pid = window_pid(hwnd)?;
         let host = self.processes.get(host_pid)?;
-        let mut resolved = (host_pid, host.exe_name.clone(), host.exe_path.clone());
+        let mut resolved = (
+            host_pid,
+            host.exe_name.clone(),
+            host.exe_path.clone(),
+            host.description.clone(),
+        );
         let mut elevated = host.elevated;
         if resolved.1 == UWP_HOST_EXE
             && let Some(child) = hosted_child_pid(hwnd, host_pid)
             && let Some(app) = self.processes.get(child)
         {
             // Otherwise (app suspended or starting) the frame host is reported.
-            resolved = (child, app.exe_name.clone(), app.exe_path.clone());
+            resolved = (
+                child,
+                app.exe_name.clone(),
+                app.exe_path.clone(),
+                app.description.clone(),
+            );
             elevated = app.elevated;
         }
         self.elevated = elevated;
-        let (pid, exe_name, exe_path) = resolved;
+        let (pid, exe_name, exe_path, description) = resolved;
 
         Some(WindowInfo {
             hwnd: hwnd.0 as isize,
@@ -112,6 +122,7 @@ impl ForegroundWindowSource {
             // SAFETY: plain FFI call; any HWND is accepted.
             monitor: unsafe { MonitorFromWindow(hwnd, MONITOR_DEFAULTTONEAREST) }.0 as isize,
             rect: window_rect(hwnd),
+            description,
         })
     }
 

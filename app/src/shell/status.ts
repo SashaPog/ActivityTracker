@@ -1,6 +1,20 @@
 import type { TrackingStatus } from "../api";
 import { formatDuration } from "../format";
 
+/** The main pause button's length, in minutes. */
+export const QUICK_PAUSE_MINUTES = 15;
+
+/**
+ * The other pause lengths in the split button's menu; with the main
+ * button, the same choices as the tray (SPEC §9.8). `null` = until resumed.
+ */
+export const MORE_PAUSES: readonly { label: string; minutes: number | null }[] =
+  [
+    { label: "Pause 30 min", minutes: 30 },
+    { label: "Pause 1 h", minutes: 60 },
+    { label: "Pause until resumed", minutes: null },
+  ];
+
 /** The tracking status box in the sidebar (SPEC §9.1). */
 export interface StatusView {
   label: string;

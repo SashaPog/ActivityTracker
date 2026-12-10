@@ -478,6 +478,7 @@ mod tests {
                     title: "Test".into(),
                     monitor: 1,
                     rect: Rect::default(),
+                    description: None,
                 }),
                 last_input_ms: ts_ms,
                 last_gamepad_ms: None,

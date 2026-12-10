@@ -68,8 +68,16 @@ pub const CLOCK_JUMP_MS: u64 = 5000;
 
 /// What the collector needs from storage.
 pub trait SegmentStore {
-    /// Id of the app `exe_name`; `exe_path` is empty when unknown.
-    fn app_id(&mut self, exe_name: &str, exe_path: &str, now_ms: i64) -> Result<AppId>;
+    /// Id of the app `exe_name`; `exe_path` is empty when unknown. A
+    /// `description` (FileDescription) becomes the app's display name while
+    /// it has none.
+    fn app_id(
+        &mut self,
+        exe_name: &str,
+        exe_path: &str,
+        description: Option<&str>,
+        now_ms: i64,
+    ) -> Result<AppId>;
     /// Id of a non-empty window title.
     fn title_id(&mut self, text: &str) -> Result<TitleId>;
     /// Writes `segs` in one transaction: a segment with an id has its end
@@ -82,9 +90,19 @@ pub trait SegmentStore {
 }
 
 impl SegmentStore for Connection {
-    fn app_id(&mut self, exe_name: &str, exe_path: &str, now_ms: i64) -> Result<AppId> {
+    fn app_id(
+        &mut self,
+        exe_name: &str,
+        exe_path: &str,
+        description: Option<&str>,
+        now_ms: i64,
+    ) -> Result<AppId> {
         let path = (!exe_path.is_empty()).then_some(exe_path);
-        repo::upsert_app(self, exe_name, path, now_ms)
+        let id = repo::upsert_app(self, exe_name, path, now_ms)?;
+        if let Some(name) = description {
+            repo::set_display_name_if_missing(self, id, name)?;
+        }
+        Ok(id)
     }
 
     fn title_id(&mut self, text: &str) -> Result<TitleId> {
@@ -609,7 +627,9 @@ impl<S: SegmentStore> Collector<S> {
         {
             return Ok((c.app_id, c.title_id));
         }
-        let app_id = self.store.app_id(&w.exe_name, &w.exe_path, now_ms)?;
+        let app_id =
+            self.store
+                .app_id(&w.exe_name, &w.exe_path, w.description.as_deref(), now_ms)?;
         let title_id = if w.title.is_empty() {
             None
         } else {
@@ -654,6 +674,7 @@ mod tests {
             title: title.into(),
             monitor: 1,
             rect: Rect::default(),
+            description: None,
         }
     }
 
@@ -1145,8 +1166,14 @@ mod tests {
     }
 
     impl SegmentStore for CountingStore {
-        fn app_id(&mut self, exe_name: &str, exe_path: &str, now_ms: i64) -> Result<AppId> {
-            self.counted(|c| c.app_id(exe_name, exe_path, now_ms))
+        fn app_id(
+            &mut self,
+            exe_name: &str,
+            exe_path: &str,
+            description: Option<&str>,
+            now_ms: i64,
+        ) -> Result<AppId> {
+            self.counted(|c| c.app_id(exe_name, exe_path, description, now_ms))
         }
 
         fn title_id(&mut self, text: &str) -> Result<TitleId> {
@@ -2238,5 +2265,46 @@ mod tests {
             h.collector.live_snapshot().current.is_none(),
             "nothing in front"
         );
+    }
+
+    // ---- Display names (task 3.7.1) --------------------------------------
+
+    fn display_name(conn: &Connection, exe: &str) -> Option<String> {
+        conn.query_row(
+            "SELECT display_name FROM apps WHERE exe_name = ?1",
+            [exe],
+            |r| r.get(0),
+        )
+        .expect("app")
+    }
+
+    #[test]
+    fn file_description_becomes_the_display_name_once() {
+        let mut h = Harness::new();
+        let mut code = window("code.exe", "main.rs");
+        code.description = Some("Visual Studio Code".into());
+        h.ticks(2, Some(&code), true);
+        assert_eq!(
+            display_name(h.collector.store(), "code.exe").as_deref(),
+            Some("Visual Studio Code")
+        );
+        // A name set by hand (or an earlier one) is kept.
+        h.collector
+            .store()
+            .execute(
+                "UPDATE apps SET display_name = 'Code' WHERE exe_name = 'code.exe'",
+                [],
+            )
+            .expect("override");
+        let mut other = window("code.exe", "lib.rs");
+        other.description = Some("Something Else".into());
+        h.ticks(2, Some(&other), true);
+        assert_eq!(
+            display_name(h.collector.store(), "code.exe").as_deref(),
+            Some("Code")
+        );
+        // No description: stays unset (the exe name is shown).
+        h.ticks(1, Some(&window("tool.exe", "x")), true);
+        assert_eq!(display_name(h.collector.store(), "tool.exe"), None);
     }
 }

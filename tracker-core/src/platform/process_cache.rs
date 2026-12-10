@@ -7,6 +7,7 @@
 //! The OS access is behind [`ProcessProbe`], so this logic is tested with a fake.
 
 use std::collections::HashMap;
+use std::sync::Arc;
 
 /// `exe_name` used when a process cannot be opened (elevated or protected).
 pub const ELEVATED_EXE_NAME: &str = "<elevated>";
@@ -23,15 +24,19 @@ pub struct ProcessInfo {
     pub exe_path: String,
     /// The process runs with an elevated token (or could not be inspected).
     pub elevated: bool,
+    /// The exe's FileDescription ("Google Chrome"), if it has one. Shared,
+    /// so passing it on each tick does not allocate.
+    pub description: Option<Arc<str>>,
 }
 
 impl ProcessInfo {
     /// Builds the info from a full image path.
-    pub fn from_path(path: &str, elevated: bool) -> Self {
+    pub fn from_path(path: &str, elevated: bool, description: Option<&str>) -> Self {
         Self {
             exe_name: exe_name_from_path(path),
             exe_path: path.to_owned(),
             elevated,
+            description: description.and_then(clean_description).map(Arc::from),
         }
     }
 
@@ -41,8 +46,22 @@ impl ProcessInfo {
             exe_name: ELEVATED_EXE_NAME.to_owned(),
             exe_path: String::new(),
             elevated: true,
+            description: None,
         }
     }
+}
+
+/// Longest display name kept from a FileDescription, in chars.
+pub const MAX_DESCRIPTION_CHARS: usize = 80;
+
+/// A FileDescription fit to show: trimmed, not empty, at most
+/// [`MAX_DESCRIPTION_CHARS`]. Some exes carry junk or nothing there.
+pub fn clean_description(raw: &str) -> Option<String> {
+    let s = raw.trim_matches(|c: char| c.is_whitespace() || c == '\0');
+    if s.is_empty() {
+        return None;
+    }
+    Some(s.chars().take(MAX_DESCRIPTION_CHARS).collect())
 }
 
 /// Lowercase file name of a Windows path (`C:\X\Chrome.EXE` → `chrome.exe`).
@@ -74,6 +93,8 @@ pub trait ProcessProbe {
     fn image_path(&mut self, handle: &Self::Handle) -> Option<String>;
     /// Whether the process token is elevated; `None` if it cannot be read.
     fn is_elevated(&mut self, handle: &Self::Handle) -> Option<bool>;
+    /// The exe's FileDescription from its version resource, if any.
+    fn description(&mut self, image_path: &str) -> Option<String>;
 }
 
 struct Entry {
@@ -130,6 +151,7 @@ impl<P: ProcessProbe> ProcessCache<P> {
                 return Some(&self.elevated);
             };
             let elevated = self.probe.is_elevated(&handle).unwrap_or(true);
+            let description = self.probe.description(&path);
             if !self.entries.contains_key(&pid) && self.entries.len() >= self.capacity {
                 self.evict_lru();
             }
@@ -137,7 +159,7 @@ impl<P: ProcessProbe> ProcessCache<P> {
                 pid,
                 Entry {
                     created,
-                    info: ProcessInfo::from_path(&path, elevated),
+                    info: ProcessInfo::from_path(&path, elevated, description.as_deref()),
                     last_used: 0,
                 },
             );
@@ -181,6 +203,7 @@ mod tests {
         /// Token elevation per pid; missing: not elevated.
         elevation: HashMap<u32, Option<bool>>,
         elevation_queries: usize,
+        description_queries: usize,
     }
 
     impl FakeProbe {
@@ -213,6 +236,13 @@ mod tests {
             self.elevation_queries += 1;
             self.elevation.get(&h.0).copied().unwrap_or(Some(false))
         }
+
+        fn description(&mut self, image_path: &str) -> Option<String> {
+            self.description_queries += 1;
+            image_path
+                .ends_with("Chrome.exe")
+                .then(|| "  Google Chrome ".to_owned())
+        }
     }
 
     fn cache() -> ProcessCache<FakeProbe> {
@@ -231,9 +261,33 @@ mod tests {
             assert_eq!(name(&mut c, 10).as_deref(), Some("chrome.exe"));
         }
         assert_eq!(c.probe.image_queries, 1);
+        assert_eq!(c.probe.description_queries, 1);
         assert_eq!(
             c.get(10).map(|i| i.exe_path.as_str()),
             Some(r"C:\Apps\Chrome.exe")
+        );
+    }
+
+    #[test]
+    fn description_is_cleaned_and_kept_with_the_process() {
+        let mut c = cache();
+        c.probe.spawn(10, 100, r"C:\Apps\Chrome.exe");
+        c.probe.spawn(11, 100, r"C:\Apps\tool.exe");
+        assert_eq!(
+            c.get(10).and_then(|i| i.description.as_deref()),
+            Some("Google Chrome")
+        );
+        assert_eq!(c.get(11).and_then(|i| i.description.clone()), None);
+    }
+
+    #[test]
+    fn clean_description_drops_empty_and_cuts_long_values() {
+        assert_eq!(clean_description(" \0 "), None);
+        assert_eq!(clean_description("Steam\0").as_deref(), Some("Steam"));
+        let long = "x".repeat(200);
+        assert_eq!(
+            clean_description(&long).map(|d| d.chars().count()),
+            Some(MAX_DESCRIPTION_CHARS)
         );
     }
 

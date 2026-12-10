@@ -86,6 +86,11 @@ export const icons = {
       <path d="M9 5l7 7-7 7" />
     </Icon>
   ),
+  more: (
+    <Icon size={14}>
+      <path d="M6 9l6 6 6-6" />
+    </Icon>
+  ),
 };
 
 /** The app mark: a ring with an accent arc. */

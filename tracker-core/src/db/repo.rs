@@ -16,6 +16,16 @@ use crate::model::{AppId, AppKind, AwayReason, Layer, Segment, SegmentId, SiteId
 /// A new app gets its automatic kind ([`AppKind::detect`]). When a known
 /// app's path changes, an automatic `app` kind is upgraded if the new path
 /// says browser or game; a kind set by the user is never touched.
+/// Sets the app's display name (its FileDescription) unless it has one, so
+/// a name set by hand is kept. No write when nothing changes.
+pub fn set_display_name_if_missing(conn: &Connection, id: AppId, name: &str) -> Result<()> {
+    conn.prepare_cached(
+        "UPDATE apps SET display_name = ?1 WHERE id = ?2 AND display_name IS NULL",
+    )?
+    .execute(params![name, id.0])?;
+    Ok(())
+}
+
 pub fn upsert_app(
     conn: &Connection,
     exe_name: &str,
