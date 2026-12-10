@@ -676,3 +676,42 @@ button:disabled {
   font-size: 13px;
   color: var(--muted);
 }
+
+/* Settings: fields with a control under the label (overlay, task 3.11) */
+
+.settings-field {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+
+.settings-inline {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-3);
+}
+
+.settings-hint.inline {
+  display: inline;
+}
+
+.settings-warning {
+  margin: 0;
+  font-size: 13px;
+  color: var(--state-afk);
+}
+
+.settings-field input[type="range"] {
+  max-width: 320px;
+  accent-color: var(--accent);
+}
+
+.control.hotkey {
+  min-width: 140px;
+  font-family: var(--font-display);
+}
+
+.control[aria-pressed="true"] {
+  border-color: var(--accent);
+}

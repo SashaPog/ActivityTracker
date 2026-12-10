@@ -1,9 +1,10 @@
 import { useEffect, useState } from "react";
 import { autostartGet, autostartSet, toApiError, type Autostart } from "../api";
+import { OverlaySection } from "./OverlaySection";
 
 /**
- * The Settings screen (SPEC §9.7). For now only "Start with Windows"
- * (task 3.8); the rest arrives with P.3.
+ * The Settings screen (SPEC §9.7): "Start with Windows" (task 3.8) and the
+ * overlay (task 3.11); the rest arrives with P.3.
  */
 export function SettingsScreen() {
   const [autostart, setAutostart] = useState<Autostart | null>(null);
@@ -70,6 +71,7 @@ export function SettingsScreen() {
         )}
         {error && <p className="error">{error}</p>}
       </section>
+      <OverlaySection />
     </>
   );
 }

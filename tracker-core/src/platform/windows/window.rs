@@ -162,6 +162,18 @@ fn window_pid(hwnd: HWND) -> Option<u32> {
 
 /// Window bounds without the invisible resize border (DWM), falling back to
 /// `GetWindowRect`.
+/// The rect of the foreground window (physical px), for placing the overlay
+/// on its monitor (SPEC §9.10). `None` for no window or a minimized one.
+pub fn foreground_rect() -> Option<Rect> {
+    // SAFETY: no arguments; returns a possibly-null HWND.
+    let hwnd = unsafe { GetForegroundWindow() };
+    // SAFETY: `IsIconic` accepts any HWND, including stale ones.
+    if hwnd.is_invalid() || unsafe { IsIconic(hwnd) }.as_bool() {
+        return None;
+    }
+    Some(window_rect(hwnd))
+}
+
 fn window_rect(hwnd: HWND) -> Rect {
     let mut r = RECT::default();
     let size = u32::try_from(size_of::<RECT>()).unwrap_or(0);

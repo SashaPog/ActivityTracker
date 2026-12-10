@@ -15,4 +15,4 @@ pub use idle::{OsLastInput, last_input, last_input_ms};
 pub use instance::instance_running;
 pub use process::{ProcessResolver, Win32Probe, current_process_elevated};
 pub use sampler::Win32HeartbeatSource;
-pub use window::ForegroundWindowSource;
+pub use window::{ForegroundWindowSource, foreground_rect};

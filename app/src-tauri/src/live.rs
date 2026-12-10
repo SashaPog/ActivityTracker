@@ -4,6 +4,7 @@
 //! only, never titles or URLs). No snapshots and no events while no window
 //! exists.
 
+use std::sync::mpsc;
 use std::thread;
 use std::time::Duration;
 
@@ -20,6 +21,7 @@ use tracker_core::stats::{
 
 use crate::Tracker;
 use crate::commands::{CommandError, RangeDto};
+use crate::tray::MAIN_WINDOW;
 
 /// The event name the UI listens to.
 pub const LIVE_EVENT: &str = "live";
@@ -207,15 +209,15 @@ pub fn live_dto_in<Tz: TimeZone>(
     Ok(live_overlay(conn, tz, hour, snap)?.into())
 }
 
-/// One tick: the payload, or `None` when there is nothing to send.
-fn live_payload(app: &AppHandle) -> Option<LiveDto> {
-    let tracker = app.try_state::<Tracker>()?;
-    let snap = {
-        let rt = tracker.runtime.lock().ok()?;
-        rt.as_ref()?.live_snapshot(SNAPSHOT_TIMEOUT)?
-    };
-    let conn = tracker.reader.lock().ok()?;
-    match live_dto_in(&conn, &Local, &snap) {
+/// The collector's snapshot, or `None` if it did not answer in time.
+fn snapshot(tracker: &Tracker) -> Option<LiveSnapshot> {
+    let rt = tracker.runtime.lock().ok()?;
+    rt.as_ref()?.live_snapshot(SNAPSHOT_TIMEOUT)
+}
+
+/// One dashboard tick: the payload, or `None` when there is nothing to send.
+fn live_payload(conn: &Connection, snap: Option<&LiveSnapshot>) -> Option<LiveDto> {
+    match live_dto_in(conn, &Local, snap?) {
         Ok(dto) => Some(dto),
         Err(e) => {
             tracing::warn!(error = %e, "live update failed");
@@ -224,20 +226,25 @@ fn live_payload(app: &AppHandle) -> Option<LiveDto> {
     }
 }
 
-/// Starts the thread that sends the `live` event every second while a
-/// window exists, and checks every second whether the pause changed. It
-/// logs when sending starts and stops, with the count.
+/// Starts the thread that, every second, sends the `live` event while the
+/// dashboard is open, drives the overlay while it is on (§9.10), and checks
+/// whether the pause changed. The overlay can wake it early. It logs when
+/// dashboard updates start and stop, with the count.
 pub fn spawn_emitter(app: AppHandle) {
+    let (tx, rx) = mpsc::channel::<()>();
+    app.state::<crate::overlay::Overlay>().set_waker(tx);
     let spawned = thread::Builder::new()
         .name("live-ui".into())
         .spawn(move || {
             let mut open = false;
             let mut sent: u64 = 0;
             loop {
-                thread::sleep(PERIOD);
+                if let Err(mpsc::RecvTimeoutError::Disconnected) = rx.recv_timeout(PERIOD) {
+                    thread::sleep(PERIOD);
+                }
                 // A timed pause ends in the sampler: tell the tray and UI.
                 crate::tracking::sync(&app);
-                let now_open = !app.webview_windows().is_empty();
+                let now_open = app.get_webview_window(MAIN_WINDOW).is_some();
                 if now_open != open {
                     open = now_open;
                     if open {
@@ -247,13 +254,32 @@ pub fn spawn_emitter(app: AppHandle) {
                     }
                     sent = 0;
                 }
-                if !open {
+                let overlay = app.state::<crate::overlay::Overlay>().wants_ticks();
+                if !open && !overlay {
                     continue;
                 }
-                if let Some(dto) = live_payload(&app)
-                    && app.emit(LIVE_EVENT, dto).is_ok()
+                let Some(tracker) = app.try_state::<Tracker>() else {
+                    continue;
+                };
+                let snap = snapshot(&tracker);
+                let (payload, prepared) = {
+                    let Ok(conn) = tracker.reader.lock() else {
+                        continue;
+                    };
+                    (
+                        open.then(|| live_payload(&conn, snap.as_ref())).flatten(),
+                        overlay.then(|| crate::overlay::prepare(&app, snap.as_ref(), &conn)),
+                    )
+                };
+                // The reader is released: window calls wait for the event
+                // loop, which may be running a command that needs it.
+                if let Some(dto) = payload
+                    && app.emit_to(MAIN_WINDOW, LIVE_EVENT, dto).is_ok()
                 {
                     sent += 1;
+                }
+                if let Some(p) = prepared {
+                    crate::overlay::apply(&app, p);
                 }
             }
         });

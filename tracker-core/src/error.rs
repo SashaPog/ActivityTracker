@@ -23,6 +23,13 @@ pub enum Error {
     #[error("{0} not found")]
     NotFound(&'static str),
 
+    /// A setting value the caller passed is not valid. Holds the key and why.
+    #[error("invalid {key}: {reason}")]
+    InvalidSetting {
+        key: &'static str,
+        reason: &'static str,
+    },
+
     /// An OS API call failed. `code` is the HRESULT.
     #[error("{api} failed with code {code:#010x}")]
     Os { api: &'static str, code: i32 },

@@ -2,6 +2,16 @@
 
 One entry per release (SPEC §10.1). Versions are `0.<phase>.<n>`.
 
+## Unreleased
+
+- Overlay (Settings → Overlay, off by default): a small always-on-top panel
+  over any window with the app in front and its time, today's used / active /
+  AFK and, over a game, its played / AFK today. Click-through, never takes
+  focus; hotkey Ctrl+Shift+O (changeable), corner presets or Move to place it
+  anywhere, opacity, "only show over games". Exclusive fullscreen is not
+  supported: use borderless.
+- Big numbers never break inside "47 s" and shrink in narrow cards.
+
 ## 0.3.0 (2026-12-10)
 
 The first prod release: the daily install, with everything from phase 3.

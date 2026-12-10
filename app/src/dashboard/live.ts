@@ -7,6 +7,7 @@ import type {
   Summary,
   TimeRange,
 } from "../api";
+import { nowLabelText } from "../format";
 
 /** What the dashboard queries from the database for one range. */
 export interface DashboardStats {
@@ -158,14 +159,6 @@ export interface NowText {
   pendingMs: number | null;
 }
 
-const AWAY_LABELS = {
-  lock: "Locked",
-  sleep: "Asleep",
-  shutdown: "Shut down",
-  disconnect: "Disconnected",
-  unknown: "Away",
-} as const;
-
 const STATE_LABELS = {
   active: "Active",
   passive: "Passive",
@@ -177,17 +170,8 @@ const STATE_LABELS = {
 export function nowText(live: Live | null): NowText | null {
   const now = live?.now;
   if (!live || !now) return null;
-  const l = now.label;
-  const label =
-    l.type === "app" || l.type === "alias"
-      ? l.name
-      : l.type === "private"
-        ? "Private time"
-        : l.type === "desktop"
-          ? "Desktop"
-          : AWAY_LABELS[l.reason];
   return {
-    label,
+    label: nowLabelText(now.label),
     state: now.state,
     stateLabel: STATE_LABELS[now.state],
     durationMs: Math.max(0, live.now_ms - now.since_ms),

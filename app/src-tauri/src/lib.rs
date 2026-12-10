@@ -3,6 +3,7 @@
 mod autostart;
 mod commands;
 mod live;
+mod overlay;
 mod tracking;
 mod tray;
 
@@ -142,6 +143,7 @@ pub fn run() {
         );
     }
     let app = builder
+        .plugin(overlay::shortcut_plugin())
         // The tracker owns this process's keyboard/mouse Raw Input
         // registration (SPEC §2.2.1); tao must not register its own.
         .device_event_filter(tauri::DeviceEventFilter::Always)
@@ -156,6 +158,12 @@ pub fn run() {
             backup_or_exit(&db_path, &version);
             app.manage(start_tracker(&db_path)?);
             record_version(&db_path, &version);
+            app.manage(overlay::Overlay::default());
+            if let Some(tracker) = app.try_state::<Tracker>()
+                && let Ok(conn) = tracker.reader.lock()
+            {
+                overlay::init(app.handle(), &conn);
+            }
             live::spawn_emitter(app.handle().clone());
             app.manage(tracking::Shown::default());
             tray::create(app.handle())?;
@@ -183,6 +191,10 @@ pub fn run() {
             tracking::tracking_resume,
             autostart::autostart_get,
             autostart::autostart_set,
+            overlay::overlay_get,
+            overlay::overlay_set,
+            overlay::overlay_move_start,
+            overlay::overlay_move_end,
         ])
         .build(context)
         .expect("error while building tauri application");

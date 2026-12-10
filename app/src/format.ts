@@ -1,3 +1,5 @@
+import type { NowLabel } from "./api/live";
+
 /** No-break space: keeps a number and its unit on one line (task 3.10.1). */
 const NBSP = "\u00a0";
 
@@ -70,4 +72,30 @@ export function percentShares(parts: readonly number[]): number[] {
 export function dayStartHint(hour: number): string | null {
   if (hour === 0) return null;
   return `Day starts at ${String(hour).padStart(2, "0")}:00`;
+}
+
+const AWAY_LABELS = {
+  lock: "Locked",
+  sleep: "Asleep",
+  shutdown: "Shut down",
+  disconnect: "Disconnected",
+  unknown: "Away",
+} as const;
+
+/**
+ * What is in front, as shown (privacy-filtered by Rust): the app or alias
+ * name, "Private time", "Desktop" or the away reason.
+ */
+export function nowLabelText(l: NowLabel): string {
+  switch (l.type) {
+    case "app":
+    case "alias":
+      return l.name;
+    case "private":
+      return "Private time";
+    case "desktop":
+      return "Desktop";
+    case "away":
+      return AWAY_LABELS[l.reason];
+  }
 }

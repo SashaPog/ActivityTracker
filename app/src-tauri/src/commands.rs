@@ -67,7 +67,9 @@ impl From<tracker_core::Error> for CommandError {
             tracker_core::Error::Db(_) | tracker_core::Error::SchemaTooNew { .. } => {
                 CommandError::Db(e.to_string())
             }
-            tracker_core::Error::NotFound(_) => CommandError::InvalidArgument(e.to_string()),
+            tracker_core::Error::NotFound(_) | tracker_core::Error::InvalidSetting { .. } => {
+                CommandError::InvalidArgument(e.to_string())
+            }
             _ => CommandError::Internal(e.to_string()),
         }
     }

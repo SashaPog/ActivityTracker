@@ -9,6 +9,7 @@ pub mod error;
 pub mod flavour;
 pub mod logging;
 pub mod model;
+pub mod overlay;
 pub mod pause;
 pub mod platform;
 pub mod runtime;

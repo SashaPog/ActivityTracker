@@ -1,0 +1,116 @@
+/* The overlay window (SPEC §9.10). Values come from styles/tokens.css. */
+
+html,
+body {
+  margin: 0;
+  height: 100%;
+  background: transparent;
+  overflow: hidden;
+  font-family: var(--font-body);
+  font-size: 13px;
+  color: var(--text);
+  user-select: none;
+  /* Keeps text legible over busy content at low opacity. */
+  text-shadow: 0 1px 2px var(--bg);
+}
+
+#root {
+  height: 100%;
+}
+
+.overlay-root {
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  box-sizing: border-box;
+}
+
+/* Bottom corners: the content sticks to the bottom edge. */
+.overlay-root.anchor-bottom {
+  justify-content: flex-end;
+}
+
+.overlay-card {
+  display: flex;
+  flex-direction: column;
+  padding: 10px var(--space-3);
+  /* The opacity setting fades the panel, not the text (--overlay-opacity). */
+  background: color-mix(
+    in srgb,
+    var(--card) calc(var(--overlay-opacity, 85) * 1%),
+    transparent
+  );
+  border: 1px solid
+    color-mix(
+      in srgb,
+      var(--border) calc(var(--overlay-opacity, 85) * 1%),
+      transparent
+    );
+  border-radius: var(--radius-control);
+  box-sizing: border-box;
+}
+
+.overlay-card.moving {
+  height: 100%;
+  border: 2px dashed var(--accent);
+  cursor: move;
+}
+
+.overlay-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: var(--space-2);
+  height: 22px;
+  line-height: 22px;
+}
+
+.overlay-label {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  color: var(--muted);
+}
+
+.overlay-row.app .overlay-label,
+.overlay-row.heading .overlay-label {
+  color: var(--text-strong);
+  font-weight: 600;
+}
+
+.overlay-value {
+  flex: none;
+  font-family: var(--font-display);
+  font-variant-numeric: tabular-nums;
+  color: var(--text);
+}
+
+.overlay-move {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  margin-top: auto;
+  padding-top: var(--space-2);
+  color: var(--muted);
+  font-size: 12px;
+}
+
+.overlay-move span {
+  flex: 1;
+}
+
+.overlay-move button {
+  font: inherit;
+  padding: 3px var(--space-3);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-control-inner);
+  background: var(--raised);
+  color: var(--text);
+  cursor: pointer;
+}
+
+.overlay-move button.primary {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: var(--text-strong);
+}
