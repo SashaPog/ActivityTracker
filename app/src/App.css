@@ -309,8 +309,13 @@ button:disabled {
   min-width: 180px;
 }
 
+/* Shrinks with the card so a long live time never wraps (task 3.10.1). */
+.summary {
+  container-type: inline-size;
+}
+
 .summary-total .big {
-  font-size: 44px;
+  font-size: min(44px, 11cqi);
   letter-spacing: -0.02em;
 }
 
@@ -415,6 +420,7 @@ button:disabled {
 }
 
 .block {
+  container-type: inline-size;
   display: flex;
   flex-direction: column;
   gap: 10px;
@@ -432,7 +438,8 @@ button:disabled {
 }
 
 .block .big {
-  font-size: 30px;
+  /* Shrinks in narrow cards: "10 h 59 min 59 s" stays on one line. */
+  font-size: min(30px, 12cqi);
 }
 
 /* Day timeline (task 3.5) */

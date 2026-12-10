@@ -6,34 +6,45 @@ import {
   splitUnits,
 } from "./format";
 
+/** "1 h 2 min" with a no-break space inside each number-unit pair. */
+const nb = (s: string) => s.replace(/(\d) /g, "$1\u00a0");
+
 describe("formatDuration", () => {
+  it("never breaks between a number and its unit", () => {
+    const out = formatDuration(3_600_000 + 47 * 60_000 + 47_000, {
+      seconds: true,
+    });
+    expect(out).toBe("1\u00a0h 47\u00a0min 47\u00a0s");
+    expect(out.split(" ")).toEqual(["1\u00a0h", "47\u00a0min", "47\u00a0s"]);
+  });
+
   it("shows seconds under a minute", () => {
-    expect(formatDuration(0)).toBe("0 s");
-    expect(formatDuration(45_999)).toBe("45 s");
+    expect(formatDuration(0)).toBe(nb("0 s"));
+    expect(formatDuration(45_999)).toBe(nb("45 s"));
   });
 
   it("shows minutes under an hour", () => {
-    expect(formatDuration(60_000)).toBe("1 min");
-    expect(formatDuration(12 * 60_000 + 59_000)).toBe("12 min");
+    expect(formatDuration(60_000)).toBe(nb("1 min"));
+    expect(formatDuration(12 * 60_000 + 59_000)).toBe(nb("12 min"));
   });
 
   it("shows hours and minutes", () => {
-    expect(formatDuration(3_600_000)).toBe("1 h 0 min");
-    expect(formatDuration((3 * 60 + 20) * 60_000)).toBe("3 h 20 min");
+    expect(formatDuration(3_600_000)).toBe(nb("1 h 0 min"));
+    expect(formatDuration((3 * 60 + 20) * 60_000)).toBe(nb("3 h 20 min"));
   });
 
   it("adds seconds for live timers", () => {
     const s = { seconds: true };
-    expect(formatDuration(45_999, s)).toBe("45 s");
-    expect(formatDuration(54 * 60_000 + 12_500, s)).toBe("54 min 12 s");
+    expect(formatDuration(45_999, s)).toBe(nb("45 s"));
+    expect(formatDuration(54 * 60_000 + 12_500, s)).toBe(nb("54 min 12 s"));
     expect(formatDuration(3_600_000 + 2 * 60_000 + 3_000, s)).toBe(
-      "1 h 2 min 3 s",
+      nb("1 h 2 min 3 s"),
     );
-    expect(formatDuration(3_600_000, s)).toBe("1 h 0 min 0 s");
+    expect(formatDuration(3_600_000, s)).toBe(nb("1 h 0 min 0 s"));
   });
 
   it("clamps negative input to zero", () => {
-    expect(formatDuration(-5_000)).toBe("0 s");
+    expect(formatDuration(-5_000)).toBe(nb("0 s"));
   });
 });
 

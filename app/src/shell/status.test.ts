@@ -21,18 +21,20 @@ describe("statusView", () => {
   it("shows the minutes left of a timed pause, rounded up", () => {
     const paused = { paused: true, paused_until_ms: T + 12 * 60_000 };
     expect(statusView(paused, false, T)).toEqual({
-      label: "Paused · 12 min left",
+      label: "Paused · 12\u00a0min left",
       tone: "paused",
       action: "resume",
     });
     expect(statusView(paused, false, T + 12 * 60_000 - 1000).label).toBe(
-      "Paused · 1 min left",
+      "Paused · 1\u00a0min left",
     );
     expect(statusView(paused, false, T + 13 * 60_000).label).toBe(
-      "Paused · 1 min left",
+      "Paused · 1\u00a0min left",
     );
     const hour = { paused: true, paused_until_ms: T + 60 * 60_000 };
-    expect(statusView(hour, false, T).label).toBe("Paused · 1 h 0 min left");
+    expect(statusView(hour, false, T).label).toBe(
+      "Paused · 1\u00a0h 0\u00a0min left",
+    );
   });
 
   it("shows a pause until resumed, even while AFK", () => {

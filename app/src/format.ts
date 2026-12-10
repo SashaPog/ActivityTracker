@@ -1,18 +1,22 @@
+/** No-break space: keeps a number and its unit on one line (task 3.10.1). */
+const NBSP = "\u00a0";
+
 /**
  * "3 h 20 min", "12 min", "45 s" (SPEC §9.1); with `seconds` (live timers
  * on Today, task 3.5.4) "3 h 20 min 5 s", "54 min 12 s". Rounds down.
- * Negative input counts as 0.
+ * Negative input counts as 0. Each "<number> <unit>" pair is joined by a
+ * no-break space, so a line can only break between pairs.
  */
 export function formatDuration(
   ms: number,
   opts: { seconds?: boolean } = {},
 ): string {
   const totalS = Math.max(0, Math.floor(ms / 1000));
-  if (totalS < 60) return `${totalS} s`;
+  if (totalS < 60) return `${totalS}${NBSP}s`;
   const h = Math.floor(totalS / 3600);
   const min = Math.floor((totalS % 3600) / 60);
-  const hm = h > 0 ? `${h} h ${min} min` : `${min} min`;
-  return opts.seconds ? `${hm} ${totalS % 60} s` : hm;
+  const hm = h > 0 ? `${h}${NBSP}h ${min}${NBSP}min` : `${min}${NBSP}min`;
+  return opts.seconds ? `${hm} ${totalS % 60}${NBSP}s` : hm;
 }
 
 /**
