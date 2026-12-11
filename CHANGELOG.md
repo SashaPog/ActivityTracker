@@ -2,6 +2,21 @@
 
 One entry per release (SPEC §10.1). Versions are `0.<phase>.<n>`.
 
+## 0.4.1 (2026-12-12)
+
+Several Chrome profiles and incognito.
+
+- Several Chrome profiles: install the extension in each profile to see
+  its sites. A window no extension reports (a profile without it) is now
+  "No site data", not Private time, and its title is not stored.
+- Private time only when the extension reports an incognito window: turn
+  on "Allow in Incognito" for the extension (its Details page in
+  `chrome://extensions`). Incognito URLs and titles never leave the
+  browser.
+- Switching profiles no longer counts a second or two as Private time.
+- Settings → Tracking: number of connected profiles, "Allow in Incognito
+  on/off" and an install hint.
+
 ## 0.4.0 (2026-12-11)
 
 Browser sites, the Detailed view and live seconds.
