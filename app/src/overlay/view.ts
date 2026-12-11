@@ -1,7 +1,8 @@
 import type { TodayStates } from "../api/overlay";
 
 /**
- * A session clock (SPEC §9.10): "1:12:04", "0:41:10". Rounds down; negative
+ * A session clock (SPEC §9.10), compact (task 4.10.5): "0:22", "12:05",
+ * and hours only from the first hour on: "1:02:33". Rounds down; negative
  * input counts as 0.
  */
 export function formatClock(ms: number): string {
@@ -10,7 +11,7 @@ export function formatClock(ms: number): string {
   const m = Math.floor((total % 3600) / 60);
   const s = total % 60;
   const two = (n: number) => String(n).padStart(2, "0");
-  return `${h}:${two(m)}:${two(s)}`;
+  return h > 0 ? `${String(h)}:${two(m)}:${two(s)}` : `${String(m)}:${two(s)}`;
 }
 
 /** A part of today's state bar: its class and width in %. */

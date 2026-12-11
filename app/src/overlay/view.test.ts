@@ -2,12 +2,16 @@ import { describe, expect, it } from "vitest";
 import { blockBars, formatClock, hotkeyFromEvent, stateBar } from "./view";
 
 describe("formatClock", () => {
-  it("shows h:mm:ss", () => {
-    expect(formatClock(0)).toBe("0:00:00");
-    expect(formatClock(41 * 60_000 + 10_999)).toBe("0:41:10");
-    expect(formatClock((72 * 60 + 4) * 1000)).toBe("1:12:04");
+  it("shows m:ss, and h:mm:ss from the first hour on (task 4.10.5)", () => {
+    expect(formatClock(0)).toBe("0:00");
+    expect(formatClock(22_400)).toBe("0:22");
+    expect(formatClock((12 * 60 + 5) * 1000)).toBe("12:05");
+    expect(formatClock(41 * 60_000 + 10_999)).toBe("41:10");
+    expect(formatClock(3_599_999)).toBe("59:59");
+    expect(formatClock(3_600_000)).toBe("1:00:00");
+    expect(formatClock((62 * 60 + 33) * 1000)).toBe("1:02:33");
     expect(formatClock(25 * 3_600_000)).toBe("25:00:00");
-    expect(formatClock(-5)).toBe("0:00:00");
+    expect(formatClock(-5)).toBe("0:00");
   });
 });
 
