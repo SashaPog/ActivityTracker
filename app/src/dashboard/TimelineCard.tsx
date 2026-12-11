@@ -1,22 +1,58 @@
-import { useRef } from "react";
+import { useRef, useState } from "react";
 import type { DayStrip as DayStripData } from "../api";
 import { DayStrip } from "./DayStrip";
-import { dayLabel, hourTicks, PENDING_STATE, STRIP_STATES } from "./strip";
+import {
+  dayLabel,
+  fitDay,
+  fitSpan,
+  hourTicks,
+  PENDING_STATE,
+  STRIP_STATES,
+  tickStepHours,
+} from "./strip";
+
+/** Where the "Whole day / Active hours" choice is kept until P.3 moves it
+ * into the settings store. */
+const FIT_KEY = "ui.strip_fit";
+
+function loadFit(): boolean {
+  try {
+    return localStorage.getItem(FIT_KEY) === "active";
+  } catch {
+    return false;
+  }
+}
+
+function saveFit(on: boolean) {
+  try {
+    localStorage.setItem(FIT_KEY, on ? "active" : "day");
+  } catch {
+    // Not stored: the choice lasts until the window closes.
+  }
+}
 
 /**
  * The day timeline card (SPEC §9.2): one strip for a day, seven mini
- * strips for a week, with a state legend and hour labels.
+ * strips for a week, with a state legend and hour labels. "Active hours"
+ * (task 4.8) fits the strips to the tracked span (one span for the week).
  */
 export function TimelineCard({ days }: { days: DayStripData[] }) {
   const legend = useRef<HTMLDivElement>(null);
+  const [fit, setFit] = useState(loadFit);
   if (days.length === 0) return null;
-  const first = days[0];
   const week = days.length > 1;
-  const ticks = hourTicks(first.range);
+  const span = fit ? fitSpan(days) : null;
+  const shown = days.map((d) => fitDay(d, span));
+  const first = shown[0];
+  const ticks = hourTicks(first.range, tickStepHours(first.range));
   const pending = days.some((d) => d.bars.some((b) => b.state === "pending"));
   const legendStates = pending
     ? [...STRIP_STATES, PENDING_STATE]
     : STRIP_STATES;
+  const choose = (on: boolean) => {
+    setFit(on);
+    saveFit(on);
+  };
   return (
     <section className="card timeline" aria-label="Day timeline">
       <div className="timeline-head" ref={legend}>
@@ -33,9 +69,30 @@ export function TimelineCard({ days }: { days: DayStripData[] }) {
             No data
           </li>
         </ul>
+        <div className="segmented" role="group" aria-label="Strip span">
+          <button
+            type="button"
+            aria-pressed={!fit}
+            onClick={() => {
+              choose(false);
+            }}
+          >
+            Whole day
+          </button>
+          <button
+            type="button"
+            aria-pressed={fit}
+            title="From the first to the last tracked minute, rounded out to the hour"
+            onClick={() => {
+              choose(true);
+            }}
+          >
+            Active hours
+          </button>
+        </div>
       </div>
       <div className={week ? "timeline-rows week" : "timeline-rows"}>
-        {days.map((d) => {
+        {shown.map((d) => {
           const label = dayLabel(d.day);
           return (
             <div className="timeline-row" key={d.day}>

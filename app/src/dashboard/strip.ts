@@ -223,6 +223,74 @@ export function hourTicks(
   return ticks;
 }
 
+/** States that count as tracked for "Active hours" (away does not). */
+const FIT_STATES: ReadonlySet<StripState> = new Set([
+  "active",
+  "passive",
+  "afk",
+  "desktop",
+  "pending",
+]);
+
+/** Padding around the tracked time before rounding out to the hour. */
+export const FIT_PAD_MS = 15 * 60_000;
+
+/**
+ * "Active hours" (task 4.8): the span from the first to the last tracked
+ * minute (any bar but away), padded by {@link FIT_PAD_MS} and rounded out
+ * to whole hours from the day start, as offsets (ms) from each day's
+ * start. One span for all `days` (the week shares it). `null` when no day
+ * has tracked time: show the whole day.
+ */
+export function fitSpan(
+  days: readonly DayStrip[],
+): { from: number; to: number } | null {
+  let first = Infinity;
+  let last = -Infinity;
+  let len = 0;
+  for (const d of days) {
+    const { from_ms, to_ms } = d.range;
+    len = Math.max(len, to_ms - from_ms);
+    for (const b of d.bars) {
+      if (!FIT_STATES.has(b.state) || b.end_ms <= b.start_ms) continue;
+      first = Math.min(first, Math.max(b.start_ms, from_ms) - from_ms);
+      last = Math.max(last, Math.min(b.end_ms, to_ms) - from_ms);
+    }
+  }
+  if (!(last > first)) return null;
+  const from = Math.max(
+    0,
+    Math.floor((first - FIT_PAD_MS) / HOUR_MS) * HOUR_MS,
+  );
+  const to = Math.min(len, Math.ceil((last + FIT_PAD_MS) / HOUR_MS) * HOUR_MS);
+  return { from, to };
+}
+
+/** `strip` shown over `span` (offsets from its day start); bars outside
+ * the span are clipped when drawn. `null` keeps the whole day. */
+export function fitDay(
+  strip: DayStrip,
+  span: { from: number; to: number } | null,
+): DayStrip {
+  if (!span) return strip;
+  const { from_ms, to_ms } = strip.range;
+  const from = Math.min(to_ms, from_ms + span.from);
+  const to = Math.min(to_ms, from_ms + span.to);
+  return to > from ? { ...strip, range: { from_ms: from, to_ms: to } } : strip;
+}
+
+/**
+ * Hours between labels so a span gets about six of them: 1 h up to 6 h,
+ * 2 h up to 12 h, 3 h up to 18 h, else 4 h (the whole day).
+ */
+export function tickStepHours(range: TimeRange): number {
+  const hours = (range.to_ms - range.from_ms) / HOUR_MS;
+  if (hours <= 6) return 1;
+  if (hours <= 12) return 2;
+  if (hours <= 18) return 3;
+  return 4;
+}
+
 /** "Mon 7" for a strip row in the week view. */
 export function dayLabel(day: DayKey, locale?: string): string {
   const date = new Date(`${day}T00:00:00Z`);

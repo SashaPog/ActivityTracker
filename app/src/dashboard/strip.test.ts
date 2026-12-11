@@ -2,10 +2,13 @@ import { describe, expect, it } from "vitest";
 import type { DayStrip, StripBar, StripState } from "../api";
 import {
   dayLabel,
+  fitDay,
+  fitSpan,
   hourTicks,
   hoverAt,
   smoothBars,
   stripRects,
+  tickStepHours,
   tooltipBelow,
 } from "./strip";
 
@@ -267,5 +270,82 @@ describe("tooltipBelow", () => {
     expect(tooltipBelow(20, undefined, 30)).toBe(true);
     expect(tooltipBelow(20, -500, 30)).toBe(true);
     expect(tooltipBelow(200, undefined, 30)).toBe(false);
+  });
+});
+
+describe("Active hours (task 4.8)", () => {
+  const day = (
+    d: string,
+    from: number,
+    bars: [number, number, StripState][],
+  ): DayStrip => ({
+    day: d,
+    range: { from_ms: from, to_ms: from + 24 * HOUR },
+    bars: bars.map(([s, e, state]) => ({
+      start_ms: from + s,
+      end_ms: from + e,
+      state,
+    })),
+  });
+
+  it("pads by 15 min and rounds out to the hour", () => {
+    // Tracked 05:10–19:50 from the day start: 04:55 → 04:00, 20:05 → 21:00.
+    const d = day("2026-12-09", START, [
+      [5 * HOUR + 10 * MIN, 9 * HOUR, "active"],
+      [12 * HOUR, 19 * HOUR + 50 * MIN, "passive"],
+    ]);
+    expect(fitSpan([d])).toEqual({ from: 4 * HOUR, to: 21 * HOUR });
+    // Exactly on the hour still gets its padding.
+    const e = day("2026-12-09", START, [[5 * HOUR, 6 * HOUR, "active"]]);
+    expect(fitSpan([e])).toEqual({ from: 4 * HOUR, to: 7 * HOUR });
+  });
+
+  it("clamps to the day, ignores away, and an empty day keeps the whole day", () => {
+    const d = day("2026-12-09", START, [
+      [0, 10 * MIN, "active"],
+      [23 * HOUR + 55 * MIN, 24 * HOUR, "desktop"],
+    ]);
+    expect(fitSpan([d])).toEqual({ from: 0, to: 24 * HOUR });
+    const locked = day("2026-12-09", START, [[1 * HOUR, 9 * HOUR, "away"]]);
+    expect(fitSpan([locked])).toBeNull();
+    expect(fitSpan([day("2026-12-09", START, [])])).toBeNull();
+    expect(fitDay(locked, null)).toBe(locked);
+  });
+
+  it("the week shares one span; each day is cut to it", () => {
+    const d1 = day("2026-12-07", START, [[9 * HOUR, 12 * HOUR, "active"]]);
+    const d2 = day("2026-12-08", START + 24 * HOUR, [
+      [14 * HOUR, 22 * HOUR + 30 * MIN, "afk"],
+    ]);
+    const span = fitSpan([d1, d2]);
+    expect(span).toEqual({ from: 8 * HOUR, to: 23 * HOUR });
+    expect(fitDay(d2, span).range).toEqual({
+      from_ms: START + 32 * HOUR,
+      to_ms: START + 47 * HOUR,
+    });
+    // Bars outside the span are clipped when drawn.
+    const r = stripRects(fitDay(d1, { from: 10 * HOUR, to: 11 * HOUR }));
+    expect(r).toEqual([
+      expect.objectContaining({ x0: 0, x1: 1, state: "active" }),
+    ]);
+  });
+
+  it("hour labels follow the fitted span", () => {
+    const fitted = { from_ms: START + 5 * HOUR, to_ms: START + 15 * HOUR };
+    expect(tickStepHours(fitted)).toBe(2);
+    const ticks = hourTicks(fitted, 2, (ms) => String((ms - START) / HOUR));
+    expect(ticks.map((t) => t.label)).toEqual([
+      "5",
+      "7",
+      "9",
+      "11",
+      "13",
+      "15",
+    ]);
+    expect(ticks[0].x).toBe(0);
+    expect(ticks[ticks.length - 1].x).toBe(1);
+    expect(tickStepHours({ from_ms: 0, to_ms: 5 * HOUR })).toBe(1);
+    expect(tickStepHours({ from_ms: 0, to_ms: 16 * HOUR })).toBe(3);
+    expect(tickStepHours({ from_ms: 0, to_ms: 24 * HOUR })).toBe(4);
   });
 });
