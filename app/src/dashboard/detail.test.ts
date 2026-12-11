@@ -1,0 +1,65 @@
+import { describe, expect, it } from "vitest";
+import type { Detail, DetailEntry } from "../api";
+import { detailRows, expandable, moreCount } from "./detail";
+
+const MIN = 60_000;
+
+function e(
+  title: string | null,
+  url: string | null,
+  used: number,
+): DetailEntry {
+  return {
+    title,
+    url,
+    active_ms: used,
+    passive_ms: 0,
+    afk_ms: 0,
+    used_ms: used,
+  };
+}
+
+function detail(entries: DetailEntry[]): Detail {
+  return { range: { from_ms: 0, to_ms: 1 }, entries, total: entries.length };
+}
+
+describe("expandable", () => {
+  it("opens sites, apps and no-site time, never alias or private", () => {
+    expect(expandable({ type: "site", domain: "youtube.com" })).toBe(true);
+    expect(expandable({ type: "no_site" })).toBe(true);
+    expect(expandable({ type: "app", id: 1 })).toBe(true);
+    expect(expandable({ type: "alias", id: 1 })).toBe(false);
+    expect(expandable({ type: "private" })).toBe(false);
+  });
+});
+
+describe("detailRows", () => {
+  it("labels by title, then URL, else 'No title', with bars scaled", () => {
+    const rows = detailRows(
+      detail([
+        e("Video 1", "youtube.com/watch?v=1", 40 * MIN),
+        e(null, "youtube.com/feed", 10 * MIN),
+        e(null, null, 0.1 * MIN),
+      ]),
+    );
+    expect(rows.map((r) => [r.label, r.pct, r.untitled])).toEqual([
+      ["Video 1", 100, false],
+      ["youtube.com/feed", 25, false],
+      ["No title", 2, true],
+    ]);
+    expect(rows[0]?.hint).toBe("Video 1\nyoutube.com/watch?v=1");
+    expect(new Set(rows.map((r) => r.id)).size).toBe(3);
+  });
+
+  it("is empty without data", () => {
+    expect(detailRows(null)).toEqual([]);
+  });
+});
+
+describe("moreCount", () => {
+  it("adds a page at most, nothing when all are shown", () => {
+    expect(moreCount(20, 75)).toBe(20);
+    expect(moreCount(60, 75)).toBe(15);
+    expect(moreCount(75, 75)).toBe(0);
+  });
+});

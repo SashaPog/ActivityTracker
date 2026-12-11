@@ -84,6 +84,7 @@ function App() {
             isCurrent={
               day !== null && today !== null && containsDay(day, kind, today)
             }
+            level={level}
           />
         )}
         {screen === "settings" && <SettingsScreen />}

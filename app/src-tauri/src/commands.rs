@@ -11,16 +11,18 @@ use rusqlite::Connection;
 use serde::ser::SerializeStruct;
 use serde::{Deserialize, Serialize, Serializer};
 use tauri::State;
-use tracker_core::model::{AppId, AppKind};
+use tracker_core::model::{AliasId, AppId, AppKind};
 use tracker_core::stats::range::DayKey;
 use tracker_core::stats::{
-    self, Block, BlockTotals, Blocks, StripBar, StripState, Summary, TimeRange, TopEntry, TopKey,
+    self, Block, BlockTotals, Blocks, DetailEntry, StripBar, StripState, Summary, TimeRange,
+    TopEntry, TopKey,
 };
 
 use crate::Tracker;
 
-/// Most entries `stats_top` returns in one call.
-pub const MAX_TOP_LIMIT: u32 = 100;
+/// Most entries `stats_top` and `stats_block_detail` return in one call
+/// (Detailed lists grow by 20 with "show more", task 4.9).
+pub const MAX_TOP_LIMIT: u32 = 500;
 
 /// Most days `stats_strips` returns in one call (a month).
 pub const MAX_STRIP_DAYS: usize = 31;
@@ -288,8 +290,9 @@ impl BlocksDto {
     }
 }
 
-/// What a top entry groups, tagged by `type`.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+/// What a top entry groups, tagged by `type` (also the key the UI sends to
+/// `stats_block_detail`).
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(tag = "type", rename_all = "snake_case")]
 pub enum TopKeyDto {
     App {
@@ -317,6 +320,53 @@ impl From<TopKey> for TopKeyDto {
             TopKey::NoSite => TopKeyDto::NoSite,
         }
     }
+}
+
+impl From<TopKeyDto> for TopKey {
+    fn from(k: TopKeyDto) -> Self {
+        match k {
+            TopKeyDto::App { id } => TopKey::App(AppId(id)),
+            TopKeyDto::Alias { id } => TopKey::Alias(AliasId(id)),
+            TopKeyDto::Private => TopKey::Private,
+            TopKeyDto::Site { domain } => TopKey::Site(domain),
+            TopKeyDto::NoSite => TopKey::NoSite,
+        }
+    }
+}
+
+/// One `stats_block_detail` row: a page/video of a site, or a window title.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+pub struct DetailEntryDto {
+    pub title: Option<String>,
+    /// Normalized URL (site pages only).
+    pub url: Option<String>,
+    pub active_ms: i64,
+    pub passive_ms: i64,
+    pub afk_ms: i64,
+    pub used_ms: i64,
+}
+
+impl From<DetailEntry> for DetailEntryDto {
+    fn from(e: DetailEntry) -> Self {
+        let used_ms = e.used_ms();
+        Self {
+            title: e.title,
+            url: e.url,
+            active_ms: e.active_ms,
+            passive_ms: e.passive_ms,
+            afk_ms: e.afk_ms,
+            used_ms,
+        }
+    }
+}
+
+/// `stats_block_detail` result.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+pub struct DetailDto {
+    pub range: RangeDto,
+    pub entries: Vec<DetailEntryDto>,
+    /// Entries before the limit ("show more").
+    pub total: usize,
 }
 
 /// One `stats_top` row.
@@ -470,6 +520,26 @@ fn top_in<Tz: TimeZone>(
     })
 }
 
+fn detail_in<Tz: TimeZone>(
+    conn: &Connection,
+    tz: &Tz,
+    range: &RangeArg,
+    until: Option<i64>,
+    block: BlockArg,
+    key: TopKeyDto,
+    limit: u32,
+) -> CmdResult<DetailDto> {
+    let limit = check_limit(limit)?;
+    let r = resolve_range(range, tz, tracker_core::db::settings::day_start_hour(conn)?)?;
+    let list =
+        stats::stats_block_detail(conn, clip_until(r, until), block.into(), &key.into(), limit)?;
+    Ok(DetailDto {
+        range: r.into(),
+        entries: list.entries.into_iter().map(Into::into).collect(),
+        total: list.total,
+    })
+}
+
 fn strips_in<Tz: TimeZone>(
     conn: &Connection,
     tz: &Tz,
@@ -561,6 +631,22 @@ pub fn stats_top(
 ) -> CmdResult<TopDto> {
     let conn = lock_reader(&tracker)?;
     top_in(&conn, &Local, &range, until_ms, block, limit)
+}
+
+/// What the top entry `key` of `block` holds in `range` (Detailed, task
+/// 4.9): a site's pages/videos or an app's window titles, at most `limit`
+/// (≤ [`MAX_TOP_LIMIT`]). Alias and private entries have none.
+#[tauri::command]
+pub fn stats_block_detail(
+    tracker: State<'_, Tracker>,
+    range: RangeArg,
+    until_ms: Option<i64>,
+    block: BlockArg,
+    key: TopKeyDto,
+    limit: u32,
+) -> CmdResult<DetailDto> {
+    let conn = lock_reader(&tracker)?;
+    detail_in(&conn, &Local, &range, until_ms, block, key, limit)
 }
 
 /// One day strip per day overlapping `range` (at most [`MAX_STRIP_DAYS`]):
@@ -1002,6 +1088,18 @@ mod tests {
         let top =
             top_in(&conn, &utc2(), &day("2026-12-09"), until, BlockArg::Apps, 5).expect("top");
         assert_eq!(top.entries[0].used_ms, 20 * MIN);
+        let detail = detail_in(
+            &conn,
+            &utc2(),
+            &day("2026-12-09"),
+            until,
+            BlockArg::Apps,
+            serde_json::from_value(json!({"type": "app", "id": code.0})).expect("key"),
+            20,
+        )
+        .expect("detail");
+        assert_eq!((detail.total, detail.entries[0].used_ms), (1, 20 * MIN));
+        assert_eq!(detail.entries[0].title, None);
         let strips = strips_in(&conn, &utc2(), &day("2026-12-09"), until).expect("strips");
         assert_eq!(strips.days[0].bars[0].end_ms, start + 20 * MIN);
         assert_eq!(strips.days[0].range.to_ms, start + 24 * HOUR);

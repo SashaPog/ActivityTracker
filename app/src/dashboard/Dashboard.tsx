@@ -1,7 +1,8 @@
 import type { ReactNode } from "react";
-import type { DayKey, Top } from "../api";
+import type { Block, DayKey, Top } from "../api";
 import { formatDuration } from "../format";
 import type { RangeKind } from "../range";
+import type { DetailLevel } from "../shell/TopBar";
 import { icons } from "../shell/icons";
 import type { ShownBlockTotals, ShownSummary } from "./live";
 import { NowBar } from "./NowBar";
@@ -14,24 +15,33 @@ import { usedParts, type UsedPart } from "./summary";
 const SHOW_LIVE_SECONDS = true as boolean;
 import { TimelineCard } from "./TimelineCard";
 import { topRows } from "./top";
-import { TOP_SITES, useDashboardStats } from "./useDashboardStats";
+import {
+  TOP_SITES,
+  useDashboardStats,
+  type StatsQuery,
+} from "./useDashboardStats";
+import { DetailedList } from "./DetailedList";
 import { SiteTile } from "../site/SiteTile";
 
 /**
- * The Compact dashboard (SPEC §9.2): a summary card, one card per block and
- * the day timeline (day and week ranges).
+ * The dashboard (SPEC §9.2): a summary card, one card per block and the day
+ * timeline (day and week ranges). In Detailed (lite, task 4.9) the blocks
+ * come last, one per row, each with its full list.
  */
 export function Dashboard({
   kind,
   day,
   isCurrent,
+  level,
 }: {
   kind: RangeKind;
   day: DayKey | null;
   /** Whether the range contains today ("Used today"). */
   isCurrent: boolean;
+  level: DetailLevel;
 }) {
-  const { stats, live, error } = useDashboardStats(kind, day);
+  const { stats, live, error, query } = useDashboardStats(kind, day);
+  const detailed = level === "detailed" ? query : null;
   // Seconds only where time runs live: today's day view.
   const seconds = SHOW_LIVE_SECONDS && isCurrent && kind === "day";
   return (
@@ -45,7 +55,11 @@ export function Dashboard({
             label={isCurrent && kind === "day" ? "Used today" : "Used"}
             seconds={seconds}
           />
-          <section className="blocks" aria-label="Blocks">
+          {detailed && <TimelineCard days={stats.strips} />}
+          <section
+            className={detailed ? "blocks detailed" : "blocks"}
+            aria-label="Blocks"
+          >
             <BlockCard
               title="Browser"
               icon={icons.browser}
@@ -53,6 +67,8 @@ export function Dashboard({
               seconds={seconds}
               top={stats.sites}
               moreNoun="sites"
+              detailed={detailed}
+              block="browser"
             />
             <BlockCard
               title="Games"
@@ -60,15 +76,19 @@ export function Dashboard({
               totals={stats.blocks.games}
               games
               seconds={seconds}
+              detailed={detailed}
+              block="games"
             />
             <BlockCard
               title="Apps"
               icon={icons.apps}
               totals={stats.blocks.apps}
               seconds={seconds}
+              detailed={detailed}
+              block="apps"
             />
           </section>
-          <TimelineCard days={stats.strips} />
+          {!detailed && <TimelineCard days={stats.strips} />}
         </>
       )}
     </>
@@ -165,6 +185,8 @@ function BlockCard({
   seconds,
   top,
   moreNoun,
+  detailed,
+  block,
 }: {
   title: string;
   icon: ReactNode;
@@ -176,6 +198,9 @@ function BlockCard({
   top?: Top | null;
   /** "+ N more <noun>". */
   moreNoun?: string;
+  /** Detailed: the query its full list follows (task 4.9). */
+  detailed: StatsQuery | null;
+  block: Block;
 }) {
   const fmt = (ms: number) => formatDuration(ms, { seconds });
   return (
@@ -193,7 +218,11 @@ function BlockCard({
       <div className="label">
         {games ? `played · open ${fmt(totals.used_ms)}` : "used"}
       </div>
-      {top !== undefined && <TopList top={top} noun={moreNoun ?? "more"} />}
+      {detailed ? (
+        <DetailedList key={detailed.key} query={detailed} block={block} />
+      ) : (
+        top !== undefined && <TopList top={top} noun={moreNoun ?? "more"} />
+      )}
     </article>
   );
 }

@@ -78,6 +78,25 @@ export interface TopEntry {
   used_ms: number;
 }
 
+/** A site's page/video, or an app's window title (Detailed, task 4.9). */
+export interface DetailEntry {
+  /** Page or window title; `null` when none was stored. */
+  title: string | null;
+  /** Normalized URL, site pages only. */
+  url: string | null;
+  active_ms: number;
+  passive_ms: number;
+  afk_ms: number;
+  used_ms: number;
+}
+
+export interface Detail {
+  range: TimeRange;
+  entries: DetailEntry[];
+  /** All entries before the limit ("show more"). */
+  total: number;
+}
+
 export interface Top {
   range: TimeRange;
   entries: TopEntry[];
@@ -120,8 +139,11 @@ export interface Strips {
 /** Most days `statsStrips` accepts (`MAX_STRIP_DAYS` in Rust). */
 export const MAX_STRIP_DAYS = 31;
 
-/** Most entries `statsTop` accepts (`MAX_TOP_LIMIT` in Rust). */
-export const MAX_TOP_LIMIT = 100;
+/**
+ * Most entries `statsTop` and `statsBlockDetail` accept (`MAX_TOP_LIMIT` in
+ * Rust).
+ */
+export const MAX_TOP_LIMIT = 500;
 
 /**
  * Stats commands take an optional `untilMs`: only stored time before it is
@@ -156,6 +178,25 @@ export function statsTop(
   return call<Top>("stats_top", {
     ...rangeArgs(range, untilMs),
     block,
+    limit,
+  });
+}
+
+/**
+ * What the top entry `key` of `block` holds: a site's pages/videos or an
+ * app's window titles, most used first; alias and private entries have none.
+ */
+export function statsBlockDetail(
+  range: RangeArg,
+  block: Block,
+  key: TopKey,
+  limit: number,
+  untilMs?: number | null,
+): Promise<Detail> {
+  return call<Detail>("stats_block_detail", {
+    ...rangeArgs(range, untilMs),
+    block,
+    key,
     limit,
   });
 }

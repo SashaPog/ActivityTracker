@@ -12,11 +12,11 @@ const KINDS: { kind: RangeKind; label: string }[] = [
   { kind: "month", label: "Month" },
 ];
 
-/** Only Compact exists until phase 7. */
+/** Detailed is its lite version (task 4.9); Intermediate comes in 7.4. */
 const LEVELS: { level: DetailLevel; label: string; ready: boolean }[] = [
   { level: "compact", label: "Compact", ready: true },
   { level: "intermediate", label: "Intermediate", ready: false },
-  { level: "detailed", label: "Detailed", ready: false },
+  { level: "detailed", label: "Detailed", ready: true },
 ];
 
 export interface TopBarProps {

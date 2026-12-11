@@ -8,6 +8,7 @@ import {
   toApiError,
   type DayKey,
   type Live,
+  type RangeArg,
 } from "../api";
 import type { RangeKind } from "../range";
 import {
@@ -64,6 +65,19 @@ function useLive(): { live: Live | null; lastAt: React.RefObject<number> } {
 }
 
 /**
+ * What the last stored query asked for: the Detailed lists (task 4.9) ask
+ * for the same range and settled point, and re-query when `version` moves
+ * (each load: a flush, a poll or a new range).
+ */
+export interface StatsQuery {
+  arg: RangeArg;
+  /** Range key (`kind:day`): lists reset when it changes. */
+  key: string;
+  untilMs: number | null;
+  version: number;
+}
+
+/**
  * The Compact dashboard's stats for the range of `kind` containing `day`
  * (nothing while `day` is `null`), with live time (task 3.5.1).
  *
@@ -77,11 +91,16 @@ function useLive(): { live: Live | null; lastAt: React.RefObject<number> } {
 export function useDashboardStats(
   kind: RangeKind,
   day: DayKey | null,
-): { stats: ShownStats | null; live: Live | null; error: string | null } {
+): {
+  stats: ShownStats | null;
+  live: Live | null;
+  error: string | null;
+  query: StatsQuery | null;
+} {
   const { live, lastAt } = useLive();
-  const [queried, setQueried] = useState<(Queried & { key: string }) | null>(
-    null,
-  );
+  const [queried, setQueried] = useState<
+    (Queried & { key: string; version: number }) | null
+  >(null);
   const [error, setError] = useState<string | null>(null);
   const [poll, setPoll] = useState(0);
   const key = `${kind}:${day ?? ""}`;
@@ -113,11 +132,12 @@ export function useDashboardStats(
           statsTop(arg, "browser", TOP_SITES, until),
         ]);
         if (!cancelled) {
-          setQueried({
+          setQueried((q) => ({
             key: `${kind}:${day}`,
+            version: (q?.version ?? 0) + 1,
             untilMs: until,
             stats: { summary, blocks, strips: strips?.days ?? [], sites },
-          });
+          }));
           setError(null);
         }
       } catch (e) {
@@ -138,5 +158,18 @@ export function useDashboardStats(
   const [lastShown, setLastShown] = useState<ShownStats | null>(null);
   if (combined !== null && combined !== lastShown) setLastShown(combined);
 
-  return { stats: combined ?? lastShown, live, error };
+  const query = useMemo<StatsQuery | null>(
+    () =>
+      queried === null || queried.key !== key || day === null
+        ? null
+        : {
+            arg: { kind, day },
+            key,
+            untilMs: queried.untilMs,
+            version: queried.version,
+          },
+    [queried, key, kind, day],
+  );
+
+  return { stats: combined ?? lastShown, live, error, query };
 }

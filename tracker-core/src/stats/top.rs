@@ -20,7 +20,7 @@ pub enum Block {
 
 impl Block {
     /// SQL condition on `a.kind` (the segment's app, NULL for no app).
-    const fn kind_filter(self) -> &'static str {
+    pub(crate) const fn kind_filter(self) -> &'static str {
         match self {
             Block::Browser => "a.kind = 'browser'",
             Block::Games => "a.kind = 'game'",
