@@ -489,6 +489,7 @@ mod tests {
                     exe_name: "test.exe".into(),
                     exe_path: String::new(),
                     title: "Test".into(),
+                    chromium_frame: false,
                     monitor: 1,
                     rect: Rect::default(),
                     description: None,

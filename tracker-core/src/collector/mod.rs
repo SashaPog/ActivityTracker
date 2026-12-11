@@ -674,7 +674,9 @@ impl<S: SegmentStore> Collector<S> {
             return Ok(key);
         };
         key.app_id = Some(self.app_id(w, hb.ts_ms)?);
-        let attribution = if browser::browser_names(&w.exe_name).is_empty() {
+        // A browser's native dialog (not a Chromium frame) is no extension
+        // data, never private time (task 4.9.1).
+        let attribution = if browser::browser_names(&w.exe_name).is_empty() || !w.chromium_frame {
             Attribution::NoData
         } else {
             self.browsers.attribute(&w.exe_name, &w.title, hb.ts_ms)
@@ -795,6 +797,7 @@ mod tests {
             exe_name: exe.into(),
             exe_path: format!(r"C:\Apps\{exe}"),
             title: title.into(),
+            chromium_frame: exe == "chrome.exe",
             monitor: 1,
             rect: Rect::default(),
             description: None,
@@ -2624,6 +2627,38 @@ mod tests {
             .query_row("SELECT COUNT(*) FROM titles", [], |r| r.get(0))
             .expect("count");
         assert_eq!(titles, 0, "the incognito window title never reaches the DB");
+    }
+
+    /// Task 4.9.1: Chrome's own dialogs (folder picker, Save as, print)
+    /// take the focus, so the extension sends `focus_none`; they are no
+    /// extension data with their window title, not private time.
+    #[test]
+    fn browser_dialogs_are_not_private_time() {
+        let mut h = Harness::new();
+        h.hello();
+        h.tab("https://a.example/", "A");
+        h.browser(BrowserEventKind::Message(ExtMessage::FocusNone { ts: 0 }));
+        let dialog = WindowInfo {
+            chromium_frame: false,
+            ..window("chrome.exe", "Select the extension directory.")
+        };
+        h.ticks(2, Some(&dialog), true);
+        // Back in an incognito window: private again.
+        h.ticks(1, Some(&chrome("Secret")), true);
+        assert_eq!(
+            h.web_rows(),
+            vec![
+                (
+                    0,
+                    2,
+                    None,
+                    None,
+                    Some("Select the extension directory.".into()),
+                    false
+                ),
+                (2, 3, None, None, None, true),
+            ]
+        );
     }
 
     #[test]

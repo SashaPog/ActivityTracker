@@ -29,17 +29,23 @@ const SHELL_CLASSES: &[&str] = &[
     "Shell_SecondaryTrayWnd",
 ];
 
+/// The window class of Chromium browser frames, popups and bubbles.
+const CHROMIUM_FRAME_CLASS: &str = "Chrome_WidgetWin_1";
+
 /// Longest class name is 256 chars (`WNDCLASS` limit).
 const CLASS_BUF_LEN: usize = 257;
 
 /// Initial title buffer; grows to the longest title seen.
 const TITLE_BUF_LEN: usize = 256;
 
+/// True if `class` (UTF-16, no terminator) equals `name`; no allocation.
+fn class_is(class: &[u16], name: &str) -> bool {
+    name.encode_utf16().eq(class.iter().copied())
+}
+
 /// True if `class` (UTF-16, no terminator) is a shell window class.
 fn is_shell_class(class: &[u16]) -> bool {
-    SHELL_CLASSES
-        .iter()
-        .any(|s| s.encode_utf16().eq(class.iter().copied()))
+    SHELL_CLASSES.iter().any(|s| class_is(class, s))
 }
 
 /// Samples the focused top-level window. Owns the process cache and reusable
@@ -50,6 +56,8 @@ pub struct ForegroundWindowSource {
     elevated: bool,
     title_buf: Vec<u16>,
     class_buf: [u16; CLASS_BUF_LEN],
+    /// Length of the class name of the last sampled window in `class_buf`.
+    class_len: usize,
 }
 
 impl Default for ForegroundWindowSource {
@@ -65,6 +73,7 @@ impl ForegroundWindowSource {
             elevated: false,
             title_buf: vec![0; TITLE_BUF_LEN],
             class_buf: [0; CLASS_BUF_LEN],
+            class_len: 0,
         }
     }
 
@@ -112,6 +121,11 @@ impl ForegroundWindowSource {
         }
         self.elevated = elevated;
         let (pid, exe_name, exe_path, description) = resolved;
+        // The class was read by `is_shell` this tick (one call, no allocation).
+        let chromium_frame = self
+            .class_buf
+            .get(..self.class_len)
+            .is_some_and(|c| class_is(c, CHROMIUM_FRAME_CLASS));
 
         Some(WindowInfo {
             hwnd: hwnd.0 as isize,
@@ -119,6 +133,7 @@ impl ForegroundWindowSource {
             exe_name,
             exe_path,
             title: self.title(hwnd),
+            chromium_frame,
             // SAFETY: plain FFI call; any HWND is accepted.
             monitor: unsafe { MonitorFromWindow(hwnd, MONITOR_DEFAULTTONEAREST) }.0 as isize,
             rect: window_rect(hwnd),
@@ -130,8 +145,10 @@ impl ForegroundWindowSource {
         // SAFETY: `class_buf` is a valid writable buffer; the slice length is
         // passed as its capacity.
         let n = unsafe { GetClassNameW(hwnd, &mut self.class_buf) };
-        let n = usize::try_from(n).unwrap_or(0);
-        self.class_buf.get(..n).is_some_and(is_shell_class)
+        self.class_len = usize::try_from(n).unwrap_or(0);
+        self.class_buf
+            .get(..self.class_len)
+            .is_some_and(is_shell_class)
     }
 
     fn title(&mut self, hwnd: HWND) -> String {

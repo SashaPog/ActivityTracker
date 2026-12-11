@@ -74,6 +74,11 @@ pub struct WindowInfo {
     pub exe_name: String,
     pub exe_path: String,
     pub title: String,
+    /// The window's class is a Chromium frame (`Chrome_WidgetWin_1`): a
+    /// browser window, its popup or bubble. A browser's native dialogs
+    /// (folder picker, Save as, print: `#32770`) are not, so they are never
+    /// private time (task 4.9.1, SPEC §7.4).
+    pub chromium_frame: bool,
     pub monitor: isize,
     pub rect: Rect,
     /// The exe's FileDescription, shown as the app's name; shared from the
