@@ -8,8 +8,8 @@ import {
   type OverlayPayload,
   type WidgetPayload,
 } from "../api";
-import { formatDuration, nowLabelText } from "../format";
-import { appLineText } from "./appLine";
+import { formatDuration } from "../format";
+import { type TextPart, appLineParts, whoParts } from "./appLine";
 import { blockBars, formatClock, stateBar } from "./view";
 
 const STATE_LABELS: Record<FocusState, string> = {
@@ -31,12 +31,33 @@ function Who({
   state: FocusState | null;
 }) {
   if (!label) return null;
-  const name = nowLabelText(label);
   return (
     <>
       <span className={`ov-dot ${state ?? "away"}`} />
-      <span className="ov-name">{site ? `${name} · ${site}` : name}</span>
+      <Fit className="ov-name" parts={whoParts(label, site)} />
     </>
+  );
+}
+
+/**
+ * One line of parts that fits its box: the app name shrinks (with "…")
+ * first, then the site; times never shrink (task 4.7.1).
+ */
+export function Fit({
+  className,
+  parts,
+}: {
+  className: string;
+  parts: TextPart[];
+}) {
+  return (
+    <span className={`ov-fit ${className}`}>
+      {parts.map((p, i) => (
+        <span key={i} className={`ov-fit-${p.fit}`}>
+          {p.text}
+        </span>
+      ))}
+    </span>
   );
 }
 
@@ -54,6 +75,27 @@ function Pill({ w }: { w: Extract<WidgetPayload, { id: "pill" }> }) {
         <span className="ov-muted">Mini pill</span>
       )}
     </div>
+  );
+}
+
+/** The app-today line and the site line under it (both keep their room). */
+function AppToday({
+  line,
+  headerShowsName,
+}: {
+  line: Extract<WidgetPayload, { id: "card" }>["app_line"];
+  headerShowsName: boolean;
+}) {
+  const t = line ? appLineParts(line, headerShowsName) : null;
+  return (
+    <>
+      <div className="ov-line ov-muted">
+        {t && <Fit className="" parts={t.main} />}
+      </div>
+      <div className="ov-line ov-muted">
+        {t?.site && <Fit className="" parts={t.site} />}
+      </div>
+    </>
   );
 }
 
@@ -97,14 +139,7 @@ function Card({ w }: { w: Extract<WidgetPayload, { id: "card" }> }) {
         </div>
       )}
       {w.app_line_on && (
-        <>
-          <div className="ov-line ov-muted">
-            {w.app_line && appLineText(w.app_line).main}
-          </div>
-          <div className="ov-line ov-muted">
-            {w.app_line && appLineText(w.app_line).site}
-          </div>
-        </>
+        <AppToday line={w.app_line} headerShowsName={w.label !== null} />
       )}
       {empty && <span className="ov-muted">Card</span>}
     </div>
@@ -214,9 +249,11 @@ export function Overlay() {
         }
       }}
     >
-      {p.widgets.map((w) => (
-        <WidgetView key={w.id} w={w} />
-      ))}
+      <div className="ov-stack">
+        {p.widgets.map((w) => (
+          <WidgetView key={w.id} w={w} />
+        ))}
+      </div>
       {moving && (
         <div className="ov-move">
           <span>Drag to move</span>

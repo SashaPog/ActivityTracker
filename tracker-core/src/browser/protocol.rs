@@ -132,8 +132,13 @@ pub enum ExtMessage {
     },
     /// Popup: alias names for quick add (phase 6).
     GetAliases,
-    /// Popup opened: asks for a fresh `status` (task 4.7).
-    GetStatus,
+    /// The open popup asks for a fresh `status` once a second (task 4.7).
+    /// `url`: the active tab of the popup's own window (task 4.7.1), so the
+    /// status names that tab's site even though the popup has the focus.
+    GetStatus {
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        url: Option<String>,
+    },
 }
 
 impl ExtMessage {
@@ -147,7 +152,7 @@ impl ExtMessage {
             ExtMessage::Keepalive { .. } => "keepalive",
             ExtMessage::QuickAdd { .. } => "quick_add",
             ExtMessage::GetAliases => "get_aliases",
-            ExtMessage::GetStatus => "get_status",
+            ExtMessage::GetStatus { .. } => "get_status",
         }
     }
 }
@@ -303,7 +308,10 @@ mod tests {
                 alias_name: None,
             },
             ExtMessage::GetAliases,
-            ExtMessage::GetStatus,
+            ExtMessage::GetStatus { url: None },
+            ExtMessage::GetStatus {
+                url: Some("https://www.youtube.com/watch?v=x".into()),
+            },
         ]
     }
 

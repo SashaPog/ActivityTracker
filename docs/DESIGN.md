@@ -99,7 +99,7 @@ These mockup elements belong to later tasks: site and app names under the block 
 
 ## Overlay (SPEC §9.10, task 3.12)
 
-Mockup: `design/design-overlay.html`. Panels are 236px wide, `--radius-panel`, background `--bg` faded by the opacity setting (default 85 %; text is never faded), a 1px border of `--text-strong` at 8 %, padding 12px 14px. A state dot (8px, `--radius-pill`, state color) leads the app name (13px/600).
+Mockup: `design/design-overlay.html`. Panels are 236px wide and grow with long names up to 300px (`--overlay-panel-min` / `--overlay-panel-max`; the app name is cut first, then the site, never times), `--radius-panel`, background `--bg` faded by the opacity setting (default 85 %; text is never faded), a 1px border of `--text-strong` at 8 %, padding 12px 14px. A state dot (8px, `--radius-pill`, state color) leads the app name (13px/600).
 
 - **A Mini pill:** one line in a `--radius-pill` panel, padding 7px 12px: dot, name, session clock (Space Grotesk 600), "· AFK 4 min" in `--muted`.
 - **B Card:** header (dot, name, state badge 11px/600 in `--link` on `--accent-soft`, `--radius-badge`); session clock 24px/700 Space Grotesk; today's state bar 5px with 2px gaps; "Today 5 h 12 min" (12px `--text-secondary`) and "AFK 42 min" (`--muted`); the app-today line "<app> · today … · AFK …" (games "played …"; task 3.12.1) and, for browsers, the site line "youtube.com · today 46 min" under it, 12px `--muted`, cut with an ellipsis if too long.

@@ -150,7 +150,7 @@ mod tests {
             std::process::id()
         );
         let sid = current_user_sid().unwrap();
-        let hub = Arc::new(BrowserHub::new(|| TrackingStatus {
+        let hub = Arc::new(BrowserHub::new(|_| TrackingStatus {
             tracking: true,
             app_version: Some("test".into()),
             ..TrackingStatus::default()
@@ -189,14 +189,17 @@ mod tests {
 
         // An invalid frame is skipped; the connection stays usable.
         crate::browser::protocol::write_frame(&mut &client, b"{\"t\":\"nope\",\"v\":1}").unwrap();
-        write_message(&mut &client, &ExtMessage::GetStatus).unwrap();
+        write_message(&mut &client, &ExtMessage::GetStatus { url: None }).unwrap();
         let status: AppMessage = read_message(&mut &client).unwrap().unwrap();
         assert!(matches!(status, AppMessage::Status(_)));
 
         let recv = || rx.recv_timeout(Duration::from_secs(5)).unwrap();
         assert_eq!(recv(), BrowserEventKind::Connected);
         assert_eq!(recv(), BrowserEventKind::Message(hello));
-        assert_eq!(recv(), BrowserEventKind::Message(ExtMessage::GetStatus));
+        assert_eq!(
+            recv(),
+            BrowserEventKind::Message(ExtMessage::GetStatus { url: None })
+        );
         assert_eq!(hub.connections().len(), 1);
 
         drop(client);

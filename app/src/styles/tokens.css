@@ -52,6 +52,11 @@
   --radius-badge: 5px; /* overlay state badge */
   --radius-pill: 999px; /* overlay mini pill, dots */
 
+  /* Overlay panel width: grows with long names up to the max (task 4.7.1);
+     keep in step with WIDTH / PANEL_MIN_WIDTH in tracker-core overlay/place.rs */
+  --overlay-panel-min: 236px;
+  --overlay-panel-max: 300px;
+
   /* Type */
   --font-body: "Inter Variable", "Segoe UI", system-ui, sans-serif;
   --font-display: "Space Grotesk Variable", "Segoe UI", system-ui, sans-serif;

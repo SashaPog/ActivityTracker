@@ -72,6 +72,35 @@ export function tabMessage(tab, now) {
   };
 }
 
+/**
+ * What a window focus change sends (task 4.7.1). Opening the toolbar popup
+ * takes the focus from the browser window (`WINDOW_ID_NONE`), but the popup
+ * belongs to its tab, so while a popup is open no `focus_none` is sent: that
+ * would record the time as private.
+ * @param {number} windowId
+ * @param {number} noneId `chrome.windows.WINDOW_ID_NONE`
+ * @param {boolean} popupOpen
+ * @returns {"tab" | "focus_none" | "nothing"}
+ */
+export function onFocusAction(windowId, noneId, popupOpen) {
+  if (windowId !== noneId) return "tab";
+  return popupOpen ? "nothing" : "focus_none";
+}
+
+/**
+ * The popup's status request: carries the URL of the popup's own tab, so the
+ * app names that tab's site (task 4.7.1). It goes only to the local app.
+ * @param {string | undefined} url
+ */
+export function getStatusMessage(url) {
+  return url
+    ? { t: "get_status", v: PROTOCOL_VERSION, url }
+    : { t: "get_status", v: PROTOCOL_VERSION };
+}
+
+/** The name of the port the open popup keeps to the background. */
+export const POPUP_PORT = "popup";
+
 /** @param {number} now */
 export function focusNoneMessage(now) {
   return { t: "focus_none", v: PROTOCOL_VERSION, ts: now };

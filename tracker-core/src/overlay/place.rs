@@ -4,8 +4,13 @@
 use super::settings::{Corner, Layout, OverlaySettings, Position, WidgetId, Widgets};
 use crate::model::Rect;
 
-/// Panel width in logical px (the mockup's 236).
-pub const WIDTH: u32 = 236;
+/// Window width in logical px: the widest a panel may grow with long names
+/// (task 4.7.1). Panels are at least [`PANEL_MIN_WIDTH`] and fit their text
+/// in between; the rest of the window is transparent. Kept in step with
+/// `--overlay-panel-min/max` in `tokens.css` (a test checks).
+pub const WIDTH: u32 = 300;
+/// The narrowest panel (the mockup's 236).
+pub const PANEL_MIN_WIDTH: u32 = 236;
 /// Distance from the work area edges for corner presets, logical px.
 pub const MARGIN: u32 = 16;
 /// Gap between stacked panels, logical px.
@@ -357,14 +362,14 @@ mod tests {
     #[test]
     fn sizes_follow_items() {
         let w = Widgets::default();
-        assert_eq!(widget_size(WidgetId::Pill, &w), (236, 34));
+        assert_eq!(widget_size(WidgetId::Pill, &w), (300, 34));
         assert_eq!(
             widget_size(WidgetId::Card, &w),
-            (236, 24 + 18 + 24 + 5 + 16 + 16 + 16 + 5 * 9)
+            (300, 24 + 18 + 24 + 5 + 16 + 16 + 16 + 5 * 9)
         );
         assert_eq!(
             widget_size(WidgetId::Blocks, &w),
-            (236, 24 + 18 + 3 * 23 + 16 + 4 * 8)
+            (300, 24 + 18 + 3 * 23 + 16 + 4 * 8)
         );
         let mut few = w.clone();
         few.card.items = CardItems {
@@ -374,15 +379,15 @@ mod tests {
             today: false,
             app_today: false,
         };
-        assert_eq!(widget_size(WidgetId::Card, &few), (236, 24 + 24));
+        assert_eq!(widget_size(WidgetId::Card, &few), (300, 24 + 24));
         few.card.items.session = false;
         assert_eq!(
             widget_size(WidgetId::Card, &few),
-            (236, 24 + 18),
+            (300, 24 + 18),
             "name row"
         );
         let stack = stack_size(&[WidgetId::Pill, WidgetId::Card], &w, true);
-        assert_eq!(stack, (236, 34 + 8 + 164 + 36));
+        assert_eq!(stack, (300, 34 + 8 + 164 + 36));
     }
 
     #[test]

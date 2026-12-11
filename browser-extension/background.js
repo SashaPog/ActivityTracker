@@ -9,11 +9,14 @@ import {
   KEEPALIVE_MS,
   audibleMessage,
   detectBrowser,
+  POPUP_PORT,
   focusNoneMessage,
+  getStatusMessage,
   helloMessage,
   isRelevantChange,
   keepaliveMessage,
   nextBackoff,
+  onFocusAction,
   tabMessage,
 } from "./lib.js";
 
@@ -29,6 +32,8 @@ let reconnectTimer;
 let lastStatus = null;
 /** When the app last sent anything (ms); 0 = never on this port. */
 let lastAppMessageMs = 0;
+/** Open popups (ports named {@link POPUP_PORT}). */
+let popups = 0;
 
 const browserName = detectBrowser(
   /** @type {{userAgentData?: {brands: {brand: string}[]}}} */ (navigator)
@@ -61,11 +66,14 @@ function sendHello() {
   send(helloMessage(browserName, chrome.runtime.getManifest().version));
 }
 
-/** Sends the active tab of the last focused window, or `focus_none`. */
+/**
+ * Sends the active tab of the last focused window, or `focus_none`. While a
+ * popup is open the window counts as focused: the popup belongs to it.
+ */
 async function sendActiveTab() {
   try {
     const win = await chrome.windows.getLastFocused();
-    if (!win.focused) {
+    if (!win.focused && popups === 0) {
       send(focusNoneMessage(Date.now()));
       return;
     }
@@ -161,19 +169,41 @@ chrome.tabs.onRemoved.addListener(() => {
 });
 
 chrome.windows.onFocusChanged.addListener((windowId) => {
-  if (windowId === chrome.windows.WINDOW_ID_NONE) {
-    // The browser lost focus, or an incognito/devtools window got it.
-    send(focusNoneMessage(Date.now()));
-  } else {
-    void sendActiveTab();
+  switch (onFocusAction(windowId, chrome.windows.WINDOW_ID_NONE, popups > 0)) {
+    case "focus_none":
+      // The browser lost focus, or an incognito/devtools window got it.
+      send(focusNoneMessage(Date.now()));
+      break;
+    case "tab":
+      void sendActiveTab();
+      break;
+    case "nothing":
+      break;
   }
+});
+
+// The popup keeps a port open while it is shown (task 4.7.1). Opening it
+// took the focus (a `focus_none` may already have gone out), so the tab is
+// sent again; closing it re-checks the focus.
+chrome.runtime.onConnect.addListener((p) => {
+  if (p.name !== POPUP_PORT) return;
+  popups += 1;
+  void sendActiveTab();
+  p.onDisconnect.addListener(() => {
+    popups = Math.max(0, popups - 1);
+    void sendActiveTab();
+  });
 });
 
 // The popup asks for the status (task 4.7).
 chrome.runtime.onMessage.addListener(
   (/** @type {unknown} */ msg, _sender, reply) => {
     if (messageType(msg) === "get_status") {
-      send({ t: "get_status", v: 1 });
+      const url =
+        typeof msg === "object" && msg !== null && "url" in msg
+          ? msg.url
+          : undefined;
+      send(getStatusMessage(typeof url === "string" ? url : undefined));
       reply({
         connected: port !== null,
         appSeenMs: lastAppMessageMs,

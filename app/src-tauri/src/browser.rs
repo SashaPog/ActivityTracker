@@ -27,7 +27,7 @@ pub struct Browser {
 const SNAPSHOT_TIMEOUT: Duration = Duration::from_millis(500);
 
 /// Today's used time and the site in front with its time (popup, task 4.7).
-fn today(app: &AppHandle) -> Option<TodayStatus> {
+fn today(app: &AppHandle, popup_url: Option<&str>) -> Option<TodayStatus> {
     let tracker = app.try_state::<crate::Tracker>()?;
     let snap = tracker
         .runtime
@@ -36,7 +36,7 @@ fn today(app: &AppHandle) -> Option<TodayStatus> {
         .and_then(|rt| rt.as_ref()?.live_snapshot(SNAPSHOT_TIMEOUT));
     let now_ms = chrono::Utc::now().timestamp_millis();
     let conn = tracker.reader.lock().ok()?;
-    match stats::today_status(&conn, &chrono::Local, now_ms, snap.as_ref()) {
+    match stats::today_status(&conn, &chrono::Local, now_ms, snap.as_ref(), popup_url) {
         Ok(t) => Some(t),
         Err(e) => {
             tracing::warn!(error = %e, "extension status: today failed");
@@ -45,10 +45,11 @@ fn today(app: &AppHandle) -> Option<TodayStatus> {
     }
 }
 
-/// The tracking status the extension sees (§7.3).
-fn status(app: &AppHandle) -> TrackingStatus {
+/// The tracking status the extension sees (§7.3); `popup_url` is the
+/// popup's own tab (task 4.7.1).
+fn status(app: &AppHandle, popup_url: Option<&str>) -> TrackingStatus {
     let pause = crate::tracking::current(app);
-    let today = today(app);
+    let today = today(app, popup_url);
     let (today_used_ms, site) = match today {
         Some(t) => (
             Some(t.used_ms),
@@ -104,7 +105,7 @@ pub fn init(app: &AppHandle, flavour: Flavour, data_dir: &Path) {
     let registered = register(flavour, data_dir, &host_src);
 
     let status_app = app.clone();
-    let hub = Arc::new(BrowserHub::new(move || status(&status_app)));
+    let hub = Arc::new(BrowserHub::new(move |url| status(&status_app, url)));
     #[cfg(windows)]
     start_server(app, flavour, &hub);
     app.manage(Browser {

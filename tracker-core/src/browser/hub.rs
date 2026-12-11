@@ -112,8 +112,10 @@ pub fn browser_links(
         .collect()
 }
 
-/// Produces the current tracking status for `hello_ack` / `status`.
-pub type StatusFn = dyn Fn() -> TrackingStatus + Send + Sync;
+/// Produces the current tracking status for `hello_ack` / `status`. The
+/// argument is the popup's tab URL (`get_status`), if it sent one: the
+/// status then names that tab's site, not whatever is in front.
+pub type StatusFn = dyn Fn(Option<&str>) -> TrackingStatus + Send + Sync;
 
 struct Conn {
     out: Arc<dyn Outbox>,
@@ -156,7 +158,7 @@ fn clean_version(s: &str) -> String {
 }
 
 impl BrowserHub {
-    pub fn new(status: impl Fn() -> TrackingStatus + Send + Sync + 'static) -> Self {
+    pub fn new(status: impl Fn(Option<&str>) -> TrackingStatus + Send + Sync + 'static) -> Self {
         Self {
             inner: Mutex::new(Inner::default()),
             status: Box::new(status),
@@ -213,10 +215,10 @@ impl BrowserHub {
         // The status may read the DB: build it outside the lock.
         match msg {
             ExtMessage::Hello { .. } => {
-                out.send(&AppMessage::HelloAck((self.status)()));
+                out.send(&AppMessage::HelloAck((self.status)(None)));
             }
-            ExtMessage::GetStatus => {
-                out.send(&AppMessage::Status((self.status)()));
+            ExtMessage::GetStatus { url } => {
+                out.send(&AppMessage::Status((self.status)(url.as_deref())));
             }
             _ => {}
         }
@@ -237,7 +239,7 @@ impl BrowserHub {
         if outs.is_empty() {
             return;
         }
-        let msg = AppMessage::Status((self.status)());
+        let msg = AppMessage::Status((self.status)(None));
         for out in outs {
             out.send(&msg);
         }
@@ -257,6 +259,7 @@ impl BrowserHub {
 #[cfg(test)]
 pub(crate) mod tests {
     use super::*;
+    use crate::browser::protocol::SiteStatus;
 
     /// Records what the app sent.
     #[derive(Default)]
@@ -276,8 +279,13 @@ pub(crate) mod tests {
     }
 
     fn hub() -> BrowserHub {
-        BrowserHub::new(|| TrackingStatus {
+        // The site echoes the popup's URL, so tests see it was passed on.
+        BrowserHub::new(|url| TrackingStatus {
             tracking: true,
+            site: url.map(|u| SiteStatus {
+                domain: u.into(),
+                today_ms: 0,
+            }),
             ..TrackingStatus::default()
         })
     }
@@ -320,9 +328,16 @@ pub(crate) mod tests {
         rec.take();
         hub.on_message(id, &ExtMessage::Keepalive { ts: 1 }, 10);
         assert!(rec.take().is_empty());
-        hub.on_message(id, &ExtMessage::GetStatus, 20);
-        assert!(matches!(&rec.take()[..], [AppMessage::Status(_)]));
-        assert_eq!(hub.connections()[0].last_message_ms, Some(20));
+        hub.on_message(id, &ExtMessage::GetStatus { url: None }, 20);
+        assert!(matches!(&rec.take()[..], [AppMessage::Status(s)] if s.site.is_none()));
+        // The popup's own tab URL reaches the status builder.
+        let url = Some("https://www.youtube.com/".to_string());
+        hub.on_message(id, &ExtMessage::GetStatus { url }, 30);
+        assert!(matches!(
+            &rec.take()[..],
+            [AppMessage::Status(s)] if s.site.as_ref().is_some_and(|x| x.domain == "https://www.youtube.com/")
+        ));
+        assert_eq!(hub.connections()[0].last_message_ms, Some(30));
     }
 
     #[test]

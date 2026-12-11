@@ -7,6 +7,7 @@ use rusqlite::{Connection, OptionalExtension};
 use super::top::site_used_ms;
 use super::{TimeRange, day_of, day_range, live_overlay, stats_summary};
 use crate::browser::psl::registrable_domain;
+use crate::browser::url::{BROWSER_SITE, QueryAllowlist, normalize};
 use crate::collector::LiveSnapshot;
 use crate::error::Result;
 use crate::model::State;
@@ -21,12 +22,19 @@ pub struct TodayStatus {
 
 /// [`TodayStatus`] for the day containing `now_ms` in `tz`: stored time up
 /// to the snapshot's settled point plus the live (incl. pending) time after
-/// it. Without a snapshot only stored time counts and no site is known.
+/// it. Without a snapshot only stored time counts.
+///
+/// The site is that of `popup_url` when the popup sent its own tab's URL
+/// (task 4.7.1: the open popup has the focus, so the site in front is not
+/// its tab), else the live site in front (none without a snapshot). Browser
+/// pages and unparsable URLs give no site. Phase 6 applies ignore and alias
+/// rules to `popup_url` here, as to the live label.
 pub fn today_status<Tz: TimeZone>(
     conn: &Connection,
     tz: &Tz,
     now_ms: i64,
     snap: Option<&LiveSnapshot>,
+    popup_url: Option<&str>,
 ) -> Result<TodayStatus> {
     let hour = crate::db::settings::day_start_hour(conn)?;
     let day = day_of(tz, now_ms, hour)?;
@@ -37,29 +45,40 @@ pub fn today_status<Tz: TimeZone>(
         to_ms: range.to_ms.min(settled).max(range.from_ms),
     };
     let mut used_ms = stats_summary(conn, stored)?.used_ms();
-    let Some(snap) = snap else {
-        return Ok(TodayStatus {
-            used_ms,
-            site: None,
-        });
-    };
-    let overlay = live_overlay(conn, tz, hour, snap)?;
-    if let Some(today) = overlay.days.iter().find(|d| d.day == day) {
-        let t = &today.summary;
-        used_ms += t.active_ms + t.passive_ms + t.afk_ms + t.pending_ms;
+    let mut front_site = None;
+    if let Some(snap) = snap {
+        let overlay = live_overlay(conn, tz, hour, snap)?;
+        if let Some(today) = overlay.days.iter().find(|d| d.day == day) {
+            let t = &today.summary;
+            used_ms += t.active_ms + t.passive_ms + t.afk_ms + t.pending_ms;
+        }
+        front_site = overlay.now.and_then(|n| n.site);
     }
-    let Some(domain) = overlay.now.and_then(|n| n.site) else {
+    let domain = match popup_url {
+        Some(url) => popup_domain(url),
+        None => front_site,
+    };
+    let Some(domain) = domain else {
         return Ok(TodayStatus {
             used_ms,
             site: None,
         });
     };
-
-    let site_ms = site_today(conn, stored, range, snap, &domain)?;
+    let site_ms = match snap {
+        Some(snap) => site_today(conn, stored, range, snap, &domain)?,
+        None => site_used_ms(conn, stored, &domain)?,
+    };
     Ok(TodayStatus {
         used_ms,
         site: Some((domain, site_ms)),
     })
+}
+
+/// The registrable domain of a tab URL, as tab segments store it (§5.1);
+/// `None` for browser pages and unparsable URLs.
+fn popup_domain(url: &str) -> Option<String> {
+    let n = normalize(url, &QueryAllowlist::with_setting(None))?;
+    (n.site != BROWSER_SITE).then(|| registrable_domain(&n.site).to_owned())
 }
 
 /// Used time of `domain` (eTLD+1) in the day: stored in `stored` plus live
@@ -161,12 +180,12 @@ mod tests {
             }),
             pending_since_ms: None,
         };
-        let s = today_status(&conn, &tz(), t(40), Some(&snap)).expect("status");
+        let s = today_status(&conn, &tz(), t(40), Some(&snap), None).expect("status");
         assert_eq!(s.used_ms, 40 * MIN);
         assert_eq!(s.site, Some(("youtube.com".into(), 25 * MIN)));
 
         // No snapshot (tracker stopped): stored time only, no site.
-        let s = today_status(&conn, &tz(), t(40), None).expect("status");
+        let s = today_status(&conn, &tz(), t(40), None, None).expect("status");
         assert_eq!(
             s,
             TodayStatus {
@@ -181,7 +200,30 @@ mod tests {
             key: key(chrome, None),
             since_ms: t(20),
         });
-        let s = today_status(&conn, &tz(), t(40), Some(&no_tab)).expect("status");
+        let s = today_status(&conn, &tz(), t(40), Some(&no_tab), None).expect("status");
         assert_eq!(s.site, None);
+
+        // The open popup has the focus (task 4.7.1): its own tab's URL names
+        // the site, whatever the live label says, stored + live as above.
+        let popup = |url| {
+            today_status(&conn, &tz(), t(40), Some(&no_tab), Some(url))
+                .expect("status")
+                .site
+        };
+        assert_eq!(
+            popup("https://m.youtube.com/watch?v=abc&t=5"),
+            Some(("youtube.com".into(), 25 * MIN))
+        );
+        assert_eq!(
+            popup("https://github.com/x/y"),
+            Some(("github.com".into(), 15 * MIN))
+        );
+        // Browser pages and junk name no site.
+        assert_eq!(popup("chrome://newtab/"), None);
+        assert_eq!(popup("not a url"), None);
+        // Without a snapshot: stored time only.
+        let s = today_status(&conn, &tz(), t(40), None, Some("https://www.youtube.com/"))
+            .expect("status");
+        assert_eq!(s.site, Some(("youtube.com".into(), 20 * MIN)));
     }
 }

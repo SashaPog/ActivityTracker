@@ -9,7 +9,9 @@ import {
   formatDuration,
   popupView,
   focusNoneMessage,
+  getStatusMessage,
   helloMessage,
+  onFocusAction,
   isRelevantChange,
   keepaliveMessage,
   nextBackoff,
@@ -142,5 +144,24 @@ describe("popup (task 4.7)", () => {
     const old = reply({ tracking: true }, T - 60_000);
     expect(popupView(old, T, T).state).toBe("tracking");
     expect(popupView(old, T + APP_STALE_MS + 1, T).state).toBe("down");
+  });
+});
+
+describe("popup focus (task 4.7.1)", () => {
+  const NONE = -1;
+  it("sends no focus_none while the popup is open", () => {
+    expect(onFocusAction(NONE, NONE, true)).toBe("nothing");
+    expect(onFocusAction(NONE, NONE, false)).toBe("focus_none");
+    expect(onFocusAction(7, NONE, true)).toBe("tab");
+    expect(onFocusAction(7, NONE, false)).toBe("tab");
+  });
+  it("asks for the status of the popup's own tab", () => {
+    expect(getStatusMessage("https://www.youtube.com/watch?v=x")).toEqual({
+      t: "get_status",
+      v: 1,
+      url: "https://www.youtube.com/watch?v=x",
+    });
+    expect(getStatusMessage(undefined)).toEqual({ t: "get_status", v: 1 });
+    expect(getStatusMessage("")).toEqual({ t: "get_status", v: 1 });
   });
 });

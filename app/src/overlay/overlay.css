@@ -45,6 +45,25 @@ body {
   justify-content: flex-end;
 }
 
+/* The panels of a window, as wide as the widest (236–300px, task 4.7.1);
+   the window is as wide as the maximum and the rest is transparent. */
+.ov-stack {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  width: max-content;
+  min-width: var(--overlay-panel-min);
+  max-width: var(--overlay-panel-max);
+}
+
+.ov-root.right .ov-pill {
+  align-self: flex-end;
+}
+
+.ov-root.left .ov-pill {
+  align-self: flex-start;
+}
+
 .ov-root.moving {
   border: 2px dashed var(--accent);
   border-radius: var(--radius-panel);
@@ -80,11 +99,35 @@ body {
 }
 
 .ov-name {
+  font-weight: 600;
+}
+
+/* A line of parts (task 4.7.1): the app name shrinks first, then the site;
+   times and separators never shrink. */
+.ov-fit {
+  display: flex;
   min-width: 0;
   overflow: hidden;
-  white-space: nowrap;
+  white-space: pre;
+}
+
+.ov-fit > span {
+  overflow: hidden;
   text-overflow: ellipsis;
-  font-weight: 600;
+}
+
+.ov-fit-name {
+  flex: 0 1000 auto;
+  min-width: 3ch;
+}
+
+.ov-fit-site {
+  flex: 0 1 auto;
+  min-width: 4ch;
+}
+
+.ov-fit-fixed {
+  flex: none;
 }
 
 .ov-clock {
@@ -106,7 +149,7 @@ body {
 /* A: Mini pill */
 
 .ov-pill {
-  max-width: 236px;
+  max-width: var(--overlay-panel-max);
   display: flex;
   align-items: center;
   gap: var(--space-2);
@@ -118,7 +161,7 @@ body {
 
 .ov-card,
 .ov-blocks {
-  width: 236px;
+  min-width: var(--overlay-panel-min);
   padding: var(--space-3) 14px;
   border-radius: var(--radius-panel);
   display: flex;

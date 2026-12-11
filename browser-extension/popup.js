@@ -1,7 +1,7 @@
 // @ts-check
 // The toolbar popup (task 4.7): asks the background for the app's status
 // every second and renders `popupView`. It sends nothing anywhere else.
-import { POPUP_POLL_MS, popupView } from "./lib.js";
+import { POPUP_POLL_MS, POPUP_PORT, popupView } from "./lib.js";
 
 const openedMs = Date.now();
 const version = chrome.runtime.getManifest().version;
@@ -54,10 +54,25 @@ function render() {
   }
 }
 
+// Kept open while the popup is shown: the background then treats the
+// browser window as still focused (task 4.7.1).
+chrome.runtime.connect({ name: POPUP_PORT });
+
+/** The URL of the active tab of this popup's own window (task 4.7.1). */
+async function ownTabUrl() {
+  try {
+    const [tab] = await chrome.tabs.query({ active: true, currentWindow: true });
+    return tab?.url;
+  } catch {
+    return undefined;
+  }
+}
+
 async function poll() {
   try {
+    const url = await ownTabUrl();
     /** @type {import("./lib.js").PopupReply | undefined} */
-    const reply = await chrome.runtime.sendMessage({ t: "get_status" });
+    const reply = await chrome.runtime.sendMessage({ t: "get_status", url });
     last = reply ?? null;
   } catch {
     last = null;

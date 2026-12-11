@@ -6,7 +6,9 @@
 //! 1. its last event is `focus_none` → private browsing (§6.6);
 //! 2. the window title starts with the last tab's title → that tab;
 //! 3. a mismatch (navigation in progress) → the tab while it is under 2 s
-//!    old, otherwise no extension data (the window title is used).
+//!    old, or while the extension's popup is open (it asks for the status
+//!    every second, and its window in front has another title; task 4.7.1),
+//!    otherwise no extension data (the window title is used).
 
 use std::collections::BTreeMap;
 
@@ -15,6 +17,10 @@ use crate::browser::protocol::ExtMessage;
 
 /// A tab whose title does not match the window is trusted this long.
 pub const TAB_FRESH_MS: i64 = 2000;
+
+/// The popup counts as open this long after its last `get_status` (it asks
+/// every second).
+pub const POPUP_OPEN_MS: i64 = 2500;
 
 /// The browser names (`hello.browser`) an exe can report. Vivaldi brands
 /// itself as Chrome; Chromium builds may report either.
@@ -58,6 +64,8 @@ impl Last {
 struct Instance {
     browser: Option<String>,
     last: Option<Last>,
+    /// When the popup last asked for the status.
+    popup_ms: Option<i64>,
 }
 
 /// What a browser window in front shows.
@@ -102,6 +110,9 @@ impl BrowserTabs {
                     ExtMessage::FocusNone { .. } => {
                         inst.last = Some(Last::FocusNone(ev.received_ms));
                     }
+                    ExtMessage::GetStatus { .. } => {
+                        inst.popup_ms = Some(ev.received_ms);
+                    }
                     _ => {}
                 }
             }
@@ -119,7 +130,7 @@ impl BrowserTabs {
         let candidates = self.instances.values().filter(|i| {
             i.browser.as_deref().is_some_and(|b| names.contains(&b)) && i.last.is_some()
         });
-        let mut latest: Option<&Last> = None;
+        let mut latest: Option<(&Last, &Instance)> = None;
         let mut matched: Option<&Tab> = None;
         for inst in candidates {
             let Some(last) = &inst.last else { continue };
@@ -130,8 +141,8 @@ impl BrowserTabs {
             {
                 matched = Some(tab);
             }
-            if latest.is_none_or(|l| last.at() > l.at()) {
-                latest = Some(last);
+            if latest.is_none_or(|(l, _)| last.at() > l.at()) {
+                latest = Some((last, inst));
             }
         }
         if let Some(tab) = matched {
@@ -139,11 +150,16 @@ impl BrowserTabs {
         }
         match latest {
             None => Attribution::NoData,
-            Some(Last::FocusNone(_)) => Attribution::Private,
-            Some(Last::Tab(tab)) if now_ms - tab.received_ms < TAB_FRESH_MS => {
+            // Private wins even with the popup open: incognito time never
+            // gets a tab's URL.
+            Some((Last::FocusNone(_), _)) => Attribution::Private,
+            Some((Last::Tab(tab), inst))
+                if now_ms - tab.received_ms < TAB_FRESH_MS
+                    || inst.popup_ms.is_some_and(|p| now_ms - p < POPUP_OPEN_MS) =>
+            {
                 Attribution::Tab(tab)
             }
-            Some(Last::Tab(_)) => Attribution::NoData,
+            Some((Last::Tab(_), _)) => Attribution::NoData,
         }
     }
 }
@@ -306,5 +322,54 @@ mod tests {
             Attribution::Tab(_)
         ));
         assert!(browser_names("firefox.exe").is_empty());
+    }
+
+    fn get_status(tabs: &mut BrowserTabs, conn: ConnId, at: i64) {
+        tabs.on_event(&ev(
+            conn,
+            at,
+            BrowserEventKind::Message(ExtMessage::GetStatus { url: None }),
+        ));
+    }
+
+    #[test]
+    fn the_open_popup_keeps_the_tab_in_front() {
+        let mut tabs = BrowserTabs::default();
+        hello(&mut tabs, 1, "chrome");
+        tab(&mut tabs, 1, 0, "https://www.youtube.com/", "YouTube");
+        // The popup window in front has another title. While it asks for
+        // the status every second, the tab stays (task 4.7.1).
+        for s in 1..=10 {
+            get_status(&mut tabs, 1, s * 1000);
+            let a = tabs.attribute("chrome.exe", "Activity Tracker", s * 1000 + 500);
+            assert_eq!(url_of(a), Some("https://www.youtube.com/"), "at {s} s");
+        }
+        // Closed: after the grace the mismatch is no extension data again.
+        assert_eq!(
+            tabs.attribute("chrome.exe", "Activity Tracker", 10_000 + POPUP_OPEN_MS),
+            Attribution::NoData
+        );
+        // A matching title is unaffected.
+        assert!(matches!(
+            tabs.attribute("chrome.exe", "YouTube - Google Chrome", 60_000),
+            Attribution::Tab(_)
+        ));
+    }
+
+    #[test]
+    fn the_popup_never_turns_private_time_into_a_tab() {
+        let mut tabs = BrowserTabs::default();
+        hello(&mut tabs, 1, "chrome");
+        tab(&mut tabs, 1, 0, "https://www.youtube.com/", "YouTube");
+        get_status(&mut tabs, 1, 1000);
+        tabs.on_event(&ev(
+            1,
+            1200,
+            BrowserEventKind::Message(ExtMessage::FocusNone { ts: 1200 }),
+        ));
+        assert_eq!(
+            tabs.attribute("chrome.exe", "Incognito", 1500),
+            Attribution::Private
+        );
     }
 }
