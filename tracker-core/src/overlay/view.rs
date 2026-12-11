@@ -856,4 +856,99 @@ mod tests {
         );
         assert_eq!((b.label, b.session_ms, b.browser_ms), (None, None, None));
     }
+
+    /// Task 4.10.2: for one snapshot the overlay and the popup show the same
+    /// used today and site time, and the overlay's Browser block equals the
+    /// dashboard's (stored blocks up to the settled point + live blocks).
+    #[test]
+    fn overlay_popup_and_dashboard_totals_agree() {
+        const SEC: i64 = 1000;
+        let conn = open_in_memory().expect("db");
+        let chrome = upsert_app(&conn, "chrome.exe", None, 0).expect("app").0;
+        let code = upsert_app(&conn, "code.exe", None, 0).expect("app").0;
+        let yt = crate::db::repo::upsert_site(&conn, "youtube.com").expect("site");
+        let tz = FixedOffset::east_opt(0).expect("offset");
+        let day =
+            crate::stats::day_range(&tz, NaiveDate::from_ymd_opt(2026, 12, 11).expect("date"), 4)
+                .expect("day");
+        let t = |s: i64| day.from_ms + 3_600_000 + s * SEC;
+        let seg = |s: i64, e: i64, app: i64, site: Option<i64>| {
+            conn.execute(
+                "INSERT INTO segments (start_ms, end_ms, layer, state, app_id, site_id) \
+                 VALUES (?1, ?2, 'main', 'active', ?3, ?4)",
+                params![t(s), t(e), app, site],
+            )
+            .expect("insert");
+        };
+        seg(0, 300, code, None);
+        seg(300, 900, chrome, Some(yt.0));
+        let key = SampleKey {
+            layer: Layer::Main,
+            state: State::Active,
+            app_id: Some(AppId(chrome)),
+            title_id: None,
+            url_id: None,
+            site_id: Some(yt),
+            alias_id: None,
+            private: false,
+            away_reason: None,
+        };
+        let snap = LiveSnapshot {
+            settled_ms: t(900),
+            now_ms: t(912),
+            pieces: vec![
+                LivePiece {
+                    start_ms: t(900),
+                    end_ms: t(907),
+                    key,
+                    pending: false,
+                },
+                LivePiece {
+                    start_ms: t(907),
+                    end_ms: t(912),
+                    key,
+                    pending: true,
+                },
+            ],
+            current: Some(CurrentFocus {
+                key,
+                since_ms: t(300),
+            }),
+            session: None,
+            pending_since_ms: Some(t(907)),
+        };
+        let o = overlay_data(&conn, &tz, 4, &snap, None).expect("overlay");
+        let p = crate::stats::today_status(&conn, &tz, t(912), Some(&snap), None).expect("popup");
+        assert_eq!(o.today.used_ms(), 912 * SEC);
+        assert_eq!(p.used_ms, o.today.used_ms());
+        let o_site = o.app_line.and_then(|l| l.site);
+        assert_eq!(o_site, Some(("youtube.com".into(), 612 * SEC)));
+        assert_eq!(p.site, o_site);
+        // The dashboard: stored blocks up to settled + the live day's blocks.
+        let stored = crate::stats::stats_blocks(
+            &conn,
+            TimeRange {
+                from_ms: day.from_ms,
+                to_ms: snap.settled_ms,
+            },
+        )
+        .expect("blocks");
+        let lv = live::live_overlay(&conn, &tz, 4, &snap).expect("live");
+        let b = &lv.days[0].blocks.browser;
+        let dashboard_browser =
+            stored.browser.used_ms() + b.active_ms + b.passive_ms + b.afk_ms + b.pending_ms;
+        assert_eq!(o.blocks.browser_ms, dashboard_browser);
+        // And the dashboard's site row: stored site + live site row.
+        let site_row = crate::stats::site_used_ms(
+            &conn,
+            TimeRange {
+                from_ms: day.from_ms,
+                to_ms: snap.settled_ms,
+            },
+            "youtube.com",
+        )
+        .expect("site")
+            + lv.days[0].sites[0].used_ms;
+        assert_eq!(Some(("youtube.com".into(), site_row)), p.site);
+    }
 }

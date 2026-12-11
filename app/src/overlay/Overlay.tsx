@@ -40,17 +40,20 @@ function Who({
   label,
   site,
   state,
+  siteOnly = false,
 }: {
   label: NowLabel | null;
   /** The tab's domain with a browser in front (task 4.6.1). */
   site: string | null;
   state: FocusState | null;
+  /** The site replaces the browser name (pill, task 4.10.2). */
+  siteOnly?: boolean;
 }) {
   if (!label) return null;
   return (
     <>
       <span className={`ov-dot ${state ?? "away"}`} />
-      <Fit className="ov-name" parts={whoParts(label, site)} />
+      <Fit className="ov-name" parts={whoParts(label, site, siteOnly)} />
     </>
   );
 }
@@ -89,7 +92,7 @@ function Pill({ w }: { w: Extract<WidgetPayload, { id: "pill" }> }) {
   const dur = useDur();
   return (
     <div className="ov-panel ov-pill">
-      <Who label={w.label} site={w.site} state={w.state} />
+      <Who label={w.label} site={w.site} state={w.state} siteOnly />
       {w.session_ms !== null && (
         <span className="ov-clock">{formatClock(w.session_ms)}</span>
       )}

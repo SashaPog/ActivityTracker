@@ -31,12 +31,20 @@ export function labelName(label: NowLabel): string {
 
 const dur = (ms: number, seconds: boolean) => formatDuration(ms, { seconds });
 
-/** The header: "Chrome · youtube.com", or the name alone. */
-export function whoParts(label: NowLabel, site: string | null): TextPart[] {
+/**
+ * The header: "Chrome · youtube.com", or the name alone. With `siteOnly`
+ * (the pill, task 4.10.2) a shown site replaces the browser's name, so the
+ * site is never cut for it.
+ */
+export function whoParts(
+  label: NowLabel,
+  site: string | null,
+  siteOnly = false,
+): TextPart[] {
   const name: TextPart = { text: labelName(label), fit: "name" };
-  return site
-    ? [name, { text: " · ", fit: "fixed" }, { text: site, fit: "site" }]
-    : [name];
+  if (!site) return [name];
+  const s: TextPart = { text: site, fit: "site" };
+  return siteOnly ? [s] : [name, { text: " · ", fit: "fixed" }, s];
 }
 
 /**
@@ -65,15 +73,16 @@ export function appLineParts(
 }
 
 /**
- * Today's total over all apps (task 4.7.2): "All apps · 32 min · AFK 0 s";
- * without `afkMs`, "All apps · 32 min".
+ * Today's used time over all apps (task 4.7.2; named as on the dashboard
+ * since 4.10.2): "Used today · 32 min · AFK 0 s"; without `afkMs`, "Used
+ * today · 32 min".
  */
 export function totalParts(
   usedMs: number | null,
   afkMs: number | null,
   seconds: boolean,
 ): TextPart[] {
-  const parts = ["All apps"];
+  const parts = ["Used today"];
   if (usedMs !== null) parts.push(dur(usedMs, seconds));
   if (afkMs !== null) parts.push(`AFK ${dur(afkMs, seconds)}`);
   return [{ text: parts.join(" · "), fit: "fixed" }];

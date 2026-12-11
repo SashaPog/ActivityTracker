@@ -35,9 +35,9 @@ const chrome = line({
 describe("explicit labels (task 4.7.2)", () => {
   it("total, app and site lines say whose time they are", () => {
     expect(text(totalParts(32 * MIN, 0, false))).toBe(
-      "All apps · 32 min · AFK 0 s",
+      "Used today · 32 min · AFK 0 s",
     );
-    expect(text(totalParts(32 * MIN, null, false))).toBe("All apps · 32 min");
+    expect(text(totalParts(32 * MIN, null, false))).toBe("Used today · 32 min");
     const t = appLineParts(chrome, false);
     expect(text(t.main)).toBe("Chrome · 8 min · AFK 0 s");
     expect(text(t.site)).toBe("youtube.com · 7 min");
@@ -77,6 +77,16 @@ describe("explicit labels (task 4.7.2)", () => {
     expect(
       text(whoParts({ type: "app", name: "Google Chrome" }, "youtube.com")),
     ).toBe("Chrome · youtube.com");
+    // The pill (task 4.10.2): the site replaces the browser name.
+    const pill = whoParts(
+      { type: "app", name: "Google Chrome" },
+      "youtube.com",
+      true,
+    );
+    expect(pill).toEqual([{ text: "youtube.com", fit: "site" }]);
+    expect(text(whoParts({ type: "app", name: "Notepad" }, null, true))).toBe(
+      "Notepad",
+    );
   });
 });
 
@@ -86,7 +96,7 @@ describe("seconds on and off (task 4.7.2)", () => {
     expect(text(t.main)).toBe("Chrome · 8 min 12 s · AFK 0 s");
     expect(text(t.site)).toBe("youtube.com · 7 min 3 s");
     expect(text(totalParts(32 * MIN + 5 * SEC, 9 * SEC, true))).toBe(
-      "All apps · 32 min 5 s · AFK 9 s",
+      "Used today · 32 min 5 s · AFK 9 s",
     );
   });
 });
