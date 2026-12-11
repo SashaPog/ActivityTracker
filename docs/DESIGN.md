@@ -67,7 +67,7 @@ The state colors are the same everywhere: summary bar, block bars, legends and t
 
 Bars are pill-shaped (radius = half their height): 14px for the summary bar, 6px for the thin bars in block cards. Segments sit 2px apart.
 
-**Top lists in block cards** (task 4.6, mockup `design/design-p4-dashboard.html`): rows 13px with a 20px initial tile (`--raised`, `--radius-badge`, 11px/700 `--text-secondary`), the name (ellipsis) and the time in `--text-secondary`; under each, a 4px `--accent` bar on `--track`, indented 30px, scaled to the largest row. "+ N more" in `--link`.
+**Top lists in block cards** (task 4.6, mockup `design/design-p4-dashboard.html`): rows 13px with a 20px tile (`--radius-badge`, 11px/700): sites show their initial in white on their color `--site-1..10`, picked from the domain by a hash (task 4.6.2; the same color in the block, Detailed lite, the popup and the overlay, where it is 14px); "Private time" a lock icon and "Browser pages" a browser-window icon on `--raised`; apps and "No site data" a grey initial (`--raised`, `--text-secondary`); the name (ellipsis) and the time in `--text-secondary`; under each, a 4px `--accent` bar on `--track`, indented 30px, scaled to the largest row. "+ N more" in `--link`.
 
 ### Type
 

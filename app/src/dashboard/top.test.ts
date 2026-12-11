@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { Top, TopEntry, TopKey } from "../api";
+import { siteColor } from "../site/badge";
 import { topRows } from "./top";
 
 const MIN = 60_000;
@@ -57,6 +58,26 @@ describe("topRows", () => {
     expect(rows.map((r) => [r.id, r.label, r.letter, r.pct])).toEqual([
       ["alias:3", "Reading", "R", 100],
       ["site:(browser)", "Browser pages", "B", 2],
+    ]);
+  });
+
+  it("badges: site colors, icons for Private time and Browser pages (task 4.6.2)", () => {
+    const { rows } = topRows(
+      top([
+        entry({ type: "site", domain: "youtube.com" }, 4 * MIN),
+        entry({ type: "private" }, 3 * MIN),
+        entry({ type: "site", domain: "(browser)" }, 2 * MIN),
+        entry({ type: "no_site" }, MIN),
+        entry({ type: "app", id: 1 }, MIN, "VS Code"),
+      ]),
+      10,
+    );
+    expect(rows.map((r) => r.tile)).toEqual([
+      { kind: "site", letter: "Y", color: siteColor("youtube.com") },
+      { kind: "private" },
+      { kind: "browser" },
+      { kind: "letter", letter: "N" },
+      { kind: "letter", letter: "V" },
     ]);
   });
 

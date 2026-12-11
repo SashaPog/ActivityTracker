@@ -39,6 +39,19 @@
     91 140 255 / 40%
   ); /* live tentative time: faded active */
 
+  /* Site badges (task 4.6.2): picked from the domain by a hash; white
+     text is at least 4.5:1 on each. */
+  --site-1: #c0392b;
+  --site-2: #2563c9;
+  --site-3: #2e7d32;
+  --site-4: #6a4bc4;
+  --site-5: #00796b;
+  --site-6: #ad1457;
+  --site-7: #a15c14;
+  --site-8: #0e7490;
+  --site-9: #c2410c;
+  --site-10: #4d5bb0;
+
   /* Feedback */
   --danger: #ff6b6b;
 

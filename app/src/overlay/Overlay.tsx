@@ -17,6 +17,8 @@ import {
 import { formatDuration } from "../format";
 import { type TextPart, appLineParts, totalParts, whoParts } from "./appLine";
 import { blockBars, formatClock, stateBar } from "./view";
+import { siteTile } from "../site/badge";
+import { SiteTile } from "../site/SiteTile";
 
 /** Overlay durations with seconds (task 4.7.2, `show_seconds`). */
 const Seconds = createContext(true);
@@ -66,11 +68,19 @@ export function Fit({
 }) {
   return (
     <span className={`ov-fit ${className}`}>
-      {parts.map((p, i) => (
-        <span key={i} className={`ov-fit-${p.fit}`}>
-          {p.text}
-        </span>
-      ))}
+      {parts.map((p, i) =>
+        p.fit === "site" ? (
+          // The site's badge, in the same color as everywhere (task 4.6.2).
+          <span key={i} className="ov-fit-site">
+            <SiteTile tile={siteTile(p.text)} small />
+            {p.text}
+          </span>
+        ) : (
+          <span key={i} className={`ov-fit-${p.fit}`}>
+            {p.text}
+          </span>
+        ),
+      )}
     </span>
   );
 }

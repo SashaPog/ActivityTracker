@@ -9,6 +9,8 @@ import {
   formatDuration,
   popupView,
   focusNoneMessage,
+  focusReport,
+  reportKey,
   getStatusMessage,
   helloMessage,
   onFocusAction,
@@ -195,5 +197,66 @@ describe("popup seconds (task 4.7.2)", () => {
       site: { domain: "youtube.com", today: "7 min" },
       usedToday: "1 h 2 min",
     });
+  });
+});
+
+describe("focus report (task 4.6.2)", () => {
+  const T = 5;
+  const tab = {
+    id: 3,
+    windowId: 1,
+    url: "chrome://extensions/",
+    title: "Extensions",
+  };
+  it("focus_none only when no window is focused and no popup is open", () => {
+    expect(
+      focusReport({ id: 1, type: "normal", focused: false }, tab, false, T),
+    ).toEqual(focusNoneMessage(T));
+    expect(focusReport(null, null, false, T)).toEqual(focusNoneMessage(T));
+    // The popup has the focus: still its tab.
+    expect(
+      focusReport({ id: 1, type: "normal", focused: false }, tab, true, T)?.t,
+    ).toBe("tab");
+    // A browser page is a normal tab.
+    expect(
+      focusReport({ id: 1, type: "normal", focused: true }, tab, false, T),
+    ).toMatchObject({
+      t: "tab",
+      url: "chrome://extensions/",
+    });
+  });
+  it("DevTools is a browser page, never private", () => {
+    expect(
+      focusReport({ id: 9, type: "devtools", focused: true }, null, false, T),
+    ).toMatchObject({
+      t: "tab",
+      window_id: 9,
+      url: "devtools://devtools",
+      title: "DevTools",
+    });
+  });
+  it("the periodic check sends only changes", () => {
+    const a = focusReport(
+      { id: 1, type: "normal", focused: true },
+      tab,
+      false,
+      1,
+    );
+    const b = focusReport(
+      { id: 1, type: "normal", focused: true },
+      tab,
+      false,
+      2,
+    );
+    expect(reportKey(a)).toBe(reportKey(b));
+    const c = focusReport(
+      { id: 1, type: "normal", focused: true },
+      { ...tab, title: "X" },
+      false,
+      3,
+    );
+    expect(reportKey(c)).not.toBe(reportKey(a));
+    expect(reportKey(focusNoneMessage(1))).toBe("focus_none");
+    expect(reportKey(null)).toBeNull();
   });
 });

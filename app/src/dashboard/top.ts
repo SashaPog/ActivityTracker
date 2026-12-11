@@ -1,4 +1,5 @@
 import type { Top, TopEntry, TopKey } from "../api";
+import { type Tile, siteTile } from "../site/badge";
 
 /** One row of a block's top list (task 4.6). */
 export interface TopRow {
@@ -7,6 +8,9 @@ export interface TopRow {
   label: string;
   /** Initial shown in the row's tile. */
   letter: string;
+  /** The row's badge: site color, Private / Browser pages icon, or a grey
+   * initial (task 4.6.2). */
+  tile: Tile;
   usedMs: number;
   /** Bar length, % of the largest row (at least 2 when not empty). */
   pct: number;
@@ -23,6 +27,20 @@ export function topKeyId(key: TopKey): string {
     case "private":
     case "no_site":
       return key.type;
+  }
+}
+
+/** The badge of a top entry (task 4.6.2). */
+export function topTile(e: TopEntry, letter: string): Tile {
+  switch (e.key.type) {
+    case "site":
+      return siteTile(e.key.domain);
+    case "private":
+      return { kind: "private" };
+    case "no_site":
+    case "app":
+    case "alias":
+      return { kind: "letter", letter };
   }
 }
 
@@ -58,10 +76,12 @@ export function topRows(
       max > 0 && e.used_ms > 0
         ? Math.max(2, Math.round((e.used_ms / max) * 100))
         : 0;
+    const letter = label.replace(/^\(/, "").charAt(0).toUpperCase();
     return {
       id: topKeyId(e.key),
       label,
-      letter: label.replace(/^\(/, "").charAt(0).toUpperCase(),
+      letter,
+      tile: topTile(e, letter),
       usedMs: e.used_ms,
       pct,
     };

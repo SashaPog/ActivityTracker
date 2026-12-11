@@ -15,6 +15,7 @@ const SHOW_LIVE_SECONDS = true as boolean;
 import { TimelineCard } from "./TimelineCard";
 import { topRows } from "./top";
 import { TOP_SITES, useDashboardStats } from "./useDashboardStats";
+import { SiteTile } from "../site/SiteTile";
 
 /**
  * The Compact dashboard (SPEC §9.2): a summary card, one card per block and
@@ -211,9 +212,7 @@ function TopList({ top, noun }: { top: Top | null; noun: string }) {
         {rows.map((r) => (
           <li key={r.id}>
             <div className="top-row">
-              <span className="top-tile" aria-hidden="true">
-                {r.letter}
-              </span>
+              <SiteTile tile={r.tile} />
               <span className="top-name" title={r.label}>
                 {r.label}
               </span>

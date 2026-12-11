@@ -1,7 +1,7 @@
 // @ts-check
 // The toolbar popup (task 4.7): asks the background for the app's status
 // every second and renders `popupView`. It sends nothing anywhere else.
-import { POPUP_POLL_MS, POPUP_PORT, popupView } from "./lib.js";
+import { POPUP_POLL_MS, POPUP_PORT, popupView, siteColor } from "./lib.js";
 
 const openedMs = Date.now();
 const version = chrome.runtime.getManifest().version;
@@ -19,8 +19,22 @@ function el(id) {
   return e;
 }
 
+/**
+ * The site's badge (task 4.6.2): its initial on its color; hidden without
+ * a site.
+ * @param {string | null} domain
+ */
+function renderTile(domain) {
+  const tile = el("box-tile");
+  tile.hidden = domain === null;
+  if (domain === null) return;
+  tile.textContent = domain.charAt(0).toUpperCase();
+  tile.style.background = `var(--site-${String(siteColor(domain))})`;
+}
+
 function render() {
   const v = popupView(last, Date.now(), openedMs);
+  renderTile(v.state === "tracking" ? (v.site?.domain ?? null) : null);
   const root = document.querySelector(".popup");
   if (root) root.className = `popup ${v.state}`;
   el("version").textContent = `v${version}`;

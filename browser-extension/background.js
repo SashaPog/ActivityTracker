@@ -6,18 +6,20 @@
 import { HOST_NAME } from "./flavour.js";
 import {
   BACKOFF_MIN_MS,
+  FOCUS_CHECK_MS,
   KEEPALIVE_MS,
+  POPUP_PORT,
+  WINDOW_TYPES,
   audibleMessage,
   detectBrowser,
-  POPUP_PORT,
-  focusNoneMessage,
+  focusReport,
   getStatusMessage,
   helloMessage,
   isRelevantChange,
   keepaliveMessage,
   nextBackoff,
   onFocusAction,
-  tabMessage,
+  reportKey,
 } from "./lib.js";
 
 /** @type {chrome.runtime.Port | null} */
@@ -27,6 +29,8 @@ let backoff = BACKOFF_MIN_MS;
 let keepaliveTimer;
 /** @type {ReturnType<typeof setTimeout> | undefined} */
 let reconnectTimer;
+/** @type {ReturnType<typeof setInterval> | undefined} */
+let focusTimer;
 /** The last `hello_ack` / `status` from the app, for the popup. */
 /** @type {unknown} */
 let lastStatus = null;
@@ -66,20 +70,31 @@ function sendHello() {
   send(helloMessage(browserName, chrome.runtime.getManifest().version));
 }
 
+/** The last focus report sent on this port ({@link reportKey}). */
+/** @type {string | null} */
+let lastReport = null;
+
 /**
  * Sends the active tab of the last focused window, or `focus_none`. While a
  * popup is open the window counts as focused: the popup belongs to it.
+ * With `onlyChanges` (the periodic check) nothing is sent when the report
+ * is the same as the last one.
+ * @param {boolean} [onlyChanges]
  */
-async function sendActiveTab() {
+async function sendActiveTab(onlyChanges = false) {
   try {
-    const win = await chrome.windows.getLastFocused();
-    if (!win.focused && popups === 0) {
-      send(focusNoneMessage(Date.now()));
-      return;
-    }
-    const [tab] = await chrome.tabs.query({ active: true, windowId: win.id });
-    const msg = tab ? tabMessage(tab, Date.now()) : null;
-    if (msg) send(msg);
+    const win = await chrome.windows.getLastFocused({
+      windowTypes: [...WINDOW_TYPES],
+    });
+    const [tab] =
+      win.type === "devtools"
+        ? []
+        : await chrome.tabs.query({ active: true, windowId: win.id });
+    const msg = focusReport(win, tab ?? null, popups > 0, Date.now());
+    const key = reportKey(msg);
+    if (!msg || (onlyChanges && key === lastReport)) return;
+    lastReport = key;
+    send(msg);
   } catch {
     // No windows (browser closing).
   }
@@ -134,6 +149,8 @@ function connect() {
     void chrome.runtime.lastError;
     port = null;
     clearInterval(keepaliveTimer);
+    clearInterval(focusTimer);
+    lastReport = null;
     lastStatus = null;
     lastAppMessageMs = 0;
     scheduleReconnect();
@@ -146,6 +163,13 @@ function connect() {
   keepaliveTimer = setInterval(() => {
     send(keepaliveMessage(Date.now()));
   }, KEEPALIVE_MS);
+  // Focus events can be missed (e.g. coming back from another app right
+  // after a reconnect): a stale `focus_none` would count as private time,
+  // so the focus is checked again every 2 s (task 4.6.2).
+  clearInterval(focusTimer);
+  focusTimer = setInterval(() => {
+    void sendActiveTab(true);
+  }, FOCUS_CHECK_MS);
 }
 
 function scheduleReconnect() {
@@ -168,19 +192,23 @@ chrome.tabs.onRemoved.addListener(() => {
   void sendAudible();
 });
 
-chrome.windows.onFocusChanged.addListener((windowId) => {
-  switch (onFocusAction(windowId, chrome.windows.WINDOW_ID_NONE, popups > 0)) {
-    case "focus_none":
-      // The browser lost focus, or an incognito/devtools window got it.
-      send(focusNoneMessage(Date.now()));
-      break;
-    case "tab":
-      void sendActiveTab();
-      break;
-    case "nothing":
-      break;
-  }
-});
+chrome.windows.onFocusChanged.addListener(
+  (windowId) => {
+    switch (
+      onFocusAction(windowId, chrome.windows.WINDOW_ID_NONE, popups > 0)
+    ) {
+      case "focus_none":
+      case "tab":
+        // The browser lost focus (another app or an incognito window), or
+        // a window got it (DevTools too): report what is focused now.
+        void sendActiveTab();
+        break;
+      case "nothing":
+        break;
+    }
+  },
+  { windowTypes: [...WINDOW_TYPES] },
+);
 
 // The popup keeps a port open while it is shown (task 4.7.1). Opening it
 // took the focus (a `focus_none` may already have gone out), so the tab is

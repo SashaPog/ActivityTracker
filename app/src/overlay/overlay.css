@@ -123,7 +123,12 @@ body {
 
 .ov-fit-site {
   flex: 0 1 auto;
-  min-width: 4ch;
+  min-width: calc(4ch + 18px);
+}
+
+.ov-fit-site .site-tile {
+  margin-right: var(--space-1);
+  vertical-align: -2px;
 }
 
 .ov-fit-fixed {

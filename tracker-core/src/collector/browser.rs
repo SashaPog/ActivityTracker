@@ -372,4 +372,48 @@ mod tests {
             Attribution::Private
         );
     }
+
+    /// Task 4.6.2: only an incognito window is private time. Reloading the
+    /// extension (disconnect), DevTools and browser pages are not.
+    #[test]
+    fn only_focus_none_is_private_and_a_disconnect_forgets_it() {
+        let mut tabs = BrowserTabs::default();
+        hello(&mut tabs, 1, "chrome");
+        tabs.on_event(&ev(
+            1,
+            100,
+            BrowserEventKind::Message(ExtMessage::FocusNone { ts: 100 }),
+        ));
+        assert_eq!(tabs.attribute("chrome.exe", "x", 200), Attribution::Private);
+        // The extension is reloaded: its port closes. No extension data,
+        // not private time.
+        tabs.on_event(&ev(1, 300, BrowserEventKind::Disconnected));
+        assert_eq!(tabs.attribute("chrome.exe", "x", 400), Attribution::NoData);
+        // The new instance has said hello but sent no tab yet: no data.
+        hello(&mut tabs, 2, "chrome");
+        assert_eq!(tabs.attribute("chrome.exe", "x", 500), Attribution::NoData);
+    }
+
+    #[test]
+    fn devtools_and_browser_pages_are_tabs_not_private() {
+        let mut tabs = BrowserTabs::default();
+        hello(&mut tabs, 1, "chrome");
+        tab(&mut tabs, 1, 0, "chrome://extensions/", "Extensions");
+        assert_eq!(
+            url_of(tabs.attribute("chrome.exe", "Extensions - Google Chrome", 60_000)),
+            Some("chrome://extensions/")
+        );
+        // The extension reports a focused DevTools window as this tab.
+        tab(&mut tabs, 1, 70_000, "devtools://devtools", "DevTools");
+        assert_eq!(
+            url_of(tabs.attribute("chrome.exe", "DevTools - chrome://extensions/", 90_000)),
+            Some("devtools://devtools")
+        );
+        // Both are browser pages, not a site.
+        let allow = crate::browser::url::QueryAllowlist::with_setting(None);
+        for u in ["chrome://extensions/", "devtools://devtools"] {
+            let n = crate::browser::url::normalize(u, &allow).expect("url");
+            assert_eq!(n.site, crate::browser::url::BROWSER_SITE, "{u}");
+        }
+    }
 }

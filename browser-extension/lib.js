@@ -101,6 +101,71 @@ export function getStatusMessage(url) {
 /** The name of the port the open popup keeps to the background. */
 export const POPUP_PORT = "popup";
 
+/** How many `--site-N` colors `tokens.css` has (task 4.6.2). */
+export const SITE_COLORS = 10;
+
+/**
+ * A site's badge color, 1..SITE_COLORS (`var(--site-N)`): 32-bit FNV-1a
+ * over the domain's UTF-16 code units. A copy of `app/src/site/badge.ts`
+ * (a test keeps them equal), so a site has one color everywhere.
+ * @param {string} domain
+ * @returns {number}
+ */
+export function siteColor(domain) {
+  let h = 0x811c9dc5;
+  for (let i = 0; i < domain.length; i++) {
+    h ^= domain.charCodeAt(i);
+    h = Math.imul(h, 0x01000193) >>> 0;
+  }
+  return (h % SITE_COLORS) + 1;
+}
+
+/** How often the focus is checked again (task 4.6.2). */
+export const FOCUS_CHECK_MS = 2_000;
+
+/** The window types the extension watches: DevTools too (task 4.6.2). */
+export const WINDOW_TYPES = /** @type {const} */ (["normal", "popup", "devtools"]);
+
+/**
+ * What to report for the last focused window (task 4.6.2). `focus_none`
+ * only when no window of this profile is focused and no popup is open:
+ * then an incognito window (which the extension cannot see) or another app
+ * is in front. A DevTools window is a browser page, never private time.
+ * @param {{id?: number, type?: string, focused: boolean} | null} win
+ * @param {{id?: number, windowId?: number, url?: string, title?: string, audible?: boolean} | null} tab
+ *   the window's active tab (none for DevTools)
+ * @param {boolean} popupOpen
+ * @param {number} now
+ */
+export function focusReport(win, tab, popupOpen, now) {
+  if (!win || (!win.focused && !popupOpen)) return focusNoneMessage(now);
+  if (win.type === "devtools") {
+    return {
+      t: "tab",
+      v: PROTOCOL_VERSION,
+      ts: now,
+      window_id: win.id ?? -1,
+      tab_id: -1,
+      // The window title is "DevTools - …", so the title matches (§7.4).
+      url: "devtools://devtools",
+      title: "DevTools",
+      audible: false,
+    };
+  }
+  return tab ? tabMessage(tab, now) : null;
+}
+
+/**
+ * Identifies a report, so the periodic check sends only changes.
+ * @param {{t: string, window_id?: number, tab_id?: number, url?: string, title?: string} | null} msg
+ * @returns {string | null}
+ */
+export function reportKey(msg) {
+  if (!msg) return null;
+  if (msg.t !== "tab") return msg.t;
+  return [msg.window_id, msg.tab_id, msg.url, msg.title].join("\u0000");
+}
+
 /** @param {number} now */
 export function focusNoneMessage(now) {
   return { t: "focus_none", v: PROTOCOL_VERSION, ts: now };
