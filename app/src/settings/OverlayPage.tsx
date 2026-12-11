@@ -262,6 +262,23 @@ export function OverlayPage() {
               </span>
             </div>
 
+            <label className="settings-row">
+              <input
+                type="checkbox"
+                checked={s.show_seconds}
+                onChange={(e) => {
+                  save({ ...s, show_seconds: e.target.checked });
+                }}
+              />
+              <span>
+                <span className="settings-label">Show seconds</span>
+                <span className="settings-hint">
+                  Times tick every second (&quot;8 min 12 s&quot;). Off: whole
+                  minutes.
+                </span>
+              </span>
+            </label>
+
             <label className="settings-field">
               <span className="settings-label">Opacity {s.opacity}%</span>
               <input

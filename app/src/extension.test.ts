@@ -165,3 +165,35 @@ describe("popup focus (task 4.7.1)", () => {
     expect(getStatusMessage("")).toEqual({ t: "get_status", v: 1 });
   });
 });
+
+describe("popup seconds (task 4.7.2)", () => {
+  const T = 1_000_000;
+  const reply = (show_seconds: boolean) => ({
+    connected: true,
+    appSeenMs: T,
+    status: {
+      tracking: true,
+      today_used_ms: 3_725_000,
+      site: { domain: "youtube.com", today_ms: 425_000 },
+      show_seconds,
+    },
+  });
+  it("formats with and without seconds", () => {
+    expect(formatDuration(425_000, true)).toBe("7 min 5 s");
+    expect(formatDuration(7_200_000, true)).toBe("2 h 0 min 0 s");
+    expect(formatDuration(7_200_000)).toBe("2 h");
+    expect(formatDuration(45_000, true)).toBe("45 s");
+  });
+  it("the popup follows the app's setting", () => {
+    expect(popupView(reply(true), T, T)).toEqual({
+      state: "tracking",
+      site: { domain: "youtube.com", today: "7 min 5 s" },
+      usedToday: "1 h 2 min 5 s",
+    });
+    expect(popupView(reply(false), T, T)).toEqual({
+      state: "tracking",
+      site: { domain: "youtube.com", today: "7 min" },
+      usedToday: "1 h 2 min",
+    });
+  });
+});

@@ -245,7 +245,14 @@ pub fn plan(
     }
     match s.layout {
         Layout::Combined => {
-            let size = stack_size(&on, &s.widgets, move_mode);
+            // Repeated rows are left out (task 4.7.2); a stack whose widgets
+            // all have nothing on keeps them (they show their placeholder).
+            let shown = s.widgets.combined();
+            let (on, widgets) = match shown.on_in_order() {
+                v if v.is_empty() => (on, s.widgets.clone()),
+                v => (v, shown),
+            };
+            let size = stack_size(&on, &widgets, move_mode);
             let (align_right, align_bottom) = align(&s.position);
             place(&s.position, monitors, front, size, 0)
                 .map(|placement| PanelPlan {
@@ -450,12 +457,12 @@ mod tests {
         assert_eq!(plans.len(), 1);
         let p = &plans[0];
         assert_eq!(p.panel, Panel::Combined);
-        assert_eq!(
-            p.widgets,
-            [WidgetId::Blocks, WidgetId::Pill, WidgetId::Card]
-        );
+        // The pill would only repeat the blocks' header: left out, and the
+        // height is that of the deduplicated stack (task 4.7.2).
+        assert_eq!(p.widgets, [WidgetId::Blocks, WidgetId::Card]);
         assert!(p.align_right && p.align_bottom);
-        let h = stack_size(&p.widgets, &s.widgets, false).1;
+        let h = stack_size(&p.widgets, &s.widgets.combined(), false).1;
+        assert!(h < stack_size(&p.widgets, &s.widgets, false).1);
         assert_eq!(p.placement.height, h);
         assert_eq!(p.placement.y, 1040 - 16 - i32::try_from(h).expect("h"));
         s.widgets = Widgets {

@@ -45,6 +45,17 @@ fn today(app: &AppHandle, popup_url: Option<&str>) -> Option<TodayStatus> {
     }
 }
 
+/// Settings → Tracking: whether the popup shows seconds (task 4.7.2).
+fn popup_seconds(app: &AppHandle) -> bool {
+    let Some(tracker) = app.try_state::<crate::Tracker>() else {
+        return true;
+    };
+    let Ok(conn) = tracker.reader.lock() else {
+        return true;
+    };
+    tracker_core::db::settings::popup_show_seconds(&conn).unwrap_or(true)
+}
+
 /// The tracking status the extension sees (§7.3); `popup_url` is the
 /// popup's own tab (task 4.7.1).
 fn status(app: &AppHandle, popup_url: Option<&str>) -> TrackingStatus {
@@ -69,6 +80,7 @@ fn status(app: &AppHandle, popup_url: Option<&str>) -> TrackingStatus {
         // Paused: nothing is recorded, so no site is shown.
         site: if pause.is_none() { site } else { None },
         app_version: Some(app.package_info().version.to_string()),
+        show_seconds: popup_seconds(app),
     }
 }
 
@@ -196,6 +208,8 @@ pub struct BrowserStatusDto {
     pub register_error: Option<String>,
     /// The bundled extension folder to load unpacked, if it exists.
     pub extension_dir: Option<String>,
+    /// The popup shows durations with seconds (task 4.7.2).
+    pub popup_show_seconds: bool,
 }
 
 #[tauri::command]
@@ -234,5 +248,21 @@ pub fn browser_status(app: AppHandle) -> Result<BrowserStatusDto, crate::command
         browsers,
         register_error,
         extension_dir,
+        popup_show_seconds: popup_seconds(&app),
     })
+}
+
+/// Settings → Tracking → "Show seconds in the popup" (task 4.7.2); open
+/// popups get the new status at once.
+#[tauri::command]
+pub fn browser_set_popup_seconds(
+    app: AppHandle,
+    on: bool,
+) -> Result<(), crate::commands::CommandError> {
+    let tracker = app.state::<crate::Tracker>();
+    // The reader is read-only; a short-lived writer is fine for a rare edit.
+    let conn = tracker_core::db::open(&tracker.db_path)?;
+    tracker_core::db::settings::set_popup_show_seconds(&conn, on)?;
+    broadcast_status(&app);
+    Ok(())
 }

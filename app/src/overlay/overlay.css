@@ -226,6 +226,11 @@ body {
   background: var(--state-pending);
 }
 
+/* Today's total over all apps (Card). */
+.ov-total {
+  color: var(--text-secondary);
+}
+
 .ov-split {
   display: flex;
   justify-content: space-between;

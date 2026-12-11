@@ -23,10 +23,17 @@ export interface BrowserStatus {
   register_error: string | null;
   /** The bundled extension folder to load unpacked, if known. */
   extension_dir: string | null;
+  /** The popup shows durations with seconds (task 4.7.2). */
+  popup_show_seconds: boolean;
 }
 
 export function browserStatus(): Promise<BrowserStatus> {
   return call<BrowserStatus>("browser_status");
+}
+
+/** Settings → Tracking → "Show seconds in the popup" (task 4.7.2). */
+export function browserSetPopupSeconds(on: boolean): Promise<void> {
+  return call<undefined>("browser_set_popup_seconds", { on });
 }
 
 /** Writes the native host manifest and registry keys again. */

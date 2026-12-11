@@ -66,6 +66,8 @@ export interface OverlaySettings {
   session_rule: "keep" | "restart";
   /** 1–30 minutes. */
   session_keep_min: number;
+  /** Durations with seconds (task 4.7.2; default on). */
+  show_seconds: boolean;
 }
 
 export interface OverlayStatus {
@@ -152,6 +154,8 @@ export type WidgetPayload =
 export interface OverlayPayload {
   opacity: number;
   move_mode: boolean;
+  /** Durations with seconds (task 4.7.2). */
+  show_seconds: boolean;
   /** Panels hug this side of the window. */
   align_right: boolean;
   align_bottom: boolean;

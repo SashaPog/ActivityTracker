@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import {
   browserReregister,
+  browserSetPopupSeconds,
   browserStatus,
   toApiError,
   type BrowserStatus,
@@ -75,6 +76,13 @@ function BrowserExtensionCard() {
     );
   };
 
+  const setPopupSeconds = (on: boolean) => {
+    if (status) setStatus({ ...status, popup_show_seconds: on });
+    browserSetPopupSeconds(on).catch((e: unknown) => {
+      setError(toApiError(e).message);
+    });
+  };
+
   const rows = status ? linkRows(status.browsers, now) : [];
   return (
     <section className="card settings-card" aria-label="Browser extension">
@@ -120,6 +128,22 @@ function BrowserExtensionCard() {
               )}
             </dd>
           </dl>
+          <label className="settings-row">
+            <input
+              type="checkbox"
+              checked={status.popup_show_seconds}
+              onChange={(e) => {
+                setPopupSeconds(e.target.checked);
+              }}
+            />
+            <span>
+              <span className="settings-label">Show seconds in the popup</span>
+              <span className="settings-hint">
+                The site and today&apos;s times tick every second while the
+                popup is open. Off: whole minutes.
+              </span>
+            </span>
+          </label>
           <div className="settings-field">
             <span className="settings-label">Install in Chrome</span>
             <ol className="settings-steps">

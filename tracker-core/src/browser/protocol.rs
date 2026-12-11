@@ -186,6 +186,9 @@ pub struct TrackingStatus {
     /// The app's version.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub app_version: Option<String>,
+    /// The popup shows durations with seconds (task 4.7.2).
+    #[serde(default)]
+    pub show_seconds: bool,
 }
 
 /// App → extension (§7.3).
@@ -326,6 +329,7 @@ mod tests {
                 today_ms: 60_000,
             }),
             app_version: Some("0.4.0".into()),
+            show_seconds: true,
         };
         vec![
             AppMessage::HelloAck(TrackingStatus {
@@ -383,7 +387,7 @@ mod tests {
         .unwrap();
         assert_eq!(
             v,
-            json!({"t": "hello_ack", "v": 1, "tracking": true, "private_mode": false})
+            json!({"t": "hello_ack", "v": 1, "tracking": true, "private_mode": false, "show_seconds": false})
         );
         // What the extension sends: optional fields absent, extra fields ignored.
         let tab: ExtMessage = decode(

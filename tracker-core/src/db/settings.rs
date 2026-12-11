@@ -10,6 +10,10 @@ use crate::pause::Pause;
 /// not paused.
 pub const PAUSED_UNTIL_MS: &str = "tracking.paused_until_ms";
 
+/// Settings key: the extension popup shows durations with seconds (task
+/// 4.7.2; JSON bool, default on).
+pub const POPUP_SHOW_SECONDS: &str = "popup.show_seconds";
+
 /// Settings key for the hour the day starts at (SPEC §5.2).
 pub const DAY_START_HOUR: &str = "day_start_hour";
 /// Default for [`DAY_START_HOUR`].
@@ -82,10 +86,51 @@ pub fn set_paused_until(conn: &Connection, pause: Option<Pause>) -> Result<()> {
     Ok(())
 }
 
+/// [`POPUP_SHOW_SECONDS`]; unset or invalid gives the default, on.
+pub fn popup_show_seconds(conn: &Connection) -> Result<bool> {
+    Ok(
+        match get_setting(conn, POPUP_SHOW_SECONDS)?
+            .as_deref()
+            .map(str::trim)
+        {
+            Some("false") => false,
+            Some("true") | None => true,
+            Some(raw) => {
+                tracing::warn!(
+                    key = POPUP_SHOW_SECONDS,
+                    len = raw.len(),
+                    "invalid setting value; using the default"
+                );
+                true
+            }
+        },
+    )
+}
+
+pub fn set_popup_show_seconds(conn: &Connection, on: bool) -> Result<()> {
+    conn.execute(
+        "INSERT OR REPLACE INTO settings (key, value) VALUES (?1, ?2)",
+        [POPUP_SHOW_SECONDS, if on { "true" } else { "false" }],
+    )?;
+    Ok(())
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
     use crate::db::open_in_memory;
+
+    #[test]
+    fn popup_seconds_default_on_and_round_trip() {
+        let conn = open_in_memory().expect("db");
+        assert!(popup_show_seconds(&conn).expect("get"));
+        set_popup_show_seconds(&conn, false).expect("set");
+        assert!(!popup_show_seconds(&conn).expect("get"));
+        set_popup_show_seconds(&conn, true).expect("set");
+        assert!(popup_show_seconds(&conn).expect("get"));
+        set(&conn, POPUP_SHOW_SECONDS, "\"x\"");
+        assert!(popup_show_seconds(&conn).expect("get"), "invalid: default");
+    }
 
     fn set(conn: &Connection, key: &str, value: &str) {
         conn.execute(

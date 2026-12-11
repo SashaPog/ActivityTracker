@@ -148,25 +148,32 @@ export const APP_STALE_MS = 3_000;
 
 /**
  * "5 h 12 min", "46 min", "45 s" (as the app, SPEC §9.1; minutes, seconds
- * only under a minute).
+ * only under a minute). With `seconds` (task 4.7.2) the seconds are added:
+ * "46 min 12 s", "5 h 12 min 3 s".
  * @param {number} ms
+ * @param {boolean} [seconds]
  * @returns {string}
  */
-export function formatDuration(ms) {
+export function formatDuration(ms, seconds = false) {
   const s = Math.max(0, Math.floor(ms / 1000));
   if (s < 60) return `${String(s)} s`;
   const min = Math.floor(s / 60);
   const h = Math.floor(min / 60);
   const m = min % 60;
-  if (h === 0) return `${String(m)} min`;
-  return m === 0 ? `${String(h)} h` : `${String(h)} h ${String(m)} min`;
+  const hm =
+    h === 0
+      ? `${String(m)} min`
+      : m === 0 && !seconds
+        ? `${String(h)} h`
+        : `${String(h)} h ${String(m)} min`;
+  return seconds ? `${hm} ${String(s % 60)} s` : hm;
 }
 
 /**
  * @typedef {{domain: string, today_ms: number}} SiteStatus
  * @typedef {{t?: string, tracking?: boolean, paused_until?: number | null,
  *   today_used_ms?: number | null, site?: SiteStatus | null,
- *   app_version?: string | null}} AppStatus
+ *   app_version?: string | null, show_seconds?: boolean}} AppStatus
  * @typedef {{connected: boolean, appSeenMs: number, status: AppStatus | null}} PopupReply
  * @typedef {{state: "tracking", site: {domain: string, today: string} | null,
  *     usedToday: string | null}
@@ -202,12 +209,16 @@ export function popupView(reply, now, openedMs) {
     };
   }
   const site = status.site;
+  // Seconds tick: the popup asks every second (task 4.7.2).
+  const sec = status.show_seconds === true;
   return {
     state: "tracking",
-    site: site ? { domain: site.domain, today: formatDuration(site.today_ms) } : null,
+    site: site
+      ? { domain: site.domain, today: formatDuration(site.today_ms, sec) }
+      : null,
     usedToday:
       typeof status.today_used_ms === "number"
-        ? formatDuration(status.today_used_ms)
+        ? formatDuration(status.today_used_ms, sec)
         : null,
   };
 }

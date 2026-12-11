@@ -1,4 +1,10 @@
-import { useEffect, useState, type CSSProperties } from "react";
+import {
+  createContext,
+  useContext,
+  useEffect,
+  useState,
+  type CSSProperties,
+} from "react";
 import { getCurrentWindow } from "@tauri-apps/api/window";
 import {
   onOverlay,
@@ -9,8 +15,16 @@ import {
   type WidgetPayload,
 } from "../api";
 import { formatDuration } from "../format";
-import { type TextPart, appLineParts, whoParts } from "./appLine";
+import { type TextPart, appLineParts, totalParts, whoParts } from "./appLine";
 import { blockBars, formatClock, stateBar } from "./view";
+
+/** Overlay durations with seconds (task 4.7.2, `show_seconds`). */
+const Seconds = createContext(true);
+
+function useDur(): (ms: number) => string {
+  const seconds = useContext(Seconds);
+  return (ms) => formatDuration(ms, { seconds });
+}
 
 const STATE_LABELS: Record<FocusState, string> = {
   active: "Active",
@@ -62,6 +76,7 @@ export function Fit({
 }
 
 function Pill({ w }: { w: Extract<WidgetPayload, { id: "pill" }> }) {
+  const dur = useDur();
   return (
     <div className="ov-panel ov-pill">
       <Who label={w.label} site={w.site} state={w.state} />
@@ -69,7 +84,7 @@ function Pill({ w }: { w: Extract<WidgetPayload, { id: "pill" }> }) {
         <span className="ov-clock">{formatClock(w.session_ms)}</span>
       )}
       {w.afk_ms !== null && (
-        <span className="ov-muted">· AFK {formatDuration(w.afk_ms)}</span>
+        <span className="ov-muted">· AFK {dur(w.afk_ms)}</span>
       )}
       {!w.label && w.session_ms === null && w.afk_ms === null && (
         <span className="ov-muted">Mini pill</span>
@@ -81,12 +96,11 @@ function Pill({ w }: { w: Extract<WidgetPayload, { id: "pill" }> }) {
 /** The app-today line and the site line under it (both keep their room). */
 function AppToday({
   line,
-  headerShowsName,
 }: {
   line: Extract<WidgetPayload, { id: "card" }>["app_line"];
-  headerShowsName: boolean;
 }) {
-  const t = line ? appLineParts(line, headerShowsName) : null;
+  const seconds = useContext(Seconds);
+  const t = line ? appLineParts(line, seconds) : null;
   return (
     <>
       <div className="ov-line ov-muted">
@@ -100,6 +114,7 @@ function AppToday({
 }
 
 function Card({ w }: { w: Extract<WidgetPayload, { id: "card" }> }) {
+  const seconds = useContext(Seconds);
   const empty =
     !w.label &&
     w.session_ms === null &&
@@ -129,24 +144,18 @@ function Card({ w }: { w: Extract<WidgetPayload, { id: "card" }> }) {
         </div>
       )}
       {(w.used_ms !== null || w.afk_ms !== null) && (
-        <div className="ov-split">
-          <span>
-            {w.used_ms !== null && `Today ${formatDuration(w.used_ms)}`}
-          </span>
-          <span className="ov-muted">
-            {w.afk_ms !== null && `AFK ${formatDuration(w.afk_ms)}`}
-          </span>
+        <div className="ov-line ov-total">
+          <Fit className="" parts={totalParts(w.used_ms, w.afk_ms, seconds)} />
         </div>
       )}
-      {w.app_line_on && (
-        <AppToday line={w.app_line} headerShowsName={w.label !== null} />
-      )}
+      {w.app_line_on && <AppToday line={w.app_line} />}
       {empty && <span className="ov-muted">Card</span>}
     </div>
   );
 }
 
 function Blocks({ w }: { w: Extract<WidgetPayload, { id: "blocks" }> }) {
+  const seconds = useContext(Seconds);
   const rows: [string, number | null][] = [
     ["Browser", w.browser_ms],
     ["Games", w.games_ms],
@@ -170,7 +179,9 @@ function Blocks({ w }: { w: Extract<WidgetPayload, { id: "blocks" }> }) {
           <div key={name} className="ov-block">
             <div className="ov-split">
               <span>{name}</span>
-              <span className="ov-value">{formatDuration(ms)}</span>
+              <span className="ov-value">
+                {formatDuration(ms, { seconds })}
+              </span>
             </div>
             <div className="ov-track">
               <div style={{ width: `${String(bars[i] ?? 0)}%` }} />
@@ -180,7 +191,7 @@ function Blocks({ w }: { w: Extract<WidgetPayload, { id: "blocks" }> }) {
       )}
       {w.used_ms !== null && (
         <div className="ov-line ov-muted">
-          Today {formatDuration(w.used_ms)} used
+          <Fit className="" parts={totalParts(w.used_ms, null, seconds)} />
         </div>
       )}
       {empty && <span className="ov-muted">Blocks</span>}
@@ -249,11 +260,13 @@ export function Overlay() {
         }
       }}
     >
-      <div className="ov-stack">
-        {p.widgets.map((w) => (
-          <WidgetView key={w.id} w={w} />
-        ))}
-      </div>
+      <Seconds.Provider value={p.show_seconds}>
+        <div className="ov-stack">
+          {p.widgets.map((w) => (
+            <WidgetView key={w.id} w={w} />
+          ))}
+        </div>
+      </Seconds.Provider>
       {moving && (
         <div className="ov-move">
           <span>Drag to move</span>

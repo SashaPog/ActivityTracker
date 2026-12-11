@@ -26,7 +26,7 @@ use tracker_core::collector::LiveSnapshot;
 use tracker_core::model::{Rect, State as FocusState};
 use tracker_core::overlay::{
     self as core, AppLine, Layout, Monitor, OverlayData, OverlaySettings, Panel, PanelPlan,
-    Placement, Today, WidgetId,
+    Placement, Today, WidgetId, Widgets,
 };
 
 use crate::Tracker;
@@ -195,10 +195,10 @@ enum WidgetDto {
     },
 }
 
-fn widget_dto(id: WidgetId, s: &OverlaySettings, d: &OverlayData) -> WidgetDto {
+fn widget_dto(id: WidgetId, w: &Widgets, d: &OverlayData) -> WidgetDto {
     match id {
         WidgetId::Pill => {
-            let v = core::pill_view(d, &s.widgets.pill.items);
+            let v = core::pill_view(d, &w.pill.items);
             WidgetDto::Pill {
                 label: v.label.map(Into::into),
                 site: v.site,
@@ -208,7 +208,7 @@ fn widget_dto(id: WidgetId, s: &OverlaySettings, d: &OverlayData) -> WidgetDto {
             }
         }
         WidgetId::Card => {
-            let v = core::card_view(d, &s.widgets.card.items);
+            let v = core::card_view(d, &w.card.items);
             WidgetDto::Card {
                 label: v.label.map(Into::into),
                 site: v.site,
@@ -217,12 +217,12 @@ fn widget_dto(id: WidgetId, s: &OverlaySettings, d: &OverlayData) -> WidgetDto {
                 bar: v.bar.map(Into::into),
                 used_ms: v.today.map(|t| t.0),
                 afk_ms: v.today.map(|t| t.1),
-                app_line_on: s.widgets.card.items.app_today,
+                app_line_on: w.card.items.app_today,
                 app_line: v.app_line.map(Into::into),
             }
         }
         WidgetId::Blocks => {
-            let v = core::blocks_view(d, &s.widgets.blocks.items);
+            let v = core::blocks_view(d, &w.blocks.items);
             WidgetDto::Blocks {
                 label: v.label.map(Into::into),
                 site: v.site,
@@ -245,16 +245,25 @@ struct OverlayDto {
     /// Panels hug this side of the window (the corner's side).
     align_right: bool,
     align_bottom: bool,
+    /// Durations with seconds (task 4.7.2).
+    show_seconds: bool,
     widgets: Vec<WidgetDto>,
 }
 
 fn overlay_dto(s: &OverlaySettings, move_mode: bool, p: &PanelPlan, d: &OverlayData) -> OverlayDto {
+    // Combined leaves out repeated rows (task 4.7.2); `plan` already
+    // dropped widgets left empty.
+    let w = match p.panel {
+        Panel::Combined => s.widgets.combined(),
+        _ => s.widgets.clone(),
+    };
     OverlayDto {
         opacity: s.opacity,
         move_mode,
         align_right: p.align_right,
         align_bottom: p.align_bottom,
-        widgets: p.widgets.iter().map(|&id| widget_dto(id, s, d)).collect(),
+        show_seconds: s.show_seconds,
+        widgets: p.widgets.iter().map(|&id| widget_dto(id, &w, d)).collect(),
     }
 }
 
@@ -748,23 +757,39 @@ mod tests {
                 "move_mode": false,
                 "align_right": false,
                 "align_bottom": true,
+                "show_seconds": true,
+                // Combined: the header and session show once, in the pill;
+                // the card leaves them out (task 4.7.2).
                 "widgets": [
                     {"id": "pill", "label": {"type": "private"}, "site": null, "state": "active",
                      "session_ms": 5000, "afk_ms": null},
-                    {"id": "card", "label": {"type": "private"}, "site": null, "state": "active",
-                     "session_ms": 5000, "bar": null, "used_ms": 13, "afk_ms": 2,
+                    {"id": "card", "label": null, "site": null, "state": null,
+                     "session_ms": null, "bar": null, "used_ms": 13, "afk_ms": 2,
                      "app_line_on": true,
                      "app_line": {"label": {"type": "app", "name": "Space Game"}, "game": true,
                                   "used_ms": 7, "afk_ms": 1, "site": null}}
                 ]
             })
         );
-        let blocks = widget_dto(WidgetId::Blocks, &s, &data());
+        let blocks = widget_dto(WidgetId::Blocks, &s.widgets, &data());
         assert_eq!(
             serde_json::to_value(blocks).expect("json"),
             json!({"id": "blocks", "label": {"type": "private"}, "site": null, "state": "active",
                    "session_ms": 5000, "browser_ms": 3, "games_ms": 4, "apps_ms": 6,
                    "used_ms": 13})
         );
+
+        // Separate: the card is its own window and keeps its header and
+        // session; seconds off reaches the payload (task 4.7.2).
+        s.show_seconds = false;
+        let card_plan = PanelPlan {
+            panel: Panel::Widget(WidgetId::Card),
+            widgets: vec![WidgetId::Card],
+            ..plan
+        };
+        let j = serde_json::to_value(overlay_dto(&s, false, &card_plan, &data())).expect("json");
+        assert_eq!(j["show_seconds"], json!(false));
+        assert_eq!(j["widgets"][0]["label"], json!({"type": "private"}));
+        assert_eq!(j["widgets"][0]["session_ms"], json!(5000));
     }
 }

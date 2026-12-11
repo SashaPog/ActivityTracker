@@ -196,6 +196,7 @@ pub fn run() {
             autostart::autostart_set,
             browser::browser_reregister,
             browser::browser_status,
+            browser::browser_set_popup_seconds,
             overlay::overlay_get,
             overlay::overlay_set,
             overlay::overlay_move_start,

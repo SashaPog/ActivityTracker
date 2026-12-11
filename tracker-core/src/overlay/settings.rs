@@ -18,6 +18,8 @@ pub const OPACITY: &str = "overlay.opacity";
 pub const AUTO_HIDE: &str = "overlay.auto_hide";
 pub const SESSION_RULE: &str = "overlay.session_rule";
 pub const SESSION_KEEP_MIN: &str = "overlay.session_keep_min";
+/// Durations with seconds (task 4.7.2; default on).
+pub const SHOW_SECONDS: &str = "overlay.show_seconds";
 /// The 3.11 item toggles, read only to migrate them into widget B.
 pub const LEGACY_ITEMS: &str = "overlay.items";
 
@@ -251,6 +253,57 @@ impl Widgets {
             .collect()
     }
 
+    /// What each widget shows in the Combined layout (task 4.7.2): the
+    /// header (app, site, session) and today's total appear once, in the
+    /// first widget in `order` that has them on; later widgets drop those
+    /// rows. A widget left with nothing on is dropped. Separate keeps every
+    /// widget complete (it does not call this).
+    pub fn combined(&self) -> Widgets {
+        let mut w = self.clone();
+        let mut header = false;
+        let mut total = false;
+        for id in self.on_in_order() {
+            match id {
+                WidgetId::Pill => {
+                    let i = &mut w.pill.items;
+                    if header {
+                        i.app = false;
+                        i.session = false;
+                        i.afk = false;
+                    }
+                    header |= i.app || i.session;
+                    w.pill.on = i.app || i.session || i.afk;
+                }
+                WidgetId::Card => {
+                    let i = &mut w.card.items;
+                    if header {
+                        i.state = false;
+                        i.session = false;
+                    }
+                    if total {
+                        i.today = false;
+                    }
+                    header |= i.state || i.session;
+                    total |= i.today;
+                    w.card.on = i.state || i.session || i.bar || i.today || i.app_today;
+                }
+                WidgetId::Blocks => {
+                    let i = &mut w.blocks.items;
+                    if header {
+                        i.app = false;
+                    }
+                    if total {
+                        i.today = false;
+                    }
+                    header |= i.app;
+                    total |= i.today;
+                    w.blocks.on = i.app || i.browser || i.games || i.apps || i.today;
+                }
+            }
+        }
+        w
+    }
+
     /// `order` with duplicates dropped and missing widgets appended, so it
     /// always names each widget once.
     fn normalize(&mut self) {
@@ -311,6 +364,9 @@ pub struct OverlaySettings {
     pub session_rule: SessionRule,
     /// 1–30 (min), for [`SessionRule::Keep`].
     pub session_keep_min: u8,
+    /// Durations with seconds (task 4.7.2).
+    #[serde(default = "yes")]
+    pub show_seconds: bool,
 }
 
 impl OverlaySettings {
@@ -337,6 +393,7 @@ impl Default for OverlaySettings {
             auto_hide: AutoHide::Off,
             session_rule: SessionRule::Keep,
             session_keep_min: DEFAULT_SESSION_KEEP_MIN,
+            show_seconds: true,
         }
     }
 }
@@ -542,6 +599,7 @@ pub fn load(conn: &Connection) -> Result<OverlaySettings> {
         auto_hide: read(conn, AUTO_HIDE, d.auto_hide)?,
         session_rule: read(conn, SESSION_RULE, d.session_rule)?,
         session_keep_min: keep,
+        show_seconds: read(conn, SHOW_SECONDS, d.show_seconds)?,
     })
 }
 
@@ -569,6 +627,7 @@ pub fn save(conn: &mut Connection, s: OverlaySettings) -> Result<OverlaySettings
     write(&tx, AUTO_HIDE, &s.auto_hide)?;
     write(&tx, SESSION_RULE, &s.session_rule)?;
     write(&tx, SESSION_KEEP_MIN, &s.session_keep_min)?;
+    write(&tx, SHOW_SECONDS, &s.show_seconds)?;
     tx.execute("DELETE FROM settings WHERE key = ?1", [LEGACY_ITEMS])?;
     tx.commit()?;
     Ok(s)
@@ -668,6 +727,7 @@ mod tests {
             auto_hide: AutoHide::Games,
             session_rule: SessionRule::Restart,
             session_keep_min: 12,
+            show_seconds: false,
         };
         let stored = save(&mut conn, s).expect("save");
         assert_eq!(stored.hotkey, "Ctrl+Shift+F9", "canonical form");
@@ -821,5 +881,68 @@ mod tests {
         ] {
             assert!(parse_hotkey(bad).is_err(), "{bad:?}");
         }
+    }
+
+    fn all_on() -> Widgets {
+        let mut w = Widgets::default();
+        w.pill.on = true;
+        w.card.on = true;
+        w.blocks.on = true;
+        w
+    }
+
+    #[test]
+    fn combined_shows_the_header_and_total_once() {
+        // Pill, card, blocks: the pill has the header; the card has the
+        // total; blocks keep only their bars.
+        let w = all_on().combined();
+        assert!(w.pill.items.app && w.pill.items.session && w.pill.items.afk);
+        let c = &w.card.items;
+        assert!(!c.state && !c.session, "header already in the pill");
+        assert!(c.bar && c.today && c.app_today);
+        let b = &w.blocks.items;
+        assert!(!b.app && !b.today, "header and total already shown");
+        assert!(b.browser && b.games && b.apps);
+        assert_eq!(w.on_in_order(), WidgetId::ALL.to_vec());
+
+        // Blocks first: they keep header and total; the card drops both.
+        let mut o = all_on();
+        o.pill.on = false;
+        o.order = vec![WidgetId::Blocks, WidgetId::Card, WidgetId::Pill];
+        let w = o.combined();
+        assert!(w.blocks.items.app && w.blocks.items.today);
+        let c = &w.card.items;
+        assert!(!c.state && !c.session && !c.today);
+        assert!(c.bar && c.app_today);
+    }
+
+    #[test]
+    fn combined_drops_a_widget_left_empty_and_ignores_off_ones() {
+        // Card first, then a pill that would only repeat the header.
+        let mut o = all_on();
+        o.blocks.on = false;
+        o.order = vec![WidgetId::Card, WidgetId::Pill, WidgetId::Blocks];
+        let w = o.combined();
+        assert!(!w.pill.on, "nothing left to show");
+        assert_eq!(w.on_in_order(), vec![WidgetId::Card]);
+        // A widget that is off never takes the header.
+        let mut o = all_on();
+        o.pill.on = false;
+        let w = o.combined();
+        assert!(w.card.items.state && w.card.items.session);
+        // Only one widget: unchanged.
+        assert_eq!(Widgets::default().combined(), Widgets::default());
+    }
+
+    #[test]
+    fn show_seconds_defaults_on_and_round_trips() {
+        let mut conn = open_in_memory().expect("db");
+        assert!(load(&conn).expect("load").show_seconds);
+        let s = OverlaySettings {
+            show_seconds: false,
+            ..OverlaySettings::default()
+        };
+        save(&mut conn, s).expect("save");
+        assert!(!load(&conn).expect("load").show_seconds);
     }
 }
