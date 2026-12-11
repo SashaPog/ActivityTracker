@@ -1,7 +1,21 @@
 import { describe, expect, it } from "vitest";
-import type { Blocks, Live, LiveDay, LiveTotals, Summary } from "../api";
+import type {
+  Blocks,
+  Detail,
+  Live,
+  LiveDay,
+  LiveRow,
+  LiveTotals,
+  Summary,
+  Top,
+  TopEntry,
+  TopKey,
+} from "../api";
 import {
+  detailWithLive,
   fits,
+  fitsUntil,
+  topWithLive,
   nowText,
   queryUntil,
   withLive,
@@ -63,6 +77,8 @@ function live(settled: number, now: number, t: Partial<LiveTotals>): Live {
     summary: totals,
     blocks: { browser: zero, games: zero, apps: totals },
     bars: [{ start_ms: settled, end_ms: now, state: "active" }],
+    sites: [],
+    pages: [],
   };
   return { settled_ms: settled, now_ms: now, days: [day], now: null };
 }
@@ -236,5 +252,124 @@ describe("nowText", () => {
     expect(site({ type: "app", name: "Google Chrome" })).toBe("youtube.com");
     expect(site({ type: "private" })).toBeNull();
     expect(site({ type: "alias", name: "Reading" })).toBeNull();
+  });
+});
+
+// --- Live seconds for sites (task 4.10) ---
+
+function siteLive(settled: number, sites: LiveRow[], pages: LiveRow[]): Live {
+  const l = live(settled, settled + 10 * SEC, { active_ms: 10 * SEC });
+  return { ...l, days: l.days.map((d) => ({ ...d, sites, pages })) };
+}
+
+function topEntry(key: TopKey, ms: number): TopEntry {
+  return {
+    key,
+    name: null,
+    exe_name: null,
+    active_ms: ms,
+    passive_ms: 0,
+    afk_ms: 0,
+    used_ms: ms,
+  };
+}
+
+const siteTop = (yt: number, gh: number): Top => ({
+  range: DAY,
+  total: 3,
+  entries: [
+    topEntry({ type: "site", domain: "youtube.com" }, yt),
+    topEntry({ type: "site", domain: "github.com" }, gh),
+    topEntry({ type: "no_site" }, MIN),
+  ],
+});
+
+describe("topWithLive", () => {
+  it("adds each site's live time and marks the one in front", () => {
+    const c = D + HOUR;
+    const l = siteLive(
+      c,
+      [
+        { key: "youtube.com", used_ms: 7 * SEC, current: true },
+        { key: "github.com", used_ms: 3 * SEC, current: false },
+        { key: "unlisted.org", used_ms: SEC, current: false },
+      ],
+      [],
+    );
+    const { top, current } = topWithLive(siteTop(10 * MIN, 5 * MIN), l);
+    expect(top.entries.map((e) => e.used_ms)).toEqual([
+      10 * MIN + 7 * SEC,
+      5 * MIN + 3 * SEC,
+      MIN,
+    ]);
+    expect(current).toBe("youtube.com");
+  });
+
+  it("counts nothing twice across a flush", () => {
+    // Before the flush: 10 min stored up to c1, 7 s live after it.
+    const c1 = D + HOUR;
+    const before = topWithLive(
+      siteTop(10 * MIN, 0),
+      siteLive(
+        c1,
+        [{ key: "youtube.com", used_ms: 7 * SEC, current: true }],
+        [],
+      ),
+    );
+    // The flush stored those 7 s; 1 s more is live.
+    const c2 = c1 + 7 * SEC;
+    const after = topWithLive(
+      siteTop(10 * MIN + 7 * SEC, 0),
+      siteLive(c2, [{ key: "youtube.com", used_ms: SEC, current: true }], []),
+    );
+    expect(after.top.entries[0]?.used_ms).toBe(
+      (before.top.entries[0]?.used_ms ?? 0) + SEC,
+    );
+    // The old result never fits the new settled point.
+    expect(fitsUntil(c1, DAY.to_ms, siteLive(c2, [], []))).toBe(false);
+  });
+
+  it("adds nothing to a range without the live day", () => {
+    const week = { from_ms: D - 7 * 24 * HOUR, to_ms: D };
+    const t = { ...siteTop(10 * MIN, 0), range: week };
+    const l = siteLive(
+      D + HOUR,
+      [{ key: "youtube.com", used_ms: 7 * SEC, current: true }],
+      [],
+    );
+    const { top, current } = topWithLive(t, l);
+    expect(top.entries[0]?.used_ms).toBe(10 * MIN);
+    expect(current).toBeNull();
+  });
+});
+
+describe("detailWithLive", () => {
+  it("adds live time to pages by URL; untitled-by-URL rows stay still", () => {
+    const detail: Detail = {
+      range: DAY,
+      total: 2,
+      entries: [
+        {
+          title: "Video",
+          url: "https://youtube.com/watch?v=1",
+          used_ms: 4 * MIN,
+        },
+        { title: "Feed", url: null, used_ms: MIN },
+      ].map((e) => ({ ...e, active_ms: e.used_ms, passive_ms: 0, afk_ms: 0 })),
+    };
+    const l = siteLive(
+      D + HOUR,
+      [],
+      [
+        {
+          key: "https://youtube.com/watch?v=1",
+          used_ms: 9 * SEC,
+          current: true,
+        },
+      ],
+    );
+    const { detail: d, current } = detailWithLive(detail, l);
+    expect(d.entries.map((e) => e.used_ms)).toEqual([4 * MIN + 9 * SEC, MIN]);
+    expect(current).toBe("https://youtube.com/watch?v=1");
   });
 });

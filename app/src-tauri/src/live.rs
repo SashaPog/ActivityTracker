@@ -1,9 +1,10 @@
 //! Live UI updates (task 3.5.1): while a window is open, a `live` event every
 //! second with the time not yet settled in the database, aggregated by
 //! `tracker_core::stats::live_overlay` and privacy-filtered there (names
-//! only, never titles or URLs). No snapshots and no events while no window
-//! exists.
+//! only, never titles; page URLs only while the dashboard shows Detailed,
+//! task 4.10). No snapshots and no events while no window exists.
 
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::mpsc;
 use std::thread;
 use std::time::Duration;
@@ -11,12 +12,12 @@ use std::time::Duration;
 use chrono::{Local, TimeZone};
 use rusqlite::Connection;
 use serde::Serialize;
-use tauri::{AppHandle, Emitter, Manager};
+use tauri::{AppHandle, Emitter, Manager, State as TauriState};
 use tracker_core::collector::LiveSnapshot;
 use tracker_core::model::{AwayReason, State};
 use tracker_core::stats::{
-    LiveBar, LiveBlocks, LiveDay, LiveNow, LiveOverlay, LiveTotals, NowLabel, StripState,
-    live_overlay,
+    LiveBar, LiveBlocks, LiveDay, LiveNow, LiveOverlay, LiveRow, LiveTotals, NowLabel, StripState,
+    live_overlay_with,
 };
 
 use crate::Tracker;
@@ -100,6 +101,25 @@ impl From<LiveBar> for LiveBarDto {
     }
 }
 
+/// Live used time of a site (`key`: registrable domain) or page (`key`:
+/// normalized URL); `current` is the one in front, whose row ticks.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+pub struct LiveRowDto {
+    pub key: String,
+    pub used_ms: i64,
+    pub current: bool,
+}
+
+impl From<LiveRow> for LiveRowDto {
+    fn from(r: LiveRow) -> Self {
+        Self {
+            key: r.key,
+            used_ms: r.used_ms,
+            current: r.current,
+        }
+    }
+}
+
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 pub struct LiveDayDto {
     pub day: String,
@@ -107,6 +127,10 @@ pub struct LiveDayDto {
     pub summary: LiveTotalsDto,
     pub blocks: LiveBlocksDto,
     pub bars: Vec<LiveBarDto>,
+    /// Browser block sites with live time (task 4.10).
+    pub sites: Vec<LiveRowDto>,
+    /// Their pages, only while the dashboard shows Detailed.
+    pub pages: Vec<LiveRowDto>,
 }
 
 impl From<LiveDay> for LiveDayDto {
@@ -117,6 +141,8 @@ impl From<LiveDay> for LiveDayDto {
             summary: d.summary.into(),
             blocks: d.blocks.into(),
             bars: d.bars.into_iter().map(Into::into).collect(),
+            sites: d.sites.into_iter().map(Into::into).collect(),
+            pages: d.pages.into_iter().map(Into::into).collect(),
         }
     }
 }
@@ -202,14 +228,37 @@ impl From<LiveOverlay> for LiveDto {
     }
 }
 
-/// The payload for `snap`, with days in `tz` and the stored `day_start_hour`.
+/// Whether the dashboard shows Detailed, so the `live` event carries live
+/// time per page (task 4.10). Reset when the window goes away.
+#[derive(Debug, Default)]
+pub struct LiveDetail(AtomicBool);
+
+impl LiveDetail {
+    fn get(&self) -> bool {
+        self.0.load(Ordering::Relaxed)
+    }
+    fn set(&self, on: bool) {
+        self.0.store(on, Ordering::Relaxed);
+    }
+}
+
+/// The dashboard shows Detailed (`on`) or not: page URLs are in the `live`
+/// event only while it does.
+#[tauri::command]
+pub fn live_set_detail(detail: TauriState<'_, LiveDetail>, on: bool) {
+    detail.set(on);
+}
+
+/// The payload for `snap`, with days in `tz` and the stored
+/// `day_start_hour`; live time per page only with `pages`.
 pub fn live_dto_in<Tz: TimeZone>(
     conn: &Connection,
     tz: &Tz,
     snap: &LiveSnapshot,
+    pages: bool,
 ) -> Result<LiveDto, CommandError> {
     let hour = tracker_core::db::settings::day_start_hour(conn)?;
-    Ok(live_overlay(conn, tz, hour, snap)?.into())
+    Ok(live_overlay_with(conn, tz, hour, snap, pages)?.into())
 }
 
 /// The collector's snapshot, or `None` if it did not answer in time.
@@ -219,8 +268,8 @@ fn snapshot(tracker: &Tracker) -> Option<LiveSnapshot> {
 }
 
 /// One dashboard tick: the payload, or `None` when there is nothing to send.
-fn live_payload(conn: &Connection, snap: Option<&LiveSnapshot>) -> Option<LiveDto> {
-    match live_dto_in(conn, &Local, snap?) {
+fn live_payload(conn: &Connection, snap: Option<&LiveSnapshot>, pages: bool) -> Option<LiveDto> {
+    match live_dto_in(conn, &Local, snap?, pages) {
         Ok(dto) => Some(dto),
         Err(e) => {
             tracing::warn!(error = %e, "live update failed");
@@ -254,6 +303,8 @@ pub fn spawn_emitter(app: AppHandle) {
                         tracing::info!("live updates started");
                     } else {
                         tracing::info!(sent, "live updates stopped: no window");
+                        // A new window starts in Compact.
+                        app.state::<LiveDetail>().set(false);
                     }
                     sent = 0;
                 }
@@ -270,7 +321,11 @@ pub fn spawn_emitter(app: AppHandle) {
                         continue;
                     };
                     (
-                        open.then(|| live_payload(&conn, snap.as_ref())).flatten(),
+                        open.then(|| {
+                            let pages = app.state::<LiveDetail>().get();
+                            live_payload(&conn, snap.as_ref(), pages)
+                        })
+                        .flatten(),
                         overlay.then(|| crate::overlay::prepare(&app, snap.as_ref(), &conn)),
                     )
                 };
@@ -352,7 +407,7 @@ mod tests {
             pending_since_ms: Some(t + 3000),
             session: None,
         };
-        let dto = live_dto_in(&conn, &tz, &snap).expect("dto");
+        let dto = live_dto_in(&conn, &tz, &snap, true).expect("dto");
         let v = serde_json::to_value(&dto).expect("json");
         assert!(!v.to_string().contains("secret"), "no titles");
         assert!(
@@ -384,5 +439,8 @@ mod tests {
             ])
         );
         assert_eq!(v["days"][0]["blocks"]["apps"]["pending_ms"], json!(12_000));
+        // Not a browser: no live sites or pages.
+        assert_eq!(v["days"][0]["sites"], json!([]));
+        assert_eq!(v["days"][0]["pages"], json!([]));
     }
 }

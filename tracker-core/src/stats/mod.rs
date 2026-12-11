@@ -15,7 +15,8 @@ pub mod top;
 pub use blocks::{BlockTotals, Blocks, stats_blocks};
 pub use detail::{DetailEntry, DetailList, stats_block_detail};
 pub use live::{
-    LiveBar, LiveBlocks, LiveDay, LiveNow, LiveOverlay, LiveTotals, NowLabel, live_overlay,
+    LiveBar, LiveBlocks, LiveDay, LiveNow, LiveOverlay, LiveRow, LiveTotals, NowLabel,
+    live_overlay, live_overlay_with,
 };
 pub use range::{TimeRange, day_of, day_range, days_in, month_range, week_range};
 pub use strip::{StripBar, StripState, day_strip};

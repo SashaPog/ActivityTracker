@@ -226,4 +226,58 @@ mod tests {
             .expect("status");
         assert_eq!(s.site, Some(("youtube.com".into(), 20 * MIN)));
     }
+
+    /// Task 4.10: the popup's and overlay's site time ticks by the second
+    /// and counts nothing twice when a flush stores the live part.
+    #[test]
+    fn site_time_ticks_and_survives_a_flush() {
+        const SEC: i64 = 1000;
+        let conn = open_in_memory().expect("db");
+        let chrome = upsert_app(&conn, "chrome.exe", None, 0).expect("app").0;
+        let yt = upsert_site(&conn, "youtube.com").expect("site");
+        let day = day_range(
+            &tz(),
+            NaiveDate::from_ymd_opt(2026, 12, 11).expect("date"),
+            4,
+        )
+        .expect("day");
+        let t = |s: i64| day.from_ms + s * SEC;
+        let store = |s: i64, e: i64| {
+            conn.execute(
+                "INSERT INTO segments (start_ms, end_ms, layer, state, app_id, site_id) \
+                 VALUES (?1, ?2, 'main', 'active', ?3, ?4)",
+                params![t(s), t(e), chrome, yt.0],
+            )
+            .expect("insert");
+        };
+        let snap = |settled: i64, now: i64| LiveSnapshot {
+            settled_ms: t(settled),
+            now_ms: t(now),
+            pieces: vec![LivePiece {
+                start_ms: t(settled),
+                end_ms: t(now),
+                key: key(chrome, Some(yt)),
+                pending: false,
+            }],
+            session: None,
+            current: Some(CurrentFocus {
+                key: key(chrome, Some(yt)),
+                since_ms: t(0),
+            }),
+            pending_since_ms: None,
+        };
+        let site_ms = |settled: i64, now: i64| {
+            today_status(&conn, &tz(), t(now), Some(&snap(settled, now)), None)
+                .expect("status")
+                .site
+                .map(|(_, ms)| ms)
+        };
+        store(0, 60);
+        assert_eq!(site_ms(60, 67), Some(67 * SEC));
+        assert_eq!(site_ms(60, 68), Some(68 * SEC), "one more second");
+        // The flush stores 60..69; the live part starts again there.
+        store(60, 69);
+        assert_eq!(site_ms(69, 69), Some(69 * SEC));
+        assert_eq!(site_ms(69, 70), Some(70 * SEC));
+    }
 }

@@ -1,5 +1,11 @@
-import type { ReactNode } from "react";
-import type { Block, DayKey, Top } from "../api";
+import { useEffect, type ReactNode } from "react";
+import {
+  liveSetDetail,
+  type Block,
+  type DayKey,
+  type Live,
+  type Top,
+} from "../api";
 import { formatDuration } from "../format";
 import type { RangeKind } from "../range";
 import type { DetailLevel } from "../shell/TopBar";
@@ -42,6 +48,14 @@ export function Dashboard({
 }) {
   const { stats, live, error, query } = useDashboardStats(kind, day);
   const detailed = level === "detailed" ? query : null;
+  // Live time per page only while Detailed is shown (task 4.10).
+  const wantPages = level === "detailed";
+  useEffect(() => {
+    void liveSetDetail(wantPages).catch(() => undefined);
+    return () => {
+      if (wantPages) void liveSetDetail(false).catch(() => undefined);
+    };
+  }, [wantPages]);
   // Seconds only where time runs live: today's day view.
   const seconds = SHOW_LIVE_SECONDS && isCurrent && kind === "day";
   return (
@@ -66,7 +80,9 @@ export function Dashboard({
               totals={stats.blocks.browser}
               seconds={seconds}
               top={stats.sites}
+              currentSite={stats.currentSite ?? null}
               moreNoun="sites"
+              live={live}
               detailed={detailed}
               block="browser"
             />
@@ -76,6 +92,7 @@ export function Dashboard({
               totals={stats.blocks.games}
               games
               seconds={seconds}
+              live={live}
               detailed={detailed}
               block="games"
             />
@@ -84,6 +101,7 @@ export function Dashboard({
               icon={icons.apps}
               totals={stats.blocks.apps}
               seconds={seconds}
+              live={live}
               detailed={detailed}
               block="apps"
             />
@@ -184,7 +202,9 @@ function BlockCard({
   games = false,
   seconds,
   top,
+  currentSite = null,
   moreNoun,
+  live,
   detailed,
   block,
 }: {
@@ -196,8 +216,11 @@ function BlockCard({
   seconds: boolean;
   /** Top entries listed under the number (Browser: sites, task 4.6). */
   top?: Top | null;
+  /** The listed site in front now: its row ticks with seconds. */
+  currentSite?: string | null;
   /** "+ N more <noun>". */
   moreNoun?: string;
+  live: Live | null;
   /** Detailed: the query its full list follows (task 4.9). */
   detailed: StatsQuery | null;
   block: Block;
@@ -219,9 +242,21 @@ function BlockCard({
         {games ? `played · open ${fmt(totals.used_ms)}` : "used"}
       </div>
       {detailed ? (
-        <DetailedList key={detailed.key} query={detailed} block={block} />
+        <DetailedList
+          key={detailed.key}
+          query={detailed}
+          block={block}
+          live={live}
+          seconds={seconds}
+        />
       ) : (
-        top !== undefined && <TopList top={top} noun={moreNoun ?? "more"} />
+        top !== undefined && (
+          <TopList
+            top={top}
+            noun={moreNoun ?? "more"}
+            current={seconds ? currentSite : null}
+          />
+        )
       )}
     </article>
   );
@@ -229,10 +264,18 @@ function BlockCard({
 
 /**
  * A block's top entries with bars scaled to the largest, and "+ N more"
- * (task 4.6). Stored time only: it follows the 10 s flushes, not every
- * second.
+ * (task 4.6). Stored + live time (task 4.10): only the site in front
+ * (`current`, on Today) ticks, with seconds; the others stay still.
  */
-function TopList({ top, noun }: { top: Top | null; noun: string }) {
+function TopList({
+  top,
+  noun,
+  current,
+}: {
+  top: Top | null;
+  noun: string;
+  current: string | null;
+}) {
   const { rows, more } = topRows(top, TOP_SITES);
   if (rows.length === 0) return null;
   return (
@@ -245,7 +288,11 @@ function TopList({ top, noun }: { top: Top | null; noun: string }) {
               <span className="top-name" title={r.label}>
                 {r.label}
               </span>
-              <span className="top-time">{formatDuration(r.usedMs)}</span>
+              <span className="top-time">
+                {formatDuration(r.usedMs, {
+                  seconds: current !== null && r.id === `site:${current}`,
+                })}
+              </span>
             </div>
             <div className="top-bar">
               <span style={{ width: `${String(r.pct)}%` }} />

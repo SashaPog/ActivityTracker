@@ -1,6 +1,7 @@
 import type {
   BlockTotals,
   Blocks,
+  Detail,
   DayStrip,
   Live,
   LiveTotals,
@@ -43,7 +44,10 @@ export interface ShownStats {
     apps: ShownBlockTotals;
   };
   strips: DayStrip[];
+  /** Top sites with their live time added (task 4.10). */
   sites?: Top | null;
+  /** The listed site in front now, whose row ticks. */
+  currentSite?: string | null;
 }
 
 /**
@@ -68,14 +72,89 @@ export function queryUntil(
  * last combined result, so nothing is counted twice or dropped.
  */
 export function fits(q: Queried, live: Live | null): boolean {
-  if (live === null) return q.untilMs === null;
-  if (q.untilMs === live.settled_ms) return true;
+  return fitsUntil(q.untilMs, q.stats.summary.range.to_ms, live);
+}
+
+/**
+ * {@link fits} for any result queried with `untilMs` over a range ending
+ * at `rangeToMs`.
+ */
+export function fitsUntil(
+  untilMs: number | null,
+  rangeToMs: number,
+  live: Live | null,
+): boolean {
+  if (live === null) return untilMs === null;
+  if (untilMs === live.settled_ms) return true;
   // A range that ended before the settled point holds no live time.
-  return q.untilMs === null && q.stats.summary.range.to_ms <= live.settled_ms;
+  return untilMs === null && rangeToMs <= live.settled_ms;
 }
 
 const inRange = (r: TimeRange, day: TimeRange) =>
   day.from_ms >= r.from_ms && day.from_ms < r.to_ms;
+
+/** A row's live time in the range, and whether it is in front now. */
+export interface LiveRowTime {
+  ms: number;
+  current: boolean;
+}
+
+/**
+ * Live time per site (`"sites"`) or page (`"pages"`) over the days of
+ * `range` (task 4.10), by key.
+ */
+export function liveRows(
+  live: Live | null,
+  range: TimeRange,
+  which: "sites" | "pages",
+): Map<string, LiveRowTime> {
+  const out = new Map<string, LiveRowTime>();
+  for (const d of live?.days ?? []) {
+    if (!inRange(range, d.range)) continue;
+    for (const r of d[which]) {
+      const t = out.get(r.key) ?? { ms: 0, current: false };
+      out.set(r.key, { ms: t.ms + r.used_ms, current: t.current || r.current });
+    }
+  }
+  return out;
+}
+
+/**
+ * `top` with the live time of its sites added (task 4.10; precondition:
+ * {@link fitsUntil}), and the domain in front, if listed. The order stays
+ * as stored: rows do not jump every second.
+ */
+export function topWithLive(
+  top: Top,
+  live: Live | null,
+): { top: Top; current: string | null } {
+  const rows = liveRows(live, top.range, "sites");
+  let current: string | null = null;
+  const entries = top.entries.map((e) => {
+    if (e.key.type !== "site") return e;
+    const r = rows.get(e.key.domain);
+    if (!r) return e;
+    if (r.current) current = e.key.domain;
+    return { ...e, used_ms: e.used_ms + r.ms };
+  });
+  return { top: { ...top, entries }, current };
+}
+
+/** `detail` with the live time of its pages added, and the URL in front. */
+export function detailWithLive(
+  detail: Detail,
+  live: Live | null,
+): { detail: Detail; current: string | null } {
+  const rows = liveRows(live, detail.range, "pages");
+  let current: string | null = null;
+  const entries = detail.entries.map((e) => {
+    const r = e.url === null ? undefined : rows.get(e.url);
+    if (!r) return e;
+    if (r.current) current = e.url;
+    return { ...e, used_ms: e.used_ms + r.ms };
+  });
+  return { detail: { ...detail, entries }, current };
+}
 
 function addBlock(b: BlockTotals, l: LiveTotals | null): ShownBlockTotals {
   const pending = l?.pending_ms ?? 0;
@@ -137,6 +216,7 @@ export function withLive(stats: DashboardStats, live: Live | null): ShownStats {
     desktop_ms: s.desktop_ms + sum((t) => t.desktop_ms),
     used_ms: active + passive + afk + pending,
   };
+  const sites = stats.sites ? topWithLive(stats.sites, live) : null;
   const strips = stats.strips.map((strip) => {
     const d = days.find((x) => x.day === strip.day);
     return d ? { ...strip, bars: [...strip.bars, ...d.bars] } : strip;
@@ -149,7 +229,8 @@ export function withLive(stats: DashboardStats, live: Live | null): ShownStats {
       apps: addBlock(stats.blocks.apps, blockSum("apps")),
     },
     strips,
-    sites: stats.sites ?? null,
+    sites: sites?.top ?? null,
+    currentSite: sites?.current ?? null,
   };
 }
 

@@ -166,6 +166,7 @@ pub fn run() {
             {
                 overlay::init(app.handle(), &conn);
             }
+            app.manage(live::LiveDetail::default());
             live::spawn_emitter(app.handle().clone());
             app.manage(tracking::Shown::default());
             tray::create(app.handle())?;
@@ -185,6 +186,7 @@ pub fn run() {
             commands::stats_blocks,
             commands::stats_top,
             commands::stats_block_detail,
+            live::live_set_detail,
             commands::stats_strips,
             commands::stats_current_day,
             commands::settings_get,

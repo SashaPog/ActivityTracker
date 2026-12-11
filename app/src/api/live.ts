@@ -1,4 +1,5 @@
 import { listen, type UnlistenFn } from "@tauri-apps/api/event";
+import { call } from "./error";
 import type { DayKey, StripBar, TimeRange } from "./stats";
 
 /** The event Rust sends every second while a window is open (task 3.5.1). */
@@ -14,6 +15,17 @@ export interface LiveTotals {
   desktop_ms: number;
 }
 
+/**
+ * Live used time (incl. pending) of a site (`key`: registrable domain, or
+ * `(browser)`) or a page (`key`: normalized URL), task 4.10.
+ */
+export interface LiveRow {
+  key: string;
+  used_ms: number;
+  /** The site or page in front now: its row ticks. */
+  current: boolean;
+}
+
 export interface LiveDay {
   day: DayKey;
   range: TimeRange;
@@ -21,6 +33,10 @@ export interface LiveDay {
   blocks: { browser: LiveTotals; games: LiveTotals; apps: LiveTotals };
   /** Live strip bars; `pending` ones are tentative. */
   bars: StripBar[];
+  /** Browser block sites with live time. */
+  sites: LiveRow[];
+  /** Their pages; only while Detailed is shown ({@link liveSetDetail}). */
+  pages: LiveRow[];
 }
 
 /** What is in front, privacy-filtered: names only, never titles. */
@@ -61,4 +77,12 @@ export function onLive(onUpdate: (live: Live) => void): Promise<UnlistenFn> {
   return listen<Live>(LIVE_EVENT, (e) => {
     onUpdate(e.payload);
   });
+}
+
+/**
+ * Tells Rust whether the dashboard shows Detailed: only then does the
+ * `live` event carry live time per page (task 4.10).
+ */
+export function liveSetDetail(on: boolean): Promise<undefined> {
+  return call<undefined>("live_set_detail", { on });
 }
