@@ -249,6 +249,18 @@ pub fn live_set_detail(detail: TauriState<'_, LiveDetail>, on: bool) {
     detail.set(on);
 }
 
+/// The `live` payload right now (task 4.10.1): the dashboard asks for it
+/// when its window opens or gets the focus, so it shows the time not yet
+/// saved at once instead of at the next event. `None` without a tracker.
+#[tauri::command]
+pub fn live_now(app: AppHandle) -> Option<LiveDto> {
+    let tracker = app.try_state::<Tracker>()?;
+    let snap = snapshot(&tracker);
+    let pages = app.state::<LiveDetail>().get();
+    let conn = tracker.reader.lock().ok()?;
+    live_payload(&conn, snap.as_ref(), pages)
+}
+
 /// The payload for `snap`, with days in `tz` and the stored
 /// `day_start_hour`; live time per page only with `pages`.
 pub fn live_dto_in<Tz: TimeZone>(

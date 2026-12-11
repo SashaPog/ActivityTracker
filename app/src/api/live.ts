@@ -80,6 +80,14 @@ export function onLive(onUpdate: (live: Live) => void): Promise<UnlistenFn> {
 }
 
 /**
+ * The `live` payload right now (task 4.10.1), `null` without a tracker:
+ * asked for when the window opens or gets the focus.
+ */
+export function liveNow(): Promise<Live | null> {
+  return call<Live | null>("live_now");
+}
+
+/**
  * Tells Rust whether the dashboard shows Detailed: only then does the
  * `live` event carry live time per page (task 4.10).
  */

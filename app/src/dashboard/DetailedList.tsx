@@ -13,7 +13,7 @@ import { formatDuration } from "../format";
 import { icons } from "../shell/icons";
 import { SiteTile } from "../site/SiteTile";
 import { DETAIL_PAGE, detailRows, expandable, moreCount } from "./detail";
-import { detailWithLive, fitsUntil, topWithLive } from "./live";
+import { detailWithLive, fitsUntil, queryUntil, topWithLive } from "./live";
 import { topRows } from "./top";
 import type { StatsQuery } from "./useDashboardStats";
 
@@ -75,11 +75,24 @@ function useFittingLive(
   return last !== null && fits(last) ? last : null;
 }
 
-/** A duration; with `seconds` (the row in front, on Today) it ticks. */
+/** A duration, with seconds when the dashboard setting is on (4.10.1). */
 const fmt = (ms: number, seconds: boolean) => formatDuration(ms, { seconds });
 
-const queryDeps = (q: StatsQuery) =>
-  `${q.key}:${String(q.untilMs)}:${String(q.version)}`;
+/**
+ * The settled point the lists query up to: taken from the live event
+ * itself, so they re-query together with the totals, not one round trip
+ * later (task 4.10.1).
+ */
+function listUntil(
+  query: StatsQuery,
+  live: Live | null,
+  rangeToMs: number | null,
+): number | null {
+  return live === null ? query.untilMs : queryUntil(live, rangeToMs);
+}
+
+const queryDeps = (q: StatsQuery, until: number | null) =>
+  `${q.key}:${String(until)}:${String(q.version)}`;
 
 /** "Show 20 more" under a list, while some are left out. */
 function ShowMore({
@@ -105,8 +118,8 @@ function ShowMore({
  * Detailed lite (task 4.9, SPEC §9.2): a block's entries for the range,
  * most used first, 20 at a time. Sites open to their pages/videos, apps to
  * their window titles; games show played and AFK time. Stored time follows
- * the 10 s flushes; the site and page in front add their live time and, on
- * Today, tick with seconds (task 4.10).
+ * the 10 s flushes; sites and pages add their live time (task 4.10), so the
+ * one in front ticks; with the seconds setting every row shows seconds.
  */
 export function DetailedList({
   query,
@@ -117,17 +130,19 @@ export function DetailedList({
   query: StatsQuery;
   block: Block;
   live: Live | null;
-  /** Show seconds on the row in front (Today's day view). */
+  /** Every row shows seconds (dashboard setting). */
   seconds: boolean;
 }) {
   const [limit, setLimit] = useState(DETAIL_PAGE);
+  const [rangeTo, setRangeTo] = useState<number | null>(null);
+  const until = listUntil(query, live, rangeTo);
   const { data: loaded, error } = useLoaded<Loaded<Top>>(
     () =>
-      statsTop(query.arg, block, limit, query.untilMs).then((value) => ({
-        value,
-        untilMs: query.untilMs,
-      })),
-    `${queryDeps(query)}:${String(limit)}`,
+      statsTop(query.arg, block, limit, until).then((value) => {
+        setRangeTo(value.range.to_ms);
+        return { value, untilMs: until };
+      }),
+    `${queryDeps(query, until)}:${String(limit)}`,
   );
   const fitting = useFittingLive(loaded, live);
   if (error) return <p className="error">{error}</p>;
@@ -155,12 +170,7 @@ export function DetailedList({
               tile={<SiteTile tile={r.tile} />}
               pct={r.pct}
               live={live}
-              seconds={
-                seconds &&
-                entry.key.type === "site" &&
-                entry.key.domain === shown.current
-              }
-              pageSeconds={seconds}
+              seconds={seconds}
             />
           );
         })}
@@ -186,7 +196,6 @@ function DetailedRow({
   pct,
   live,
   seconds,
-  pageSeconds,
 }: {
   query: StatsQuery;
   block: Block;
@@ -195,10 +204,7 @@ function DetailedRow({
   tile: React.ReactNode;
   pct: number;
   live: Live | null;
-  /** This row is the site in front on Today: it shows seconds. */
   seconds: boolean;
-  /** Seconds for the page in front, if this site has it. */
-  pageSeconds: boolean;
 }) {
   const [open, setOpen] = useState(false);
   const canOpen = block !== "games" && expandable(entry.key);
@@ -248,7 +254,7 @@ function DetailedRow({
           block={block}
           entry={entry}
           live={live}
-          seconds={pageSeconds}
+          seconds={seconds}
         />
       )}
     </li>
@@ -270,21 +276,26 @@ function Children({
   seconds: boolean;
 }) {
   const [limit, setLimit] = useState(DETAIL_PAGE);
+  const [rangeTo, setRangeTo] = useState<number | null>(null);
+  const until = listUntil(query, live, rangeTo);
   const { data: loaded, error } = useLoaded<Loaded<Detail>>(
     () =>
-      statsBlockDetail(query.arg, block, entry.key, limit, query.untilMs).then(
-        (value) => ({ value, untilMs: query.untilMs }),
+      statsBlockDetail(query.arg, block, entry.key, limit, until).then(
+        (value) => {
+          setRangeTo(value.range.to_ms);
+          return { value, untilMs: until };
+        },
       ),
-    `${queryDeps(query)}:${String(limit)}`,
+    `${queryDeps(query, until)}:${String(limit)}`,
   );
   const fitting = useFittingLive(loaded, live);
   if (error) return <p className="error">{error}</p>;
   if (!loaded) return null;
   // Only a site's pages have live time (by URL).
-  const { detail: data, current } =
+  const data =
     entry.key.type === "site"
-      ? detailWithLive(loaded.value, fitting)
-      : { detail: loaded.value, current: null };
+      ? detailWithLive(loaded.value, fitting).detail
+      : loaded.value;
   const rows = detailRows(data);
   if (rows.length === 0) {
     return <p className="label detail-children">Nothing stored below this.</p>;
@@ -292,7 +303,7 @@ function Children({
   return (
     <div className="detail-children">
       <ul className="top-list">
-        {rows.map((r, i) => (
+        {rows.map((r) => (
           <li key={r.id}>
             <div className="top-row">
               <span
@@ -301,14 +312,7 @@ function Children({
               >
                 {r.label}
               </span>
-              <span className="top-time">
-                {fmt(
-                  r.usedMs,
-                  seconds &&
-                    current !== null &&
-                    data.entries[i]?.url === current,
-                )}
-              </span>
+              <span className="top-time">{fmt(r.usedMs, seconds)}</span>
             </div>
             <div className="top-bar">
               <span style={{ width: `${String(r.pct)}%` }} />

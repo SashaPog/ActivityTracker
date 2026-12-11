@@ -403,6 +403,8 @@ impl From<TopEntry> for TopEntryDto {
 pub struct SettingsDto {
     /// Hour (0–23) at which a day starts (SPEC §5.2).
     pub day_start_hour: u32,
+    /// Every dashboard duration shows seconds (task 4.10.1).
+    pub show_seconds: bool,
 }
 
 /// What a strip bar shows (SPEC §9.2 day strip).
@@ -585,6 +587,7 @@ fn set_app_kind_in(conn: &Connection, id: i64, kind: Option<AppKindArg>) -> CmdR
 fn settings_in(conn: &Connection) -> CmdResult<SettingsDto> {
     Ok(SettingsDto {
         day_start_hour: tracker_core::db::settings::day_start_hour(conn)?,
+        show_seconds: tracker_core::db::settings::dashboard_show_seconds(conn)?,
     })
 }
 
@@ -675,6 +678,15 @@ pub fn stats_current_day(tracker: State<'_, Tracker>) -> CmdResult<String> {
 pub fn settings_get(tracker: State<'_, Tracker>) -> CmdResult<SettingsDto> {
     let conn = lock_reader(&tracker)?;
     settings_in(&conn)
+}
+
+/// Settings → General → "Show seconds" on the dashboard (task 4.10.1).
+#[tauri::command]
+pub fn settings_set_show_seconds(tracker: State<'_, Tracker>, on: bool) -> CmdResult<()> {
+    // The reader is read-only; a short-lived writer is fine for a rare edit.
+    let conn = tracker_core::db::open(&tracker.db_path)?;
+    tracker_core::db::settings::set_dashboard_show_seconds(&conn, on)?;
+    Ok(())
 }
 
 /// Sets an app's kind by hand, or with `kind: null` hands it back to
@@ -939,7 +951,7 @@ mod tests {
         let conn = tracker_core::db::open_in_memory().expect("db");
         assert_eq!(
             serde_json::to_value(settings_in(&conn).expect("settings")).expect("json"),
-            json!({"day_start_hour": 4})
+            json!({"day_start_hour": 4, "show_seconds": true})
         );
         conn.execute(
             "INSERT INTO settings (key, value) VALUES ('day_start_hour', '6')",

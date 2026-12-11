@@ -187,6 +187,8 @@ pub fn run() {
             commands::stats_top,
             commands::stats_block_detail,
             live::live_set_detail,
+            live::live_now,
+            commands::settings_set_show_seconds,
             commands::stats_strips,
             commands::stats_current_day,
             commands::settings_get,

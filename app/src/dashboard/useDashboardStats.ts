@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import {
+  liveNow,
   onLive,
   statsBlocks,
   statsStrips,
@@ -44,10 +45,27 @@ function useLive(): { live: Live | null; lastAt: React.RefObject<number> } {
   useEffect(() => {
     let unlisten: (() => void) | undefined;
     let cancelled = false;
-    void onLive((l) => {
+    const take = (l: Live) => {
       lastAt.current = Date.now();
       setLive(l);
-    }).then(
+    };
+    // Opening the window or coming back to it shows the time not yet saved
+    // at once, without waiting for the next event (task 4.10.1).
+    const now = () => {
+      liveNow().then(
+        (l) => {
+          if (!cancelled && l) take(l);
+        },
+        () => undefined,
+      );
+    };
+    const onVisible = () => {
+      if (document.visibilityState === "visible") now();
+    };
+    now();
+    window.addEventListener("focus", now);
+    document.addEventListener("visibilitychange", onVisible);
+    void onLive(take).then(
       (u) => {
         if (cancelled) u();
         else unlisten = u;
@@ -59,6 +77,8 @@ function useLive(): { live: Live | null; lastAt: React.RefObject<number> } {
     return () => {
       cancelled = true;
       unlisten?.();
+      window.removeEventListener("focus", now);
+      document.removeEventListener("visibilitychange", onVisible);
     };
   }, []);
   return { live, lastAt };

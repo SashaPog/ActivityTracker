@@ -1,6 +1,7 @@
-import { useEffect, type ReactNode } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import {
   liveSetDetail,
+  settingsGet,
   type Block,
   type DayKey,
   type Live,
@@ -14,11 +15,6 @@ import type { ShownBlockTotals, ShownSummary } from "./live";
 import { NowBar } from "./NowBar";
 import { usedParts, type UsedPart } from "./summary";
 
-/**
- * Live timers show seconds on Today (task 3.5.4). A setting in P.3 ("Show
- * seconds in live timers", default on) will drive this.
- */
-const SHOW_LIVE_SECONDS = true as boolean;
 import { TimelineCard } from "./TimelineCard";
 import { topRows } from "./top";
 import {
@@ -56,8 +52,21 @@ export function Dashboard({
       if (wantPages) void liveSetDetail(false).catch(() => undefined);
     };
   }, [wantPages]);
-  // Seconds only where time runs live: today's day view.
-  const seconds = SHOW_LIVE_SECONDS && isCurrent && kind === "day";
+  // Settings → General → "Show seconds" (task 4.10.1, default on): every
+  // duration on the dashboard shows seconds; off: minutes.
+  const [seconds, setSeconds] = useState(true);
+  useEffect(() => {
+    let cancelled = false;
+    settingsGet().then(
+      (s) => {
+        if (!cancelled) setSeconds(s.show_seconds);
+      },
+      () => undefined,
+    );
+    return () => {
+      cancelled = true;
+    };
+  }, []);
   return (
     <>
       {error && <p className="error">{error}</p>}
@@ -80,7 +89,6 @@ export function Dashboard({
               totals={stats.blocks.browser}
               seconds={seconds}
               top={stats.sites}
-              currentSite={stats.currentSite ?? null}
               moreNoun="sites"
               live={live}
               detailed={detailed}
@@ -151,7 +159,7 @@ function SummaryCard({
 }: {
   summary: ShownSummary;
   label: string;
-  /** Show seconds (live on Today), else minutes. */
+  /** Show seconds (dashboard setting), else minutes. */
   seconds: boolean;
 }) {
   // Under a minute every duration shows seconds anyway (SPEC §9.1).
@@ -202,7 +210,6 @@ function BlockCard({
   games = false,
   seconds,
   top,
-  currentSite = null,
   moreNoun,
   live,
   detailed,
@@ -212,12 +219,10 @@ function BlockCard({
   icon: ReactNode;
   totals: ShownBlockTotals;
   games?: boolean;
-  /** Show seconds (live on Today), else minutes. */
+  /** Show seconds (dashboard setting), else minutes. */
   seconds: boolean;
   /** Top entries listed under the number (Browser: sites, task 4.6). */
   top?: Top | null;
-  /** The listed site in front now: its row ticks with seconds. */
-  currentSite?: string | null;
   /** "+ N more <noun>". */
   moreNoun?: string;
   live: Live | null;
@@ -251,11 +256,7 @@ function BlockCard({
         />
       ) : (
         top !== undefined && (
-          <TopList
-            top={top}
-            noun={moreNoun ?? "more"}
-            current={seconds ? currentSite : null}
-          />
+          <TopList top={top} noun={moreNoun ?? "more"} seconds={seconds} />
         )
       )}
     </article>
@@ -264,17 +265,17 @@ function BlockCard({
 
 /**
  * A block's top entries with bars scaled to the largest, and "+ N more"
- * (task 4.6). Stored + live time (task 4.10): only the site in front
- * (`current`, on Today) ticks, with seconds; the others stay still.
+ * (task 4.6). Stored + live time (task 4.10): the site in front ticks;
+ * the others stay still. Seconds per the dashboard setting (4.10.1).
  */
 function TopList({
   top,
   noun,
-  current,
+  seconds,
 }: {
   top: Top | null;
   noun: string;
-  current: string | null;
+  seconds: boolean;
 }) {
   const { rows, more } = topRows(top, TOP_SITES);
   if (rows.length === 0) return null;
@@ -289,9 +290,7 @@ function TopList({
                 {r.label}
               </span>
               <span className="top-time">
-                {formatDuration(r.usedMs, {
-                  seconds: current !== null && r.id === `site:${current}`,
-                })}
+                {formatDuration(r.usedMs, { seconds })}
               </span>
             </div>
             <div className="top-bar">

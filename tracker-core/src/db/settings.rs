@@ -15,6 +15,8 @@ pub const PAUSED_UNTIL_MS: &str = "tracking.paused_until_ms";
 pub const POPUP_SHOW_SECONDS: &str = "popup.show_seconds";
 
 /// Settings key for the hour the day starts at (SPEC §5.2).
+/// Dashboard → every duration shows seconds (task 4.10.1); default on.
+pub const DASHBOARD_SHOW_SECONDS: &str = "dashboard.show_seconds";
 pub const DAY_START_HOUR: &str = "day_start_hour";
 /// Default for [`DAY_START_HOUR`].
 pub const DEFAULT_DAY_START_HOUR: u32 = 4;
@@ -86,33 +88,47 @@ pub fn set_paused_until(conn: &Connection, pause: Option<Pause>) -> Result<()> {
     Ok(())
 }
 
+/// A `true` / `false` setting; unset or invalid gives `default`.
+fn bool_setting(conn: &Connection, key: &str, default: bool) -> Result<bool> {
+    Ok(match get_setting(conn, key)?.as_deref().map(str::trim) {
+        Some("false") => false,
+        Some("true") => true,
+        None => default,
+        Some(raw) => {
+            tracing::warn!(
+                key,
+                len = raw.len(),
+                "invalid setting value; using the default"
+            );
+            default
+        }
+    })
+}
+
+fn set_bool_setting(conn: &Connection, key: &str, on: bool) -> Result<()> {
+    conn.execute(
+        "INSERT OR REPLACE INTO settings (key, value) VALUES (?1, ?2)",
+        [key, if on { "true" } else { "false" }],
+    )?;
+    Ok(())
+}
+
 /// [`POPUP_SHOW_SECONDS`]; unset or invalid gives the default, on.
 pub fn popup_show_seconds(conn: &Connection) -> Result<bool> {
-    Ok(
-        match get_setting(conn, POPUP_SHOW_SECONDS)?
-            .as_deref()
-            .map(str::trim)
-        {
-            Some("false") => false,
-            Some("true") | None => true,
-            Some(raw) => {
-                tracing::warn!(
-                    key = POPUP_SHOW_SECONDS,
-                    len = raw.len(),
-                    "invalid setting value; using the default"
-                );
-                true
-            }
-        },
-    )
+    bool_setting(conn, POPUP_SHOW_SECONDS, true)
 }
 
 pub fn set_popup_show_seconds(conn: &Connection, on: bool) -> Result<()> {
-    conn.execute(
-        "INSERT OR REPLACE INTO settings (key, value) VALUES (?1, ?2)",
-        [POPUP_SHOW_SECONDS, if on { "true" } else { "false" }],
-    )?;
-    Ok(())
+    set_bool_setting(conn, POPUP_SHOW_SECONDS, on)
+}
+
+/// [`DASHBOARD_SHOW_SECONDS`]; unset or invalid gives the default, on.
+pub fn dashboard_show_seconds(conn: &Connection) -> Result<bool> {
+    bool_setting(conn, DASHBOARD_SHOW_SECONDS, true)
+}
+
+pub fn set_dashboard_show_seconds(conn: &Connection, on: bool) -> Result<()> {
+    set_bool_setting(conn, DASHBOARD_SHOW_SECONDS, on)
 }
 
 #[cfg(test)]
@@ -130,6 +146,10 @@ mod tests {
         assert!(popup_show_seconds(&conn).expect("get"));
         set(&conn, POPUP_SHOW_SECONDS, "\"x\"");
         assert!(popup_show_seconds(&conn).expect("get"), "invalid: default");
+        assert!(dashboard_show_seconds(&conn).expect("get"));
+        set_dashboard_show_seconds(&conn, false).expect("set");
+        assert!(!dashboard_show_seconds(&conn).expect("get"));
+        assert!(popup_show_seconds(&conn).expect("get"), "separate keys");
     }
 
     fn set(conn: &Connection, key: &str, value: &str) {

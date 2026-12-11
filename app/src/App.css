@@ -30,14 +30,18 @@ button:disabled {
 
 /* Shell (SPEC §9.1) */
 
+/* The sidebar stays put; only the main column scrolls (task 4.10.1). */
 .shell {
   display: flex;
-  min-height: 100vh;
+  height: 100vh;
+  overflow: hidden;
 }
 
 .nav {
   width: 220px;
   flex-shrink: 0;
+  height: 100vh;
+  overflow-y: auto;
   box-sizing: border-box;
   padding: var(--space-6) 14px;
   background: var(--sidebar);
@@ -180,6 +184,8 @@ button:disabled {
 .main {
   flex: 1;
   min-width: 0;
+  height: 100vh;
+  overflow-y: auto;
   box-sizing: border-box;
   padding: var(--space-7) var(--space-8) 40px;
   display: flex;
