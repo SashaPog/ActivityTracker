@@ -46,25 +46,27 @@ Out of MVP (phase 8): goals and limits, Pomodoro focus mode, history search, edi
 Cargo.toml                 workspace: tracker-core, native-host, app/src-tauri, devtools
 tracker-core/              Rust library: model, collector, state machine, privacy, categories, db, stats, platform
   src/model.rs             Heartbeat, Segment, State, Layer, ids
-  src/collector/           merger.rs, state.rs (AFK machine), pending.rs, away.rs, live.rs (live snapshot), mod.rs
+  src/logging.rs           size-rotated log file (§10)
+  src/collector/           merger.rs, state.rs (AFK machine), pending.rs, away.rs, live.rs (live snapshot), browser.rs (tab attribution), mod.rs
   src/privacy/             rules.rs, hash.rs, pin.rs, dpapi.rs
   src/categories/          rules.rs, seed.rs
   src/db/                  schema.rs, migrations/, repo.rs (writes), settings.rs, backup.rs (§10.1)
   src/flavour.rs           prod/dev names (§0, §7.1)
   src/pause.rs             pause switch (§6.6)
-  src/stats/               aggregates, timeline, heatmap, focus sessions
-  src/browser/             protocol.rs (message types, framing), hub.rs (connections), pipe_server.rs, registration.rs
+  src/stats/               range.rs, summary.rs, blocks.rs, top.rs, strip.rs, live.rs; later timeline, heatmap, focus sessions
+  src/overlay/             settings.rs, view.rs (widget view models), place.rs (positions) (§9.10)
+  src/browser/             protocol.rs (message types, framing), hub.rs (connections), pipe_server.rs, registration.rs, url.rs (§5.1), psl.rs
   src/platform/windows/    pipe.rs, registry.rs, window.rs, idle.rs, gamepad.rs, audio.rs, mic.rs, fullscreen.rs, events.rs, process.rs, dialog.rs, instance.rs
   src/runtime.rs           spawns threads, wires channels, shutdown
 native-host/               tiny Rust bin: Chrome stdio <-> named pipe relay (no Tauri, no SQLite)
 devtools/                  development helpers, not shipped: copy-prod-db (§10.1)
 app/                       Tauri 2 + React + TS (pnpm)
-  src-tauri/src/           commands.rs, tray.rs, tracking.rs, live.rs, lib.rs
+  src-tauri/src/           commands.rs, tray.rs, tracking.rs, live.rs, overlay.rs, browser.rs, autostart.rs, lib.rs
   src-tauri/tauri.dev.conf.json   dev flavour overlay (§10.1)
   scripts/tauri.mjs        `pnpm tauri` wrapper: adds the dev overlay to `tauri dev`
-  src/                     React UI: pages/, components/, charts/, api/ (typed invoke wrappers)
+  src/                     React UI: shell/, dashboard/, settings/, overlay/, charts/, styles/ (tokens.css), api/ (typed invoke wrappers)
 browser-extension/         MV3 extension, plain JS (ES modules, `// @ts-check`), no build step
-docs/                      SPEC.md, TASKS.md, DESIGN.md, RELEASE.md
+docs/                      SPEC.md, TASKS.md, DESIGN.md, RELEASE.md, PERF.md, design/ (mockups)
 CHANGELOG.md               one entry per release
 ```
 
@@ -364,7 +366,7 @@ ALTER TABLE urls ADD COLUMN genre_id INTEGER REFERENCES genres(id);       -- lat
 --   match_type IN ('app','domain','url_prefix','genre','title'); genre pattern: genre name, case-insensitive
 ```
 
-Settings keys: `day_start_hour` (0–23, default 4), `afk.default_s`, `afk.browser_s`, `afk.game_s`, `ui.default_level`, `ui.block_levels` (JSON map), `pin.hash` (Argon2id PHC string), `pin.detailed_requires_pin`, `pin.failures`, `pin.locked_until_ms`, `tracking.paused_until_ms`, `tracking.private_mode`, `blacklist.apps` (JSON array; same effect as an ignore app rule without `record_duration`), `url.query_allowlist` (JSON map domain → keys), `app.last_version` (§10.1), `overlay.enabled`, `overlay.visible`, `overlay.hotkey`, `overlay.layout`, `overlay.position`, `overlay.widgets`, `overlay.opacity`, `overlay.auto_hide`, `overlay.session_rule` (`keep` default / `restart`), `overlay.session_keep_min` (1–30, default 5) (§9.10).
+Settings keys: `day_start_hour` (0–23, default 4), `afk.default_s`, `afk.browser_s`, `afk.game_s`, `ui.default_level`, `ui.block_levels` (JSON map), `pin.hash` (Argon2id PHC string), `pin.detailed_requires_pin`, `pin.failures`, `pin.locked_until_ms`, `tracking.paused_until_ms`, `tracking.private_mode`, `blacklist.apps` (JSON array; same effect as an ignore app rule without `record_duration`), `url.query_allowlist` (JSON map domain → keys), `app.last_version` (§10.1), `overlay.enabled`, `overlay.visible`, `overlay.hotkey`, `overlay.layout`, `overlay.position`, `overlay.widgets`, `overlay.opacity`, `overlay.auto_hide`, `overlay.session_rule` (`keep` default / `restart`), `overlay.session_keep_min` (1–30, default 5) (§9.10); the 3.11 key `overlay.items` is still read once to migrate it (§9.10).
 
 ### 5.1 URL normalization
 
@@ -671,7 +673,7 @@ Blocks: **Browser**, **Games**, **Apps**, plus summary cards (Active/Passive/AFK
 Sub-sections in a list on the left of the page (task 3.12), one page each; the first is open by default:
 
 - **General:** "Start with Windows" (prod only; dev shows a note instead, task 3.8); day start hour later (P.3).
-- **Overlay** (§9.10): the enable switch, shown now, hotkey (with the "held by another app" warning), layout, widgets (on, items, order or corner), position and Move, opacity, auto-hide; the exclusive-fullscreen note.
+- **Overlay** (§9.10): the enable switch, shown now, hotkey (with the "held by another app" warning), layout, widgets (on, items, order or corner), position and Move, session rule (restart on switch / keep for N min, task 3.12.1), opacity, auto-hide; the exclusive-fullscreen note.
 - **Tracking:** AFK global/browser/game thresholds and per-app overrides (table of seen apps with kind, threshold and passive policy) arrive with 5.5; the browser extension status (per browser, extension ID, "re-register native host") with phase 4. Until then the page says so.
 - **Data:** DB location and size (`data_info`); **About** (version).
 
@@ -731,9 +733,9 @@ Small always-on-top panels over whatever is in front (any app, not only games) w
 - **Hotkey:** global, configurable (`overlay.hotkey`, default `Ctrl+Shift+O`; `tauri-plugin-global-shortcut`); it toggles `overlay.visible`. If registering fails (another app holds the shortcut), Settings shows a warning with the shortcut and the overlay can still be toggled from Settings; it is not retried until the hotkey or the switch changes. A changed hotkey is applied at once (old one unregistered first).
 - **Widgets** (`overlay.widgets`), any combination on (default: only B), each with its own item toggles:
   - **A `pill`, Mini pill:** one line: `app` (dot in the state color + name), `session` (session time), `afk` (AFK during this session).
-  - **B `card`, Card:** `state` (header: dot, name, state badge), `session` (session time, big), `bar` (today's active / passive / AFK / pending bar, all apps), `today` (today's used and AFK), `game` (with a game in front: "<game> · played … · AFK …", today).
+  - **B `card`, Card:** `state` (header: dot, name, state badge), `session` (session time, big), `bar` (today's active / passive / AFK / pending bar, all apps), `today` (today's used and AFK), `app_today` (the app-today line and, with a browser in front, its site line; see Content below; `game` before task 3.12.1).
   - **C `blocks`, Blocks:** `app` (header: name and session time), `browser`, `games`, `apps` (today's used time per block with bars scaled to the largest, as in Compact), `today` (today's used, footer). (A D "Categories" widget follows in task 7.12.)
-  - **Session:** since the app in front last came to the front; AFK does not restart it; Away, Desktop or another app in front does. Its AFK is the AFK time of the same app (or alias / private time) since then. Shown as a clock (`1:12:04`); other durations as elsewhere (§9.1). Desktop and Away show as such, without a session.
+  - **Session:** the time of the app in front (or alias / private time) since its session started, under the session rule below (default: a break of up to 5 min in another app does not restart it; AFK never does; Away always does). Its AFK is that identity's AFK time in the session. Shown as a clock (`1:12:04`); other durations as elsewhere (§9.1). Desktop and Away show as such, without a session.
 - **Layout** (`overlay.layout`): `combined` (default: the widgets that are on, stacked in `overlay.widgets.order` in one panel with an 8 px gap, placed and moved together by `overlay.position`) or `separate` (each widget its own panel and window, placed by its own `position`; widgets that share a corner preset are stacked at that corner in `order`).
 - **Position:** a corner preset (`top_left` / `top_right` / `bottom_left` / `bottom_right`, default `top_right`, 16 px from the work area edges of the monitor the window in front is on) or a custom position saved by Move mode: the monitor (by device name) and the window's top-left offset in physical px from that monitor's work area. A custom position is used on its monitor; if that monitor is gone, it falls back to the primary monitor; in both cases it is clamped so the whole panel is on the work area (e.g. after a resolution change). Combined uses `overlay.position`; Separate uses each widget's `position`.
 - **Move mode** (a "Move" button in Settings): every panel that is on is shown, becomes interactive (not click-through, may take focus) with a visible frame and a Done / Cancel bar, and can be dragged anywhere. "Done" on any panel (or Esc) saves the custom position of every panel (Combined: the one panel; Separate: each widget) and makes them click-through again; "Cancel" keeps the old positions. A corner preset picked in Settings replaces a custom position.
@@ -743,7 +745,7 @@ Small always-on-top panels over whatever is in front (any app, not only games) w
 - **Opacity:** `overlay.opacity`, 30–100 %, default 85 %. It fades the panel, not the text.
 - **Auto-hide:** `overlay.auto_hide`: `off` (default) or `games` (shown only while a `game`-kind app is in front; it hides when another app comes to the front and comes back with a game, if visible is on). Move mode ignores auto-hide.
 - **Commands:** `overlay_get` (settings, hotkey warning, Move mode), `overlay_set(settings)` (validated, stored and applied at once), `overlay_move_start`, `overlay_move_end(save)`. Events: `overlay` (content, to each overlay window with its own widgets, once a second; each window listens on itself, not globally, and the `overlay` capability covers the labels `overlay` and `overlay-*`) and `overlay-changed` (to the dashboard when the hotkey or Move mode changed something).
-- **Settings:** the Overlay page of Settings (§9.7) with all of the above: the switch, shown now, hotkey, layout, the widgets (on, items, order in Combined, corner in Separate), position and Move, opacity and auto-hide; the P.3 settings store takes these keys over.
+- **Settings:** the Overlay page of Settings (§9.7) with all of the above: the switch, shown now, hotkey, layout, the widgets (on, items, order in Combined, corner in Separate), position and Move, the session rule, opacity and auto-hide; the P.3 settings store takes these keys over.
 - **Resource budget:** the window, and so its WebView, exists only while shown; hidden (by the hotkey, auto-hide or the switch) means destroyed, as with the dashboard. The 50 MB budget (§0) is for the app with the dashboard and the overlay closed. Shown, the overlay costs WebView2's processes (~78 MB in a release build with the dashboard closed and one panel; each further Separate panel ~17–20 MB, `docs/PERF.md`): **accepted** by the owner after 3.11, because the overlay is opt-in, hidden costs nothing and the cost is documented. While enabled and hidden with auto-hide `games`, a once-a-second check of the front app's kind decides when to show it; nothing else runs. A native layered Win32 window drawing the text itself (no WebView) stays a fallback idea for later.
 
 ## 10. Non-functional requirements
