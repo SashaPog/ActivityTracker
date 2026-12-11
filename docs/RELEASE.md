@@ -40,6 +40,11 @@ shows the path).
 - **First install:** in Chrome open `chrome://extensions`, turn on
   Developer mode, "Load unpacked" → that folder. The app registers the
   native host itself on every start.
+- **Each Chrome profile** needs its own "Load unpacked" to see its sites
+  (a profile without it counts as "No site data"). To count incognito
+  windows as Private time, open the extension's Details and turn on
+  "Allow in Incognito" (in each profile). Settings → Tracking shows the
+  number of connected profiles and whether it is on.
 - **After each update:** the installer replaces the folder; click reload
   (↻) on "Activity Tracker" in `chrome://extensions`.
 

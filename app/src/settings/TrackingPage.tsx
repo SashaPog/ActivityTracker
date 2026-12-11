@@ -162,6 +162,11 @@ function BrowserExtensionCard() {
               </li>
               <li>The status above turns Connected within a few seconds.</li>
             </ol>
+            <span className="settings-hint">
+              Install the extension in each Chrome profile to see its sites;
+              turn on Allow in Incognito so private windows count as Private
+              time.
+            </span>
           </div>
         </>
       )}

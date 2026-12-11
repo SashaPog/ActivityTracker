@@ -42,24 +42,32 @@ export function nextBackoff(current) {
 /**
  * @param {string} browser
  * @param {string} extVersion
+ * @param {boolean} [incognitoAllowed]
  */
-export function helloMessage(browser, extVersion) {
-  return {
+export function helloMessage(browser, extVersion, incognitoAllowed) {
+  /** @type {{t: "hello", v: number, browser: string, ext_version: string, incognito_allowed?: boolean}} */
+  const msg = {
     t: "hello",
     v: PROTOCOL_VERSION,
     browser,
     ext_version: extVersion,
   };
+  // Task 4.12: "Allow in Incognito" is on (Settings → Tracking shows it).
+  if (incognitoAllowed !== undefined) msg.incognito_allowed = incognitoAllowed;
+  return msg;
 }
 
 /**
  * A `tab` message for the active tab of the focused window, or `null` when
- * the tab has no id or window (should not happen for a real tab).
- * @param {{id?: number, windowId?: number, url?: string, title?: string, audible?: boolean}} tab
+ * the tab has no id or window (should not happen for a real tab) or is an
+ * incognito tab: its URL and title never leave the browser (task 4.12).
+ * @param {{id?: number, windowId?: number, url?: string, title?: string, audible?: boolean, incognito?: boolean}} tab
  * @param {number} now
  */
 export function tabMessage(tab, now) {
-  if (tab.id === undefined || tab.windowId === undefined) return null;
+  if (tab.id === undefined || tab.windowId === undefined || tab.incognito) {
+    return null;
+  }
   return {
     t: "tab",
     v: PROTOCOL_VERSION,
@@ -124,21 +132,28 @@ export function siteColor(domain) {
 export const FOCUS_CHECK_MS = 2_000;
 
 /** The window types the extension watches: DevTools too (task 4.6.2). */
-export const WINDOW_TYPES = /** @type {const} */ (["normal", "popup", "devtools"]);
+export const WINDOW_TYPES = /** @type {const} */ ([
+  "normal",
+  "popup",
+  "devtools",
+]);
 
 /**
  * What to report for the last focused window (task 4.6.2). `focus_none`
  * only when no window of this profile is focused and no popup is open:
- * then an incognito window (which the extension cannot see) or another app
- * is in front. A DevTools window is a browser page, never private time.
- * @param {{id?: number, type?: string, focused: boolean} | null} win
- * @param {{id?: number, windowId?: number, url?: string, title?: string, audible?: boolean} | null} tab
+ * then another app, another profile or an incognito window the extension
+ * may not see is in front. A focused incognito window (seen only with
+ * "Allow in Incognito") is `incognito`, never its tab (task 4.12). A
+ * DevTools window is a browser page, never private time.
+ * @param {{id?: number, type?: string, focused: boolean, incognito?: boolean} | null} win
+ * @param {{id?: number, windowId?: number, url?: string, title?: string, audible?: boolean, incognito?: boolean} | null} tab
  *   the window's active tab (none for DevTools)
  * @param {boolean} popupOpen
  * @param {number} now
  */
 export function focusReport(win, tab, popupOpen, now) {
   if (!win || (!win.focused && !popupOpen)) return focusNoneMessage(now);
+  if (win.incognito || tab?.incognito) return incognitoMessage(now);
   if (win.type === "devtools") {
     return {
       t: "tab",
@@ -171,20 +186,32 @@ export function focusNoneMessage(now) {
   return { t: "focus_none", v: PROTOCOL_VERSION, ts: now };
 }
 
+/**
+ * An incognito window of this profile is focused (task 4.12): no URL, no
+ * title, no ids.
+ * @param {number} now
+ */
+export function incognitoMessage(now) {
+  return { t: "incognito", v: PROTOCOL_VERSION, ts: now };
+}
+
 /** @param {number} now */
 export function keepaliveMessage(now) {
   return { t: "keepalive", v: PROTOCOL_VERSION, ts: now };
 }
 
 /**
- * @param {ReadonlyArray<{id?: number, windowId?: number, url?: string, title?: string}>} tabs
+ * Incognito tabs are left out (task 4.12).
+ * @param {ReadonlyArray<{id?: number, windowId?: number, url?: string, title?: string, incognito?: boolean}>} tabs
  */
 export function audibleMessage(tabs) {
   return {
     t: "audible",
     v: PROTOCOL_VERSION,
     tabs: tabs
-      .filter((t) => t.id !== undefined && t.windowId !== undefined)
+      .filter(
+        (t) => t.id !== undefined && t.windowId !== undefined && !t.incognito,
+      )
       .map((t) => ({
         window_id: t.windowId ?? 0,
         tab_id: t.id ?? 0,

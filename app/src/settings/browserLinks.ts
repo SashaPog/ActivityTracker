@@ -26,7 +26,13 @@ export function linkRows(
       l.last_message_ms === null
         ? null
         : formatDuration(Math.max(0, nowMs - l.last_message_ms));
-    const version = l.ext_version ? ` · v${l.ext_version}` : "";
+    // Task 4.12: several profiles, and "Allow in Incognito" when known.
+    const profiles = l.profiles > 1 ? ` · ${l.profiles} profiles` : "";
+    const incognito =
+      l.incognito_allowed === null
+        ? ""
+        : ` · Allow in Incognito ${l.incognito_allowed ? "on" : "off"}`;
+    const version = `${l.ext_version ? ` · v${l.ext_version}` : ""}${profiles}${incognito}`;
     let detail: string;
     switch (l.state) {
       case "connected":

@@ -72,11 +72,17 @@ function render() {
 // browser window as still focused (task 4.7.1).
 chrome.runtime.connect({ name: POPUP_PORT });
 
-/** The URL of the active tab of this popup's own window (task 4.7.1). */
+/**
+ * The URL of the active tab of this popup's own window (task 4.7.1); none
+ * in an incognito window (task 4.12).
+ */
 async function ownTabUrl() {
   try {
-    const [tab] = await chrome.tabs.query({ active: true, currentWindow: true });
-    return tab?.url;
+    const [tab] = await chrome.tabs.query({
+      active: true,
+      currentWindow: true,
+    });
+    return tab?.incognito ? undefined : tab?.url;
   } catch {
     return undefined;
   }

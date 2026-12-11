@@ -1,14 +1,19 @@
 //! Which tab a browser window in front shows (SPEC §7.4).
 //!
 //! The collector keeps the last event of each connected extension instance
-//! (one per browser profile). For a browser window in front it picks the
-//! instance of that browser and decides:
-//! 1. its last event is `focus_none` → private browsing (§6.6);
-//! 2. the window title starts with the last tab's title → that tab;
-//! 3. a mismatch (navigation in progress) → the tab while it is under 2 s
-//!    old, or while the extension's popup is open (it asks for the status
-//!    every second, and its window in front has another title; task 4.7.1),
-//!    otherwise no extension data (the window title is used).
+//! (one per browser profile). For a browser window in front, over the
+//! instances of that browser (task 4.12):
+//! 1. the window title starts with an instance's last tab title → that tab
+//!    (several match: the newest);
+//! 2. else the newest instance that claims the focus decides: `incognito`
+//!    → private browsing (§6.6); a tab under 2 s old, or with the
+//!    extension's popup open (task 4.7.1) → that tab; an older tab → no
+//!    extension data with the window title (a navigation in progress);
+//! 3. no instance claims it, but some are connected (all report
+//!    `focus_none`) → a window no extension reports: a profile without the
+//!    extension, or incognito without "Allow in Incognito". It is "No site
+//!    data" and its title is not stored;
+//! 4. no instance of that browser at all → no extension data, window title.
 
 use std::collections::BTreeMap;
 
@@ -49,13 +54,15 @@ pub struct Tab {
 enum Last {
     Tab(Tab),
     FocusNone(i64),
+    /// An incognito window of this profile is focused (task 4.12).
+    Incognito(i64),
 }
 
 impl Last {
     fn at(&self) -> i64 {
         match self {
             Last::Tab(t) => t.received_ms,
-            Last::FocusNone(t) => *t,
+            Last::FocusNone(t) | Last::Incognito(t) => *t,
         }
     }
 }
@@ -71,10 +78,14 @@ struct Instance {
 /// What a browser window in front shows.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Attribution<'a> {
-    /// No extension of this browser has reported a tab (not connected, or
-    /// stale data): fall back to the window title.
+    /// No extension data (none connected, or a stale tab): the window
+    /// title is stored.
     NoData,
-    /// An incognito/InPrivate (or devtools) window: no title, no URL.
+    /// A window no connected extension reports (task 4.12): a profile
+    /// without the extension, or incognito the extension may not see.
+    /// "No site data", and the title is not stored (it may be incognito).
+    Unreported,
+    /// An extension reported an incognito/InPrivate window: no title, no URL.
     Private,
     Tab(&'a Tab),
 }
@@ -110,6 +121,9 @@ impl BrowserTabs {
                     ExtMessage::FocusNone { .. } => {
                         inst.last = Some(Last::FocusNone(ev.received_ms));
                     }
+                    ExtMessage::Incognito { .. } => {
+                        inst.last = Some(Last::Incognito(ev.received_ms));
+                    }
                     ExtMessage::GetStatus { .. } => {
                         inst.popup_ms = Some(ev.received_ms);
                     }
@@ -127,12 +141,13 @@ impl BrowserTabs {
     /// What the window of `exe_lower` titled `window_title` shows at `now_ms`.
     pub fn attribute(&self, exe_lower: &str, window_title: &str, now_ms: i64) -> Attribution<'_> {
         let names = browser_names(exe_lower);
-        let candidates = self.instances.values().filter(|i| {
-            i.browser.as_deref().is_some_and(|b| names.contains(&b)) && i.last.is_some()
-        });
-        let mut latest: Option<(&Last, &Instance)> = None;
+        let mut claim: Option<(&Last, &Instance)> = None;
         let mut matched: Option<&Tab> = None;
-        for inst in candidates {
+        for inst in self
+            .instances
+            .values()
+            .filter(|i| i.browser.as_deref().is_some_and(|b| names.contains(&b)))
+        {
             let Some(last) = &inst.last else { continue };
             if let Last::Tab(tab) = last
                 && !tab.title.is_empty()
@@ -141,25 +156,36 @@ impl BrowserTabs {
             {
                 matched = Some(tab);
             }
-            if latest.is_none_or(|(l, _)| last.at() > l.at()) {
-                latest = Some((last, inst));
+            // `focus_none` says "not mine": it never decides for another
+            // profile's window.
+            if !matches!(last, Last::FocusNone(_)) && claim.is_none_or(|(l, _)| last.at() > l.at())
+            {
+                claim = Some((last, inst));
             }
         }
         if let Some(tab) = matched {
             return Attribution::Tab(tab);
         }
-        match latest {
-            None => Attribution::NoData,
-            // Private wins even with the popup open: incognito time never
-            // gets a tab's URL.
-            Some((Last::FocusNone(_), _)) => Attribution::Private,
+        match claim {
+            // Incognito wins even with the popup open: its time never gets
+            // a tab's URL.
+            Some((Last::Incognito(_), _)) => Attribution::Private,
             Some((Last::Tab(tab), inst))
                 if now_ms - tab.received_ms < TAB_FRESH_MS
                     || inst.popup_ms.is_some_and(|p| now_ms - p < POPUP_OPEN_MS) =>
             {
                 Attribution::Tab(tab)
             }
-            Some((Last::Tab(_), _)) => Attribution::NoData,
+            Some(_) => Attribution::NoData,
+            // Connected, but every instance says the window is not its own.
+            None if self.instances.values().any(|i| {
+                i.browser.as_deref().is_some_and(|b| names.contains(&b))
+                    && matches!(i.last, Some(Last::FocusNone(_)))
+            }) =>
+            {
+                Attribution::Unreported
+            }
+            None => Attribution::NoData,
         }
     }
 }
@@ -184,6 +210,7 @@ mod tests {
             BrowserEventKind::Message(ExtMessage::Hello {
                 browser: browser.into(),
                 ext_version: "1".into(),
+                incognito_allowed: None,
             }),
         ));
     }
@@ -242,19 +269,83 @@ mod tests {
         );
     }
 
+    fn msg(tabs: &mut BrowserTabs, conn: ConnId, at: i64, m: ExtMessage) {
+        tabs.on_event(&ev(conn, at, BrowserEventKind::Message(m)));
+    }
+
+    /// Task 4.12: private only when an extension reports incognito; a bare
+    /// `focus_none` leaves the window unreported.
     #[test]
-    fn focus_none_means_private_browsing() {
+    fn only_a_reported_incognito_window_is_private() {
         let mut tabs = BrowserTabs::default();
         hello(&mut tabs, 1, "edge");
         tab(&mut tabs, 1, 1000, "https://a.example/", "A");
-        tabs.on_event(&ev(
-            1,
-            2000,
-            BrowserEventKind::Message(ExtMessage::FocusNone { ts: 2000 }),
-        ));
+        msg(&mut tabs, 1, 2000, ExtMessage::Incognito { ts: 2000 });
         assert_eq!(
             tabs.attribute("msedge.exe", "InPrivate - Microsoft Edge", 2500),
             Attribution::Private
+        );
+        msg(&mut tabs, 1, 3000, ExtMessage::FocusNone { ts: 3000 });
+        assert_eq!(
+            tabs.attribute("msedge.exe", "InPrivate - Microsoft Edge", 3500),
+            Attribution::Unreported
+        );
+    }
+
+    /// Task 4.12: a profile without the extension is "No site data" (its
+    /// title not stored), not private time, nor another profile's tab.
+    #[test]
+    fn a_profile_without_the_extension_is_unreported() {
+        let mut tabs = BrowserTabs::default();
+        hello(&mut tabs, 1, "chrome");
+        tab(&mut tabs, 1, 1000, "https://work.example/", "Work");
+        // Profile 2 (no extension) comes to the front: profile 1 lost it.
+        msg(&mut tabs, 1, 1100, ExtMessage::FocusNone { ts: 1100 });
+        assert_eq!(
+            tabs.attribute("chrome.exe", "Other - Google Chrome", 1200),
+            Attribution::Unreported
+        );
+        assert_eq!(
+            tabs.attribute("chrome.exe", "Other - Google Chrome", 90_000),
+            Attribution::Unreported
+        );
+    }
+
+    /// Task 4.12: with several profiles, another profile's `focus_none`
+    /// never makes a title mismatch (navigation) private time.
+    #[test]
+    fn several_profiles_and_a_mismatching_title() {
+        let mut tabs = BrowserTabs::default();
+        for c in 1..=3 {
+            hello(&mut tabs, c, "chrome");
+        }
+        // Profile 2 is in front, navigating: its title is not the window's
+        // yet. Profiles 1 and 3 report focus_none after it.
+        tab(&mut tabs, 2, 1000, "https://home.example/", "Home");
+        msg(&mut tabs, 1, 1050, ExtMessage::FocusNone { ts: 1050 });
+        msg(&mut tabs, 3, 1060, ExtMessage::FocusNone { ts: 1060 });
+        assert_eq!(
+            url_of(tabs.attribute("chrome.exe", "Loading… - Google Chrome", 1500)),
+            Some("https://home.example/")
+        );
+        // Still mismatching after 2 s: no extension data (window title).
+        assert_eq!(
+            tabs.attribute("chrome.exe", "Loading… - Google Chrome", 4000),
+            Attribution::NoData
+        );
+        // Profile 3 opens an incognito window: private, whatever the others.
+        msg(&mut tabs, 2, 5000, ExtMessage::FocusNone { ts: 5000 });
+        msg(&mut tabs, 3, 5010, ExtMessage::Incognito { ts: 5010 });
+        assert_eq!(
+            tabs.attribute("chrome.exe", "Secret - Google Chrome", 5500),
+            Attribution::Private
+        );
+        // Back to profile 1: its tab wins over 3's older incognito.
+        msg(&mut tabs, 3, 6000, ExtMessage::FocusNone { ts: 6000 });
+        tab(&mut tabs, 1, 6010, "https://work.example/", "Work");
+        assert_eq!(
+            url_of(tabs.attribute("chrome.exe", "Work - Google Chrome", 6500)),
+            Some("https://work.example/")
         );
     }
 
@@ -362,11 +453,7 @@ mod tests {
         hello(&mut tabs, 1, "chrome");
         tab(&mut tabs, 1, 0, "https://www.youtube.com/", "YouTube");
         get_status(&mut tabs, 1, 1000);
-        tabs.on_event(&ev(
-            1,
-            1200,
-            BrowserEventKind::Message(ExtMessage::FocusNone { ts: 1200 }),
-        ));
+        msg(&mut tabs, 1, 1200, ExtMessage::Incognito { ts: 1200 });
         assert_eq!(
             tabs.attribute("chrome.exe", "Incognito", 1500),
             Attribution::Private
@@ -376,14 +463,10 @@ mod tests {
     /// Task 4.6.2: only an incognito window is private time. Reloading the
     /// extension (disconnect), DevTools and browser pages are not.
     #[test]
-    fn only_focus_none_is_private_and_a_disconnect_forgets_it() {
+    fn a_disconnect_forgets_incognito() {
         let mut tabs = BrowserTabs::default();
         hello(&mut tabs, 1, "chrome");
-        tabs.on_event(&ev(
-            1,
-            100,
-            BrowserEventKind::Message(ExtMessage::FocusNone { ts: 100 }),
-        ));
+        msg(&mut tabs, 1, 100, ExtMessage::Incognito { ts: 100 });
         assert_eq!(tabs.attribute("chrome.exe", "x", 200), Attribution::Private);
         // The extension is reloaded: its port closes. No extension data,
         // not private time.

@@ -6,7 +6,7 @@
   "key": "MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEAzpFnDWT1AdBjbiTteW/5NautTG3YVq1dhezG7fwmfdY7JbFrnQPk31EvunNvLNj/F09Zo/p4B87cbZ87E7vBZh96vsbPfjLETgdX+vmsVcaOpcyRx1Nk7HVIDU5FE5ByqoMzwykNlj0nBSuxrpP1RiNVwkgpNgmFl1FAev8DKF1hKIIEKSzpsLcOGgDd1ayMYEVa81iyFmXuj9hcd9oOERea5znpwmsq2UngdipgwTtcIx2D2YWsi+id/dHh1YONi3XfEel3TyA40Pc9SRYY8uST0AdEUF5gtnBe+uRrbOGnz97dVmoyGhN2PJpmazm5jkWFFPVMjabBwhm0jj8yeQIDAQAB",
   "minimum_chrome_version": "116",
   "permissions": ["tabs", "nativeMessaging"],
-  "incognito": "not_allowed",
+  "incognito": "spanning",
   "background": { "service_worker": "background.js", "type": "module" },
   "action": {
     "default_title": "Activity Tracker",

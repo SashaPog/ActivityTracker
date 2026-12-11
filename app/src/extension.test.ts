@@ -13,6 +13,7 @@ import {
   reportKey,
   getStatusMessage,
   helloMessage,
+  incognitoMessage,
   onFocusAction,
   isRelevantChange,
   keepaliveMessage,
@@ -46,7 +47,15 @@ describe("messages", () => {
       browser: "chrome",
       ext_version: "0.4.0",
     });
+    expect(helloMessage("chrome", "0.4.1", false)).toEqual({
+      t: "hello",
+      v: 1,
+      browser: "chrome",
+      ext_version: "0.4.1",
+      incognito_allowed: false,
+    });
     expect(focusNoneMessage(5)).toEqual({ t: "focus_none", v: 1, ts: 5 });
+    expect(incognitoMessage(7)).toEqual({ t: "incognito", v: 1, ts: 7 });
     expect(keepaliveMessage(6)).toEqual({ t: "keepalive", v: 1, ts: 6 });
   });
 
@@ -62,12 +71,15 @@ describe("messages", () => {
       audible: false,
     });
     expect(tabMessage({ windowId: 1 }, 9)).toBeNull();
+    // Task 4.12: an incognito tab never becomes a tab message.
+    expect(tabMessage({ id: 3, windowId: 1, incognito: true }, 9)).toBeNull();
   });
 
   it("lists audible tabs with ids only", () => {
     const msg = audibleMessage([
       { id: 1, windowId: 2, url: "https://a.example/", title: "A" },
       { windowId: 2 },
+      { id: 4, windowId: 5, url: "https://secret.example/", incognito: true },
     ]);
     expect(msg.tabs).toEqual([
       { window_id: 2, tab_id: 1, url: "https://a.example/", title: "A" },
@@ -197,6 +209,45 @@ describe("popup seconds (task 4.7.2)", () => {
       site: { domain: "youtube.com", today: "7 min" },
       usedToday: "1 h 2 min",
     });
+  });
+});
+
+describe("incognito (task 4.12)", () => {
+  const tab = {
+    id: 3,
+    windowId: 1,
+    url: "https://secret.example/",
+    title: "S",
+  };
+  it("a focused incognito window sends no URL or title", () => {
+    for (const popupOpen of [false, true]) {
+      expect(
+        focusReport(
+          { id: 1, type: "normal", focused: true, incognito: true },
+          { ...tab, incognito: true },
+          popupOpen,
+          5,
+        ),
+      ).toEqual(incognitoMessage(5));
+    }
+    // An unfocused incognito window is not ours to report.
+    expect(
+      focusReport(
+        { id: 1, type: "normal", focused: false, incognito: true },
+        null,
+        false,
+        5,
+      ),
+    ).toEqual(focusNoneMessage(5));
+    // DevTools of an incognito tab is incognito too.
+    expect(
+      focusReport(
+        { id: 2, type: "devtools", focused: true, incognito: true },
+        null,
+        false,
+        5,
+      ),
+    ).toEqual(incognitoMessage(5));
   });
 });
 

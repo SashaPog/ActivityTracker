@@ -179,6 +179,7 @@ mod tests {
         let hello = ExtMessage::Hello {
             browser: "chrome".into(),
             ext_version: "0.4.0".into(),
+            incognito_allowed: None,
         };
         write_message(&mut &client, &hello).unwrap();
         let ack: AppMessage = read_message(&mut &client).unwrap().unwrap();

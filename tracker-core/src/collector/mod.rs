@@ -683,6 +683,9 @@ impl<S: SegmentStore> Collector<S> {
         };
         match attribution {
             Attribution::NoData => key.title_id = self.window_title_id(w)?,
+            // A window no extension reports (task 4.12): "No site data",
+            // without its title, which may be an incognito page's.
+            Attribution::Unreported => {}
             // Incognito / InPrivate: the browser, nothing else (SPEC §6.6).
             Attribution::Private => key.private = true,
             Attribution::Tab(tab) => {
@@ -2471,6 +2474,7 @@ mod tests {
             self.browser(BrowserEventKind::Message(ExtMessage::Hello {
                 browser: "chrome".into(),
                 ext_version: "0.4.0".into(),
+                incognito_allowed: None,
             }));
         }
 
@@ -2621,7 +2625,7 @@ mod tests {
         let mut h = Harness::new();
         h.hello();
         h.tab("https://a.example/", "A");
-        h.browser(BrowserEventKind::Message(ExtMessage::FocusNone { ts: 0 }));
+        h.browser(BrowserEventKind::Message(ExtMessage::Incognito { ts: 0 }));
         h.ticks(2, Some(&chrome("Secret page")), true);
         assert_eq!(h.web_rows(), vec![(0, 2, None, None, None, true)]);
         let titles: i64 = h
@@ -2640,7 +2644,7 @@ mod tests {
         let mut h = Harness::new();
         h.hello();
         h.tab("https://a.example/", "A");
-        h.browser(BrowserEventKind::Message(ExtMessage::FocusNone { ts: 0 }));
+        h.browser(BrowserEventKind::Message(ExtMessage::Incognito { ts: 0 }));
         let dialog = WindowInfo {
             chromium_frame: false,
             ..window("chrome.exe", "Select the extension directory.")
@@ -2662,6 +2666,24 @@ mod tests {
                 (2, 3, None, None, None, true),
             ]
         );
+    }
+
+    /// Task 4.12: a Chrome window no extension reports (a profile without
+    /// it) is "No site data", not private, and its title is not stored.
+    #[test]
+    fn an_unreported_browser_window_stores_no_title() {
+        let mut h = Harness::new();
+        h.hello();
+        h.tab("https://a.example/", "A");
+        h.browser(BrowserEventKind::Message(ExtMessage::FocusNone { ts: 0 }));
+        h.ticks(2, Some(&chrome("Other profile page")), true);
+        assert_eq!(h.web_rows(), vec![(0, 2, None, None, None, false)]);
+        let titles: i64 = h
+            .collector
+            .store()
+            .query_row("SELECT COUNT(*) FROM titles", [], |r| r.get(0))
+            .expect("count");
+        assert_eq!(titles, 0);
     }
 
     /// Task 4.10.3: a tab title's notification counter is not stored.

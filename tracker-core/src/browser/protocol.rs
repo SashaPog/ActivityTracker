@@ -104,6 +104,11 @@ pub enum ExtMessage {
     Hello {
         browser: String,
         ext_version: String,
+        /// Whether "Allow in Incognito" is on for the extension (task
+        /// 4.12): only then can it report incognito windows. `None` from
+        /// extensions before 0.4.1.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        incognito_allowed: Option<bool>,
     },
     /// The active tab of the focused window changed.
     Tab {
@@ -116,8 +121,12 @@ pub enum ExtMessage {
         #[serde(default, skip_serializing_if = "Option::is_none")]
         genre: Option<String>,
     },
-    /// The browser lost focus, or an incognito/devtools window got it.
+    /// No window of this profile is focused (another app, another profile,
+    /// or an incognito window the extension may not see).
     FocusNone { ts: i64 },
+    /// An incognito window of this profile is focused (task 4.12; needs
+    /// "Allow in Incognito"). Never carries a URL or title.
+    Incognito { ts: i64 },
     /// The set of audible tabs changed (background layers, phase 5).
     Audible { tabs: Vec<AudibleTab> },
     /// Every 20 s while connected.
@@ -148,6 +157,7 @@ impl ExtMessage {
             ExtMessage::Hello { .. } => "hello",
             ExtMessage::Tab { .. } => "tab",
             ExtMessage::FocusNone { .. } => "focus_none",
+            ExtMessage::Incognito { .. } => "incognito",
             ExtMessage::Audible { .. } => "audible",
             ExtMessage::Keepalive { .. } => "keepalive",
             ExtMessage::QuickAdd { .. } => "quick_add",
@@ -267,6 +277,7 @@ mod tests {
             ExtMessage::Hello {
                 browser: "chrome".into(),
                 ext_version: "0.4.0".into(),
+                incognito_allowed: None,
             },
             ExtMessage::Tab {
                 ts: 1_765_400_000_000,

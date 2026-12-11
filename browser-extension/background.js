@@ -64,9 +64,7 @@ if (/** @type {string} */ (FLAVOUR) === "dev") {
   void chrome.action
     .setBadgeBackgroundColor({ color: DEV_BADGE.color })
     .catch(() => {});
-  void chrome.action
-    .setBadgeTextColor({ color: "#ffffff" })
-    .catch(() => {});
+  void chrome.action.setBadgeTextColor({ color: "#ffffff" }).catch(() => {});
 }
 
 /** @param {object} msg */
@@ -80,7 +78,16 @@ function send(msg) {
 }
 
 function sendHello() {
-  send(helloMessage(browserName, chrome.runtime.getManifest().version));
+  const version = chrome.runtime.getManifest().version;
+  // "Allow in Incognito" (task 4.12); toggling it reloads the extension.
+  chrome.extension.isAllowedIncognitoAccess().then(
+    (allowed) => {
+      send(helloMessage(browserName, version, allowed));
+    },
+    () => {
+      send(helloMessage(browserName, version));
+    },
+  );
 }
 
 /** The last focus report sent on this port ({@link reportKey}). */

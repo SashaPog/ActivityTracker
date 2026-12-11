@@ -118,6 +118,7 @@ fn relays_frames_both_ways_and_ends_with_stdin() {
     let hello = ExtMessage::Hello {
         browser: "chrome".into(),
         ext_version: "0.4.0".into(),
+        incognito_allowed: None,
     };
     // Split across two writes: the relay waits for the whole frame.
     let bytes = frame(&hello);

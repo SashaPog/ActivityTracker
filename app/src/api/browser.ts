@@ -10,6 +10,13 @@ export interface BrowserLink {
   state: LinkState;
   ext_version: string | null;
   last_message_ms: number | null;
+  /** Connected extensions of this browser: one per profile (task 4.12). */
+  profiles: number;
+  /**
+   * "Allow in Incognito": true only if every connected profile has it on,
+   * false if any has it off, null if none reports it (before 0.4.1).
+   */
+  incognito_allowed: boolean | null;
   /** This browser's registry key points at the app's host manifest. */
   host_registered: boolean;
 }

@@ -44,6 +44,8 @@ pub struct ConnInfo {
     /// at most 32).
     pub browser: Option<String>,
     pub ext_version: Option<String>,
+    /// From `hello` (task 4.12): "Allow in Incognito" is on.
+    pub incognito_allowed: Option<bool>,
     pub connected_ms: i64,
     pub last_message_ms: Option<i64>,
 }
@@ -74,6 +76,12 @@ pub struct BrowserLink {
     pub state: LinkState,
     pub ext_version: Option<String>,
     pub last_message_ms: Option<i64>,
+    /// Connected extensions of this browser: one per profile (task 4.12).
+    pub profiles: usize,
+    /// "Allow in Incognito" over those: `Some(true)` only if every one
+    /// reports it on, `Some(false)` if any reports it off, `None` if none
+    /// reports it (extensions before 0.4.1).
+    pub incognito_allowed: Option<bool>,
     /// Whether this browser's registry key points at our host manifest.
     pub host_registered: bool,
 }
@@ -87,10 +95,14 @@ pub fn browser_links(
     super::registration::BROWSERS
         .iter()
         .map(|t| {
-            let conn = conns
-                .iter()
-                .filter(|c| c.browser.as_deref() == Some(t.id))
-                .max_by_key(|c| c.last_message_ms.unwrap_or(c.connected_ms));
+            let mine = || conns.iter().filter(|c| c.browser.as_deref() == Some(t.id));
+            let conn = mine().max_by_key(|c| c.last_message_ms.unwrap_or(c.connected_ms));
+            let reported: Vec<bool> = mine().filter_map(|c| c.incognito_allowed).collect();
+            let incognito_allowed = if reported.is_empty() {
+                None
+            } else {
+                Some(reported.iter().all(|on| *on))
+            };
             let state = match conn {
                 None => LinkState::NotConnected,
                 Some(c)
@@ -106,6 +118,8 @@ pub fn browser_links(
                 state,
                 ext_version: conn.and_then(|c| c.ext_version.clone()),
                 last_message_ms: conn.and_then(|c| c.last_message_ms),
+                profiles: mine().count(),
+                incognito_allowed,
                 host_registered: host_registered(t),
             }
         })
@@ -183,6 +197,7 @@ impl BrowserHub {
                         id,
                         browser: None,
                         ext_version: None,
+                        incognito_allowed: None,
                         connected_ms: now_ms,
                         last_message_ms: None,
                     },
@@ -205,10 +220,12 @@ impl BrowserHub {
             if let ExtMessage::Hello {
                 browser,
                 ext_version,
+                incognito_allowed,
             } = msg
             {
                 conn.info.browser = Some(clean_browser_name(browser));
                 conn.info.ext_version = Some(clean_version(ext_version));
+                conn.info.incognito_allowed = *incognito_allowed;
             }
             Arc::clone(&conn.out)
         };
@@ -294,6 +311,7 @@ pub(crate) mod tests {
         ExtMessage::Hello {
             browser: browser.into(),
             ext_version: "0.4.0".into(),
+            incognito_allowed: None,
         }
     }
 
@@ -313,6 +331,7 @@ pub(crate) mod tests {
                 id,
                 browser: Some("chrome".into()),
                 ext_version: Some("0.4.0".into()),
+                incognito_allowed: None,
                 connected_ms: 100,
                 last_message_ms: Some(150),
             }]
@@ -376,6 +395,7 @@ pub(crate) mod tests {
             id,
             browser: Some(browser.into()),
             ext_version: Some("0.4.0".into()),
+            incognito_allowed: Some(id != 1),
             connected_ms: 1_000,
             last_message_ms: last,
         };
@@ -390,6 +410,14 @@ pub(crate) mod tests {
         assert_eq!(links.len(), super::super::registration::BROWSERS.len());
         assert_eq!(row("chrome").state, LinkState::Connected);
         assert_eq!(row("chrome").last_message_ms, Some(now - 2_000));
+        // Task 4.12: two Chrome profiles; one has Allow in Incognito off.
+        assert_eq!(row("chrome").profiles, 2);
+        assert_eq!(row("chrome").incognito_allowed, Some(false));
+        assert_eq!(row("opera").incognito_allowed, Some(true));
+        assert_eq!(
+            (row("edge").profiles, row("edge").incognito_allowed),
+            (0, None)
+        );
         assert_eq!(row("opera").state, LinkState::NoMessages);
         assert_eq!(row("edge").state, LinkState::NotConnected);
         assert_eq!(row("edge").ext_version, None);

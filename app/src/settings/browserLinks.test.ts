@@ -11,12 +11,32 @@ function link(p: Partial<BrowserLink>): BrowserLink {
     state: "not_connected",
     ext_version: null,
     last_message_ms: null,
+    profiles: 0,
+    incognito_allowed: null,
     host_registered: true,
     ...p,
   };
 }
 
 describe("linkRows", () => {
+  it("shows profiles and Allow in Incognito (task 4.12)", () => {
+    const [row] = linkRows(
+      [
+        link({
+          state: "connected",
+          ext_version: "0.4.1",
+          last_message_ms: NOW,
+          profiles: 2,
+          incognito_allowed: false,
+        }),
+      ],
+      NOW,
+    );
+    expect(row.detail.replace(/\u00a0/g, " ")).toBe(
+      "last message 0 s ago · v0.4.1 · 2 profiles · Allow in Incognito off",
+    );
+  });
+
   it("describes each state", () => {
     const rows = linkRows(
       [
