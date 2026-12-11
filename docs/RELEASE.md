@@ -20,6 +20,7 @@ dev is `pnpm tauri dev` (`com.activitytracker.app.dev`). See SPEC §0 and
    with the app (`tauri.bundle.conf.json`). It writes
    `target/release/bundle/nsis/Activity Tracker_<version>_x64-setup.exe`.
 6. Commit (`<task>: release <version>`) and tag: `git tag v<version>`.
+   The owner pushes both: `git push origin master --tags`.
 7. Install: run the setup exe (per-user, no admin). The app's first start
    on the new version backs up the database to
    `%LOCALAPPDATA%\com.activitytracker.app\backups\` before migrating.
@@ -29,6 +30,31 @@ dev is `pnpm tauri dev` (`com.activitytracker.app.dev`). See SPEC §0 and
 Run the new setup exe over the installed app. Quit the app from the tray
 first, or let the installer close it. Data stays in
 `%LOCALAPPDATA%\com.activitytracker.app\`.
+
+## Browser extension (prod, since 0.4.0)
+
+The installer puts the prod extension next to the app:
+`%LOCALAPPDATA%\Activity Tracker\browser-extension\` (Settings → Tracking
+shows the path).
+
+- **First install:** in Chrome open `chrome://extensions`, turn on
+  Developer mode, "Load unpacked" → that folder. The app registers the
+  native host itself on every start.
+- **After each update:** the installer replaces the folder; click reload
+  (↻) on "Activity Tracker" in `chrome://extensions`.
+
+## Dev and prod side by side (SPEC §7.1)
+
+Both extensions can be loaded in the same Chrome at once: prod from the
+installed folder, dev from the repo (`pnpm ext:dev`, then "Load unpacked" →
+`browser-extension-dev\`, named "Activity Tracker DEV"). They have
+different IDs and host names, so each reaches only its own tracker and DB.
+
+**Check** (after a release, and after changing §7.1): both extensions
+loaded, the installed app and `pnpm tauri dev` running; browse a few
+sites; each popup shows its own tracker's numbers (the DEV one matches the
+dev dashboard); quit dev: prod keeps working and the DEV popup shows that
+its tracker is not running, without errors in `chrome://extensions`.
 
 ## Restore a backup (going back a version)
 

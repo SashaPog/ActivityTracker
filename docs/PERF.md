@@ -1,6 +1,7 @@
 # Performance measurements
 
-Budget (SPEC §10): < 50 MB RAM with the dashboard closed, near-zero CPU.
+Budget (SPEC §0): < 50 MB RAM for the app process with the dashboard and
+the overlay closed, < 0.5 % average CPU of one core.
 Memory is the private working set (Task Manager's "Memory" column) of the
 app process and every WebView2 process under it.
 

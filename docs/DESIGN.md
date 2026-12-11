@@ -2,11 +2,11 @@
 
 The UI's visual rules. **Every UI task uses these tokens**: the CSS variables in `app/src/styles/tokens.css`. Do not put raw colors, radii or font stacks anywhere else. When a new value is needed, add a token here and in `tokens.css` in the same change.
 
-Mockups: `docs/design/design-compact.html` and `docs/design/design-detailed.html`. They come from another design tool. Read them for the visual design only; ignore `<x-dc>`, `<sc-for>`, `{{...}}` and the script block. They load Google Fonts; the app must not (no network, CLAUDE.md), so the fonts are bundled (see Type).
+Mockups (`docs/design/`): `design-compact.html` and `design-detailed.html` (dashboard, phase 3 / 7), `design-overlay.html` (overlay widgets, §9.10), `design-p4-dashboard.html`, `design-p4-popup.html` and `design-p4-settings.html` (phase 4: Browser block with top sites, Now bar site, popup, Settings → Tracking; only the parts marked "NEW" changed, numbers and IDs are placeholders). They come from another design tool. Read them for the visual design only; ignore `<x-dc>`, `<sc-for>`, `{{...}}` and the script block. They load Google Fonts; the app must not (no network, CLAUDE.md), so the fonts are bundled (see Type).
 
 ## Theme
 
-Dark only for now (`color-scheme: dark`). A light theme that follows the system setting is planned in the polish phase (task P.1): a second set of values for the same tokens under `prefers-color-scheme: light`, so components need no change.
+Dark only for now (`color-scheme: dark`). A light theme that follows the system setting is planned in the polish phase (task P.2): a second set of values for the same tokens under `prefers-color-scheme: light`, so components need no change.
 
 ## Tokens
 
@@ -95,13 +95,13 @@ Both are bundled from npm (`@fontsource-variable/inter`, `@fontsource-variable/s
 
 ## Not built yet
 
-These mockup elements belong to later tasks: site and app names under the block numbers (Intermediate data; sites arrive in phase 4), and everything in the Detailed mockup (phase 7).
+These mockup elements belong to later tasks: app and game names under the block numbers (Intermediate, task 7.4; the Browser block's top sites exist since 4.6), the Detailed lists (Detailed lite, task 4.9) and everything else in the Detailed mockup (heatmap, sessions, focus: phase 7).
 
-## Overlay (SPEC §9.10, task 3.12)
+## Overlay (SPEC §9.10, tasks 3.12, 4.7.1, 4.7.2)
 
 Mockup: `design/design-overlay.html`. Panels are 236px wide and grow with long names up to 300px (`--overlay-panel-min` / `--overlay-panel-max`; the app name is cut first, then the site, never times), `--radius-panel`, background `--bg` faded by the opacity setting (default 85 %; text is never faded), a 1px border of `--text-strong` at 8 %, padding 12px 14px. A state dot (8px, `--radius-pill`, state color) leads the app name (13px/600).
 
 - **A Mini pill:** one line in a `--radius-pill` panel, padding 7px 12px: dot, name, session clock (Space Grotesk 600), "· AFK 4 min" in `--muted`.
-- **B Card:** header (dot, name, state badge 11px/600 in `--link` on `--accent-soft`, `--radius-badge`); session clock 24px/700 Space Grotesk; today's state bar 5px with 2px gaps; "Today 5 h 12 min" (12px `--text-secondary`) and "AFK 42 min" (`--muted`); the app-today line "<app> · today … · AFK …" (games "played …"; task 3.12.1) and, for browsers, the site line "youtube.com · today 46 min" under it, 12px `--muted`, cut with an ellipsis if too long.
-- **C Blocks:** header (dot, name, session clock right); Browser / Games / Apps rows (12px label, value right) over a 4px bar on `--border`, scaled to the largest; footer "Today … used" 12px `--muted`.
-- Session time is a clock (`1:12:04`); other durations as elsewhere. Stacked panels sit 8px apart and hug their corner's side. Move mode: dashed `--accent` frame and a Done / Cancel bar.
+- **B Card:** header (dot, name, state badge 11px/600 in `--link` on `--accent-soft`, `--radius-badge`); session clock 24px/700 Space Grotesk; today's state bar 5px with 2px gaps; the total "All apps · 5 h 12 min · AFK 42 min" (12px `--text-secondary`); the app-today line "Chrome · 8 min · AFK 0 s" (games "Aion 2 · played 2 h 5 min · AFK 3 min") and, for browsers, the site line "youtube.com · 7 min" with the 14px site badge, 12px `--muted` (task 4.7.2). App names drop a vendor prefix ("Google Chrome" → "Chrome"); only the name, then the site, is cut with "…", never labels or times.
+- **C Blocks:** header (dot, name, session clock right); Browser / Games / Apps rows (12px label, value right) over a 4px bar on `--border`, scaled to the largest; footer "All apps · 5 h 12 min" 12px `--muted`.
+- Session time is a clock (`1:12:04`); other durations as elsewhere, with seconds when "Show seconds" is on (default, task 4.7.2). **Combined** (task 4.7.2): the header / session and today's total appear once, in the first widget that has them; later widgets leave those rows out. Stacked panels sit 8px apart, share the widest width and hug their corner's side. Move mode: dashed `--accent` frame and a Done / Cancel bar.
