@@ -60,10 +60,10 @@ function render() {
     case "down":
       el("badge-text").textContent = "Not connected";
       el("box-label").textContent = "";
-      el("box-title").textContent = "App not running";
+      el("box-title").textContent = "Tracker not running";
       el("box-text").textContent =
         "Start Activity Tracker to record sites. The extension sends nothing anywhere else.";
-      el("foot-left").textContent = "Retrying every 5 s";
+      el("foot-left").textContent = "Reconnects on its own";
       break;
   }
 }

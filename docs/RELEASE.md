@@ -47,7 +47,8 @@ shows the path).
 
 Both extensions can be loaded in the same Chrome at once: prod from the
 installed folder, dev from the repo (`pnpm ext:dev`, then "Load unpacked" →
-`browser-extension-dev\`, named "Activity Tracker DEV"). They have
+`browser-extension-dev\`, named "Activity Tracker DEV", with a "DEV" badge
+on its toolbar icon). They have
 different IDs and host names, so each reaches only its own tracker and DB.
 
 **Check** (after a release, and after changing §7.1): both extensions

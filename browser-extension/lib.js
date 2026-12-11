@@ -206,9 +206,18 @@ export function isRelevantChange(change) {
   );
 }
 
+/**
+ * The dev extension's toolbar badge (task 4.9.2): "DEV" on the tokens'
+ * `--accent` (a service worker cannot read CSS; a test keeps them equal).
+ */
+export const DEV_BADGE = { text: "DEV", color: "#5b8cff" };
+
 /** The popup polls the background this often (task 4.7). */
 export const POPUP_POLL_MS = 1_000;
-/** Without an app message for this long, the popup shows "App not running". */
+/**
+ * Without an app message for this long, the popup shows "Tracker not
+ * running".
+ */
 export const APP_STALE_MS = 3_000;
 
 /**

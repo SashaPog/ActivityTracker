@@ -3,9 +3,10 @@
 // reports the active tab of the focused window. URLs and titles go only to
 // the local host, never to the network.
 
-import { HOST_NAME } from "./flavour.js";
+import { FLAVOUR, HOST_NAME } from "./flavour.js";
 import {
   BACKOFF_MIN_MS,
+  DEV_BADGE,
   FOCUS_CHECK_MS,
   KEEPALIVE_MS,
   POPUP_PORT,
@@ -54,6 +55,18 @@ function messageType(msg) {
   return typeof msg === "object" && msg !== null && "t" in msg
     ? msg.t
     : undefined;
+}
+
+// The dev copy marks its toolbar icon, so it is not mistaken for the
+// installed one (task 4.9.2).
+if (/** @type {string} */ (FLAVOUR) === "dev") {
+  void chrome.action.setBadgeText({ text: DEV_BADGE.text }).catch(() => {});
+  void chrome.action
+    .setBadgeBackgroundColor({ color: DEV_BADGE.color })
+    .catch(() => {});
+  void chrome.action
+    .setBadgeTextColor({ color: "#ffffff" })
+    .catch(() => {});
 }
 
 /** @param {object} msg */
