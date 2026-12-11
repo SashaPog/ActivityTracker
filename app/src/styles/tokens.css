@@ -52,6 +52,14 @@
   --site-9: #c2410c;
   --site-10: #4d5bb0;
 
+  /* "Now" highlight (task 4.10.4): the row in front; nothing else uses
+     this violet. */
+  --now: #a78bfa;
+  --now-tint: rgb(167 139 250 / 10%);
+  --now-glow: rgb(167 139 250 / 70%);
+  --now-ink: #1a1033;
+  --now-text: #d8ccff;
+
   /* Feedback */
   --danger: #ff6b6b;
 

@@ -506,6 +506,80 @@ button:disabled {
   color: var(--link);
 }
 
+/* "Now" highlight (task 4.10.4, mockup design-now-highlight.html): the
+   row in front, Today only. The padding is taken back by a negative
+   margin, so the row does not move when it gets or loses the highlight. */
+
+/* A Detailed parent's row and bar, without its open children. */
+.row-box {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+
+.top-list .now {
+  margin: -6px -8px;
+  padding: 6px 8px;
+  border-radius: var(--radius-swatch);
+  background: var(--now-tint);
+  box-shadow: inset 3px 0 0 var(--now);
+}
+
+.top-list .now > .top-row .top-name {
+  font-weight: 700;
+  color: var(--text-strong);
+}
+
+.top-list .now > .top-row .top-time {
+  font-weight: 700;
+  color: var(--now-text);
+}
+
+.top-list .now > .top-bar span {
+  background: var(--now);
+  box-shadow: 0 0 8px var(--now-glow);
+}
+
+.now-pill {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: 5px;
+  padding: 2px 7px;
+  border-radius: var(--radius-pill);
+  background: var(--now);
+  color: var(--now-ink);
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+}
+
+.now-pulse {
+  width: 6px;
+  height: 6px;
+  border-radius: var(--radius-pill);
+  background: var(--now-ink);
+  animation: now-pulse 1.4s ease-in-out infinite;
+}
+
+@keyframes now-pulse {
+  0%,
+  100% {
+    opacity: 1;
+    transform: scale(1);
+  }
+  50% {
+    opacity: 0.35;
+    transform: scale(0.7);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .now-pulse {
+    animation: none;
+  }
+}
+
 /* Detailed lite (task 4.9): one block per row, expandable lists */
 
 .blocks.detailed {

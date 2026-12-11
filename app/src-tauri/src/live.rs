@@ -187,6 +187,17 @@ pub struct LiveNowDto {
     pub since_ms: i64,
     /// Start of the shown pending time, if any.
     pub pending_since_ms: Option<i64>,
+    /// The dashboard row in front (task 4.10.4): ids and domains only.
+    pub row: Option<NowRowDto>,
+    /// The page in front (URL), only while the dashboard shows Detailed.
+    pub page: Option<String>,
+}
+
+/// A dashboard row: its block and its key as the UI keys top entries.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+pub struct NowRowDto {
+    pub block: &'static str,
+    pub key: String,
 }
 
 impl From<LiveNow> for LiveNowDto {
@@ -202,6 +213,15 @@ impl From<LiveNow> for LiveNowDto {
             },
             since_ms: n.since_ms,
             pending_since_ms: n.pending_since_ms,
+            row: n.row.map(|(block, key)| NowRowDto {
+                block: match block {
+                    tracker_core::stats::Block::Browser => "browser",
+                    tracker_core::stats::Block::Games => "games",
+                    tracker_core::stats::Block::Apps => "apps",
+                },
+                key,
+            }),
+            page: n.page,
         }
     }
 }
@@ -434,7 +454,9 @@ mod tests {
                 "site": null,
                 "state": "active",
                 "since_ms": t + 3000,
-                "pending_since_ms": t + 3000
+                "pending_since_ms": t + 3000,
+                "row": {"block": "apps", "key": "private"},
+                "page": null
             })
         );
         assert_eq!(v["days"][0]["day"], json!("2026-12-09"));

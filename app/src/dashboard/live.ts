@@ -270,3 +270,22 @@ export function nowText(live: Live | null): NowText | null {
         : Math.max(0, live.now_ms - now.pending_since_ms),
   };
 }
+
+/** The row in front, as the dashboard highlights it (task 4.10.4). */
+export interface NowRow {
+  block: "browser" | "games" | "apps";
+  /** `topKeyId` of the entry. */
+  key: string;
+  /** The page in front (URL), in Detailed. */
+  page: string | null;
+}
+
+/**
+ * The row to highlight: Today's day view only, and nothing for desktop or
+ * away. Rust names it (ids only), so it stays put across saves.
+ */
+export function nowRow(live: Live | null, today: boolean): NowRow | null {
+  const row = today ? live?.now?.row : null;
+  if (!row) return null;
+  return { block: row.block, key: row.key, page: live?.now?.page ?? null };
+}

@@ -23,6 +23,8 @@ import {
   type StatsQuery,
 } from "./useDashboardStats";
 import { DetailedList } from "./DetailedList";
+import { nowRow, type NowRow } from "./live";
+import { NowPill, nowClass } from "./NowPill";
 import { SiteTile } from "../site/SiteTile";
 
 /**
@@ -44,6 +46,8 @@ export function Dashboard({
 }) {
   const { stats, live, error, query } = useDashboardStats(kind, day);
   const detailed = level === "detailed" ? query : null;
+  // The row in front gets the "Now" highlight, Today only (task 4.10.4).
+  const now = nowRow(live, isCurrent && kind === "day");
   // Live time per page only while Detailed is shown (task 4.10).
   const wantPages = level === "detailed";
   useEffect(() => {
@@ -91,6 +95,7 @@ export function Dashboard({
               top={stats.sites}
               moreNoun="sites"
               live={live}
+              now={now}
               detailed={detailed}
               block="browser"
             />
@@ -101,6 +106,7 @@ export function Dashboard({
               games
               seconds={seconds}
               live={live}
+              now={now}
               detailed={detailed}
               block="games"
             />
@@ -110,6 +116,7 @@ export function Dashboard({
               totals={stats.blocks.apps}
               seconds={seconds}
               live={live}
+              now={now}
               detailed={detailed}
               block="apps"
             />
@@ -212,6 +219,7 @@ function BlockCard({
   top,
   moreNoun,
   live,
+  now,
   detailed,
   block,
 }: {
@@ -226,6 +234,8 @@ function BlockCard({
   /** "+ N more <noun>". */
   moreNoun?: string;
   live: Live | null;
+  /** The row in front (Today only, task 4.10.4). */
+  now: NowRow | null;
   /** Detailed: the query its full list follows (task 4.9). */
   detailed: StatsQuery | null;
   block: Block;
@@ -253,10 +263,16 @@ function BlockCard({
           block={block}
           live={live}
           seconds={seconds}
+          now={now}
         />
       ) : (
         top !== undefined && (
-          <TopList top={top} noun={moreNoun ?? "more"} seconds={seconds} />
+          <TopList
+            top={top}
+            noun={moreNoun ?? "more"}
+            seconds={seconds}
+            nowKey={now?.block === block ? now.key : null}
+          />
         )
       )}
     </article>
@@ -272,10 +288,13 @@ function TopList({
   top,
   noun,
   seconds,
+  nowKey,
 }: {
   top: Top | null;
   noun: string;
   seconds: boolean;
+  /** The row in front (`topKeyId`), highlighted. */
+  nowKey: string | null;
 }) {
   const { rows, more } = topRows(top, TOP_SITES);
   if (rows.length === 0) return null;
@@ -283,12 +302,13 @@ function TopList({
     <>
       <ul className="top-list">
         {rows.map((r) => (
-          <li key={r.id}>
+          <li key={r.id} className={nowClass(r.id === nowKey)}>
             <div className="top-row">
               <SiteTile tile={r.tile} />
               <span className="top-name" title={r.label}>
                 {r.label}
               </span>
+              {r.id === nowKey && <NowPill />}
               <span className="top-time">
                 {formatDuration(r.usedMs, { seconds })}
               </span>

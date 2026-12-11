@@ -99,6 +99,14 @@ pub struct LiveNow {
     pub state: State,
     pub since_ms: i64,
     pub pending_since_ms: Option<i64>,
+    /// The dashboard row in front (task 4.10.4): its block and its key as
+    /// the UI keys top entries (`app:3`, `alias:2`, `private`,
+    /// `site:youtube.com`, `no_site`). Ids and domains only. `None` for
+    /// desktop and away.
+    pub row: Option<(super::Block, String)>,
+    /// The page in front (its normalized URL), only when pages are asked
+    /// for (Detailed) and never for alias or private time.
+    pub page: Option<String>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -333,6 +341,38 @@ fn now_site(conn: &Connection, key: &SampleKey) -> Result<Option<String>> {
         .map(|d| crate::browser::psl::registrable_domain(&d).to_owned()))
 }
 
+/// The dashboard row of the key in front (task 4.10.4), keyed as the UI
+/// keys top entries; `None` for desktop and away.
+fn now_row(apps: &mut Apps<'_>, key: &SampleKey) -> Result<Option<(super::Block, String)>> {
+    if key.state == State::Away || is_desktop(key) {
+        return Ok(None);
+    }
+    let block = match apps.block(key)? {
+        Block3::Browser => super::Block::Browser,
+        Block3::Games => super::Block::Games,
+        Block3::Apps => super::Block::Apps,
+    };
+    let id = if key.private {
+        "private".to_owned()
+    } else if let Some(alias) = key.alias_id {
+        format!("alias:{}", alias.0)
+    } else if block == super::Block::Browser {
+        match key.site_id {
+            Some(site) => match apps.domain(site.0)? {
+                Some(d) => format!("site:{d}"),
+                None => "no_site".to_owned(),
+            },
+            None => "no_site".to_owned(),
+        }
+    } else {
+        match key.app_id {
+            Some(app) => format!("app:{}", app.0),
+            None => return Ok(None),
+        }
+    };
+    Ok(Some((block, id)))
+}
+
 /// Aggregates `snap` per day (days in `tz` starting at `day_start_hour`),
 /// with live time per site but not per page.
 pub fn live_overlay<Tz: TimeZone>(
@@ -392,12 +432,23 @@ pub fn live_overlay_with<Tz: TimeZone>(
                 NowLabel::App(_) => now_site(conn, &c.key)?,
                 _ => None,
             };
+            let row = now_row(&mut apps, &c.key)?;
+            let page = match (&row, c.key.url_id) {
+                (Some((super::Block::Browser, k)), Some(url))
+                    if pages && k.starts_with("site:") =>
+                {
+                    apps.url(url.0)?
+                }
+                _ => None,
+            };
             Ok(LiveNow {
                 label,
                 site,
                 state: c.key.state,
                 since_ms: c.since_ms,
                 pending_since_ms: snap.pending_since_ms,
+                row,
+                page,
             })
         })
         .transpose()?;
@@ -681,6 +732,61 @@ mod tests {
         let o = live_overlay_with(&conn, &tz(), 4, &s, true).expect("overlay");
         assert!(o.days[0].sites.iter().all(|r| !r.current));
         assert!(o.days[0].pages.iter().all(|r| !r.current));
+    }
+
+    /// Task 4.10.4: `now.row` names the dashboard row in front with ids
+    /// only; `now.page` its URL, only when pages are asked for.
+    #[test]
+    fn now_names_the_row_in_front() {
+        let (conn, code, chrome, game, alias) = db();
+        let yt = crate::db::repo::upsert_site(&conn, "m.youtube.com").expect("site");
+        let v =
+            crate::db::repo::upsert_url(&conn, yt, "https://m.youtube.com/watch?v=1").expect("url");
+        let now = |k: SampleKey, pages: bool| {
+            live_overlay_with(&conn, &tz(), 4, &snap(Vec::new(), Some(k)), pages)
+                .expect("overlay")
+                .now
+                .expect("now")
+        };
+        let mut tab = key(State::Active, Some(chrome));
+        tab.site_id = Some(yt);
+        tab.url_id = Some(v);
+        let n = now(tab, true);
+        assert_eq!(
+            n.row,
+            Some((crate::stats::Block::Browser, "site:youtube.com".into()))
+        );
+        assert_eq!(n.page.as_deref(), Some("https://m.youtube.com/watch?v=1"));
+        assert_eq!(now(tab, false).page, None, "pages only in Detailed");
+        assert_eq!(
+            now(key(State::Afk, Some(chrome)), true).row,
+            Some((crate::stats::Block::Browser, "no_site".into()))
+        );
+        assert_eq!(
+            now(key(State::Active, Some(code)), true).row,
+            Some((crate::stats::Block::Apps, format!("app:{code}")))
+        );
+        assert_eq!(
+            now(key(State::Passive, Some(game)), true).row,
+            Some((crate::stats::Block::Games, format!("app:{game}")))
+        );
+        let mut private = tab;
+        private.private = true;
+        let n = now(private, true);
+        assert_eq!(
+            n.row,
+            Some((crate::stats::Block::Browser, "private".into()))
+        );
+        assert_eq!(n.page, None);
+        let mut aliased = tab;
+        aliased.alias_id = Some(AliasId(alias));
+        let n = now(aliased, true);
+        assert_eq!(
+            n.row,
+            Some((crate::stats::Block::Browser, format!("alias:{alias}")))
+        );
+        assert_eq!(n.page, None);
+        assert_eq!(now(key(State::Active, None), true).row, None, "desktop");
     }
 
     #[test]

@@ -13,7 +13,14 @@ import { formatDuration } from "../format";
 import { icons } from "../shell/icons";
 import { SiteTile } from "../site/SiteTile";
 import { DETAIL_PAGE, detailRows, expandable, moreCount } from "./detail";
-import { detailWithLive, fitsUntil, queryUntil, topWithLive } from "./live";
+import {
+  detailWithLive,
+  fitsUntil,
+  queryUntil,
+  topWithLive,
+  type NowRow,
+} from "./live";
+import { NowPill, nowClass } from "./NowPill";
 import { topRows } from "./top";
 import type { StatsQuery } from "./useDashboardStats";
 
@@ -126,12 +133,15 @@ export function DetailedList({
   block,
   live,
   seconds,
+  now,
 }: {
   query: StatsQuery;
   block: Block;
   live: Live | null;
   /** Every row shows seconds (dashboard setting). */
   seconds: boolean;
+  /** The row in front, highlighted (Today only, task 4.10.4). */
+  now: NowRow | null;
 }) {
   const [limit, setLimit] = useState(DETAIL_PAGE);
   const [rangeTo, setRangeTo] = useState<number | null>(null);
@@ -171,6 +181,9 @@ export function DetailedList({
               pct={r.pct}
               live={live}
               seconds={seconds}
+              nowPage={
+                now?.block === block && now.key === r.id ? now.page : undefined
+              }
             />
           );
         })}
@@ -196,6 +209,7 @@ function DetailedRow({
   pct,
   live,
   seconds,
+  nowPage,
 }: {
   query: StatsQuery;
   block: Block;
@@ -205,48 +219,57 @@ function DetailedRow({
   pct: number;
   live: Live | null;
   seconds: boolean;
+  /**
+   * Set when this row is the one in front: the page in front below it (or
+   * `null`); `undefined` for other rows.
+   */
+  nowPage: string | null | undefined;
 }) {
   const [open, setOpen] = useState(false);
+  const isNow = nowPage !== undefined;
   const canOpen = block !== "games" && expandable(entry.key);
   const noun = entry.key.type === "site" ? "pages" : "window titles";
   return (
     <li>
-      <div className="top-row">
-        {canOpen ? (
-          <button
-            type="button"
-            className="expand"
-            aria-expanded={open}
-            aria-label={`${open ? "Hide" : "Show"} ${noun} of ${label}`}
-            onClick={() => {
-              setOpen((o) => !o);
-            }}
-          >
-            {icons.next}
-          </button>
-        ) : (
-          <span className="expand-space" />
-        )}
-        {tile}
-        <span className="top-name" title={label}>
-          {label}
-        </span>
-        <span className="top-time">
-          {block === "games" ? (
-            <>
-              {formatDuration(entry.active_ms)} played
-              <span className="detail-afk">
-                {" "}
-                · AFK {formatDuration(entry.afk_ms)}
-              </span>
-            </>
+      <div className={isNow ? "row-box now" : "row-box"}>
+        <div className="top-row">
+          {canOpen ? (
+            <button
+              type="button"
+              className="expand"
+              aria-expanded={open}
+              aria-label={`${open ? "Hide" : "Show"} ${noun} of ${label}`}
+              onClick={() => {
+                setOpen((o) => !o);
+              }}
+            >
+              {icons.next}
+            </button>
           ) : (
-            fmt(entry.used_ms, seconds)
+            <span className="expand-space" />
           )}
-        </span>
-      </div>
-      <div className="top-bar">
-        <span style={{ width: `${String(pct)}%` }} />
+          {tile}
+          <span className="top-name" title={label}>
+            {label}
+          </span>
+          {isNow && <NowPill />}
+          <span className="top-time">
+            {block === "games" ? (
+              <>
+                {fmt(entry.active_ms, seconds)} played
+                <span className="detail-afk">
+                  {" "}
+                  · AFK {fmt(entry.afk_ms, seconds)}
+                </span>
+              </>
+            ) : (
+              fmt(entry.used_ms, seconds)
+            )}
+          </span>
+        </div>
+        <div className="top-bar">
+          <span style={{ width: `${String(pct)}%` }} />
+        </div>
       </div>
       {open && (
         <Children
@@ -255,6 +278,7 @@ function DetailedRow({
           entry={entry}
           live={live}
           seconds={seconds}
+          nowPage={nowPage ?? null}
         />
       )}
     </li>
@@ -268,12 +292,15 @@ function Children({
   entry,
   live,
   seconds,
+  nowPage,
 }: {
   query: StatsQuery;
   block: Block;
   entry: TopEntry;
   live: Live | null;
   seconds: boolean;
+  /** The page in front, when the parent is the row in front. */
+  nowPage: string | null;
 }) {
   const [limit, setLimit] = useState(DETAIL_PAGE);
   const [rangeTo, setRangeTo] = useState<number | null>(null);
@@ -303,22 +330,26 @@ function Children({
   return (
     <div className="detail-children">
       <ul className="top-list">
-        {rows.map((r) => (
-          <li key={r.id}>
-            <div className="top-row">
-              <span
-                className={r.untitled ? "top-name untitled" : "top-name"}
-                title={r.hint}
-              >
-                {r.label}
-              </span>
-              <span className="top-time">{fmt(r.usedMs, seconds)}</span>
-            </div>
-            <div className="top-bar">
-              <span style={{ width: `${String(r.pct)}%` }} />
-            </div>
-          </li>
-        ))}
+        {rows.map((r, i) => {
+          const isNow = nowPage !== null && data.entries[i]?.url === nowPage;
+          return (
+            <li key={r.id} className={nowClass(isNow)}>
+              <div className="top-row">
+                <span
+                  className={r.untitled ? "top-name untitled" : "top-name"}
+                  title={r.hint}
+                >
+                  {r.label}
+                </span>
+                {isNow && <NowPill />}
+                <span className="top-time">{fmt(r.usedMs, seconds)}</span>
+              </div>
+              <div className="top-bar">
+                <span style={{ width: `${String(r.pct)}%` }} />
+              </div>
+            </li>
+          );
+        })}
       </ul>
       <ShowMore
         shown={rows.length}

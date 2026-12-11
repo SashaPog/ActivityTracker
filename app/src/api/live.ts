@@ -58,6 +58,13 @@ export interface LiveNow {
   since_ms: number;
   /** Start of the shown pending time ("last 40 s pending · no input"). */
   pending_since_ms: number | null;
+  /**
+   * The dashboard row in front (task 4.10.4): its block and its key as
+   * `topKeyId` makes it; `null` for desktop and away.
+   */
+  row: { block: "browser" | "games" | "apps"; key: string } | null;
+  /** The page in front (URL), only while Detailed is shown. */
+  page: string | null;
 }
 
 /** The `live` event payload. */

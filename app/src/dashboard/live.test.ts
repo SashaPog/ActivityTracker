@@ -15,6 +15,7 @@ import {
   detailWithLive,
   fits,
   fitsUntil,
+  nowRow,
   topWithLive,
   nowText,
   queryUntil,
@@ -205,6 +206,8 @@ describe("nowText", () => {
         state: "active",
         since_ms: D,
         pending_since_ms: D + 60 * SEC,
+        row: null,
+        page: null,
       },
     });
     expect(t).toEqual({
@@ -227,6 +230,8 @@ describe("nowText", () => {
           state: "active",
           since_ms: D,
           pending_since_ms: null,
+          row: null,
+          page: null,
         },
       })?.label;
     expect(label({ type: "private" })).toBe("Private time");
@@ -247,6 +252,8 @@ describe("nowText", () => {
           state: "active",
           since_ms: D,
           pending_since_ms: null,
+          row: null,
+          page: null,
         },
       })?.site;
     expect(site({ type: "app", name: "Google Chrome" })).toBe("youtube.com");
@@ -371,5 +378,37 @@ describe("detailWithLive", () => {
     const { detail: d, current } = detailWithLive(detail, l);
     expect(d.entries.map((e) => e.used_ms)).toEqual([4 * MIN + 9 * SEC, MIN]);
     expect(current).toBe("https://youtube.com/watch?v=1");
+  });
+});
+
+describe("nowRow (task 4.10.4)", () => {
+  const withNow = (row: Live["now"]): Live => ({
+    ...live(D, D + SEC, {}),
+    now: row,
+  });
+  const now = (r: { block: "browser"; key: string } | null): Live["now"] => ({
+    label: { type: "app", name: "Google Chrome" },
+    site: "youtube.com",
+    state: "active",
+    since_ms: D,
+    pending_since_ms: null,
+    row: r,
+    page: "https://youtube.com/watch?v=1",
+  });
+
+  it("names the row and page in front on Today only", () => {
+    const l = withNow(now({ block: "browser", key: "site:youtube.com" }));
+    expect(nowRow(l, true)).toEqual({
+      block: "browser",
+      key: "site:youtube.com",
+      page: "https://youtube.com/watch?v=1",
+    });
+    expect(nowRow(l, false)).toBeNull();
+  });
+
+  it("highlights nothing for desktop, away or without live data", () => {
+    expect(nowRow(withNow(now(null)), true)).toBeNull();
+    expect(nowRow(withNow(null), true)).toBeNull();
+    expect(nowRow(null, true)).toBeNull();
   });
 });
