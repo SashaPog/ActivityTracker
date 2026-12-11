@@ -2,9 +2,9 @@
 # Tasks
 
 > **Handoff (2026-12-11, third session).**
-> - **Done this session:** 4.9 (Detailed lite: `stats_block_detail`, expandable lists), 4.9.1 (Chrome dialogs are not private: `chromium_frame` from the window class), 4.9.2 (DEV badge on the dev extension, "Tracker not running"), 4.10 (live seconds for sites: `days[].sites/pages` in the `live` event, `live_set_detail`).
+> - **Done this session:** 4.9 (Detailed lite), 4.9.1 (Chrome dialogs not private), 4.9.2 (DEV badge, "Tracker not running"), 4.10 (live seconds for sites), then from the owner's check: 4.10.1 (dashboard "Show seconds", instant refresh via `live_now`, fixed sidebar), 4.10.2 (overlay "Used today", pill shows the site, totals check), 4.10.3 (notification counters stripped from titles).
 > - **Next task:** 4.11 (release 0.4.0).
-> - **Manual checks:** 4.8 passed (owner, Dec 11). Waiting: 4.9–4.10 (one combined checklist in the session report); 4.6.2 (colored badges match in block / popup / overlay; extension reload and DevTools add no Private time); optional `pnpm url-keys` on a copy of your Chrome history.
+> - **Manual checks:** 4.8 and 4.9–4.10 passed (owner, Dec 11; "show more" past 100 rows moved to the post-release checks). Waiting: 4.10.1–4.10.3; 4.6.2 (colored badges match in block / popup / overlay; extension reload and DevTools add no Private time). Open question: the session timer stays a clock ("0:00:22", §9.10).
 
 Work **one task at a time**, in order. After each task, run the build, tests and lint (see `CLAUDE.md`) and tick the box. Section numbers (§) refer to `docs/SPEC.md`.
 
@@ -171,9 +171,9 @@ Each phase ends with a **manual check** that a person can do by hand.
 
 - [x] **4.10.2 Overlay labels, pill and totals check** (owner check of 4.10; §9.10). 1) Today's total says "Used today" (as the dashboard), not "All apps". 2) Pill (A): with a site shown, the browser name is left out and the site is never cut. 3) Check that overlay, popup and dashboard agree at the same moment (Used today, Browser, site) and write down where they can differ (SPEC §9.10 "Totals agree"; a test pins equality for one snapshot). The session timer stays a clock ("0:00:22"): the spec says so (§9.10 Session); owner to decide.
 
-- [ ] **4.10.3 Notification counters in page titles** (owner check of 4.10; §5.1, §7.4). A leading counter like "(170) " (YouTube, X, Facebook…) is stripped from tab titles before they are stored, and from stored browser titles in the Detailed lists.
+- [x] **4.10.3 Notification counters in page titles** (owner check of 4.10; §5.1, §7.4). A leading counter like "(170) " (YouTube, X, Facebook…) is stripped from tab titles before they are stored (so one page keeps one title), and from stored browser titles in the Detailed lists (old data; rows that differ only by it merge). Other apps' titles are left as they are.
   *Done when:* tests that stored + live = shown for the site and the page across a 10 s flush, a tab switch (site A → B → A) and pending time, and that alias / private / no-extension-data time adds nothing; payload tests for the new `live` fields (privacy); **manual check:** on Today with YouTube in front, only the youtube.com row (and the current video in Detailed) ticks; the popup and the overlay site line tick; switching tabs moves the ticking row without a jump in either total.
-- [ ] **4.11 Release 0.4.0** (end of phase 4). Version `0.4.0` in all manifests, `CHANGELOG.md` entry (browser extension and native host, top sites with badges, site in the Now bar / overlay, popup, Settings → Tracking, overlay clarity and seconds, strip fit, Detailed lite, live site seconds), tag `v0.4.0`, installer per `docs/RELEASE.md` (it now bundles `native-host.exe` and `browser-extension/`).
+- [ ] **4.11 Release 0.4.0** (end of phase 4). Version `0.4.0` in all manifests, `CHANGELOG.md` entry (browser extension and native host, top sites with badges, site in the Now bar / overlay, popup, Settings → Tracking, overlay clarity and seconds, strip fit, Detailed lite, live site seconds), tag `v0.4.0`, installer per `docs/RELEASE.md` (it now bundles `native-host.exe` and `browser-extension/`). After the release, the 0.4.0 post-release checks in `docs/RELEASE.md` ("show more" past 100 rows).
   *Done when:* **manual check** on the owner's PC: installing over 0.3.1 keeps the data and leaves a `tracker-0.3.1-…` backup; the prod extension loads unpacked from `%LOCALAPPDATA%\Activity Tracker\browser-extension\` and Settings → Tracking shows Chrome connected; dev and prod extensions side by side as in RELEASE.md; the owner pushes with `git push origin master --tags`.
 
 ## Phase 5: Passive state, gamepad, per-app thresholds, background layers

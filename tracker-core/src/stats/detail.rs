@@ -86,7 +86,15 @@ pub fn stats_block_detail(
                 url_id: r.get(1)?,
                 url: r.get(2)?,
                 title_id: r.get(3)?,
-                title: r.get(4)?,
+                title: r.get::<_, Option<String>>(4)?.map(|t| {
+                    // Titles stored before task 4.10.3 may still carry a
+                    // counter ("(170) Song"); browser titles never show it.
+                    if block == Block::Browser {
+                        crate::browser::title::strip_counter(&t).to_owned()
+                    } else {
+                        t
+                    }
+                }),
                 active: r.get(5)?,
                 passive: r.get(6)?,
                 afk: r.get(7)?,
@@ -100,7 +108,9 @@ pub fn stats_block_detail(
     };
     // Group: by URL for site pages (a URL without one falls back to its
     // title), else by title.
-    let mut groups: HashMap<(Option<i64>, Option<i64>), Group> = HashMap::new();
+    // Window titles group by their shown text, so old titles that differ
+    // only in a stripped counter are one row.
+    let mut groups: HashMap<(Option<i64>, Option<String>), Group> = HashMap::new();
     for row in rows {
         if let Some(site) = wanted_site {
             let domain = row.domain.as_deref().unwrap_or_default();
@@ -110,7 +120,7 @@ pub fn stats_block_detail(
         }
         let gkey = match row.url_id {
             Some(u) if wanted_site.is_some() => (Some(u), None),
-            _ => (None, row.title_id),
+            _ => (None, row.title.clone()),
         };
         let used = row.active + row.passive + row.afk;
         let g = groups.entry(gkey).or_insert_with(|| Group {
@@ -375,6 +385,70 @@ mod tests {
                 (Some("lib.rs - Code"), None, 2)
             ]
         );
+    }
+
+    /// Task 4.10.3: titles stored with a notification counter show without
+    /// it, and one page's titles that differ only by it are one row.
+    #[test]
+    fn browser_titles_show_without_notification_counters() {
+        let conn = open_in_memory().expect("db");
+        let chrome = browser(&conn);
+        let code = upsert_app(&conn, "code.exe", None, 0).expect("app").0;
+        let v = ("youtube.com", "youtube.com/watch?v=1");
+        seg(
+            &conn,
+            S {
+                title: Some("(170) Song - YouTube"),
+                url: Some(v),
+                ..s(0, 5, chrome)
+            },
+        );
+        seg(
+            &conn,
+            S {
+                title: Some("(171) Song - YouTube"),
+                url: Some(v),
+                ..s(5, 8, chrome)
+            },
+        );
+        seg(
+            &conn,
+            S {
+                title: Some("(2) Home"),
+                ..s(8, 10, chrome)
+            },
+        );
+        seg(
+            &conn,
+            S {
+                title: Some("(3) Home"),
+                ..s(10, 11, chrome)
+            },
+        );
+        seg(
+            &conn,
+            S {
+                title: Some("(1) notes.txt"),
+                ..s(11, 12, code)
+            },
+        );
+
+        let site = stats_block_detail(
+            &conn,
+            ALL,
+            Block::Browser,
+            &TopKey::Site("youtube.com".into()),
+            20,
+        )
+        .expect("query");
+        assert_eq!(summary(&site), [(Some("Song - YouTube"), Some(v.1), 8)]);
+        let no_site =
+            stats_block_detail(&conn, ALL, Block::Browser, &TopKey::NoSite, 20).expect("query");
+        assert_eq!(summary(&no_site), [(Some("Home"), None, 3)]);
+        // Other apps' titles are shown as they are.
+        let app = stats_block_detail(&conn, ALL, Block::Apps, &TopKey::App(AppId(code)), 20)
+            .expect("query");
+        assert_eq!(summary(&app), [(Some("(1) notes.txt"), None, 1)]);
     }
 
     #[test]

@@ -7,4 +7,5 @@ pub mod pipe_server;
 pub mod protocol;
 pub mod psl;
 pub mod registration;
+pub mod title;
 pub mod url;

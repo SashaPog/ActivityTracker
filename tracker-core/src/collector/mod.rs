@@ -750,10 +750,13 @@ impl<S: SegmentStore> Collector<S> {
         url: &str,
         title: &str,
     ) -> Result<(Option<SiteId>, Option<UrlId>, Option<TitleId>)> {
-        let title_id = if title.is_empty() {
+        // "(170) Song - YouTube" is stored as "Song - YouTube" (task 4.10.3);
+        // the cache below keeps the raw title for its cheap compare.
+        let stored_title = crate::browser::title::strip_counter(title);
+        let title_id = if stored_title.is_empty() {
             None
         } else {
-            Some(self.store.title_id(title)?)
+            Some(self.store.title_id(stored_title)?)
         };
         let Some(Normalized { site, url: norm }) = normalize(url, &self.allowlist) else {
             self.tab = None;
@@ -2659,6 +2662,29 @@ mod tests {
                 (2, 3, None, None, None, true),
             ]
         );
+    }
+
+    /// Task 4.10.3: a tab title's notification counter is not stored.
+    #[test]
+    fn tab_titles_are_stored_without_notification_counters() {
+        let mut h = Harness::new();
+        h.hello();
+        h.tab("https://www.youtube.com/watch?v=a", "(170) Song - YouTube");
+        h.ticks(2, Some(&chrome("(170) Song - YouTube")), true);
+        h.tab("https://www.youtube.com/watch?v=a", "(171) Song - YouTube");
+        h.ticks(2, Some(&chrome("(171) Song - YouTube")), true);
+        let titles: Vec<String> = h
+            .collector
+            .store()
+            .prepare("SELECT text FROM titles")
+            .expect("prepare")
+            .query_map([], |r| r.get(0))
+            .expect("query")
+            .collect::<std::result::Result<_, _>>()
+            .expect("rows");
+        assert_eq!(titles, ["Song - YouTube"]);
+        // One page, one title: the two samples merge into one segment.
+        assert_eq!(h.web_rows().len(), 1);
     }
 
     #[test]
