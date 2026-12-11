@@ -1,11 +1,10 @@
 
 # Tasks
 
-> **Handoff (2026-12-11).**
-> - **Done this session:** 4.0–4.6.1 (native host, pipe, MV3 extension, URL keys, top sites, site in Now bar / overlay) and 3.12.1 (overlay session rule, "App today" line).
-> - **Half-done:** 4.7 (popup + Settings → Tracking extension status) is **finished and was green** but kept in `git stash` ("4.7 popup + extension status") so 3.12.2 goes first. After 3.12.2: `git stash pop`, resolve any `docs/` conflicts, re-run all checks, tick 4.7, commit.
-> - **Next task:** 3.12.2 (docs consistency pass, incl. 7.11's missing "Done when"). Then 4.7 (stash), 4.8, 4.9, release 0.4.0.
-> - **Manual checks waiting:** 4.4 load `browser-extension-dev` unpacked (`pnpm ext:dev`) with `pnpm tauri dev` running, host process appears; 4.5 YouTube / GitHub tab switches give separate segments with domains; 4.6 Browser block lists top sites; 4.6.1 Now bar / overlay show "Google Chrome · youtube.com"; 3.12.1 overlay session continues after a 2-min switch, restarts after 6 min, Chrome shows the site line; optional `pnpm url-keys` on a copy of your Chrome history.
+> **Handoff (2026-12-11, second session).**
+> - **Done this session:** 3.12.2 (SPEC / TASKS consistency pass), 4.7 (popup + extension status, restored from the stash; its site-time code is now shared with the overlay as `stats::site_today`). Planned (docs only): 4.10 "Live seconds for sites" and 7.0 "Categories design session" (notes in SPEC §5.3, §9.5, §9.9). The old stash entry "4.7 popup + extension status" is still in `git stash list` (kept on purpose; its content is committed in 4.7, so it can be dropped when the owner agrees).
+> - **Next tasks:** 4.8 (strip fit to active hours), 4.9 (Detailed lite), 4.10 (live seconds for sites), then release 0.4.0 (no task entry yet: add it like 3.13 before starting).
+> - **Manual checks waiting:** 4.4 load `browser-extension-dev` unpacked (`pnpm ext:dev`) with `pnpm tauri dev` running, host process appears; 4.5 YouTube / GitHub tab switches give separate segments with domains; 4.6 Browser block lists top sites; 4.6.1 Now bar / overlay show "Google Chrome · youtube.com"; 4.7 the popup reflects pause within 2 s and Settings → Tracking shows Chrome as connected (reload the unpacked extension first: it has a popup now); 3.12.1 overlay session continues after a 2-min switch, restarts after 6 min, Chrome shows the site line; optional `pnpm url-keys` on a copy of your Chrome history.
 
 Work **one task at a time**, in order. After each task, run the build, tests and lint (see `CLAUDE.md`) and tick the box. Section numbers (§) refer to `docs/SPEC.md`.
 
@@ -154,6 +153,8 @@ Each phase ends with a **manual check** that a person can do by hand.
   *Done when:* tests for the fitted span (padding, rounding, empty day → full day, week → shared span) and for ticks on a fitted span; **manual check:** a day used 09:00–23:00 fills the strip with those hours. The toggle is "Whole day / Active hours" on the timeline card (mockup `design-p4-dashboard.html`).
 - [ ] **4.9 Detailed lite** (owner request at the start of phase 4, so details are visible before phase 7; §9.2). The Detailed level is enabled with simple lists for the selected range: **Browser** → sites, each expandable to its pages/videos (title + time); **Apps** → apps, each expandable to window titles (title + time); **Games** → games with played / AFK. Plain lists with bars, sorted by used time, top 20 per level with "show more". No heatmap, focus sessions, context switches or game sessions: those stay in 7.5, which later extends this view instead of replacing it. Intermediate stays disabled (7.4). No PIN until phase 6 adds it (§6.5).
   *Done when:* query tests for the detail lists (sites → URLs, apps → titles, games played / AFK, alias and private entries not expandable, limits and "more" counts); **manual check:** Detailed shows today's sites and expands YouTube into its videos.
+- [ ] **4.10 Live seconds for sites** (owner request after 4.7; §9.9 live updates, §7.5, §9.10; after 4.9, before the 0.4.0 release). 1) The 1 s `live` event (3.5.1) also carries the current site and, in Detailed, the current page/video, with its live time on top of the stored totals; privacy-filtered like the label (domain only for the site; no site or page for alias, private or "no extension data" time; page titles only where Detailed may show them). 2) Dashboard, Today only: in the Browser block and in Detailed lite (4.9) only the row of the current site (and its current page/video) ticks with seconds; all other rows stay still. Same no-double-count rule as 3.5.4: stored (up to `settled_ms`) + live = shown, across flushes and tab switches. 3) Popup: while it is open, the app sends the current site's time once a second (4.7's popup already asks every second with `get_status`; check it ticks with seconds and stops when closed); nothing when it is closed. 4) Overlay: the site line ("youtube.com · today 46 min") ticks too.
+  *Done when:* tests that stored + live = shown for the site and the page across a 10 s flush, a tab switch (site A → B → A) and pending time, and that alias / private / no-extension-data time adds nothing; payload tests for the new `live` fields (privacy); **manual check:** on Today with YouTube in front, only the youtube.com row (and the current video in Detailed) ticks; the popup and the overlay site line tick; switching tabs moves the ticking row without a jump in either total.
 
 ## Phase 5: Passive state, gamepad, per-app thresholds, background layers
 
@@ -189,6 +190,8 @@ Each phase ends with a **manual check** that a person can do by hand.
 
 ## Phase 7: Categories, timeline, detailed and intermediate modes, weekly report
 
+- [ ] **7.0 Categories design session** (owner request after 4.7; §5.3, §9.5; docs only, no code). Categories must be deeply customizable: own categories and sub-categories, drag and drop of apps / sites / pages into a category (which creates a rule), possibly tags alongside the one category, custom groups. Write the options into SPEC first (data model, rule creation from drag and drop, tags vs. one category, groups, effect on stats, overlay D and reports), each with pros and cons; no code. The owner decides before 7.1 starts.
+  *Done when:* §5.3 / §9.5 list the options and the owner's decision is recorded here; 7.1–7.4 and 7.12 updated to match.
 - [ ] **7.1 Categories core.** Category tree + rules resolution (§5.3), seed data, write-time categorization, background re-apply job in batches.
   *Done when:* precedence tests pass; changing a rule recategorizes 100k fixture segments in < 5 s without blocking the collector.
 - [ ] **7.2 Categories screen.** Tree editor, rules list, rule test box, re-apply progress.

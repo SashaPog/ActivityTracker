@@ -428,6 +428,8 @@ Seed categories:
 
 Seed rules: `code.exe`, `devenv.exe`, `idea64.exe` → Programming; `youtube.com`, `twitch.tv` → Video; `reddit.com`, `x.com` → Social; `discord.exe`, `slack.exe`, `teams.exe` → Communication; `steam.exe` → Games; genre `Music` → Music (task 7.10). Users can edit or remove all of them.
 
+**Open (task 7.0, owner request after 4.7):** categories must be deeply customizable: the user's own categories and sub-categories, dragging apps, sites and pages into a category (which creates a rule), possibly tags alongside the one category, and custom groups. The options are written here in a design session before 7.1 starts; the owner decides. Until then this section describes the planned baseline only.
+
 ## 6. Privacy
 
 ### 6.1 Principle
@@ -658,6 +660,7 @@ Blocks: **Browser**, **Games**, **Apps**, plus summary cards (Active/Passive/AFK
 
 - Tree editor: add, rename, move (drag), color, rating.
 - Rule list per category with match type and pattern, a test box ("youtube.com/watch?v=…" → which rule wins, with the URL's stored genre if any) and a "re-apply to history" progress indicator.
+- **Open (task 7.0):** drag and drop of apps / sites / pages from lists onto a category (creates a rule), own sub-categories, tags and custom groups; options and decision in §5.3 first.
 
 ### 9.6 Privacy screen (PIN-gated when a PIN exists)
 
@@ -705,6 +708,7 @@ All commands are typed. TS wrappers live in `app/src/api/`.
   - `settled_ms`: stored `main` time before it is final. It is the end of what is written, or the start of the pending time once that has lasted 10 s (pending time is stored as `active` and may still be rewritten as AFK, §4.3). Shorter pending time counts as active.
   - `days`: the live time from `settled_ms` on, aggregated in Rust per day `{day, range, summary, blocks, bars}`: per-state totals `{active_ms, passive_ms, afk_ms, pending_ms, away_ms, desktop_ms}` for the summary and each block, and strip bars whose `state` may be `pending`.
   - `now`: `{label, site, state, since_ms, pending_since_ms}`; `label` is `{type: app|alias, name}`, `private`, `desktop` or `{type: away, reason}`. Privacy-filtered: names only, never titles or URLs; private time names no app and an alias never names the app behind it. `site` (task 4.6.1): with a browser in front under its own name (`app` label), the tab's registrable domain (eTLD+1), else `null`: never for alias, private, browser pages (`(browser)`) or time without extension data. The session (`since_ms`) is the browser's, so it does not restart on a tab switch. The Now bar shows "Google Chrome · youtube.com"; the overlay widgets show the same text (their `site` field follows the app item).
+  - **Planned (task 4.10):** `now` also carries the current site and, in Detailed, the current page/video with their live time, so the Browser block row, the Detailed lite row, the popup and the overlay site line tick with seconds on Today; privacy-filtered like `site`. Details are written here with the task.
   - The dashboard shows stats queried with `until_ms = settled_ms` plus `days`. It re-queries only when `settled_ms` moves (each 10 s flush, or when pending time starts or ends) and keeps the last combined result while a re-query is in flight, so nothing is counted twice or dropped. A past range (ending at or before `settled_ms`) is queried without `until_ms` and never re-queried for it. Without events for 5 s the dashboard polls every 10 s without `until_ms`. Used time shown live includes pending time, as its own greyed part.
 - Errors are a serialized `{code, message}` enum; codes `invalid_argument`, `db`, `internal`. Messages never contain titles, URLs or patterns. The TS wrappers reject with an `ApiError` carrying the code.
 
