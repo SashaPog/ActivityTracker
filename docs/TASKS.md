@@ -2,9 +2,9 @@
 # Tasks
 
 > **Handoff (2026-12-11, third session).**
-> - **Done this session:** 4.9 (Detailed lite), 4.9.1 (Chrome dialogs not private), 4.9.2 (DEV badge, "Tracker not running"), 4.10 (live seconds for sites), 4.10.1 (dashboard "Show seconds", instant refresh, fixed sidebar), 4.10.2 (overlay "Used today", pill shows the site, totals check), 4.10.3 (notification counters stripped), 4.10.4 ("Now" highlight), 4.10.5 (compact session clock).
-> - **Next task:** 4.11 (release 0.4.0).
-> - **Manual checks:** 4.6.2, 4.8, 4.9–4.10.3 passed (owner, Dec 11; "show more" past 100 rows is a post-release check). Waiting: 4.10.4–4.10.5.
+> - **Done this session:** 4.9 (Detailed lite), 4.9.1 (Chrome dialogs not private), 4.9.2 (DEV badge, "Tracker not running"), 4.10 (live seconds for sites), 4.10.1 (dashboard "Show seconds", instant refresh, fixed sidebar), 4.10.2 (overlay "Used today", pill shows the site, totals check), 4.10.3 (notification counters stripped), 4.10.4 ("Now" highlight), 4.10.5 (compact session clock), 4.11 (release 0.4.0, tag `v0.4.0`, not pushed).
+> - **Next:** phase 5 (owner decides when).
+> - **Manual checks:** all of phase 4 passed (owner, Dec 11). Waiting: install 0.4.0 over 0.3.1 and the post-release checks in `docs/RELEASE.md` (DEV + prod extensions side by side, "show more" past 100 rows, autostart).
 
 Work **one task at a time**, in order. After each task, run the build, tests and lint (see `CLAUDE.md`) and tick the box. Section numbers (§) refer to `docs/SPEC.md`.
 
@@ -177,7 +177,7 @@ Each phase ends with a **manual check** that a person can do by hand.
 
 - [x] **4.10.5 Compact pill clock** (owner request after 4.10.3; §9.10). The session clock shows "0:22", "12:05", and hours only from the first hour on ("1:02:33"); one formatter, so the Card and Blocks clocks follow.
 
-- [ ] **4.11 Release 0.4.0** (end of phase 4). Version `0.4.0` in all manifests, `CHANGELOG.md` entry (browser extension and native host, top sites with badges, site in the Now bar / overlay, popup, Settings → Tracking, overlay clarity and seconds, strip fit, Detailed lite, live site seconds), tag `v0.4.0`, installer per `docs/RELEASE.md` (it now bundles `native-host.exe` and `browser-extension/`). After the release, the 0.4.0 post-release checks in `docs/RELEASE.md` ("show more" past 100 rows).
+- [x] **4.11 Release 0.4.0** (end of phase 4). Version `0.4.0` in all manifests, `CHANGELOG.md` entry (browser extension and native host, top sites with badges, site in the Now bar / overlay, popup, Settings → Tracking, overlay clarity and seconds, strip fit, Detailed lite, live site seconds), tag `v0.4.0`, installer per `docs/RELEASE.md` (it now bundles `native-host.exe` and `browser-extension/`). After the release, the 0.4.0 post-release checks in `docs/RELEASE.md` ("show more" past 100 rows).
   *Done when:* **manual check** on the owner's PC: installing over 0.3.1 keeps the data and leaves a `tracker-0.3.1-…` backup; the prod extension loads unpacked from `%LOCALAPPDATA%\Activity Tracker\browser-extension\` and Settings → Tracking shows Chrome connected; dev and prod extensions side by side as in RELEASE.md; the owner pushes with `git push origin master --tags`.
 
 ## Phase 5: Passive state, gamepad, per-app thresholds, background layers

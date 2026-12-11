@@ -59,6 +59,9 @@ its tracker is not running, without errors in `chrome://extensions`.
 
 ## Post-release checks (on prod data)
 
+- **Every release:** "Start with Windows" still on (Settings → General)
+  and the app is in the tray after a sign-out / sign-in; the dev and prod
+  side-by-side check above.
 - **0.4.0:** Detailed lists with more than 100 rows (e.g. Apps window
   titles or a site's pages over a month): "Show 20 more" keeps working past
   100 and stops at the end (limit 500 per request).
