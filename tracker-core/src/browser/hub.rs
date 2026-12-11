@@ -48,6 +48,70 @@ pub struct ConnInfo {
     pub last_message_ms: Option<i64>,
 }
 
+/// After this long without a message a connection counts as silent (the
+/// extension sends a keepalive every 20 s).
+pub const SILENT_AFTER_MS: i64 = 60_000;
+
+/// A browser's link state in Settings → Tracking (task 4.7).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "snake_case")]
+pub enum LinkState {
+    /// Connected, a message within [`SILENT_AFTER_MS`].
+    Connected,
+    /// Connected, but silent for longer.
+    NoMessages,
+    /// No connection (extension not installed, browser closed or the
+    /// extension cannot reach the host).
+    NotConnected,
+}
+
+/// One browser's row in Settings → Tracking.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+pub struct BrowserLink {
+    /// `chrome`, `edge`, … (registration ids).
+    pub id: &'static str,
+    pub name: &'static str,
+    pub state: LinkState,
+    pub ext_version: Option<String>,
+    pub last_message_ms: Option<i64>,
+    /// Whether this browser's registry key points at our host manifest.
+    pub host_registered: bool,
+}
+
+/// One row per known browser: its newest connection, if any.
+pub fn browser_links(
+    conns: &[ConnInfo],
+    now_ms: i64,
+    host_registered: impl Fn(&super::registration::BrowserTarget) -> bool,
+) -> Vec<BrowserLink> {
+    super::registration::BROWSERS
+        .iter()
+        .map(|t| {
+            let conn = conns
+                .iter()
+                .filter(|c| c.browser.as_deref() == Some(t.id))
+                .max_by_key(|c| c.last_message_ms.unwrap_or(c.connected_ms));
+            let state = match conn {
+                None => LinkState::NotConnected,
+                Some(c)
+                    if now_ms - c.last_message_ms.unwrap_or(c.connected_ms) <= SILENT_AFTER_MS =>
+                {
+                    LinkState::Connected
+                }
+                Some(_) => LinkState::NoMessages,
+            };
+            BrowserLink {
+                id: t.id,
+                name: t.name,
+                state,
+                ext_version: conn.and_then(|c| c.ext_version.clone()),
+                last_message_ms: conn.and_then(|c| c.last_message_ms),
+                host_registered: host_registered(t),
+            }
+        })
+        .collect()
+}
+
 /// Produces the current tracking status for `hello_ack` / `status`.
 pub type StatusFn = dyn Fn() -> TrackingStatus + Send + Sync;
 
@@ -289,5 +353,32 @@ pub(crate) mod tests {
         assert_eq!(clean_browser_name("<script>x</script>"), "scriptxscript");
         assert_eq!(clean_browser_name(&"a".repeat(100)).len(), 32);
         assert_eq!(clean_version("1.2.3-beta<b>"), "1.2.3");
+    }
+
+    #[test]
+    fn links_list_every_browser_with_its_newest_connection() {
+        let conn = |id: ConnId, browser: &str, last: Option<i64>| ConnInfo {
+            id,
+            browser: Some(browser.into()),
+            ext_version: Some("0.4.0".into()),
+            connected_ms: 1_000,
+            last_message_ms: last,
+        };
+        let now = 200_000;
+        let conns = [
+            conn(1, "chrome", Some(now - 70_000)),
+            conn(2, "chrome", Some(now - 2_000)),
+            conn(3, "opera", Some(now - 180_000)),
+        ];
+        let links = browser_links(&conns, now, |t| t.id != "brave");
+        let row = |id: &str| links.iter().find(|l| l.id == id).expect("row");
+        assert_eq!(links.len(), super::super::registration::BROWSERS.len());
+        assert_eq!(row("chrome").state, LinkState::Connected);
+        assert_eq!(row("chrome").last_message_ms, Some(now - 2_000));
+        assert_eq!(row("opera").state, LinkState::NoMessages);
+        assert_eq!(row("edge").state, LinkState::NotConnected);
+        assert_eq!(row("edge").ext_version, None);
+        assert!(row("edge").host_registered);
+        assert!(!row("brave").host_registered);
     }
 }

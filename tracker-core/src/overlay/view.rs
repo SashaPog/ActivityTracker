@@ -8,7 +8,6 @@ use chrono::TimeZone;
 use rusqlite::{Connection, OptionalExtension, params};
 
 use super::settings::{BlocksItems, CardItems, PillItems};
-use crate::browser::psl::registrable_domain;
 use crate::collector::LiveSnapshot;
 use crate::error::Result;
 use crate::model::{SampleKey, State};
@@ -170,31 +169,6 @@ fn add_id(a: IdTime, b: IdTime) -> IdTime {
     }
 }
 
-/// Used time of `domain` (eTLD+1) today: stored in `stored` plus live in
-/// `range`, without alias and private time.
-fn site_today(
-    conn: &Connection,
-    stored: TimeRange,
-    range: TimeRange,
-    snap: &LiveSnapshot,
-    domain: &str,
-) -> Result<i64> {
-    let mut ms = stats::site_used_ms(conn, stored, domain)?;
-    let mut stmt = conn.prepare_cached("SELECT domain FROM sites WHERE id = ?1")?;
-    for p in &snap.pieces {
-        let k = &p.key;
-        if k.state == State::Away || k.private || k.alias_id.is_some() {
-            continue;
-        }
-        let Some(site) = k.site_id else { continue };
-        let name: Option<String> = stmt.query_row([site.0], |r| r.get(0)).optional()?;
-        if name.as_deref().map(registrable_domain) == Some(domain) {
-            ms += clipped(p.start_ms, p.end_ms, range);
-        }
-    }
-    Ok(ms)
-}
-
 fn same_identity(a: &SampleKey, b: &SampleKey) -> bool {
     a.app_id == b.app_id && a.alias_id == b.alias_id && a.private == b.private
 }
@@ -296,7 +270,7 @@ pub fn overlay_data<Tz: TimeZone>(
             let site = match &now.site {
                 Some(domain) => Some((
                     domain.clone(),
-                    site_today(conn, stored_range, today_range, snap, domain)?,
+                    stats::site_today(conn, stored_range, today_range, snap, domain)?,
                 )),
                 None => None,
             };

@@ -1,12 +1,150 @@
-/** Settings → Tracking: filled by later tasks (SPEC §9.7). */
+import { useEffect, useState } from "react";
+import {
+  browserReregister,
+  browserStatus,
+  toApiError,
+  type BrowserStatus,
+} from "../api";
+import { linkRows } from "./browserLinks";
+
+/** How often the extension status refreshes while the page is open. */
+const REFRESH_MS = 2_000;
+
+/**
+ * Settings → Tracking (SPEC §9.7): the browser extension's status (task
+ * 4.7). AFK thresholds and per-app overrides arrive with task 5.5.
+ */
 export function TrackingPage() {
   return (
-    <section className="card settings-card" aria-label="Tracking">
-      <h2>Tracking</h2>
+    <>
+      <BrowserExtensionCard />
+      <section className="card settings-card" aria-label="Tracking">
+        <h2>Tracking</h2>
+        <p className="settings-note">
+          AFK thresholds (global, browser, games) and per-app overrides arrive
+          here with task 5.5.
+        </p>
+      </section>
+    </>
+  );
+}
+
+function BrowserExtensionCard() {
+  const [status, setStatus] = useState<BrowserStatus | null>(null);
+  const [now, setNow] = useState(() => Date.now());
+  const [error, setError] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [done, setDone] = useState(false);
+
+  useEffect(() => {
+    let cancelled = false;
+    const load = () => {
+      browserStatus().then(
+        (s) => {
+          if (cancelled) return;
+          setStatus(s);
+          setNow(Date.now());
+          setError(null);
+        },
+        (e: unknown) => {
+          if (!cancelled) setError(toApiError(e).message);
+        },
+      );
+    };
+    load();
+    const id = setInterval(load, REFRESH_MS);
+    return () => {
+      cancelled = true;
+      clearInterval(id);
+    };
+  }, []);
+
+  const reregister = () => {
+    setBusy(true);
+    setDone(false);
+    browserReregister().then(
+      () => {
+        setBusy(false);
+        setDone(true);
+        setError(null);
+      },
+      (e: unknown) => {
+        setBusy(false);
+        setError(toApiError(e).message);
+      },
+    );
+  };
+
+  const rows = status ? linkRows(status.browsers, now) : [];
+  return (
+    <section className="card settings-card" aria-label="Browser extension">
+      <div>
+        <h2>Browser extension</h2>
+        <p className="settings-note">
+          Sends the active tab&apos;s site to this app over a local pipe.
+          Nothing leaves your PC.
+        </p>
+      </div>
+      {status && (
+        <>
+          <ul className="browser-links">
+            {rows.map((r) => (
+              <li key={r.id}>
+                <span className="browser-name">{r.name}</span>
+                <span className={`browser-state ${r.state}`}>
+                  <span className="browser-dot" />
+                  {r.stateLabel}
+                </span>
+                <span className="browser-detail">{r.detail}</span>
+              </li>
+            ))}
+          </ul>
+          <dl className="settings-facts">
+            <dt>Extension ID</dt>
+            <dd className="settings-path">{status.extension_id}</dd>
+            <dt>Native host</dt>
+            <dd>
+              <button
+                type="button"
+                className="control"
+                disabled={busy}
+                onClick={reregister}
+              >
+                Re-register native host
+              </button>
+              {done && <span className="settings-hint inline"> Done.</span>}
+              {status.register_error && (
+                <p className="settings-warning">
+                  Last registration failed: {status.register_error}
+                </p>
+              )}
+            </dd>
+          </dl>
+          <div className="settings-field">
+            <span className="settings-label">Install in Chrome</span>
+            <ol className="settings-steps">
+              <li>Open chrome://extensions and turn on Developer mode.</li>
+              <li>
+                Load unpacked → the browser-extension folder
+                {status.extension_dir && (
+                  <>
+                    :{" "}
+                    <span className="settings-path">
+                      {status.extension_dir}
+                    </span>
+                  </>
+                )}
+                .
+              </li>
+              <li>The status above turns Connected within a few seconds.</li>
+            </ol>
+          </div>
+        </>
+      )}
       <p className="settings-note">
-        AFK thresholds (global, browser, games) and per-app overrides arrive
-        here with task 5.5; the browser extension status with phase 4.
+        Firefox is not supported yet (planned for later).
       </p>
+      {error && <p className="error">{error}</p>}
     </section>
   );
 }

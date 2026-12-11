@@ -1,0 +1,31 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>Activity Tracker</title>
+    <link rel="stylesheet" href="tokens.css" />
+    <link rel="stylesheet" href="popup.css" />
+    <script type="module" src="popup.js"></script>
+  </head>
+  <body>
+    <main class="popup" aria-live="polite">
+      <header class="head">
+        <span class="brand">Activity Tracker</span>
+        <span class="badge" id="badge"
+          ><span class="dot"></span><span id="badge-text">…</span></span
+        >
+      </header>
+      <section class="box" id="box">
+        <div class="box-label" id="box-label"></div>
+        <div class="box-title" id="box-title"></div>
+        <div class="box-text" id="box-text"></div>
+      </section>
+      <button type="button" class="hide" id="hide" disabled>
+        Hide this site · coming in 0.6
+      </button>
+      <footer class="foot">
+        <span id="foot-left"></span><span id="version"></span>
+      </footer>
+    </main>
+  </body>
+</html>

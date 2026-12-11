@@ -10,6 +10,7 @@
   "background": { "service_worker": "background.js", "type": "module" },
   "action": {
     "default_title": "Activity Tracker",
+    "default_popup": "popup.html",
     "default_icon": { "32": "icons/32.png", "128": "icons/128.png" }
   },
   "icons": { "32": "icons/32.png", "128": "icons/128.png" }

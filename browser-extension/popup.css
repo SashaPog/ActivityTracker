@@ -1,0 +1,120 @@
+/* Extension popup (task 4.7, mockup docs/design/design-p4-popup.html).
+ * Tokens only (tokens.css is a copy of app/src/styles/tokens.css); no
+ * remote fonts: the font stacks fall back to Segoe UI. */
+
+body {
+  margin: 0;
+  background: var(--card);
+  color: var(--text);
+  font-family: var(--font-body);
+}
+
+.popup {
+  width: 320px;
+  box-sizing: border-box;
+  padding: var(--space-4);
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.head {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.brand {
+  font-family: var(--font-display);
+  font-weight: 700;
+  font-size: 15px;
+}
+
+.badge {
+  margin-left: auto;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 12px;
+  color: var(--muted-control);
+}
+
+.dot {
+  width: 8px;
+  height: 8px;
+  border-radius: var(--radius-pill);
+  background: var(--disabled);
+}
+
+.tracking .badge {
+  color: var(--link);
+}
+
+.tracking .dot {
+  background: var(--accent);
+}
+
+.paused .badge {
+  color: var(--state-afk);
+}
+
+.paused .dot {
+  background: var(--state-afk);
+}
+
+.box {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: var(--space-3);
+  border-radius: var(--radius-control);
+  background: var(--bg);
+  border: 1px solid var(--border);
+}
+
+.paused .box {
+  background: color-mix(in srgb, var(--state-afk) 8%, var(--bg));
+  border-color: color-mix(in srgb, var(--state-afk) 30%, var(--bg));
+}
+
+.box-label {
+  font-size: 12px;
+  color: var(--muted);
+}
+
+.box-label:empty {
+  display: none;
+}
+
+.box-title {
+  font-size: 16px;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+.box-text {
+  font-size: 13px;
+  color: var(--text-secondary);
+}
+
+.hide {
+  min-height: 40px;
+  border-radius: var(--radius-control);
+  border: 1px solid var(--border);
+  background: var(--track);
+  color: var(--disabled);
+  font-family: inherit;
+  font-size: 13px;
+}
+
+.down .hide {
+  display: none;
+}
+
+.foot {
+  display: flex;
+  justify-content: space-between;
+  gap: var(--space-2);
+  font-size: 12px;
+  color: var(--faint);
+}

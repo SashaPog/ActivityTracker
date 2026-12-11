@@ -8,6 +8,7 @@ pub mod live;
 pub mod range;
 pub mod strip;
 pub mod summary;
+pub mod today;
 pub mod top;
 
 pub use blocks::{BlockTotals, Blocks, stats_blocks};
@@ -17,6 +18,8 @@ pub use live::{
 pub use range::{TimeRange, day_of, day_range, days_in, month_range, week_range};
 pub use strip::{StripBar, StripState, day_strip};
 pub use summary::{Summary, stats_summary};
+pub(crate) use today::site_today;
+pub use today::{TodayStatus, today_status};
 pub use top::{Block, TopEntry, TopKey, site_used_ms, stats_top};
 
 /// SQL for the `main`-layer segments overlapping `[?1, ?2)`, each with its

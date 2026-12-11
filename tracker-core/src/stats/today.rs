@@ -1,0 +1,187 @@
+//! Today's numbers for the extension popup (task 4.7, SPEC §7.3): used time
+//! and the site in front with its time today, stored + live.
+
+use chrono::TimeZone;
+use rusqlite::{Connection, OptionalExtension};
+
+use super::top::site_used_ms;
+use super::{TimeRange, day_of, day_range, live_overlay, stats_summary};
+use crate::browser::psl::registrable_domain;
+use crate::collector::LiveSnapshot;
+use crate::error::Result;
+use crate::model::State;
+
+/// Today's used time and, with a browser tab in front, its site (eTLD+1)
+/// with that site's used time today.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct TodayStatus {
+    pub used_ms: i64,
+    pub site: Option<(String, i64)>,
+}
+
+/// [`TodayStatus`] for the day containing `now_ms` in `tz`: stored time up
+/// to the snapshot's settled point plus the live (incl. pending) time after
+/// it. Without a snapshot only stored time counts and no site is known.
+pub fn today_status<Tz: TimeZone>(
+    conn: &Connection,
+    tz: &Tz,
+    now_ms: i64,
+    snap: Option<&LiveSnapshot>,
+) -> Result<TodayStatus> {
+    let hour = crate::db::settings::day_start_hour(conn)?;
+    let day = day_of(tz, now_ms, hour)?;
+    let range = day_range(tz, day, hour)?;
+    let settled = snap.map_or(now_ms, |s| s.settled_ms);
+    let stored = TimeRange {
+        from_ms: range.from_ms,
+        to_ms: range.to_ms.min(settled).max(range.from_ms),
+    };
+    let mut used_ms = stats_summary(conn, stored)?.used_ms();
+    let Some(snap) = snap else {
+        return Ok(TodayStatus {
+            used_ms,
+            site: None,
+        });
+    };
+    let overlay = live_overlay(conn, tz, hour, snap)?;
+    if let Some(today) = overlay.days.iter().find(|d| d.day == day) {
+        let t = &today.summary;
+        used_ms += t.active_ms + t.passive_ms + t.afk_ms + t.pending_ms;
+    }
+    let Some(domain) = overlay.now.and_then(|n| n.site) else {
+        return Ok(TodayStatus {
+            used_ms,
+            site: None,
+        });
+    };
+
+    let site_ms = site_today(conn, stored, range, snap, &domain)?;
+    Ok(TodayStatus {
+        used_ms,
+        site: Some((domain, site_ms)),
+    })
+}
+
+/// Used time of `domain` (eTLD+1) in the day: stored in `stored` plus live
+/// pieces clipped to `range`, without away, alias and private time. Shared by
+/// the popup status and the overlay's site line.
+pub(crate) fn site_today(
+    conn: &Connection,
+    stored: TimeRange,
+    range: TimeRange,
+    snap: &LiveSnapshot,
+    domain: &str,
+) -> Result<i64> {
+    let mut ms = site_used_ms(conn, stored, domain)?;
+    let mut stmt = conn.prepare_cached("SELECT domain FROM sites WHERE id = ?1")?;
+    for p in &snap.pieces {
+        let k = &p.key;
+        if k.state == State::Away || k.private || k.alias_id.is_some() {
+            continue;
+        }
+        let Some(site) = k.site_id else { continue };
+        let name: Option<String> = stmt.query_row([site.0], |r| r.get(0)).optional()?;
+        if name.as_deref().map(registrable_domain) == Some(domain) {
+            ms += (p.end_ms.min(range.to_ms) - p.start_ms.max(range.from_ms)).max(0);
+        }
+    }
+    Ok(ms)
+}
+
+#[cfg(test)]
+mod tests {
+    use chrono::{FixedOffset, NaiveDate};
+    use rusqlite::params;
+
+    use super::*;
+    use crate::collector::{CurrentFocus, LivePiece};
+    use crate::db::{open_in_memory, repo::upsert_site, upsert_app};
+    use crate::model::{AppId, Layer, SampleKey, SiteId};
+
+    const MIN: i64 = 60_000;
+
+    fn tz() -> FixedOffset {
+        FixedOffset::east_opt(0).expect("offset")
+    }
+
+    fn key(app: i64, site: Option<SiteId>) -> SampleKey {
+        SampleKey {
+            layer: Layer::Main,
+            state: State::Active,
+            app_id: Some(AppId(app)),
+            title_id: None,
+            url_id: None,
+            site_id: site,
+            alias_id: None,
+            private: false,
+            away_reason: None,
+        }
+    }
+
+    #[test]
+    fn used_today_and_the_front_site_stored_plus_live() {
+        let conn = open_in_memory().expect("db");
+        let chrome = upsert_app(&conn, "chrome.exe", None, 0).expect("app").0;
+        let yt = upsert_site(&conn, "www.youtube.com").expect("site");
+        let m_yt = upsert_site(&conn, "m.youtube.com").expect("site");
+        let gh = upsert_site(&conn, "github.com").expect("site");
+        let day = day_range(
+            &tz(),
+            NaiveDate::from_ymd_opt(2026, 12, 11).expect("date"),
+            4,
+        )
+        .expect("day");
+        let t = |m: i64| day.from_ms + m * MIN;
+        let seg = |s: i64, e: i64, site: SiteId| {
+            conn.execute(
+                "INSERT INTO segments (start_ms, end_ms, layer, state, app_id, site_id) \
+                 VALUES (?1, ?2, 'main', 'active', ?3, ?4)",
+                params![t(s), t(e), chrome, site.0],
+            )
+            .expect("insert");
+        };
+        // Yesterday's time does not count.
+        seg(-30, -10, yt);
+        seg(0, 20, yt);
+        seg(20, 30, gh);
+        let piece = |s: i64, e: i64, site| LivePiece {
+            start_ms: t(s),
+            end_ms: t(e),
+            key: key(chrome, Some(site)),
+            pending: false,
+        };
+        let snap = LiveSnapshot {
+            settled_ms: t(30),
+            now_ms: t(40),
+            pieces: vec![piece(30, 35, gh), piece(35, 40, m_yt)],
+            session: None,
+            current: Some(CurrentFocus {
+                key: key(chrome, Some(m_yt)),
+                since_ms: t(20),
+            }),
+            pending_since_ms: None,
+        };
+        let s = today_status(&conn, &tz(), t(40), Some(&snap)).expect("status");
+        assert_eq!(s.used_ms, 40 * MIN);
+        assert_eq!(s.site, Some(("youtube.com".into(), 25 * MIN)));
+
+        // No snapshot (tracker stopped): stored time only, no site.
+        let s = today_status(&conn, &tz(), t(40), None).expect("status");
+        assert_eq!(
+            s,
+            TodayStatus {
+                used_ms: 30 * MIN,
+                site: None
+            }
+        );
+
+        // No extension data in front: no site.
+        let mut no_tab = snap.clone();
+        no_tab.current = Some(CurrentFocus {
+            key: key(chrome, None),
+            since_ms: t(20),
+        });
+        let s = today_status(&conn, &tz(), t(40), Some(&no_tab)).expect("status");
+        assert_eq!(s.site, None);
+    }
+}

@@ -1,0 +1,90 @@
+// @ts-check
+// The toolbar popup (task 4.7): asks the background for the app's status
+// every second and renders `popupView`. It sends nothing anywhere else.
+import { POPUP_POLL_MS, popupView } from "./lib.js";
+
+const openedMs = Date.now();
+const version = chrome.runtime.getManifest().version;
+
+/** @type {import("./lib.js").PopupReply | null} */
+let last = null;
+
+/**
+ * @param {string} id
+ * @returns {HTMLElement}
+ */
+function el(id) {
+  const e = document.getElementById(id);
+  if (!e) throw new Error(`popup: #${id} missing`);
+  return e;
+}
+
+function render() {
+  const v = popupView(last, Date.now(), openedMs);
+  const root = document.querySelector(".popup");
+  if (root) root.className = `popup ${v.state}`;
+  el("version").textContent = `v${version}`;
+  switch (v.state) {
+    case "tracking":
+      el("badge-text").textContent = "Tracking";
+      el("box-label").textContent = "This site";
+      el("box-title").textContent = v.site?.domain ?? "No site";
+      el("box-text").textContent = v.site
+        ? `${v.site.today} today`
+        : "Browser pages, private tabs and aliases show no site.";
+      el("foot-left").textContent =
+        v.usedToday === null ? "" : `Today ${v.usedToday} used`;
+      break;
+    case "paused":
+      el("badge-text").textContent = "Paused";
+      el("box-label").textContent = "";
+      el("box-title").textContent = v.title;
+      el("box-text").textContent =
+        "Nothing is recorded. Resume from the app or its tray icon.";
+      el("foot-left").textContent = "Updates within 2 s";
+      break;
+    case "down":
+      el("badge-text").textContent = "Not connected";
+      el("box-label").textContent = "";
+      el("box-title").textContent = "App not running";
+      el("box-text").textContent =
+        "Start Activity Tracker to record sites. The extension sends nothing anywhere else.";
+      el("foot-left").textContent = "Retrying every 5 s";
+      break;
+  }
+}
+
+async function poll() {
+  try {
+    /** @type {import("./lib.js").PopupReply | undefined} */
+    const reply = await chrome.runtime.sendMessage({ t: "get_status" });
+    last = reply ?? null;
+  } catch {
+    last = null;
+  }
+  render();
+}
+
+// A status pushed by the app (pause changed) shows at once.
+chrome.runtime.onMessage.addListener((/** @type {unknown} */ msg) => {
+  if (
+    typeof msg === "object" &&
+    msg !== null &&
+    "t" in msg &&
+    msg.t === "status" &&
+    "status" in msg &&
+    last
+  ) {
+    last = {
+      ...last,
+      appSeenMs: Date.now(),
+      status: /** @type {import("./lib.js").AppStatus} */ (msg.status),
+    };
+    render();
+  }
+  return false;
+});
+
+render();
+void poll();
+setInterval(() => void poll(), POPUP_POLL_MS);

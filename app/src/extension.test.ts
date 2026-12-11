@@ -3,8 +3,11 @@ import { describe, expect, it } from "vitest";
 import {
   BACKOFF_MAX_MS,
   BACKOFF_MIN_MS,
+  APP_STALE_MS,
   audibleMessage,
   detectBrowser,
+  formatDuration,
+  popupView,
   focusNoneMessage,
   helloMessage,
   isRelevantChange,
@@ -79,5 +82,65 @@ describe("nextBackoff", () => {
     expect(nextBackoff(BACKOFF_MIN_MS)).toBe(2 * BACKOFF_MIN_MS);
     expect(nextBackoff(BACKOFF_MAX_MS)).toBe(BACKOFF_MAX_MS);
     expect(nextBackoff(0)).toBe(BACKOFF_MIN_MS);
+  });
+});
+
+describe("popup (task 4.7)", () => {
+  const T = 1_000_000;
+  const MIN = 60_000;
+  const reply = (status: Record<string, unknown> | null, seen = T) => ({
+    connected: true,
+    appSeenMs: seen,
+    status,
+  });
+
+  it("formats durations like the app", () => {
+    expect(formatDuration(45_000)).toBe("45 s");
+    expect(formatDuration(46 * MIN)).toBe("46 min");
+    expect(formatDuration(312 * MIN)).toBe("5 h 12 min");
+    expect(formatDuration(120 * MIN)).toBe("2 h");
+  });
+
+  it("shows tracking with the site and today's used time", () => {
+    const v = popupView(
+      reply({
+        t: "status",
+        tracking: true,
+        today_used_ms: 312 * MIN,
+        site: { domain: "youtube.com", today_ms: 46 * MIN },
+      }),
+      T,
+      T,
+    );
+    expect(v).toEqual({
+      state: "tracking",
+      site: { domain: "youtube.com", today: "46 min" },
+      usedToday: "5 h 12 min",
+    });
+  });
+
+  it("shows the pause with minutes left, rounded up", () => {
+    const paused = (until: number | null) =>
+      popupView(reply({ tracking: false, paused_until: until }), T, T);
+    expect(paused(T + 11 * MIN + 1)).toEqual({
+      state: "paused",
+      title: "Paused · 12 min left",
+    });
+    expect(paused(null)).toEqual({
+      state: "paused",
+      title: "Paused until resumed",
+    });
+  });
+
+  it("shows the app as not running without a fresh status", () => {
+    expect(popupView(null, T, T).state).toBe("down");
+    expect(popupView({ ...reply({}), connected: false }, T, T).state).toBe(
+      "down",
+    );
+    expect(popupView(reply(null), T, T).state).toBe("down");
+    // An old status is fine right after opening, not after the grace time.
+    const old = reply({ tracking: true }, T - 60_000);
+    expect(popupView(old, T, T).state).toBe("tracking");
+    expect(popupView(old, T + APP_STALE_MS + 1, T).state).toBe("down");
   });
 });

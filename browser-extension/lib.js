@@ -111,3 +111,74 @@ export function isRelevantChange(change) {
     change.audible !== undefined
   );
 }
+
+/** The popup polls the background this often (task 4.7). */
+export const POPUP_POLL_MS = 1_000;
+/** Without an app message for this long, the popup shows "App not running". */
+export const APP_STALE_MS = 3_000;
+
+/**
+ * "5 h 12 min", "46 min", "45 s" (as the app, SPEC §9.1; minutes, seconds
+ * only under a minute).
+ * @param {number} ms
+ * @returns {string}
+ */
+export function formatDuration(ms) {
+  const s = Math.max(0, Math.floor(ms / 1000));
+  if (s < 60) return `${String(s)} s`;
+  const min = Math.floor(s / 60);
+  const h = Math.floor(min / 60);
+  const m = min % 60;
+  if (h === 0) return `${String(m)} min`;
+  return m === 0 ? `${String(h)} h` : `${String(h)} h ${String(m)} min`;
+}
+
+/**
+ * @typedef {{domain: string, today_ms: number}} SiteStatus
+ * @typedef {{t?: string, tracking?: boolean, paused_until?: number | null,
+ *   today_used_ms?: number | null, site?: SiteStatus | null,
+ *   app_version?: string | null}} AppStatus
+ * @typedef {{connected: boolean, appSeenMs: number, status: AppStatus | null}} PopupReply
+ * @typedef {{state: "tracking", site: {domain: string, today: string} | null,
+ *     usedToday: string | null}
+ *   | {state: "paused", title: string}
+ *   | {state: "down"}} PopupView
+ */
+
+/**
+ * What the popup shows (mockup `design-p4-popup.html`). The app counts as
+ * not running without a connection or status, or once the popup has been
+ * open {@link APP_STALE_MS} without a fresh app message (it asks every
+ * {@link POPUP_POLL_MS}).
+ * @param {PopupReply | null} reply
+ * @param {number} now
+ * @param {number} openedMs when the popup opened
+ * @returns {PopupView}
+ */
+export function popupView(reply, now, openedMs) {
+  const status = reply?.status ?? null;
+  if (!reply || !reply.connected || status === null) return { state: "down" };
+  const stale =
+    now - openedMs > APP_STALE_MS && now - reply.appSeenMs > APP_STALE_MS;
+  if (stale) return { state: "down" };
+  if (status.tracking === false) {
+    const until = status.paused_until;
+    return {
+      state: "paused",
+      title:
+        typeof until === "number"
+          ? // Rounded up, as the tray: "1 min left" until the very end.
+            `Paused · ${formatDuration(Math.max(1, Math.ceil((until - now) / 60_000)) * 60_000)} left`
+          : "Paused until resumed",
+    };
+  }
+  const site = status.site;
+  return {
+    state: "tracking",
+    site: site ? { domain: site.domain, today: formatDuration(site.today_ms) } : null,
+    usedToday:
+      typeof status.today_used_ms === "number"
+        ? formatDuration(status.today_used_ms)
+        : null,
+  };
+}

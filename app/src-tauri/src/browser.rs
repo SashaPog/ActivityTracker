@@ -3,13 +3,16 @@
 
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex};
+use std::time::Duration;
 
 use tauri::{AppHandle, Manager};
 use tracker_core::browser::hub::{BrowserEvent, BrowserHub};
-use tracker_core::browser::protocol::TrackingStatus;
+use tracker_core::browser::hub::{BrowserLink, browser_links};
+use tracker_core::browser::protocol::{SiteStatus, TrackingStatus};
 use tracker_core::browser::registration::{self, HOST_EXE};
 use tracker_core::flavour::Flavour;
 use tracker_core::pause::Pause;
+use tracker_core::stats::{self, TodayStatus};
 
 /// Browser link state shared with commands.
 pub struct Browser {
@@ -20,9 +23,40 @@ pub struct Browser {
     pub registered: Mutex<Result<(), String>>,
 }
 
+/// How long the status waits for the collector's snapshot.
+const SNAPSHOT_TIMEOUT: Duration = Duration::from_millis(500);
+
+/// Today's used time and the site in front with its time (popup, task 4.7).
+fn today(app: &AppHandle) -> Option<TodayStatus> {
+    let tracker = app.try_state::<crate::Tracker>()?;
+    let snap = tracker
+        .runtime
+        .lock()
+        .ok()
+        .and_then(|rt| rt.as_ref()?.live_snapshot(SNAPSHOT_TIMEOUT));
+    let now_ms = chrono::Utc::now().timestamp_millis();
+    let conn = tracker.reader.lock().ok()?;
+    match stats::today_status(&conn, &chrono::Local, now_ms, snap.as_ref()) {
+        Ok(t) => Some(t),
+        Err(e) => {
+            tracing::warn!(error = %e, "extension status: today failed");
+            None
+        }
+    }
+}
+
 /// The tracking status the extension sees (§7.3).
 fn status(app: &AppHandle) -> TrackingStatus {
     let pause = crate::tracking::current(app);
+    let today = today(app);
+    let (today_used_ms, site) = match today {
+        Some(t) => (
+            Some(t.used_ms),
+            t.site
+                .map(|(domain, today_ms)| SiteStatus { domain, today_ms }),
+        ),
+        None => (None, None),
+    };
     TrackingStatus {
         tracking: pause.is_none(),
         paused_until: match pause {
@@ -30,8 +64,9 @@ fn status(app: &AppHandle) -> TrackingStatus {
             _ => None,
         },
         private_mode: false,
-        today_used_ms: None,
-        site: None,
+        today_used_ms,
+        // Paused: nothing is recorded, so no site is shown.
+        site: if pause.is_none() { site } else { None },
         app_version: Some(app.package_info().version.to_string()),
     }
 }
@@ -115,9 +150,22 @@ fn start_server(app: &AppHandle, flavour: Flavour, hub: &Arc<BrowserHub>) {
 }
 
 /// Tells connected extensions that the tracking status changed.
+///
+/// Off the caller's thread: the status reads the DB and waits for the
+/// collector's snapshot, and pause / resume may run on the main thread.
 pub fn broadcast_status(app: &AppHandle) {
-    if let Some(browser) = app.try_state::<Browser>() {
-        browser.hub.broadcast_status();
+    let Some(browser) = app.try_state::<Browser>() else {
+        return;
+    };
+    if browser.hub.connections().is_empty() {
+        return;
+    }
+    let hub = Arc::clone(&browser.hub);
+    if let Err(e) = std::thread::Builder::new()
+        .name("browser-status".into())
+        .spawn(move || hub.broadcast_status())
+    {
+        tracing::warn!(error = %e, "extension status not sent");
     }
 }
 
@@ -134,4 +182,56 @@ pub fn browser_reregister(app: AppHandle) -> Result<(), crate::commands::Command
         *last = result.clone();
     }
     result.map_err(crate::commands::CommandError::Internal)
+}
+
+/// Settings → Tracking → Browser extension (task 4.7).
+#[derive(Debug, Clone, serde::Serialize)]
+pub struct BrowserStatusDto {
+    /// This flavour's extension ID.
+    pub extension_id: &'static str,
+    /// Per-browser link state, in a fixed order.
+    pub browsers: Vec<BrowserLink>,
+    /// The last registration's error, if it failed.
+    pub register_error: Option<String>,
+    /// The bundled extension folder to load unpacked, if it exists.
+    pub extension_dir: Option<String>,
+}
+
+#[tauri::command]
+pub fn browser_status(app: AppHandle) -> Result<BrowserStatusDto, crate::commands::CommandError> {
+    let browser = app.try_state::<Browser>().ok_or_else(|| {
+        crate::commands::CommandError::Internal("browser link not started".into())
+    })?;
+    let flavour = *app.state::<Flavour>();
+    let now_ms = chrono::Utc::now().timestamp_millis();
+    let data_dir = browser.data_dir.clone();
+    let browsers = browser_links(&browser.hub.connections(), now_ms, |t| {
+        #[cfg(windows)]
+        {
+            registration::is_registered(flavour, &data_dir, t)
+        }
+        #[cfg(not(windows))]
+        {
+            let _ = (t, &data_dir);
+            false
+        }
+    });
+    let register_error = browser
+        .registered
+        .lock()
+        .ok()
+        .and_then(|r| r.as_ref().err().cloned());
+    let extension_dir = app
+        .path()
+        .resource_dir()
+        .ok()
+        .map(|d| d.join("browser-extension"))
+        .filter(|d| d.join("manifest.json").exists())
+        .map(|d| d.display().to_string());
+    Ok(BrowserStatusDto {
+        extension_id: flavour.extension_id(),
+        browsers,
+        register_error,
+        extension_dir,
+    })
 }

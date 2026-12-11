@@ -557,7 +557,7 @@ App → extension:
 | `quick_add_result` | `req_id`, `ok`, `error?` | after `quick_add` |
 | `aliases` | `names: [string]` | on request `t:"get_aliases"`. Alias names only, never patterns. |
 
-`site` in `hello_ack` / `status` is the site in front for the popup: the registrable domain (eTLD+1) of the privacy-filtered live sample and its used time today; absent when no browser with extension data is in front or the time is alias or private.
+`site` in `hello_ack` / `status` is the site in front for the popup: the registrable domain (eTLD+1) of the privacy-filtered live sample and its used time today; absent when no browser with extension data is in front, the time is alias or private, or tracking is paused. The popup opens while its browser is in front, so this is the popup's tab. `today_used_ms` is today's used time (stored + live), as the tray tooltip. Both are built per request (DB read + collector snapshot, ≤ 500 ms wait), so a status broadcast runs on its own thread (task 4.7).
 
 ### 7.4 Attribution of tab to window
 
@@ -575,7 +575,7 @@ The extension filters nothing itself: privacy is enforced in the app, in one pla
 
 ### 7.5 Extension UI
 
-- **Popup:** status (tracking / paused / private / app not running), current site, "Hide this site" (Ignore / Alias…).
+- **Popup** (task 4.7, mockup `design/design-p4-popup.html`, 320 px): status *Tracking* (this site and its time today, "Today … used"), *Paused* ("Paused · 12 min left" rounded up as the tray, or "until resumed"; "Nothing is recorded") or *App not running* (no port, no status, or no app message for 3 s while open). It asks the background every second (`get_status`; the app answers with `status`) and shows a pushed `status` (pause change) at once. "Hide this site" (Ignore / Alias…) is shown disabled ("coming in 0.6") until phase 6. Private mode shows with phase 6. Its styles use `tokens.css`, a copy of the app's tokens (a test keeps them equal); no remote fonts.
 - No options page in the MVP.
 
 ### 7.6 Page genre (YouTube)
@@ -674,7 +674,7 @@ Sub-sections in a list on the left of the page (task 3.12), one page each; the f
 
 - **General:** "Start with Windows" (prod only; dev shows a note instead, task 3.8); day start hour later (P.3).
 - **Overlay** (§9.10): the enable switch, shown now, hotkey (with the "held by another app" warning), layout, widgets (on, items, order or corner), position and Move, session rule (restart on switch / keep for N min, task 3.12.1), opacity, auto-hide; the exclusive-fullscreen note.
-- **Tracking:** AFK global/browser/game thresholds and per-app overrides (table of seen apps with kind, threshold and passive policy) arrive with 5.5; the browser extension status (per browser, extension ID, "re-register native host") with phase 4. Until then the page says so.
+- **Tracking:** AFK global/browser/game thresholds and per-app overrides (table of seen apps with kind, threshold and passive policy) arrive with 5.5; the page says so until then. **Browser extension** card (task 4.7, mockup `design/design-p4-settings.html`, refreshed every 2 s): one row per known browser (Chrome, Edge, Brave, Vivaldi, Opera, Chromium) with *Connected* (a message within 60 s; keepalives come every 20 s), *No messages* (connected but silent longer) or *Not connected* (the app cannot tell "not installed" from "browser closed"), with last message age and extension version, or whether the host key is registered; this flavour's extension ID; "Re-register native host" (and the last registration error); short Chrome install steps with the bundled `browser-extension` folder path when known; "Firefox is not supported yet".
 - **Data:** DB location and size (`data_info`); **About** (version).
 
 ### 9.8 Tray
@@ -718,6 +718,7 @@ All commands are typed. TS wrappers live in `app/src/api/`.
 | Tracking | `tracking_status` (`{paused, paused_until_ms}`, the latter `null` until resumed; the `tracking` event carries the same on every change, including a pause running out), `tracking_pause(minutes?)` (1–1440, `null` = until resumed), `tracking_resume`, `private_mode_set(on)` (🔒 to turn off), `hide_current_app` |
 | Settings | `settings_get`, `settings_set(key, value)`, `apps_list`, `app_set_kind(id, kind or null)`, `app_update(id, threshold?, policy?)` |
 | Overlay, data | `overlay_get`, `overlay_set(settings)`, `overlay_move_start`, `overlay_move_end(save)` (§9.10); `data_info` (`{db_path, db_bytes, version}`, §9.7) |
+| Browser | `browser_status` (`{extension_id, browsers: [{id, name, state: connected/no_messages/not_connected, ext_version, last_message_ms, host_registered}], register_error, extension_dir}`), `browser_reregister` (task 4.7) |
 
 🔒 = requires an unlocked PIN session (when a PIN is set).
 

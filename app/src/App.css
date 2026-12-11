@@ -916,3 +916,72 @@ button:disabled {
 .settings-path {
   overflow-wrap: anywhere;
 }
+
+/* Settings → Tracking: browser extension (task 4.7, design-p4-settings.html) */
+
+.browser-links {
+  display: flex;
+  flex-direction: column;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-control);
+}
+
+.browser-links li {
+  display: grid;
+  grid-template-columns: minmax(120px, 1fr) 140px minmax(0, 2fr);
+  align-items: center;
+  gap: var(--space-3);
+  padding: 10px var(--space-4);
+  font-size: 14px;
+}
+
+.browser-links li + li {
+  border-top: 1px solid var(--border);
+}
+
+.browser-state {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 13px;
+  color: var(--muted-control);
+}
+
+.browser-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: var(--radius-pill);
+  background: var(--disabled);
+}
+
+.browser-state.connected {
+  color: var(--link);
+}
+
+.browser-state.connected .browser-dot {
+  background: var(--accent);
+}
+
+.browser-state.no_messages {
+  color: var(--state-afk);
+}
+
+.browser-state.no_messages .browser-dot {
+  background: var(--state-afk);
+}
+
+.browser-detail {
+  font-size: 13px;
+  color: var(--faint);
+  overflow-wrap: anywhere;
+}
+
+.settings-steps {
+  margin: 0;
+  padding-left: var(--space-5);
+  font-size: 13px;
+  color: var(--text-secondary);
+}
