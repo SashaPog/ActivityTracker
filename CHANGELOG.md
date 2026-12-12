@@ -2,6 +2,11 @@
 
 One entry per release (SPEC §10.1). Versions are `0.<phase>.<n>`.
 
+## Unreleased
+
+- New installs start with Windows by default (Settings → General turns it
+  off). Updates keep your choice.
+
 ## 0.4.1 (2026-12-12)
 
 Several Chrome profiles and incognito.

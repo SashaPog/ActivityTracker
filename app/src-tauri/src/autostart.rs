@@ -63,6 +63,33 @@ pub fn set_in(
     Ok(())
 }
 
+/// Turns autostart on for a new install (task 4.14): the first prod start,
+/// with no database before it. Upgrades keep the user's choice. A failure is
+/// only logged; the toggle in Settings still works.
+pub fn enable_for_new_install(
+    flavour: Flavour,
+    had_database: bool,
+    apply: impl FnOnce(bool) -> Result<(), String>,
+) {
+    if had_database || !flavour.allows_autostart() {
+        return;
+    }
+    if let Err(e) = set_in(flavour, true, apply) {
+        tracing::warn!(error = ?e, "autostart not turned on for the new install");
+    }
+}
+
+/// Writes or removes the Run key.
+pub fn apply(app: &AppHandle, on: bool) -> Result<(), String> {
+    let launch = app.autolaunch();
+    let result = if on {
+        launch.enable()
+    } else {
+        launch.disable()
+    };
+    result.map_err(|e| e.to_string())
+}
+
 fn flavour(app: &AppHandle) -> Flavour {
     app.try_state::<Flavour>().map_or(Flavour::Prod, |f| *f)
 }
@@ -76,15 +103,7 @@ pub fn autostart_get(app: AppHandle) -> Result<AutostartDto, CommandError> {
 
 #[tauri::command]
 pub fn autostart_set(app: AppHandle, on: bool) -> Result<(), CommandError> {
-    set_in(flavour(&app), on, |on| {
-        let launch = app.autolaunch();
-        let result = if on {
-            launch.enable()
-        } else {
-            launch.disable()
-        };
-        result.map_err(|e| e.to_string())
-    })
+    set_in(flavour(&app), on, |on| apply(&app, on))
 }
 
 #[cfg(test)]
@@ -110,6 +129,21 @@ mod tests {
         );
         let err = set_in(Flavour::Dev, true, |_| panic!("must not write the Run key"));
         assert!(matches!(err, Err(CommandError::InvalidArgument(_))));
+    }
+
+    #[test]
+    fn only_a_new_prod_install_turns_autostart_on() {
+        let mut written = None;
+        enable_for_new_install(Flavour::Prod, false, |on| {
+            written = Some(on);
+            Ok(())
+        });
+        assert_eq!(written, Some(true));
+        // An upgrade keeps the choice, dev never touches the Run key.
+        enable_for_new_install(Flavour::Prod, true, |_| panic!("upgrade"));
+        enable_for_new_install(Flavour::Dev, false, |_| panic!("dev"));
+        // The app starts anyway.
+        enable_for_new_install(Flavour::Prod, false, |_| Err("denied".into()));
     }
 
     #[test]

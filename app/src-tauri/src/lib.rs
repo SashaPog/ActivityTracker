@@ -155,10 +155,15 @@ pub fn run() {
             tracing::info!(flavour = ?flavour, "flavour");
             app.manage(flavour);
             let db_path = dir.join(tracker_core::db::DB_FILE);
+            // Before anything creates it.
+            let had_database = db_path.exists();
             let version = app.package_info().version.to_string();
             backup_or_exit(&db_path, &version);
             app.manage(start_tracker(&db_path)?);
             record_version(&db_path, &version);
+            autostart::enable_for_new_install(flavour, had_database, |on| {
+                autostart::apply(app.handle(), on)
+            });
             browser::init(app.handle(), flavour, &dir);
             app.manage(overlay::Overlay::default());
             if let Some(tracker) = app.try_state::<Tracker>()
