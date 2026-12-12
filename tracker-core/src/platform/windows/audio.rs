@@ -1,13 +1,14 @@
 //! Audible processes from Core Audio (SPEC §2.2, §2.4): the sessions of the
-//! default render endpoint and their peak meters.
+//! default render endpoint and their peak meters. Microphone use: active
+//! sessions on the default capture endpoints.
 
 use std::time::Duration;
 
 use windows::Win32::Foundation::{CloseHandle, S_OK};
 use windows::Win32::Media::Audio::Endpoints::IAudioMeterInformation;
 use windows::Win32::Media::Audio::{
-    EDataFlow, ERole, IAudioSessionControl2, IAudioSessionManager2, IMMDeviceEnumerator,
-    MMDeviceEnumerator, eConsole, eRender,
+    AudioSessionStateActive, EDataFlow, ERole, IAudioSessionControl2, IAudioSessionManager2,
+    IMMDeviceEnumerator, MMDeviceEnumerator, eCapture, eCommunications, eConsole, eRender,
 };
 use windows::Win32::System::Com::{
     CLSCTX_ALL, COINIT_MULTITHREADED, CoCreateInstance, CoInitializeEx, CoTaskMemFree,
@@ -109,6 +110,10 @@ struct RenderSession {
 /// The audio signals. Create and use it on one thread.
 pub struct AudioSessions {
     render: Endpoint,
+    /// The default microphone and the default one for calls (usually the
+    /// same device).
+    capture: [Endpoint; 2],
+    mic_active: bool,
     sessions: Vec<RenderSession>,
     hearing: Hearing,
     parents: Parents,
@@ -130,6 +135,11 @@ impl AudioSessions {
         let devices = unsafe { CoCreateInstance(&MMDeviceEnumerator, None, CLSCTX_ALL) }?;
         Ok(Self {
             render: Endpoint::new(eRender, eConsole),
+            capture: [
+                Endpoint::new(eCapture, eConsole),
+                Endpoint::new(eCapture, eCommunications),
+            ],
+            mic_active: false,
             sessions: Vec::new(),
             hearing: Hearing::default(),
             parents: Parents::new(),
@@ -149,6 +159,7 @@ impl AudioSessions {
             self.next_sessions = mono_ms.saturating_add(SESSIONS_MS);
             self.hearing.prune(mono_ms);
             self.list_sessions();
+            self.mic_active = self.read_mic();
         }
         for s in &self.sessions {
             // SAFETY: COM call on a live interface. A dead session reports
@@ -191,6 +202,23 @@ impl AudioSessions {
                 }
             }
         }
+    }
+
+    /// Whether some app is recording, as of the last listing.
+    pub fn mic_active(&self) -> bool {
+        self.mic_active
+    }
+
+    fn read_mic(&mut self) -> bool {
+        self.capture.iter_mut().any(|endpoint| {
+            // No microphone is normal: no signal, nothing logged.
+            endpoint.sessions(&self.devices).is_ok_and(|list| {
+                list.iter().any(|s| {
+                    // SAFETY: COM call on a live interface.
+                    unsafe { s.GetState() }.is_ok_and(|st| st == AudioSessionStateActive)
+                })
+            })
+        })
     }
 
     /// Whether the process family of `window` is audible (SPEC §2.4).

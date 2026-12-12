@@ -56,7 +56,7 @@ tracker-core/              Rust library: model, collector, state machine, privac
   src/stats/               range.rs, summary.rs, blocks.rs, top.rs, strip.rs, live.rs; later timeline, heatmap, focus sessions
   src/overlay/             settings.rs, view.rs (widget view models), place.rs (positions) (§9.10)
   src/browser/             protocol.rs (message types, framing), hub.rs (connections), pipe_server.rs, registration.rs, url.rs (§5.1), psl.rs
-  src/platform/windows/    pipe.rs, registry.rs, window.rs, idle.rs, gamepad.rs, audio.rs, mic.rs, fullscreen.rs, events.rs, process.rs, dialog.rs, instance.rs
+  src/platform/windows/    pipe.rs, registry.rs, window.rs, idle.rs, gamepad.rs, audio.rs (render sessions and mic), fullscreen.rs, events.rs, process.rs, dialog.rs, instance.rs
   src/runtime.rs           spawns threads, wires channels, shutdown
 native-host/               tiny Rust bin: Chrome stdio <-> named pipe relay (no Tauri, no SQLite)
 devtools/                  development helpers, not shipped: copy-prod-db (§10.1)
@@ -105,8 +105,8 @@ struct AudioSource { pid: u32, exe_name: String /*lowercase*/, exe_path: String 
 | Keyboard/mouse input | Raw Input (`RegisterRawInputDevices`, `WM_INPUT`); fallback `GetLastInputInfo` | Only input from a physical device counts. See 2.2.1. |
 | Gamepad | XInput (`XInputGetState`, packet number change = input; sticks with a deadzone, triggers > 30) | Poll connected slots every tick; re-probe disconnected slots every 5 s (probing an empty slot is slow). XInput works for background processes; Windows.Gaming.Input (gilrs default backend) may not. DirectInput-only pads: post-MVP via gilrs. |
 | Audio | Core Audio: `IMMDeviceEnumerator` → default render endpoint → `IAudioSessionManager2` → sessions → `IAudioSessionControl2::GetProcessId` + `IAudioMeterInformation::GetPeakValue` | See 2.4. Re-enumerate sessions every 2 s; read peak meters every tick. |
-| Microphone | Same, on the default **capture** endpoint: any session in `AudioSessionStateActive` | Global signal (a call in Discord counts while another app is focused). |
-| Fullscreen | `MonitorFromWindow` + `GetMonitorInfoW`; window rect (`DwmGetWindowAttribute(DWMWA_EXTENDED_FRAME_BOUNDS)`) equals the monitor rect, ±2 px | Shell classes excluded. Not used for a browser tab the extension reports (§4.2.1). |
+| Microphone | Same, on the default **capture** endpoints (console and communications role): any session in `AudioSessionStateActive`, checked every 2 s | Global signal (a call in Discord counts while another app is focused). |
+| Fullscreen | `MonitorFromWindow` + `GetMonitorInfoW`; window rect (`DwmGetWindowAttribute(DWMWA_EXTENDED_FRAME_BOUNDS)`) equals the monitor rect, ±2 px | Shell classes excluded. A maximized window with a caption or sizing border is not fullscreen: on a monitor without a taskbar it covers everything too. Not used for a browser tab the extension reports (§4.2.1). |
 | Video | the extension's `video` message (§7.3): a content script sees the page's `<video>` elements | Browsers with the extension only. See 4.2.1. |
 | Lock/unlock | `WTSRegisterSessionNotification` on a hidden top-level window (never shown): `WTS_SESSION_LOCK/UNLOCK`, `WTS_CONSOLE_DISCONNECT/CONNECT`, `WTS_REMOTE_DISCONNECT/CONNECT` | Runs on the system-events thread with its own message loop. Not a message-only window: those do not receive the `WM_POWERBROADCAST` and end-session broadcasts. |
 | Sleep/resume | `WM_POWERBROADCAST`: `PBT_APMSUSPEND`, `PBT_APMRESUMEAUTOMATIC` (and `PBT_APMRESUMESUSPEND`, a no-op duplicate) | Same hidden window. |

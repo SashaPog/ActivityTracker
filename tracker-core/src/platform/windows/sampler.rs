@@ -3,8 +3,8 @@
 //! Keyboard/mouse input is the last *physical* input from Raw Input
 //! (SPEC §2.2.1), with `GetLastInputInfo` as the fallback and as a
 //! diagnostic for synthetic input. While an elevated window is in front of a
-//! non-elevated tracker, `GetLastInputInfo` is the source. Gamepad, fullscreen
-//! and mic arrive with tasks 5.2 and 5.3; until then they report "no signal".
+//! non-elevated tracker, `GetLastInputInfo` is the source. The
+//! gamepad arrives with task 5.3.
 
 use std::sync::Arc;
 
@@ -16,6 +16,7 @@ use crate::platform::input::{
 use crate::runtime::HeartbeatSource;
 
 use super::audio::AudioSource;
+use super::fullscreen::is_fullscreen;
 use super::raw_input;
 use super::{ForegroundWindowSource, current_process_elevated, last_input};
 
@@ -164,11 +165,14 @@ impl HeartbeatSource for Win32HeartbeatSource {
             }
         }
         let mut audio_focused = false;
+        let mut mic_active = false;
         if let Some(audio) = self.audio.update(mono_ms) {
             audio_focused = window
                 .as_ref()
                 .is_some_and(|w| audio.is_audible(w, mono_ms));
+            mic_active = audio.mic_active();
         }
+        let fullscreen = window.as_ref().is_some_and(is_fullscreen);
         Heartbeat {
             ts_ms,
             mono_ms,
@@ -177,8 +181,8 @@ impl HeartbeatSource for Win32HeartbeatSource {
             last_gamepad_ms: None,
             last_synthetic_ms: self.last_synthetic_ms,
             audio_focused,
-            fullscreen: false,
-            mic_active: false,
+            fullscreen,
+            mic_active,
             audible_others: Vec::new(),
         }
     }
