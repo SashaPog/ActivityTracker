@@ -45,7 +45,7 @@ export function AboutPage() {
         <dt>Version</dt>
         <dd>{version ?? "…"}</dd>
         <dt>License</dt>
-        <dd>MIT License, © 2026 Alex</dd>
+        <dd>MIT License, © 2026 Pohranychnyi Oleksandr</dd>
       </dl>
       <p className="settings-note">
         Activity Tracker contains open source software and fonts by others,

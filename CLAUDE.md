@@ -49,6 +49,7 @@ cd app && pnpm db:measure              # query times on a temporary copy of the 
 - **Never leave files untracked.** Every new file is committed with its task; anything that must not be committed goes in `.gitignore` instead. `git status` is clean after each task.
 - Never commit `dist/`, `target/`, `*.db` or `.idea/workspace.xml` (all gitignored). Do commit `proptest-regressions/`.
 - **No push** unless asked.
+- **Never `rm -rf $VAR/*`** in a shell: an empty variable deletes from the root. Use `"${VAR:?}"/*` or a literal path.
 - **Commit before risky edits.** Before running a script that rewrites files (bulk search/replace, codemods, formatters over many files), commit or stash so the change can be reviewed and reverted.
 - Work that is not a task from `docs/TASKS.md` (e.g. review fixes) gets a task entry first, so every commit still starts with a task number.
 
