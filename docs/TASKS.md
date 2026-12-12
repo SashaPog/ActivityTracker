@@ -190,7 +190,7 @@ Each phase ends with a **manual check** that a person can do by hand.
 - [x] **5.2 Fullscreen + mic sources.** Rect-vs-monitor check, shell exclusions; capture-session activity.
   Fullscreen is ignored for a browser tab the extension reports (owner rule, §4.2.1; applied in 5.4).
   *Done when:* an `#[ignore]` smoke test reports fullscreen for F11 Chrome and mic for a voice recorder app.
-- [ ] **5.3 Gamepad source.** XInput polling with deadzones and a slow re-probe of empty slots.
+- [x] **5.3 Gamepad source.** XInput polling with deadzones and a slow re-probe of empty slots.
   *Done when:* unit tests for deadzone/packet logic pass. (No manual check: the owner has no gamepad.)
 - [ ] **5.4 Passive state + policies.** Signal flags in pending runs, `passive_reason` bits, policy `all/mic_only/none`, extension tab `audible` overrides process audio. Default thresholds and policies per app kind (browser 300 s, game 60 s; case 6 needs them; moved here from 5.5).
   Owner rule for video (§4.2.1): no input + a video playing in a visible tab of a non-minimized window → passive, also muted, not fullscreen or in another window than the focused one; paused or ended → AFK. The extension reports it: content script `video.js` on all pages, message `video {playing}`. Passive cap: no input for more than `afk.passive_cap_h` (default 3 h, Settings → Tracking) → AFK.

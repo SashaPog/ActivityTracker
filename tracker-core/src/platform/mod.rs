@@ -5,6 +5,7 @@
 //! anywhere.
 
 pub mod audio;
+pub mod gamepad;
 pub mod idle;
 pub mod input;
 pub mod process_cache;

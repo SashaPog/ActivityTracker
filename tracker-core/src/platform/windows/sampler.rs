@@ -1,14 +1,15 @@
-//! The Win32 [`HeartbeatSource`]: foreground window + keyboard/mouse input.
+//! The Win32 [`HeartbeatSource`]: foreground window, input (keyboard, mouse,
+//! gamepad) and the passive signals (audio, fullscreen, microphone).
 //!
 //! Keyboard/mouse input is the last *physical* input from Raw Input
 //! (SPEC §2.2.1), with `GetLastInputInfo` as the fallback and as a
 //! diagnostic for synthetic input. While an elevated window is in front of a
-//! non-elevated tracker, `GetLastInputInfo` is the source. The
-//! gamepad arrives with task 5.3.
+//! non-elevated tracker, `GetLastInputInfo` is the source.
 
 use std::sync::Arc;
 
 use crate::model::Heartbeat;
+use crate::platform::gamepad::Gamepads;
 use crate::platform::input::{
     IdleSource, IdleSourceSelector, PhysicalInput, SYNTHETIC_MAX_EXES, SYNTHETIC_PERIOD_MS,
     StableInputTime, SyntheticInputDetector, SyntheticStats,
@@ -17,6 +18,7 @@ use crate::runtime::HeartbeatSource;
 
 use super::audio::AudioSource;
 use super::fullscreen::is_fullscreen;
+use super::gamepad::XInput;
 use super::raw_input;
 use super::{ForegroundWindowSource, current_process_elevated, last_input};
 
@@ -27,6 +29,7 @@ const REGISTRATION_CHECK_MS: u64 = 10_000;
 pub struct Win32HeartbeatSource {
     window: ForegroundWindowSource,
     audio: AudioSource,
+    gamepads: Gamepads,
     /// Shared with the Raw Input window; `None`: `GetLastInputInfo` only.
     physical: Option<Arc<PhysicalInput>>,
     /// `GetLastInputInfo` with its per-tick jitter removed.
@@ -58,6 +61,7 @@ impl Win32HeartbeatSource {
         Self {
             window: ForegroundWindowSource::new(),
             audio: AudioSource::default(),
+            gamepads: Gamepads::default(),
             physical: None,
             os_input: StableInputTime::new(),
             last_os_ms: None,
@@ -178,7 +182,7 @@ impl HeartbeatSource for Win32HeartbeatSource {
             mono_ms,
             window,
             last_input_ms: last_input,
-            last_gamepad_ms: None,
+            last_gamepad_ms: self.gamepads.poll(&mut XInput, ts_ms, mono_ms),
             last_synthetic_ms: self.last_synthetic_ms,
             audio_focused,
             fullscreen,

@@ -4,6 +4,7 @@ pub mod audio;
 pub mod dialog;
 pub mod events;
 pub mod fullscreen;
+pub mod gamepad;
 pub mod idle;
 pub mod instance;
 pub mod pipe;
