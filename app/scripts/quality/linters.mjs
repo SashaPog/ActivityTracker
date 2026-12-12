@@ -18,7 +18,7 @@ import { tsShape } from "./ts-shape.mjs";
 /** @typedef {import("./repo.mjs").Finding} Finding */
 
 /** A copy is at least this long. Any copy is a finding. */
-export const JSCPD = { tokens: 50, lines: 5 };
+const JSCPD = { tokens: 50, lines: 5 };
 
 /** Files that must be equal; `ext-tokens.test.ts` checks that (AUDIT U9). */
 const COPIES = ["browser-extension/tokens.css"];

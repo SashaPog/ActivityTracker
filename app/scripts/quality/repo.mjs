@@ -14,6 +14,7 @@ export const GENERATED = "app/src/api/generated.ts";
 export const TOOLS = {
   eslint: join(MODULES, "eslint", "bin", "eslint.js"),
   jscpd: join(MODULES, "jscpd", "run-jscpd.js"),
+  knip: join(MODULES, "knip", "bin", "knip.js"),
   prettier: join(MODULES, "prettier", "bin", "prettier.cjs"),
   stylelint: join(MODULES, "stylelint", "bin", "stylelint.mjs"),
   tsc: join(MODULES, "typescript", "bin", "tsc"),

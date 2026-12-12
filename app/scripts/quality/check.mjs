@@ -1,6 +1,6 @@
 // @ts-check
-// `pnpm quality [clippy] [eslint] [jscpd] [size] [stylelint]`: the code rules
-// of docs/QUALITY.md. Without names it runs all of them. Anything not listed in
+// `pnpm quality [clippy] [eslint] [jscpd] [knip] [size] [stylelint]`: the code
+// rules of docs/QUALITY.md. Without names it runs all of them. Anything not listed in
 // quality/baseline.json fails.
 //
 // `pnpm quality:update` takes what is fixed off the list. It can't add to it.
@@ -18,6 +18,7 @@ import { describe, describeOld } from "./describe.mjs";
 import { clippyFindings, copyFindings, eslintFindings } from "./linters.mjs";
 import { sizeFindings } from "./size.mjs";
 import { styleFindings } from "./styles.mjs";
+import { unusedFindings } from "./unused.mjs";
 
 /** @typedef {import("./baseline.mjs").Tool} Tool */
 
@@ -26,6 +27,7 @@ const TOOLS = {
   size: () => sizeFindings(),
   jscpd: copyFindings,
   stylelint: () => styleFindings(),
+  knip: unusedFindings,
   eslint: () => eslintFindings(),
   clippy: clippyFindings,
 };

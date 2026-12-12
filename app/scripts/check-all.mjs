@@ -38,7 +38,12 @@ const all = [
     cargo("cargo test", "test", "--workspace", "--quiet"),
   ],
   [node("eslint", QUALITY, "eslint"), node("stylelint", QUALITY, "stylelint")],
-  [tsc("tsconfig.json"), tsc("tsconfig.node.json"), tsc("tsconfig.ext.json")],
+  [
+    tsc("tsconfig.json"),
+    tsc("tsconfig.node.json"),
+    tsc("tsconfig.ext.json"),
+    node("knip", QUALITY, "knip"),
+  ],
   [
     prettier,
     node("vitest", TOOLS.vitest, "run", "--root", "app"),

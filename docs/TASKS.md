@@ -261,7 +261,7 @@ Owner request after 0.5.0, in five steps. Steps 1 (R.1), 2 (R.2) and 3 (R.3) and
     *Done when:* a new sync command makes `check:all` fail.
   - [x] **R.2.4 Size tokens in CSS (U6, U7).** stylelint: `font-size` and `border-radius` only through tokens; old raw values in the baseline.
     *Done when:* a new raw value makes `check:all` fail.
-  - [ ] **R.2.5 Unused code (C14).** knip in `check:all`; old findings in the baseline.
+  - [x] **R.2.5 Unused code (C14).** knip in `check:all`; old findings in the baseline.
     *Done when:* a new unused export makes `check:all` fail.
 
 - [ ] **R.3 Target architecture** (refactor step 3; docs only, no code). `docs/TARGET-ARCHITECTURE.md`: a small core that is always on, modules that can be switched off at runtime, boundaries the compiler checks, the Collector split up, and room for plugins, a widget grid and a generated settings page. Two or three options with diagrams, pros and cons, effort, risks, and the effect on tests, speed and phases 6/7; one is recommended.

@@ -11,6 +11,7 @@ import { valueOf } from "./linters.mjs";
 import type { Finding } from "./repo.mjs";
 import { LIMITS, rustSizes, syncCommands } from "./size.mjs";
 import { selectorAt, styleRule } from "./styles.mjs";
+import { unusedIn } from "./unused.mjs";
 import { shapeOf } from "./ts-shape.mjs";
 
 const entry = (name: string, value: number, file = "a.rs"): Entry => ({
@@ -122,6 +123,15 @@ it("names a style finding by its property and selector", () => {
   const css = [".a,", ".b {", "  color: red;", "  font-size: 1px;", "}"];
   expect(selectorAt(css, 4)).toBe(".b");
   expect(selectorAt(css, 1)).toBe("(file)");
+});
+
+it("names an unused export by its kind and name", () => {
+  const exports = [{ name: "a", line: 3 }];
+  const found = unusedIn({ file: "src/x.ts", exports, types: [], files: [{}] });
+  expect(found.map((f) => [f.rule, f.file, f.name, f.line])).toEqual([
+    ["knip/exports", "app/src/x.ts", "a", 3],
+    ["knip/files", "app/src/x.ts", "(file)", 1],
+  ]);
 });
 
 describe("sizes", () => {

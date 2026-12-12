@@ -5,11 +5,11 @@ import { readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { output, ROOT } from "./repo.mjs";
 
-export const BASELINE = "quality/baseline.json";
+const BASELINE = "quality/baseline.json";
 
 /**
  * @typedef {import("./repo.mjs").Finding} Finding
- * @typedef {"clippy" | "eslint" | "jscpd" | "size" | "stylelint"} Tool
+ * @typedef {"clippy" | "eslint" | "jscpd" | "knip" | "size" | "stylelint"} Tool
  *
  * @typedef {object} Entry
  * @property {string} rule
@@ -28,6 +28,7 @@ export function toolOf(rule) {
   if (rule.startsWith("clippy::")) return "clippy";
   if (/^(size|rust)\//.test(rule)) return "size";
   if (rule.startsWith("stylelint/")) return "stylelint";
+  if (rule.startsWith("knip/")) return "knip";
   return rule === "jscpd" ? "jscpd" : "eslint";
 }
 
@@ -38,7 +39,7 @@ const keyOf = (x) => [x.rule, x.file, x.name].join(" | ");
  * One finding per rule, file and name, the values added up.
  * @param {Finding[]} findings
  */
-export function group(findings) {
+function group(findings) {
   /** @type {Map<string, Grouped>} */
   const groups = new Map();
   for (const f of findings) {

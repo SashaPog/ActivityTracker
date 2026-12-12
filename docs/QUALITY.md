@@ -8,12 +8,12 @@ Refactor step 2. The rules keep what [`AUDIT.md`](AUDIT.md) found from coming ba
 |---|---|
 | `pnpm check:all` | Every check below. About 15–50 s, longer after a change to dependencies |
 | `pnpm check:fast` | Formatting, sizes, copies, ESLint and stylelint on changed files. About 5 s |
-| `pnpm quality [clippy] [eslint] [jscpd] [size] [stylelint]` | Only the code rules, or some of them |
+| `pnpm quality [clippy] [eslint] [jscpd] [knip] [size] [stylelint]` | Only the code rules, or some of them |
 | `pnpm quality:update` | Takes fixed violations off the list |
 | `pnpm types:update` | Writes the TypeScript types again after a change to a Rust type the UI gets |
 | `pnpm hooks:install` | Optional: `check:fast` before each commit. Off again: `git config --unset core.hooksPath` |
 
-`check:all` runs `cargo fmt`, Clippy, all Rust tests, ESLint, stylelint, Prettier, the three typechecks, Vitest, jscpd, the size check, and the source part of the release check (versions, licenses, the extension's files). It shows the output of failed steps only, and one failure doesn't stop the others.
+`check:all` runs `cargo fmt`, Clippy, all Rust tests, ESLint, stylelint, Prettier, the three typechecks, Vitest, jscpd, knip, the size check, and the source part of the release check (versions, licenses, the extension's files). It shows the output of failed steps only, and one failure doesn't stop the others.
 
 **Not in it:** the installer and programs, which exist only after `pnpm tauri build` (`pnpm release:check` without `--source`, see [`RELEASE.md`](RELEASE.md)), the UI bundle (built only if `app/dist` is missing), and the six tests that need a desktop.
 
@@ -71,6 +71,12 @@ Covers the app, the overlay and the extension's popup; `tokens.css` is where the
 
 Any copy of **5 lines and 50 tokens** is a finding. Two copies in different crates or files count too. `browser-extension/tokens.css` is an allowed copy; a test keeps it equal (U9).
 
+### Unused code (knip: `app/knip.config.js`)
+
+In `app/`: no file, export, exported type or npm package that nothing uses, and no package that is used but not listed. Something used only in its own file loses its `export`; something used only by a test may keep it. Rules are named by kind, such as `knip/exports`.
+
+Not covered: Rust (the compiler reports unused private items, but not `pub` ones) and the extension, whose files the browser loads by name.
+
 ### Sizes (`app/scripts/quality/size.mjs`)
 
 | Rule | Limit | Why |
@@ -123,6 +129,7 @@ Entries today (130 when the list was made, 2026-12-12; 19 left when the nesting 
 |---|---|
 | `stylelint/font-size` | 57 |
 | `rust/async-command` | 29 |
+| `knip/exports`, `knip/types` | 16, 2 |
 | `size/max-file-lines` | 16 |
 | `clippy::too_many_lines` | 13 |
 | `complexity` | 10 |
@@ -142,13 +149,13 @@ Entries today (130 when the list was made, 2026-12-12; 19 left when the nesting 
 | `max-depth` | 1 |
 | `size/max-impl-methods` | 1 |
 | Seven small Clippy rules, 1–2 each | 10 |
-| **All** | **203** |
+| **All** | **221** |
 
 `expect_used` is the one allowed `expect`, at startup; it can stay.
 
 ### What no rule catches
 
-Some findings need a person, or a check still to be written: cyclic module dependencies (A2, A3), unused exports (C14), command names and arguments that differ between Rust and TypeScript (rest of T3), slow work inside an async command (P2), the same fact computed in different words (C1, C2), contrast and keyboard use (U2–U4).
+Some findings need a person, or a check still to be written: cyclic module dependencies (A2, A3), unused `pub` items in Rust (rest of C14), command names and arguments that differ between Rust and TypeScript (rest of T3), slow work inside an async command (P2), the same fact computed in different words (C1, C2), contrast and keyboard use (U2–U4).
 
 ## Hooks
 
