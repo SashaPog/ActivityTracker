@@ -110,6 +110,18 @@ Still by hand, in `app/src/api/`: which command has which name, arguments and re
 
 Test code may be long, repeat data, `unwrap`, and have many asserts. Nesting, parameters and (in TypeScript) complexity still count. In Rust, test code is everything under `#[cfg(test)]`, `#[test]`, a `tests/` folder or a file `tests.rs`; in TypeScript, `*.test.ts(x)`.
 
+#### Recorded days
+
+`collector/tests/recorded.rs` plays 1,000 random days from fixed seeds into the collector and compares what it stored and showed with `recorded/days.txt`, written by the collector of 0.5.0. The file starts with the cases the days contain, and on how many days: pending time, passive signals and the cap, away, gaps and clock changes, pause, browser tabs, incognito and windows nobody owns, background layers. For every day it holds totals and fingerprints of all rows, names and live snapshots; the first 12 days are written in full.
+
+| When | Do |
+|---|---|
+| A day differs and shouldn't | Run the test with `RECORDED_DAY=<number>` here and on the last good commit, and compare the two `target/recorded-day-<number>.txt` |
+| The behavior is meant to change (owner's OK) | Run it with `RECORDED_DAYS=write` and commit the new file |
+| A new signal or rule | Add a step and its cases, then write the file again in a commit that leaves the collector alone |
+
+`cargo test -p tracker-core --lib recorded_days` runs only this test (about 15 s).
+
 ## Old violations: `quality/baseline.json`
 
 One line per violation: rule, file, function or type, value, and the finding in [`AUDIT.md`](AUDIT.md). The check fails when

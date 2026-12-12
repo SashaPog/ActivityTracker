@@ -1,5 +1,7 @@
 //! Tests of the collector over an in-memory database and a fake clock.
 
+mod recorded;
+
 use super::*;
 use crate::db::open_in_memory;
 use crate::model::{Clock, FakeClock, Rect};
