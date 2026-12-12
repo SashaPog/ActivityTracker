@@ -20,7 +20,7 @@ pub use live::{
 };
 pub use range::{TimeRange, day_of, day_range, days_in, month_range, week_range};
 pub use strip::{StripBar, StripState, day_strip};
-pub use summary::{Summary, stats_summary};
+pub use summary::{Background, Summary, stats_background, stats_summary};
 pub(crate) use today::site_today;
 pub use today::{TodayStatus, today_status};
 pub use top::{Block, TopEntry, TopKey, site_used_ms, stats_top};

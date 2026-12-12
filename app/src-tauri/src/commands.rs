@@ -315,6 +315,15 @@ impl SummaryDto {
     }
 }
 
+/// `stats_background` result: time in the background layers in ms (SPEC
+/// §8), never part of used time.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+pub struct BackgroundDto {
+    pub range: RangeDto,
+    pub watch_ms: i64,
+    pub audio_ms: i64,
+}
+
 /// One block's time per state in ms.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
 pub struct BlockTotalsDto {
@@ -562,6 +571,20 @@ fn summary_in<Tz: TimeZone>(
     ))
 }
 
+fn background_in<Tz: TimeZone>(
+    conn: &Connection,
+    tz: &Tz,
+    range: &RangeArg,
+) -> CmdResult<BackgroundDto> {
+    let r = resolve_range(range, tz, tracker_core::db::settings::day_start_hour(conn)?)?;
+    let b = stats::stats_background(conn, r)?;
+    Ok(BackgroundDto {
+        range: r.into(),
+        watch_ms: b.watch_ms,
+        audio_ms: b.audio_ms,
+    })
+}
+
 fn blocks_in<Tz: TimeZone>(
     conn: &Connection,
     tz: &Tz,
@@ -753,6 +776,14 @@ pub fn stats_summary(
 ) -> CmdResult<SummaryDto> {
     let conn = lock_reader(&tracker)?;
     summary_in(&conn, &Local, &range, until_ms)
+}
+
+/// Background totals in `range` (SPEC §8). No `until_ms`: background time
+/// is never rewritten, so all that is stored is final.
+#[tauri::command]
+pub fn stats_background(tracker: State<'_, Tracker>, range: RangeArg) -> CmdResult<BackgroundDto> {
+    let conn = lock_reader(&tracker)?;
+    background_in(&conn, &Local, &range)
 }
 
 /// Totals per dashboard block (Browser, Games, Apps) in `range`.
@@ -1163,6 +1194,29 @@ mod tests {
             let bad = AfkThresholdsDto { game_s: bad, ..afk };
             assert!(set_afk_thresholds_in(&conn, bad).is_err());
         }
+    }
+
+    #[test]
+    fn background_totals_are_reported_for_a_range() {
+        let conn = tracker_core::db::open_in_memory().expect("db");
+        conn.execute(
+            "INSERT INTO segments (start_ms, end_ms, layer, state) VALUES \
+             (0, 5000, 'bg_watch', 'passive'), (1000, 3000, 'bg_audio', 'passive')",
+            [],
+        )
+        .expect("insert");
+        let range: RangeArg =
+            serde_json::from_value(json!({"kind": "ms", "from_ms": 0, "to_ms": 4000}))
+                .expect("range");
+        assert_eq!(
+            serde_json::to_value(background_in(&conn, &Local, &range).expect("stats"))
+                .expect("json"),
+            json!({
+                "range": {"from_ms": 0, "to_ms": 4000},
+                "watch_ms": 4000,
+                "audio_ms": 2000
+            })
+        );
     }
 
     #[test]

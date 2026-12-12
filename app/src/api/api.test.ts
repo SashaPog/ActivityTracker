@@ -10,6 +10,7 @@ import {
   onLive,
   onTracking,
   settingsSetAfk,
+  statsBackground,
   statsBlocks,
   statsCurrentDay,
   statsStrips,
@@ -55,6 +56,7 @@ describe("stats wrappers", () => {
     await statsBlocks({ kind: "week", day: "2026-12-09" });
     invokeMock.mockResolvedValue("2026-12-09");
     await expect(statsCurrentDay()).resolves.toBe("2026-12-09");
+    await statsBackground({ kind: "day", day: "2026-12-09" });
     expect(invokeMock.mock.calls).toEqual([
       ["stats_summary", { range: { kind: "day", day: "2026-12-09" } }],
       [
@@ -67,6 +69,7 @@ describe("stats wrappers", () => {
       ],
       ["stats_blocks", { range: { kind: "week", day: "2026-12-09" } }],
       ["stats_current_day", undefined],
+      ["stats_background", { range: { kind: "day", day: "2026-12-09" } }],
     ]);
   });
 

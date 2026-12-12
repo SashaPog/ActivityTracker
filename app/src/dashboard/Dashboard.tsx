@@ -2,6 +2,7 @@ import { useEffect, useState, type ReactNode } from "react";
 import {
   liveSetDetail,
   settingsGet,
+  type Background,
   type Block,
   type DayKey,
   type Live,
@@ -122,6 +123,9 @@ export function Dashboard({
             />
           </section>
           {!detailed && <TimelineCard days={stats.strips} />}
+          {stats.background && (
+            <BackgroundCard background={stats.background} seconds={seconds} />
+          )}
         </>
       )}
     </>
@@ -202,6 +206,40 @@ function SummaryCard({
           ))}
         </ul>
       </div>
+    </section>
+  );
+}
+
+/**
+ * What played beside the window in front (SPEC §3.3, task 5.7). Not part of
+ * used time, so it stands apart; nothing is shown without any.
+ */
+function BackgroundCard({
+  background,
+  seconds,
+}: {
+  background: Background;
+  seconds: boolean;
+}) {
+  const { watch_ms, audio_ms } = background;
+  if (watch_ms === 0 && audio_ms === 0) return null;
+  const fmt = (ms: number) => formatDuration(ms, { seconds });
+  return (
+    <section className="card background" aria-label="Background">
+      <div className="background-head">
+        <h2>In the background</h2>
+        <div className="label">Not counted in used time</div>
+      </div>
+      <dl>
+        <div title="A window playing with sound beside the one in front, usually on another monitor.">
+          <dt className="label">Watching</dt>
+          <dd>{fmt(watch_ms)}</dd>
+        </div>
+        <div title="Sound from an app or tab that is not shown beside the one in front.">
+          <dt className="label">Listening</dt>
+          <dd>{fmt(audio_ms)}</dd>
+        </div>
+      </dl>
     </section>
   );
 }

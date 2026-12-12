@@ -3,8 +3,8 @@
 
 > **Handoff (2026-12-11, third session).**
 > - **Done this session:** 4.9 (Detailed lite), 4.9.1 (Chrome dialogs not private), 4.9.2 (DEV badge, "Tracker not running"), 4.10 (live seconds for sites), 4.10.1 (dashboard "Show seconds", instant refresh, fixed sidebar), 4.10.2 (overlay "Used today", pill shows the site, totals check), 4.10.3 (notification counters stripped), 4.10.4 ("Now" highlight), 4.10.5 (compact session clock), 4.11 (release 0.4.0, tag `v0.4.0`, not pushed).
-> - **Phase 5, part 1 done** (Dec 12, not released): 5.1–5.4 with the owner's video rule and passive cap (§4.2.1). Owner's checks: paused, minimized, mic and game OK; muted video and second monitor failed → fixed in 5.4.1, waiting for a re-check; the passive cap check is still open.
-> - **Next:** 5.5–5.7, when the owner says so. 5.6 can use the sessions in `platform/windows/audio.rs` for `audible_others` (still empty).
+> - **Phase 5 done** (Dec 12, not released): 5.1–5.4.2 checked by the owner except the passive cap; 5.5–5.7 wait for the owner's combined check.
+> - **Next:** that check, then release 0.5.0 when the owner says so. It also ships autostart on by default (4.14; there is no 0.4.2).
 > - **Manual checks:** all of phase 4 passed (owner, Dec 12); `master` pushed up to 0.4.1.
 
 Work **one task at a time**, in order. After each task, run the build, tests and lint (see `CLAUDE.md`) and tick the box. Section numbers (§) refer to `docs/SPEC.md`.
@@ -206,7 +206,7 @@ Each phase ends with a **manual check** that a person can do by hand.
   *Done when:* case 13 passes; **manual check:** set a game to 30 s and confirm AFK after 30 s idle in it.
 - [x] **5.6 Background layers.** `bg_watch` (other monitor + audible, or audible non-focused browser tab) and `bg_audio`.
   *Done when:* case 14 passes; **manual check:** a video on monitor 2 while typing on monitor 1 yields `bg_watch` segments and the main segments stay `active` in the editor.
-- [ ] **5.7 UI for passive/background.** The summary bar, its legend, the day strip and the Games block's played / passive / AFK bar already show passive time (3.4, 3.5.2); left: check them with real passive data from 5.1–5.4 (and the overlay's state bar), and add a background total card.
+- [x] **5.7 UI for passive/background.** The summary bar, its legend, the day strip and the Games block's played / passive / AFK bar already show passive time (3.4, 3.5.2); left: check them with real passive data from 5.1–5.4 (and the overlay's state bar), and add a background total card.
   *Done when:* **manual check:** watching a 5-min video without input shows ~5 min passive, not AFK.
 
 ## Phase 6: Privacy: ignore, aliases with hashes, PIN

@@ -53,6 +53,35 @@ pub fn stats_summary(conn: &Connection, range: TimeRange) -> Result<Summary> {
     Ok(summary)
 }
 
+/// Time in the background layers in a range, in ms (SPEC §8): shown apart,
+/// never part of used time. The two may cover the same time.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub struct Background {
+    /// `bg_watch`: a window playing beside the one in front.
+    pub watch_ms: i64,
+    /// `bg_audio`: sound without such a window.
+    pub audio_ms: i64,
+}
+
+/// Background totals in `range`, with segments clipped to it.
+pub fn stats_background(conn: &Connection, range: TimeRange) -> Result<Background> {
+    let background = conn
+        .prepare_cached(
+            "SELECT \
+               coalesce(sum(CASE WHEN layer = 'bg_watch' THEN dur END), 0), \
+               coalesce(sum(CASE WHEN layer = 'bg_audio' THEN dur END), 0) \
+             FROM (SELECT layer, min(end_ms, ?2) - max(start_ms, ?1) AS dur FROM segments \
+                   WHERE layer IN ('bg_watch', 'bg_audio') AND end_ms > ?1 AND start_ms < ?2)",
+        )?
+        .query_row(params![range.from_ms, range.to_ms], |r| {
+            Ok(Background {
+                watch_ms: r.get(0)?,
+                audio_ms: r.get(1)?,
+            })
+        })?;
+    Ok(background)
+}
+
 #[cfg(test)]
 mod tests {
     use chrono::{FixedOffset, NaiveDate};
@@ -82,6 +111,30 @@ mod tests {
     /// A fixture segment of [`APP`] (time without an app is desktop time).
     fn seg(start: i64, end: i64, state: &'static str) -> Seg {
         Seg::new(start, end, state).app(APP)
+    }
+
+    #[test]
+    fn background_totals_are_clipped_and_leave_main_out() {
+        let conn = db();
+        let empty = stats_background(&conn, range(0, HOUR)).expect("query");
+        assert_eq!(empty, Background::default());
+        seg(0, HOUR, "passive").insert(&conn);
+        seg(-5 * MIN, 10 * MIN, "passive")
+            .layer("bg_watch")
+            .insert(&conn);
+        seg(20 * MIN, 25 * MIN, "passive")
+            .layer("bg_watch")
+            .insert(&conn);
+        seg(50 * MIN, 70 * MIN, "passive")
+            .layer("bg_audio")
+            .insert(&conn);
+        assert_eq!(
+            stats_background(&conn, range(0, HOUR)).expect("query"),
+            Background {
+                watch_ms: 15 * MIN,
+                audio_ms: 10 * MIN
+            }
+        );
     }
 
     #[test]

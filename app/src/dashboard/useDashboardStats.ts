@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import {
   liveNow,
   onLive,
+  statsBackground,
   statsBlocks,
   statsStrips,
   statsSummary,
@@ -145,18 +146,25 @@ export function useDashboardStats(
     let cancelled = false;
     const load = async () => {
       try {
-        const [summary, blocks, strips, sites] = await Promise.all([
+        const [summary, blocks, strips, sites, background] = await Promise.all([
           statsSummary(arg, until),
           statsBlocks(arg, until),
           kind === "month" ? null : statsStrips(arg, until),
           statsTop(arg, "browser", TOP_SITES, until),
+          statsBackground(arg),
         ]);
         if (!cancelled) {
           setQueried((q) => ({
             key: `${kind}:${day}`,
             version: (q?.version ?? 0) + 1,
             untilMs: until,
-            stats: { summary, blocks, strips: strips?.days ?? [], sites },
+            stats: {
+              summary,
+              blocks,
+              strips: strips?.days ?? [],
+              sites,
+              background,
+            },
           }));
           setError(null);
         }

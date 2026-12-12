@@ -1,4 +1,5 @@
 import type {
+  Background,
   BlockTotals,
   Blocks,
   Detail,
@@ -19,6 +20,7 @@ export interface DashboardStats {
   strips: DayStrip[];
   /** The Browser block's top sites (task 4.6), stored time only. */
   sites?: Top | null;
+  background?: Background;
 }
 
 /** The query result and the `untilMs` it was cut at (`null`: not cut). */
@@ -46,6 +48,8 @@ export interface ShownStats {
   strips: DayStrip[];
   /** Top sites with their live time added (task 4.10). */
   sites?: Top | null;
+  /** Time in the background layers (task 5.7); stored time only. */
+  background?: Background;
   /** The listed site in front now, whose row ticks. */
   currentSite?: string | null;
 }
@@ -230,6 +234,7 @@ export function withLive(stats: DashboardStats, live: Live | null): ShownStats {
     },
     strips,
     sites: sites?.top ?? null,
+    background: stats.background,
     currentSite: sites?.current ?? null,
   };
 }

@@ -36,6 +36,18 @@ export interface Summary {
   used_ms: number;
 }
 
+/**
+ * Time in the background layers, in ms (SPEC §3.3, §8): never part of used
+ * time, and the two may cover the same time.
+ */
+export interface Background {
+  range: TimeRange;
+  /** A window playing beside the one in front. */
+  watch_ms: number;
+  /** Sound without such a window. */
+  audio_ms: number;
+}
+
 /** A dashboard block's time per state, in ms. */
 export interface BlockTotals {
   /** Active ("played" for games). */
@@ -159,6 +171,11 @@ export function statsSummary(
   untilMs?: number | null,
 ): Promise<Summary> {
   return call<Summary>("stats_summary", rangeArgs(range, untilMs));
+}
+
+/** Stored background time, at most 10 s old; it has no live part. */
+export function statsBackground(range: RangeArg): Promise<Background> {
+  return call<Background>("stats_background", { range });
 }
 
 export function statsBlocks(

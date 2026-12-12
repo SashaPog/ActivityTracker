@@ -65,7 +65,7 @@ export function AppRulesCard({ afk }: { afk: AfkThresholds | null }) {
       <div>
         <h2>Apps</h2>
         <p className="settings-note">
-          The kind picks the dashboard block and the defaults. An empty AFK
+          The kind picks the dashboard block and the defaults. An empty seconds
           field uses the default. Changes take effect within 10 seconds and do
           not rewrite past Active, Passive or AFK time.
         </p>
@@ -87,22 +87,11 @@ export function AppRulesCard({ afk }: { afk: AfkThresholds | null }) {
         </p>
       )}
       {found.length > 0 && (
-        <table className="app-rules">
-          <thead>
-            <tr>
-              <th scope="col">App</th>
-              <th scope="col">Kind</th>
-              <th scope="col">AFK after, s</th>
-              <th scope="col">Passive</th>
-              <th scope="col" aria-label="Reset" />
-            </tr>
-          </thead>
-          <tbody>
-            {found.slice(0, shown).map((a) => (
-              <AppRow key={a.id} app={a} save={save} />
-            ))}
-          </tbody>
-        </table>
+        <ul className="app-rules">
+          {found.slice(0, shown).map((a) => (
+            <AppRow key={a.id} app={a} save={save} />
+          ))}
+        </ul>
       )}
       {left > 0 && (
         <button
@@ -127,59 +116,11 @@ function AppRow(props: {
 }) {
   const { app, save } = props;
   return (
-    <tr>
-      <td className="app-rules-name" title={app.exe_name}>
-        {app.name}
-      </td>
-      <td>
-        <select
-          className="control"
-          aria-label={`Kind of ${app.name}`}
-          value={app.kind_manual ? app.kind : "auto"}
-          onChange={(e) => {
-            const kind = KINDS.find((k) => k === e.target.value) ?? null;
-            save(appSetKind(app.id, kind));
-          }}
-        >
-          <option value="auto">Automatic ({KIND_LABELS[app.auto_kind]})</option>
-          {KINDS.map((k) => (
-            <option key={k} value={k}>
-              {KIND_LABELS[k]}
-            </option>
-          ))}
-        </select>
-      </td>
-      <td>
-        <SecondsField
-          label={`AFK threshold of ${app.name}, seconds`}
-          value={app.threshold_s}
-          placeholder={app.default_threshold_s}
-          onSave={(s) => {
-            save(appUpdate(app.id, s, app.policy));
-          }}
-        />
-      </td>
-      <td>
-        <select
-          className="control"
-          aria-label={`Passive policy of ${app.name}`}
-          value={app.policy ?? "default"}
-          onChange={(e) => {
-            const policy = POLICIES.find((p) => p === e.target.value) ?? null;
-            save(appUpdate(app.id, app.threshold_s, policy));
-          }}
-        >
-          <option value="default">
-            Default ({POLICY_LABELS[app.default_policy]})
-          </option>
-          {POLICIES.map((p) => (
-            <option key={p} value={p}>
-              {POLICY_LABELS[p]}
-            </option>
-          ))}
-        </select>
-      </td>
-      <td>
+    <li>
+      <div className="app-rules-head">
+        <span className="app-rules-name" title={app.exe_name}>
+          {app.name}
+        </span>
         {isCustomized(app) && (
           <button
             type="button"
@@ -196,7 +137,60 @@ function AppRow(props: {
             Reset
           </button>
         )}
-      </td>
-    </tr>
+      </div>
+      <div className="app-rules-controls">
+        <label>
+          Kind
+          <select
+            className="control"
+            value={app.kind_manual ? app.kind : "auto"}
+            onChange={(e) => {
+              const kind = KINDS.find((k) => k === e.target.value) ?? null;
+              save(appSetKind(app.id, kind));
+            }}
+          >
+            <option value="auto">
+              Automatic ({KIND_LABELS[app.auto_kind]})
+            </option>
+            {KINDS.map((k) => (
+              <option key={k} value={k}>
+                {KIND_LABELS[k]}
+              </option>
+            ))}
+          </select>
+        </label>
+        <label>
+          Idle after, s
+          <SecondsField
+            label={`${app.name}: idle after, seconds`}
+            value={app.threshold_s}
+            placeholder={app.default_threshold_s}
+            onSave={(s) => {
+              save(appUpdate(app.id, s, app.policy));
+            }}
+          />
+        </label>
+        <label>
+          Passive
+          <select
+            className="control"
+            value={app.policy ?? "default"}
+            onChange={(e) => {
+              const policy = POLICIES.find((p) => p === e.target.value) ?? null;
+              save(appUpdate(app.id, app.threshold_s, policy));
+            }}
+          >
+            <option value="default">
+              Default ({POLICY_LABELS[app.default_policy]})
+            </option>
+            {POLICIES.map((p) => (
+              <option key={p} value={p}>
+                {POLICY_LABELS[p]}
+              </option>
+            ))}
+          </select>
+        </label>
+      </div>
+    </li>
   );
 }
