@@ -3,8 +3,8 @@
 //! Keyboard/mouse input is the last *physical* input from Raw Input
 //! (SPEC §2.2.1), with `GetLastInputInfo` as the fallback and as a
 //! diagnostic for synthetic input. While an elevated window is in front of a
-//! non-elevated tracker, `GetLastInputInfo` is the source. Gamepad, audio, fullscreen and mic arrive
-//! in phase 5; until then they report "no signal".
+//! non-elevated tracker, `GetLastInputInfo` is the source. Gamepad, fullscreen
+//! and mic arrive with tasks 5.2 and 5.3; until then they report "no signal".
 
 use std::sync::Arc;
 
@@ -15,6 +15,7 @@ use crate::platform::input::{
 };
 use crate::runtime::HeartbeatSource;
 
+use super::audio::AudioSource;
 use super::raw_input;
 use super::{ForegroundWindowSource, current_process_elevated, last_input};
 
@@ -24,6 +25,7 @@ const REGISTRATION_CHECK_MS: u64 = 10_000;
 /// Samples the Win32 sources once per tick.
 pub struct Win32HeartbeatSource {
     window: ForegroundWindowSource,
+    audio: AudioSource,
     /// Shared with the Raw Input window; `None`: `GetLastInputInfo` only.
     physical: Option<Arc<PhysicalInput>>,
     /// `GetLastInputInfo` with its per-tick jitter removed.
@@ -54,6 +56,7 @@ impl Win32HeartbeatSource {
     pub fn new() -> Self {
         Self {
             window: ForegroundWindowSource::new(),
+            audio: AudioSource::default(),
             physical: None,
             os_input: StableInputTime::new(),
             last_os_ms: None,
@@ -160,6 +163,12 @@ impl HeartbeatSource for Win32HeartbeatSource {
                 }
             }
         }
+        let mut audio_focused = false;
+        if let Some(audio) = self.audio.update(mono_ms) {
+            audio_focused = window
+                .as_ref()
+                .is_some_and(|w| audio.is_audible(w, mono_ms));
+        }
         Heartbeat {
             ts_ms,
             mono_ms,
@@ -167,7 +176,7 @@ impl HeartbeatSource for Win32HeartbeatSource {
             last_input_ms: last_input,
             last_gamepad_ms: None,
             last_synthetic_ms: self.last_synthetic_ms,
-            audio_focused: false,
+            audio_focused,
             fullscreen: false,
             mic_active: false,
             audible_others: Vec::new(),

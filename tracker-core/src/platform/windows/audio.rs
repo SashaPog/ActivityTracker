@@ -1,0 +1,304 @@
+//! Audible processes from Core Audio (SPEC §2.2, §2.4): the sessions of the
+//! default render endpoint and their peak meters.
+
+use std::time::Duration;
+
+use windows::Win32::Foundation::{CloseHandle, S_OK};
+use windows::Win32::Media::Audio::Endpoints::IAudioMeterInformation;
+use windows::Win32::Media::Audio::{
+    EDataFlow, ERole, IAudioSessionControl2, IAudioSessionManager2, IMMDeviceEnumerator,
+    MMDeviceEnumerator, eConsole, eRender,
+};
+use windows::Win32::System::Com::{
+    CLSCTX_ALL, COINIT_MULTITHREADED, CoCreateInstance, CoInitializeEx, CoTaskMemFree,
+    CoUninitialize,
+};
+use windows::Win32::System::Diagnostics::ToolHelp::{
+    CreateToolhelp32Snapshot, PROCESSENTRY32W, Process32FirstW, Process32NextW, TH32CS_SNAPPROCESS,
+};
+use windows::core::{Interface, Result};
+
+use super::process::ProcessResolver;
+use crate::model::WindowInfo;
+use crate::platform::audio::{Focused, Hearing, Parents, same_family};
+
+/// How often the sessions are listed again.
+const SESSIONS_MS: u64 = 2000;
+/// How long a process snapshot is used.
+const PARENTS_MS: u64 = 10_000;
+
+/// COM for the calling thread; uninitialized on drop.
+struct ComGuard;
+
+impl ComGuard {
+    fn new() -> Result<Self> {
+        // SAFETY: no reserved pointer; balanced by `CoUninitialize` in drop,
+        // on the same thread (the sources are not `Send`: they hold COM
+        // pointers).
+        unsafe { CoInitializeEx(None, COINIT_MULTITHREADED) }.ok()?;
+        Ok(Self)
+    }
+}
+
+impl Drop for ComGuard {
+    fn drop(&mut self) {
+        // SAFETY: balances the successful `CoInitializeEx` in `new`.
+        unsafe { CoUninitialize() };
+    }
+}
+
+/// The session manager of a default endpoint, kept while the default device
+/// stays the same.
+struct Endpoint {
+    flow: EDataFlow,
+    role: ERole,
+    current: Option<(Vec<u16>, IAudioSessionManager2)>,
+}
+
+impl Endpoint {
+    const fn new(flow: EDataFlow, role: ERole) -> Self {
+        Self {
+            flow,
+            role,
+            current: None,
+        }
+    }
+
+    /// The sessions on the default device now. An error when there is no
+    /// such device.
+    fn sessions(&mut self, devices: &IMMDeviceEnumerator) -> Result<Vec<IAudioSessionControl2>> {
+        // SAFETY: COM calls on a live interface; results are owned wrappers.
+        let device = unsafe { devices.GetDefaultAudioEndpoint(self.flow, self.role) }?;
+        // SAFETY: `GetId` returns a NUL-terminated string allocated with
+        // CoTaskMemAlloc; it is copied, then freed exactly once.
+        let id = unsafe {
+            let raw = device.GetId()?;
+            let id = raw.as_wide().to_vec();
+            CoTaskMemFree(Some(raw.0.cast()));
+            id
+        };
+        let manager = match &self.current {
+            Some((known, m)) if *known == id => m.clone(),
+            _ => {
+                // SAFETY: as above; no activation parameters.
+                let m: IAudioSessionManager2 = unsafe { device.Activate(CLSCTX_ALL, None) }?;
+                self.current = Some((id, m.clone()));
+                m
+            }
+        };
+        // SAFETY: COM calls on live interfaces; indexes are below the count.
+        unsafe {
+            let list = manager.GetSessionEnumerator()?;
+            let n = list.GetCount()?;
+            // A session that vanishes meanwhile is skipped.
+            Ok((0..n)
+                .filter_map(|i| list.GetSession(i).ok()?.cast().ok())
+                .collect())
+        }
+    }
+}
+
+/// One render session of a process.
+struct RenderSession {
+    pid: u32,
+    /// Empty when unknown.
+    exe_path: String,
+    meter: IAudioMeterInformation,
+}
+
+/// The audio signals. Create and use it on one thread.
+pub struct AudioSessions {
+    render: Endpoint,
+    sessions: Vec<RenderSession>,
+    hearing: Hearing,
+    parents: Parents,
+    processes: ProcessResolver,
+    /// Monotonic times of the next refreshes.
+    next_sessions: u64,
+    next_parents: u64,
+    /// The last listing failed (logged once per outage).
+    failed: bool,
+    devices: IMMDeviceEnumerator,
+    /// Last field: dropped after every COM pointer above.
+    _com: ComGuard,
+}
+
+impl AudioSessions {
+    pub fn new() -> Result<Self> {
+        let com = ComGuard::new()?;
+        // SAFETY: COM is initialized on this thread; no outer object.
+        let devices = unsafe { CoCreateInstance(&MMDeviceEnumerator, None, CLSCTX_ALL) }?;
+        Ok(Self {
+            render: Endpoint::new(eRender, eConsole),
+            sessions: Vec::new(),
+            hearing: Hearing::default(),
+            parents: Parents::new(),
+            processes: ProcessResolver::win32(),
+            next_sessions: 0,
+            next_parents: 0,
+            failed: false,
+            devices,
+            _com: com,
+        })
+    }
+
+    /// Reads the meters, listing the sessions again every [`SESSIONS_MS`].
+    /// Call once per tick.
+    pub fn update(&mut self, mono_ms: u64) {
+        if mono_ms >= self.next_sessions {
+            self.next_sessions = mono_ms.saturating_add(SESSIONS_MS);
+            self.hearing.prune(mono_ms);
+            self.list_sessions();
+        }
+        for s in &self.sessions {
+            // SAFETY: COM call on a live interface. A dead session reports
+            // an error or 0 until the next listing drops it.
+            let peak = unsafe { s.meter.GetPeakValue() }.unwrap_or(0.0);
+            self.hearing.note(s.pid, peak, mono_ms);
+        }
+    }
+
+    fn list_sessions(&mut self) {
+        self.sessions.clear();
+        match self.render.sessions(&self.devices) {
+            Ok(list) => {
+                self.failed = false;
+                for s in list {
+                    // SAFETY: COM calls on a live interface.
+                    let (system, pid) =
+                        unsafe { (s.IsSystemSoundsSession() == S_OK, s.GetProcessId()) };
+                    let (false, Ok(pid), Ok(meter)) = (system, pid, s.cast()) else {
+                        continue;
+                    };
+                    let exe_path = self
+                        .processes
+                        .get(pid)
+                        .map(|p| p.exe_path.clone())
+                        .unwrap_or_default();
+                    self.sessions.push(RenderSession {
+                        pid,
+                        exe_path,
+                        meter,
+                    });
+                }
+            }
+            Err(e) => {
+                // E.g. no output device: no audio signal until there is one.
+                self.render.current = None;
+                if !self.failed {
+                    self.failed = true;
+                    tracing::info!(error = %e, "no audio sessions");
+                }
+            }
+        }
+    }
+
+    /// Whether the process family of `window` is audible (SPEC §2.4).
+    pub fn is_audible(&mut self, window: &WindowInfo, mono_ms: u64) -> bool {
+        if !self
+            .sessions
+            .iter()
+            .any(|s| self.hearing.is_audible(s.pid, mono_ms))
+        {
+            return false;
+        }
+        if mono_ms >= self.next_parents {
+            self.next_parents = mono_ms.saturating_add(PARENTS_MS);
+            self.parents = parent_pids();
+        }
+        let focused = Focused {
+            pid: window.pid,
+            exe_name: &window.exe_name,
+            exe_path: &window.exe_path,
+        };
+        self.sessions.iter().any(|s| {
+            self.hearing.is_audible(s.pid, mono_ms)
+                && same_family(focused, s.pid, &s.exe_path, &self.parents)
+        })
+    }
+}
+
+/// Every process's parent; empty if the snapshot fails.
+fn parent_pids() -> Parents {
+    let mut parents = Parents::new();
+    // SAFETY: plain FFI call; the handle is closed below.
+    let Ok(snapshot) = (unsafe { CreateToolhelp32Snapshot(TH32CS_SNAPPROCESS, 0) }) else {
+        return parents;
+    };
+    let mut entry = PROCESSENTRY32W {
+        dwSize: u32::try_from(size_of::<PROCESSENTRY32W>()).unwrap_or(0),
+        ..Default::default()
+    };
+    // SAFETY: `snapshot` is open; `entry` is valid with `dwSize` set.
+    let mut more = unsafe { Process32FirstW(snapshot, &mut entry) };
+    while more.is_ok() {
+        parents.insert(entry.th32ProcessID, entry.th32ParentProcessID);
+        // SAFETY: as above.
+        more = unsafe { Process32NextW(snapshot, &mut entry) };
+    }
+    // SAFETY: the handle is open and closed exactly once.
+    let _ = unsafe { CloseHandle(snapshot) };
+    parents
+}
+
+/// The audio signals, created on first use and retried if COM or the audio
+/// service is not there yet.
+#[derive(Default)]
+pub struct AudioSource {
+    sessions: Option<AudioSessions>,
+    next_try: u64,
+}
+
+impl AudioSource {
+    /// How long to wait before trying to start again.
+    const RETRY: Duration = Duration::from_secs(60);
+
+    /// Reads the audio signals for this tick; `None` while unavailable.
+    pub fn update(&mut self, mono_ms: u64) -> Option<&mut AudioSessions> {
+        if self.sessions.is_none() && mono_ms >= self.next_try {
+            match AudioSessions::new() {
+                Ok(s) => self.sessions = Some(s),
+                Err(e) => {
+                    tracing::warn!(error = %e, "audio source unavailable");
+                    let retry = u64::try_from(Self::RETRY.as_millis()).unwrap_or(u64::MAX);
+                    self.next_try = mono_ms.saturating_add(retry);
+                }
+            }
+        }
+        let s = self.sessions.as_mut()?;
+        s.update(mono_ms);
+        Some(s)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn the_snapshot_knows_this_process() {
+        assert!(parent_pids().contains_key(&std::process::id()));
+    }
+
+    /// Prints the render sessions and the cost of a tick for 5 s:
+    /// `cargo test -p tracker-core -- --ignored --nocapture audio_smoke`
+    #[test]
+    #[ignore = "needs an audio device"]
+    fn audio_smoke() {
+        let mut a = AudioSessions::new().expect("audio");
+        for mono in (0..5000).step_by(1000) {
+            let t = std::time::Instant::now();
+            a.update(mono);
+            println!("tick {mono}: {:?}", t.elapsed());
+            for s in &a.sessions {
+                println!(
+                    "  pid {} audible {} {}",
+                    s.pid,
+                    a.hearing.is_audible(s.pid, mono),
+                    s.exe_path
+                );
+            }
+            std::thread::sleep(Duration::from_millis(1000));
+        }
+    }
+}

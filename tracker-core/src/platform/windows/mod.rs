@@ -1,5 +1,6 @@
 //! Win32 signal sources (SPEC §2.2). Compiled on Windows only.
 
+pub mod audio;
 pub mod dialog;
 pub mod events;
 pub mod idle;

@@ -4,6 +4,7 @@
 //! not need the OS (caching, name handling) sits beside it so it can be tested
 //! anywhere.
 
+pub mod audio;
 pub mod idle;
 pub mod input;
 pub mod process_cache;

@@ -185,7 +185,7 @@ Each phase ends with a **manual check** that a person can do by hand.
 
 ## Phase 5: Passive state, gamepad, per-app thresholds, background layers
 
-- [ ] **5.1 Audio source.** Render-session enumeration (2 s cache), peak meters, process-family attribution (§2.4), 5 s hysteresis.
+- [x] **5.1 Audio source.** Render-session enumeration (2 s cache), peak meters, process-family attribution (§2.4), 5 s hysteresis.
   *Done when:* unit tests for family matching and hysteresis pass; **manual check:** a YouTube video playing in Chrome is reported audible for `chrome.exe`.
 - [ ] **5.2 Fullscreen + mic sources.** Rect-vs-monitor check, shell exclusions; capture-session activity.
   Fullscreen is ignored for a browser tab the extension reports (owner rule, §4.2.1; applied in 5.4).
