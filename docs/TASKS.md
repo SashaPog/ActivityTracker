@@ -2,8 +2,8 @@
 # Tasks
 
 > **Handoff (2026-12-12).**
-> - **Where we are:** phases 1–5 are done; 0.5.0 is released (tag `v0.5.0`). The refactor before phase 6 is running: R.1 (audit, `docs/AUDIT.md`), R.0 (quick fixes) and R.2 (code rules that enforce themselves, `docs/QUALITY.md`) are done; R.0 is reviewed. Nothing after 0.4.1 is pushed.
-> - **Next:** R.2 is accepted, with the additions R.2.1–R.2.5; then R.3 (target architecture, docs only), which waits for the owner's choice. After the refactor: 6.0 (privacy design session), then phase 6.
+> - **Where we are:** phases 1–5 are done; 0.5.0 is released (tag `v0.5.0`). The refactor before phase 6 is running: R.1 (audit, `docs/AUDIT.md`), R.0 (quick fixes) and R.2 (code rules that enforce themselves, `docs/QUALITY.md`) are done and reviewed. Nothing after 0.4.1 is pushed.
+> - **Next:** R.2 is accepted, with the additions R.2.1–R.2.5; done. R.3 (`docs/TARGET-ARCHITECTURE.md`) is written and **waits for the owner's three decisions** (its section 9); no code before that. After the refactor: 6.0 (privacy design session), then phase 6.
 > - **Owner decisions after R.1:** O1 (incognito title) was high. Old data of a switched-off feature is kept and shown, the feature writes nothing new, and switching privacy off never reveals hidden names.
 > - **Not released yet:** R.0 adds migration 003 (an index), so 0.5.0 can't open a database that a newer build has opened.
 > - **Open manual checks (owner):** on prod, the 0.4.1 → 0.5.0 upgrade and the passive cap (5.10); before a release is shared, a fresh account, Windows 10, SmartScreen and antivirus (P.4).
@@ -272,6 +272,18 @@ Owner request after 0.5.0, in five steps. Steps 1 (R.1), 2 (R.2) and 3 (R.3) and
 
 - [ ] **R.7 Typed commands** (rest of T3, after R.3; small). Command names, arguments and results are still matched by hand between `#[tauri::command]` and `app/src/api/`. Generate them too, or check them against the Rust signatures. Best done when the commands are split up by module (R.3).
   *Done when:* a renamed command or argument makes `check:all` fail.
+
+- [ ] **R.8 Findings outside the new architecture** (from R.3; the high and medium ones that no option solves by itself).
+  - [ ] **R.8.1 `smoothBars` (S3, P6).** Split it up and make it linear.
+    *Done when:* 4,000 bars take under 5 ms, with the same result as before; its baseline entries are gone.
+  - [ ] **R.8.2 Keyboard and contrast (U2, U3, U4).** Pause menu with arrow keys and focus; strip details by keyboard; "away", "desktop" and small text readable.
+    *Done when:* tests cover the keys; contrast is at least 3:1 for shapes and 4.5:1 for text.
+  - [ ] **R.8.3 Memory and CPU (P9).** Measure a release build, with and without sound, gamepad and background sampling. Before the modules are built.
+    *Done when:* the numbers are in `docs/PERF.md`.
+  - [ ] **R.8.4 Startup and registration tests (T2).** Order of the steps, each failure, browser registration and its removal. Together with the shell and module steps.
+    *Done when:* each failure path has a test.
+  - [ ] **R.8.5 `chrono` (L2).** Unmaintained. Compare replacements for day ranges (daylight saving, time zones) and decide.
+    *Done when:* the decision is recorded here; if replaced, the range tests pass unchanged.
 
 ## Phase 6: Privacy: ignore, aliases with hashes, PIN
 
