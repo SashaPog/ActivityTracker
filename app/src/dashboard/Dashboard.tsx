@@ -17,7 +17,7 @@ import { NowBar } from "./NowBar";
 import { usedParts, type UsedPart } from "./summary";
 
 import { TimelineCard } from "./TimelineCard";
-import { topRows } from "./top";
+import { hasSites, topRows } from "./top";
 import {
   TOP_SITES,
   useDashboardStats,
@@ -312,6 +312,11 @@ function BlockCard({
             nowKey={now?.block === block ? now.key : null}
           />
         )
+      )}
+      {!detailed && top && !hasSites(top) && (
+        <p className="settings-hint">
+          Sites show here with the browser extension: Settings → Tracking.
+        </p>
       )}
     </article>
   );

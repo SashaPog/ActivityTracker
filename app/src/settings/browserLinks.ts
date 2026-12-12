@@ -16,6 +16,19 @@ const LABELS: Record<BrowserLink["state"], string> = {
   not_connected: "Not connected",
 };
 
+/**
+ * The connected browsers whose extension is not of the app's version (task
+ * 5.9): after an update the browser runs the old copy until it is reloaded.
+ */
+export function outdatedExtensions(
+  links: readonly BrowserLink[],
+  appVersion: string,
+): string[] {
+  return links
+    .filter((l) => l.ext_version !== null && l.ext_version !== appVersion)
+    .map((l) => l.name);
+}
+
 /** Rows for `links` at `nowMs`: the state and a detail line. */
 export function linkRows(
   links: readonly BrowserLink[],

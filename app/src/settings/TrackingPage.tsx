@@ -12,7 +12,7 @@ import {
 } from "../api";
 import { AppRulesCard } from "./AppRulesCard";
 import { MAX_AFK_S, MIN_AFK_S } from "./appRules";
-import { linkRows } from "./browserLinks";
+import { linkRows, outdatedExtensions } from "./browserLinks";
 import { clampPassiveCap, MAX_PASSIVE_CAP_H } from "./passiveCap";
 import { SecondsField } from "./SecondsField";
 
@@ -204,13 +204,17 @@ function BrowserExtensionCard() {
   };
 
   const rows = status ? linkRows(status.browsers, now) : [];
+  const outdated = status
+    ? outdatedExtensions(status.browsers, status.app_version)
+    : [];
   return (
     <section className="card settings-card" aria-label="Browser extension">
       <div>
         <h2>Browser extension</h2>
         <p className="settings-note">
-          Sends the active tab&apos;s site to this app over a local pipe.
-          Nothing leaves your PC.
+          Optional: shows which sites you use. Without it the browser counts as
+          one app. It sends the active tab to this app only; nothing leaves your
+          PC.
         </p>
       </div>
       {status && (
@@ -227,6 +231,13 @@ function BrowserExtensionCard() {
               </li>
             ))}
           </ul>
+          {outdated.length > 0 && (
+            <p className="settings-warning">
+              The extension in {outdated.join(", ")} is from another version.
+              Open the browser&apos;s extensions page and click reload (↻) on
+              Activity Tracker.
+            </p>
+          )}
           <dl className="settings-facts">
             <dt>Extension ID</dt>
             <dd className="settings-path">{status.extension_id}</dd>
@@ -265,11 +276,14 @@ function BrowserExtensionCard() {
             </span>
           </label>
           <div className="settings-field">
-            <span className="settings-label">Install in Chrome</span>
+            <span className="settings-label">Install the extension</span>
             <ol className="settings-steps">
-              <li>Open chrome://extensions and turn on Developer mode.</li>
               <li>
-                Load unpacked → the browser-extension folder
+                Open chrome://extensions (in Edge: edge://extensions) and turn
+                on Developer mode.
+              </li>
+              <li>
+                Click Load unpacked and paste the path of this folder
                 {status.extension_dir && (
                   <>
                     :{" "}
@@ -278,14 +292,21 @@ function BrowserExtensionCard() {
                     </span>
                   </>
                 )}
-                .
               </li>
               <li>The status above turns Connected within a few seconds.</li>
             </ol>
             <span className="settings-hint">
-              Install the extension in each Chrome profile to see its sites;
-              turn on Allow in Incognito so private windows count as Private
+              The browser lists access to all websites: it is used only to see
+              whether a video is playing on a page.
+            </span>
+            <span className="settings-hint">
+              Install it in each browser profile to see its sites. Turn on Allow
+              in Incognito (in its Details) so private windows count as Private
               time.
+            </span>
+            <span className="settings-hint">
+              After each update of this app, click reload (↻) on Activity
+              Tracker on the extensions page.
             </span>
           </div>
         </>

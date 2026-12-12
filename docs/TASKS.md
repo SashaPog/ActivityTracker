@@ -3,7 +3,7 @@
 
 > **Handoff (2026-12-11, third session).**
 > - **Done this session:** 4.9 (Detailed lite), 4.9.1 (Chrome dialogs not private), 4.9.2 (DEV badge, "Tracker not running"), 4.10 (live seconds for sites), 4.10.1 (dashboard "Show seconds", instant refresh, fixed sidebar), 4.10.2 (overlay "Used today", pill shows the site, totals check), 4.10.3 (notification counters stripped), 4.10.4 ("Now" highlight), 4.10.5 (compact session clock), 4.11 (release 0.4.0, tag `v0.4.0`, not pushed).
-> - **Phase 5 done** (Dec 12, not released): 5.1–5.4.2 checked by the owner except the passive cap; 5.5 passed; 5.6.1 (fixes from the check of 5.6/5.7) waits for the owner's check.
+> - **Phase 5 done** (Dec 12, not released): 5.1–5.4.2 checked by the owner except the passive cap; 5.5 passed; 5.6.1 passed; the passive cap is a 0.5.0 post-release check.
 > - **Next:** that check, then release 0.5.0 when the owner says so. It also ships autostart on by default (4.14; there is no 0.4.2).
 > - **Manual checks:** all of phase 4 passed (owner, Dec 12); `master` pushed up to 0.4.1.
 
@@ -213,6 +213,8 @@ Each phase ends with a **manual check** that a person can do by hand.
   *Done when:* **manual check:** watching a 5-min video without input shows ~5 min passive, not AFK.
 - [x] **5.8 Dev extension copy never stale** (owner request after 5.6.1). `pnpm tauri dev` runs `ext:dev` first; it says whether the copy changed, so that it is reloaded in the browser. CLAUDE.md and RELEASE.md say so.
   *Done when:* starting dev after an edit in `browser-extension/` updates `browser-extension-dev/` and prints the reload reminder; starting it again prints "up to date".
+- [x] **5.9 Every release is shareable** (standing owner rule; §10.1, CLAUDE.md, RELEASE.md). Checklist in RELEASE.md and `pnpm release:check`. Fixed for it: `native-host.exe` needed `VCRUNTIME140.dll` (missing on a fresh Windows), both exes held build paths with the user name; Settings → Tracking explains the extension setup for any browser, the "all websites" access and the reload after an update, and warns while the extension is of another version; the Browser block says where sites come from while there are none.
+  *Done when:* `pnpm release:check` passes on a release build; the first-run screens are readable without data.
 
 ## Phase 6: Privacy: ignore, aliases with hashes, PIN
 

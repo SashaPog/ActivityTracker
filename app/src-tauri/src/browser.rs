@@ -202,6 +202,8 @@ pub fn browser_reregister(app: AppHandle) -> Result<(), crate::commands::Command
 pub struct BrowserStatusDto {
     /// This flavour's extension ID.
     pub extension_id: &'static str,
+    /// The app's version, which the extension's should match (task 5.9).
+    pub app_version: String,
     /// Per-browser link state, in a fixed order.
     pub browsers: Vec<BrowserLink>,
     /// The last registration's error, if it failed.
@@ -245,6 +247,7 @@ pub fn browser_status(app: AppHandle) -> Result<BrowserStatusDto, crate::command
         .map(|d| d.display().to_string());
     Ok(BrowserStatusDto {
         extension_id: flavour.extension_id(),
+        app_version: app.package_info().version.to_string(),
         browsers,
         register_error,
         extension_dir,

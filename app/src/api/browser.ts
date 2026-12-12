@@ -25,6 +25,7 @@ export interface BrowserLink {
 export interface BrowserStatus {
   /** This flavour's extension ID. */
   extension_id: string;
+  app_version: string;
   browsers: BrowserLink[];
   /** The last native host registration's error, if it failed. */
   register_error: string | null;

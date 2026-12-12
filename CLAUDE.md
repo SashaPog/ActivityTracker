@@ -50,6 +50,15 @@ cd app && pnpm db:copy-prod           # copy the prod DB into dev (dev app must 
 - **Commit before risky edits.** Before running a script that rewrites files (bulk search/replace, codemods, formatters over many files), commit or stash so the change can be reviewed and reverted.
 - Work that is not a task from `docs/TASKS.md` (e.g. review fixes) gets a task entry first, so every commit still starts with a task number.
 
+## Releases
+- **Every release must be shareable** (standing owner rule): the owner may give any release to someone else at any time, and others run older ones. Each release:
+  - installs on a fresh Windows 10/11 user account without admin rights, setup or dev tools;
+  - upgrades from **any** older release, not only the previous one, keeping the data and making the backup;
+  - contains nothing of the owner's PC (paths, user names, apps, test data) and nothing dev-only;
+  - looks intentional on an empty DB (first run, no extension), without errors;
+  - explains the extension setup inside the app (Settings → Tracking).
+- Follow `docs/RELEASE.md` and run its "Shareable release" checklist for every release. Report how each point was checked, and say what was not.
+
 ## Coding rules
 - **Keep logic pure and testable.**
   - The collector, state machine, privacy rules, categories and stats take plain structs and a `Clock`; no Win32 calls in them.

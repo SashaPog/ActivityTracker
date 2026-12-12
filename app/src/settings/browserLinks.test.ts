@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { BrowserLink } from "../api";
-import { linkRows } from "./browserLinks";
+import { linkRows, outdatedExtensions } from "./browserLinks";
 
 const NOW = 1_000_000;
 
@@ -63,5 +63,16 @@ describe("linkRows", () => {
       ["Not connected", "host not registered"],
       ["No messages", "connected, no messages for 3 min"],
     ]);
+  });
+});
+
+describe("outdatedExtensions", () => {
+  it("names the browsers that still run another version (task 5.9)", () => {
+    const links = [
+      link({ name: "Chrome", ext_version: "0.4.1" }),
+      link({ name: "Edge", ext_version: "0.5.0" }),
+      link({ name: "Brave" }),
+    ];
+    expect(outdatedExtensions(links, "0.5.0")).toEqual(["Chrome"]);
   });
 });

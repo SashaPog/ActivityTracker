@@ -4,6 +4,9 @@ Prod is the installed app used daily (identifier `com.activitytracker.app`);
 dev is `pnpm tauri dev` (`com.activitytracker.app.dev`). See SPEC §0 and
 §10.1. A prod release is cut at the end of each phase.
 
+**Every release must be shareable:** it may be given to anyone at any time,
+and others already run older ones. So step 6 below is part of every release.
+
 ## Cut a release
 
 1. Finish the phase's tasks; `git status` is clean on `master`.
@@ -19,11 +22,36 @@ dev is `pnpm tauri dev` (`com.activitytracker.app.dev`). See SPEC §0 and
    `native-host` (release) first and bundles it and `browser-extension/`
    with the app (`tauri.bundle.conf.json`). It writes
    `target/release/bundle/nsis/Activity Tracker_<version>_x64-setup.exe`.
-6. Commit (`<task>: release <version>`) and tag: `git tag v<version>`.
+   Never build before step 2: it would overwrite the last release's
+   installer. Keep the installers of all releases, the checks below use them.
+6. Run `pnpm release:check` and the "Shareable release" checklist below.
+7. Commit (`<task>: release <version>`) and tag: `git tag v<version>`.
    The owner pushes both: `git push origin master --tags`.
-7. Install: run the setup exe (per-user, no admin). The app's first start
+8. Install: run the setup exe (per-user, no admin). The app's first start
    on the new version backs up the database to
    `%LOCALAPPDATA%\com.activitytracker.app\backups\` before migrating.
+
+## Shareable release (every release)
+
+Steps 2–5 need a Windows account that never had the app: Windows Sandbox, a
+virtual machine or a temporary standard user, never the owner's own account.
+
+1. `pnpm release:check` passes: one version everywhere, no path, user or PC
+   name of this PC in the shipped files, no C runtime a fresh Windows lacks,
+   the prod extension.
+2. **Clean install** without admin rights: the setup asks for nothing, the app
+   starts, `logs\tracker.log` has no `ERROR` or `WARN`, "Start with Windows"
+   is on, the native host is registered.
+3. **First run:** the dashboard and every Settings page look intentional with
+   an empty database and no extension; no error text.
+4. **Upgrade** from the previous release **and** from the oldest one (0.3.0):
+   install it, let it record, install the new one over it. All old segments
+   are still there, `backups\` has a `tracker-<old version>-…` file,
+   "Start with Windows" is as it was.
+5. **Extension:** Settings → Tracking explains the setup; following only that
+   text connects a browser. After an upgrade with the old extension still
+   running, the page asks to reload it.
+6. `CHANGELOG.md` says what a user has to do after the update.
 
 ## Update
 
@@ -47,7 +75,11 @@ shows the path).
   number of connected profiles and whether it is on.
 - **After each update:** the installer replaces the folder; click reload
   (↻) on "Activity Tracker" in `chrome://extensions`. Pages already open
-  need no reload (SPEC §4.2.1).
+  need no reload (SPEC §4.2.1). Settings → Tracking shows a reminder while
+  the extension is of another version.
+- **"Read and change all your data on all websites"** (since 0.5.0): Chrome
+  lists this access because the extension looks on every page for a playing
+  video. It sends only yes or no about that, and only to the app.
 
 ## Dev and prod side by side (SPEC §7.1)
 
@@ -73,6 +105,9 @@ its tracker is not running, without errors in `chrome://extensions`.
 - **Every release:** "Start with Windows" still on (Settings → General)
   and the app is in the tray after a sign-out / sign-in; the dev and prod
   side-by-side check above.
+- **0.5.0:** the passive cap (owner, open from 5.4): set Settings → Tracking →
+  "Passive limit" to 1 h and leave a video playing without input: after 1 h
+  the time turns AFK, the first hour stays Passive. Set it back to 3 h.
 - **0.4.0:** Detailed lists with more than 100 rows (e.g. Apps window
   titles or a site's pages over a month): "Show 20 more" keeps working past
   100 and stops at the end (limit 500 per request).

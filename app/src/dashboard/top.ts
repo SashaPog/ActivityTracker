@@ -44,6 +44,11 @@ export function topTile(e: TopEntry, letter: string): Tile {
   }
 }
 
+/** Whether an extension reported any site in the range (task 5.9). */
+export function hasSites(top: Top): boolean {
+  return top.entries.some((e) => e.key.type === "site");
+}
+
 /** What a top entry is called in the UI. */
 export function topLabel(e: TopEntry): string {
   switch (e.key.type) {

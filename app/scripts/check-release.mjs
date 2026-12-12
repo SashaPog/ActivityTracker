@@ -1,0 +1,96 @@
+// @ts-check
+// `pnpm release:check`, after `pnpm tauri build`: the parts of the
+// "shareable release" checklist (docs/RELEASE.md) a script can check. Reads
+// the built files only; it starts and installs nothing.
+import { spawnSync } from "node:child_process";
+import { existsSync, readdirSync, readFileSync } from "node:fs";
+import { homedir, hostname, userInfo } from "node:os";
+import { join, resolve } from "node:path";
+
+const root = resolve(import.meta.dirname, "..", "..");
+const release = join(root, "target", "release");
+/** @type {string[]} */
+const problems = [];
+
+/** @param {string} path */
+const text = (path) => readFileSync(join(root, path), "utf8");
+
+// One version everywhere.
+/** @type {Record<string, string | undefined>} */
+const versions = {};
+for (const f of [
+  "app/src-tauri/tauri.conf.json",
+  "app/package.json",
+  "browser-extension/manifest.json",
+]) {
+  const json = /** @type {{version?: string}} */ (JSON.parse(text(f)));
+  versions[f] = json.version;
+}
+for (const dir of ["app/src-tauri", "tracker-core", "native-host"]) {
+  const f = `${dir}/Cargo.toml`;
+  versions[f] = /^version = "(.+)"/m.exec(text(f))?.[1];
+}
+const version = versions["app/src-tauri/tauri.conf.json"];
+for (const [f, v] of Object.entries(versions)) {
+  if (v !== version) problems.push(`${f}: version ${String(v)}`);
+}
+
+const installer = join(
+  release,
+  "bundle",
+  "nsis",
+  `Activity Tracker_${String(version)}_x64-setup.exe`,
+);
+if (!existsSync(installer)) problems.push(`no installer: ${installer}`);
+
+// Nothing of this PC in what is shipped, and no runtime a fresh Windows
+// does not have.
+const email = spawnSync("git", ["config", "user.email"], { encoding: "utf8" });
+const personal = [
+  homedir(),
+  `\\Users\\${userInfo().username}`,
+  `/Users/${userInfo().username}`,
+  root,
+  hostname(),
+  email.stdout.trim(),
+].filter((s) => s !== "");
+const runtimes = ["vcruntime140", "msvcp140"];
+
+/** @param {string} path */
+function scan(path) {
+  const bytes = readFileSync(path);
+  const ascii = bytes.toString("latin1").toLowerCase();
+  // Both alignments: a UTF-16 string may start at an odd offset.
+  const wide = [bytes, bytes.subarray(1)]
+    .map((b) => b.toString("utf16le").toLowerCase())
+    .join("\n");
+  const has = (/** @type {string} */ s) =>
+    ascii.includes(s.toLowerCase()) || wide.includes(s.toLowerCase());
+  for (const s of personal) if (has(s)) problems.push(`${path}: has "${s}"`);
+  if (path.endsWith(".exe")) {
+    for (const dll of runtimes) {
+      if (ascii.includes(`${dll}.dll`)) problems.push(`${path}: needs ${dll}`);
+    }
+  }
+}
+
+const extension = join(root, "browser-extension");
+const files = readdirSync(extension, { recursive: true, withFileTypes: true })
+  .filter((f) => f.isFile())
+  .map((f) => join(f.parentPath, f.name));
+for (const exe of ["activity-tracker.exe", "native-host.exe"]) {
+  const path = join(release, exe);
+  if (existsSync(path)) files.push(path);
+  else problems.push(`not built: ${path}`);
+}
+files.forEach(scan);
+if (!/FLAVOUR = "prod"/.test(text("browser-extension/flavour.js"))) {
+  problems.push("browser-extension/flavour.js is not the prod one");
+}
+
+if (problems.length > 0) {
+  console.error(`Not shareable:\n- ${problems.join("\n- ")}`);
+  process.exit(1);
+}
+console.log(`${String(version)}: ${String(files.length)} shipped files OK`);
+console.log(installer);
