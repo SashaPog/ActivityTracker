@@ -59,6 +59,7 @@ fn init_logging(dir: &Path) {
         }
     };
     if result.is_ok() {
+        tracker_core::logging::log_panics();
         tracing::info!(version = env!("CARGO_PKG_VERSION"), "app starting");
     }
 }

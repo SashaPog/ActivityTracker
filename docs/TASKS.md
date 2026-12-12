@@ -236,7 +236,7 @@ Owner request after 0.5.0, in five steps. Only step 1 (R.1) and the quick fixes 
     *Done when:* tests cover each message; a damaged and a newer file are tried with a real build.
   - [x] **R.0.4 Old backups (R6).** An old backup that can't be deleted is logged and doesn't stop the start.
     *Done when:* a test with a locked old backup gets its new backup.
-  - [ ] **R.0.5 Panic log (R2, minimum).** A panic hook logs thread, message and location before the abort; never titles or URLs. The restart of a crashed source stays in 7.9.
+  - [x] **R.0.5 Panic log (R2, minimum).** A panic hook logs thread, message and location before the abort; never titles or URLs. The restart of a crashed source stays in 7.9.
     *Done when:* a test shows the logged line; a panic in a release build reaches `tracker.log`.
   - [ ] **R.0.6 Query cost (P1).** An index that makes `end_ms > from` cheap, without a longest-segment limit.
     *Done when:* measured before and after on a copy of the real data and on that data grown to a year; numbers in `docs/PERF.md`.

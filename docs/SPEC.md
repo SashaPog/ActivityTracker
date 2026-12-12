@@ -807,7 +807,8 @@ Small always-on-top panels over whatever is in front (any app, not only games) w
   - Release build size target < 15 MB installer.
   - Verify with Task Manager over a 1 h session with a game running.
 - **Robustness:**
-  - A panic in a source thread is caught and logged, and that source restarts after 5 s with its signal treated as "unknown" (falls back to false).
+  - Every panic is logged with its thread, place and message before the app ends (task R.0.5, `logging::log_panics`). The message is cut before any value it quotes, and a formatted message of unknown form is replaced by its length, since it may hold a title.
+  - Planned (task 7.9): a panic in a source thread is caught, and that source restarts after 5 s with its signal treated as "unknown" (falls back to false). Today release builds abort on any panic.
   - DB write failures are retried with in-memory buffering of up to 10 min of segments.
 - **Logging:** `tracing` at info level to `logs/tracker.log` in the app data dir, timestamps in local time with the UTC offset (`2026-12-09T01:03:39.435+02:00`). Size-based rotation: when the next write would push the file past 2 MB it becomes `tracker.1.log` (older files shift up), keeping at most 5 files; the oldest is deleted. A write is never split, so one oversized event may exceed the cap. Debug builds also log to stderr. If the log file cannot be opened, the app runs on without it.
   - **Never log window titles, URLs or rule patterns.** Allowed: ids, lengths, counts, states, exe names, error codes. (Phase 6 scrubs exe names of ignored or aliased apps, §6.)

@@ -79,6 +79,66 @@ impl RollingFile {
     }
 }
 
+/// Logs every panic with its thread, place and message (SPEC §10, task
+/// R.0.5). Release builds abort on a panic and have no console, so without
+/// this the app would end without a trace. Call it once logging is set up.
+pub fn log_panics() {
+    let previous = std::panic::take_hook();
+    std::panic::set_hook(Box::new(move |info| {
+        let thread = std::thread::current();
+        let place = info.location().map(ToString::to_string);
+        tracing::error!(
+            thread = thread.name().unwrap_or("unnamed"),
+            place = place.as_deref().unwrap_or("unknown"),
+            message = %panic_message(info.payload()),
+            "panic"
+        );
+        // The usual text on stderr, for development only.
+        if cfg!(debug_assertions) {
+            previous(info);
+        }
+    }));
+}
+
+/// What may be logged of a panic. A fixed text is safe. A formatted one can
+/// quote any value (slicing a string inside a character quotes the whole
+/// string), so only the standard library's own wording is kept, up to the
+/// value; of any other only the length.
+fn panic_message(payload: &(dyn std::any::Any + Send)) -> String {
+    /// Followed by numbers only.
+    const NUMBERS: [&str; 4] = [
+        "index out of bounds: the len is ",
+        "range start index ",
+        "range end index ",
+        "slice index starts at ",
+    ];
+    /// Followed by the value at the first of `QUOTES`.
+    const QUOTING: [&str; 3] = ["byte index ", "start byte index ", "end byte index "];
+    const QUOTES: [char; 4] = [';', '`', '\'', '"'];
+    const UNWRAP: &str = "called `Result::unwrap()` on an `Err` value";
+
+    if let Some(fixed) = payload.downcast_ref::<&'static str>() {
+        return (*fixed).to_owned();
+    }
+    let Some(text) = payload.downcast_ref::<String>() else {
+        return "no message".to_owned();
+    };
+    let starts = |list: &[&str]| list.iter().any(|p| text.starts_with(p));
+    if starts(&NUMBERS) {
+        text.clone()
+    } else if starts(&QUOTING) {
+        text.split(QUOTES)
+            .next()
+            .unwrap_or_default()
+            .trim()
+            .to_owned()
+    } else if text.starts_with(UNWRAP) {
+        UNWRAP.to_owned()
+    } else {
+        format!("withheld ({} characters)", text.chars().count())
+    }
+}
+
 fn remove_if_exists(path: &Path) -> io::Result<()> {
     match fs::remove_file(path) {
         Err(e) if e.kind() != io::ErrorKind::NotFound => Err(e),
@@ -185,6 +245,63 @@ mod tests {
         assert_eq!(read(&log.path(1)), "0123456789abcdef\n");
         assert_eq!(read(&log.path(0)), "next\n");
         let _ = fs::remove_dir_all(&dir);
+    }
+
+    /// The payload of a real panic in `f`.
+    fn panic_of(f: impl FnOnce() + std::panic::UnwindSafe) -> Box<dyn std::any::Any + Send> {
+        std::panic::catch_unwind(f).expect_err("must panic")
+    }
+
+    #[test]
+    fn panic_messages_keep_the_cause_but_no_values() {
+        let secret = std::hint::black_box(String::from("é Secret page"));
+        let of = |f: &(dyn Fn() + std::panic::RefUnwindSafe)| panic_message(&*panic_of(f));
+
+        assert_eq!(of(&|| panic!("fixed text")), "fixed text");
+        assert_eq!(
+            of(&|| {
+                let none: Option<u8> = std::hint::black_box(None);
+                none.unwrap();
+            }),
+            "called `Option::unwrap()` on a `None` value"
+        );
+        let list = [1, 2, 3];
+        let at = std::hint::black_box(7);
+        let index = of(&|| {
+            std::hint::black_box(list[at]);
+        });
+        assert_eq!(
+            index,
+            "index out of bounds: the len is 3 but the index is 7"
+        );
+        for leaky in [
+            of(&|| {
+                std::hint::black_box(&secret[1..]);
+            }),
+            of(&|| {
+                std::hint::black_box(&secret[..1]);
+            }),
+            of(&|| {
+                std::hint::black_box(&secret[..99]);
+            }),
+            of(&|| {
+                let r: std::result::Result<(), String> = std::hint::black_box(Err(secret.clone()));
+                r.unwrap();
+            }),
+            of(&|| {
+                let r: std::result::Result<(), String> = std::hint::black_box(Err(secret.clone()));
+                r.expect("reading");
+            }),
+            of(&|| panic!("bad page {secret}")),
+        ] {
+            assert!(!leaky.contains("Secret"), "{leaky}");
+            assert!(!leaky.contains('é'), "{leaky}");
+            assert!(!leaky.is_empty());
+        }
+        assert_eq!(
+            of(&|| panic!("bad page {secret}")),
+            "withheld (22 characters)"
+        );
     }
 
     #[test]
