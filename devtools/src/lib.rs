@@ -45,7 +45,7 @@ pub fn copy_prod_to_dev(local_app_data: &Path, now: DateTime<Utc>) -> Result<Cop
             &backups,
             &backup_name(Some("dev-before-copy"), now),
         )?;
-        prune(&backups, KEEP_BACKUPS)?;
+        prune(&backups, KEEP_BACKUPS);
         Some(path)
     } else {
         None

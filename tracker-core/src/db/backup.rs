@@ -121,16 +121,26 @@ pub fn backup_to(db_path: &Path, dir: &Path, name: &str) -> Result<PathBuf> {
 }
 
 /// Deletes the oldest backups in `dir` beyond `keep`. Returns how many.
-pub fn prune(dir: &Path, keep: usize) -> Result<usize> {
-    let names: Vec<String> = std::fs::read_dir(dir)
-        .map_err(|e| io_error("list backups", &e))?
-        .filter_map(|e| e.ok()?.file_name().into_string().ok())
-        .collect();
-    let old = beyond_keep(&names, keep);
-    for name in &old {
-        std::fs::remove_file(dir.join(name)).map_err(|e| io_error("delete old backup", &e))?;
+/// Tidying only, so a failure (a file held open by another program) is
+/// logged, never returned; the next backup tries again.
+pub fn prune(dir: &Path, keep: usize) -> usize {
+    let names: Vec<String> = match std::fs::read_dir(dir) {
+        Ok(entries) => entries
+            .filter_map(|e| e.ok()?.file_name().into_string().ok())
+            .collect(),
+        Err(e) => {
+            tracing::warn!(error = %e, "old backups not listed");
+            return 0;
+        }
+    };
+    let mut deleted = 0;
+    for name in beyond_keep(&names, keep) {
+        match std::fs::remove_file(dir.join(&name)) {
+            Ok(()) => deleted += 1,
+            Err(e) => tracing::warn!(file = %name, error = %e, "old backup not deleted"),
+        }
     }
-    Ok(old.len())
+    deleted
 }
 
 /// Before opening the DB at `db_path` with `app_version`: backs it up into
@@ -161,7 +171,7 @@ pub fn backup_before_upgrade(
         .map_or_else(|| PathBuf::from(BACKUP_DIR), |p| p.join(BACKUP_DIR));
     let name = backup_name(db.app_version.as_deref(), now);
     let path = backup_to(db_path, &dir, &name)?;
-    let pruned = prune(&dir, KEEP_BACKUPS)?;
+    let pruned = prune(&dir, KEEP_BACKUPS);
     tracing::info!(
         from_schema = db.schema,
         to_schema = SCHEMA_VERSION,
@@ -337,6 +347,41 @@ mod tests {
             Some("tracker-0.1.0-20261210-180002.db")
         );
         drop(conn);
+        std::fs::remove_dir_all(&dir).expect("cleanup");
+    }
+
+    /// Task R.0.4: an old backup another program holds open.
+    #[cfg(windows)]
+    #[test]
+    fn a_locked_old_backup_does_not_fail_the_new_one() {
+        use std::os::windows::fs::OpenOptionsExt;
+
+        let dir = temp_dir("locked");
+        let db = dir.join("tracker.db");
+        drop(crate::db::open(&db).expect("open"));
+        let backups = dir.join(BACKUP_DIR);
+        std::fs::create_dir_all(&backups).expect("mkdir");
+        for s in 0..6 {
+            std::fs::write(backups.join(backup_name(Some("0.1.0"), at(s))), b"old").expect("old");
+        }
+        let oldest = backups.join(backup_name(Some("0.1.0"), at(0)));
+        let lock = std::fs::OpenOptions::new()
+            .read(true)
+            .share_mode(0)
+            .open(&oldest)
+            .expect("lock");
+
+        let made = backup_before_upgrade(&db, "0.2.0", at(30))
+            .expect("the start goes on")
+            .expect("made");
+        assert!(made.exists());
+        assert!(oldest.exists(), "still locked");
+        let left = || std::fs::read_dir(&backups).expect("list").count();
+        assert_eq!(left(), KEEP_BACKUPS + 1, "the others were tidied up");
+
+        drop(lock);
+        assert_eq!(prune(&backups, KEEP_BACKUPS), 1, "the next try deletes it");
+        assert_eq!(left(), KEEP_BACKUPS);
         std::fs::remove_dir_all(&dir).expect("cleanup");
     }
 

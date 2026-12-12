@@ -234,7 +234,7 @@ Owner request after 0.5.0, in five steps. Only step 1 (R.1) and the quick fixes 
     *Done when:* tests cover a late incognito report, another profile's older tab, a connected extension without a tab, and no extension; no title reaches `titles`.
   - [x] **R.0.3 Database can't be opened (R1).** A clear message box (damaged, newer version, other), then exit.
     *Done when:* tests cover each message; a damaged and a newer file are tried with a real build.
-  - [ ] **R.0.4 Old backups (R6).** An old backup that can't be deleted is logged and doesn't stop the start.
+  - [x] **R.0.4 Old backups (R6).** An old backup that can't be deleted is logged and doesn't stop the start.
     *Done when:* a test with a locked old backup gets its new backup.
   - [ ] **R.0.5 Panic log (R2, minimum).** A panic hook logs thread, message and location before the abort; never titles or URLs. The restart of a crashed source stays in 7.9.
     *Done when:* a test shows the logged line; a panic in a release build reaches `tracker.log`.
