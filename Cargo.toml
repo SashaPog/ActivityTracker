@@ -4,7 +4,7 @@ members = ["tracker-core", "native-host", "app/src-tauri", "devtools"]
 
 [workspace.package]
 edition = "2024"
-rust-version = "1.85"
+rust-version = "1.92"
 
 [workspace.dependencies]
 chrono = { version = "0.4", default-features = false, features = ["clock", "std"] }

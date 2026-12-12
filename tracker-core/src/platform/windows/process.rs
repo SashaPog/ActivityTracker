@@ -185,7 +185,7 @@ pub fn file_description(path: &str) -> Option<String> {
         // SAFETY: the Translation value is `len` bytes of (language,
         // code page) u16 pairs inside `data`, suitably aligned by the API.
         let units = unsafe { std::slice::from_raw_parts(ptr.cast::<u16>(), pairs * 2) };
-        translations.extend(units.chunks_exact(2).map(|c| (c[0], c[1])));
+        translations.extend(units.as_chunks().0.iter().map(|&[lang, page]| (lang, page)));
     }
     translations.extend(FALLBACK_TRANSLATIONS);
 

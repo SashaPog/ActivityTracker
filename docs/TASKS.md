@@ -228,7 +228,7 @@ Owner request after 0.5.0, in five steps. Only step 1 (R.1) and the quick fixes 
   *Done when:* both files exist, every finding has a place, severity and size, and the summary lists the top 10 and the health per area. **Owner review** (open): steps 2–5 start after it.
 
 - [ ] **R.0 Quick fixes from the audit** (owner, after R.1). One commit each; IDs are those of `docs/AUDIT.md`. Owner decisions: O1 is high (privacy is the core promise); data of a switched-off feature is kept and shown, the feature writes nothing new, and switching privacy off never reveals hidden names.
-  - [ ] **R.0.1 Toolchain (R10, L3).** The correct `rust-version`; the yanked `serde` versions updated.
+  - [x] **R.0.1 Toolchain (R10, L3).** The correct `rust-version`; the yanked `serde` versions updated.
     *Done when:* `rust-version` is the real minimum of the code and the locked crates; `cargo audit` or the lock file shows no yanked `serde`.
   - [ ] **R.0.2 Browser titles (O1).** A browser window's title is never stored before its tab is confirmed: no fresh report → no title, as for windows no extension reports.
     *Done when:* tests cover a late incognito report, another profile's older tab, a connected extension without a tab, and no extension; no title reaches `titles`.

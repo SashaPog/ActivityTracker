@@ -57,7 +57,7 @@ pub fn spawn(
                     Err(e) => {
                         failures += 1;
                         // Once, then every 12th try (a minute), not every 5 s.
-                        if failures == 1 || failures % 12 == 0 {
+                        if failures == 1 || failures.is_multiple_of(12) {
                             tracing::error!(error = %e, failures, "browser pipe unavailable");
                         }
                         thread::sleep(RETRY);

@@ -336,7 +336,7 @@ pub fn tooltip_text(used_ms: i64, now: Option<&NowLabel>) -> String {
 pub fn paused_icon(rgba: &[u8], width: u32, height: u32) -> Vec<u8> {
     let (w, h) = (width as usize, height as usize);
     let mut out = rgba.to_vec();
-    for px in out.chunks_exact_mut(4) {
+    for px in out.as_chunks_mut::<4>().0 {
         let lum = (u32::from(px[0]) * 30 + u32::from(px[1]) * 59 + u32::from(px[2]) * 11) / 100;
         // Dimmed to 60 %; fits in u8 since lum <= 255.
         let grey = u8::try_from(lum * 3 / 5).unwrap_or(u8::MAX);
@@ -377,7 +377,7 @@ pub fn dev_icon(rgba: &[u8]) -> Vec<u8> {
     const DARK: [u32; 3] = [70, 38, 6];
     const LIGHT: [u32; 3] = [255, 176, 48];
     let mut out = rgba.to_vec();
-    for px in out.chunks_exact_mut(4) {
+    for px in out.as_chunks_mut::<4>().0 {
         let lum = (u32::from(px[0]) * 30 + u32::from(px[1]) * 59 + u32::from(px[2]) * 11) / 100;
         for c in 0..3 {
             let v = (DARK[c] * (255 - lum) + LIGHT[c] * lum) / 255;
