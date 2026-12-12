@@ -74,6 +74,14 @@ Any copy of **5 lines and 50 tokens** is a finding. Two copies in different crat
 
 Rust is measured by `devtools/code-shape`, which parses the code; TypeScript by its own parser.
 
+The same step checks one more rule:
+
+| Rule | Limit | Why |
+|---|---|---|
+| `rust/async-command` | none | Every `#[tauri::command]` is an `async fn` or `#[tauri::command(async)]`. Tauri runs any other on the main thread, where a slow one freezes the tray and all windows (P2) |
+
+It sees only the signature: an async command that waits for a lock or the database still blocks one of Tauri's worker threads.
+
 ### Types shared by Rust and the UI
 
 `app/src/api/generated.ts` holds the TypeScript types of everything commands take or return and events carry. `ts-rs` makes them from the Rust types, names and comments included; it is a test dependency and doesn't ship. A Rust test (`ts_types.rs`) fails while the file is out of date, and after `pnpm types:update` the typecheck shows each place in the UI that no longer fits. The other code rules don't apply to the file.
@@ -99,10 +107,11 @@ One line per violation: rule, file, function or type, value, and the finding in 
 
 **A new rule** may bring its own entries: add its name to `rules`. Doing that for a rule that already applies everywhere, raising a limit, or an `allow` in the code would get around the check; each needs the owner's OK.
 
-Entries today (130 when the list was made, 2026-12-12; 19 left when the nesting limit went from 4 to 5):
+Entries today (130 when the list was made, 2026-12-12; 19 left when the nesting limit went from 4 to 5; new rules brought their own):
 
 | Rule | Entries |
 |---|---|
+| `rust/async-command` | 29 |
 | `size/max-file-lines` | 16 |
 | `clippy::too_many_lines` | 13 |
 | `complexity` | 10 |
@@ -121,13 +130,13 @@ Entries today (130 when the list was made, 2026-12-12; 19 left when the nesting 
 | `max-depth` | 1 |
 | `size/max-impl-methods` | 1 |
 | Seven small Clippy rules, 1–2 each | 10 |
-| **All** | **111** |
+| **All** | **140** |
 
 `expect_used` is the one allowed `expect`, at startup; it can stay.
 
 ### What no rule catches
 
-Some findings need a person, or a check still to be written: cyclic module dependencies (A2, A3), raw font sizes and radii in CSS (U6, U7), unused exports (C14), command names and arguments that differ between Rust and TypeScript (rest of T3), work on the main thread (P2), the same fact computed in different words (C1, C2), contrast and keyboard use (U2–U4).
+Some findings need a person, or a check still to be written: cyclic module dependencies (A2, A3), raw font sizes and radii in CSS (U6, U7), unused exports (C14), command names and arguments that differ between Rust and TypeScript (rest of T3), slow work inside an async command (P2), the same fact computed in different words (C1, C2), contrast and keyboard use (U2–U4).
 
 ## Hooks
 

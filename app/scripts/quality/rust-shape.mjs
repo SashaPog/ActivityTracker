@@ -10,6 +10,7 @@ import { output, repoFiles } from "./repo.mjs";
  * @property {FnShape[]} fns
  * @property {{name: string, line: number, fields: number, test: boolean}[]} structs
  * @property {{name: string, line: number, methods: number, test: boolean}[]} impls
+ * @property {{name: string, line: number}[]} sync_commands
  */
 
 /** @type {RustFile[] | undefined} */

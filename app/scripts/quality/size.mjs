@@ -1,6 +1,7 @@
 // @ts-check
 // Sizes the linters don't limit: files, structs, types and components. They
-// are what makes a "god object" (AUDIT D1). Explained in docs/QUALITY.md.
+// are what makes a "god object" (AUDIT D1). And commands that aren't async.
+// Explained in docs/QUALITY.md.
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { GENERATED, repoFiles, ROOT } from "./repo.mjs";
@@ -62,6 +63,19 @@ export function rustSizes(files) {
 }
 
 /**
+ * A command that isn't async blocks the tray and every window (AUDIT P2).
+ * @param {RustFile[]} files
+ * @returns {Finding[]}
+ */
+export const syncCommands = (files) =>
+  files.flatMap(({ file, sync_commands }) =>
+    sync_commands.map(({ name, line }) => ({
+      ...{ rule: "rust/async-command", file, name, line, value: 1 },
+      message: "a Tauri command has to be async: others run on the main thread",
+    })),
+  );
+
+/**
  * One entry per type and crate, at its largest impl block: splitting a type
  * over several blocks doesn't make it smaller.
  * @param {RustFile[]} files
@@ -113,7 +127,7 @@ export function sizeFindings(only) {
   const wanted = (/** @type {string} */ file) => !only || only.includes(file);
   const rust = !only || only.some((f) => f.endsWith(".rs"));
   return [
-    ...(rust ? rustSizes(rustShape()) : []),
+    ...(rust ? [...rustSizes(rustShape()), ...syncCommands(rustShape())] : []),
     ...repoFiles("*.ts", "*.tsx", "*.js", "*.mjs")
       .filter((f) => wanted(f) && !isTestFile(f) && f !== GENERATED)
       .flatMap(scriptSizes),

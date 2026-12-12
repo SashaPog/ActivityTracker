@@ -14,6 +14,7 @@ pub struct FileShape {
     pub fns: Vec<FnShape>,
     pub structs: Vec<StructShape>,
     pub impls: Vec<ImplShape>,
+    pub sync_commands: Vec<SyncCommand>,
 }
 
 #[derive(Debug, Serialize)]
@@ -40,6 +41,13 @@ pub struct ImplShape {
     pub line: usize,
     pub methods: usize,
     pub test: bool,
+}
+
+/// A Tauri command that isn't async: it runs on the main thread (AUDIT P2).
+#[derive(Debug, Serialize)]
+pub struct SyncCommand {
+    pub name: String,
+    pub line: usize,
 }
 
 /// Reads one file. `all_test` marks a file that holds only tests.
@@ -107,6 +115,12 @@ impl<'ast> Visit<'ast> for Walker {
     fn visit_item_fn(&mut self, i: &'ast syn::ItemFn) {
         self.inside(i.sig.ident.to_string(), &i.attrs, i.span(), |w| {
             w.function(i.span());
+            if i.sig.asyncness.is_none() && i.attrs.iter().any(is_sync_command) {
+                w.out.sync_commands.push(SyncCommand {
+                    name: w.path.join("::"),
+                    line: i.sig.ident.span().start().line,
+                });
+            }
             visit::visit_item_fn(w, i);
         });
     }
@@ -173,6 +187,25 @@ fn is_test(attr: &syn::Attribute) -> bool {
         && condition
             .split(|c: char| !c.is_alphanumeric())
             .any(|word| word == "test")
+}
+
+/// `#[tauri::command]` or `#[command]`, but not `#[tauri::command(async)]`,
+/// which runs a plain function on another thread.
+fn is_sync_command(attr: &syn::Attribute) -> bool {
+    let is_command = attr
+        .path()
+        .segments
+        .last()
+        .is_some_and(|s| s.ident == "command");
+    let is_async = match &attr.meta {
+        syn::Meta::List(list) => list
+            .tokens
+            .to_string()
+            .split(|c: char| !c.is_alphanumeric())
+            .any(|word| word == "async"),
+        _ => false,
+    };
+    is_command && !is_async
 }
 
 fn type_name(ty: &syn::Type) -> String {
@@ -258,5 +291,28 @@ mod tests {
         let s = shape("tests/a.rs", "fn helper() {}\n", true).unwrap();
         assert_eq!(s.lines, 0);
         assert!(s.fns[0].test);
+    }
+
+    #[test]
+    fn finds_commands_that_block_the_main_thread() {
+        let source = "\
+#[tauri::command]
+fn slow(a: u8) {}
+#[command(rename_all = \"snake_case\")]
+fn slow_too() {}
+#[tauri::command]
+async fn fine() {}
+#[tauri::command(async, rename_all = \"snake_case\")]
+fn fine_too() {}
+fn no_command() {}
+";
+        let shape = shape("a.rs", source, false).expect("parse");
+        let names: Vec<_> = shape
+            .sync_commands
+            .iter()
+            .map(|c| c.name.as_str())
+            .collect();
+        assert_eq!(names, ["slow", "slow_too"]);
+        assert_eq!(shape.sync_commands[0].line, 2);
     }
 }

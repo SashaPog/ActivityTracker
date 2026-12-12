@@ -257,7 +257,7 @@ Owner request after 0.5.0, in five steps. Steps 1 (R.1), 2 (R.2) and 3 (R.3) and
   - [x] **R.2.2 TypeScript types from Rust (T3, C2).** The types of commands and events are generated from the Rust DTOs; a check fails when the generated files are out of date. A big migration of the hand-written types becomes its own task.
     *Done when:* a renamed Rust field makes `check:all` fail.
     *Result:* all 56 types are generated, so no migration is left. What stays by hand is the command list (R.7).
-  - [ ] **R.2.3 Async commands (P2).** A check that every `#[tauri::command]` is async; today's sync ones are in the baseline.
+  - [x] **R.2.3 Async commands (P2).** A check that every `#[tauri::command]` is async; today's sync ones are in the baseline.
     *Done when:* a new sync command makes `check:all` fail.
   - [ ] **R.2.4 Size tokens in CSS (U6, U7).** stylelint: `font-size` and `border-radius` only through tokens; old raw values in the baseline.
     *Done when:* a new raw value makes `check:all` fail.

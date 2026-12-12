@@ -14,7 +14,7 @@
 ## Shell (`src-tauri/`)
 
 - Commands are thin: check the arguments, call `tracker-core`, return a DTO. No statistics or rules here.
-- Commands run on the main thread today (AUDIT P2): no slow work in a new one.
+- New commands are `async` (checked); the old sync ones run on the main thread (AUDIT P2). An async command that borrows a `State<'_, T>` has to return a `Result`.
 - `pnpm tauri dev` is the dev flavour. Never open or change the prod data folder.
 
 ## Scripts (`scripts/`)

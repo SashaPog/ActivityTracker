@@ -26,7 +26,7 @@ export const BASELINE = "quality/baseline.json";
 /** @param {string} rule @returns {Tool} */
 export function toolOf(rule) {
   if (rule.startsWith("clippy::")) return "clippy";
-  if (rule.startsWith("size/")) return "size";
+  if (/^(size|rust)\//.test(rule)) return "size";
   return rule === "jscpd" ? "jscpd" : "eslint";
 }
 

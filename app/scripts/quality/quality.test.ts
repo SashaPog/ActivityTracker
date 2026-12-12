@@ -9,7 +9,7 @@ import {
 } from "./baseline.mjs";
 import { valueOf } from "./linters.mjs";
 import type { Finding } from "./repo.mjs";
-import { LIMITS, rustSizes } from "./size.mjs";
+import { LIMITS, rustSizes, syncCommands } from "./size.mjs";
 import { shapeOf } from "./ts-shape.mjs";
 
 const entry = (name: string, value: number, file = "a.rs"): Entry => ({
@@ -118,6 +118,7 @@ it("reads how far a lint goes over its limit", () => {
 describe("sizes", () => {
   const rustFile = {
     ...{ file: "core/src/a.rs", lines: 1, fns: [], structs: [] },
+    sync_commands: [],
     impls: [{ name: "Big", line: 5, methods: 10, test: false }],
   };
 
@@ -126,6 +127,14 @@ describe("sizes", () => {
     const elsewhere = { ...rustFile, file: "shell/src/b.rs" };
     expect(rustSizes([rustFile, elsewhere])).toEqual([]);
     expect(rustSizes([rustFile, other]).map((f) => f.value)).toEqual([20]);
+  });
+
+  it("reports commands that are not async", () => {
+    const sync_commands = [{ name: "stats_top", line: 3 }];
+    const found = syncCommands([rustFile, { ...rustFile, sync_commands }]);
+    expect(found.map((f) => [f.rule, f.name])).toEqual([
+      ["rust/async-command", "stats_top"],
+    ]);
   });
 
   it("leaves test structs out", () => {
