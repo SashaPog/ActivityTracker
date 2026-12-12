@@ -2,6 +2,9 @@
 //! the OS: process-family matching and the 5 s hysteresis.
 
 use std::collections::HashMap;
+use std::sync::Arc;
+
+use crate::model::{AudioSource, SideWindow};
 
 /// A peak above this is sound.
 pub const AUDIBLE_PEAK: f32 = 0.001;
@@ -49,6 +52,90 @@ pub fn same_family(focused: Focused<'_>, pid: u32, path: &str, parents: &Parents
         }
     }
     false
+}
+
+/// A process that is audible now.
+#[derive(Debug, Clone)]
+pub struct Sound {
+    pub pid: u32,
+    pub exe_name: String,
+    /// Empty when unknown.
+    pub exe_path: String,
+    pub description: Option<Arc<str>>,
+}
+
+/// A top-level window and its process.
+#[derive(Debug, Clone)]
+pub struct TopWindow {
+    pub pid: u32,
+    pub exe_name: String,
+    pub exe_path: String,
+    pub description: Option<Arc<str>>,
+    /// `None` while minimized: it only names the sound's app.
+    pub side: Option<SideWindow>,
+}
+
+/// Groups what is audible into apps for the background layers (SPEC §3.3).
+/// A sound belongs to the app whose window's family it is in (a helper
+/// process plays for its parent); one without a window is its own app.
+pub fn audible_sources(
+    sounds: &[Sound],
+    windows: &[TopWindow],
+    focused: Option<Focused<'_>>,
+    parents: &Parents,
+) -> Vec<AudioSource> {
+    let mut out: Vec<AudioSource> = Vec::new();
+    for s in sounds {
+        let family: Vec<&TopWindow> = windows
+            .iter()
+            .filter(|w| {
+                let owner = Focused {
+                    pid: w.pid,
+                    exe_name: &w.exe_name,
+                    exe_path: &w.exe_path,
+                };
+                same_family(owner, s.pid, &s.exe_path, parents)
+            })
+            .collect();
+        let in_front = focused.filter(|f| same_family(*f, s.pid, &s.exe_path, parents));
+        // The app in front, else the sound's own image, else a parent's.
+        let owner = family
+            .iter()
+            .find(|w| in_front.is_some_and(|f| f.exe_name == w.exe_name))
+            .or_else(|| family.iter().find(|w| w.exe_name == s.exe_name))
+            .or_else(|| family.first());
+        let (exe_name, exe_path, description) = match owner {
+            Some(w) => (&w.exe_name, &w.exe_path, &w.description),
+            None => (&s.exe_name, &s.exe_path, &s.description),
+        };
+        let at = match out.iter().position(|o| o.exe_name == *exe_name) {
+            Some(i) => i,
+            None => {
+                out.push(AudioSource {
+                    exe_name: exe_name.clone(),
+                    exe_path: exe_path.clone(),
+                    description: description.clone(),
+                    focused: false,
+                    windows: Vec::new(),
+                });
+                out.len() - 1
+            }
+        };
+        let Some(source) = out.get_mut(at) else {
+            continue;
+        };
+        source.focused |= in_front.is_some();
+        for side in family
+            .iter()
+            .filter(|w| w.exe_name == *exe_name)
+            .filter_map(|w| w.side.as_ref())
+        {
+            if source.windows.iter().all(|w| w.hwnd != side.hwnd) {
+                source.windows.push(side.clone());
+            }
+        }
+    }
+    out
 }
 
 /// Remembers when each process was last heard.
@@ -143,6 +230,93 @@ mod tests {
         let parents = Parents::from([(20, 10)]);
         assert!(!same_family(shell, 20, r"C:\spotify.exe", &parents));
         assert!(same_family(shell, 10, "", &parents));
+    }
+
+    fn path(exe: &str) -> String {
+        format!(r"C:\Apps\{exe}")
+    }
+
+    fn sound(pid: u32, exe: &str) -> Sound {
+        Sound {
+            pid,
+            exe_name: exe.into(),
+            exe_path: path(exe),
+            description: None,
+        }
+    }
+
+    fn top(pid: u32, exe: &str, hwnd: Option<isize>) -> TopWindow {
+        TopWindow {
+            pid,
+            exe_name: exe.into(),
+            exe_path: path(exe),
+            description: None,
+            side: hwnd.map(|hwnd| SideWindow {
+                hwnd,
+                monitor: 1,
+                area: 100,
+                title: String::new(),
+            }),
+        }
+    }
+
+    /// (exe, focused, hwnds) per source.
+    fn summary(sources: &[AudioSource]) -> Vec<(&str, bool, Vec<isize>)> {
+        sources
+            .iter()
+            .map(|s| {
+                let hwnds = s.windows.iter().map(|w| w.hwnd).collect();
+                (s.exe_name.as_str(), s.focused, hwnds)
+            })
+            .collect()
+    }
+
+    #[test]
+    fn sounds_are_grouped_into_the_app_that_owns_them() {
+        let parents = Parents::from([(21, 20), (31, 30)]);
+        let sounds = [
+            sound(21, "webview.exe"), // a helper of chat.exe
+            sound(22, "chat.exe"),
+            sound(31, "helper.exe"), // its app's only window is minimized
+            sound(40, "music.exe"),  // no window at all
+        ];
+        let windows = [
+            top(20, "chat.exe", Some(1)),
+            top(20, "chat.exe", Some(2)),
+            top(30, "player.exe", None),
+            top(50, "code.exe", Some(3)),
+        ];
+        assert_eq!(
+            summary(&audible_sources(&sounds, &windows, None, &parents)),
+            [
+                ("chat.exe", false, vec![1, 2]),
+                ("player.exe", false, vec![]),
+                ("music.exe", false, vec![]),
+            ]
+        );
+    }
+
+    #[test]
+    fn the_family_in_front_is_marked() {
+        let windows = [
+            top(10, "chrome.exe", Some(1)),
+            top(10, "chrome.exe", Some(2)),
+        ];
+        let sounds = [sound(11, "chrome.exe"), sound(40, "music.exe")];
+        let chrome = path("chrome.exe");
+        let front = Focused {
+            pid: 10,
+            exe_name: "chrome.exe",
+            exe_path: &chrome,
+        };
+        let sources = audible_sources(&sounds, &windows, Some(front), &Parents::new());
+        assert_eq!(
+            summary(&sources),
+            [
+                ("chrome.exe", true, vec![1, 2]),
+                ("music.exe", false, vec![])
+            ]
+        );
     }
 
     #[test]

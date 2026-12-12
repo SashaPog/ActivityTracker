@@ -269,8 +269,9 @@ export function keepaliveMessage(now) {
 }
 
 /**
- * Incognito tabs are left out (task 4.12).
- * @param {ReadonlyArray<{id?: number, windowId?: number, url?: string, title?: string, incognito?: boolean}>} tabs
+ * Incognito tabs (task 4.12) and muted ones are left out: Chrome calls a
+ * muted tab that plays audible too.
+ * @param {ReadonlyArray<{id?: number, windowId?: number, url?: string, title?: string, incognito?: boolean, mutedInfo?: {muted: boolean}}>} tabs
  */
 export function audibleMessage(tabs) {
   return {
@@ -278,7 +279,11 @@ export function audibleMessage(tabs) {
     v: PROTOCOL_VERSION,
     tabs: tabs
       .filter(
-        (t) => t.id !== undefined && t.windowId !== undefined && !t.incognito,
+        (t) =>
+          t.id !== undefined &&
+          t.windowId !== undefined &&
+          !t.incognito &&
+          !t.mutedInfo?.muted,
       )
       .map((t) => ({
         window_id: t.windowId ?? 0,
@@ -287,6 +292,21 @@ export function audibleMessage(tabs) {
         title: t.title ?? "",
       })),
   };
+}
+
+/**
+ * Whether a `tabs.onUpdated` change alters the `audible` message: the sound
+ * itself, or the page of a tab that plays (the next video).
+ * @param {{url?: string, title?: string, audible?: boolean, mutedInfo?: object}} change
+ * @param {{audible?: boolean}} tab
+ */
+export function changesAudible(change, tab) {
+  return (
+    change.audible !== undefined ||
+    change.mutedInfo !== undefined ||
+    (tab.audible === true &&
+      (change.url !== undefined || change.title !== undefined))
+  );
 }
 
 /**

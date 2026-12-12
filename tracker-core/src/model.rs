@@ -3,6 +3,7 @@
 //!
 //! Everything here is plain data and platform-neutral.
 
+use std::sync::Arc;
 use std::sync::atomic::{AtomicI64, AtomicU64, Ordering};
 use std::time::{Instant, SystemTime, UNIX_EPOCH};
 
@@ -83,16 +84,31 @@ pub struct WindowInfo {
     pub rect: Rect,
     /// The exe's FileDescription, shown as the app's name; shared from the
     /// per-process cache.
-    pub description: Option<std::sync::Arc<str>>,
+    pub description: Option<Arc<str>>,
 }
 
-/// A non-focused process that is currently audible (input to background layers).
+/// An audible process family (input to the background layers, SPEC §3.3).
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct AudioSource {
-    pub pid: u32,
     /// Lowercase file name.
     pub exe_name: String,
     pub exe_path: String,
+    pub description: Option<Arc<str>>,
+    /// It is the family in front: its sound is the main layer's. Listed
+    /// because another tab of a browser in front may be what plays.
+    pub focused: bool,
+    /// Its visible windows, not minimized, the one in front included.
+    pub windows: Vec<SideWindow>,
+}
+
+/// A visible top-level window of an [`AudioSource`].
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct SideWindow {
+    pub hwnd: isize,
+    pub monitor: isize,
+    /// Its size in px².
+    pub area: i64,
+    pub title: String,
 }
 
 /// One 1 Hz sample of everything the sources report.
@@ -114,7 +130,8 @@ pub struct Heartbeat {
     pub audio_focused: bool,
     pub fullscreen: bool,
     pub mic_active: bool,
-    pub audible_others: Vec<AudioSource>,
+    /// Every audible family; shared, as it changes rarely.
+    pub audible_others: Arc<[AudioSource]>,
 }
 
 impl Heartbeat {
@@ -808,7 +825,7 @@ mod tests {
             audio_focused: false,
             fullscreen: false,
             mic_active: false,
-            audible_others: Vec::new(),
+            audible_others: Arc::default(),
         };
         assert_eq!(hb.input_ms(), T0 - 5000);
         hb.last_gamepad_ms = Some(T0 - 1000);

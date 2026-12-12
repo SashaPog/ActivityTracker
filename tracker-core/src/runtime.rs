@@ -513,7 +513,7 @@ mod tests {
                 audio_focused: false,
                 fullscreen: false,
                 mic_active: false,
-                audible_others: Vec::new(),
+                audible_others: Arc::default(),
             }
         }
     }

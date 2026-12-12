@@ -204,7 +204,7 @@ Each phase ends with a **manual check** that a person can do by hand.
 - [x] **5.4.2 TASKS cleanup** (owner request; docs only). 4.10's "Done when" is back under 4.10 (it sat under 4.10.3); 4.13's says installing over 0.4.0, not 0.3.1.
 - [x] **5.5 Per-app thresholds and kinds.** Resolution order (§4.2; the kind defaults are in since 5.4), the global/browser/game threshold settings, `apps.kind`/threshold/policy editing in Settings (AFK tab). Kind detection and `app_set_kind` exist since 3.4.1; this task adds their UI, including "back to automatic".
   *Done when:* case 13 passes; **manual check:** set a game to 30 s and confirm AFK after 30 s idle in it.
-- [ ] **5.6 Background layers.** `bg_watch` (other monitor + audible, or audible non-focused browser tab) and `bg_audio`.
+- [x] **5.6 Background layers.** `bg_watch` (other monitor + audible, or audible non-focused browser tab) and `bg_audio`.
   *Done when:* case 14 passes; **manual check:** a video on monitor 2 while typing on monitor 1 yields `bg_watch` segments and the main segments stay `active` in the editor.
 - [ ] **5.7 UI for passive/background.** The summary bar, its legend, the day strip and the Games block's played / passive / AFK bar already show passive time (3.4, 3.5.2); left: check them with real passive data from 5.1–5.4 (and the overlay's state bar), and add a background total card.
   *Done when:* **manual check:** watching a 5-min video without input shows ~5 min passive, not AFK.

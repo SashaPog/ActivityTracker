@@ -21,6 +21,10 @@
 //! starts; after a backward jump nothing is recorded until the wall clock
 //! passes the end of what is already stored, so segments never overlap.
 //!
+//! Background layers (SPEC §3.3): what plays beside the window in front is
+//! merged into `bg_watch` / `bg_audio` segments of its own, after the main
+//! sample and only while not away; it never changes `main`.
+//!
 //! Persistence (SPEC §3.2): segment writes are batched in memory. Closed
 //! segments and the open one are written together, in one transaction, at
 //! most every [`FLUSH_INTERVAL_MS`] of heartbeat time, and at once on a system
@@ -32,6 +36,7 @@
 //! [`Connection`], which tests open in memory.
 
 pub mod away;
+pub mod background;
 pub mod browser;
 pub mod live;
 pub mod merger;
@@ -49,6 +54,8 @@ use crate::model::{
     Segment, SegmentId, SiteId, State, SystemEvent, SystemEventKind, TitleId, UrlId, WindowInfo,
 };
 use crate::platform::input::recent_synthetic_age;
+
+use background::{BgLayer, BgRef};
 
 pub use away::AwayFlags;
 pub use browser::{Attribution, BrowserTabs};
@@ -174,7 +181,7 @@ impl CachedWindow {
     }
 }
 
-/// Merges heartbeats into `main`-layer segments and writes them to a store.
+/// Merges heartbeats into segments and writes them to a store.
 #[derive(Debug)]
 pub struct Collector<S> {
     store: S,
@@ -231,6 +238,10 @@ pub struct Collector<S> {
     /// Query keys kept per domain (SPEC §5.1).
     allowlist: QueryAllowlist,
     tab: Option<CachedTab>,
+    /// The tab shown in front on this tick, if a browser with an extension is.
+    front_tab: Option<i64>,
+    bg_watch: BgLayer,
+    bg_audio: BgLayer,
 }
 
 impl<S: SegmentStore> Collector<S> {
@@ -260,6 +271,9 @@ impl<S: SegmentStore> Collector<S> {
             browsers: BrowserTabs::default(),
             allowlist: QueryAllowlist::default(),
             tab: None,
+            front_tab: None,
+            bg_watch: BgLayer::new(Layer::BgWatch),
+            bg_audio: BgLayer::new(Layer::BgAudio),
         }
     }
 
@@ -387,7 +401,79 @@ impl<S: SegmentStore> Collector<S> {
         if key.state == State::Passive {
             self.merger.add_reason(signal);
         }
+        self.record_background(hb, ts_ms)
+    }
+
+    /// Adds what plays in the background to its layers (SPEC §3.3).
+    fn record_background(&mut self, hb: &Heartbeat, ts_ms: i64) -> Result<()> {
+        if hb.audible_others.is_empty() {
+            return Ok(());
+        }
+        // Taken out while its tabs are borrowed and ids are looked up.
+        let browsers = std::mem::take(&mut self.browsers);
+        let picks = background::pick(hb, &browsers, self.front_tab, &self.bg_audio);
+        let watch = self.push_background(Layer::BgWatch, picks.watch, ts_ms);
+        let audio = self.push_background(Layer::BgAudio, picks.audio, ts_ms);
+        self.browsers = browsers;
+        watch.and(audio)
+    }
+
+    fn background_layer(&mut self, layer: Layer) -> &mut BgLayer {
+        if layer == Layer::BgWatch {
+            &mut self.bg_watch
+        } else {
+            &mut self.bg_audio
+        }
+    }
+
+    fn push_background(
+        &mut self,
+        layer: Layer,
+        picked: Option<BgRef<'_>>,
+        ts_ms: i64,
+    ) -> Result<()> {
+        let Some(r) = picked else { return Ok(()) };
+        let key = match self.background_layer(layer).known_key(&r) {
+            Some(key) => key,
+            None => {
+                let key = self.background_key(layer, &r, ts_ms)?;
+                self.background_layer(layer).remember(&r, key);
+                key
+            }
+        };
+        if let Some(closed) = self.background_layer(layer).push(ts_ms, key)? {
+            self.unwritten.push(closed);
+        }
         Ok(())
+    }
+
+    fn background_key(&mut self, layer: Layer, r: &BgRef<'_>, now_ms: i64) -> Result<SampleKey> {
+        let app = self
+            .store
+            .app_id(r.exe_name, r.exe_path, r.description, now_ms)?;
+        let (site_id, url_id, title_id) = match r.url {
+            Some(url) => self.tab_ids(url, r.title)?,
+            None if r.title.is_empty() => (None, None, None),
+            None => (None, None, Some(self.store.title_id(r.title)?)),
+        };
+        Ok(SampleKey {
+            layer,
+            state: State::Passive,
+            app_id: Some(app),
+            title_id,
+            url_id,
+            site_id,
+            alias_id: None,
+            private: false,
+            away_reason: None,
+        })
+    }
+
+    /// Ends the background segments, at `t_ms` at the latest: the user went
+    /// away, tracking paused or the clock jumped.
+    fn end_background(&mut self, t_ms: i64) {
+        self.unwritten.extend(self.bg_watch.end_at(t_ms));
+        self.unwritten.extend(self.bg_audio.end_at(t_ms));
     }
 
     /// Logs when idle time starts and when it changes between `passive` and
@@ -453,6 +539,7 @@ impl<S: SegmentStore> Collector<S> {
         tracing::info!(event = ?ev.kind, ?before, ?after, "away state changed");
         if before.is_none() {
             self.pending.clear();
+            self.end_background(ev.ts_ms);
         }
         let cut_end = self.cut_open_at(ev.ts_ms);
         match after {
@@ -487,6 +574,7 @@ impl<S: SegmentStore> Collector<S> {
         self.paused = true;
         tracing::info!("tracking paused");
         self.pending.clear();
+        self.end_background(ts_ms);
         self.cut_open_at(ts_ms);
         self.close_open();
         self.focus = None;
@@ -579,6 +667,7 @@ impl<S: SegmentStore> Collector<S> {
     fn on_clock_jump(&mut self, now_ms: i64, skew_ms: i64) -> Result<()> {
         tracing::info!(skew_ms, "wall clock jumped: starting a fresh segment");
         self.pending.clear();
+        self.end_background(i64::MAX);
         self.close_open();
         // An unlock time on the old clock may lie in the future now.
         self.input_floor_ms = self.input_floor_ms.min(now_ms);
@@ -696,8 +785,8 @@ impl<S: SegmentStore> Collector<S> {
         Ok(())
     }
 
-    /// Writes everything batched (closed segments, the open segment's
-    /// current end) in one transaction. Nothing to write: no transaction.
+    /// Writes everything batched (closed segments, the open segments'
+    /// current ends) in one transaction. Nothing to write: no transaction.
     /// On error the batch is kept and retried by the next flush.
     pub fn flush(&mut self) -> Result<()> {
         let open = self
@@ -705,15 +794,24 @@ impl<S: SegmentStore> Collector<S> {
             .open()
             .filter(|o| o.id.is_none() || o.end_ms != self.written_end_ms)
             .cloned();
-        if self.unwritten.is_empty() && open.is_none() {
-            return Ok(());
-        }
         let mut batch = std::mem::take(&mut self.unwritten);
+        let closed = batch.len();
+        batch.extend(self.bg_watch.to_write().cloned());
+        batch.extend(self.bg_audio.to_write().cloned());
         let open_end = open.as_ref().map(|o| o.end_ms);
         batch.extend(open);
+        if batch.is_empty() {
+            return Ok(());
+        }
         match self.store.write_segments(&batch) {
             Ok(ids) => {
-                if let Some(end) = batch.iter().map(|s| s.end_ms).max() {
+                for (seg, &id) in batch.iter().zip(&ids).skip(closed) {
+                    if seg.key.layer != Layer::Main {
+                        self.background_layer(seg.key.layer).written(id, seg.end_ms);
+                    }
+                }
+                let main = batch.iter().filter(|s| s.key.layer == Layer::Main);
+                if let Some(end) = main.map(|s| s.end_ms).max() {
                     self.stored_until_ms = self.stored_until_ms.max(end);
                 }
                 if let (Some(end), Some(&id)) = (open_end, ids.last()) {
@@ -723,9 +821,7 @@ impl<S: SegmentStore> Collector<S> {
                 Ok(())
             }
             Err(e) => {
-                if open_end.is_some() {
-                    batch.pop();
-                }
+                batch.truncate(closed);
                 self.unwritten = batch;
                 Err(e)
             }
@@ -746,6 +842,7 @@ impl<S: SegmentStore> Collector<S> {
             private: false,
             away_reason: None,
         };
+        self.front_tab = None;
         // Desktop, minimized or no window: used time without an app (SPEC §3.1).
         let Some(w) = &hb.window else {
             return Ok((key, PassiveReason::NONE));
@@ -776,6 +873,7 @@ impl<S: SegmentStore> Collector<S> {
                 // and a paused one is AFK (SPEC §4.2.1).
                 audible = tab.audible;
                 fullscreen = false;
+                self.front_tab = Some(tab.tab_id);
                 // A steady tab costs two compares, no allocation.
                 let cached = self
                     .tab
@@ -913,6 +1011,7 @@ mod tests {
         audio: bool,
         fullscreen: bool,
         mic: bool,
+        others: std::sync::Arc<[crate::model::AudioSource]>,
     }
 
     impl Harness {
@@ -930,6 +1029,7 @@ mod tests {
                 audio: false,
                 fullscreen: false,
                 mic: false,
+                others: std::sync::Arc::default(),
             }
         }
 
@@ -953,7 +1053,7 @@ mod tests {
                 audio_focused: self.audio,
                 fullscreen: self.fullscreen,
                 mic_active: self.mic,
-                audible_others: Vec::new(),
+                audible_others: self.others.clone(),
             };
             let res = self.collector.on_heartbeat(&hb);
             self.clock.advance(1000);
@@ -2263,7 +2363,7 @@ mod tests {
             audio_focused: false,
             fullscreen: false,
             mic_active: false,
-            audible_others: Vec::new(),
+            audible_others: std::sync::Arc::default(),
         };
         h.clock.advance(500);
         h.event(SystemEventKind::Suspend);
@@ -2314,6 +2414,306 @@ mod tests {
                 away(10, 12),
                 row(12, 13, "active", "code.exe", "x"),
             ]
+        );
+    }
+
+    // ---- SPEC §4.4 case 14: background layers ------------------------------
+
+    use crate::browser::protocol::AudibleTab;
+    use crate::model::{AudioSource, SideWindow};
+
+    /// An audible app; its windows as `(hwnd, monitor, area, title)`. The
+    /// window in front ([`window`]) is hwnd 1 on monitor 1.
+    fn source(exe: &str, windows: &[(isize, isize, i64, &str)]) -> AudioSource {
+        AudioSource {
+            exe_name: exe.into(),
+            exe_path: format!(r"C:\Apps\{exe}"),
+            description: None,
+            focused: false,
+            windows: windows
+                .iter()
+                .map(|&(hwnd, monitor, area, title)| SideWindow {
+                    hwnd,
+                    monitor,
+                    area,
+                    title: title.into(),
+                })
+                .collect(),
+        }
+    }
+
+    /// Layer, start s, end s, exe, site, title.
+    type BgRow = (String, i64, i64, String, Option<String>, Option<String>);
+
+    fn bg(
+        layer: &str,
+        start: i64,
+        end: i64,
+        exe: &str,
+        site: Option<&str>,
+        title: Option<&str>,
+    ) -> BgRow {
+        let own = |s: Option<&str>| s.map(str::to_owned);
+        (layer.into(), start, end, exe.into(), own(site), own(title))
+    }
+
+    impl Harness {
+        fn audible(&mut self, tabs: &[(i64, &str, &str)]) {
+            let tabs = tabs
+                .iter()
+                .map(|&(tab_id, url, title)| AudibleTab {
+                    window_id: 1,
+                    tab_id,
+                    url: url.into(),
+                    title: title.into(),
+                    genre: None,
+                })
+                .collect();
+            self.browser(BrowserEventKind::Message(ExtMessage::Audible { tabs }));
+        }
+
+        fn bg_rows(&mut self) -> Vec<BgRow> {
+            self.collector.flush().expect("flush");
+            let conn = self.collector.store();
+            let bad: i64 = conn
+                .query_row(
+                    "SELECT count(*) FROM segments WHERE layer != 'main' \
+                     AND (state != 'passive' OR passive_reason != 1)",
+                    [],
+                    |r| r.get(0),
+                )
+                .expect("count");
+            assert_eq!(bad, 0, "background is passive, because of its sound");
+            let mut stmt = conn
+                .prepare(
+                    "SELECT s.layer, s.start_ms, s.end_ms, a.exe_name, si.domain, t.text \
+                     FROM segments s JOIN apps a ON a.id = s.app_id \
+                     LEFT JOIN sites si ON si.id = s.site_id \
+                     LEFT JOIN titles t ON t.id = s.title_id \
+                     WHERE s.layer != 'main' ORDER BY s.start_ms, s.layer",
+                )
+                .expect("prepare");
+            stmt.query_map([], |r| {
+                Ok((
+                    r.get(0)?,
+                    (r.get::<_, i64>(1)? - T0) / 1000,
+                    (r.get::<_, i64>(2)? - T0) / 1000,
+                    r.get(3)?,
+                    r.get(4)?,
+                    r.get(5)?,
+                ))
+            })
+            .expect("query")
+            .collect::<rusqlite::Result<_>>()
+            .expect("rows")
+        }
+    }
+
+    #[test]
+    fn case14_a_video_on_monitor_2_is_bg_watch_and_the_editor_stays_active() {
+        let mut h = Harness::new();
+        let code = window("code.exe", "x");
+        h.others = [source(
+            "vlc.exe",
+            &[(8, 2, 10, "Playlist"), (9, 2, 50, "Film")],
+        )]
+        .into();
+        h.ticks(25, Some(&code), true); // two flushes in between
+        assert_eq!(
+            h.bg_rows(),
+            [bg("bg_watch", 0, 25, "vlc.exe", None, Some("Film"))],
+            "one row, the largest window"
+        );
+        let main: i64 = h
+            .collector
+            .store()
+            .query_row(
+                "SELECT count(*) FROM segments WHERE layer = 'main' AND state = 'active' \
+                 AND end_ms - start_ms = 25000",
+                [],
+                |r| r.get(0),
+            )
+            .expect("main");
+        assert_eq!(main, 1);
+    }
+
+    #[test]
+    fn sound_without_a_window_on_another_monitor_is_bg_audio() {
+        let mut h = Harness::new();
+        let code = window("code.exe", "x");
+        // Behind the editor, then minimized: the same time goes on.
+        h.others = [source("music.exe", &[(9, 1, 50, "Song A")])].into();
+        h.ticks(5, Some(&code), true);
+        h.others = [source("chat.exe", &[]), source("music.exe", &[])].into();
+        h.ticks(5, Some(&code), true);
+        assert_eq!(
+            h.bg_rows(),
+            [bg("bg_audio", 0, 10, "music.exe", None, None)],
+            "one at a time: the one already playing"
+        );
+        // Quiet for 3 s: merged. For longer: a new segment.
+        h.others = [].into();
+        h.ticks(3, Some(&code), true);
+        h.others = [source("music.exe", &[])].into();
+        h.ticks(2, Some(&code), true);
+        h.others = [].into();
+        h.ticks(5, Some(&code), true);
+        h.others = [source("music.exe", &[])].into();
+        h.ticks(2, Some(&code), true);
+        assert_eq!(
+            h.bg_rows(),
+            [
+                bg("bg_audio", 0, 15, "music.exe", None, None),
+                bg("bg_audio", 20, 22, "music.exe", None, None),
+            ]
+        );
+    }
+
+    #[test]
+    fn the_app_in_front_is_not_its_own_background() {
+        let mut h = Harness::new();
+        let mut vlc = source("vlc.exe", &[(1, 1, 50, "Film"), (2, 2, 10, "Playlist")]);
+        vlc.focused = true;
+        h.others = [vlc].into();
+        h.ticks(5, Some(&window("vlc.exe", "Film")), true);
+        assert_eq!(h.bg_rows(), []);
+    }
+
+    #[test]
+    fn background_stops_while_away_and_paused() {
+        let mut h = Harness::new();
+        let code = window("code.exe", "x");
+        h.others = [source("music.exe", &[])].into();
+        h.ticks(5, Some(&code), true);
+        h.event(SystemEventKind::Lock);
+        h.ticks(5, None, false);
+        h.event(SystemEventKind::Unlock); // 10 s
+        h.ticks(5, Some(&code), true);
+        h.pause();
+        h.ticks(5, Some(&code), true);
+        h.resume(); // 20 s
+        h.ticks(5, Some(&code), true);
+        assert_eq!(
+            h.bg_rows(),
+            [
+                bg("bg_audio", 0, 5, "music.exe", None, None),
+                bg("bg_audio", 10, 15, "music.exe", None, None),
+                bg("bg_audio", 20, 25, "music.exe", None, None),
+            ]
+        );
+    }
+
+    #[test]
+    fn background_goes_on_while_passive_and_afk() {
+        let mut h = Harness::new();
+        let code = window("code.exe", "x");
+        h.others = [source("music.exe", &[])].into();
+        h.tick(Some(&code), true);
+        h.ticks(299, Some(&code), false);
+        assert_eq!(
+            h.bg_rows(),
+            [bg("bg_audio", 0, 300, "music.exe", None, None)]
+        );
+        let afk: i64 = h
+            .collector
+            .store()
+            .query_row(
+                "SELECT sum(end_ms - start_ms) FROM segments WHERE state = 'afk'",
+                [],
+                |r| r.get(0),
+            )
+            .expect("afk");
+        assert_eq!(afk, 300_000, "background sound does not make time passive");
+    }
+
+    const SONG: (i64, &str, &str) = (7, "https://www.youtube.com/watch?v=a", "Song - YouTube");
+
+    #[test]
+    fn a_background_tab_is_bg_audio_with_its_site() {
+        let mut h = Harness::new();
+        h.hello();
+        h.tab("https://github.com/", "GitHub"); // tab 1, in front
+        h.audible(&[(1, "https://github.com/", "GitHub"), SONG]);
+        let mut src = source("chrome.exe", &[(1, 1, 50, "GitHub - Google Chrome")]);
+        src.focused = true;
+        h.others = [src].into();
+        h.ticks(5, Some(&chrome("GitHub")), true);
+        assert_eq!(
+            h.bg_rows(),
+            [bg(
+                "bg_audio",
+                0,
+                5,
+                "chrome.exe",
+                Some("youtube.com"),
+                Some("Song - YouTube")
+            )],
+            "not the tab in front"
+        );
+    }
+
+    #[test]
+    fn a_browser_window_beside_the_editor_is_bg_watch() {
+        let watch = |start, end| {
+            bg(
+                "bg_watch",
+                start,
+                end,
+                "chrome.exe",
+                Some("youtube.com"),
+                Some("Song - YouTube"),
+            )
+        };
+        let code = window("code.exe", "x");
+        let shown = |monitor| {
+            let w = (9, monitor, 50, "Song - YouTube - Google Chrome");
+            [source("chrome.exe", &[w])].into()
+        };
+        let mut h = Harness::new();
+        h.hello();
+        h.audible(&[SONG]);
+        h.others = shown(2);
+        h.ticks(5, Some(&code), true);
+        assert_eq!(h.bg_rows(), [watch(0, 5)], "on another monitor");
+
+        // On the same monitor only while a video plays where it is seen: a
+        // covered window is just sound.
+        h.others = shown(1);
+        h.ticks(5, Some(&code), true);
+        h.video(true);
+        h.ticks(5, Some(&code), true);
+        let rows = h.bg_rows();
+        assert_eq!(rows.len(), 3, "{rows:?}");
+        assert_eq!(
+            (rows[1].0.as_str(), rows[1].1, rows[1].2),
+            ("bg_audio", 5, 10)
+        );
+        assert_eq!(rows[2], watch(10, 15));
+    }
+
+    #[test]
+    fn with_an_extension_unreported_browser_sound_is_not_recorded() {
+        // E.g. an incognito window: neither its sound nor its title.
+        let code = window("code.exe", "x");
+        let w = (9, 2, 50, "Secret - Google Chrome");
+        let mut h = Harness::new();
+        h.hello();
+        h.others = [source("chrome.exe", &[w])].into();
+        h.ticks(5, Some(&code), true);
+        assert_eq!(h.bg_rows(), []);
+        // No extension: the window itself, as for the main layer.
+        h.browser(BrowserEventKind::Disconnected);
+        h.ticks(5, Some(&code), true);
+        assert_eq!(
+            h.bg_rows(),
+            [bg(
+                "bg_watch",
+                5,
+                10,
+                "chrome.exe",
+                None,
+                Some("Secret - Google Chrome")
+            )]
         );
     }
 
@@ -2389,21 +2789,23 @@ mod tests {
             ]
         }
 
-        /// `(start, end)` of every stored `main` segment, by start.
-        fn main_spans(conn: &Connection) -> Vec<(i64, i64)> {
+        /// `(start, end)` of every stored segment of `layer`, by start.
+        fn spans(conn: &Connection, layer: Layer) -> Vec<(i64, i64)> {
             let mut stmt = conn
                 .prepare(
-                    "SELECT start_ms, end_ms FROM segments WHERE layer = 'main' \
+                    "SELECT start_ms, end_ms FROM segments WHERE layer = ?1 \
                      ORDER BY start_ms, end_ms",
                 )
                 .expect("prepare");
-            stmt.query_map([], |r| Ok((r.get(0)?, r.get(1)?)))
+            stmt.query_map([layer.as_str()], |r| Ok((r.get(0)?, r.get(1)?)))
                 .expect("query")
                 .collect::<rusqlite::Result<_>>()
                 .expect("rows")
         }
 
-        fn run(ops: &[Op]) -> Vec<(i64, i64)> {
+        /// Runs the script; with `background`, a player is heard on
+        /// another monitor and one without a window.
+        fn run(ops: &[Op], background: bool) -> Harness {
             let windows = [
                 None,
                 Some(window("code.exe", "a.rs - Code")),
@@ -2411,6 +2813,13 @@ mod tests {
                 Some(window("aion2.exe", "Game")),
             ];
             let mut h = Harness::new();
+            if background {
+                h.others = [
+                    source("vlc.exe", &[(9, 2, 50, "Film")]),
+                    source("music.exe", &[]),
+                ]
+                .into();
+            }
             for op in ops {
                 match *op {
                     Op::Ticks { n, w, input } => h.ticks(n, windows[w].as_ref(), input),
@@ -2425,7 +2834,23 @@ mod tests {
                 }
             }
             h.collector.flush().expect("flush");
-            main_spans(h.collector.store())
+            h
+        }
+
+        fn check_no_overlap(spans: &[(i64, i64)]) -> Result<(), TestCaseError> {
+            for &(start, end) in spans {
+                prop_assert!(end >= start, "negative duration {start}..{end}: {spans:?}");
+            }
+            let timed: Vec<_> = spans.iter().filter(|s| s.1 > s.0).collect();
+            for p in timed.windows(2) {
+                prop_assert!(
+                    p[0].1 <= p[1].0,
+                    "overlap {:?} / {:?}: {spans:?}",
+                    p[0],
+                    p[1]
+                );
+            }
+            Ok(())
         }
 
         proptest! {
@@ -2438,13 +2863,22 @@ mod tests {
             /// no time, so it cannot overlap.
             #[test]
             fn case15_main_segments_never_overlap(ops in prop::collection::vec(op(), 1..40)) {
-                let spans = run(&ops);
-                for &(start, end) in &spans {
-                    prop_assert!(end >= start, "negative duration {start}..{end}: {spans:?}");
-                }
-                let timed: Vec<_> = spans.iter().filter(|s| s.1 > s.0).collect();
-                for p in timed.windows(2) {
-                    prop_assert!(p[0].1 <= p[1].0, "overlap {:?} / {:?}: {spans:?}", p[0], p[1]);
+                let h = run(&ops, false);
+                check_no_overlap(&spans(h.collector.store(), Layer::Main))?;
+            }
+
+            /// Case 14 for any sequence: the background changes nothing in
+            /// `main`, and neither background layer overlaps itself.
+            #[test]
+            fn case14_background_never_alters_main(ops in prop::collection::vec(op(), 1..40)) {
+                let quiet = run(&ops, false);
+                let loud = run(&ops, true);
+                prop_assert_eq!(
+                    spans(quiet.collector.store(), Layer::Main),
+                    spans(loud.collector.store(), Layer::Main)
+                );
+                for layer in [Layer::BgWatch, Layer::BgAudio] {
+                    check_no_overlap(&spans(loud.collector.store(), layer))?;
                 }
             }
         }
@@ -2795,7 +3229,7 @@ mod tests {
             audio_focused: false,
             fullscreen: false,
             mic_active: false,
-            audible_others: Vec::new(),
+            audible_others: std::sync::Arc::default(),
         };
         h.clock.advance(1);
         h.pause();

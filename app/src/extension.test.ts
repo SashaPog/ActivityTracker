@@ -6,6 +6,7 @@ import {
   BACKOFF_MIN_MS,
   APP_STALE_MS,
   audibleMessage,
+  changesAudible,
   detectBrowser,
   formatDuration,
   popupView,
@@ -91,6 +92,21 @@ describe("messages", () => {
     expect(msg.tabs).toEqual([
       { window_id: 2, tab_id: 1, url: "https://a.example/", title: "A" },
     ]);
+  });
+
+  it("leaves out muted tabs", () => {
+    const tab = { id: 5, windowId: 1, url: "https://x.com/", title: "X" };
+    const muted = { ...tab, id: 6, mutedInfo: { muted: true } };
+    const ids = audibleMessage([tab, muted]).tabs.map((t) => t.tab_id);
+    expect(ids).toEqual([5]);
+  });
+
+  it("sends the audible tabs again when one plays the next page", () => {
+    expect(changesAudible({ audible: true }, {})).toBe(true);
+    expect(changesAudible({ mutedInfo: {} }, {})).toBe(true);
+    expect(changesAudible({ title: "Next" }, { audible: true })).toBe(true);
+    expect(changesAudible({ title: "Next" }, { audible: false })).toBe(false);
+    expect(changesAudible({}, { audible: true })).toBe(false);
   });
 
   it("cares about url, title and audible changes only", () => {

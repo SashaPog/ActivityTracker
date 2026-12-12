@@ -89,11 +89,13 @@ struct Heartbeat {
     audio_focused: bool,        // focused process family plays audible audio (see 2.4)
     fullscreen: bool,
     mic_active: bool,
-    audible_others: Vec<AudioSource>, // non-focused audible processes (background layers)
+    audible_others: Arc<[AudioSource]>, // audible apps (background layers, 3.3)
 }
 struct WindowInfo { hwnd: isize, pid: u32, exe_name: String /*lowercase*/, exe_path: String,
                     title: String, monitor: isize, rect: Rect }
-struct AudioSource { pid: u32, exe_name: String /*lowercase*/, exe_path: String }
+struct AudioSource { exe_name: String /*lowercase*/, exe_path: String, description: Option<Arc<str>>,
+                     focused: bool /*the family in front*/, windows: Vec<SideWindow> /*visible ones*/ }
+struct SideWindow { hwnd: isize, monitor: isize, area: i64, title: String }
 ```
 
 ### 2.2 Sources (Win32 via `windows` crate)
@@ -181,10 +183,18 @@ else:
 | Layer | Content | Affects main state? |
 | --- | --- | --- |
 | `main` | focused window, one state each | it *is* the main state |
-| `bg_watch` | a visible, non-minimized window on a **different monitor** than the foreground window, whose process family is audible, or a non-focused browser window whose tab is reported audible by the extension. At most one at a time: the largest window wins. | no |
-| `bg_audio` | an audible process with no visible window counted elsewhere (Spotify minimized, music in a background tab when the extension reports it) | no |
+| `bg_watch` | a visible, non-minimized window on a **different monitor** than the foreground window, whose process family is audible; for a browser with the extension, such a window showing a tab reported audible. At most one at a time: the largest window wins. | no |
+| `bg_audio` | any other audible app but the one in front (Spotify minimized or behind the editor, music in a background tab). At most one at a time: the one already recorded, else the first, so the total never exceeds the clock. | no |
 
-Background layers are recorded only while the main state is `active`, `passive` or `afk` (not `away`), and have `state = 'passive'`. Privacy rules apply to them the same way.
+Background layers are recorded only while the main state is `active`, `passive` or `afk` (not `away`), and have `state = 'passive'` and `passive_reason = 1` (audio). Privacy rules apply to them the same way.
+
+Details (task 5.6; `collector/background.rs`):
+
+- **Source.** While something is audible (§2.4, 5 s hold), the sampler lists the audible apps with their top-level windows every 2 s and on a focus change (~0.3 ms; nothing is listed in silence). A sound belongs to the app whose window's process family it is in, else to its own process. Hidden, cloaked (another virtual desktop), shell and tool windows do not count. With nothing in front (the desktop) every monitor counts as another one.
+- **Browsers with the extension:** its `audible` tabs replace process audio, so each tab has its site, URL and title. Never the tab in front. A tab counts as shown when a browser window's title starts with the tab's title. A shown tab on the **same** monitor as the foreground window is `bg_watch` only while the extension reports a playing video (Chrome does not report one in a covered window), else `bg_audio`. Browser sound no tab explains (an incognito window, another profile) is not recorded. Muted tabs are left out.
+- **Stored:** the app; for tabs also title, URL and site; for other `bg_watch` windows the window title; for other `bg_audio` no title.
+- Segments merge as in §3.2 (quiet for up to 3 s after the hold does not split) and are written by the same flush. They end when the user goes away, on a pause and on a clock jump. A muted video on another monitor is not background time; it makes the main state passive (§4.2.1).
+- Limits: a non-browser window on another monitor counts even if another window covers it; only the default output device is heard.
 
 ## 4. Activity state machine
 
@@ -560,7 +570,7 @@ Extension → app:
 | `tab` | `ts`, `window_id`, `tab_id`, `url`, `title`, `audible`, `genre?` (§7.6) | active tab of the focused window changed: `tabs.onActivated`, `tabs.onUpdated` (url/title/audible), `windows.onFocusChanged` |
 | `focus_none` | `ts` | no window of this profile is focused (`windows.onFocusChanged(WINDOW_ID_NONE)`): another app, another profile, or an incognito window it may not see. |
 | `incognito` | `ts` | an incognito window of this profile is focused (needs "Allow in Incognito"; task 4.12). No URL, title or ids. |
-| `audible` | `tabs: [{window_id, tab_id, url, title, genre?}]` | set of audible tabs changed (background layers) |
+| `audible` | `tabs: [{window_id, tab_id, url, title, genre?}]` | the set of audible tabs changed, or the page of one (§3.3); muted and incognito tabs are left out |
 | `video` | `playing` (bool) | a video started or stopped playing in any visible tab of this profile (§4.2.1), and after `resync`. Never a URL, title or ids, so incognito windows report it too. |
 | `keepalive` | `ts` | every 20 s (also keeps the MV3 service worker alive while the port is open) |
 | `quick_add` | `req_id`, `host`, `level` (`ignore`/`alias`), `alias_name?` | popup "Hide this site" |

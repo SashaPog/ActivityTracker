@@ -13,6 +13,7 @@ import {
   VideoPages,
   WINDOW_TYPES,
   audibleMessage,
+  changesAudible,
   detectBrowser,
   focusReport,
   getStatusMessage,
@@ -240,8 +241,8 @@ chrome.tabs.onActivated.addListener(() => {
 });
 
 chrome.tabs.onUpdated.addListener((_tabId, change, tab) => {
+  if (changesAudible(change, tab)) void sendAudible();
   if (!isRelevantChange(change)) return;
-  if (change.audible !== undefined) void sendAudible();
   if (tab.active) void sendActiveTab();
 });
 

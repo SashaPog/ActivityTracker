@@ -19,7 +19,7 @@ use super::process::ProcessResolver;
 use crate::model::{Rect, WindowInfo};
 
 /// Exe that hosts UWP app windows.
-const UWP_HOST_EXE: &str = "applicationframehost.exe";
+pub(super) const UWP_HOST_EXE: &str = "applicationframehost.exe";
 
 /// Window classes of the shell: the desktop and the taskbars.
 const SHELL_CLASSES: &[&str] = &[
@@ -44,7 +44,7 @@ fn class_is(class: &[u16], name: &str) -> bool {
 }
 
 /// True if `class` (UTF-16, no terminator) is a shell window class.
-fn is_shell_class(class: &[u16]) -> bool {
+pub(super) fn is_shell_class(class: &[u16]) -> bool {
     SHELL_CLASSES.iter().any(|s| class_is(class, s))
 }
 
@@ -170,7 +170,7 @@ impl ForegroundWindowSource {
 }
 
 /// Owning pid of a window, or `None` if the window is gone.
-fn window_pid(hwnd: HWND) -> Option<u32> {
+pub(super) fn window_pid(hwnd: HWND) -> Option<u32> {
     let mut pid = 0u32;
     // SAFETY: `pid` is a valid out-pointer for the duration of the call.
     let thread = unsafe { GetWindowThreadProcessId(hwnd, Some(&mut pid)) };
@@ -191,7 +191,7 @@ pub fn foreground_rect() -> Option<Rect> {
     Some(window_rect(hwnd))
 }
 
-fn window_rect(hwnd: HWND) -> Rect {
+pub(super) fn window_rect(hwnd: HWND) -> Rect {
     let mut r = RECT::default();
     let size = u32::try_from(size_of::<RECT>()).unwrap_or(0);
     // SAFETY: `r` is a valid RECT and `size` is its exact size, as
@@ -225,7 +225,7 @@ struct ChildSearch {
 /// The pid of the UWP app hosted in an `ApplicationFrameHost` frame: the first
 /// child window owned by a different process. `None` while the app is
 /// suspended or still starting.
-fn hosted_child_pid(frame: HWND, host_pid: u32) -> Option<u32> {
+pub(super) fn hosted_child_pid(frame: HWND, host_pid: u32) -> Option<u32> {
     let mut search = ChildSearch {
         host_pid,
         found: None,

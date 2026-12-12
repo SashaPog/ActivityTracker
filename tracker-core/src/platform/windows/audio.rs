@@ -21,7 +21,7 @@ use windows::core::{Interface, Result};
 
 use super::process::ProcessResolver;
 use crate::model::WindowInfo;
-use crate::platform::audio::{Focused, Hearing, Parents, same_family};
+use crate::platform::audio::{Focused, Hearing, Parents, Sound, same_family};
 
 /// How often the sessions are listed again.
 const SESSIONS_MS: u64 = 2000;
@@ -221,28 +221,61 @@ impl AudioSessions {
         })
     }
 
-    /// Whether the process family of `window` is audible (SPEC §2.4).
-    pub fn is_audible(&mut self, window: &WindowInfo, mono_ms: u64) -> bool {
-        if !self
-            .sessions
+    /// Whether any process is audible.
+    pub fn any_audible(&self, mono_ms: u64) -> bool {
+        self.sessions
             .iter()
             .any(|s| self.hearing.is_audible(s.pid, mono_ms))
-        {
-            return false;
+    }
+
+    /// The audible processes, each once.
+    pub fn sounds(&mut self, mono_ms: u64) -> Vec<Sound> {
+        let mut out: Vec<Sound> = Vec::new();
+        for s in &self.sessions {
+            if !self.hearing.is_audible(s.pid, mono_ms) || out.iter().any(|o| o.pid == s.pid) {
+                continue;
+            }
+            if let Some(p) = self.processes.get(s.pid) {
+                out.push(Sound {
+                    pid: s.pid,
+                    exe_name: p.exe_name.clone(),
+                    exe_path: p.exe_path.clone(),
+                    description: p.description.clone(),
+                });
+            }
         }
+        out
+    }
+
+    /// Child → parent pids, at most [`PARENTS_MS`] old.
+    pub fn parents(&mut self, mono_ms: u64) -> &Parents {
         if mono_ms >= self.next_parents {
             self.next_parents = mono_ms.saturating_add(PARENTS_MS);
             self.parents = parent_pids();
         }
-        let focused = Focused {
-            pid: window.pid,
-            exe_name: &window.exe_name,
-            exe_path: &window.exe_path,
-        };
+        &self.parents
+    }
+
+    /// Whether the process family of `window` is audible (SPEC §2.4).
+    pub fn is_audible(&mut self, window: &WindowInfo, mono_ms: u64) -> bool {
+        if !self.any_audible(mono_ms) {
+            return false;
+        }
+        self.parents(mono_ms);
+        let focused = focused(window);
         self.sessions.iter().any(|s| {
             self.hearing.is_audible(s.pid, mono_ms)
                 && same_family(focused, s.pid, &s.exe_path, &self.parents)
         })
+    }
+}
+
+/// The process of `window` for family matching.
+pub fn focused(window: &WindowInfo) -> Focused<'_> {
+    Focused {
+        pid: window.pid,
+        exe_name: &window.exe_name,
+        exe_path: &window.exe_path,
     }
 }
 

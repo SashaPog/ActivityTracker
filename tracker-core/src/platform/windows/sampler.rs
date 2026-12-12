@@ -17,6 +17,7 @@ use crate::platform::input::{
 use crate::runtime::HeartbeatSource;
 
 use super::audio::AudioSource;
+use super::background::BackgroundSource;
 use super::fullscreen::is_fullscreen;
 use super::gamepad::XInput;
 use super::raw_input;
@@ -29,6 +30,7 @@ const REGISTRATION_CHECK_MS: u64 = 10_000;
 pub struct Win32HeartbeatSource {
     window: ForegroundWindowSource,
     audio: AudioSource,
+    background: BackgroundSource,
     gamepads: Gamepads,
     /// Shared with the Raw Input window; `None`: `GetLastInputInfo` only.
     physical: Option<Arc<PhysicalInput>>,
@@ -61,6 +63,7 @@ impl Win32HeartbeatSource {
         Self {
             window: ForegroundWindowSource::new(),
             audio: AudioSource::default(),
+            background: BackgroundSource::default(),
             gamepads: Gamepads::default(),
             physical: None,
             os_input: StableInputTime::new(),
@@ -170,11 +173,13 @@ impl HeartbeatSource for Win32HeartbeatSource {
         }
         let mut audio_focused = false;
         let mut mic_active = false;
+        let mut audible_others = Arc::default();
         if let Some(audio) = self.audio.update(mono_ms) {
             audio_focused = window
                 .as_ref()
                 .is_some_and(|w| audio.is_audible(w, mono_ms));
             mic_active = audio.mic_active();
+            audible_others = self.background.sample(audio, window.as_ref(), mono_ms);
         }
         let fullscreen = window.as_ref().is_some_and(is_fullscreen);
         Heartbeat {
@@ -187,7 +192,7 @@ impl HeartbeatSource for Win32HeartbeatSource {
             audio_focused,
             fullscreen,
             mic_active,
-            audible_others: Vec::new(),
+            audible_others,
         }
     }
 }
