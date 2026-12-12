@@ -59,7 +59,8 @@ tracker-core/              Rust library: model, collector, state machine, privac
   src/platform/windows/    pipe.rs, registry.rs, window.rs, idle.rs, gamepad.rs, audio.rs (render sessions and mic), fullscreen.rs, events.rs, process.rs, dialog.rs, instance.rs
   src/runtime.rs           spawns threads, wires channels, shutdown
 native-host/               tiny Rust bin: Chrome stdio <-> named pipe relay (no Tauri, no SQLite)
-devtools/                  development helpers, not shipped: copy-prod-db (§10.1)
+devtools/                  development helpers, not shipped: copy-prod-db (§10.1), code-shape (docs/QUALITY.md)
+quality/                   the list of old code-rule violations (docs/QUALITY.md)
 app/                       Tauri 2 + React + TS (pnpm)
   src-tauri/src/           commands.rs, tray.rs, tracking.rs, live.rs, overlay.rs, browser.rs, autostart.rs, lib.rs
   src-tauri/tauri.dev.conf.json   dev flavour overlay (§10.1)

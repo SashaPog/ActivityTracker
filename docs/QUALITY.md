@@ -1,0 +1,136 @@
+# Code quality: rules and checks
+
+Refactor step 2. The rules keep what [`AUDIT.md`](AUDIT.md) found from coming back: new code has to follow them, old violations are on a list that can only get shorter.
+
+## Commands (in `app/`)
+
+| Command | Does |
+|---|---|
+| `pnpm check:all` | Every check below. About 15–50 s, longer after a change to dependencies |
+| `pnpm check:fast` | Formatting, sizes, copies, ESLint on changed files. About 5 s |
+| `pnpm quality [clippy] [eslint] [jscpd] [size]` | Only the code rules, or some of them |
+| `pnpm quality:update` | Takes fixed violations off the list |
+| `pnpm hooks:install` | Optional: `check:fast` before each commit. Off again: `git config --unset core.hooksPath` |
+
+`check:all` runs `cargo fmt`, Clippy, all Rust tests, ESLint, Prettier, the three typechecks, Vitest, jscpd, the size check, and the source part of the release check (versions, licenses, the extension's files). It shows the output of failed steps only, and one failure doesn't stop the others.
+
+**Not in it:** the installer and programs, which exist only after `pnpm tauri build` (`pnpm release:check` without `--source`, see [`RELEASE.md`](RELEASE.md)), the UI bundle (built only if `app/dist` is missing), and the six tests that need a desktop.
+
+Other scripts: `pnpm db:copy-prod` (prod DB into dev; quit the dev app first), `pnpm db:measure` (query times on a copy of the dev DB, as it is and grown to a year), `pnpm ext:dev` (the dev copy of the extension), `pnpm licenses:check`.
+
+`cargo clippy` alone also shows the old violations as warnings; `pnpm quality clippy` shows only what is new.
+
+## Rules and limits
+
+The limits were set where nearly all of today's code already fits, so that what breaks them stands out. They are starting points: the owner can change them.
+
+### Rust (Clippy: `Cargo.toml`, `clippy.toml`)
+
+| Rule | Limit | Why |
+|---|---|---|
+| `too_many_lines` | 60 lines per function | Fits on one screen. Clippy's own 100 finds only the worst |
+| `cognitive_complexity` | 10 | Branches a reader has to keep in mind |
+| `too_many_arguments` | 5 | More usually means a missing struct |
+| `excessive_nesting` | 4, with the impl block and the function counted | A method may nest two blocks, a free function three |
+| `fn_params_excessive_bools` | 3 | Flags make calls unreadable |
+| `unwrap_used`, `expect_used`, `panic`, `indexing_slicing`, `todo`, `unimplemented` | none | A panic ends tracking (R2, R9) |
+| `undocumented_unsafe_blocks` | none | Our `SAFETY` rule |
+| `dbg_macro` | none | Left-over debugging |
+| `wildcard_imports`, `enum_glob_use` | none | Shows where a name comes from |
+| `match_same_arms`, `redundant_clone`, `manual_let_else`, `map_unwrap_or`, `if_not_else`, `unnecessary_wraps`, `unused_self` and a few more | none | Simpler code with the same meaning |
+
+The other pedantic lints stay off: they ask for docs or attributes on every item (`must_use_candidate`, `missing_errors_doc`), or are mostly wrong here (`needless_pass_by_value` on Tauri commands, the `cast_*` family on SQLite integers).
+
+### TypeScript and JavaScript (ESLint: `app/eslint.config.js`)
+
+Covers the UI, the scripts and, new in this step, the extension.
+
+| Rule | Limit | Why |
+|---|---|---|
+| `max-lines-per-function` | 60; 100 in `.tsx` | A component is mostly markup |
+| `complexity` / `sonarjs/cognitive-complexity` | 10 / 10 | Number of paths / how hard they are to follow |
+| `max-depth`, `max-nested-callbacks` | 3 | Nesting |
+| `max-params` | 4 | Use an object with names |
+| `sonarjs/no-duplicate-string` | 3 times (4 is an error) | Make it a constant |
+| `sonarjs/no-identical-functions`, `no-duplicated-branches` and similar | none | Copies inside a file |
+| `no-nested-ternary` | none | Use `if` or a function |
+| `react-hooks` (recommended set) | none | Missing dependencies are errors too |
+
+### Copies (jscpd)
+
+Any copy of **5 lines and 50 tokens** is a finding. Two copies in different crates or files count too. `browser-extension/tokens.css` is an allowed copy; a test keeps it equal (U9).
+
+### Sizes (`app/scripts/quality/size.mjs`)
+
+| Rule | Limit | Why |
+|---|---|---|
+| Lines per Rust file, tests not counted | 400 | Nearly all modules fit; the rest do several jobs |
+| Lines per TypeScript or JavaScript file | 350 | Same |
+| Lines per CSS file | 400 | One area per file |
+| Fields per struct | 12 | `Collector` has 27 |
+| Methods per type, all its impl blocks in the crate together | 15 | `Collector` has 39. Splitting the impl block doesn't help |
+| Props per React component | 8 | More means it does several things |
+
+Rust is measured by `devtools/code-shape`, which parses the code; TypeScript by its own parser.
+
+### Tests
+
+Test code may be long, repeat data, `unwrap`, and have many asserts. Nesting, parameters and (in TypeScript) complexity still count. In Rust, test code is everything under `#[cfg(test)]`, `#[test]`, a `tests/` folder or a file `tests.rs`; in TypeScript, `*.test.ts(x)`.
+
+## Old violations: `quality/baseline.json`
+
+One line per violation: rule, file, function or type, value, and the finding in [`AUDIT.md`](AUDIT.md). The check fails when
+
+- code breaks a rule and is not listed;
+- a listed one gets worse: the 113 lines of `run` may not become 114;
+- a listed one got better or is gone: run `pnpm quality:update`, which removes or lowers it and commits you to the new value;
+- the list itself grew, in number or sum per rule, against **any** committed version.
+
+`quality:update` never adds an entry or raises a value. It follows a function that only moved to another file. A function that was split must fit the limits.
+
+**A new rule** may bring its own entries: add its name to `rules`. Doing that for a rule that already applies everywhere, raising a limit, or an `allow` in the code would get around the check; each needs the owner's OK.
+
+Entries when the list was made (2026-12-12):
+
+| Rule | Entries |
+|---|---|
+| `clippy::excessive_nesting` | 22 |
+| `size/max-file-lines` | 16 |
+| `clippy::too_many_lines` | 13 |
+| `complexity` | 10 |
+| `jscpd` | 10 |
+| `clippy::too_many_arguments` | 9 |
+| `max-lines-per-function` | 7 |
+| `clippy::cognitive_complexity` | 6 |
+| `clippy::indexing_slicing` | 6 |
+| `no-nested-ternary` | 6 |
+| `sonarjs/cognitive-complexity` | 4 |
+| `max-params` | 3 |
+| `size/max-component-props` | 3 |
+| `size/max-struct-fields` | 2 |
+| `clippy::expect_used` | 1 |
+| `max-depth` | 1 |
+| `size/max-impl-methods` | 1 |
+| Seven small Clippy rules, 1–2 each | 10 |
+| **All** | **130** |
+
+`expect_used` is the one allowed `expect`, at startup; it can stay.
+
+### What no rule catches
+
+Some findings need a person, or a check still to be written: cyclic module dependencies (A2, A3), raw font sizes and radii in CSS (U6, U7), unused exports (C14), Rust and TypeScript types that differ (T3), work on the main thread (P2), the same fact computed in different words (C1, C2), contrast and keyboard use (U2–U4).
+
+## Hooks
+
+### Claude Code (`.claude/settings.json`)
+
+| When | Does | Time |
+|---|---|---|
+| After each edit of a file (`after-edit.mjs`) | Formats it (rustfmt or Prettier), then checks its sizes, and ESLint for scripts. Findings go to Claude, which has to fix them. No Clippy: it needs the whole crate | Rust 1.5 s, TypeScript 4 s |
+| When Claude ends its turn (`before-stop.mjs`) | `check:all`. If it fails, Claude is sent back once; if it still fails, the owner sees a warning | 0.3 s if this code already passed, else as `check:all` |
+
+The second one compares a hash of all files with the last state that passed, so questions and docs cost nothing. It also runs when Claude stops halfway to ask something; it then reports unfinished code, which is correct but takes the time of a full check. Changes made by shell commands skip the first hook, not the second. `/hooks` in Claude Code shows them and can switch them off.
+
+### Git (optional)
+
+`.githooks/pre-commit` runs `check:fast`. It is off until `pnpm hooks:install`. `git commit --no-verify` skips it once.

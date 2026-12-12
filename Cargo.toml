@@ -1,6 +1,6 @@
 [workspace]
 resolver = "3"
-members = ["tracker-core", "native-host", "app/src-tauri", "devtools"]
+members = ["tracker-core", "native-host", "app/src-tauri", "devtools", "devtools/code-shape"]
 
 [workspace.package]
 edition = "2024"
@@ -21,6 +21,38 @@ unsafe_op_in_unsafe_fn = "deny"
 
 [workspace.lints.clippy]
 all = { level = "warn", priority = -1 }
+# The code rules (docs/QUALITY.md); limits in clippy.toml. All are warnings here:
+# `pnpm quality clippy` fails on any that is not in quality/baseline.json.
+cognitive_complexity = "warn"
+excessive_nesting = "warn"
+too_many_lines = "warn"
+fn_params_excessive_bools = "warn"
+# No panics outside tests and startup.
+dbg_macro = "warn"
+expect_used = "warn"
+indexing_slicing = "warn"
+panic = "warn"
+todo = "warn"
+unimplemented = "warn"
+unwrap_used = "warn"
+undocumented_unsafe_blocks = "warn"
+# Simpler or clearer code.
+enum_glob_use = "warn"
+if_not_else = "warn"
+items_after_statements = "warn"
+manual_let_else = "warn"
+map_unwrap_or = "warn"
+match_same_arms = "warn"
+match_wildcard_for_single_variants = "warn"
+needless_continue = "warn"
+redundant_clone = "warn"
+redundant_closure_for_method_calls = "warn"
+semicolon_if_nothing_returned = "warn"
+trivially_copy_pass_by_ref = "warn"
+unnecessary_wraps = "warn"
+unused_self = "warn"
+used_underscore_binding = "warn"
+wildcard_imports = "warn"
 
 # https://tauri.app/concept/size/#cargo-configuration
 [profile.release]

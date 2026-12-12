@@ -1,0 +1,19 @@
+[package]
+name = "code-shape"
+version = "0.1.0"
+description = "Sizes of the Rust code, for the quality check (not shipped)"
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish = false
+
+# Nothing from this workspace: a change in tracker-core must not rebuild this
+# tool, it runs after every edit.
+[dependencies]
+proc-macro2 = { version = "1", features = ["span-locations"] }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+syn = { version = "2", features = ["full", "visit"] }
+
+[lints]
+workspace = true

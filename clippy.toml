@@ -1,0 +1,13 @@
+# The limits of the code rules; the lints are switched on in Cargo.toml.
+# Why these numbers: docs/QUALITY.md.
+too-many-lines-threshold = 60
+cognitive-complexity-threshold = 10
+too-many-arguments-threshold = 5
+# An impl block and the function itself count: a method may nest two blocks,
+# a free function three.
+excessive-nesting-threshold = 4
+
+allow-unwrap-in-tests = true
+allow-expect-in-tests = true
+allow-indexing-slicing-in-tests = true
+allow-panic-in-tests = true

@@ -1,12 +1,22 @@
 // @ts-check
+// Every finding fails `pnpm lint`, warnings too, unless it is an old one listed
+// in quality/baseline.json. The limits are explained in docs/QUALITY.md.
+// Patterns start with `**/`: the checks run ESLint from the repo root, so that
+// `browser-extension/` is linted too; an editor runs it from `app/`.
 import js from "@eslint/js";
 import prettier from "eslint-config-prettier";
 import reactHooks from "eslint-plugin-react-hooks";
+import sonarjs from "eslint-plugin-sonarjs";
 import globals from "globals";
 import tseslint from "typescript-eslint";
 
+const counted = { skipBlankLines: true, skipComments: true };
+
 export default tseslint.config(
-  { ignores: ["dist", "src-tauri", "node_modules"] },
+  {
+    ignores: ["**/dist", "**/src-tauri", "**/node_modules"],
+  },
+  { linterOptions: { reportUnusedDisableDirectives: "error" } },
   {
     files: ["**/*.{ts,tsx}"],
     extends: [
@@ -31,8 +41,51 @@ export default tseslint.config(
     },
   },
   {
-    files: ["*.config.{js,ts}", "scripts/**/*.mjs"],
+    files: ["**/*.config.{js,ts}", "**/scripts/**/*.mjs"],
+    extends: [js.configs.recommended],
     languageOptions: { globals: globals.node },
+  },
+  {
+    files: ["**/browser-extension/*.js"],
+    extends: [js.configs.recommended],
+    languageOptions: {
+      globals: { ...globals.browser, ...globals.webextensions },
+    },
+  },
+  {
+    files: ["**/*.{ts,tsx,js,mjs}"],
+    plugins: { sonarjs },
+    rules: {
+      complexity: ["error", 10],
+      "max-depth": ["error", 3],
+      "max-params": ["error", 4],
+      "max-nested-callbacks": ["error", 3],
+      "max-lines-per-function": ["error", { max: 60, ...counted }],
+      "no-nested-ternary": "error",
+      "sonarjs/cognitive-complexity": ["error", 10],
+      "sonarjs/no-duplicate-string": ["error", { threshold: 4 }],
+      "sonarjs/no-identical-functions": ["error", 3],
+      "sonarjs/no-duplicated-branches": "error",
+      "sonarjs/no-all-duplicated-branches": "error",
+      "sonarjs/no-identical-conditions": "error",
+      "sonarjs/no-identical-expressions": "error",
+      "sonarjs/no-collapsible-if": "error",
+      "sonarjs/no-redundant-boolean": "error",
+    },
+  },
+  {
+    // A component is mostly markup.
+    files: ["**/*.tsx"],
+    rules: { "max-lines-per-function": ["error", { max: 100, ...counted }] },
+  },
+  {
+    // A test may be long and repeat its data; it still has to be simple.
+    files: ["**/*.test.{ts,tsx}"],
+    rules: {
+      "max-lines-per-function": "off",
+      "max-nested-callbacks": "off",
+      "sonarjs/no-duplicate-string": "off",
+    },
   },
   prettier,
 );

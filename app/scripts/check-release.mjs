@@ -2,6 +2,9 @@
 // `pnpm release:check`, after `pnpm tauri build`: the parts of the
 // "shareable release" checklist (docs/RELEASE.md) a script can check. Reads
 // the built files only; it starts and installs nothing.
+//
+// With `--source` (part of `pnpm check:all`) it skips the installer and the
+// programs, which only exist after a release build.
 import { spawnSync } from "node:child_process";
 import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { homedir, hostname, userInfo } from "node:os";
@@ -10,6 +13,7 @@ import { NOTICES, problems as licenseProblems } from "./licenses.mjs";
 
 const root = resolve(import.meta.dirname, "..", "..");
 const release = join(root, "target", "release");
+const sourceOnly = process.argv.includes("--source");
 /** @type {string[]} */
 const problems = [];
 
@@ -42,7 +46,9 @@ const installer = join(
   "nsis",
   `Activity Tracker_${String(version)}_x64-setup.exe`,
 );
-if (!existsSync(installer)) problems.push(`no installer: ${installer}`);
+if (!sourceOnly && !existsSync(installer)) {
+  problems.push(`no installer: ${installer}`);
+}
 
 // Nothing of this PC in what is shipped, and no runtime a fresh Windows
 // does not have.
@@ -79,7 +85,8 @@ const extension = join(root, "browser-extension");
 const files = readdirSync(extension, { recursive: true, withFileTypes: true })
   .filter((f) => f.isFile())
   .map((f) => join(f.parentPath, f.name));
-for (const exe of ["activity-tracker.exe", "native-host.exe"]) {
+const programs = sourceOnly ? [] : ["activity-tracker.exe", "native-host.exe"];
+for (const exe of programs) {
   const path = join(release, exe);
   if (existsSync(path)) files.push(path);
   else problems.push(`not built: ${path}`);
@@ -92,9 +99,14 @@ if (!/FLAVOUR = "prod"/.test(text("browser-extension/flavour.js"))) {
   problems.push("browser-extension/flavour.js is not the prod one");
 }
 
+// The whole folder ships, so nothing for developers may be in it.
+for (const f of files.filter((f) => f.endsWith(".md"))) {
+  problems.push(`${f}: a doc would ship with the extension`);
+}
+
 if (problems.length > 0) {
   console.error(`Not shareable:\n- ${problems.join("\n- ")}`);
   process.exit(1);
 }
 console.log(`${String(version)}: ${String(files.length)} shipped files OK`);
-console.log(installer);
+if (!sourceOnly) console.log(installer);

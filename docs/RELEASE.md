@@ -17,7 +17,7 @@ and others already run older ones. So step 6 below is part of every release.
    `cargo build --workspace` so `Cargo.lock` follows.
 3. Rename `## Unreleased` in `CHANGELOG.md` to `## <version> (<date>)` and
    check its lines.
-4. Run all checks (CLAUDE.md "Commands") and `pnpm licenses:check`. If a
+4. Run `pnpm check:all` (it includes `pnpm licenses:check`). If a
    dependency changed, run `pnpm licenses:update` and commit the result (it
    needs `cargo install --locked cargo-about --features cli`).
 5. Build the installer from `app/`: `pnpm tauri build`. It builds

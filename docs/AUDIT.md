@@ -4,6 +4,8 @@ Refactor step 1, 2026-12-12, at commit `f0a6329` (0.5.0). Findings only: no code
 
 **Fixed since, in task R.0** (the findings below are kept as written): R1, R2 (panics are logged; no restart yet), R6, R10, O1, P1, P5, L1, L3, X2.
 
+**Added in step 2:** S9–S11, C16 and C17, found by the new code rules ([`QUALITY.md`](QUALITY.md)); X4 (one command for all checks) is fixed there.
+
 ## Summary
 
 **The code is sound; the way it is put together is not ready for optional features.** The logic is pure, well tested and careful with privacy. Three things need attention: query cost that grows with history, database and registry work on the main thread, and features wired by direct calls in every layer.
@@ -76,6 +78,9 @@ Clippy was run with pedantic lints and lowered thresholds, ESLint with complexit
 | S6 | `core/collector/browser.rs:188`, `core/browser/pipe_server.rs:105`, `core/overlay/place.rs:285` | Nine, nine and eight levels of nesting | Branches are easy to misread | Low | S |
 | S7 | `core/runtime.rs:395` (complexity 16), `core/platform/windows/sampler.rs:130` (12), `core/collector/mod.rs:337` (12) | The message loop, sampler tick and heartbeat step each grow with every feature | These are the places where toggles would pile up | Medium | M |
 | S8 | `shell/commands.rs:620` (7 arguments), `:602` and `:821` (6), `core/runtime.rs:356` (6), `core/collector/live.rs:330` (6) | Long parameter lists; 14 more functions have five | Several pass the same group (`conn`, time zone, range) each time | Low | S |
+| S9 | `quality/baseline.json`, entries `S9` | Functions over the new limits that are not named above, such as `serve`, `wnd_proc`, `withLive`, `useDashboardStats`, `crateTexts` | Same as S1–S5, less far over | Low | M |
+| S10 | Entries `S10` | Blocks nested one or two levels too deep, mostly in the Win32 sources and collector | As S6 | Low | M |
+| S11 | Entries `S11` | Files over the size limit without a finding of their own, such as `model.rs`, `shell/overlay.rs`, `ext/lib.js`, and three components with 9–11 props | They do several jobs | Medium | L |
 
 ## 2. Clean code
 
@@ -98,6 +103,8 @@ Clippy was run with pedantic lints and lowered thresholds, ESLint with complexit
 | C13 | `ext/lib.js:93` `onFocusAction` | Returns two different answers that `background.js` treats the same | Suggests a difference that doesn't exist | Low | S |
 | C14 | `core/model.rs` (`duration_ms`), `core/collector/mod.rs` (`open_segment`, `is_paused`), `core/overlay/place.rs` (`PANEL_MIN_WIDTH`), `core/platform/windows/registry.rs` (`delete_key`) | Public items not used outside tests. `knip` also lists 16 TypeScript exports and 8 types used only in their own file or tests | Noise; `pub` hides dead code from the compiler | Low | S |
 | C15 | `core/stats/live.rs:129` `Apps` | Named for apps but also looks up sites | Misleading name | Low | S |
+| C16 | Entries `C16` | Nested conditional expressions, and small Clippy findings | Harder to read than needed | Low | S |
+| C17 | Entries `C17` | Five copies of 6–13 lines not named above, such as the range query in `core/stats/strip.rs` and `summary.rs` | A fix can miss one copy | Low | S |
 
 No comment was found that contradicts its code. SPEC text that does is in area 6.
 

@@ -1,0 +1,5 @@
+#!/bin/sh
+# Optional: `pnpm hooks:install` (in app/) switches it on for this clone.
+# Formatting, sizes, copies and the lints of changed files; about 5 seconds.
+# The full check is `pnpm check:all`.
+exec node app/scripts/check-all.mjs --fast

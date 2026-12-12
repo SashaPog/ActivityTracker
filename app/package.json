@@ -17,9 +17,14 @@
     "release:check": "node scripts/check-release.mjs",
     "url-keys": "cargo run -q -p devtools --bin url-keys --",
     "typecheck": "tsc && tsc -p tsconfig.node.json && tsc -p tsconfig.ext.json",
-    "lint": "eslint . && prettier --check .",
+    "lint": "node scripts/quality/check.mjs eslint && prettier --check .",
     "format": "prettier --write .",
-    "test": "vitest run"
+    "test": "vitest run",
+    "quality": "node scripts/quality/check.mjs",
+    "quality:update": "node scripts/quality/check.mjs --update",
+    "check:all": "node scripts/check-all.mjs",
+    "check:fast": "node scripts/check-all.mjs --fast",
+    "hooks:install": "git config core.hooksPath .githooks"
   },
   "dependencies": {
     "@fontsource-variable/inter": "^5.3.1",
@@ -40,7 +45,9 @@
     "eslint": "^10.16.0",
     "eslint-config-prettier": "^10.2.0",
     "eslint-plugin-react-hooks": "^7.1.1",
+    "eslint-plugin-sonarjs": "^4.2.3",
     "globals": "^17.15.0",
+    "jscpd": "^5.4.3",
     "prettier": "^3.10.2",
     "typescript": "~6.0.3",
     "typescript-eslint": "^8.75.0",
