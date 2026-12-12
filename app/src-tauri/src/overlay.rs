@@ -57,6 +57,8 @@ struct Inner {
 #[derive(Default)]
 pub struct Overlay {
     inner: Mutex<Inner>,
+    /// Stored totals of the last tick; only the emitter thread uses it.
+    stored: Mutex<core::StoredCache>,
     /// Wakes the emitter thread (set by `live::spawn_emitter`).
     wake: Mutex<Option<Sender<()>>>,
 }
@@ -563,6 +565,7 @@ pub fn prepare(app: &AppHandle, snap: Option<&LiveSnapshot>, conn: &Connection) 
                 day_start(conn),
                 snap,
                 settings.session_keep_ms(),
+                &mut lock(&app.state::<Overlay>().stored),
             )
             .map_err(|e| tracing::warn!(error = %e, "overlay update failed"))
             .ok()

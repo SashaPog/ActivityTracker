@@ -117,3 +117,14 @@ The year has 271,000 rows: 33.5 MB before, 42 MB with the index.
   159 ms for the two old days.
 - The queries name the index (`INDEXED BY`): left alone, SQLite took the old
   one for the strip and read the whole year again.
+
+**Overlay**, ten one-second ticks between two writes:
+
+| Data | Before | Index | Index and kept totals |
+| --- | --- | --- | --- |
+| 5 days | 15.5 ms | 10.2 ms | 1.2 ms |
+| 1 year | 1,360 ms | 10.0 ms | 1.4 ms |
+
+So with a year of history the overlay's queries take 0.14 ms per second on
+average instead of 136 ms. The overlay keeps its stored totals and queries
+them again when the settled point moves (SPEC §9.10).

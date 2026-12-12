@@ -1,5 +1,6 @@
 //! The overlay's view models (SPEC §9.10): one pass over the stored totals
-//! up to the settled point plus the live snapshot ([`overlay_data`]), then a
+//! up to the settled point (kept between ticks in a [`StoredCache`]) plus the
+//! live snapshot ([`overlay_data`]), then a
 //! pure projection per widget that honours its item toggles. Privacy-
 //! filtered like the tray: names, aliases or "Private time", never titles
 //! or URLs.
@@ -10,10 +11,10 @@ use rusqlite::{Connection, OptionalExtension, params};
 use super::settings::{BlocksItems, CardItems, PillItems};
 use crate::collector::LiveSnapshot;
 use crate::error::Result;
-use crate::model::{SampleKey, State};
+use crate::model::{AliasId, AppId, SampleKey, State};
 use crate::stats::{
-    self, CLIPPED_MAIN, LiveTotals, NowLabel, TimeRange, day_of, day_range, live, stats_blocks,
-    stats_summary,
+    self, Blocks, CLIPPED_MAIN, LiveTotals, NowLabel, Summary, TimeRange, day_of, day_range, live,
+    stats_blocks, stats_summary,
 };
 
 /// What is in front. `session_ms` and `session_afk_ms` are `None` for
@@ -169,8 +170,68 @@ fn add_id(a: IdTime, b: IdTime) -> IdTime {
     }
 }
 
+/// The last value computed and what it was computed for.
+#[derive(Debug)]
+struct Memo<K, V>(Option<(K, V)>);
+
+impl<K, V> Default for Memo<K, V> {
+    fn default() -> Self {
+        Memo(None)
+    }
+}
+
+impl<K: PartialEq, V: Copy> Memo<K, V> {
+    fn get(&mut self, key: K, query: impl FnOnce() -> Result<V>) -> Result<V> {
+        if let Some((k, v)) = &self.0
+            && *k == key
+        {
+            return Ok(*v);
+        }
+        let v = query()?;
+        self.0 = Some((key, v));
+        Ok(v)
+    }
+}
+
+/// Who the time of an identity belongs to: app, alias, private.
+type Identity = (Option<AppId>, Option<AliasId>, bool);
+
+fn identity(key: &SampleKey) -> Identity {
+    (key.app_id, key.alias_id, key.private)
+}
+
+/// The stored totals of the last tick (task R.0.7). Stored time changes about
+/// every 10 s, the overlay every second, so the queries run again only when
+/// the settled point (the end of each range) moves, or when another
+/// connection wrote (an app's kind set in Settings moves its time to another
+/// block).
+#[derive(Debug, Default)]
+pub struct StoredCache {
+    data_version: Option<i64>,
+    totals: Memo<TimeRange, (Summary, Blocks)>,
+    session: Memo<(TimeRange, Identity), IdTime>,
+    day: Memo<(TimeRange, Identity), IdTime>,
+    site: Memo<(TimeRange, String), i64>,
+}
+
+impl StoredCache {
+    /// Empties the cache if another connection changed the database.
+    fn refresh(&mut self, conn: &Connection) -> Result<()> {
+        let version: i64 = conn
+            .prepare_cached("PRAGMA data_version")?
+            .query_row([], |r| r.get(0))?;
+        if self.data_version != Some(version) {
+            *self = Self {
+                data_version: Some(version),
+                ..Self::default()
+            };
+        }
+        Ok(())
+    }
+}
+
 fn same_identity(a: &SampleKey, b: &SampleKey) -> bool {
-    a.app_id == b.app_id && a.alias_id == b.alias_id && a.private == b.private
+    identity(a) == identity(b)
 }
 
 fn clipped(start: i64, end: i64, range: TimeRange) -> i64 {
@@ -189,14 +250,17 @@ fn live_used(l: &LiveTotals) -> i64 {
 }
 
 /// The overlay data at `snap.now_ms`, for the day (in `tz`, starting at
-/// `day_start_hour`) that contains it.
+/// `day_start_hour`) that contains it. `cache` is the one of the last tick on
+/// the same connection.
 pub fn overlay_data<Tz: TimeZone>(
     conn: &Connection,
     tz: &Tz,
     day_start_hour: u32,
     snap: &LiveSnapshot,
     keep_ms: Option<i64>,
+    cache: &mut StoredCache,
 ) -> Result<OverlayData> {
+    cache.refresh(conn)?;
     let today_range = day_range(tz, day_of(tz, snap.now_ms, day_start_hour)?, day_start_hour)?;
     let stored_range = TimeRange {
         from_ms: today_range.from_ms,
@@ -207,14 +271,18 @@ pub fn overlay_data<Tz: TimeZone>(
     let lv = live::live_overlay(conn, tz, day_start_hour, snap)?;
     let live_day = lv.days.iter().find(|d| d.range == today_range);
 
-    let stored = stats_summary(conn, stored_range)?;
+    let (stored, sb) = cache.totals.get(stored_range, || {
+        Ok((
+            stats_summary(conn, stored_range)?,
+            stats_blocks(conn, stored_range)?,
+        ))
+    })?;
     let mut today = Today {
         active_ms: stored.active_ms,
         passive_ms: stored.passive_ms,
         afk_ms: stored.afk_ms,
         pending_ms: 0,
     };
-    let sb = stats_blocks(conn, stored_range)?;
     let mut blocks = BlockUse {
         browser_ms: sb.browser.used_ms(),
         games_ms: sb.games.used_ms(),
@@ -252,14 +320,18 @@ pub fn overlay_data<Tz: TimeZone>(
                 to_ms: snap.settled_ms.clamp(start, snap.now_ms.max(start)),
             };
             let t = add_id(
-                stored_identity(conn, stored_part, &cur.key)?,
+                cache.session.get((stored_part, identity(&cur.key)), || {
+                    stored_identity(conn, stored_part, &cur.key)
+                })?,
                 live_identity(snap, session, &cur.key),
             );
             session_ms = Some(t.used);
             session_afk_ms = Some(t.afk);
 
             let t = add_id(
-                stored_identity(conn, stored_range, &cur.key)?,
+                cache.day.get((stored_range, identity(&cur.key)), || {
+                    stored_identity(conn, stored_range, &cur.key)
+                })?,
                 live_identity(snap, today_range, &cur.key),
             );
             let game = matches!(now.label, NowLabel::App(_))
@@ -268,10 +340,13 @@ pub fn overlay_data<Tz: TimeZone>(
                     None => false,
                 };
             let site = match &now.site {
-                Some(domain) => Some((
-                    domain.clone(),
-                    stats::site_today(conn, stored_range, today_range, snap, domain)?,
-                )),
+                Some(domain) => {
+                    let stored = cache.site.get((stored_range, domain.clone()), || {
+                        stats::site_used_ms(conn, stored_range, domain)
+                    })?;
+                    let live = stats::site_live_ms(conn, today_range, snap, domain)?;
+                    Some((domain.clone(), stored + live))
+                }
                 None => None,
             };
             app_line = Some(AppLine {
@@ -485,7 +560,8 @@ mod tests {
     }
 
     fn data(d: &Db, s: &LiveSnapshot) -> OverlayData {
-        overlay_data(&d.conn, &tz(), 4, s, Some(5 * MIN)).expect("data")
+        let cache = &mut StoredCache::default();
+        overlay_data(&d.conn, &tz(), 4, s, Some(5 * MIN), cache).expect("data")
     }
 
     #[test]
@@ -631,7 +707,7 @@ mod tests {
             }],
         });
         let session = |keep| {
-            overlay_data(&d.conn, &tz(), 4, &s, keep)
+            overlay_data(&d.conn, &tz(), 4, &s, keep, &mut StoredCache::default())
                 .expect("data")
                 .front
                 .and_then(|f| f.session_ms)
@@ -641,6 +717,107 @@ mod tests {
         // Keep 2 min, or restart on switch: only the current run.
         assert_eq!(session(Some(2 * MIN)), Some(MIN));
         assert_eq!(session(None), Some(MIN));
+    }
+
+    fn tick(conn: &Connection, s: &LiveSnapshot, cache: &mut StoredCache) -> OverlayData {
+        overlay_data(conn, &tz(), 4, s, Some(5 * MIN), cache).expect("data")
+    }
+
+    /// Task R.0.7: with a kept cache every tick shows what a fresh query
+    /// would, whatever is in front and wherever the settled point is.
+    #[test]
+    fn kept_totals_equal_fresh_ones() {
+        let d = db();
+        let t = day_start() + 60 * MIN;
+        let site = crate::db::repo::upsert_site(&d.conn, "github.com").expect("site");
+        let mut browser = key(State::Active, Some(d.chrome));
+        browser.site_id = Some(site);
+        let fronts = [
+            key(State::Active, Some(d.code)),
+            browser,
+            key(State::Active, Some(d.game)),
+            key(State::Afk, Some(d.code)),
+            key(State::Active, None),
+        ];
+        let mut cache = StoredCache::default();
+        for step in 0..60 {
+            let settled = t + (step / 10) * 10_000;
+            if step % 10 == 0 {
+                seg(
+                    &d.conn,
+                    settled - 10_000,
+                    settled,
+                    "active",
+                    Some(d.code),
+                    false,
+                );
+            }
+            let front = fronts[usize::try_from(step / 3).expect("index") % fronts.len()];
+            let s = snap(
+                settled,
+                (step % 10 + 1) * 1000,
+                front,
+                false,
+                settled - 20_000,
+            );
+            assert_eq!(tick(&d.conn, &s, &mut cache), data(&d, &s), "step {step}");
+        }
+    }
+
+    /// Task R.0.7: the stored part is queried once per settled point.
+    #[test]
+    fn stored_totals_are_queried_again_only_when_the_settled_point_moves() {
+        let d = db();
+        let t = day_start() + 60 * MIN;
+        seg(&d.conn, t - 10 * MIN, t, "active", Some(d.code), false);
+        let k = key(State::Active, Some(d.code));
+        let mut cache = StoredCache::default();
+        let at = |settled, live| snap(settled, live, k, false, t - 10 * MIN);
+        assert_eq!(
+            tick(&d.conn, &at(t, 1000), &mut cache).today.active_ms,
+            10 * MIN + 1000
+        );
+        // A query would now find nothing. (Changes of this same connection
+        // don't count as another writer's.)
+        d.conn.execute("DELETE FROM segments", []).expect("delete");
+        let later = tick(&d.conn, &at(t, 5000), &mut cache);
+        assert_eq!(later.today.active_ms, 10 * MIN + 5000, "live time goes on");
+        assert_eq!(later.blocks.apps_ms, 10 * MIN + 5000);
+        assert_eq!(later.app_line.expect("line").used_ms, 10 * MIN + 5000);
+        assert_eq!(
+            later.front.expect("front").session_ms,
+            Some(10 * MIN + 5000)
+        );
+        let moved = tick(&d.conn, &at(t + 5000, 1000), &mut cache);
+        assert_eq!(moved.today.active_ms, 1000, "queried again");
+    }
+
+    /// Task R.0.7: a kind set in Settings shows at once, also while the
+    /// settled point stands still (paused).
+    #[test]
+    fn a_write_of_another_connection_empties_the_cache() {
+        let dir = std::env::temp_dir().join(format!("overlay-cache-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).expect("mkdir");
+        let path = dir.join("tracker.db");
+        let writer = crate::db::open(&path).expect("writer");
+        let app = upsert_app(&writer, "thing.exe", None, 0).expect("app").0;
+        let t = day_start() + 60 * MIN;
+        seg(&writer, t - 10 * MIN, t, "active", Some(app), false);
+        let reader = crate::db::open_read_only(&path).expect("reader");
+        let mut cache = StoredCache::default();
+        let s = snap(t, 1000, key(State::Active, Some(app)), false, t);
+        assert_eq!(
+            tick(&reader, &s, &mut cache).blocks.apps_ms,
+            10 * MIN + 1000
+        );
+        writer
+            .execute("UPDATE apps SET kind = 'game' WHERE id = ?1", [app])
+            .expect("kind");
+        let after = tick(&reader, &s, &mut cache).blocks;
+        assert_eq!((after.apps_ms, after.games_ms), (0, 10 * MIN + 1000));
+        drop((reader, writer));
+        let _ = std::fs::remove_dir_all(&dir);
     }
 
     #[test]
@@ -921,7 +1098,8 @@ mod tests {
             bg_audio: Vec::new(),
             pending_since_ms: Some(t(907)),
         };
-        let o = overlay_data(&conn, &tz, 4, &snap, None).expect("overlay");
+        let o =
+            overlay_data(&conn, &tz, 4, &snap, None, &mut StoredCache::default()).expect("overlay");
         let p = crate::stats::today_status(&conn, &tz, t(912), Some(&snap), None).expect("popup");
         assert_eq!(o.today.used_ms(), 912 * SEC);
         assert_eq!(p.used_ms, o.today.used_ms());

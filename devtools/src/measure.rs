@@ -10,7 +10,7 @@ use tracker_core::collector::{CurrentFocus, LivePiece, LiveSnapshot};
 use tracker_core::db::backup::backup_to;
 use tracker_core::error::{Error, Result};
 use tracker_core::model::{AliasId, AppId, Layer, SampleKey, SiteId, State};
-use tracker_core::overlay::overlay_data;
+use tracker_core::overlay::{StoredCache, overlay_data};
 use tracker_core::stats::{self, Block, TimeRange, TopKey, day_of, day_range};
 
 const DAY_MS: i64 = 86_400_000;
@@ -159,9 +159,11 @@ pub fn measure(conn: &mut Connection) -> Result<Vec<(String, Duration)>> {
     let c: &Connection = conn;
 
     let ten_seconds = median(|| {
+        // The first tick after a write queries, the others reuse it.
+        let mut cache = StoredCache::default();
         for s in 1..=10 {
             let snap = snapshot(key, settled, s * 1000);
-            overlay_data(c, &Local, hour, &snap, None)?;
+            overlay_data(c, &Local, hour, &snap, None, &mut cache)?;
         }
         Ok(())
     })?;

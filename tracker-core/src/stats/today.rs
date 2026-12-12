@@ -64,10 +64,11 @@ pub fn today_status<Tz: TimeZone>(
             site: None,
         });
     };
-    let site_ms = match snap {
-        Some(snap) => site_today(conn, stored, range, snap, &domain)?,
-        None => site_used_ms(conn, stored, &domain)?,
+    let live_ms = match snap {
+        Some(snap) => site_live_ms(conn, range, snap, &domain)?,
+        None => 0,
     };
+    let site_ms = site_used_ms(conn, stored, &domain)? + live_ms;
     Ok(TodayStatus {
         used_ms,
         site: Some((domain, site_ms)),
@@ -81,17 +82,16 @@ fn popup_domain(url: &str) -> Option<String> {
     (n.site != BROWSER_SITE).then(|| registrable_domain(&n.site).to_owned())
 }
 
-/// Used time of `domain` (eTLD+1) in the day: stored in `stored` plus live
-/// pieces clipped to `range`, without away, alias and private time. Shared by
-/// the popup status and the overlay's site line.
-pub(crate) fn site_today(
+/// Live used time of `domain` (eTLD+1) in `range`, without away, alias and
+/// private time; the stored part is [`site_used_ms`]. Shared by the popup
+/// status and the overlay's site line.
+pub(crate) fn site_live_ms(
     conn: &Connection,
-    stored: TimeRange,
     range: TimeRange,
     snap: &LiveSnapshot,
     domain: &str,
 ) -> Result<i64> {
-    let mut ms = site_used_ms(conn, stored, domain)?;
+    let mut ms = 0;
     let mut stmt = conn.prepare_cached("SELECT domain FROM sites WHERE id = ?1")?;
     for p in &snap.pieces {
         let k = &p.key;
