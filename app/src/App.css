@@ -1069,6 +1069,59 @@ button:disabled {
   overflow-wrap: anywhere;
 }
 
+/* Settings → Tracking: thresholds and apps (task 5.5) */
+
+.control.seconds {
+  width: 84px;
+}
+
+.settings-chip .control.seconds {
+  padding: 0 var(--space-3);
+}
+
+.control.app-search {
+  justify-content: flex-start;
+  max-width: 320px;
+}
+
+.app-rules {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 14px;
+}
+
+.app-rules th {
+  padding: 0 var(--space-3) var(--space-2) 0;
+  font-size: 12px;
+  font-weight: 500;
+  text-align: left;
+  color: var(--muted);
+}
+
+.app-rules td {
+  padding: var(--space-2) var(--space-3) var(--space-2) 0;
+  border-top: 1px solid var(--border);
+}
+
+.app-rules td:last-child,
+.app-rules th:last-child {
+  width: 44px;
+  padding-right: 0;
+}
+
+.app-rules-name {
+  max-width: 0;
+  width: 40%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.app-rules select {
+  width: 100%;
+  min-width: 0;
+}
+
 /* Settings → Tracking: browser extension (task 4.7, design-p4-settings.html) */
 
 .browser-links {

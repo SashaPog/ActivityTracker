@@ -11,7 +11,8 @@ use rusqlite::Connection;
 use serde::ser::SerializeStruct;
 use serde::{Deserialize, Serialize, Serializer};
 use tauri::State;
-use tracker_core::model::{AliasId, AppId, AppKind};
+use tracker_core::db::settings::{AfkThresholds, MAX_AFK_S, MIN_AFK_S};
+use tracker_core::model::{AliasId, AppId, AppKind, PassivePolicy};
 use tracker_core::stats::range::DayKey;
 use tracker_core::stats::{
     self, Block, BlockTotals, Blocks, DetailEntry, StripBar, StripState, Summary, TimeRange,
@@ -121,8 +122,8 @@ impl From<BlockArg> for Block {
     }
 }
 
-/// An app kind (`apps.kind`, SPEC §4.2) as the UI sends it.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize)]
+/// An app kind (`apps.kind`, SPEC §4.2) as the UI sends and gets it.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum AppKindArg {
     App,
@@ -140,6 +141,72 @@ impl From<AppKindArg> for AppKind {
             AppKindArg::System => AppKind::System,
         }
     }
+}
+
+impl From<AppKind> for AppKindArg {
+    fn from(k: AppKind) -> Self {
+        match k {
+            AppKind::App => AppKindArg::App,
+            AppKind::Browser => AppKindArg::Browser,
+            AppKind::Game => AppKindArg::Game,
+            AppKind::System => AppKindArg::System,
+        }
+    }
+}
+
+/// A passive policy (`apps.passive_policy`, SPEC §4.2).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum PolicyArg {
+    All,
+    MicOnly,
+    None,
+}
+
+impl From<PolicyArg> for PassivePolicy {
+    fn from(p: PolicyArg) -> Self {
+        match p {
+            PolicyArg::All => PassivePolicy::All,
+            PolicyArg::MicOnly => PassivePolicy::MicOnly,
+            PolicyArg::None => PassivePolicy::None,
+        }
+    }
+}
+
+impl From<PassivePolicy> for PolicyArg {
+    fn from(p: PassivePolicy) -> Self {
+        match p {
+            PassivePolicy::All => PolicyArg::All,
+            PassivePolicy::MicOnly => PolicyArg::MicOnly,
+            PassivePolicy::None => PolicyArg::None,
+        }
+    }
+}
+
+/// The AFK thresholds per kind, in seconds (SPEC §4.2).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+pub struct AfkThresholdsDto {
+    pub default_s: u32,
+    pub browser_s: u32,
+    pub game_s: u32,
+}
+
+/// One seen app in Settings → Tracking (SPEC §9.7).
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+pub struct AppDto {
+    pub id: i64,
+    pub name: String,
+    pub exe_name: String,
+    pub kind: AppKindArg,
+    pub kind_manual: bool,
+    /// What "Automatic" gives.
+    pub auto_kind: AppKindArg,
+    /// Its own threshold and policy; `null` uses the defaults below.
+    pub threshold_s: Option<u32>,
+    pub policy: Option<PolicyArg>,
+    /// What its kind gives.
+    pub default_threshold_s: u32,
+    pub default_policy: PolicyArg,
 }
 
 fn parse_day(day: &str) -> CmdResult<DayKey> {
@@ -407,6 +474,8 @@ pub struct SettingsDto {
     pub show_seconds: bool,
     /// Passive time ends this many hours after the last input (§4.2.1).
     pub passive_cap_h: u32,
+    /// Seconds without input before time is idle, per app kind (§4.2).
+    pub afk: AfkThresholdsDto,
 }
 
 /// What a strip bar shows (SPEC §9.2 day strip).
@@ -597,11 +666,71 @@ fn check_passive_cap(hours: u32) -> CmdResult<u32> {
     }
 }
 
+fn check_afk_s(seconds: u32) -> CmdResult<u32> {
+    if (MIN_AFK_S..=MAX_AFK_S).contains(&seconds) {
+        Ok(seconds)
+    } else {
+        Err(CommandError::InvalidArgument(format!(
+            "seconds must be {MIN_AFK_S}..={MAX_AFK_S}"
+        )))
+    }
+}
+
+fn set_afk_thresholds_in(conn: &Connection, t: AfkThresholdsDto) -> CmdResult<()> {
+    let t = AfkThresholds {
+        default_s: check_afk_s(t.default_s)?,
+        browser_s: check_afk_s(t.browser_s)?,
+        game_s: check_afk_s(t.game_s)?,
+    };
+    tracker_core::db::settings::set_afk_thresholds(conn, t)?;
+    Ok(())
+}
+
+fn update_app_in(
+    conn: &Connection,
+    id: i64,
+    threshold_s: Option<u32>,
+    policy: Option<PolicyArg>,
+) -> CmdResult<()> {
+    let threshold_s = threshold_s.map(check_afk_s).transpose()?;
+    tracker_core::db::set_app_idle(conn, AppId(id), threshold_s, policy.map(Into::into))?;
+    Ok(())
+}
+
+/// The app list is sorted by use over this long.
+const APPS_USED_OVER_MS: i64 = 30 * 24 * 3_600_000;
+
+fn apps_in(conn: &Connection, now_ms: i64) -> CmdResult<Vec<AppDto>> {
+    let afk = tracker_core::db::settings::afk_thresholds(conn)?;
+    let apps = tracker_core::db::list_apps(conn, now_ms.saturating_sub(APPS_USED_OVER_MS))?;
+    Ok(apps
+        .into_iter()
+        .map(|a| AppDto {
+            id: a.id.0,
+            name: a.display_name.unwrap_or_else(|| a.exe_name.clone()),
+            exe_name: a.exe_name,
+            kind: a.kind.into(),
+            kind_manual: a.kind_manual,
+            auto_kind: a.auto_kind.into(),
+            threshold_s: a.threshold_s,
+            policy: a.policy.map(Into::into),
+            default_threshold_s: afk.for_kind(a.kind),
+            default_policy: PassivePolicy::for_kind(a.kind).into(),
+        })
+        .collect())
+}
+
 fn settings_in(conn: &Connection) -> CmdResult<SettingsDto> {
+    let afk = tracker_core::db::settings::afk_thresholds(conn)?;
     Ok(SettingsDto {
         day_start_hour: tracker_core::db::settings::day_start_hour(conn)?,
         show_seconds: tracker_core::db::settings::dashboard_show_seconds(conn)?,
         passive_cap_h: tracker_core::db::settings::passive_cap_h(conn)?,
+        afk: AfkThresholdsDto {
+            default_s: afk.default_s,
+            browser_s: afk.browser_s,
+            game_s: afk.game_s,
+        },
     })
 }
 
@@ -719,8 +848,36 @@ pub fn settings_set_passive_cap(tracker: State<'_, Tracker>, hours: u32) -> CmdR
     Ok(())
 }
 
+/// Settings → Tracking → AFK thresholds (SPEC §4.2). The collector reads
+/// them again at its next flush, within 10 s.
+#[tauri::command]
+pub fn settings_set_afk(tracker: State<'_, Tracker>, afk: AfkThresholdsDto) -> CmdResult<()> {
+    let conn = tracker_core::db::open(&tracker.db_path)?;
+    set_afk_thresholds_in(&conn, afk)
+}
+
+/// Every seen app with its kind, threshold and policy, most used first.
+#[tauri::command]
+pub fn apps_list(tracker: State<'_, Tracker>) -> CmdResult<Vec<AppDto>> {
+    let conn = lock_reader(&tracker)?;
+    apps_in(&conn, Local::now().timestamp_millis())
+}
+
+/// Sets an app's own AFK threshold and passive policy; `null` uses its
+/// kind's. In effect within 10 s, like [`settings_set_afk`].
+#[tauri::command]
+pub fn app_update(
+    tracker: State<'_, Tracker>,
+    id: i64,
+    threshold_s: Option<u32>,
+    policy: Option<PolicyArg>,
+) -> CmdResult<()> {
+    let conn = tracker_core::db::open(&tracker.db_path)?;
+    update_app_in(&conn, id, threshold_s, policy)
+}
+
 /// Sets an app's kind by hand, or with `kind: null` hands it back to
-/// automatic detection (SPEC §4.2). The Settings UI arrives with task 5.5.
+/// automatic detection (SPEC §4.2).
 #[tauri::command]
 pub fn app_set_kind(
     tracker: State<'_, Tracker>,
@@ -977,6 +1134,38 @@ mod tests {
     }
 
     #[test]
+    fn apps_are_listed_with_their_own_and_inherited_rules() {
+        let conn = tracker_core::db::open_in_memory().expect("db");
+        let aion = tracker_core::db::upsert_app(&conn, "aion2.exe", None, 0).expect("app");
+        let afk = AfkThresholdsDto {
+            default_s: 180,
+            browser_s: 300,
+            game_s: 90,
+        };
+        set_afk_thresholds_in(&conn, afk).expect("thresholds");
+        let policy: PolicyArg = serde_json::from_value(json!("none")).expect("policy");
+        update_app_in(&conn, aion.0, Some(30), Some(policy)).expect("update");
+        assert_eq!(
+            serde_json::to_value(apps_in(&conn, 0).expect("apps")).expect("json"),
+            json!([{
+                "id": aion.0, "name": "aion2.exe", "exe_name": "aion2.exe",
+                "kind": "game", "kind_manual": false, "auto_kind": "game",
+                "threshold_s": 30, "policy": "none",
+                "default_threshold_s": 90, "default_policy": "mic_only"
+            }])
+        );
+        update_app_in(&conn, aion.0, None, None).expect("inherit");
+        let app = apps_in(&conn, 0).expect("apps").remove(0);
+        assert_eq!((app.threshold_s, app.policy), (None, None));
+        for bad in [0, 29, 1801] {
+            let e = update_app_in(&conn, aion.0, Some(bad), None).expect_err("range");
+            assert_eq!(e.code(), "invalid_argument");
+            let bad = AfkThresholdsDto { game_s: bad, ..afk };
+            assert!(set_afk_thresholds_in(&conn, bad).is_err());
+        }
+    }
+
+    #[test]
     fn the_passive_cap_is_1_to_24_hours() {
         assert_eq!(check_passive_cap(1).expect("min"), 1);
         assert_eq!(check_passive_cap(24).expect("max"), 24);
@@ -993,7 +1182,8 @@ mod tests {
         let conn = tracker_core::db::open_in_memory().expect("db");
         assert_eq!(
             serde_json::to_value(settings_in(&conn).expect("settings")).expect("json"),
-            json!({"day_start_hour": 4, "show_seconds": true, "passive_cap_h": 3})
+            json!({"day_start_hour": 4, "show_seconds": true, "passive_cap_h": 3,
+                "afk": {"default_s": 180, "browser_s": 300, "game_s": 60}})
         );
         conn.execute(
             "INSERT INTO settings (key, value) VALUES ('day_start_hour', '6')",

@@ -45,9 +45,8 @@ use crate::browser::url::{Normalized, QueryAllowlist, normalize};
 use crate::db::repo;
 use crate::error::Result;
 use crate::model::{
-    AppId, AppKind, AwayReason, HEARTBEAT_MS, Heartbeat, IdleRules, Layer, PassiveReason,
-    SampleKey, Segment, SegmentId, SiteId, State, SystemEvent, SystemEventKind, TitleId, UrlId,
-    WindowInfo,
+    AppId, AwayReason, HEARTBEAT_MS, Heartbeat, IdleRules, Layer, PassiveReason, SampleKey,
+    Segment, SegmentId, SiteId, State, SystemEvent, SystemEventKind, TitleId, UrlId, WindowInfo,
 };
 use crate::platform::input::recent_synthetic_age;
 
@@ -90,8 +89,8 @@ pub trait SegmentStore {
         description: Option<&str>,
         now_ms: i64,
     ) -> Result<AppId>;
-    /// How idle time in `app` is judged (SPEC §4.2).
-    fn idle_rules(&mut self, app: AppId) -> Result<IdleRules>;
+    /// How idle time in `app` is judged; `None`: the desktop (SPEC §4.2).
+    fn idle_rules(&mut self, app: Option<AppId>) -> Result<IdleRules>;
     /// Id of a non-empty window title.
     fn title_id(&mut self, text: &str) -> Result<TitleId>;
     /// Ids of a site and, if given, a normalized URL on it (SPEC §5.1).
@@ -121,7 +120,7 @@ impl SegmentStore for Connection {
         Ok(id)
     }
 
-    fn idle_rules(&mut self, app: AppId) -> Result<IdleRules> {
+    fn idle_rules(&mut self, app: Option<AppId>) -> Result<IdleRules> {
         repo::idle_rules(self, app)
     }
 
@@ -184,7 +183,7 @@ pub struct Collector<S> {
     state: StateMachine,
     /// Idle rules of the app last in front; read again at every flush, so
     /// changed settings take effect.
-    rules: Option<(AppId, IdleRules)>,
+    rules: Option<(Option<AppId>, IdleRules)>,
     /// Idle time is `afk` once the last input is longer ago than this.
     passive_cap_ms: i64,
     /// State of the current idle time, for the log; `None` while active.
@@ -411,11 +410,8 @@ impl<S: SegmentStore> Collector<S> {
         }
     }
 
-    /// The idle rules of the app in front; the defaults without one.
+    /// The idle rules of the app in front; the global ones without one.
     fn idle_rules(&mut self, app: Option<AppId>) -> Result<IdleRules> {
-        let Some(app) = app else {
-            return Ok(IdleRules::for_kind(AppKind::App));
-        };
         match self.rules {
             Some((known, rules)) if known == app => Ok(rules),
             _ => {
@@ -1553,6 +1549,37 @@ mod tests {
         assert_eq!(h.states(), [st(0, 210, "passive", 5)]);
     }
 
+    // ---- SPEC §4.4 case 13 ------------------------------------------------
+
+    #[test]
+    fn case13_an_apps_own_threshold_beats_its_kinds() {
+        let mut h = Harness::new();
+        let w = window("aion2.exe", "Game");
+        h.ticks(10, Some(&w), true);
+        h.collector
+            .store()
+            .execute("UPDATE apps SET afk_threshold_s = 30", [])
+            .expect("threshold");
+        h.ticks(5, Some(&w), true); // past the next flush: picked up
+        h.ticks(29, Some(&w), false);
+        assert_eq!(h.states(), [st(0, 44, "active", 0)], "under 30 s");
+        h.ticks(5, Some(&w), false);
+        assert_eq!(h.states(), [st(0, 14, "active", 0), st(14, 49, "afk", 0)]);
+    }
+
+    #[test]
+    fn the_desktop_follows_the_global_threshold_setting() {
+        let mut h = Harness::new();
+        let t = crate::db::settings::AfkThresholds {
+            default_s: 60,
+            ..Default::default()
+        };
+        crate::db::settings::set_afk_thresholds(h.collector.store(), t).expect("settings");
+        h.tick(None, true);
+        h.ticks(70, None, false);
+        assert_eq!(h.states(), [st(0, 71, "afk", 0)]);
+    }
+
     // ---- SPEC §4.4 case 8 -------------------------------------------------
 
     #[test]
@@ -1674,7 +1701,7 @@ mod tests {
             self.counted(|c| c.app_id(exe_name, exe_path, description, now_ms))
         }
 
-        fn idle_rules(&mut self, app: AppId) -> Result<IdleRules> {
+        fn idle_rules(&mut self, app: Option<AppId>) -> Result<IdleRules> {
             self.counted(|c| c.idle_rules(app))
         }
 

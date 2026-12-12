@@ -324,6 +324,14 @@ pub enum PassivePolicy {
 }
 
 impl PassivePolicy {
+    /// The default of an app kind.
+    pub const fn for_kind(kind: AppKind) -> Self {
+        match kind {
+            AppKind::App | AppKind::System | AppKind::Browser => PassivePolicy::All,
+            AppKind::Game => PassivePolicy::MicOnly,
+        }
+    }
+
     /// The part of `signals` that counts. A video (SPEC §4.2.1) plays in a
     /// browser, never in the app `MicOnly` is for, so it counts there too.
     pub fn filter(self, signals: PassiveReason) -> PassiveReason {
@@ -340,21 +348,6 @@ impl PassivePolicy {
 pub struct IdleRules {
     pub threshold_ms: i64,
     pub policy: PassivePolicy,
-}
-
-impl IdleRules {
-    /// The defaults of an app kind.
-    pub const fn for_kind(kind: AppKind) -> Self {
-        let (threshold_ms, policy) = match kind {
-            AppKind::App | AppKind::System => (180_000, PassivePolicy::All),
-            AppKind::Browser => (300_000, PassivePolicy::All),
-            AppKind::Game => (60_000, PassivePolicy::MicOnly),
-        };
-        Self {
-            threshold_ms,
-            policy,
-        }
-    }
 }
 
 /// Generates `as_str` / `parse` for an enum mapped to a DB `TEXT` column.

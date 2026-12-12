@@ -3,6 +3,7 @@
 use rusqlite::{Connection, OptionalExtension};
 
 use crate::error::Result;
+use crate::model::AppKind;
 use crate::pause::Pause;
 
 /// Settings key for the current pause (SPEC §6.6): a number is the wall
@@ -19,6 +20,15 @@ pub const POPUP_SHOW_SECONDS: &str = "popup.show_seconds";
 pub const PASSIVE_CAP_H: &str = "afk.passive_cap_h";
 pub const DEFAULT_PASSIVE_CAP_H: u32 = 3;
 pub const MAX_PASSIVE_CAP_H: u32 = 24;
+
+/// Settings keys: seconds without input before time is idle, for apps
+/// (and the desktop), browsers and games (SPEC §4.2).
+pub const AFK_DEFAULT_S: &str = "afk.default_s";
+pub const AFK_BROWSER_S: &str = "afk.browser_s";
+pub const AFK_GAME_S: &str = "afk.game_s";
+/// Allowed range of every AFK threshold, per-app ones included.
+pub const MIN_AFK_S: u32 = 30;
+pub const MAX_AFK_S: u32 = 1800;
 
 /// Settings key for the hour the day starts at (SPEC §5.2).
 /// Dashboard → every duration shows seconds (task 4.10.1); default on.
@@ -77,6 +87,76 @@ pub fn set_passive_cap_h(conn: &Connection, hours: u32) -> Result<()> {
     conn.execute(
         "INSERT OR REPLACE INTO settings (key, value) VALUES (?1, ?2)",
         [PASSIVE_CAP_H, hours.to_string().as_str()],
+    )?;
+    Ok(())
+}
+
+/// The AFK threshold per app kind, in seconds (SPEC §4.2).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct AfkThresholds {
+    pub default_s: u32,
+    pub browser_s: u32,
+    pub game_s: u32,
+}
+
+impl Default for AfkThresholds {
+    fn default() -> Self {
+        Self {
+            default_s: 180,
+            browser_s: 300,
+            game_s: 60,
+        }
+    }
+}
+
+impl AfkThresholds {
+    pub const fn for_kind(&self, kind: AppKind) -> u32 {
+        match kind {
+            AppKind::App | AppKind::System => self.default_s,
+            AppKind::Browser => self.browser_s,
+            AppKind::Game => self.game_s,
+        }
+    }
+}
+
+/// The stored thresholds; each one unset or invalid gives its default.
+pub fn afk_thresholds(conn: &Connection) -> Result<AfkThresholds> {
+    let read = |key: &str, default: u32| -> Result<u32> {
+        let Some(raw) = get_setting(conn, key)? else {
+            return Ok(default);
+        };
+        match raw.trim().parse::<u32>() {
+            Ok(s) if (MIN_AFK_S..=MAX_AFK_S).contains(&s) => Ok(s),
+            _ => {
+                tracing::warn!(
+                    key,
+                    len = raw.len(),
+                    "invalid setting value; using the default"
+                );
+                Ok(default)
+            }
+        }
+    };
+    let d = AfkThresholds::default();
+    Ok(AfkThresholds {
+        default_s: read(AFK_DEFAULT_S, d.default_s)?,
+        browser_s: read(AFK_BROWSER_S, d.browser_s)?,
+        game_s: read(AFK_GAME_S, d.game_s)?,
+    })
+}
+
+/// Stores all three thresholds; the caller checks the range.
+pub fn set_afk_thresholds(conn: &Connection, t: AfkThresholds) -> Result<()> {
+    conn.execute(
+        "INSERT OR REPLACE INTO settings (key, value) VALUES (?1, ?2), (?3, ?4), (?5, ?6)",
+        [
+            AFK_DEFAULT_S,
+            t.default_s.to_string().as_str(),
+            AFK_BROWSER_S,
+            t.browser_s.to_string().as_str(),
+            AFK_GAME_S,
+            t.game_s.to_string().as_str(),
+        ],
     )?;
     Ok(())
 }
@@ -228,6 +308,25 @@ mod tests {
         for bad in ["0", "25", "-1", "1.5", "x"] {
             set(&conn, PASSIVE_CAP_H, bad);
             assert_eq!(passive_cap_h(&conn).expect("read"), 3, "value {bad:?}");
+        }
+    }
+
+    #[test]
+    fn afk_thresholds_default_round_trip_and_reject_invalid_values() {
+        let conn = open_in_memory().expect("db");
+        let defaults = AfkThresholds::default();
+        assert_eq!(afk_thresholds(&conn).expect("read"), defaults);
+        let t = AfkThresholds {
+            default_s: 30,
+            browser_s: 1800,
+            game_s: 45,
+        };
+        set_afk_thresholds(&conn, t).expect("write");
+        assert_eq!(afk_thresholds(&conn).expect("read"), t);
+        for bad in ["29", "1801", "-1", "x"] {
+            set(&conn, AFK_GAME_S, bad);
+            let got = afk_thresholds(&conn).expect("read");
+            assert_eq!((got.game_s, got.browser_s), (60, 1800), "value {bad:?}");
         }
     }
 

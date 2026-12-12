@@ -4,10 +4,12 @@ import { listen } from "@tauri-apps/api/event";
 import {
   ApiError,
   appSetKind,
+  appUpdate,
   autostartGet,
   autostartSet,
   onLive,
   onTracking,
+  settingsSetAfk,
   statsBlocks,
   statsCurrentDay,
   statsStrips,
@@ -101,6 +103,19 @@ describe("appSetKind", () => {
     expect(invokeMock.mock.calls).toEqual([
       ["app_set_kind", { id: 7, kind: "game" }],
       ["app_set_kind", { id: 7, kind: null }],
+    ]);
+  });
+});
+
+describe("app rules", () => {
+  it("send the threshold and policy, or null to inherit", async () => {
+    invokeMock.mockResolvedValue(null);
+    await appUpdate(7, 30, null);
+    const afk = { default_s: 180, browser_s: 300, game_s: 30 };
+    await settingsSetAfk(afk);
+    expect(invokeMock.mock.calls).toEqual([
+      ["app_update", { id: 7, thresholdS: 30, policy: null }],
+      ["settings_set_afk", { afk }],
     ]);
   });
 });

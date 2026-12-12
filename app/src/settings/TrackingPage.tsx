@@ -4,31 +4,48 @@ import {
   browserSetPopupSeconds,
   browserStatus,
   settingsGet,
+  settingsSetAfk,
   settingsSetPassiveCap,
   toApiError,
+  type AfkThresholds,
   type BrowserStatus,
 } from "../api";
+import { AppRulesCard } from "./AppRulesCard";
+import { MAX_AFK_S, MIN_AFK_S } from "./appRules";
 import { linkRows } from "./browserLinks";
 import { clampPassiveCap, MAX_PASSIVE_CAP_H } from "./passiveCap";
+import { SecondsField } from "./SecondsField";
 
 /** How often the extension status refreshes while the page is open. */
 const REFRESH_MS = 2_000;
 
 /**
  * Settings → Tracking (SPEC §9.7): the browser extension's status (task
- * 4.7) and the passive limit (task 5.4). AFK thresholds and per-app
- * overrides arrive with task 5.5.
+ * 4.7), the AFK thresholds and the passive limit (tasks 5.4, 5.5) and the
+ * per-app overrides.
  */
 export function TrackingPage() {
+  const [afk, setAfk] = useState<AfkThresholds | null>(null);
   return (
     <>
       <BrowserExtensionCard />
-      <PassiveCard />
+      <PassiveCard afk={afk} setAfk={setAfk} />
+      <AppRulesCard afk={afk} />
     </>
   );
 }
 
-function PassiveCard() {
+const THRESHOLDS: { key: keyof AfkThresholds; label: string }[] = [
+  { key: "default_s", label: "Apps" },
+  { key: "browser_s", label: "Browsers" },
+  { key: "game_s", label: "Games" },
+];
+
+function PassiveCard(props: {
+  afk: AfkThresholds | null;
+  setAfk: (afk: AfkThresholds) => void;
+}) {
+  const { afk, setAfk } = props;
   const [hours, setHours] = useState<number | null>(null);
   const [error, setError] = useState<string | null>(null);
 
@@ -36,7 +53,9 @@ function PassiveCard() {
     let cancelled = false;
     settingsGet().then(
       (s) => {
-        if (!cancelled) setHours(s.passive_cap_h);
+        if (cancelled) return;
+        setHours(s.passive_cap_h);
+        setAfk(s.afk);
       },
       (e: unknown) => {
         if (!cancelled) setError(toApiError(e).message);
@@ -45,7 +64,19 @@ function PassiveCard() {
     return () => {
       cancelled = true;
     };
-  }, []);
+  }, [setAfk]);
+
+  const saveAfk = (next: AfkThresholds) => {
+    setError(null);
+    settingsSetAfk(next).then(
+      () => {
+        setAfk(next);
+      },
+      (e: unknown) => {
+        setError(toApiError(e).message);
+      },
+    );
+  };
 
   const save = (h: number) => {
     setError(null);
@@ -68,6 +99,29 @@ function PassiveCard() {
         microphone is in use. In games only a video or the microphone counts.
         Otherwise it is AFK.
       </p>
+      {afk !== null && (
+        <div className="settings-field">
+          <span className="settings-label">Idle after, in seconds</span>
+          <div className="settings-inline">
+            {THRESHOLDS.map(({ key, label }) => (
+              <span key={key} className="settings-chip">
+                {label}
+                <SecondsField
+                  label={`${label}: idle after, seconds`}
+                  value={afk[key]}
+                  onSave={(s) => {
+                    if (s !== null) saveAfk({ ...afk, [key]: s });
+                  }}
+                />
+              </span>
+            ))}
+          </div>
+          <span className="settings-hint">
+            Without input for this long ({MIN_AFK_S}–{MAX_AFK_S} s), the time
+            since the last input becomes Passive or AFK.
+          </span>
+        </div>
+      )}
       {hours !== null && (
         <label className="settings-field">
           <span className="settings-label">
@@ -91,10 +145,6 @@ function PassiveCard() {
           </span>
         </label>
       )}
-      <p className="settings-note">
-        AFK thresholds (global, browser, games) and per-app overrides arrive
-        here with task 5.5.
-      </p>
       {error && <p className="error">{error}</p>}
     </section>
   );

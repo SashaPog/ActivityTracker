@@ -6,6 +6,7 @@
 
 use rusqlite::{Connection, OptionalExtension, params};
 
+use crate::db::settings::{self, MAX_AFK_S, MIN_AFK_S};
 use crate::error::{Error, Result};
 use crate::model::{
     AppId, AppKind, AwayReason, IdleRules, Layer, PassivePolicy, Segment, SegmentId, SiteId,
@@ -146,17 +147,123 @@ pub fn set_app_kind(conn: &Connection, app: AppId, kind: Option<AppKind>) -> Res
     Ok(())
 }
 
-/// How idle time in an app is judged (SPEC §4.2): its kind's defaults and
-/// its own passive policy, if set. Per-app thresholds: task 5.5.
-pub fn idle_rules(conn: &Connection, app: AppId) -> Result<IdleRules> {
-    let (kind, policy): (String, Option<String>) = conn
-        .prepare_cached("SELECT kind, passive_policy FROM apps WHERE id = ?1")?
-        .query_row([app.0], |r| Ok((r.get(0)?, r.get(1)?)))?;
-    let mut rules = IdleRules::for_kind(AppKind::parse(&kind)?);
-    if let Some(p) = policy {
-        rules.policy = PassivePolicy::parse(&p)?;
+/// How idle time in `app` is judged (SPEC §4.2): the app's own threshold
+/// and policy, else its kind's (the `afk.*` settings). Without an app (the
+/// desktop) the global ones.
+pub fn idle_rules(conn: &Connection, app: Option<AppId>) -> Result<IdleRules> {
+    type Row = (String, Option<u32>, Option<String>);
+    let (kind, threshold, policy) = match app {
+        None => (AppKind::App, None, None),
+        Some(app) => {
+            let (kind, threshold, policy): Row = conn
+                .prepare_cached(
+                    "SELECT kind, afk_threshold_s, passive_policy FROM apps WHERE id = ?1",
+                )?
+                .query_row([app.0], |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?)))?;
+            let policy = policy.as_deref().map(PassivePolicy::parse).transpose()?;
+            (AppKind::parse(&kind)?, threshold, policy)
+        }
+    };
+    let threshold_s = match threshold {
+        Some(s) => s.clamp(MIN_AFK_S, MAX_AFK_S),
+        None => settings::afk_thresholds(conn)?.for_kind(kind),
+    };
+    Ok(IdleRules {
+        threshold_ms: i64::from(threshold_s) * 1000,
+        policy: policy.unwrap_or(PassivePolicy::for_kind(kind)),
+    })
+}
+
+/// Sets an app's own AFK threshold (seconds; the caller checks the range)
+/// and passive policy; `None` inherits from its kind. Fails with
+/// [`Error::NotFound`] for an unknown app.
+pub fn set_app_idle(
+    conn: &Connection,
+    app: AppId,
+    threshold_s: Option<u32>,
+    policy: Option<PassivePolicy>,
+) -> Result<()> {
+    let updated = conn
+        .prepare_cached("UPDATE apps SET afk_threshold_s = ?1, passive_policy = ?2 WHERE id = ?3")?
+        .execute(params![
+            threshold_s,
+            policy.map(PassivePolicy::as_str),
+            app.0
+        ])?;
+    if updated == 0 {
+        return Err(Error::NotFound("app"));
     }
-    Ok(rules)
+    Ok(())
+}
+
+/// A seen app with its tracking settings (Settings → Tracking, SPEC §9.7).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct AppInfo {
+    pub id: AppId,
+    pub exe_name: String,
+    pub display_name: Option<String>,
+    pub kind: AppKind,
+    pub kind_manual: bool,
+    /// What detection says, whatever the user set.
+    pub auto_kind: AppKind,
+    /// Its own threshold and policy; `None` inherits from the kind.
+    pub threshold_s: Option<u32>,
+    pub policy: Option<PassivePolicy>,
+}
+
+/// Every seen app; the most used since `since_ms` first (`main` layer),
+/// then by name.
+pub fn list_apps(conn: &Connection, since_ms: i64) -> Result<Vec<AppInfo>> {
+    type Row = (
+        i64,
+        String,
+        Option<String>,
+        Option<String>,
+        String,
+        bool,
+        Option<u32>,
+        Option<String>,
+    );
+    let rows: Vec<Row> = conn
+        .prepare_cached(
+            "SELECT a.id, a.exe_name, a.exe_path, a.display_name, a.kind, a.kind_manual, \
+                    a.afk_threshold_s, a.passive_policy \
+             FROM apps a LEFT JOIN ( \
+                 SELECT app_id, SUM(end_ms - start_ms) AS used FROM segments \
+                 WHERE layer = 'main' AND start_ms >= ?1 GROUP BY app_id \
+             ) u ON u.app_id = a.id \
+             ORDER BY COALESCE(u.used, 0) DESC, \
+                      LOWER(COALESCE(a.display_name, a.exe_name)), a.id",
+        )?
+        .query_map([since_ms], |r| {
+            Ok((
+                r.get(0)?,
+                r.get(1)?,
+                r.get(2)?,
+                r.get(3)?,
+                r.get(4)?,
+                r.get(5)?,
+                r.get(6)?,
+                r.get(7)?,
+            ))
+        })?
+        .collect::<rusqlite::Result<_>>()?;
+    rows.into_iter()
+        .map(
+            |(id, exe_name, path, display_name, kind, kind_manual, threshold_s, policy)| {
+                Ok(AppInfo {
+                    id: AppId(id),
+                    auto_kind: AppKind::detect(&exe_name, path.as_deref()),
+                    exe_name,
+                    display_name,
+                    kind: AppKind::parse(&kind)?,
+                    kind_manual,
+                    threshold_s,
+                    policy: policy.as_deref().map(PassivePolicy::parse).transpose()?,
+                })
+            },
+        )
+        .collect()
 }
 
 /// Returns the id of a window title, inserting it if new.
@@ -472,6 +579,80 @@ mod tests {
         assert_eq!(kind_of(&conn, soundpad), ("game".into(), true));
         assert_eq!(kind_of(&conn, tool_in_steam).0, "app");
         assert_eq!(refresh_auto_kinds(&conn).expect("again"), 0);
+    }
+
+    #[test]
+    fn idle_rules_resolve_app_then_kind_then_global() {
+        let conn = open_in_memory().expect("open");
+        let rules = |app| {
+            let r = idle_rules(&conn, app).expect("rules");
+            (r.threshold_ms / 1000, r.policy)
+        };
+        let code = upsert_app(&conn, "code.exe", None, T0).expect("code");
+        let chrome = upsert_app(&conn, "chrome.exe", None, T0).expect("chrome");
+        let game = upsert_app(&conn, "aion2.exe", None, T0).expect("game");
+        assert_eq!(rules(None), (180, PassivePolicy::All));
+        assert_eq!(rules(Some(code)), (180, PassivePolicy::All));
+        assert_eq!(rules(Some(chrome)), (300, PassivePolicy::All));
+        assert_eq!(rules(Some(game)), (60, PassivePolicy::MicOnly));
+
+        // The settings move the kinds; an app's own values beat them.
+        let t = settings::AfkThresholds {
+            default_s: 100,
+            browser_s: 200,
+            game_s: 90,
+        };
+        settings::set_afk_thresholds(&conn, t).expect("settings");
+        set_app_idle(&conn, code, Some(40), None).expect("threshold");
+        set_app_idle(&conn, chrome, None, Some(PassivePolicy::None)).expect("policy");
+        assert_eq!(rules(None), (100, PassivePolicy::All));
+        assert_eq!(rules(Some(code)), (40, PassivePolicy::All));
+        assert_eq!(rules(Some(chrome)), (200, PassivePolicy::None));
+        assert_eq!(rules(Some(game)), (90, PassivePolicy::MicOnly));
+
+        // A kind set by hand brings its defaults; clearing inherits again.
+        set_app_kind(&conn, code, Some(AppKind::Game)).expect("kind");
+        assert_eq!(rules(Some(code)), (40, PassivePolicy::MicOnly));
+        set_app_idle(&conn, code, None, None).expect("clear");
+        assert_eq!(rules(Some(code)), (90, PassivePolicy::MicOnly));
+        assert!(matches!(
+            set_app_idle(&conn, AppId(999), None, None),
+            Err(Error::NotFound(_))
+        ));
+    }
+
+    #[test]
+    fn list_apps_puts_the_most_used_first() {
+        use crate::model::{SampleKey, State};
+        let mut conn = open_in_memory().expect("open");
+        let b = upsert_app(&conn, "b.exe", None, T0).expect("b");
+        upsert_app(&conn, "a.exe", None, T0).expect("a");
+        let game = upsert_app(&conn, "aion2.exe", None, T0).expect("game");
+        set_app_kind(&conn, game, Some(AppKind::App)).expect("kind");
+        set_app_idle(&conn, game, Some(30), Some(PassivePolicy::MicOnly)).expect("idle");
+        let key = |app| SampleKey {
+            state: State::Active,
+            app_id: Some(app),
+            away_reason: None,
+            ..SampleKey::away(AwayReason::Lock)
+        };
+        let seg = |s, e, app| Segment::new(T0 + s, T0 + e, key(app)).expect("seg");
+        // The long one is older than the period asked for.
+        write_segments(
+            &mut conn,
+            &[seg(-9000, -10, b), seg(0, 10, b), seg(10, 100, game)],
+        )
+        .expect("write");
+        let apps = list_apps(&conn, T0).expect("list");
+        let names: Vec<&str> = apps.iter().map(|a| a.exe_name.as_str()).collect();
+        assert_eq!(names, ["aion2.exe", "b.exe", "a.exe"]);
+        assert_eq!((apps[0].kind, apps[0].kind_manual), (AppKind::App, true));
+        assert_eq!(apps[0].auto_kind, AppKind::Game);
+        assert_eq!(
+            (apps[0].threshold_s, apps[0].policy),
+            (Some(30), Some(PassivePolicy::MicOnly))
+        );
+        assert_eq!((apps[1].threshold_s, apps[1].policy), (None, None));
     }
 
     #[test]
