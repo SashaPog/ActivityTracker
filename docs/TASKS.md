@@ -211,6 +211,8 @@ Each phase ends with a **manual check** that a person can do by hand.
   *Done when:* tests: background through pending, AFK and passive at a 30 s threshold; music apps never watched; a covered tab turns to Listening; a tab that starts playing is sent without a tab switch and after `resync`. **Manual check:** YouTube on monitor 2 is Watching, covered it is Listening; Spotify and YouTube Music are Listening; the card ticks every second.
 - [x] **5.7 UI for passive/background.** The summary bar, its legend, the day strip and the Games block's played / passive / AFK bar already show passive time (3.4, 3.5.2); left: check them with real passive data from 5.1–5.4 (and the overlay's state bar), and add a background total card.
   *Done when:* **manual check:** watching a 5-min video without input shows ~5 min passive, not AFK.
+- [x] **5.8 Dev extension copy never stale** (owner request after 5.6.1). `pnpm tauri dev` runs `ext:dev` first; it says whether the copy changed, so that it is reloaded in the browser. CLAUDE.md and RELEASE.md say so.
+  *Done when:* starting dev after an edit in `browser-extension/` updates `browser-extension-dev/` and prints the reload reminder; starting it again prints "up to date".
 
 ## Phase 6: Privacy: ignore, aliases with hashes, PIN
 

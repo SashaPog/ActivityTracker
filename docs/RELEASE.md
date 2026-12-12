@@ -57,6 +57,11 @@ installed folder, dev from the repo (`pnpm ext:dev`, then "Load unpacked" →
 on its toolbar icon). They have
 different IDs and host names, so each reaches only its own tracker and DB.
 
+`pnpm tauri dev` writes `browser-extension-dev\` on every start and says when
+it changed; then click reload (↻) on "Activity Tracker DEV" in
+`chrome://extensions`. After editing `browser-extension/` while dev runs,
+run `pnpm ext:dev` and reload it.
+
 **Check** (after a release, and after changing §7.1): both extensions
 loaded, the installed app and `pnpm tauri dev` running; browse a few
 sites; each popup shows its own tracker's numbers (the DEV one matches the

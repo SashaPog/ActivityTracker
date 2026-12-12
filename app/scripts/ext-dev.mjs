@@ -2,8 +2,16 @@
 // `pnpm ext:dev` writes `browser-extension-dev/` (gitignored) next to
 // `browser-extension/`: the same extension with the dev key (so the dev
 // extension ID), a "DEV" name and the dev host name (SPEC §7.1). Load it
-// unpacked in the browser to talk to `pnpm tauri dev`.
-import { cpSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+// unpacked in the browser to talk to `pnpm tauri dev`, which runs this first
+// (task 5.8). It says when the copy changed: the browser has to reload it.
+import {
+  cpSync,
+  existsSync,
+  readdirSync,
+  readFileSync,
+  rmSync,
+  writeFileSync,
+} from "node:fs";
 import { join, resolve } from "node:path";
 
 const DEV_KEY =
@@ -14,6 +22,18 @@ const root = resolve(import.meta.dirname, "..", "..");
 const src = join(root, "browser-extension");
 const dst = join(root, "browser-extension-dev");
 
+/** All files of the copy with their contents, to tell whether it changed. */
+function contents() {
+  if (!existsSync(dst)) return "";
+  return readdirSync(dst, { recursive: true, withFileTypes: true })
+    .filter((f) => f.isFile())
+    .map((f) => join(f.parentPath, f.name))
+    .sort()
+    .map((f) => `${f}\n${readFileSync(f, "base64")}`)
+    .join("\n");
+}
+
+const before = contents();
 rmSync(dst, { recursive: true, force: true });
 cpSync(src, dst, { recursive: true });
 
@@ -36,4 +56,9 @@ export const HOST_NAME = "${DEV_HOST}";
 export const FLAVOUR = "dev";
 `,
 );
-console.log(`Dev extension written to ${dst}`);
+console.log(
+  contents() === before
+    ? "Dev extension: up to date"
+    : `Dev extension changed (${dst}):\n` +
+        '  reload "Activity Tracker DEV" in chrome://extensions',
+);

@@ -30,7 +30,8 @@ cargo clippy --workspace --all-targets -- -D warnings
 cargo test --workspace
 cargo build --workspace               # needs app/dist: run `pnpm build` in app/ first on a fresh clone
 cd app && pnpm install && pnpm typecheck && pnpm lint && pnpm test   # `pnpm format` fixes Prettier issues
-cd app && pnpm tauri dev              # run the dev flavour (own data dir; never prod)
+cd app && pnpm tauri dev              # run the dev flavour (own data dir; never prod); writes browser-extension-dev/ first
+cd app && pnpm ext:dev                # only the dev extension copy; reload it in chrome://extensions when it says it changed
 cd app && pnpm db:copy-prod           # copy the prod DB into dev (dev app must be quit)
 ```
 

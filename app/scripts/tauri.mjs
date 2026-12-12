@@ -1,7 +1,8 @@
 // @ts-check
 // `pnpm tauri …` runs the Tauri CLI.
 // - `dev` always adds the dev flavour overlay (SPEC §10.1), so development
-//   never runs as prod, and builds the native host (debug) first: the app
+//   never runs as prod, writes the dev extension copy (`ext-dev.mjs`, so
+//   `browser-extension-dev/` is never stale) and builds the native host (debug) first: the app
 //   registers `target/debug/native-host.exe` (SPEC §7.1).
 // - `build` builds the native host (release) first and adds the bundle
 //   overlay, which ships it and the browser extension with the installer.
@@ -23,6 +24,7 @@ function buildHost(cargoArgs) {
 }
 
 if (args[0] === "dev") {
+  await import("./ext-dev.mjs");
   buildHost([]);
   if (!hasConfig) args.splice(1, 0, "--config", DEV_CONFIG);
 } else if (args[0] === "build") {
