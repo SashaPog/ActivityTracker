@@ -7,13 +7,13 @@ Refactor step 2. The rules keep what [`AUDIT.md`](AUDIT.md) found from coming ba
 | Command | Does |
 |---|---|
 | `pnpm check:all` | Every check below. About 15–50 s, longer after a change to dependencies |
-| `pnpm check:fast` | Formatting, sizes, copies, ESLint on changed files. About 5 s |
-| `pnpm quality [clippy] [eslint] [jscpd] [size]` | Only the code rules, or some of them |
+| `pnpm check:fast` | Formatting, sizes, copies, ESLint and stylelint on changed files. About 5 s |
+| `pnpm quality [clippy] [eslint] [jscpd] [size] [stylelint]` | Only the code rules, or some of them |
 | `pnpm quality:update` | Takes fixed violations off the list |
 | `pnpm types:update` | Writes the TypeScript types again after a change to a Rust type the UI gets |
 | `pnpm hooks:install` | Optional: `check:fast` before each commit. Off again: `git config --unset core.hooksPath` |
 
-`check:all` runs `cargo fmt`, Clippy, all Rust tests, ESLint, Prettier, the three typechecks, Vitest, jscpd, the size check, and the source part of the release check (versions, licenses, the extension's files). It shows the output of failed steps only, and one failure doesn't stop the others.
+`check:all` runs `cargo fmt`, Clippy, all Rust tests, ESLint, stylelint, Prettier, the three typechecks, Vitest, jscpd, the size check, and the source part of the release check (versions, licenses, the extension's files). It shows the output of failed steps only, and one failure doesn't stop the others.
 
 **Not in it:** the installer and programs, which exist only after `pnpm tauri build` (`pnpm release:check` without `--source`, see [`RELEASE.md`](RELEASE.md)), the UI bundle (built only if `app/dist` is missing), and the six tests that need a desktop.
 
@@ -56,6 +56,16 @@ Covers the UI, the scripts and, new in this step, the extension.
 | `sonarjs/no-identical-functions`, `no-duplicated-branches` and similar | none | Copies inside a file |
 | `no-nested-ternary` | none | Use `if` or a function |
 | `react-hooks` (recommended set) | none | Missing dependencies are errors too |
+
+### CSS (stylelint: `app/stylelint.config.js`)
+
+| Rule | Allowed | Why |
+|---|---|---|
+| `stylelint/font-size` | `var(--font-size-…)`, also inside `min(…)`; `inherit` | Themes and scaling change one file (U6) |
+| `stylelint/border-radius` | `var(--radius-…)`, `0`, `inherit` | Same (U7) |
+| `stylelint/font` | `inherit` | The short form would hide a size |
+
+Covers the app, the overlay and the extension's popup; `tokens.css` is where the values are. A missing size is added there (and in `docs/DESIGN.md`), after looking for one that fits. `stylelint-disable` comments have no effect.
 
 ### Copies (jscpd)
 
@@ -111,6 +121,7 @@ Entries today (130 when the list was made, 2026-12-12; 19 left when the nesting 
 
 | Rule | Entries |
 |---|---|
+| `stylelint/font-size` | 57 |
 | `rust/async-command` | 29 |
 | `size/max-file-lines` | 16 |
 | `clippy::too_many_lines` | 13 |
@@ -120,6 +131,7 @@ Entries today (130 when the list was made, 2026-12-12; 19 left when the nesting 
 | `max-lines-per-function` | 7 |
 | `clippy::cognitive_complexity` | 6 |
 | `clippy::indexing_slicing` | 6 |
+| `stylelint/border-radius` | 6 |
 | `no-nested-ternary` | 6 |
 | `sonarjs/cognitive-complexity` | 4 |
 | `clippy::excessive_nesting` | 3 |
@@ -130,13 +142,13 @@ Entries today (130 when the list was made, 2026-12-12; 19 left when the nesting 
 | `max-depth` | 1 |
 | `size/max-impl-methods` | 1 |
 | Seven small Clippy rules, 1–2 each | 10 |
-| **All** | **140** |
+| **All** | **203** |
 
 `expect_used` is the one allowed `expect`, at startup; it can stay.
 
 ### What no rule catches
 
-Some findings need a person, or a check still to be written: cyclic module dependencies (A2, A3), raw font sizes and radii in CSS (U6, U7), unused exports (C14), command names and arguments that differ between Rust and TypeScript (rest of T3), slow work inside an async command (P2), the same fact computed in different words (C1, C2), contrast and keyboard use (U2–U4).
+Some findings need a person, or a check still to be written: cyclic module dependencies (A2, A3), unused exports (C14), command names and arguments that differ between Rust and TypeScript (rest of T3), slow work inside an async command (P2), the same fact computed in different words (C1, C2), contrast and keyboard use (U2–U4).
 
 ## Hooks
 
@@ -144,7 +156,7 @@ Some findings need a person, or a check still to be written: cyclic module depen
 
 | When | Does | Time |
 |---|---|---|
-| After each edit of a file (`after-edit.mjs`) | Formats it (rustfmt or Prettier), then checks its sizes, and ESLint for scripts. Findings go to Claude, which has to fix them. No Clippy: it needs the whole crate | Rust 1.5 s, TypeScript 4 s |
+| After each edit of a file (`after-edit.mjs`) | Formats it (rustfmt or Prettier), then checks its sizes, and ESLint for scripts or stylelint for CSS. Findings go to Claude, which has to fix them. No Clippy: it needs the whole crate | Rust 1.5 s, TypeScript 4 s |
 | When Claude ends its turn (`before-stop.mjs`) | `check:all`. If it fails, Claude is sent back once; if it still fails, the owner sees a warning | 0.3 s if this code already passed, else as `check:all` |
 
 The second one compares a hash of all files with the last state that passed, so questions and docs cost nothing. It also runs when Claude stops halfway to ask something; it then reports unfinished code, which is correct but takes the time of a full check. Changes made by shell commands skip the first hook, not the second. `/hooks` in Claude Code shows them and can switch them off.

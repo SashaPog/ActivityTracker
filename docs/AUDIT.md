@@ -6,7 +6,7 @@ Refactor step 1, 2026-12-12, at commit `f0a6329` (0.5.0). Findings only: no code
 
 **Fixed in R.2.2:** T3 and the TypeScript half of C2 (types are generated from Rust); command names and arguments are left for R.7.
 
-**New ones stopped in R.2:** P2 (a new command has to be async). The old ones are listed in `quality/baseline.json`.
+**New ones stopped in R.2:** P2 (a new command has to be async), U6 and U7 (raw sizes in CSS). The old ones are listed in `quality/baseline.json`.
 
 **Added in step 2:** S9–S11, C16 and C17, found by the new code rules ([`QUALITY.md`](QUALITY.md)); X4 (one command for all checks) is fixed there.
 

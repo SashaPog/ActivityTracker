@@ -81,7 +81,7 @@ Bars are pill-shaped (radius = half their height): 14px for the summary bar, 6px
 | `--font-display` | Space Grotesk (variable) | headings, big numbers, brand |
 | `--font-body` | Inter (variable) | everything else |
 
-Both are bundled from npm (`@fontsource-variable/inter`, `@fontsource-variable/space-grotesk`) and served from the app, with Segoe UI as the fallback. Sizes: page title 30px/700; summary number 44px/700; block number 30px/700; card title 14px; body 14px; labels and controls 13px; fine print 12px. Numbers use `tabular-nums`. Durations never break inside a "<number> <unit>" pair (no-break spaces); the summary and block numbers shrink with their card (`min(44px, 11cqi)`, `min(30px, 12cqi)`) so a long live time stays on one line.
+Both are bundled from npm (`@fontsource-variable/inter`, `@fontsource-variable/space-grotesk`) and served from the app, with Segoe UI as the fallback. Sizes: page title and block number 30px/700 (`--font-size-title`); summary number 44px/700 (`--font-size-summary`); card title and body 14px (`--font-size-body`); labels and controls 13px (`--font-size-label`); fine print 12px (`--font-size-fine`). New CSS uses these tokens; the older raw sizes are still to be moved (AUDIT U6). Numbers use `tabular-nums`. Durations never break inside a "<number> <unit>" pair (no-break spaces); the summary and block numbers shrink with their card (`min(…, 11cqi)`, `min(…, 12cqi)`) so a long live time stays on one line.
 
 ### Spacing
 

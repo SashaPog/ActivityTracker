@@ -6,6 +6,7 @@ import { describe } from "./describe.mjs";
 import { eslintFindings } from "./linters.mjs";
 import { output, repoFiles } from "./repo.mjs";
 import { sizeFindings } from "./size.mjs";
+import { styleFindings } from "./styles.mjs";
 
 const isScript = (/** @type {string} */ file) =>
   /^(app|browser-extension)\/.*\.(ts|tsx|js|mjs)$/.test(file);
@@ -20,11 +21,13 @@ export function lintFiles(files, { size }) {
   const scripts = files.filter(isScript);
   const findings = [
     ...(scripts.length > 0 ? eslintFindings(scripts) : []),
+    ...styleFindings(files),
     ...(size ? sizeFindings(files) : []),
   ];
   const entries = readBaseline().entries.filter(
     (e) =>
-      files.includes(e.file) && ["eslint", "size"].includes(toolOf(e.rule)),
+      files.includes(e.file) &&
+      ["eslint", "size", "stylelint"].includes(toolOf(e.rule)),
   );
   return compare(entries, findings).broken.map(describe);
 }

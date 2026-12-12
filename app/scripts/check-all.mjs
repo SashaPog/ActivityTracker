@@ -37,7 +37,7 @@ const all = [
     node("clippy", QUALITY, "clippy"),
     cargo("cargo test", "test", "--workspace", "--quiet"),
   ],
-  [node("eslint", QUALITY, "eslint")],
+  [node("eslint", QUALITY, "eslint"), node("stylelint", QUALITY, "stylelint")],
   [tsc("tsconfig.json"), tsc("tsconfig.node.json"), tsc("tsconfig.ext.json")],
   [
     prettier,
@@ -47,7 +47,7 @@ const all = [
 ];
 
 const changed = node(
-  "eslint, changed files",
+  "eslint and stylelint, changed files",
   "app/scripts/quality/changed.mjs",
 );
 const fast = [[fmt, sizes], [prettier], [changed]];

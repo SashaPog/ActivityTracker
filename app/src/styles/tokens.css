@@ -1,6 +1,6 @@
 /*
  * Design tokens (docs/DESIGN.md). Every UI style uses these variables;
- * no raw colors, radii or font stacks outside this file.
+ * no raw colors, radii, font sizes or font stacks outside this file.
  */
 :root {
   color-scheme: dark;
@@ -81,6 +81,11 @@
   /* Type */
   --font-body: "Inter Variable", "Segoe UI", system-ui, sans-serif;
   --font-display: "Space Grotesk Variable", "Segoe UI", system-ui, sans-serif;
+  --font-size-fine: 12px;
+  --font-size-label: 13px; /* labels and controls */
+  --font-size-body: 14px;
+  --font-size-title: 30px; /* page title, number of a block */
+  --font-size-summary: 44px; /* the summary number */
 
   /* Spacing */
   --space-1: 4px;

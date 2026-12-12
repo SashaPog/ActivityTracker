@@ -259,7 +259,7 @@ Owner request after 0.5.0, in five steps. Steps 1 (R.1), 2 (R.2) and 3 (R.3) and
     *Result:* all 56 types are generated, so no migration is left. What stays by hand is the command list (R.7).
   - [x] **R.2.3 Async commands (P2).** A check that every `#[tauri::command]` is async; today's sync ones are in the baseline.
     *Done when:* a new sync command makes `check:all` fail.
-  - [ ] **R.2.4 Size tokens in CSS (U6, U7).** stylelint: `font-size` and `border-radius` only through tokens; old raw values in the baseline.
+  - [x] **R.2.4 Size tokens in CSS (U6, U7).** stylelint: `font-size` and `border-radius` only through tokens; old raw values in the baseline.
     *Done when:* a new raw value makes `check:all` fail.
   - [ ] **R.2.5 Unused code (C14).** knip in `check:all`; old findings in the baseline.
     *Done when:* a new unused export makes `check:all` fail.

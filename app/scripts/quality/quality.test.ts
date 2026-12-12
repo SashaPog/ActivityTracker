@@ -10,6 +10,7 @@ import {
 import { valueOf } from "./linters.mjs";
 import type { Finding } from "./repo.mjs";
 import { LIMITS, rustSizes, syncCommands } from "./size.mjs";
+import { selectorAt, styleRule } from "./styles.mjs";
 import { shapeOf } from "./ts-shape.mjs";
 
 const entry = (name: string, value: number, file = "a.rs"): Entry => ({
@@ -113,6 +114,14 @@ it("reads how far a lint goes over its limit", () => {
     ["this block is too nested", 1],
   ];
   for (const [message, value] of messages) expect(valueOf(message)).toBe(value);
+});
+
+it("names a style finding by its property and selector", () => {
+  const text = 'Disallowed value "4px" for property "border-top-left-radius"';
+  expect(styleRule(text)).toBe("stylelint/border-radius");
+  const css = [".a,", ".b {", "  color: red;", "  font-size: 1px;", "}"];
+  expect(selectorAt(css, 4)).toBe(".b");
+  expect(selectorAt(css, 1)).toBe("(file)");
 });
 
 describe("sizes", () => {

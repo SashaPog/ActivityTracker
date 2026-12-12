@@ -15,6 +15,7 @@ export const TOOLS = {
   eslint: join(MODULES, "eslint", "bin", "eslint.js"),
   jscpd: join(MODULES, "jscpd", "run-jscpd.js"),
   prettier: join(MODULES, "prettier", "bin", "prettier.cjs"),
+  stylelint: join(MODULES, "stylelint", "bin", "stylelint.mjs"),
   tsc: join(MODULES, "typescript", "bin", "tsc"),
   vitest: join(MODULES, "vitest", "vitest.mjs"),
 };

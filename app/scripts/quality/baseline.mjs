@@ -9,7 +9,7 @@ export const BASELINE = "quality/baseline.json";
 
 /**
  * @typedef {import("./repo.mjs").Finding} Finding
- * @typedef {"clippy" | "eslint" | "jscpd" | "size"} Tool
+ * @typedef {"clippy" | "eslint" | "jscpd" | "size" | "stylelint"} Tool
  *
  * @typedef {object} Entry
  * @property {string} rule
@@ -27,6 +27,7 @@ export const BASELINE = "quality/baseline.json";
 export function toolOf(rule) {
   if (rule.startsWith("clippy::")) return "clippy";
   if (/^(size|rust)\//.test(rule)) return "size";
+  if (rule.startsWith("stylelint/")) return "stylelint";
   return rule === "jscpd" ? "jscpd" : "eslint";
 }
 

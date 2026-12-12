@@ -4,7 +4,7 @@
 
 ## UI (`src/`)
 
-- **Tokens only:** colors, radii and fonts come from `src/styles/tokens.css` (`docs/DESIGN.md`). No raw values elsewhere.
+- **Tokens only:** colors, radii, font sizes and fonts come from `src/styles/tokens.css` (`docs/DESIGN.md`). No raw values elsewhere.
 - **The UI shows, Rust computes.** Never derive statistics from raw segments; ask for an aggregate.
 - A component does one thing: loading and state in a hook, markup in small components. Many props mean it does too much.
 - `strict` TypeScript, no `any`. Commands are called only through the typed wrappers in `src/api/`. Their types are generated from Rust: never edit `generated.ts`, run `pnpm types:update`.
