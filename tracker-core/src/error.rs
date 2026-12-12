@@ -35,6 +35,19 @@ pub enum Error {
     Os { api: &'static str, code: i32 },
 }
 
+impl Error {
+    /// The file is not a database, or its content is damaged.
+    pub fn is_damaged_database(&self) -> bool {
+        matches!(
+            self,
+            Error::Db(e) if matches!(
+                e.sqlite_error_code(),
+                Some(rusqlite::ErrorCode::NotADatabase | rusqlite::ErrorCode::DatabaseCorrupt)
+            )
+        )
+    }
+}
+
 /// Convenience alias used throughout the crate.
 pub type Result<T, E = Error> = std::result::Result<T, E>;
 

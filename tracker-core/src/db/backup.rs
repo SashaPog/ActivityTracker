@@ -145,6 +145,14 @@ pub fn backup_before_upgrade(
     let Some(db) = read_version(db_path)? else {
         return Ok(None);
     };
+    // This build can't use it, and a backup per attempt would push the real
+    // ones out.
+    if db.schema > SCHEMA_VERSION {
+        return Err(Error::SchemaTooNew {
+            found: db.schema,
+            supported: SCHEMA_VERSION,
+        });
+    }
     if !needs_backup(&db, app_version, SCHEMA_VERSION) {
         return Ok(None);
     }

@@ -232,7 +232,7 @@ Owner request after 0.5.0, in five steps. Only step 1 (R.1) and the quick fixes 
     *Done when:* `rust-version` is the real minimum of the code and the locked crates; `cargo audit` or the lock file shows no yanked `serde`.
   - [x] **R.0.2 Browser titles (O1).** A browser window's title is never stored before its tab is confirmed: no fresh report → no title, as for windows no extension reports.
     *Done when:* tests cover a late incognito report, another profile's older tab, a connected extension without a tab, and no extension; no title reaches `titles`.
-  - [ ] **R.0.3 Database can't be opened (R1).** A clear message box (damaged, newer version, other), then exit.
+  - [x] **R.0.3 Database can't be opened (R1).** A clear message box (damaged, newer version, other), then exit.
     *Done when:* tests cover each message; a damaged and a newer file are tried with a real build.
   - [ ] **R.0.4 Old backups (R6).** An old backup that can't be deleted is logged and doesn't stop the start.
     *Done when:* a test with a locked old backup gets its new backup.

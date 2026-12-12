@@ -5,6 +5,7 @@ mod browser;
 mod commands;
 mod live;
 mod overlay;
+mod startup;
 mod tracking;
 mod tray;
 
@@ -88,24 +89,14 @@ tauri.dev.conf.json (the dev flavour).";
 
 /// Backs the DB up if this build is new to it (SPEC §10.1). On failure the
 /// app stops before anything opens the DB.
-fn backup_or_exit(db_path: &Path, version: &str) {
+fn backup_or_exit(dir: &Path, db_path: &Path, version: &str) {
     match tracker_core::db::backup::backup_before_upgrade(db_path, version, chrono::Utc::now()) {
         Ok(Some(path)) => tracing::info!(
             file = %path.file_name().map(|n| n.to_string_lossy()).unwrap_or_default(),
             "backup made"
         ),
         Ok(None) => {}
-        Err(e) => {
-            tracing::error!(error = %e, "backup before upgrade failed; not starting");
-            error_box(
-                "Activity Tracker",
-                &format!(
-                    "Could not back up the database before upgrading, so the app did not start \
-                     and nothing was changed.\n\n{e}"
-                ),
-            );
-            std::process::exit(1);
-        }
+        Err(e) => startup::fail(startup::Step::Backup, &e, dir),
     }
 }
 
@@ -158,8 +149,10 @@ pub fn run() {
             // Before anything creates it.
             let had_database = db_path.exists();
             let version = app.package_info().version.to_string();
-            backup_or_exit(&db_path, &version);
-            app.manage(start_tracker(&db_path)?);
+            backup_or_exit(&dir, &db_path, &version);
+            let tracker = start_tracker(&db_path)
+                .unwrap_or_else(|e| startup::fail(startup::Step::Open, &e, &dir));
+            app.manage(tracker);
             record_version(&db_path, &version);
             autostart::enable_for_new_install(flavour, had_database, |on| {
                 autostart::apply(app.handle(), on)
