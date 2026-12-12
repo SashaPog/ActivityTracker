@@ -1,9 +1,10 @@
 
 # Tasks
 
-> **Handoff (2026-12-12).**
-> - **Where we are:** phases 1–5 are done; 0.5.0 is released (tag `v0.5.0`). The refactor is running: R.0–R.3 are done and decided, and R.9 turned the design into tasks (R.10–R.19). Nothing after 0.4.1 is pushed.
-> - **Next:** the plan **waits for the owner's review**; no code before that. Then R.10.1. Order: R.10–R.14, phase 6 (starting with the design session 6.0), R.15–R.19, phase 7.
+> **Handoff (2026-12-13).**
+> - **Where we are:** phases 1–5 are done; 0.5.0 is released (tag `v0.5.0`). The refactor is running: R.0–R.3 and the plan (R.9) are done and approved. Nothing after 0.4.1 is pushed.
+> - **Next:** R.10.1. Stop and report after the last R.10 task.
+> - **Order (owner, Dec 13):** the whole refactor first: R.10–R.14 → release 0.5.1, which the owner runs on prod for a while → R.15–R.19 → release 0.5.2. Then the guide (D.1), which the owner reads → testing (T.1) → fixes (F.1) → design sessions (7.0, 6.0, DS.1) → phase 6 → phase 7 → MVP. This file is in that order.
 > - **Owner decisions after R.3:** option C (eight crates); privacy off leaves existing rules working; Sound and Microphone are two switches. Details: section 9 of `docs/TARGET-ARCHITECTURE.md`.
 > - **Owner decisions after R.1:** O1 (incognito title) was high. Old data of a switched-off feature is kept and shown, the feature writes nothing new, and switching privacy off never reveals hidden names.
 > - **Not released yet:** R.0 adds migration 003 (an index), so 0.5.0 can't open a database that a newer build has opened.
@@ -222,9 +223,9 @@ Each phase ends with a **manual check** that a person can do by hand.
 - [x] **5.11 Keep released installers** (owner request). Each release's installer is copied to `releases/<version>/` (gitignored) and never overwritten; RELEASE.md and CLAUDE.md say so; 0.5.0 is marked "not checked on a fresh account".
   *Done when:* `releases/` holds the installers of 0.3.0 to 0.5.0, with the same hashes as in `target/`.
 
-## Refactor (around phase 6)
+## Refactor (before phase 6)
 
-Owner request after 0.5.0. Audit (R.1), quick fixes (R.0), rules (R.2), design (R.3) and plan (R.9) come first; the work itself is R.10–R.19, with phase 6 in the middle.
+Owner request after 0.5.0. Audit (R.1), quick fixes (R.0), rules (R.2), design (R.3) and plan (R.9) come first; the work itself is R.10–R.19, with a release after step 4 and one at the end.
 
 - [x] **R.1 Audit of the current code** (docs only). `docs/ARCHITECTURE.md`: how the code is built today. `docs/AUDIT.md`: findings in 12 areas with place, reason, severity and fix size; what blocks features that can be turned off, and what would block plugins.
   *Done when:* both files exist, every finding has a place, severity and size, and the summary lists the top 10 and the health per area. **Owner review:** done (Dec 12), see R.0.
@@ -266,10 +267,10 @@ Owner request after 0.5.0. Audit (R.1), quick fixes (R.0), rules (R.2), design (
     *Done when:* a new unused export makes `check:all` fail.
 
 - [x] **R.3 Target architecture** (refactor step 3; docs only, no code). `docs/TARGET-ARCHITECTURE.md`: a small core that is always on, modules that can be switched off at runtime, boundaries the compiler checks, the Collector split up, and room for plugins, a widget grid and a generated settings page. Two or three options with diagrams, pros and cons, effort, risks, and the effect on tests, speed and phases 6/7; one is recommended.
-  *Done when:* every high and medium finding of `docs/AUDIT.md` is solved by the design or assigned to a task, and the owner has chosen an option. **Owner decisions (Dec 12):** option C; privacy off leaves existing rules working; steps 1–4, then phase 6, then 5–8; sound and microphone are two switches. Recorded in its section 9.
+  *Done when:* every high and medium finding of `docs/AUDIT.md` is solved by the design or assigned to a task, and the owner has chosen an option. **Owner decisions (Dec 12):** option C; privacy off leaves existing rules working; steps 1–4, then phase 6, then 5–8 (changed on Dec 13: all steps before phase 6); sound and microphone are two switches. Recorded in its section 9.
 
 - [x] **R.9 The plan for steps 1–8** (refactor step 4; docs only). R.10–R.19 below; every audit finding has a task or a reason (`docs/AUDIT.md`, "Where each finding goes"); phases 6–8 checked against the new architecture.
-  *Done when:* every finding has a task or a reason, and every entry of `quality/baseline.json` is assigned to exactly one task. **Owner review:** open.
+  *Done when:* every finding has a task or a reason, and every entry of `quality/baseline.json` is assigned to exactly one task. **Owner review:** approved (Dec 13), with a stricter R.10.2 and the new order.
 
 R.6, R.7 and R.8 from earlier plans are now part of the steps: R.6 → R.14.2, R.7 → R.16.2, R.8.1 → R.17.4, R.8.2 → R.17.8, R.8.3 → R.15.1, R.8.4 → R.15.5 and R.16.3, R.8.5 → R.19.2.
 
@@ -279,6 +280,7 @@ Design: `docs/TARGET-ARCHITECTURE.md`. For every task below:
 
 - **Nothing changes for the user,** unless the task says so under *Changes*.
 - **Existing tests are moved, not rewritten.** A changed expectation is a changed behavior: stop and ask.
+- **Every change under *Changes* also goes into `CHANGELOG.md`,** under the next release, in the same commit.
 - **Baseline** names the entries of `quality/baseline.json` that are gone afterwards. "None" means a task without old violations; the list still may not grow.
 - **Docs in the same commit:** `docs/ARCHITECTURE.md` describes the code as it is after the task, with stale parts removed. A behavior that changes is updated in the spec.
 - Sizes: S up to half a day, M one to three days.
@@ -290,19 +292,19 @@ Design: `docs/TARGET-ARCHITECTURE.md`. For every task below:
 | 3. Collector | R.12 | 204 |
 | 4a. Settings | R.13 | 198 |
 | 4b. Reading | R.14 | 157 |
-| **Phase 6** | 6.0–6.7 | 157 or fewer |
+| **Release 0.5.1** | R.14.5 | 157 |
 | 5. Modules | R.15 | 143 |
 | 6. Shell | R.16 | 125 |
 | 7. UI | R.17 | 20 |
 | 8. Overlay widgets | R.18 | 6, all low |
-| Loose ends | R.19 | 1: the allowed `expect` at startup |
+| Loose ends, **release 0.5.2** | R.19 | 1: the allowed `expect` at startup |
 
 ### Step 1: safety net
 
 - [ ] **R.10.1 Collector tests in their own file (T7).** S. `collector/tests.rs`. The file in `proptest-regressions/` moves along, or its saved cases are no longer run.
   *Baseline:* −1: `too_many_arguments` of the test helper `bg` (S8).
   *Done when:* the same 96 tests run from the new file, and the saved cases are still read; all tests green, `check:all` passes.
-- [ ] **R.10.2 Recorded days.** M. A generator makes random days from fixed seeds: app and tab switches, idle time, sound, microphone, video, lock, sleep, clock changes, pauses, late samples. Today's collector writes its rows and live snapshots for them to a committed file (under 1 MB). Every later collector has to give the same. So no second copy of the old collector is kept; new random days are covered by the property test.
+- [ ] **R.10.2 Recorded days.** M. A generator makes 1,000 random days from fixed seeds. Owner: they must cover the hard cases: pending time and the AFK rewrite, passive signals and the cap, away (lock, sleep, disconnect), gaps and clock jumps, pause, browser tabs with incognito and disowned windows, background layers; which cases are covered is listed. Today's collector writes its rows and live snapshots for them to a committed file (under 1 MB). Every later collector has to give the same. So no second copy of the old collector is kept; new random days are covered by the property test.
   *Baseline:* none.
   *Done when:* each kind of event occurs in the recorded days; a deliberate error in merging, pending time and background layers each makes the test fail; all tests green, `check:all` passes.
 - [ ] **R.10.3 Large history (T4).** S. A generated year in the query tests. They compare results with a simple reference sum, and check how many rows SQLite visits, not the time, so that they don't depend on the PC.
@@ -393,9 +395,11 @@ The recorded days (R.10.2) give the same rows after each task.
   *Baseline:* no entry gone; the value of `run` falls (S4).
   *Done when:* a test compares the manifest with the registered commands; the overlay gets an error for `settings_set`; all tests green, `check:all` passes.
 
-**Then phase 6,** starting with the design session 6.0.
+- [ ] **R.14.5 Release 0.5.1** (owner, Dec 13). Per `docs/RELEASE.md`. The first release with the new crates and collector and with migration 003, so the upgrade is tried from every older release. The owner then runs it on prod for a while.
+  *Baseline:* none.
+  *Done when:* the checklist is reported point by point; the totals of past days are the same before and after the upgrade.
 
-### Step 5: modules (after phase 6)
+### Step 5: modules (after release 0.5.1)
 
 With every module on, nothing changes.
 
@@ -417,9 +421,7 @@ With every module on, nothing changes.
 - [ ] **R.15.6 Background layers and overlay as modules (A1).** M. Background needs Sound: without it, it is off too.
   *Baseline:* none.
   *Done when:* the property test switches all modules at random moments: no overlaps, no rows of a module that is off, no time rewritten that was recorded before; all tests green, `check:all` passes.
-- [ ] **R.15.7 Privacy as a module (A1).** S. Owner decision: off removes the rules page, the "Hide…" entries and new rules. Existing rules keep working. A rule stops only when it is deleted, with the PIN; for that, privacy is switched on again. Private mode follows the decision in 6.0.
-  *Baseline:* none.
-  *Done when:* a test with privacy off shows that a hidden site stays hidden in new rows, the live view, the overlay and the tray; all tests green, `check:all` passes.
+R.15.7 (privacy as a module) is in phase 6: it needs the privacy feature.
 
 ### Step 6: shell
 
@@ -480,11 +482,40 @@ With every module on, nothing changes.
 - [ ] **R.19.3 Close the refactor.** S. `TARGET-ARCHITECTURE.md` is merged into `ARCHITECTURE.md` (with its "seams for later") and removed. `AUDIT.md` gets a final state per finding.
   *Baseline:* none.
   *Done when:* only the allowed `expect` is left in the baseline; every finding is closed, belongs to a later task or is "won't fix"; all tests green, `check:all` passes.
+- [ ] **R.19.4 Release 0.5.2** (owner, Dec 13). Per `docs/RELEASE.md`.
+  *Baseline:* none.
+  *Done when:* the checklist is reported point by point; every module can be switched off and on in the installed app.
 
-## Phase 6: Privacy: ignore, aliases with hashes, PIN
+## Guide (after release 0.5.2)
 
-Checked against the new architecture in R.9. It starts after R.14 and before the modules (R.15). For all its tasks: rules live in the privacy gate of `tracker-engine`, Win32 calls in `tracker-win`. Commands are async, in a file of their own, and allowed only for the dashboard window (R.14.4). New UI and extension code gets its own files: `App.css`, `Dashboard.tsx`, `tray.rs`, `lib.js` and `background.js` are over their limits and may not grow.
+- [ ] **D.1 Developer guide and decisions** (owner request, Dec 13; docs only). Written for a beginner who knows neither Rust nor the project.
+  - **`docs/guide/`:** from the big picture down to each feature and module: what it does, how it works step by step, how data flows, why it is built this way; diagrams, small examples, a glossary (segment, heartbeat, pending, passive, layer, gate, …).
+  - **`docs/decisions/`:** one ADR per important decision so far (Rust + Tauri, SQLite, one process, Raw Input, retroactive AFK, native messaging, privacy gate, option C, ratchet baseline, …): context, options, decision, consequences.
+  - **Format:** Markdown, built into a static site with mdBook: sidebar, search, Mermaid diagrams (`mdbook-mermaid`), callouts (`mdbook-admonish`), light and dark, readable on a phone. `pnpm docs:serve` (live preview) and `pnpm docs:build`; the output is gitignored, works offline, and loads no remote fonts or scripts. It links the generated Rust API docs (`cargo doc`).
+  - **Structure:** many short pages, never one long one. Sidebar: Start here · Big picture · Features (one page each: AFK, passive, browser, video, background, overlay, pause, …) · Modules (one page per crate) · How-to (add a setting, add a module, cut a release, …) · Decisions (one ADR per page) · Glossary.
+  - **Every page:** an "In short" box (3–5 lines) at the top; short sections with headings, diagrams and callouts ("Why", "Watch out"); deep details in collapsible blocks; "Read next" links at the end. One or two screens; longer pages are split.
 
+  *Done when:* every feature and crate has a page and every decision an ADR; the built site works offline with no request to the network; no link is dead.
+
+Then the owner reads it (no task).
+
+## Testing (after the guide)
+
+- [ ] **T.1 Test plan and long runs** (owner request, Dec 13).
+  - `docs/TESTING.md`: a test plan derived from the guide, and a manual checklist for the owner per feature, grouped so that it can be done in parts, each item with its expected result.
+  - A coverage report, and its gaps filled.
+  - Runs of several hours with a game, video, tab and app switches, sleep and lock; memory and CPU go into `docs/PERF.md` next to the numbers of R.15.1 (P9).
+  - Edge cases: sleep, clock change, a damaged or full database, hundreds of tabs, many profiles, module switches at random moments.
+
+  *Done when:* each edge case has a test or a recorded manual run; the numbers are compared with the budgets in SPEC §0; every problem found is listed for F.1.
+- [ ] **F.1 Fixes from the tests.** Split into tasks once the results of T.1 and of the owner's checklist are there.
+
+## Design sessions (before phase 6)
+
+Docs only, no code. In this order.
+
+- [ ] **7.0 Categories design session** (owner request after 4.7; §5.3, §9.5; docs only, no code). Categories must be deeply customizable: own categories and sub-categories, drag and drop of apps / sites / pages into a category (which creates a rule), possibly tags alongside the one category, custom groups. Write the options into the spec first (data model, rule creation from drag and drop, tags vs. one category, groups, effect on stats, overlay D and reports, and what happens to time recorded while categories are off), each with pros and cons; no code. The owner decides before 7.1 starts.
+  *Done when:* §5.3 / §9.5 list the options and the owner's decision is recorded here; 7.1–7.4 and 7.12 updated to match.
 - [ ] **6.0 Privacy design session** (owner request after R.1; like 7.0: docs only, no code; before 6.1). Levels per rule: **Normal** / **Hidden** (stored, shown only with the PIN) / **Alias** / **Ignore**. An incognito setting: not tracked / time only / full. More decisions:
   - **Browser titles without the extension** (owner, after R.0). Since R.0.2 a Chromium window's title is never stored unless the extension confirms its tab. Keep it so, or let the owner allow titles?
   - **Firefox private windows** (owner, after R.0). To the app Firefox is an ordinary app until 8.11, so its window titles are stored, those of private windows too. Store no Firefox titles, recognize private windows, or leave it?
@@ -493,6 +524,13 @@ Checked against the new architecture in R.9. It starts after R.14 and before the
 
   Write the options into SPEC §6 first (data model, what is stored, what each screen shows, effect on the PIN and on existing data), each with pros and cons. The table `privacy_rules` allows only `alias` and `ignore` today, and segments have no mark for Hidden, so that level needs a migration.
   *Done when:* §6 lists the options, the owner's decision is recorded here, and 6.1–6.7 are updated to match.
+- [ ] **DS.1 Page design session** (owner request, Dec 13): the design of the pages, after 7.0 and 6.0 have decided what they show. Scope to be agreed with the owner at the start.
+  *Done when:* the decisions are in `docs/DESIGN.md` and SPEC §9, and the UI tasks of phases 6 and 7 are updated to match.
+
+## Phase 6: Privacy: ignore, aliases with hashes, PIN
+
+Checked against the new architecture in R.9. It starts after the design sessions. For all its tasks: rules live in the privacy gate of `tracker-engine`, Win32 calls in `tracker-win`. Commands are async, in a file of their own, and allowed only for the dashboard window (R.14.4).
+
 - [ ] **6.1 DPAPI + salt.** DPAPI calls (protect/unprotect) in `tracker-win`; the engine gets them through a small trait, which is also its test seam. `salt.bin` creation; hash `sha256(salt ‖ addr)` as hex.
   *Done when:* tests: round-trip DPAPI, a stable hash for the same salt/input, different hashes for different salts.
 - [ ] **6.2 Rule engine.** Matching (`url`/`domain` with wildcard/`title`/`app`), precedence, ignore-beats-alias, as a pure function in the privacy gate: `Draft` → `Cleared`, implementing the §6.3 table. If a rule can't be decrypted, nobody knows what it hides: 6.0 defines which time then becomes "Private time".
@@ -501,19 +539,19 @@ Checked against the new architecture in R.9. It starts after R.14 and before the
   *Done when:* tests assert that no title, URL or app of an ignored/aliased target reaches the writer, in all layers; live snapshot, tray, popup and overlay show the alias or "Private time"; a scripted run finds no test title, URL or hidden app in the log output.
 - [ ] **6.4 PIN.** Argon2id set/verify, unlock session (5 min / window close), throttling with persisted lockout, 🔒 checks on commands. The general `settings_set` must refuse the PIN keys (R.13.1).
   *Done when:* tests cover the lockout doubling, that locked commands return `PinRequired`, that no other command can change or remove the PIN, and that the overlay window can't call any of them.
-- [ ] **6.5 Privacy screen.** Rules/aliases/blacklist/PIN UI per §9.6, the neutral-alias hint, threat-model text, "remove past data" (🔒). Built as a folder of its own, so that R.17.2 only adds its manifest.
+- [ ] **6.5 Privacy screen.** Rules/aliases/blacklist/PIN UI per §9.6, the neutral-alias hint, threat-model text, "remove past data" (🔒). A UI module with a manifest (R.17.2).
   *Done when:* **manual check:** alias `reddit.com` → "Reading"; browse Reddit; the dashboard shows "Reading" only; `sqlite3` shows no reddit title/URL rows created after the rule. (Categories for aliases come with 7.2.)
 - [ ] **6.6 Quick add + private mode.** Extension "Hide this site" (Ignore/Alias…, alias list via `get_aliases`; the messages exist already, D6), tray "Hide current app", private mode toggle (🔒 to turn off early). The button's fixed text "coming in 0.6" goes away (U5).
   *Done when:* **manual check:** hide a site from the popup, and the next visit to it records nothing; private mode records only "Private time".
-- [ ] **6.7 Release 0.6.0** (added in R.9: phases 3–5 ended with one). Per `docs/RELEASE.md`. It is the first release with the new crates and collector and with migration 003, so the upgrade is tried from every older release.
+- [ ] **R.15.7 Privacy as a module (A1).** S. Owner decision: off removes the rules page, the "Hide…" entries and new rules. Existing rules keep working. A rule stops only when it is deleted, with the PIN; for that, privacy is switched on again. Private mode follows the decision in 6.0.
+  *Done when:* a test with privacy off shows that a hidden site stays hidden in new rows, the live view, the overlay and the tray; all tests green, `check:all` passes.
+- [ ] **6.7 Release 0.6.0** (added in R.9: phases 3–5 ended with one). Per `docs/RELEASE.md`.
   *Done when:* the checklist is reported point by point; the totals of past days are the same before and after the upgrade.
 
 ## Phase 7: Categories, timeline, detailed and intermediate modes, weekly report
 
-Checked against the new architecture in R.9. It starts after R.19. Categories and reports are modules with a crate each, a switch, and their own UI folder with a manifest; switched off, their data is kept and not shown. All numbers read the one definition of counted time, so hidden time stays hidden in them.
+Checked against the new architecture in R.9. It starts after phase 6; its design session 7.0 comes before phase 6. Categories and reports are modules with a crate each, a switch, and their own UI folder with a manifest; switched off, their data is kept and not shown. All numbers read the one definition of counted time, so hidden time stays hidden in them.
 
-- [ ] **7.0 Categories design session** (owner request after 4.7; §5.3, §9.5; docs only, no code). Categories must be deeply customizable: own categories and sub-categories, drag and drop of apps / sites / pages into a category (which creates a rule), possibly tags alongside the one category, custom groups. Write the options into the spec first (data model, rule creation from drag and drop, tags vs. one category, groups, effect on stats, overlay D and reports, and what happens to time recorded while categories are off), each with pros and cons; no code. The owner decides before 7.1 starts.
-  *Done when:* §5.3 / §9.5 list the options and the owner's decision is recorded here; 7.1–7.4 and 7.12 updated to match.
 - [ ] **7.1 Categories core.** Crate `tracker-categories`: category tree + rules resolution (§5.3), seed data, write-time categorization, background re-apply job in batches. A stage sets the category on the draft, where the names are known; the privacy gate then drops it, or replaces it with the alias's category.
   *Done when:* precedence tests pass; an ignored app's category is never stored; changing a rule recategorizes 100k fixture segments in < 5 s without blocking the collector; the module's switch is in the property test of R.15.6.
 - [ ] **7.2 Categories screen.** Tree editor, rules list, rule test box, re-apply progress. The privacy screen gets the category of an alias.

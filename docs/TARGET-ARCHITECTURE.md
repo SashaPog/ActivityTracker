@@ -263,15 +263,15 @@ Each step is a group of small tasks with their own commits; the app works and `c
 | 3. Collector | R.12 | Split into the ten parts; draft, gate, stages | L | D1, D2, S7, R5 |
 | 4a. Settings | R.13 | Settings table, one way to apply | M | A5, P4 |
 | 4b. Reading | R.14 | Async commands, two readers, one definition of counted time, permissions per window | L | P2, P3, R4, C1, D5, S5, O3, Z1 |
-| **Phase 6** | 6.0–6.7 | Privacy, starting with the design session | – | – |
+| **Release 0.5.1** | R.14.5 | Runs on the owner's PC for a while | – | – |
 | 5. Modules | R.15 | Module table and host, sources, stop for pipe and registration, switches | L | A1, D3 |
 | 6. Shell | R.16 | Commands by module, typed commands, startup steps, DTO copies removed | M | A7, C2, C4, S4 |
 | 7. UI | R.17 | Manifests, settings hook and rows, components and CSS split, tokens | L | A8, S1, S2, S11, U6, U8, T1 |
 | 8. Overlay widgets | R.18 | Table of widgets, sizes from Rust | M | A4, C11 |
 
-R.19 collects the loose ends. Permissions per window were planned for step 6; they come before phase 6, because the PIN needs them.
+R.19 collects the loose ends and ends with release 0.5.2. Permissions per window were planned for step 6; they stay in step 4b.
 
-Phase 6 needs steps 1–4, because the gate and the single definition of counted time are what it builds on. Steps 5–8 come after it.
+Phase 6 needs steps 1–4, because the gate and the single definition of counted time are what it builds on. It comes after all eight steps ([decision 3](#9-decisions)), so privacy starts as a module with its own switch (R.15.7, done in phase 6).
 
 **Option A** drops most of step 2 and adds the import check. **Option B** makes steps 2 and 5 about twice as large.
 
@@ -284,7 +284,7 @@ Phase 6 needs steps 1–4, because the gate and the single definition of counted
 | A switch at a bad moment (pending time, away, paused) | The property test switches modules at random and checks for overlaps and for rows of a module that is off |
 | An old extension keeps trying to connect | It shows "not running", as without the app. Newer ones learn "switched off" before the pipe closes |
 | Someone goes back to an older version | Already impossible from the next release to 0.5.0 or older (migration 003). Steps 1–8 plan no further schema change, and older code ignores settings it doesn't know |
-| The refactor takes much longer than thought | Each step stands alone; after step 4 we can stop and do phase 6 |
+| The refactor takes much longer than thought | Each step stands alone; after step 4 (release 0.5.1) we can stop and do phase 6 |
 
 ### Seams for later, not built now
 
@@ -334,7 +334,14 @@ Made by the owner on 2026-12-12.
 
 1. **Option C,** the mix of eight crates.
 2. **Privacy off: existing rules keep working.** Off only removes the rules page, the "Hide…" entries and new rules. A rule stops only when it is deleted, with the PIN. So switching the module off never makes anything visible, and no rule can be paused.
-3. **Order:** steps 1–4, then phase 6, starting with its design session 6.0, then steps 5–8. The price: switches for modules come after privacy.
+3. **Order** (changed by the owner on 2026-12-13; before, phase 6 came between steps 4 and 5):
+   1. The whole refactor: steps 1–4, release 0.5.1, steps 5–8, release 0.5.2.
+   2. The developer guide (D.1), which the owner reads.
+   3. Testing (T.1) and fixes (F.1).
+   4. Design sessions: categories (7.0), privacy (6.0), pages (DS.1).
+   5. Phase 6, phase 7, MVP.
+
+   The price: privacy comes later. The gain: it is built once, on the finished module system.
 4. **Sound and Microphone are two modules** with two switches. Background layers need only Sound.
 
 The steps are tasks in [`TASKS.md`](TASKS.md). The rules for modules are in SPEC §1.2, §6.7 and §9.7, marked as planned until step 5 builds them.
