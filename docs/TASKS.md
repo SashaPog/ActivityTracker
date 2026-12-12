@@ -4,7 +4,7 @@
 > **Handoff (2026-12-11, third session).**
 > - **Done this session:** 4.9 (Detailed lite), 4.9.1 (Chrome dialogs not private), 4.9.2 (DEV badge, "Tracker not running"), 4.10 (live seconds for sites), 4.10.1 (dashboard "Show seconds", instant refresh, fixed sidebar), 4.10.2 (overlay "Used today", pill shows the site, totals check), 4.10.3 (notification counters stripped), 4.10.4 ("Now" highlight), 4.10.5 (compact session clock), 4.11 (release 0.4.0, tag `v0.4.0`, not pushed).
 > - **Phase 5 done and released as 0.5.0** (Dec 12, tag `v0.5.0`, not pushed). The passive cap is a 0.5.0 post-release check.
-> - **Next:** the owner installs and pushes 0.5.0 and does the open "needs manual check" rows and the post-release checks (RELEASE.md); then phase 6.
+> - **Next:** the owner upgrades prod to 0.5.0, checks the passive cap there and pushes; then a refactor, step 1 (audit), which the owner will send. Phase 6 after that.
 > - **Manual checks:** all of phase 4 passed (owner, Dec 12); `master` pushed up to 0.4.1.
 
 Work **one task at a time**, in order. After each task, run the build, tests and lint (see `CLAUDE.md`) and tick the box. Section numbers (§) refer to `docs/SPEC.md`.
@@ -216,7 +216,9 @@ Each phase ends with a **manual check** that a person can do by hand.
 - [x] **5.9 Every release is shareable** (standing owner rule; §10.1, CLAUDE.md, RELEASE.md). Checklist in RELEASE.md and `pnpm release:check`. Fixed for it: `native-host.exe` needed `VCRUNTIME140.dll` (missing on a fresh Windows), both exes held build paths with the user name; Settings → Tracking explains the extension setup for any browser, the "all websites" access and the reload after an update, and warns while the extension is of another version; the Browser block says where sites come from while there are none.
   *Done when:* `pnpm release:check` passes on a release build; the first-run screens are readable without data.
 - [x] **5.10 Release 0.5.0** (end of phase 5). Version `0.5.0`, CHANGELOG, installer, tag `v0.5.0`, per `docs/RELEASE.md` with its "Shareable release" checklist; includes autostart for new installs (4.14). The owner installs and pushes.
-  *Done when:* the checklist is run and its results are in RELEASE.md. **Manual check** (open): the rows marked "needs manual check" there, before 0.5.0 is given to anyone; then the 0.5.0 post-release checks on the owner's PC.
+  *Done when:* the checklist is run and its results are in RELEASE.md. **Manual check** (open): the 0.4.1 → 0.5.0 upgrade and the passive cap on the owner's prod. Deferred until a release is shared: first start on a fresh account, Windows 10, SmartScreen and antivirus (P.4).
+- [x] **5.11 Keep released installers** (owner request). Each release's installer is copied to `releases/<version>/` (gitignored) and never overwritten; RELEASE.md and CLAUDE.md say so; 0.5.0 is marked "not checked on a fresh account".
+  *Done when:* `releases/` holds the installers of 0.3.0 to 0.5.0, with the same hashes as in `target/`.
 
 ## Phase 6: Privacy: ignore, aliases with hashes, PIN
 

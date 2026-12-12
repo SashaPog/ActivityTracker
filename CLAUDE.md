@@ -58,6 +58,7 @@ cd app && pnpm db:copy-prod           # copy the prod DB into dev (dev app must 
   - looks intentional on an empty DB (first run, no extension), without errors;
   - explains the extension setup inside the app (Settings → Tracking).
 - Follow `docs/RELEASE.md` and run its "Shareable release" checklist for every release. Report how each point was checked, and say what was not.
+- After each release, copy the installer to `releases/<version>/` (gitignored, outside `target/`). Never overwrite or rebuild a released installer.
 
 ## Coding rules
 - **Keep logic pure and testable.**

@@ -22,12 +22,15 @@ and others already run older ones. So step 6 below is part of every release.
    `native-host` (release) first and bundles it and `browser-extension/`
    with the app (`tauri.bundle.conf.json`). It writes
    `target/release/bundle/nsis/Activity Tracker_<version>_x64-setup.exe`.
-   Never build before step 2: it would overwrite the last release's
-   installer. Keep the installers of all releases, the checks below use them.
+   Never build before step 2: the file would carry the last release's name.
 6. Run `pnpm release:check` and the "Shareable release" checklist below.
 7. Commit (`<task>: release <version>`) and tag: `git tag v<version>`.
    The owner pushes both: `git push origin master --tags`.
-8. Install: run the setup exe (per-user, no admin). The app's first start
+8. Copy the installer to `releases/<version>/` (gitignored, outside
+   `target/`). **Never overwrite or rebuild a released installer:** if the
+   folder has one already, stop; a fix gets a new version. The upgrade checks
+   use the installers from there.
+9. Install: run the setup exe (per-user, no admin). The app's first start
    on the new version backs up the database to
    `%LOCALAPPDATA%\com.activitytracker.app\backups\` before migrating.
 
@@ -60,17 +63,21 @@ setup (`/S`) is safe there: it does not start the app.
 
 ### Results
 
-**0.5.0** (Dec 12, 2026), with a temporary standard user, deleted afterwards:
+**0.5.0** (Dec 12, 2026): **not checked on a fresh account.** The installer ran
+under a temporary standard user (deleted afterwards), but the app was not
+started there. Owner's decision: the first start on a fresh account, Windows
+10, SmartScreen and antivirus are deferred until a release is actually shared;
+the real 0.4.1 → 0.5.0 upgrade and the passive cap are checked on the owner's prod.
 
 | Check | Result |
 |---|---|
 | 1 `release:check`, also on the files inside the setup exe | passed |
 | 2 silent install without admin rights, uninstall | passed |
-| 2 first start, log, autostart on and after sign-in, native host | **needs manual check** |
-| 3 first run | screens rendered with empty made-up data: passed; in the installed app: **needs manual check** |
+| 2 first start, log, autostart on and after sign-in, native host | **not checked**, deferred until sharing |
+| 3 first run | screens rendered with empty made-up data: passed; in the installed app: **not checked**, deferred until sharing |
 | 4 setup over 0.4.1 and 0.3.0 | passed: files replaced, stand-in data and autostart entry untouched |
 | 4 database made by the 0.4.1 and 0.3.0 code, opened by the 0.5.0 code | passed: backup made, all rows equal |
-| 4 installed app upgraded with its own recorded data | **needs manual check** |
+| 4 installed app upgraded with its own recorded data | 0.4.1: **open**, on the owner's prod; 0.3.0: not checked |
 | 5 setup text followed in a browser, reload reminder | **needs manual check** |
 | 6 CHANGELOG | passed |
 

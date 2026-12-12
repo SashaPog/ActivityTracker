@@ -8,3 +8,6 @@ dist/
 .idea/shelf/
 .idea/usage.statistics.xml
 /browser-extension-dev/
+
+# Released installers, kept by version (docs/RELEASE.md)
+/releases/
