@@ -2,10 +2,34 @@
 
 One entry per release (SPEC §10.1). Versions are `0.<phase>.<n>`.
 
-## Unreleased
+## 0.5.0 (2026-12-12)
 
+Passive time, background sound and video, and idle settings per app.
+
+**After updating:** open `chrome://extensions` (Edge: `edge://extensions`)
+and click reload (↻) on Activity Tracker; Settings → Tracking reminds you
+until it is done. The browser now lists "Read and change all your data on all
+websites": the extension looks on pages only for whether a video is playing
+and tells only the app. Nothing leaves your PC.
+
+- Passive time: without input, time counts as Passive instead of AFK while a
+  video plays in a tab you can see (also muted or on another monitor), the app
+  in front plays sound or is fullscreen, or the microphone is in use. In games
+  only a video or the microphone counts. A paused video is AFK.
+- Passive limit: without input for longer than 3 hours (1 to 24 in Settings →
+  Tracking) time is AFK even if a video still plays.
+- "In the background" on the dashboard: Watching (a video you can see beside
+  the window in front) and Listening (music apps, background tabs, covered
+  windows). Not part of used time.
+- Settings → Tracking: idle thresholds for apps, browsers and games, and for
+  each app its kind, threshold and passive rule.
+- Gamepad input (XInput) counts as activity.
 - New installs start with Windows by default (Settings → General turns it
   off). Updates keep your choice.
+- Settings → Tracking explains the extension setup step by step, also for
+  Edge, and says when the extension has to be reloaded.
+- Fix: the browser connection did not start on PCs without the Visual C++
+  runtime.
 
 ## 0.4.1 (2026-12-12)
 

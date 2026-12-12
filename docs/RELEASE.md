@@ -53,6 +53,31 @@ virtual machine or a temporary standard user, never the owner's own account.
    running, the page asks to reload it.
 6. `CHANGELOG.md` says what a user has to do after the update.
 
+Starting the app needs a real sign-in as the test user. Never start it as
+another user from the owner's desktop (`runas`): it would share the running
+prod app's single-instance lock and record the owner's screen. The silent
+setup (`/S`) is safe there: it does not start the app.
+
+### Results
+
+**0.5.0** (Dec 12, 2026), with a temporary standard user, deleted afterwards:
+
+| Check | Result |
+|---|---|
+| 1 `release:check`, also on the files inside the setup exe | passed |
+| 2 silent install without admin rights, uninstall | passed |
+| 2 first start, log, autostart on and after sign-in, native host | **needs manual check** |
+| 3 first run | screens rendered with empty made-up data: passed; in the installed app: **needs manual check** |
+| 4 setup over 0.4.1 and 0.3.0 | passed: files replaced, stand-in data and autostart entry untouched |
+| 4 database made by the 0.4.1 and 0.3.0 code, opened by the 0.5.0 code | passed: backup made, all rows equal |
+| 4 installed app upgraded with its own recorded data | **needs manual check** |
+| 5 setup text followed in a browser, reload reminder | **needs manual check** |
+| 6 CHANGELOG | passed |
+
+Not covered: a PC without WebView2 or the Visual C++ runtime (this PC has
+both), Windows 10, SmartScreen and antivirus (task P.4). The 0.4.1 setup used
+was rebuilt from the tag `v0.4.1`.
+
 ## Update
 
 Run the new setup exe over the installed app. Quit the app from the tray

@@ -3,8 +3,8 @@
 
 > **Handoff (2026-12-11, third session).**
 > - **Done this session:** 4.9 (Detailed lite), 4.9.1 (Chrome dialogs not private), 4.9.2 (DEV badge, "Tracker not running"), 4.10 (live seconds for sites), 4.10.1 (dashboard "Show seconds", instant refresh, fixed sidebar), 4.10.2 (overlay "Used today", pill shows the site, totals check), 4.10.3 (notification counters stripped), 4.10.4 ("Now" highlight), 4.10.5 (compact session clock), 4.11 (release 0.4.0, tag `v0.4.0`, not pushed).
-> - **Phase 5 done** (Dec 12, not released): 5.1–5.4.2 checked by the owner except the passive cap; 5.5 passed; 5.6.1 passed; the passive cap is a 0.5.0 post-release check.
-> - **Next:** that check, then release 0.5.0 when the owner says so. It also ships autostart on by default (4.14; there is no 0.4.2).
+> - **Phase 5 done and released as 0.5.0** (Dec 12, tag `v0.5.0`, not pushed). The passive cap is a 0.5.0 post-release check.
+> - **Next:** the owner installs and pushes 0.5.0 and does the open "needs manual check" rows and the post-release checks (RELEASE.md); then phase 6.
 > - **Manual checks:** all of phase 4 passed (owner, Dec 12); `master` pushed up to 0.4.1.
 
 Work **one task at a time**, in order. After each task, run the build, tests and lint (see `CLAUDE.md`) and tick the box. Section numbers (§) refer to `docs/SPEC.md`.
@@ -215,6 +215,8 @@ Each phase ends with a **manual check** that a person can do by hand.
   *Done when:* starting dev after an edit in `browser-extension/` updates `browser-extension-dev/` and prints the reload reminder; starting it again prints "up to date".
 - [x] **5.9 Every release is shareable** (standing owner rule; §10.1, CLAUDE.md, RELEASE.md). Checklist in RELEASE.md and `pnpm release:check`. Fixed for it: `native-host.exe` needed `VCRUNTIME140.dll` (missing on a fresh Windows), both exes held build paths with the user name; Settings → Tracking explains the extension setup for any browser, the "all websites" access and the reload after an update, and warns while the extension is of another version; the Browser block says where sites come from while there are none.
   *Done when:* `pnpm release:check` passes on a release build; the first-run screens are readable without data.
+- [x] **5.10 Release 0.5.0** (end of phase 5). Version `0.5.0`, CHANGELOG, installer, tag `v0.5.0`, per `docs/RELEASE.md` with its "Shareable release" checklist; includes autostart for new installs (4.14). The owner installs and pushes.
+  *Done when:* the checklist is run and its results are in RELEASE.md. **Manual check** (open): the rows marked "needs manual check" there, before 0.5.0 is given to anyone; then the 0.5.0 post-release checks on the owner's PC.
 
 ## Phase 6: Privacy: ignore, aliases with hashes, PIN
 
