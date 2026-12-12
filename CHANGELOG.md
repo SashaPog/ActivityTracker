@@ -2,6 +2,18 @@
 
 One entry per release (SPEC §10.1). Versions are `0.<phase>.<n>`.
 
+## Unreleased
+
+- Privacy: a browser window's title is only stored once the extension confirms
+  which tab it shows. An incognito title could be stored for a moment before.
+  Without the extension, browser time has no titles any more.
+- If the database can't be opened (damaged, or from a newer version), the app
+  says so and what to do, instead of disappearing.
+- An old backup that can't be deleted no longer stops the start after an update.
+- The dashboard and overlay stay fast however long the history gets.
+- Settings → About shows the version and the licenses. Activity Tracker is under
+  the MIT License.
+
 ## 0.5.0 (2026-12-12)
 
 Passive time, background sound and video, and idle settings per app.

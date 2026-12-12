@@ -2,6 +2,8 @@
 
 Refactor step 1, 2026-12-12, at commit `f0a6329` (0.5.0). Findings only: no code was changed, and no new architecture or task list is proposed here. How the code is built: [`ARCHITECTURE.md`](ARCHITECTURE.md).
 
+**Fixed since, in task R.0** (the findings below are kept as written): R1, R2 (panics are logged; no restart yet), R6, R10, O1, P1, P5, L1, L3, X2.
+
 ## Summary
 
 **The code is sound; the way it is put together is not ready for optional features.** The logic is pure, well tested and careful with privacy. Three things need attention: query cost that grows with history, database and registry work on the main thread, and features wired by direct calls in every layer.
