@@ -3,7 +3,7 @@
 // are what makes a "god object" (AUDIT D1). Explained in docs/QUALITY.md.
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
-import { repoFiles, ROOT } from "./repo.mjs";
+import { GENERATED, repoFiles, ROOT } from "./repo.mjs";
 import { rustShape } from "./rust-shape.mjs";
 import { isTestFile, lineCount, tsShape } from "./ts-shape.mjs";
 
@@ -115,7 +115,7 @@ export function sizeFindings(only) {
   return [
     ...(rust ? rustSizes(rustShape()) : []),
     ...repoFiles("*.ts", "*.tsx", "*.js", "*.mjs")
-      .filter((f) => wanted(f) && !isTestFile(f))
+      .filter((f) => wanted(f) && !isTestFile(f) && f !== GENERATED)
       .flatMap(scriptSizes),
     ...repoFiles("*.css").filter(wanted).flatMap(cssSizes),
   ].filter((f) => wanted(f.file));

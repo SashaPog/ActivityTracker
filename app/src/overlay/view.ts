@@ -1,4 +1,4 @@
-import type { TodayStates } from "../api/overlay";
+import type { TodayStates } from "../api/generated";
 
 /**
  * A session clock (SPEC §9.10), compact (task 4.10.5): "0:22", "12:05",

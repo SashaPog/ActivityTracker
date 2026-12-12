@@ -254,8 +254,9 @@ Owner request after 0.5.0, in five steps. Steps 1 (R.1), 2 (R.2) and 3 (R.3) and
 
   - [x] **R.2.1 Owner review: nesting.** R.2 is accepted. `excessive_nesting` goes from 4 to 5: a method may nest three blocks.
     *Done when:* the baseline lost the entries that are fine now, and gained none.
-  - [ ] **R.2.2 TypeScript types from Rust (T3, C2).** The types of commands and events are generated from the Rust DTOs; a check fails when the generated files are out of date. A big migration of the hand-written types becomes its own task.
+  - [x] **R.2.2 TypeScript types from Rust (T3, C2).** The types of commands and events are generated from the Rust DTOs; a check fails when the generated files are out of date. A big migration of the hand-written types becomes its own task.
     *Done when:* a renamed Rust field makes `check:all` fail.
+    *Result:* all 56 types are generated, so no migration is left. What stays by hand is the command list (R.7).
   - [ ] **R.2.3 Async commands (P2).** A check that every `#[tauri::command]` is async; today's sync ones are in the baseline.
     *Done when:* a new sync command makes `check:all` fail.
   - [ ] **R.2.4 Size tokens in CSS (U6, U7).** stylelint: `font-size` and `border-radius` only through tokens; old raw values in the baseline.
@@ -268,6 +269,9 @@ Owner request after 0.5.0, in five steps. Steps 1 (R.1), 2 (R.2) and 3 (R.3) and
 
 - [ ] **R.6 Old days got slower with the new index** (owner, after R.0; small, not now). Since R.0.6 a dashboard day from a year ago takes 121 ms instead of 1 ms (`docs/PERF.md`), because the queries name the index (`INDEXED BY`). Try `PRAGMA optimize` / `ANALYZE`, so that SQLite picks the right index per range, or choose the index by the age of the range.
   *Done when:* measured with `pnpm db:measure`: old days are fast again, and today is no slower than now; numbers in `docs/PERF.md`.
+
+- [ ] **R.7 Typed commands** (rest of T3, after R.3; small). Command names, arguments and results are still matched by hand between `#[tauri::command]` and `app/src/api/`. Generate them too, or check them against the Rust signatures. Best done when the commands are split up by module (R.3).
+  *Done when:* a renamed command or argument makes `check:all` fail.
 
 ## Phase 6: Privacy: ignore, aliases with hashes, PIN
 

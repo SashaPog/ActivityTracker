@@ -165,7 +165,7 @@ The overlay and stats read their own settings from the database when needed. The
 - **`SettingsScreen`** has four hand-written sections: General, Tracking, Overlay, Data.
 - **`Nav.tsx`** has a fixed item list; Timeline, Reports, Categories and Privacy are disabled.
 - **`overlay/`** is a separate, small bundle that only listens to `overlay` events.
-- **`api/`** holds one typed wrapper per command. Its types are written by hand to match the Rust DTOs.
+- **`api/`** holds one typed wrapper per command. Its types (`generated.ts`) are generated from the Rust DTOs.
 
 ## 9. What is fixed at build time
 

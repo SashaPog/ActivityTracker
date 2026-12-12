@@ -1,4 +1,4 @@
-import type { NowLabel } from "./api/live";
+import type { NowLabel } from "./api/generated";
 
 /** No-break space: keeps a number and its unit on one line (task 3.10.1). */
 const NBSP = "\u00a0";

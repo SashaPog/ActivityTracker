@@ -24,6 +24,7 @@ where
 
 /// `available` is false in the dev flavour (no toggle there).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
+#[cfg_attr(test, derive(ts_rs::TS), ts(rename = "Autostart"))]
 pub struct AutostartDto {
     pub available: bool,
     pub enabled: bool,

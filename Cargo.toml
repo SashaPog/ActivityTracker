@@ -13,6 +13,7 @@ proptest = "1"
 rusqlite = { version = "0.43", features = ["bundled"] }
 thiserror = "2"
 tracing = "0.1"
+ts-rs = { version = "12", features = ["no-serde-warnings"] }
 tracing-subscriber = { version = "0.3", default-features = false, features = ["chrono", "fmt", "std"] }
 windows = "0.62"
 

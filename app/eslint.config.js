@@ -14,7 +14,12 @@ const counted = { skipBlankLines: true, skipComments: true };
 
 export default tseslint.config(
   {
-    ignores: ["**/dist", "**/src-tauri", "**/node_modules"],
+    ignores: [
+      "**/dist",
+      "**/src-tauri",
+      "**/node_modules",
+      "**/api/generated.ts",
+    ],
   },
   { linterOptions: { reportUnusedDisableDirectives: "error" } },
   {

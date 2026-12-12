@@ -8,6 +8,8 @@ mod overlay;
 mod startup;
 mod tracking;
 mod tray;
+#[cfg(test)]
+mod ts_types;
 
 use std::path::{Path, PathBuf};
 use std::sync::Mutex;

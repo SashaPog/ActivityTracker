@@ -7,6 +7,9 @@ import { join, relative, resolve } from "node:path";
 export const ROOT = resolve(import.meta.dirname, "..", "..", "..");
 export const MODULES = join(ROOT, "app", "node_modules");
 
+/** Written by `pnpm types:update`; the code rules don't apply. */
+export const GENERATED = "app/src/api/generated.ts";
+
 /** Node tools, started without pnpm: it adds half a second to each. */
 export const TOOLS = {
   eslint: join(MODULES, "eslint", "bin", "eslint.js"),

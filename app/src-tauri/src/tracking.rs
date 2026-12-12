@@ -19,6 +19,7 @@ const MAX_PAUSE_MINUTES: u32 = 24 * 60;
 
 /// `paused_until_ms` is `null` for a pause until resumed.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
+#[cfg_attr(test, derive(ts_rs::TS), ts(rename = "TrackingStatus"))]
 pub struct TrackingStatusDto {
     pub paused: bool,
     pub paused_until_ms: Option<i64>,

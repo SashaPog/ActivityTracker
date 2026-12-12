@@ -1,10 +1,5 @@
 import { call } from "./error";
-
-/** Start with Windows; `available` is false in dev builds (prod only). */
-export interface Autostart {
-  available: boolean;
-  enabled: boolean;
-}
+import type { Autostart } from "./generated";
 
 export function autostartGet(): Promise<Autostart> {
   return call<Autostart>("autostart_get");

@@ -199,6 +199,7 @@ pub fn browser_reregister(app: AppHandle) -> Result<(), crate::commands::Command
 
 /// Settings → Tracking → Browser extension (task 4.7).
 #[derive(Debug, Clone, serde::Serialize)]
+#[cfg_attr(test, derive(ts_rs::TS), ts(rename = "BrowserStatus"))]
 pub struct BrowserStatusDto {
     /// This flavour's extension ID.
     pub extension_id: &'static str,

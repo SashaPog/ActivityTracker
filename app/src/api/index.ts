@@ -8,3 +8,4 @@ export * from "./autostart";
 export * from "./overlay";
 export * from "./data";
 export * from "./browser";
+export type * from "./generated";

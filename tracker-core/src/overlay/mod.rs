@@ -1,14 +1,16 @@
 //! The overlay (SPEC §9.10): settings, placement and view model. The window
 //! itself lives in the app; everything here is pure or plain SQL.
 
+pub mod hotkey;
 pub mod place;
 pub mod settings;
 pub mod view;
 
+pub use hotkey::{Hotkey, parse_hotkey};
 pub use place::{Monitor, Panel, PanelPlan, Placement, custom_position, plan};
 pub use settings::{
-    AutoHide, BlocksItems, CardItems, Corner, Hotkey, Layout, OverlaySettings, PillItems, Position,
-    SessionRule, WidgetId, Widgets, parse_hotkey,
+    AutoHide, BlocksItems, CardItems, Corner, Layout, OverlaySettings, PillItems, Position,
+    SessionRule, WidgetId, Widgets,
 };
 pub use view::{
     AppLine, BlockUse, BlocksView, CardView, Front, OverlayData, PillView, StoredCache, Today,

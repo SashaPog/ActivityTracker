@@ -1,28 +1,5 @@
 import { call } from "./error";
-
-/** An app kind (`apps.kind`, SPEC §4.2): picks the dashboard block. */
-export type AppKind = "app" | "browser" | "game" | "system";
-
-/** Which passive signals count in an app (SPEC §4.2). */
-export type PassivePolicy = "all" | "mic_only" | "none";
-
-/** A seen app with its tracking settings (Settings → Tracking). */
-export interface AppInfo {
-  id: number;
-  name: string;
-  exe_name: string;
-  kind: AppKind;
-  /** The kind was set by hand. */
-  kind_manual: boolean;
-  /** What automatic detection gives. */
-  auto_kind: AppKind;
-  /** Its own AFK threshold and policy; `null` uses the defaults below. */
-  threshold_s: number | null;
-  policy: PassivePolicy | null;
-  /** What its kind gives. */
-  default_threshold_s: number;
-  default_policy: PassivePolicy;
-}
+import type { AppInfo, AppKind, PassivePolicy } from "./generated";
 
 /** Every seen app, the most used of the last 30 days first. */
 export function appsList(): Promise<AppInfo[]> {

@@ -56,6 +56,7 @@ pub const SILENT_AFTER_MS: i64 = 60_000;
 
 /// A browser's link state in Settings → Tracking (task 4.7).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
 #[serde(rename_all = "snake_case")]
 pub enum LinkState {
     /// Connected, a message within [`SILENT_AFTER_MS`].
@@ -69,6 +70,7 @@ pub enum LinkState {
 
 /// One browser's row in Settings → Tracking.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
 pub struct BrowserLink {
     /// `chrome`, `edge`, … (registration ids).
     pub id: &'static str,

@@ -33,5 +33,9 @@ tauri-plugin-single-instance = "2"
 tauri-plugin-autostart = "2"
 tauri-plugin-global-shortcut = "2"
 
+[dev-dependencies]
+tracker-core = { path = "../../tracker-core", features = ["ts"] }
+ts-rs.workspace = true
+
 [lints]
 workspace = true

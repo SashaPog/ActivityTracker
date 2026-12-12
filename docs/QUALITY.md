@@ -10,6 +10,7 @@ Refactor step 2. The rules keep what [`AUDIT.md`](AUDIT.md) found from coming ba
 | `pnpm check:fast` | Formatting, sizes, copies, ESLint on changed files. About 5 s |
 | `pnpm quality [clippy] [eslint] [jscpd] [size]` | Only the code rules, or some of them |
 | `pnpm quality:update` | Takes fixed violations off the list |
+| `pnpm types:update` | Writes the TypeScript types again after a change to a Rust type the UI gets |
 | `pnpm hooks:install` | Optional: `check:fast` before each commit. Off again: `git config --unset core.hooksPath` |
 
 `check:all` runs `cargo fmt`, Clippy, all Rust tests, ESLint, Prettier, the three typechecks, Vitest, jscpd, the size check, and the source part of the release check (versions, licenses, the extension's files). It shows the output of failed steps only, and one failure doesn't stop the others.
@@ -73,6 +74,14 @@ Any copy of **5 lines and 50 tokens** is a finding. Two copies in different crat
 
 Rust is measured by `devtools/code-shape`, which parses the code; TypeScript by its own parser.
 
+### Types shared by Rust and the UI
+
+`app/src/api/generated.ts` holds the TypeScript types of everything commands take or return and events carry. `ts-rs` makes them from the Rust types, names and comments included; it is a test dependency and doesn't ship. A Rust test (`ts_types.rs`) fails while the file is out of date, and after `pnpm types:update` the typecheck shows each place in the UI that no longer fits. The other code rules don't apply to the file.
+
+A new type gets `#[cfg_attr(test, derive(ts_rs::TS), ts(rename = "…"))]` (in `tracker-core`: `feature = "ts"` instead of `test`). The type of a new command or event also goes on the list in `ts_types.rs`; what it contains follows by itself.
+
+Still by hand, in `app/src/api/`: which command has which name, arguments and result (task R.7), and the error codes.
+
 ### Tests
 
 Test code may be long, repeat data, `unwrap`, and have many asserts. Nesting, parameters and (in TypeScript) complexity still count. In Rust, test code is everything under `#[cfg(test)]`, `#[test]`, a `tests/` folder or a file `tests.rs`; in TypeScript, `*.test.ts(x)`.
@@ -118,7 +127,7 @@ Entries today (130 when the list was made, 2026-12-12; 19 left when the nesting 
 
 ### What no rule catches
 
-Some findings need a person, or a check still to be written: cyclic module dependencies (A2, A3), raw font sizes and radii in CSS (U6, U7), unused exports (C14), Rust and TypeScript types that differ (T3), work on the main thread (P2), the same fact computed in different words (C1, C2), contrast and keyboard use (U2–U4).
+Some findings need a person, or a check still to be written: cyclic module dependencies (A2, A3), raw font sizes and radii in CSS (U6, U7), unused exports (C14), command names and arguments that differ between Rust and TypeScript (rest of T3), work on the main thread (P2), the same fact computed in different words (C1, C2), contrast and keyboard use (U2–U4).
 
 ## Hooks
 

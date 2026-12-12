@@ -4,6 +4,8 @@ Refactor step 1, 2026-12-12, at commit `f0a6329` (0.5.0). Findings only: no code
 
 **Fixed since, in task R.0** (the findings below are kept as written): R1, R2 (panics are logged; no restart yet), R6, R10, O1, P1, P5, L1, L3, X2.
 
+**Fixed in R.2.2:** T3 and the TypeScript half of C2 (types are generated from Rust); command names and arguments are left for R.7.
+
 **Added in step 2:** S9–S11, C16 and C17, found by the new code rules ([`QUALITY.md`](QUALITY.md)); X4 (one command for all checks) is fixed there.
 
 ## Summary

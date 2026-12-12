@@ -1,152 +1,18 @@
 import { call } from "./error";
+import type {
+  Background,
+  Block,
+  Blocks,
+  Detail,
+  RangeArg,
+  Strips,
+  Summary,
+  Top,
+  TopKey,
+} from "./generated";
 
 /** A calendar day, `"YYYY-MM-DD"` (SPEC §9.9 `DayKey`). */
 export type DayKey = string;
-
-/**
- * A stats range: explicit UTC epoch ms, or the day / week / month containing
- * `day`, resolved in Rust with the local zone and `day_start_hour` (§5.2).
- */
-export type RangeArg =
-  | { kind: "ms"; from_ms: number; to_ms: number }
-  | { kind: "day" | "week" | "month"; day: DayKey };
-
-/** A dashboard block (SPEC §9.2); more arrive with their phases. */
-export type Block = "browser" | "games" | "apps";
-
-/** A resolved range `[from_ms, to_ms)` in UTC epoch ms. */
-export interface TimeRange {
-  from_ms: number;
-  to_ms: number;
-}
-
-/** `main`-layer totals per state, in ms. */
-export interface Summary {
-  range: TimeRange;
-  active_ms: number;
-  passive_ms: number;
-  afk_ms: number;
-  away_ms: number;
-  /**
-   * Non-away time without an app (desktop, shell, minimized windows); not in
-   * the states above, nor in used time.
-   */
-  desktop_ms: number;
-  /** Used time (SPEC §8): active + passive + AFK. */
-  used_ms: number;
-}
-
-/**
- * Time in the background layers, in ms (SPEC §3.3, §8): never part of used
- * time, and the two may cover the same time.
- */
-export interface Background {
-  range: TimeRange;
-  /** A window playing beside the one in front. */
-  watch_ms: number;
-  /** Sound without such a window. */
-  audio_ms: number;
-}
-
-/** A dashboard block's time per state, in ms. */
-export interface BlockTotals {
-  /** Active ("played" for games). */
-  active_ms: number;
-  passive_ms: number;
-  afk_ms: number;
-  /** Used time: active + passive + AFK ("open" for games). */
-  used_ms: number;
-}
-
-/** Totals per dashboard block (SPEC §9.2), split by app kind. */
-export interface Blocks {
-  range: TimeRange;
-  browser: BlockTotals;
-  games: BlockTotals;
-  apps: BlockTotals;
-}
-
-/** What a top entry groups. */
-export type TopKey =
-  | { type: "app"; id: number }
-  | { type: "alias"; id: number }
-  | { type: "private" }
-  /** A registrable domain, or `(browser)` for browser pages (Browser block). */
-  | { type: "site"; domain: string }
-  /** Browser time without extension data (Browser block). */
-  | { type: "no_site" };
-
-export interface TopEntry {
-  key: TopKey;
-  /** App display name or alias name; `null` for private time. */
-  name: string | null;
-  /** Lowercase exe name, apps only. */
-  exe_name: string | null;
-  /** Active ("played" for games). */
-  active_ms: number;
-  passive_ms: number;
-  afk_ms: number;
-  /** Used time: active + passive + AFK. */
-  used_ms: number;
-}
-
-/** A site's page/video, or an app's window title (Detailed, task 4.9). */
-export interface DetailEntry {
-  /** Page or window title; `null` when none was stored. */
-  title: string | null;
-  /** Normalized URL, site pages only. */
-  url: string | null;
-  active_ms: number;
-  passive_ms: number;
-  afk_ms: number;
-  used_ms: number;
-}
-
-export interface Detail {
-  range: TimeRange;
-  entries: DetailEntry[];
-  /** All entries before the limit ("show more"). */
-  total: number;
-}
-
-export interface Top {
-  range: TimeRange;
-  entries: TopEntry[];
-  /** All entries before the limit ("+ N more"). */
-  total: number;
-}
-
-/**
- * What a strip bar shows. `desktop` is time with no app in front (not used
- * time); time with no segment at all has no bar.
- */
-export type StripState =
-  | "active"
-  | "passive"
-  | "afk"
-  | "away"
-  | "desktop"
-  /** Live only: tentative time that may still turn into AFK. */
-  | "pending";
-
-/** One strip bar `[start_ms, end_ms)` in UTC epoch ms. */
-export interface StripBar {
-  start_ms: number;
-  end_ms: number;
-  state: StripState;
-}
-
-/** One day's strip: the full day range and its bars (merged by state). */
-export interface DayStrip {
-  day: DayKey;
-  range: TimeRange;
-  bars: StripBar[];
-}
-
-export interface Strips {
-  range: TimeRange;
-  days: DayStrip[];
-}
 
 /** Most days `statsStrips` accepts (`MAX_STRIP_DAYS` in Rust). */
 export const MAX_STRIP_DAYS = 31;

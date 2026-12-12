@@ -1,0 +1,459 @@
+// Generated from the Rust types by `pnpm types:update`. Don't edit.
+
+/**
+ * The AFK thresholds per kind, in seconds (SPEC §4.2).
+ */
+export type AfkThresholds = { default_s: number, browser_s: number, game_s: number, };
+
+/**
+ * One seen app in Settings → Tracking (SPEC §9.7).
+ */
+export type AppInfo = { id: number, name: string, exe_name: string, kind: AppKind, kind_manual: boolean, 
+/**
+ * What "Automatic" gives.
+ */
+auto_kind: AppKind, 
+/**
+ * Its own threshold and policy; `null` uses the defaults below.
+ */
+threshold_s: number | null, policy: PassivePolicy | null, 
+/**
+ * What its kind gives.
+ */
+default_threshold_s: number, default_policy: PassivePolicy, };
+
+/**
+ * An app kind (`apps.kind`, SPEC §4.2) as the UI sends and gets it.
+ */
+export type AppKind = "app" | "browser" | "game" | "system";
+
+/**
+ * What is in front and its time today (task 3.12.1).
+ */
+export type AppLine = { label: NowLabel, 
+/**
+ * A game: `used_ms` is played time.
+ */
+game: boolean, used_ms: number, afk_ms: number, site: SiteToday | null, };
+
+/**
+ * When the overlay hides by itself.
+ */
+export type AutoHide = "off" | "games";
+
+/**
+ * `available` is false in the dev flavour (no toggle there).
+ */
+export type Autostart = { available: boolean, enabled: boolean, };
+
+/**
+ * Why the owner is away.
+ */
+export type AwayReason = "lock" | "sleep" | "shutdown" | "disconnect" | "unknown";
+
+/**
+ * `stats_background` result: time in the background layers in ms (SPEC
+ * §8), never part of used time.
+ */
+export type Background = { range: TimeRange, watch_ms: number, audio_ms: number, };
+
+/**
+ * A dashboard block (SPEC §9.2).
+ */
+export type Block = "browser" | "games" | "apps";
+
+/**
+ * One block's time per state in ms.
+ */
+export type BlockTotals = { 
+/**
+ * Active ("played" for games).
+ */
+active_ms: number, passive_ms: number, afk_ms: number, 
+/**
+ * Used time: active + passive + AFK ("open" for games).
+ */
+used_ms: number, };
+
+/**
+ * `stats_blocks` result: the totals of each dashboard block.
+ */
+export type Blocks = { range: TimeRange, browser: BlockTotals, games: BlockTotals, apps: BlockTotals, };
+
+/**
+ * C: Browser / Games / Apps today.
+ */
+export type BlocksItems = { app: boolean, browser: boolean, games: boolean, apps: boolean, today: boolean, };
+
+/**
+ * One browser's row in Settings → Tracking.
+ */
+export type BrowserLink = { 
+/**
+ * `chrome`, `edge`, … (registration ids).
+ */
+id: string, name: string, state: LinkState, ext_version: string | null, last_message_ms: number | null, 
+/**
+ * Connected extensions of this browser: one per profile (task 4.12).
+ */
+profiles: number, 
+/**
+ * "Allow in Incognito" over those: `Some(true)` only if every one
+ * reports it on, `Some(false)` if any reports it off, `None` if none
+ * reports it (extensions before 0.4.1).
+ */
+incognito_allowed: boolean | null, 
+/**
+ * Whether this browser's registry key points at our host manifest.
+ */
+host_registered: boolean, };
+
+/**
+ * Settings → Tracking → Browser extension (task 4.7).
+ */
+export type BrowserStatus = { 
+/**
+ * This flavour's extension ID.
+ */
+extension_id: string, 
+/**
+ * The app's version, which the extension's should match (task 5.9).
+ */
+app_version: string, 
+/**
+ * Per-browser link state, in a fixed order.
+ */
+browsers: Array<BrowserLink>, 
+/**
+ * The last registration's error, if it failed.
+ */
+register_error: string | null, 
+/**
+ * The bundled extension folder to load unpacked, if it exists.
+ */
+extension_dir: string | null, 
+/**
+ * The popup shows durations with seconds (task 4.7.2).
+ */
+popup_show_seconds: boolean, };
+
+/**
+ * B: the card.
+ */
+export type CardItems = { state: boolean, session: boolean, bar: boolean, today: boolean, 
+/**
+ * The "app today" line (3.12.1; stored as `game` before).
+ */
+app_today: boolean, };
+
+export type Corner = "top_left" | "top_right" | "bottom_left" | "bottom_right";
+
+/**
+ * The Data page of Settings (SPEC §9.7): where the database is, how big
+ * it is (with its WAL file) and the app version.
+ */
+export type DataInfo = { db_path: string, db_bytes: number, version: string, };
+
+/**
+ * One day's strip: the full day range and its bars, clipped to the
+ * requested range.
+ */
+export type DayStrip = { day: string, range: TimeRange, bars: Array<StripBar>, };
+
+/**
+ * `stats_block_detail` result.
+ */
+export type Detail = { range: TimeRange, entries: Array<DetailEntry>, 
+/**
+ * Entries before the limit ("show more").
+ */
+total: number, };
+
+/**
+ * One `stats_block_detail` row: a page/video of a site, or a window title.
+ */
+export type DetailEntry = { title: string | null, 
+/**
+ * Normalized URL (site pages only).
+ */
+url: string | null, active_ms: number, passive_ms: number, afk_ms: number, used_ms: number, };
+
+/**
+ * What the time in front counts as (SPEC §4).
+ */
+export type FocusState = "active" | "passive" | "afk" | "away";
+
+/**
+ * How the widgets that are on are put on the screen.
+ */
+export type Layout = "combined" | "separate";
+
+/**
+ * A browser's link state in Settings → Tracking (task 4.7).
+ */
+export type LinkState = "connected" | "no_messages" | "not_connected";
+
+/**
+ * The `live` event payload.
+ */
+export type Live = { 
+/**
+ * Stored time before this is final: query stats with `until_ms` = this.
+ */
+settled_ms: number, now_ms: number, 
+/**
+ * Live time from `settled_ms` on, per day.
+ */
+days: Array<LiveDay>, now: LiveNow | null, };
+
+export type LiveBackground = { watch_ms: number, audio_ms: number, };
+
+export type LiveBlocks = { browser: LiveTotals, games: LiveTotals, apps: LiveTotals, };
+
+export type LiveDay = { day: string, range: TimeRange, summary: LiveTotals, blocks: LiveBlocks, 
+/**
+ * Live time in the background layers (task 5.6.1).
+ */
+background: LiveBackground, bars: Array<StripBar>, 
+/**
+ * Browser block sites with live time (task 4.10).
+ */
+sites: Array<LiveRow>, 
+/**
+ * Their pages, only while the dashboard shows Detailed.
+ */
+pages: Array<LiveRow>, };
+
+export type LiveNow = { label: NowLabel, 
+/**
+ * The site with a browser in front (registrable domain, task 4.6.1).
+ */
+site: string | null, state: FocusState, since_ms: number, 
+/**
+ * Start of the shown pending time, if any.
+ */
+pending_since_ms: number | null, 
+/**
+ * The dashboard row in front (task 4.10.4): ids and domains only.
+ */
+row: NowRow | null, 
+/**
+ * The page in front (URL), only while the dashboard shows Detailed.
+ */
+page: string | null, };
+
+/**
+ * Live used time of a site (`key`: registrable domain) or page (`key`:
+ * normalized URL); `current` is the one in front, whose row ticks.
+ */
+export type LiveRow = { key: string, used_ms: number, current: boolean, };
+
+/**
+ * Live time per state in ms; `pending_ms` is tentative used time.
+ */
+export type LiveTotals = { active_ms: number, passive_ms: number, afk_ms: number, pending_ms: number, away_ms: number, desktop_ms: number, };
+
+/**
+ * What is in front, tagged by `type`; only names, never titles.
+ */
+export type NowLabel = { "type": "app", name: string, } | { "type": "alias", name: string, } | { "type": "private" } | { "type": "desktop" } | { "type": "away", reason: AwayReason, };
+
+/**
+ * A dashboard row: its block and its key as the UI keys top entries.
+ */
+export type NowRow = { block: Block, key: string, };
+
+/**
+ * The `overlay` event payload for one window.
+ */
+export type OverlayPayload = { opacity: number, move_mode: boolean, 
+/**
+ * Panels hug this side of the window (the corner's side).
+ */
+align_right: boolean, align_bottom: boolean, 
+/**
+ * Durations with seconds (task 4.7.2).
+ */
+show_seconds: boolean, widgets: Array<WidgetPayload>, };
+
+/**
+ * A corner preset or a position saved by Move mode: the top-left offset in
+ * physical px from the work area of the monitor named `monitor`.
+ */
+export type OverlayPosition = { "type": "corner", corner: Corner, } | { "type": "custom", monitor: string, x: number, y: number, };
+
+export type OverlaySettings = { enabled: boolean, visible: boolean, 
+/**
+ * Canonical form, e.g. `Ctrl+Shift+O` (see [`parse_hotkey`]).
+ */
+hotkey: string, layout: Layout, 
+/**
+ * The Combined panel's position.
+ */
+position: OverlayPosition, widgets: Widgets, 
+/**
+ * 30–100 (%).
+ */
+opacity: number, auto_hide: AutoHide, session_rule: SessionRule, 
+/**
+ * 1–30 (min), for [`SessionRule::Keep`].
+ */
+session_keep_min: number, 
+/**
+ * Durations with seconds (task 4.7.2).
+ */
+show_seconds: boolean, };
+
+/**
+ * The settings and status for Settings.
+ */
+export type OverlayStatus = { settings: OverlaySettings, 
+/**
+ * "Ctrl+Shift+O is in use by another app", or `None`.
+ */
+hotkey_error: string | null, move_mode: boolean, };
+
+/**
+ * A passive policy (`apps.passive_policy`, SPEC §4.2).
+ */
+export type PassivePolicy = "all" | "mic_only" | "none";
+
+/**
+ * A: one line.
+ */
+export type PillItems = { app: boolean, session: boolean, afk: boolean, };
+
+/**
+ * A stats range (SPEC §9.9): explicit `{from_ms, to_ms}`, or the day, week
+ * or month containing a `DayKey` (`"YYYY-MM-DD"`), resolved in the local
+ * time zone with `day_start_hour` (SPEC §5.2).
+ */
+export type RangeArg = { "kind": "ms", from_ms: number, to_ms: number, } | { "kind": "day", day: string, } | { "kind": "week", day: string, } | { "kind": "month", day: string, };
+
+/**
+ * When the overlay's session clock restarts (task 3.12.1).
+ */
+export type SessionRule = "restart" | "keep";
+
+/**
+ * `settings_get` result: the settings the UI needs (SPEC §9.7); more keys
+ * arrive with the Settings screen.
+ */
+export type Settings = { 
+/**
+ * Hour (0–23) at which a day starts (SPEC §5.2).
+ */
+day_start_hour: number, 
+/**
+ * Every dashboard duration shows seconds (task 4.10.1).
+ */
+show_seconds: boolean, 
+/**
+ * Passive time ends this many hours after the last input (§4.2.1).
+ */
+passive_cap_h: number, 
+/**
+ * Seconds without input before time is idle, per app kind (§4.2).
+ */
+afk: AfkThresholds, };
+
+export type SiteToday = { domain: string, today_ms: number, };
+
+/**
+ * One strip bar `[start_ms, end_ms)` in UTC epoch ms.
+ */
+export type StripBar = { start_ms: number, end_ms: number, state: StripState, };
+
+/**
+ * What a strip bar shows (SPEC §9.2 day strip).
+ */
+export type StripState = "active" | "passive" | "afk" | "away" | "desktop" | "pending";
+
+/**
+ * `stats_strips` result: one strip per day overlapping the range.
+ */
+export type Strips = { range: TimeRange, days: Array<DayStrip>, };
+
+/**
+ * `stats_summary` result: `main`-layer totals per state in ms.
+ */
+export type Summary = { range: TimeRange, active_ms: number, passive_ms: number, afk_ms: number, away_ms: number, 
+/**
+ * Non-away time without an app (desktop, shell, minimized windows);
+ * not in the states above, nor in used time.
+ */
+desktop_ms: number, 
+/**
+ * Used time (SPEC §8): active + passive + AFK.
+ */
+used_ms: number, };
+
+/**
+ * A resolved range, `[from_ms, to_ms)` in UTC epoch ms.
+ */
+export type TimeRange = { from_ms: number, to_ms: number, };
+
+/**
+ * Today's time per state (all apps).
+ */
+export type TodayStates = { active_ms: number, passive_ms: number, afk_ms: number, pending_ms: number, };
+
+/**
+ * `stats_top` result.
+ */
+export type Top = { range: TimeRange, entries: Array<TopEntry>, 
+/**
+ * Entries before the limit ("+ N more" = `total - entries.length`).
+ */
+total: number, };
+
+/**
+ * One `stats_top` row.
+ */
+export type TopEntry = { key: TopKey, name: string | null, exe_name: string | null, active_ms: number, passive_ms: number, afk_ms: number, 
+/**
+ * Used time: active + passive + AFK.
+ */
+used_ms: number, };
+
+/**
+ * What a top entry groups, tagged by `type` (also the key the UI sends to
+ * `stats_block_detail`).
+ */
+export type TopKey = { "type": "app", id: number, } | { "type": "alias", id: number, } | { "type": "private" } | { "type": "site", domain: string, } | { "type": "no_site" };
+
+/**
+ * `paused_until_ms` is `null` for a pause until resumed.
+ */
+export type TrackingStatus = { paused: boolean, paused_until_ms: number | null, };
+
+/**
+ * One widget: whether it is on, its items and (Separate layout) its own
+ * position.
+ */
+export type Widget<I> = { on: boolean, items: I, position: OverlayPosition, };
+
+/**
+ * The overlay widgets (SPEC §9.10).
+ */
+export type WidgetId = "pill" | "card" | "blocks";
+
+/**
+ * One widget's content; `null` fields are items turned off or not
+ * applying. Durations only, formatted by the UI.
+ */
+export type WidgetPayload = { "id": "pill", label: NowLabel | null, site: string | null, state: FocusState | null, session_ms: number | null, afk_ms: number | null, } | { "id": "card", label: NowLabel | null, site: string | null, state: FocusState | null, session_ms: number | null, bar: TodayStates | null, 
+/**
+ * Today's used and AFK time.
+ */
+used_ms: number | null, afk_ms: number | null, 
+/**
+ * Whether the app-today line is on (it keeps its room).
+ */
+app_line_on: boolean, app_line: AppLine | null, } | { "id": "blocks", label: NowLabel | null, site: string | null, state: FocusState | null, session_ms: number | null, browser_ms: number | null, games_ms: number | null, apps_ms: number | null, used_ms: number | null, };
+
+/**
+ * The widgets and their order (stacking order in Combined, and at a shared
+ * corner in Separate).
+ */
+export type Widgets = { order: Array<WidgetId>, pill: Widget<PillItems>, card: Widget<CardItems>, blocks: Widget<BlocksItems>, };

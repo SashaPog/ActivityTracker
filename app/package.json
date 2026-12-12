@@ -15,6 +15,7 @@
     "licenses:update": "node scripts/licenses.mjs",
     "licenses:check": "node scripts/licenses.mjs --check",
     "release:check": "node scripts/check-release.mjs",
+    "types:update": "node scripts/types.mjs",
     "url-keys": "cargo run -q -p devtools --bin url-keys --",
     "typecheck": "tsc && tsc -p tsconfig.node.json && tsc -p tsconfig.ext.json",
     "lint": "node scripts/quality/check.mjs eslint && prettier --check .",

@@ -4,7 +4,14 @@
 import { mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { functionAt, output, repoPath, run, TOOLS } from "./repo.mjs";
+import {
+  functionAt,
+  GENERATED,
+  output,
+  repoPath,
+  run,
+  TOOLS,
+} from "./repo.mjs";
 import { rustShape } from "./rust-shape.mjs";
 import { tsShape } from "./ts-shape.mjs";
 
@@ -15,6 +22,8 @@ export const JSCPD = { tokens: 50, lines: 5 };
 
 /** Files that must be equal; `ext-tokens.test.ts` checks that (AUDIT U9). */
 const COPIES = ["browser-extension/tokens.css"];
+
+const NOT_COMPARED = [...COPIES, GENERATED];
 
 /**
  * Fine in tests: a long one, one that stops at the first surprise, and one
@@ -145,7 +154,7 @@ export function copyFindings() {
       TOOLS.jscpd,
       ...["-k", String(JSCPD.tokens), "-l", String(JSCPD.lines)],
       ...["-f", "rust,typescript,tsx,javascript,css"],
-      ...["-i", [...ignored, ...COPIES.map((c) => `**/${c}`)].join(",")],
+      ...["-i", [...ignored, ...NOT_COMPARED.map((c) => `**/${c}`)].join(",")],
       ...["-r", "json", "-o", dir, "."],
     ]);
     const report = /** @type {{duplicates: Clone[]}} */ (

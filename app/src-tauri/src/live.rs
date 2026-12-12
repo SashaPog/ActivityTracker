@@ -11,18 +11,17 @@ use std::time::Duration;
 
 use chrono::{Local, TimeZone};
 use rusqlite::Connection;
-use serde::Serialize;
 use tauri::{AppHandle, Emitter, Manager, State as TauriState};
 use tracker_core::collector::LiveSnapshot;
-use tracker_core::model::{AwayReason, State};
-use tracker_core::stats::{
-    LiveBar, LiveBlocks, LiveDay, LiveNow, LiveOverlay, LiveRow, LiveTotals, NowLabel, StripState,
-    live_overlay_with,
-};
+use tracker_core::stats::live_overlay_with;
 
 use crate::Tracker;
-use crate::commands::{CommandError, RangeDto};
+use crate::commands::CommandError;
 use crate::tray::MAIN_WINDOW;
+
+mod dto;
+
+pub use dto::{LiveDto, NowLabelDto, StateDto};
 
 /// The event name the UI listens to.
 pub const LIVE_EVENT: &str = "live";
@@ -30,235 +29,6 @@ pub const LIVE_EVENT: &str = "live";
 const PERIOD: Duration = Duration::from_secs(1);
 /// How long to wait for the collector (busy only during a slow write).
 const SNAPSHOT_TIMEOUT: Duration = Duration::from_millis(500);
-
-/// Live time per state in ms; `pending_ms` is tentative used time.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
-pub struct LiveTotalsDto {
-    pub active_ms: i64,
-    pub passive_ms: i64,
-    pub afk_ms: i64,
-    pub pending_ms: i64,
-    pub away_ms: i64,
-    pub desktop_ms: i64,
-}
-
-impl From<LiveTotals> for LiveTotalsDto {
-    fn from(t: LiveTotals) -> Self {
-        Self {
-            active_ms: t.active_ms,
-            passive_ms: t.passive_ms,
-            afk_ms: t.afk_ms,
-            pending_ms: t.pending_ms,
-            away_ms: t.away_ms,
-            desktop_ms: t.desktop_ms,
-        }
-    }
-}
-
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
-pub struct LiveBlocksDto {
-    pub browser: LiveTotalsDto,
-    pub games: LiveTotalsDto,
-    pub apps: LiveTotalsDto,
-}
-
-impl From<LiveBlocks> for LiveBlocksDto {
-    fn from(b: LiveBlocks) -> Self {
-        Self {
-            browser: b.browser.into(),
-            games: b.games.into(),
-            apps: b.apps.into(),
-        }
-    }
-}
-
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
-pub struct LiveBackgroundDto {
-    pub watch_ms: i64,
-    pub audio_ms: i64,
-}
-
-/// A live strip bar: the strip states plus `pending` (drawn greyed).
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
-pub struct LiveBarDto {
-    pub start_ms: i64,
-    pub end_ms: i64,
-    pub state: &'static str,
-}
-
-impl From<LiveBar> for LiveBarDto {
-    fn from(b: LiveBar) -> Self {
-        let state = if b.pending {
-            "pending"
-        } else {
-            match b.state {
-                StripState::Active => "active",
-                StripState::Passive => "passive",
-                StripState::Afk => "afk",
-                StripState::Away => "away",
-                StripState::Desktop => "desktop",
-            }
-        };
-        Self {
-            start_ms: b.start_ms,
-            end_ms: b.end_ms,
-            state,
-        }
-    }
-}
-
-/// Live used time of a site (`key`: registrable domain) or page (`key`:
-/// normalized URL); `current` is the one in front, whose row ticks.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
-pub struct LiveRowDto {
-    pub key: String,
-    pub used_ms: i64,
-    pub current: bool,
-}
-
-impl From<LiveRow> for LiveRowDto {
-    fn from(r: LiveRow) -> Self {
-        Self {
-            key: r.key,
-            used_ms: r.used_ms,
-            current: r.current,
-        }
-    }
-}
-
-#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
-pub struct LiveDayDto {
-    pub day: String,
-    pub range: RangeDto,
-    pub summary: LiveTotalsDto,
-    pub blocks: LiveBlocksDto,
-    /// Live time in the background layers (task 5.6.1).
-    pub background: LiveBackgroundDto,
-    pub bars: Vec<LiveBarDto>,
-    /// Browser block sites with live time (task 4.10).
-    pub sites: Vec<LiveRowDto>,
-    /// Their pages, only while the dashboard shows Detailed.
-    pub pages: Vec<LiveRowDto>,
-}
-
-impl From<LiveDay> for LiveDayDto {
-    fn from(d: LiveDay) -> Self {
-        Self {
-            day: d.day.format("%Y-%m-%d").to_string(),
-            range: d.range.into(),
-            summary: d.summary.into(),
-            blocks: d.blocks.into(),
-            background: LiveBackgroundDto {
-                watch_ms: d.background.watch_ms,
-                audio_ms: d.background.audio_ms,
-            },
-            bars: d.bars.into_iter().map(Into::into).collect(),
-            sites: d.sites.into_iter().map(Into::into).collect(),
-            pages: d.pages.into_iter().map(Into::into).collect(),
-        }
-    }
-}
-
-/// What is in front, tagged by `type`; only names, never titles.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
-#[serde(tag = "type", rename_all = "snake_case")]
-pub enum NowLabelDto {
-    App { name: String },
-    Alias { name: String },
-    Private,
-    Desktop,
-    Away { reason: &'static str },
-}
-
-impl From<NowLabel> for NowLabelDto {
-    fn from(l: NowLabel) -> Self {
-        match l {
-            NowLabel::App(name) => NowLabelDto::App { name },
-            NowLabel::Alias(name) => NowLabelDto::Alias { name },
-            NowLabel::Private => NowLabelDto::Private,
-            NowLabel::Desktop => NowLabelDto::Desktop,
-            NowLabel::Away(r) => NowLabelDto::Away {
-                reason: match r {
-                    AwayReason::Lock => "lock",
-                    AwayReason::Sleep => "sleep",
-                    AwayReason::Shutdown => "shutdown",
-                    AwayReason::Disconnect => "disconnect",
-                    AwayReason::Unknown => "unknown",
-                },
-            },
-        }
-    }
-}
-
-#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
-pub struct LiveNowDto {
-    pub label: NowLabelDto,
-    /// The site with a browser in front (registrable domain, task 4.6.1).
-    pub site: Option<String>,
-    pub state: &'static str,
-    pub since_ms: i64,
-    /// Start of the shown pending time, if any.
-    pub pending_since_ms: Option<i64>,
-    /// The dashboard row in front (task 4.10.4): ids and domains only.
-    pub row: Option<NowRowDto>,
-    /// The page in front (URL), only while the dashboard shows Detailed.
-    pub page: Option<String>,
-}
-
-/// A dashboard row: its block and its key as the UI keys top entries.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
-pub struct NowRowDto {
-    pub block: &'static str,
-    pub key: String,
-}
-
-impl From<LiveNow> for LiveNowDto {
-    fn from(n: LiveNow) -> Self {
-        Self {
-            label: n.label.into(),
-            site: n.site,
-            state: match n.state {
-                State::Active => "active",
-                State::Passive => "passive",
-                State::Afk => "afk",
-                State::Away => "away",
-            },
-            since_ms: n.since_ms,
-            pending_since_ms: n.pending_since_ms,
-            row: n.row.map(|(block, key)| NowRowDto {
-                block: match block {
-                    tracker_core::stats::Block::Browser => "browser",
-                    tracker_core::stats::Block::Games => "games",
-                    tracker_core::stats::Block::Apps => "apps",
-                },
-                key,
-            }),
-            page: n.page,
-        }
-    }
-}
-
-/// The `live` event payload.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
-pub struct LiveDto {
-    /// Stored time before this is final: query stats with `until_ms` = this.
-    pub settled_ms: i64,
-    pub now_ms: i64,
-    /// Live time from `settled_ms` on, per day.
-    pub days: Vec<LiveDayDto>,
-    pub now: Option<LiveNowDto>,
-}
-
-impl From<LiveOverlay> for LiveDto {
-    fn from(o: LiveOverlay) -> Self {
-        Self {
-            settled_ms: o.settled_ms,
-            now_ms: o.now_ms,
-            days: o.days.into_iter().map(Into::into).collect(),
-            now: o.now.map(Into::into),
-        }
-    }
-}
 
 /// Whether the dashboard shows Detailed, so the `live` event carries live
 /// time per page (task 4.10). Reset when the window goes away.
@@ -395,7 +165,7 @@ mod tests {
     use chrono::{FixedOffset, NaiveDate};
     use serde_json::json;
     use tracker_core::collector::{CurrentFocus, LivePiece};
-    use tracker_core::model::{AppId, Layer, SampleKey, TitleId};
+    use tracker_core::model::{AppId, Layer, SampleKey, State, TitleId};
 
     use super::*;
 
