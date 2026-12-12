@@ -73,6 +73,16 @@ CHANGELOG.md               one entry per release
 
 `native-host` is a separate crate added to the layout from `IDEA.md`. Chrome starts a fresh host process for each connection, and that process must stay tiny and must not touch the DB. It uses only `tracker-core`'s framing (`browser/protocol.rs`), flavour names and pipe client (`platform/windows/pipe.rs`); the release binary is about 170 KB (task 4.2).
 
+### 1.2 Modules (planned, step 5 of the refactor: R.15)
+
+- **The core is always on:** window in front, input, active / AFK / away, pause, database and backups, settings, statistics, tray, dashboard, and the privacy gate before storage.
+- **Modules can be switched off while the app runs:** Browser, Video, Sound, Microphone, Fullscreen, Gamepad, Background layers, Overlay, Privacy; from phase 7 also Categories and Reports. Table and design: `docs/TARGET-ARCHITECTURE.md` §3.
+- **Off means:** nothing of the module runs and it records nothing new. Its old data is kept and shown. (Categories and reports are hidden instead.)
+- **Needs:** Video needs Browser, Background needs Sound. Without what it needs a module is off; the owner's own choice is kept and works again later.
+- **Sound and Microphone** are separate. Sound off: no app sound and no tab sound counts as passive. Microphone off: a call doesn't.
+- A switch works from that moment on and never rewrites earlier time.
+- **Switching a module off never makes the app less private** (§6.7).
+
 ## 2. Data collection
 
 ### 2.1 Heartbeat
@@ -528,6 +538,10 @@ Precedence is most specific first (`url` > `domain` (longest) > `title` > `app`)
   - Quick add applies from the next sample. Earlier data is not rewritten automatically; the rule dialog offers "Also remove past data for this rule", which deletes matching normal segments and needs the PIN.
 - **Neutral-alias hint:** the alias name field shows placeholder examples ("Project B", "Reading") and a warning if the name contains words like secret, private, hidden or porn.
 
+### 6.7 Privacy switched off (owner decision, planned: R.15.7)
+
+Off removes the rules page, the "Hide…" entries and the making of new rules. **Existing rules keep working,** for new time too, and hidden names stay hidden. A rule stops only when it is deleted, which needs the PIN (§6.5) and the rules page, so privacy has to be on. There is no switch to pause a rule.
+
 ## 7. Browser integration (Native Messaging)
 
 ### 7.1 Components
@@ -719,6 +733,7 @@ Sub-sections in a list on the left of the page (task 3.12), one page each; the f
 - **General:** "Start with Windows" (prod only; dev shows a note instead, task 3.8); "Show seconds" for the dashboard (task 4.10.1, default on); day start hour later (P.3).
 - **Overlay** (§9.10): the enable switch, shown now, hotkey (with the "held by another app" warning), layout, widgets (on, items, order or corner), position and Move, session rule (restart on switch / keep for N min, task 3.12.1), show seconds (task 4.7.2), opacity, auto-hide; the exclusive-fullscreen note.
 - **Tracking:** AFK thresholds for apps, browsers and games (seconds, saved on Enter or when the field loses the focus). **Apps** card (task 5.5): a searchable list of all seen apps, most used in the last 30 days first, 20 at a time, each with its kind ("Automatic (Game)" or set by hand), AFK threshold (empty = the default, shown as the placeholder), passive policy ("Default (…)" or its own) and "Reset". "Passive limit" (`afk.passive_cap_h`, 1–24 h, default 3; task 5.4, §4.2.1). **Browser extension** card (task 4.7, mockup `design/design-p4-settings.html`, refreshed every 2 s): one row per known browser (Chrome, Edge, Brave, Vivaldi, Opera, Chromium) with *Connected* (a message within 60 s; keepalives come every 20 s), *No messages* (connected but silent longer) or *Not connected* (the app cannot tell "not installed" from "browser closed"), with last message age and extension version, or whether the host key is registered; this flavour's extension ID; "Re-register native host" (and the last registration error); short Chrome install steps with the bundled `browser-extension` folder path when known; "Firefox is not supported yet". "Show seconds in the popup" (`popup.show_seconds`, task 4.7.2): the popup's site and today times tick with seconds while it is open (it asks every second); the change reaches an open popup at once.
+- **Modules** (planned, R.15.2): one switch per module (§1.2). A module that can't run shows why, such as "needs Sound".
 - **Data:** DB location and size (`data_info`).
 - **About** (task R.0.8): version, the app's license (MIT) and "Show licenses": the text of `THIRD-PARTY-NOTICES.txt` (§10.1), loaded on demand.
 

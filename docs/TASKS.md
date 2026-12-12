@@ -2,8 +2,9 @@
 # Tasks
 
 > **Handoff (2026-12-12).**
-> - **Where we are:** phases 1–5 are done; 0.5.0 is released (tag `v0.5.0`). The refactor before phase 6 is running: R.1 (audit, `docs/AUDIT.md`), R.0 (quick fixes) and R.2 (code rules that enforce themselves, `docs/QUALITY.md`) are done and reviewed. Nothing after 0.4.1 is pushed.
-> - **Next:** R.2 is accepted, with the additions R.2.1–R.2.5; done. R.3 (`docs/TARGET-ARCHITECTURE.md`) is written and **waits for the owner's three decisions** (its section 9); no code before that. After the refactor: 6.0 (privacy design session), then phase 6.
+> - **Where we are:** phases 1–5 are done; 0.5.0 is released (tag `v0.5.0`). The refactor is running: R.0–R.3 are done and decided, and R.9 turned the design into tasks (R.10–R.19). Nothing after 0.4.1 is pushed.
+> - **Next:** the plan **waits for the owner's review**; no code before that. Then R.10.1. Order: R.10–R.14, phase 6 (starting with the design session 6.0), R.15–R.19, phase 7.
+> - **Owner decisions after R.3:** option C (eight crates); privacy off leaves existing rules working; Sound and Microphone are two switches. Details: section 9 of `docs/TARGET-ARCHITECTURE.md`.
 > - **Owner decisions after R.1:** O1 (incognito title) was high. Old data of a switched-off feature is kept and shown, the feature writes nothing new, and switching privacy off never reveals hidden names.
 > - **Not released yet:** R.0 adds migration 003 (an index), so 0.5.0 can't open a database that a newer build has opened.
 > - **Open manual checks (owner):** on prod, the 0.4.1 → 0.5.0 upgrade and the passive cap (5.10); before a release is shared, a fresh account, Windows 10, SmartScreen and antivirus (P.4).
@@ -221,9 +222,9 @@ Each phase ends with a **manual check** that a person can do by hand.
 - [x] **5.11 Keep released installers** (owner request). Each release's installer is copied to `releases/<version>/` (gitignored) and never overwritten; RELEASE.md and CLAUDE.md say so; 0.5.0 is marked "not checked on a fresh account".
   *Done when:* `releases/` holds the installers of 0.3.0 to 0.5.0, with the same hashes as in `target/`.
 
-## Refactor (before phase 6)
+## Refactor (around phase 6)
 
-Owner request after 0.5.0, in five steps. Steps 1 (R.1), 2 (R.2) and 3 (R.3) and the quick fixes (R.0) are defined so far.
+Owner request after 0.5.0. Audit (R.1), quick fixes (R.0), rules (R.2), design (R.3) and plan (R.9) come first; the work itself is R.10–R.19, with phase 6 in the middle.
 
 - [x] **R.1 Audit of the current code** (docs only). `docs/ARCHITECTURE.md`: how the code is built today. `docs/AUDIT.md`: findings in 12 areas with place, reason, severity and fix size; what blocks features that can be turned off, and what would block plugins.
   *Done when:* both files exist, every finding has a place, severity and size, and the summary lists the top 10 and the health per area. **Owner review:** done (Dec 12), see R.0.
@@ -264,102 +265,309 @@ Owner request after 0.5.0, in five steps. Steps 1 (R.1), 2 (R.2) and 3 (R.3) and
   - [x] **R.2.5 Unused code (C14).** knip in `check:all`; old findings in the baseline.
     *Done when:* a new unused export makes `check:all` fail.
 
-- [ ] **R.3 Target architecture** (refactor step 3; docs only, no code). `docs/TARGET-ARCHITECTURE.md`: a small core that is always on, modules that can be switched off at runtime, boundaries the compiler checks, the Collector split up, and room for plugins, a widget grid and a generated settings page. Two or three options with diagrams, pros and cons, effort, risks, and the effect on tests, speed and phases 6/7; one is recommended.
-  *Done when:* every high and medium finding of `docs/AUDIT.md` is solved by the design or assigned to a task, and the owner has chosen an option.
+- [x] **R.3 Target architecture** (refactor step 3; docs only, no code). `docs/TARGET-ARCHITECTURE.md`: a small core that is always on, modules that can be switched off at runtime, boundaries the compiler checks, the Collector split up, and room for plugins, a widget grid and a generated settings page. Two or three options with diagrams, pros and cons, effort, risks, and the effect on tests, speed and phases 6/7; one is recommended.
+  *Done when:* every high and medium finding of `docs/AUDIT.md` is solved by the design or assigned to a task, and the owner has chosen an option. **Owner decisions (Dec 12):** option C; privacy off leaves existing rules working; steps 1–4, then phase 6, then 5–8; sound and microphone are two switches. Recorded in its section 9.
 
-- [ ] **R.6 Old days got slower with the new index** (owner, after R.0; small, not now). Since R.0.6 a dashboard day from a year ago takes 121 ms instead of 1 ms (`docs/PERF.md`), because the queries name the index (`INDEXED BY`). Try `PRAGMA optimize` / `ANALYZE`, so that SQLite picks the right index per range, or choose the index by the age of the range.
-  *Done when:* measured with `pnpm db:measure`: old days are fast again, and today is no slower than now; numbers in `docs/PERF.md`.
+- [x] **R.9 The plan for steps 1–8** (refactor step 4; docs only). R.10–R.19 below; every audit finding has a task or a reason (`docs/AUDIT.md`, "Where each finding goes"); phases 6–8 checked against the new architecture.
+  *Done when:* every finding has a task or a reason, and every entry of `quality/baseline.json` is assigned to exactly one task. **Owner review:** open.
 
-- [ ] **R.7 Typed commands** (rest of T3, after R.3; small). Command names, arguments and results are still matched by hand between `#[tauri::command]` and `app/src/api/`. Generate them too, or check them against the Rust signatures. Best done when the commands are split up by module (R.3).
-  *Done when:* a renamed command or argument makes `check:all` fail.
+R.6, R.7 and R.8 from earlier plans are now part of the steps: R.6 → R.14.2, R.7 → R.16.2, R.8.1 → R.17.4, R.8.2 → R.17.8, R.8.3 → R.15.1, R.8.4 → R.15.5 and R.16.3, R.8.5 → R.19.2.
 
-- [ ] **R.8 Findings outside the new architecture** (from R.3; the high and medium ones that no option solves by itself).
-  - [ ] **R.8.1 `smoothBars` (S3, P6).** Split it up and make it linear.
-    *Done when:* 4,000 bars take under 5 ms, with the same result as before; its baseline entries are gone.
-  - [ ] **R.8.2 Keyboard and contrast (U2, U3, U4).** Pause menu with arrow keys and focus; strip details by keyboard; "away", "desktop" and small text readable.
-    *Done when:* tests cover the keys; contrast is at least 3:1 for shapes and 4.5:1 for text.
-  - [ ] **R.8.3 Memory and CPU (P9).** Measure a release build, with and without sound, gamepad and background sampling. Before the modules are built.
-    *Done when:* the numbers are in `docs/PERF.md`.
-  - [ ] **R.8.4 Startup and registration tests (T2).** Order of the steps, each failure, browser registration and its removal. Together with the shell and module steps.
-    *Done when:* each failure path has a test.
-  - [ ] **R.8.5 `chrono` (L2).** Unmaintained. Compare replacements for day ranges (daylight saving, time zones) and decide.
-    *Done when:* the decision is recorded here; if replaced, the range tests pass unchanged.
+### Steps 1–8: how to work
+
+Design: `docs/TARGET-ARCHITECTURE.md`. For every task below:
+
+- **Nothing changes for the user,** unless the task says so under *Changes*.
+- **Existing tests are moved, not rewritten.** A changed expectation is a changed behavior: stop and ask.
+- **Baseline** names the entries of `quality/baseline.json` that are gone afterwards. "None" means a task without old violations; the list still may not grow.
+- **Docs in the same commit:** `docs/ARCHITECTURE.md` describes the code as it is after the task, with stale parts removed. A behavior that changes is updated in the spec.
+- Sizes: S up to half a day, M one to three days.
+
+| Step | Tasks | Baseline entries after it (221 today) |
+|---|---|---|
+| 1. Safety net | R.10 | 220 |
+| 2. Crates | R.11 | 218 |
+| 3. Collector | R.12 | 204 |
+| 4a. Settings | R.13 | 198 |
+| 4b. Reading | R.14 | 157 |
+| **Phase 6** | 6.0–6.7 | 157 or fewer |
+| 5. Modules | R.15 | 143 |
+| 6. Shell | R.16 | 125 |
+| 7. UI | R.17 | 20 |
+| 8. Overlay widgets | R.18 | 6, all low |
+| Loose ends | R.19 | 1: the allowed `expect` at startup |
+
+### Step 1: safety net
+
+- [ ] **R.10.1 Collector tests in their own file (T7).** S. `collector/tests.rs`. The file in `proptest-regressions/` moves along, or its saved cases are no longer run.
+  *Baseline:* −1: `too_many_arguments` of the test helper `bg` (S8).
+  *Done when:* the same 96 tests run from the new file, and the saved cases are still read; all tests green, `check:all` passes.
+- [ ] **R.10.2 Recorded days.** M. A generator makes random days from fixed seeds: app and tab switches, idle time, sound, microphone, video, lock, sleep, clock changes, pauses, late samples. Today's collector writes its rows and live snapshots for them to a committed file (under 1 MB). Every later collector has to give the same. So no second copy of the old collector is kept; new random days are covered by the property test.
+  *Baseline:* none.
+  *Done when:* each kind of event occurs in the recorded days; a deliberate error in merging, pending time and background layers each makes the test fail; all tests green, `check:all` passes.
+- [ ] **R.10.3 Large history (T4).** S. A generated year in the query tests. They compare results with a simple reference sum, and check how many rows SQLite visits, not the time, so that they don't depend on the PC.
+  *Baseline:* none.
+  *Done when:* removing the index of migration 003 makes it fail; all tests green, `check:all` passes.
+
+### Step 2: crates
+
+Only moves. The new crates are in `crates/`. Until R.12.5 the engine still depends on `tracker-browser` and `tracker-signals`, because the old collector calls them.
+
+- [ ] **R.11.1 Break the cycles first, inside `tracker-core` (A2, A3, A6, C5, C14).** M. Source traits, event types and snapshot types leave the runtime and collector. The shell creates the Win32 sources, not the runtime. Site and URL rules leave `browser`. One browser list; migration 002 stays as it is. The shared error type lets go of SQLite: the store gets an error type of its own, because a crate can't add a conversion between two foreign types. `model.rs` is split by topic. Unused `duration_ms` is removed.
+  *Baseline:* −1: `max-file-lines` of `model.rs` (S11).
+  *Done when:* no import cycle is left between the future crates; adding a browser means editing one list; all tests green, `check:all` passes.
+- [ ] **R.11.2 `tracker-base`, `tracker-store`, `tracker-stats` (D4, R8, T6).** M. `SegmentStore` moves next to its SQLite implementation. File errors of the backup get their own variant. `repo.rs` is split by table. The test that scans log calls for titles and URLs has to cover all crates.
+  *Baseline:* −1: `max-file-lines` of `repo.rs` (S11).
+  *Done when:* a log call with a title in any crate makes that test fail; all tests green, `check:all` passes.
+- [ ] **R.11.3 `tracker-win`, `tracker-signals`, `tracker-browser`.** M. `unsafe` only in `tracker-win`, `#![forbid(unsafe_code)]` in the other crates. `native-host` uses only `tracker-browser`.
+  *Baseline:* none.
+  *Done when:* `cargo tree -p native-host` shows no SQLite, and its size is in `docs/PERF.md`; all tests green, `check:all` passes.
+- [ ] **R.11.4 `tracker-overlay`, `tracker-engine`; `tracker-core` is gone (A2, A3, X3).** M. The Rust version number is in one place (`workspace.package`); the release check compares it with the three JSON files. Scripts, devtools, type generation and license notices use the new paths. `crates/CLAUDE.md` replaces `tracker-core/CLAUDE.md`.
+  *Baseline:* none.
+  *Done when:* the crates depend on each other as in section 5 of the target, apart from the exception above; a release build starts, records and upgrades a copy of a 0.5.0 database; all tests green, `check:all` passes.
+- [ ] **R.11.5 Split the spec, remove stale docs (X1, X6, O2, O5, O6).** M. Docs only.
+  - `docs/SPEC.md` becomes the short core: scope, process model, rules for modules, sampling, input, segments, states, pause, quality goals, and a list of the other files.
+  - One file per crate or module in `docs/spec/`:
+
+    | File | From today's sections |
+    |---|---|
+    | `store.md` | 5 (tables, settings keys), backups from 10.1 |
+    | `stats.md` | 5.2, 8, live time from 9.9 |
+    | `signals.md` | 2.4, 3.3: sound, microphone, fullscreen, gamepad and background, one part each (they share a crate) |
+    | `browser.md` | 4.2.1 (video), 5.1, 7 |
+    | `overlay.md` | 9.10 |
+    | `app.md` | 9.1–9.3, 9.7, 9.8: window, dashboard, settings, tray, autostart |
+    | `privacy.md`, `categories.md`, `reports.md` | 6 and 9.6; 5.3, 7.6 and 9.5; 9.4 |
+
+  - Section numbers stay as they are, so the roughly 370 references in the code still lead somewhere; `SPEC.md` says which file holds which number.
+  - Removed: the repository layout (`ARCHITECTURE.md` has it), the command list (the generated types have it), task numbers and the history of decisions. Release steps stay only in `RELEASE.md`. What isn't built yet is marked as planned.
+  - `REVIEW.md` is deleted, after a check that each of its points is done or a task.
+
+  *Baseline:* none.
+  *Done when:* a script run once shows that every `§` used in the code and docs exists in exactly one file; no rule got lost (old and new compared section by section); all tests green, `check:all` passes.
+
+### Step 3: the Collector
+
+The recorded days (R.10.2) give the same rows after each task.
+
+- [ ] **R.12.1 `TimeGuard` and `Presence` (D1).** S. Late samples, gaps and clock changes; away and paused.
+  *Baseline:* −1: `unnecessary_wraps` of `on_clock_jump` (C16).
+  *Done when:* both have their own tests without a database; recorded days equal; all tests green, `check:all` passes.
+- [ ] **R.12.2 `MainTrack`, `SideTracks`, `Journal` (D1).** M. Open segments on one side, batches and transactions on the other. Only the `Journal` knows what is settled.
+  *Baseline:* no entry gone yet; the numbers of `Collector` fall.
+  *Done when:* a test with a failing store loses nothing and writes nothing twice; recorded days equal; all tests green, `check:all` passes.
+- [ ] **R.12.3 `IdleJudge` (D1, R5).** M. *Changes:* if a rewrite fails, the pending time is kept and tried again, and no longer stays `active`.
+  *Baseline:* no entry gone yet; the numbers of `Collector` fall.
+  *Done when:* a test with a store that fails during the rewrite ends with the right states; recorded days equal; all tests green, `check:all` passes.
+- [ ] **R.12.4 `Draft`, the privacy gate, `Dictionary` (D1).** M. Names get an id only as a `Cleared` sample, and only the gate makes one. For now it handles incognito windows.
+  *Baseline:* no entry gone yet; the numbers of `Collector` fall.
+  *Done when:* a test that must not compile shows that a draft can't reach the dictionary; background layers pass the gate too; recorded days equal; all tests green, `check:all` passes.
+- [ ] **R.12.5 Stages: browser, video, background (D1, D2, S6, S7).** M. The shell passes them in, so the engine no longer depends on them. Tabs reach the browser stage through a small lock of fixed size, not through the collector's channel.
+  *Baseline:* −3: two entries of `process_heartbeat` (S7), `BrowserTabs::on_event` (S9).
+  *Done when:* the engine depends only on `tracker-base` and `tracker-store`; its tests also run without any stage; recorded days equal; all tests green, `check:all` passes.
+- [ ] **R.12.6 `LiveView` and the message loop (D1, S5, S7, S11, C14).** M.
+  *Baseline:* −10: file, methods and fields of `Collector` (D1); `live_snapshot` (S5), `push_clipped` (S8), `Sessions::observe` (C16); in `runtime.rs`: `run_collector` (S7), `run_sampler` (S8), the file size (S11) and a test's `redundant_clone` (C16).
+  *Done when:* `Collector` has at most 12 fields and 15 methods and only orders the calls; the runtime's tests no longer wait in real time (T5); recorded days equal; all tests green, `check:all` passes. **Manual check (owner):** a normal day with the dev app next to prod gives matching totals.
+
+### Step 4a: settings
+
+- [ ] **R.13.1 The settings table (A5, C6).** M. One entry per setting: key, type, default, limits, module. Reading, checking, writing and "back to default" come from it. Each crate lists its own settings, the shell joins the lists. Entries also say whether the UI may write them: the one write command must never reach keys such as the app version, and later the PIN.
+  *Baseline:* −1: `max-file-lines` of `overlay/settings.rs` (S11).
+  *Done when:* for every key a test covers the default, the limits and a damaged value; values written by 0.5.0 are read unchanged; all tests green, `check:all` passes.
+- [ ] **R.13.2 One way to apply a setting (A5, P4, O4).** M. `settings_get` and `settings_set`, both async, replace the single commands. Any change, also to an app's kind, threshold or passive rule, reaches the collector as a new `Config`. One write connection stays open. *Changes:* a setting works at once, not after up to 10 s or a restart.
+  *Baseline:* −5: `async-command` of `settings_get`, `settings_set_afk`, `settings_set_passive_cap`, `settings_set_show_seconds`, `browser_set_popup_seconds` (P2).
+  *Done when:* tests show each kind of change in the next sample; dragging the opacity slider opens no database; the 10 s re-read is gone; all tests green, `check:all` passes.
+
+### Step 4b: reading
+
+- [ ] **R.14.1 Async commands, two readers (P2, P3, R4, C8).** M. Database, registry and file work runs on Tauri's blocking threads. One read connection for the live emitter, one for commands. One helper for the snapshot, which doesn't hold the runtime's lock while it waits. Writes keep their order.
+  *Baseline:* −26: `async-command` of the other 24 commands (P2), two copies in `src-tauri/src/browser.rs` (C8, C17).
+  *Done when:* a test with a slow query shows that other commands and the pause still answer; all tests green, `check:all` passes. **Manual check:** tray and windows react while a month loads.
+- [ ] **R.14.2 One definition of counted time (D5, C3, C7, C15, P8).** M. Which layer, which block, what is hidden: one place, used by all queries. Also old days (was R.6): since migration 003 a day from a year ago takes 121 ms instead of 1 ms, because the queries name the index. Try `ANALYZE`, or choose the index by the age of the range. Measure whether `seg_start` is still needed; dropping it would go into phase 6's migration.
+  *Baseline:* −6: `stats_block_detail` (S5), `sites` (S9), the helper `site_seg` (S8), three copies in `blocks.rs`, `strip.rs` and `top.rs` (C7, C17).
+  *Done when:* a test adds a row that doesn't count, and it is missing in **every** statistic; results equal those of before on the large history; `pnpm db:measure`: old days are fast again and today is no slower, numbers in `docs/PERF.md`; all tests green, `check:all` passes.
+- [ ] **R.14.3 "Used today" once (C1, C12, S5).** M. One Rust function (stored + live) for the tray, popup and overlay. The dashboard keeps its own addition for any range, tested against results that the Rust tests write to a file.
+  *Baseline:* −9: `overlay_data` twice (S5, S8), `live_overlay_with` (S9), file sizes of `stats/live.rs` and `overlay/view.rs` (S11), copies in `tray.rs` and `view.rs` (C1, C17), two in tests (S8, C16).
+  *Done when:* Rust and TypeScript give the same totals for the same file; all tests green, `check:all` passes.
+- [ ] **R.14.4 Commands per window (Z1, O3).** S. Brought forward from step 6, because the PIN (6.4) needs it. Tauri's command manifest gives each window only the commands it uses. The command list moves out of `run`, which may not get longer, so that phase 6 can add commands.
+  *Baseline:* no entry gone; the value of `run` falls (S4).
+  *Done when:* a test compares the manifest with the registered commands; the overlay gets an error for `settings_set`; all tests green, `check:all` passes.
+
+**Then phase 6,** starting with the design session 6.0.
+
+### Step 5: modules (after phase 6)
+
+With every module on, nothing changes.
+
+- [ ] **R.15.1 Memory and CPU (P9).** S. Measure a release build, with and without sound, microphone, gamepad and background sampling.
+  *Baseline:* none.
+  *Done when:* the numbers are in `docs/PERF.md` and compared with the budgets; all tests green, `check:all` passes.
+- [ ] **R.15.2 Module table and host (A1).** M. The table with needs and uses, the function that computes what is in effect, `modules.<id>` in the settings table, the order of switching, and a Modules page in Settings. A module appears there when its task below is done.
+  *Baseline:* none.
+  *Done when:* the function is tested for every combination of choices; an upgrade leaves everything on that was on; all tests green, `check:all` passes.
+- [ ] **R.15.3 Sources: sound, microphone, fullscreen, gamepad (A1, D3, S7).** M. A heartbeat carries signal bits. **Sound** and **Microphone** are two modules with two switches. Sound off also ignores the sound a browser tab reports; Microphone off means a call no longer counts as passive.
+  *Baseline:* −5: `Win32HeartbeatSource` fields (D3) and its `sample` twice (S7), `wnd_proc` twice (S9).
+  *Done when:* a new signal is a bit and a source; each switch is tested alone, and Sound and Microphone in all four combinations; a source that is off makes no Win32 call; all tests green, `check:all` passes.
+- [ ] **R.15.4 A pipe that can stop (R7, R9, S6, S10, Z2, Z3, T5).** M. Waits can be cancelled. *Changes:* limits for the number of connections and the length of titles and URLs.
+  *Baseline:* −9: `serve` three times (S6, S9), `pipe_side` and `wait_message` (S10), indexing in `protocol.rs`, `psl.rs`, `pipe.rs` and `registry.rs` (R9).
+  *Done when:* 100 starts and stops leave no thread behind, also with a host that doesn't read; all tests green, `check:all` passes.
+- [ ] **R.15.5 Browser and video as modules (A1, C14, T2, Z5).** M. Browser off: no pipe, no thread, no registry keys. The extension learns "switched off" before the pipe closes, and is told to stop watching for videos. An older extension shows "not running".
+  *Baseline:* none.
+  *Done when:* tests cover registration, its failure and its removal; browser off also stops video, and on again brings it back; all tests green, `check:all` passes. **Manual check:** switch it off and on with Chrome open.
+- [ ] **R.15.6 Background layers and overlay as modules (A1).** M. Background needs Sound: without it, it is off too.
+  *Baseline:* none.
+  *Done when:* the property test switches all modules at random moments: no overlaps, no rows of a module that is off, no time rewritten that was recorded before; all tests green, `check:all` passes.
+- [ ] **R.15.7 Privacy as a module (A1).** S. Owner decision: off removes the rules page, the "Hide…" entries and new rules. Existing rules keep working. A rule stops only when it is deleted, with the PIN; for that, privacy is switched on again. Private mode follows the decision in 6.0.
+  *Baseline:* none.
+  *Done when:* a test with privacy off shows that a hidden site stays hidden in new rows, the live view, the overlay and the tray; all tests green, `check:all` passes.
+
+### Step 6: shell
+
+- [ ] **R.16.1 Commands by module (A7, S8).** M. A command of a module that is off answers `module_off`.
+  *Baseline:* −4: file size of `commands.rs` (A7), `detail_in`, `stats_block_detail`, `top_in` (S8).
+  *Done when:* each command is in the file of its module; `module_off` is tested per module; all tests green, `check:all` passes.
+- [ ] **R.16.2 Typed commands (T3, C2, C4, C14).** M. Names, arguments and results are generated from Rust, or checked against it. Core types are sent as they are, without copies. Rows carry their key, made only in Rust. State labels are in one place in the UI.
+  *Baseline:* −6: `LIVE_EVENT`, `TRACKING_EVENT`, `MAX_STRIP_DAYS`, `MAX_TOP_LIMIT`, `ErrorCode` (C14), `statsBlockDetail` (S8).
+  *Done when:* a renamed command or argument makes `check:all` fail; all tests green, `check:all` passes.
+- [ ] **R.16.3 Startup steps and tray (S4, T2, S9, S11, R9).** M. Startup is a list of named steps.
+  *Baseline:* −8: `run` (S4); `create`, `dev_icon`, `open_dashboard` and the file size of `tray.rs` (S9, R9, C16, S11); three small ones in `browser.rs`, `build.rs`, `main.rs` (C16).
+  *Done when:* tests cover the order and each failing step; all tests green, `check:all` passes.
+
+### Step 7: UI
+
+- [ ] **R.17.1 UI tests first (T1).** M. Tests for `useDashboardStats`, the dashboard and settings pages as they are today. Needs a test library and a simulated page: development packages only, not shipped.
+  *Baseline:* none.
+  *Done when:* polling, late answers, errors and a day change are covered; all tests green, `check:all` passes.
+- [ ] **R.17.2 Manifests and shell (A1, S2, S8, S11).** M. Each UI module is a folder with a manifest: navigation, settings page, cards. An ESLint rule stops one module from importing another.
+  *Baseline:* −3: `StatusBox` (S2), `headerText` (S8), `TopBar` (S11).
+  *Done when:* navigation, settings and dashboard contain no module name; a switched-off module disappears at once, and its old data stays visible; all tests green, `check:all` passes.
+- [ ] **R.17.3 Settings pages (A8, S1, S2, P4).** M. One hook for loading, saving and errors; one row component. *Changes:* a slider saves when it is released.
+  *Baseline:* −10: `OverlayPage` five times (S1, C16), `BrowserExtensionCard` and `PassiveCard` (S2), `linkRows` twice (S9), a copy in `AboutPage` (C17).
+  *Done when:* no page has its own code for saving or errors; all tests green, `check:all` passes.
+- [ ] **R.17.4 Day strip (S2, S3, P6).** M. `smoothBars` in parts and linear.
+  *Baseline:* −11: `smoothBars` twice (S3), `DayStrip` (S2), `hoverAt` (S8), nested conditions in three places (C16), four exports of `strip.ts` (C14).
+  *Done when:* 4,000 bars take under 5 ms with the same result as before; all tests green, `check:all` passes.
+- [ ] **R.17.5 Cards and lists (S9, S11, P7, C10, C12).** M. Each card has its own query. Only what changes is drawn again each second.
+  *Baseline:* −17: `Dashboard`, `BlockCard` twice, `withLive`, `useDashboardStats` (S9, S11), file sizes of `Dashboard.tsx` and `DetailedList.tsx`, `DetailedRow` (S11), two copies (C10), seven unused exports and types (C14).
+  *Done when:* a test counts drawings: a resting card isn't drawn on a tick; all tests green, `check:all` passes.
+- [ ] **R.17.6 CSS by module, sizes from tokens (U6, U7, U8).** M. *Changes:* a few sizes move to the nearest token, by a pixel or so.
+  *Baseline:* −50: size of `App.css` (U8), 43 font sizes (U6) and six radii (U7) in the app.
+  *Done when:* no shared file has styles of a single module; all tests green, `check:all` passes. **Manual check:** screenshots before and after.
+- [ ] **R.17.7 Extension (S9, S11, U1, U6, C12, C13).** M. `lib.js` and `background.js` split by job; popup with tokens and visible focus.
+  *Baseline:* −14: file sizes of `lib.js` and `background.js` (S11), `popupView`, `render`, `onMessage` (S9), `formatDuration` (C16), eight font sizes (U6).
+  *Done when:* an app from before this task still works with the extension, and the other way round; all tests green, `check:all` passes.
+- [ ] **R.17.8 Keyboard and contrast (U1–U5).** M. *Changes:* pause menu with arrow keys and focus, strip details by keyboard, readable "away", "desktop" and small text.
+  *Baseline:* none.
+  *Done when:* tests cover the keys; contrast is at least 3:1 for shapes and 4.5:1 for text; all tests green, `check:all` passes.
+
+### Step 8: overlay widgets
+
+- [ ] **R.18.1 Widget table in Rust (A4).** M. Items, default place, size and needed module per widget.
+  *Baseline:* −4: file size of `overlay.rs` (S11), `show_panel` twice (S9, C16), `overlay_dto` (C16).
+  *Done when:* settings, placing and contents are read from the table; all tests green, `check:all` passes.
+- [ ] **R.18.2 Widget components, sizes from Rust (A4, C11, S6, C14).** M. Sizes come with the content as CSS variables; the test that compares Rust with the CSS goes away.
+  *Baseline:* −10: `Card` (S9), `blockBars` (C16), `Fit` and `labelName` (C14), six font sizes (U6).
+  *Done when:* a trial widget needs one table entry and one component (not committed); all tests green, `check:all` passes. From here no high or medium finding is left in the baseline.
+
+### Loose ends
+
+- [ ] **R.19.1 Scripts and devtools (S9, R9).** S.
+  *Baseline:* −5: `crateTexts` three times, `measure` (S9), `median` (R9).
+  *Done when:* `licenses:update` writes the same file as before; all tests green, `check:all` passes.
+- [ ] **R.19.2 Dependencies (L2, L4).** M. `chrono` is unmaintained: compare replacements for day ranges (daylight saving, time zones) and decide. Small updates; TypeScript 7 is decided separately.
+  *Baseline:* none.
+  *Done when:* the decision is recorded here; if replaced, the range tests pass unchanged; all tests green, `check:all` passes.
+- [ ] **R.19.3 Close the refactor.** S. `TARGET-ARCHITECTURE.md` is merged into `ARCHITECTURE.md` (with its "seams for later") and removed. `AUDIT.md` gets a final state per finding.
+  *Baseline:* none.
+  *Done when:* only the allowed `expect` is left in the baseline; every finding is closed, belongs to a later task or is "won't fix"; all tests green, `check:all` passes.
 
 ## Phase 6: Privacy: ignore, aliases with hashes, PIN
 
-- [ ] **6.0 Privacy design session** (owner request after R.1; like 7.0: docs only, no code; before 6.1). Levels per rule: **Normal** / **Hidden** (stored, shown only with the PIN) / **Alias** / **Ignore**. An incognito setting: not tracked / time only / full. Two more decisions (owner, after R.0):
-  - **Browser titles without the extension.** Since R.0.2 a Chromium window's title is never stored unless the extension confirms its tab. Keep it so, or let the owner allow titles?
-  - **Firefox private windows.** To the app Firefox is an ordinary app until 8.11, so its window titles are stored, those of private windows too. Store no Firefox titles, recognize private windows, or leave it?
+Checked against the new architecture in R.9. It starts after R.14 and before the modules (R.15). For all its tasks: rules live in the privacy gate of `tracker-engine`, Win32 calls in `tracker-win`. Commands are async, in a file of their own, and allowed only for the dashboard window (R.14.4). New UI and extension code gets its own files: `App.css`, `Dashboard.tsx`, `tray.rs`, `lib.js` and `background.js` are over their limits and may not grow.
 
-  Write the options into SPEC §6 first (data model, what is stored, what each screen shows, effect on the PIN and on existing data), each with pros and cons.
-  *Done when:* §6 lists the options, the owner's decision is recorded here, and 6.1–6.6 are updated to match.
-- [ ] **6.1 DPAPI + salt.** `privacy/dpapi.rs` (protect/unprotect), `salt.bin` creation, `hash.rs` (`sha256(salt ‖ addr)` hex).
+- [ ] **6.0 Privacy design session** (owner request after R.1; like 7.0: docs only, no code; before 6.1). Levels per rule: **Normal** / **Hidden** (stored, shown only with the PIN) / **Alias** / **Ignore**. An incognito setting: not tracked / time only / full. More decisions:
+  - **Browser titles without the extension** (owner, after R.0). Since R.0.2 a Chromium window's title is never stored unless the extension confirms its tab. Keep it so, or let the owner allow titles?
+  - **Firefox private windows** (owner, after R.0). To the app Firefox is an ordinary app until 8.11, so its window titles are stored, those of private windows too. Store no Firefox titles, recognize private windows, or leave it?
+  - **Private mode while the privacy module is off** (R.9). Already decided: with the module off, existing rules keep working, and a rule stops only when it is deleted, with the PIN. So there is no "rule off" switch. Proposed for private mode: it keeps running, and its switch in the tray stays visible until it ends.
+  - **Who sees Hidden names after the PIN** (R.9): only the dashboard, or also the overlay and tray?
+
+  Write the options into SPEC §6 first (data model, what is stored, what each screen shows, effect on the PIN and on existing data), each with pros and cons. The table `privacy_rules` allows only `alias` and `ignore` today, and segments have no mark for Hidden, so that level needs a migration.
+  *Done when:* §6 lists the options, the owner's decision is recorded here, and 6.1–6.7 are updated to match.
+- [ ] **6.1 DPAPI + salt.** DPAPI calls (protect/unprotect) in `tracker-win`; the engine gets them through a small trait, which is also its test seam. `salt.bin` creation; hash `sha256(salt ‖ addr)` as hex.
   *Done when:* tests: round-trip DPAPI, a stable hash for the same salt/input, different hashes for different salts.
-- [ ] **6.2 Rule engine.** `privacy/rules.rs`: matching (`url`/`domain` with wildcard/`title`/`app`), precedence, ignore-beats-alias; a pure function `apply(sample) → FilteredSample` implementing the §6.3 table.
-  *Done when:* a table-driven test covers every row of §6.3 and every precedence case.
-- [ ] **6.3 Collector integration.** The filter runs before merging/storage and on the live tray sample; blacklist; incognito/`focus_none` handling; (browser titles without a confirmed tab are already never stored, R.0.2); logging scrubbed.
-  *Done when:* tests assert that no title, URL or app of an ignored/aliased target reaches the writer; a grep test of the log output in a scripted run finds no test titles.
-- [ ] **6.4 PIN.** Argon2id set/verify, unlock session (5 min / window close), throttling with persisted lockout, 🔒 checks on commands.
-  *Done when:* tests cover the lockout doubling and that locked commands return `PinRequired`.
-- [ ] **6.5 Privacy screen.** Rules/aliases/blacklist/PIN UI per §9.6, the neutral-alias hint, threat-model text, "remove past data" (🔒).
-  *Done when:* **manual check:** alias `reddit.com` → "Reading" (category Learning); browse Reddit; the dashboard shows "Reading" only; `sqlite3` shows no reddit title/URL rows created after the rule.
-- [ ] **6.6 Quick add + private mode.** Extension "Hide this site" (Ignore/Alias…, alias list via `get_aliases`), tray "Hide current app", private mode toggle (🔒 to turn off early).
+- [ ] **6.2 Rule engine.** Matching (`url`/`domain` with wildcard/`title`/`app`), precedence, ignore-beats-alias, as a pure function in the privacy gate: `Draft` → `Cleared`, implementing the §6.3 table. If a rule can't be decrypted, nobody knows what it hides: 6.0 defines which time then becomes "Private time".
+  *Done when:* a table-driven test covers every row of §6.3 and every precedence case, and an unreadable rule.
+- [ ] **6.3 Rules in use.** The gate already stands before storage (R.12.4), so this connects it: rules arrive with the `Config` (R.13.2) and work from the next sample; blacklist; the incognito setting. Hidden time, if 6.0 chooses it, is filtered in the one definition of counted time (R.14.2). **Logs (O7, T6):** the sampler logs exe names before any rule is applied; it logs them no more, or only after the gate.
+  *Done when:* tests assert that no title, URL or app of an ignored/aliased target reaches the writer, in all layers; live snapshot, tray, popup and overlay show the alias or "Private time"; a scripted run finds no test title, URL or hidden app in the log output.
+- [ ] **6.4 PIN.** Argon2id set/verify, unlock session (5 min / window close), throttling with persisted lockout, 🔒 checks on commands. The general `settings_set` must refuse the PIN keys (R.13.1).
+  *Done when:* tests cover the lockout doubling, that locked commands return `PinRequired`, that no other command can change or remove the PIN, and that the overlay window can't call any of them.
+- [ ] **6.5 Privacy screen.** Rules/aliases/blacklist/PIN UI per §9.6, the neutral-alias hint, threat-model text, "remove past data" (🔒). Built as a folder of its own, so that R.17.2 only adds its manifest.
+  *Done when:* **manual check:** alias `reddit.com` → "Reading"; browse Reddit; the dashboard shows "Reading" only; `sqlite3` shows no reddit title/URL rows created after the rule. (Categories for aliases come with 7.2.)
+- [ ] **6.6 Quick add + private mode.** Extension "Hide this site" (Ignore/Alias…, alias list via `get_aliases`; the messages exist already, D6), tray "Hide current app", private mode toggle (🔒 to turn off early). The button's fixed text "coming in 0.6" goes away (U5).
   *Done when:* **manual check:** hide a site from the popup, and the next visit to it records nothing; private mode records only "Private time".
+- [ ] **6.7 Release 0.6.0** (added in R.9: phases 3–5 ended with one). Per `docs/RELEASE.md`. It is the first release with the new crates and collector and with migration 003, so the upgrade is tried from every older release.
+  *Done when:* the checklist is reported point by point; the totals of past days are the same before and after the upgrade.
 
 ## Phase 7: Categories, timeline, detailed and intermediate modes, weekly report
 
-- [ ] **7.0 Categories design session** (owner request after 4.7; §5.3, §9.5; docs only, no code). Categories must be deeply customizable: own categories and sub-categories, drag and drop of apps / sites / pages into a category (which creates a rule), possibly tags alongside the one category, custom groups. Write the options into SPEC first (data model, rule creation from drag and drop, tags vs. one category, groups, effect on stats, overlay D and reports), each with pros and cons; no code. The owner decides before 7.1 starts.
+Checked against the new architecture in R.9. It starts after R.19. Categories and reports are modules with a crate each, a switch, and their own UI folder with a manifest; switched off, their data is kept and not shown. All numbers read the one definition of counted time, so hidden time stays hidden in them.
+
+- [ ] **7.0 Categories design session** (owner request after 4.7; §5.3, §9.5; docs only, no code). Categories must be deeply customizable: own categories and sub-categories, drag and drop of apps / sites / pages into a category (which creates a rule), possibly tags alongside the one category, custom groups. Write the options into the spec first (data model, rule creation from drag and drop, tags vs. one category, groups, effect on stats, overlay D and reports, and what happens to time recorded while categories are off), each with pros and cons; no code. The owner decides before 7.1 starts.
   *Done when:* §5.3 / §9.5 list the options and the owner's decision is recorded here; 7.1–7.4 and 7.12 updated to match.
-- [ ] **7.1 Categories core.** Category tree + rules resolution (§5.3), seed data, write-time categorization, background re-apply job in batches.
-  *Done when:* precedence tests pass; changing a rule recategorizes 100k fixture segments in < 5 s without blocking the collector.
-- [ ] **7.2 Categories screen.** Tree editor, rules list, rule test box, re-apply progress.
+- [ ] **7.1 Categories core.** Crate `tracker-categories`: category tree + rules resolution (§5.3), seed data, write-time categorization, background re-apply job in batches. A stage sets the category on the draft, where the names are known; the privacy gate then drops it, or replaces it with the alias's category.
+  *Done when:* precedence tests pass; an ignored app's category is never stored; changing a rule recategorizes 100k fixture segments in < 5 s without blocking the collector; the module's switch is in the property test of R.15.6.
+- [ ] **7.2 Categories screen.** Tree editor, rules list, rule test box, re-apply progress. The privacy screen gets the category of an alias.
   *Done when:* **manual check:** adding `title: Jira → Work` moves today's Jira time to Work.
-- [ ] **7.3 Timeline screen + manual fix.** Per-layer strips colored by category, zoom, tooltip, select/drag-select → set category (`category_manual`), "create a rule", "hide this". Zoom and navigation (owner request after 3.5.2): drag-select a range to zoom into it, zoom presets (whole day / active hours / 6 h / 1 h), mouse-wheel zoom around the cursor and pan (drag or Shift+wheel); the display smoothing (3.5.2) scales with the zoom, so bars get wider and finer as you zoom in, down to the exact segments. Drag-to-zoom and drag-to-select need separate gestures (e.g. drag zooms, Shift+drag or a select mode selects): decide and write it into §9.3 before building.
+- [ ] **7.3 Timeline screen + manual fix.** Per-layer strips colored by category (by state while categories are off), zoom, tooltip, select/drag-select → set category (`category_manual`), "create a rule", "hide this" (only with their modules on). Zoom and navigation (owner request after 3.5.2): drag-select a range to zoom into it, zoom presets (whole day / active hours / 6 h / 1 h), mouse-wheel zoom around the cursor and pan (drag or Shift+wheel); the display smoothing (3.5.2, linear since R.17.4) scales with the zoom, so bars get wider and finer as you zoom in, down to the exact segments. Drag-to-zoom and drag-to-select need separate gestures (e.g. drag zooms, Shift+drag or a select mode selects): decide and write it into §9.3 before building.
   *Done when:* **manual check:** recategorizing a range updates the dashboard totals; manual categories survive a rule re-apply (test).
-- [ ] **7.4 Intermediate mode.** Top 5 per block; category share donut.
-  *Done when:* switching the level shows the top 5 lists matching the `stats_top` tests.
-- [ ] **7.5 Detailed mode + stats.** Extends the 4.9 Detailed lite view (does not replace it): games → sessions, heatmap, focus sessions, context switches (§8) with SQL/logic tests; PIN gate when enabled.
+- [ ] **7.4 Intermediate mode.** Top 5 per block; category share donut as a card of the categories module.
+  *Done when:* switching the level shows the top 5 lists matching the `stats_top` tests; with categories off the donut is gone.
+- [ ] **7.5 Detailed mode + stats.** Extends the 4.9 Detailed lite view (does not replace it): games → sessions, heatmap, focus sessions, context switches (§8) with SQL/logic tests in `tracker-stats`, each a card with its own query; PIN gate when enabled. Focus sessions go by app while categories are off.
   *Done when:* tests for focus sessions, context switches, game sessions and the heatmap pass on fixtures; **manual check:** the Detailed view shows today's game session with played vs AFK.
-- [ ] **7.6 Per-block levels + click-to-expand.** `ui.block_levels`, the "Always show as …" menu, Compact click expands only that block.
+- [ ] **7.6 Per-block levels + click-to-expand.** `ui.block_levels` in the settings table, the "Always show as …" menu, Compact click expands only that block.
   *Done when:* **manual check:** set Games = Detailed, Browser = Compact; this persists across restarts.
-- [ ] **7.7 Weekly report.** Short and detailed versions (§9.4), trends vs the previous week, local "report ready" notification.
-  *Done when:* report tests on a two-week fixture produce the expected deltas; **manual check:** the report renders for last week.
-- [ ] **7.8 Tray widget.** Frameless Compact view near the tray, destroyed on close/blur.
+- [ ] **7.7 Weekly report.** Crate `tracker-reports`, which only reads. Short and detailed versions (§9.4), trends vs the previous week, local "report ready" notification. Categories are optional: without them the report leaves their parts out.
+  *Done when:* report tests on a two-week fixture produce the expected deltas, with and without categories; **manual check:** the report renders for last week.
+- [ ] **7.8 Tray widget.** Frameless Compact view near the tray, destroyed on close/blur. A window of its own, so it gets its own short command list (R.14.4).
   *Done when:* **manual check:** the widget opens from the tray and closing it leaves no WebView process.
-- [ ] **7.9 MVP hardening.** 1 h soak with a game running: RAM, CPU, DB growth recorded in `docs/PERF.md`; source-thread panic restart (§10).
-  *Done when:* the budgets in SPEC §0 are met and the numbers are written down.
-- [ ] **7.10 YouTube genre → categories.** §7.6: first verify on the live site where the video category can be read (player data `microformat.playerMicroformatRenderer.category`) and that it updates on in-page navigation; then a MAIN-world + isolated content script on YouTube, `genre` in `tab`/`audible` messages (accepted only for the matching video id), migration with `genres`, `urls.genre_id` and the `genre` rule type, precedence `url_prefix` > `genre` > `domain`, seed rule `Music` → Music, the rule test box shows the stored genre. Optional: visible videos of the genre `Music` count as Listening, not Watching (§3.3). Privacy: genre stored only with a stored URL.
+- [ ] **7.9 MVP hardening (R2, R3, O2).** 1 h soak with a game running: RAM, CPU, DB growth recorded in `docs/PERF.md`, next to the numbers of R.15.1; source-thread panic restart (§10); at most 10 min of unwritten segments in the `Journal` while writing fails. **Owner decision first:** release builds end the process on a panic, so either that changes (the program grows), or the whole app restarts itself.
+  *Done when:* the budgets in SPEC §0 are met and the numbers are written down; tests cover a panicking source and a store that fails for longer than 10 min.
+- [ ] **7.10 YouTube genre → categories.** §7.6: first verify on the live site where the video category can be read (player data `microformat.playerMicroformatRenderer.category`) and that it updates on in-page navigation; then a MAIN-world + isolated content script on YouTube, `genre` in `tab`/`audible` messages (the field exists already, D6; accepted only for the matching video id), migration with `genres`, `urls.genre_id` and the `genre` rule type, precedence `url_prefix` > `genre` > `domain`, seed rule `Music` → Music, the rule test box shows the stored genre. Optional: visible videos of the genre `Music` count as Listening, not Watching (§3.3). Privacy: genre stored only with a stored URL, so the gate drops both together. Works only with the browser and categories modules on.
   *Done when:* protocol round-trip tests with and without `genre`; category precedence tests (`genre` beats `domain`, loses to `url_prefix`, no genre → domain rule); a test that an aliased/ignored YouTube URL stores no genre; a late genre does not split the segment; **manual check:** play a music video and a non-music video on YouTube (also one in a background tab), and the dashboard shows the first under Music and the second under Video.
-- [ ] **7.11 Trust synthetic input** (review after 3.4). §2.2.1 known limits: a Settings toggle "trust synthetic input" and a per-app exception list (e.g. remote desktop tools, the on-screen keyboard) whose synthetic input counts as activity. Default off; the 2.9 diagnostics keep running.
+- [ ] **7.11 Trust synthetic input** (review after 3.4). §2.2.1 known limits: a Settings toggle "trust synthetic input" and a per-app exception list (e.g. remote desktop tools, the on-screen keyboard) whose synthetic input counts as activity. Input belongs to the core, so this is a setting, not a module. Default off; the 2.9 diagnostics keep running.
   *Done when:* tests that synthetic input keeps an excepted app active, does not for other apps, and does everywhere with the global toggle on; **manual check:** with `osk.exe` excepted, typing on the on-screen keyboard for 4 min keeps the state active.
-- [ ] **7.12 Overlay widget D "Categories"** (owner request after 3.11; §9.10, after 7.1). A fourth overlay widget next to C: the day's top categories with bars (as the category share in 7.4), items toggleable like the other widgets. C "Blocks" stays as it is.
+- [ ] **7.12 Overlay widget D "Categories"** (owner request after 3.11; §9.10, after 7.1). A fourth overlay widget next to C: the day's top categories with bars (as the category share in 7.4), items toggleable like the other widgets. One entry in the widget table and one component (R.18); not offered while categories are off. C "Blocks" stays as it is.
   *Done when:* view-model tests (top N, private and alias time in their categories without names, empty day) and **manual check:** D shown alone and with C, combined and separate.
+- [ ] **7.13 Release 0.7.0** (added in R.9, as 6.7).
+  *Done when:* the checklist of `docs/RELEASE.md` is reported point by point.
 
 ## Polish (after phase 7)
 
 - [ ] **P.1 Polish pass** (review after 3.4). Animations (bar and number transitions, honoring `prefers-reduced-motion`), empty states ("No data yet" per card and range), loading states (skeletons instead of blank cards), and fine-tuning against a few weeks of real data. Uses `docs/DESIGN.md` tokens.
   *Done when:* every dashboard card has an empty and a loading state (component tests for both); **manual check:** a fresh database, a future range and a slow first load each look intentional; reduced motion turns animations off.
-- [ ] **P.2 Light theme** (owner decision after the 3.4 review). A light set of values for every token in `tokens.css` under `prefers-color-scheme: light` (dark stays the default), so the app follows the Windows app mode; light state colors checked for contrast; `docs/DESIGN.md` gets the light column.
+- [ ] **P.2 Light theme** (owner decision after the 3.4 review). A light set of values for every token in `tokens.css` under `prefers-color-scheme: light` (dark stays the default), so the app follows the Windows app mode; light state colors checked for contrast as in R.17.8; `docs/DESIGN.md` gets the light column.
   *Done when:* no component styles change (only `tokens.css`); a test or script checks that every token has both a dark and a light value; **manual check:** switching Windows between light and dark app mode switches the open app, and the state colors stay readable in both.
 
-- [ ] **P.3 Rich Settings screen** (owner request after the 3.5 check). Almost every display choice is configurable, with good defaults, a search box and "reset to defaults" (per setting and for all). Examples: what each block's big number shows (used / active / open), which blocks are visible and their order, the strip merge threshold and minimum bar length, the strip height, whether the dashboard strip fits to active hours by default (4.8), "Show seconds in live timers" (default on, 3.5.4), AFK thresholds, day start hour, time format. All settings live in one settings store (typed keys with defaults and validation in Rust, one `settings_get`/`settings_set` path), so a new setting is one entry plus its control. Extends §9.7; the AFK and extension tabs from 5.5 / phase 4 move into it.
+- [ ] **P.3 Rich Settings screen** (owner request after the 3.5 check). Almost every display choice is configurable, with good defaults, a search box and "reset to defaults" (per setting and for all). Examples: what each block's big number shows (used / active / open), which blocks are visible and their order, the strip merge threshold and minimum bar length, the strip height, whether the dashboard strip fits to active hours by default (4.8), "Show seconds in live timers" (default on, 3.5.4), AFK thresholds, day start hour, time format. The settings table exists since R.13 and the row component since R.17.3, so a new setting is one entry plus its control; whether the controls are generated from the table is decided here. Extends §9.7; the AFK and extension tabs from 5.5 / phase 4 move into it.
   *Done when:* to be refined with its spec addition before work starts; at least store tests (defaults, validation, reset) and a search test.
-- [ ] **P.4 Distribution to other people** (owner request after 3.6; §10.1). NSIS installer (WebView2 bootstrapper embedded) and a portable ZIP; first run needs no setup; no admin rights anywhere (HKCU only); Windows 10 1903+ / 11. Uninstaller offers to delete user data. Manual updates with the 3.9 DB backup. User README (what is collected, nothing leaves the PC, Raw Input reads event headers only, SmartScreen "More info → Run anyway" while unsigned). Antivirus false-positive check before the first share. Chrome Web Store publishing planned; the app works without the extension.
+- [ ] **P.4 Distribution to other people (O8, X5)** (owner request after 3.6; §10.1). NSIS installer (WebView2 bootstrapper embedded) and a portable ZIP; first run needs no setup; no admin rights anywhere (HKCU only); Windows 10 1903+ / 11. Uninstaller offers to delete user data. Manual updates with the 3.9 DB backup. User README (what is collected, nothing leaves the PC, Raw Input reads event headers only, SmartScreen "More info → Run anyway" while unsigned). Antivirus false-positive check before the first share. Chrome Web Store publishing planned; the app works without the extension.
   *Done when:* **manual check:** on a clean Windows 10 and 11 user account without admin rights, the installer and the ZIP both run with no setup; uninstall with "delete data" leaves no data dir or HKCU keys; the AV scan result is recorded in `docs/RELEASE.md`.
 
 ## Phase 8: Post-MVP (to be detailed before starting)
 
-- [ ] 8.1 Goals and limits with local notifications (per category/app/site, daily/weekly).
-- [ ] 8.2 Focus mode (Pomodoro) using the focus-session logic.
-- [ ] 8.3 History search (normal-level titles/URLs only; aliases searchable by name or by re-hashing a typed address).
-- [ ] 8.4 Project tracking from editor window titles (VS Code, JetBrains patterns).
-- [ ] 8.5 Steam (game names/ids) and Spotify (track metadata) integrations, local only.
-- [ ] 8.6 CSV/JSON export (🔒, aliases applied).
-- [ ] 8.7 SQLCipher database encryption (opt-in, key handling via DPAPI or PIN).
-- [ ] 8.8 DirectInput gamepads via gilrs; data retention/compaction settings.
-- [ ] 8.9 Background analytics (review after 3.4): combinations of `main` and background layers ("during CS2 you mostly watch YouTube"), background time by site and title, and a separate **Background** block with Compact and Detailed modes. *Done when* (to be refined with its spec addition): query tests for overlap of a `main` app with `bg_watch`/`bg_audio` sites on fixtures, and the block shows them.
-- [ ] 8.10 Xbox Game Bar widget (owner request after 3.7): the overlay (§9.10) as a Game Bar widget, so it also works over exclusive-fullscreen games. Needs a packaged (MSIX) UWP widget talking to the app locally; to be detailed before starting.
-- [ ] 8.11 Firefox support (owner decision in 4.0): host manifest location and registry key for Firefox, `allowed_extensions` (extension id) instead of `allowed_origins`, MV2/MV3 differences (background script vs service worker, `browser.*` APIs), and the host's origin mapping for a Firefox caller. The protocol and native host are browser-neutral since phase 4, so no rework there.
-- [ ] 8.12 Real favicons (owner idea after 4.6.2): the extension sends the tab's `favIconUrl` (data or cached image the browser already has; the app never fetches anything), stored locally per site (small PNG, size-capped), shown instead of the letter badges; the colored letter stays the fallback. Privacy: icons follow the site's privacy level (none for ignored / alias / private). To be detailed before starting.
+Checked against the new architecture in R.9. Each item says where it plugs in. A *module* gets a row in the module table and a switch. A *stage* adds names before the privacy gate, so rules apply to them too.
 
-Each post-MVP item gets a short spec addition in `docs/SPEC.md` and its own "done when" before work starts.
+- [ ] 8.1 Goals and limits with local notifications (per category/app/site, daily/weekly). *Module; uses Categories.*
+- [ ] 8.2 Focus mode (Pomodoro) using the focus-session logic of 7.5. *Module.*
+- [ ] 8.3 History search (normal-level titles/URLs only; aliases searchable by name or by re-hashing a typed address). *Module that only reads; hidden time only with the PIN, if 6.0 adds that level.*
+- [ ] 8.4 Project tracking from editor window titles (VS Code, JetBrains patterns). *Module with a stage.*
+- [ ] 8.5 Steam (game names/ids) and Spotify (track metadata) integrations, local only. *Two modules, each with a stage; no network.*
+- [ ] 8.6 CSV/JSON export (🔒, aliases applied). *Reads through the one definition of counted time.*
+- [ ] 8.7 SQLCipher database encryption (opt-in, key handling via DPAPI or PIN). *`tracker-store`; devtools and backups need the key too.*
+- [ ] 8.8 DirectInput gamepads via gilrs (*a second way to read pads inside the gamepad module*); data retention/compaction settings (*`tracker-store` and the settings table*).
+- [ ] 8.9 Background analytics (review after 3.4): combinations of `main` and background layers ("during CS2 you mostly watch YouTube"), background time by site and title, and a separate **Background** block with Compact and Detailed modes. *Part of the background module: queries and cards.* *Done when* (to be refined with its spec addition): query tests for overlap of a `main` app with `bg_watch`/`bg_audio` sites on fixtures, and the block shows them.
+- [ ] 8.10 Xbox Game Bar widget (owner request after 3.7): the overlay (§9.10) as a Game Bar widget, so it also works over exclusive-fullscreen games. Needs a packaged (MSIX) UWP widget talking to the app locally; to be detailed before starting. *A service; its contents come from the widget table (R.18).*
+- [ ] 8.11 Firefox support (owner decision in 4.0): host manifest location and registry key for Firefox, `allowed_extensions` (extension id) instead of `allowed_origins`, MV2/MV3 differences (background script vs service worker, `browser.*` APIs), and the host's origin mapping for a Firefox caller. The protocol and native host are browser-neutral since phase 4, so no rework there. *Part of the browser module; the browser itself is one entry in the list of R.11.1. Its titles follow the decision in 6.0.*
+- [ ] 8.12 Real favicons (owner idea after 4.6.2): the extension sends the tab's `favIconUrl` (data or cached image the browser already has; the app never fetches anything), stored locally per site (small PNG, size-capped), shown instead of the letter badges; the colored letter stays the fallback. Privacy: icons follow the site's privacy level (none for ignored / alias / private), so they pass the gate with the site. To be detailed before starting. *Part of the browser module.*
+
+Each post-MVP item gets a short spec addition and its own "done when" before work starts.

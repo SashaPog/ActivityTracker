@@ -4,11 +4,13 @@ Refactor step 1, 2026-12-12, at commit `f0a6329` (0.5.0). Findings only: no code
 
 **Fixed since, in task R.0** (the findings below are kept as written): R1, R2 (panics are logged; no restart yet), R6, R10, O1, P1, P5, L1, L3, X2.
 
-**Fixed in R.2.2:** T3 and the TypeScript half of C2 (types are generated from Rust); command names and arguments are left for R.7.
+**Fixed in R.2.2:** T3 and the TypeScript half of C2 (types are generated from Rust); command names and arguments are left for R.16.2.
 
 **New ones stopped in R.2:** P2 (a new command has to be async), U6 and U7 (raw sizes in CSS), C14 in TypeScript (unused exports). The old ones are listed in `quality/baseline.json`.
 
 **Added in step 2:** S9–S11, C16 and C17, found by the new code rules ([`QUALITY.md`](QUALITY.md)); X4 (one command for all checks) is fixed there.
+
+**Planned in R.9:** every finding has a task or a reason, see [Where each finding goes](#where-each-finding-goes).
 
 ## Summary
 
@@ -331,6 +333,100 @@ The other three `cargo audit` warnings (`zbus_names`, `zvariant`, `zvariant_deri
 | X6 | `docs/SPEC.md` | 838 lines, many very long, holding behavior, history of decisions and API lists together | Makes drift like O4–O6 easy to miss | Low | M |
 
 ---
+
+## Where each finding goes
+
+Added in R.9 (2026-12-12). Every finding is fixed, has a task in [`TASKS.md`](TASKS.md), or is marked "won't fix" with a reason. The tasks for entries of `quality/baseline.json` are named in the tasks themselves.
+
+| Finding | Where |
+|---|---|
+| S1 | R.17.3 |
+| S2 | R.17.2, R.17.3, R.17.4 |
+| S3 | R.17.4 |
+| S4 | R.16.3 |
+| S5 | R.12.6, R.14.2, R.14.3 |
+| S6 | R.12.5, R.15.4, R.18.2 |
+| S7 | R.12.5, R.12.6, R.15.3 |
+| S8 | R.10.1, R.12.6, R.14.2, R.14.3, R.16.1, R.16.2, R.17.2, R.17.4 |
+| S9 | R.12.5, R.14.2, R.14.3, R.15.3, R.15.4, R.16.3, R.17.3, R.17.5, R.17.7, R.18.1, R.18.2, R.19.1 |
+| S10 | R.15.4 |
+| S11 | R.11.1, R.11.2, R.12.6, R.13.1, R.14.3, R.16.3, R.17.2, R.17.5, R.17.7, R.18.1 |
+| C1 | R.14.3 |
+| C2 | R.2.2 (types); the rest R.16.2 |
+| C3, C7, C15 | R.14.2 |
+| C4 | R.16.2 |
+| C5 | R.11.1 |
+| C6 | R.13.1 |
+| C8 | R.14.1 |
+| C9 | **Won't fix.** The tray, the app and the extension run in three places that can't share code. Each formatter is small and tested |
+| C10 | R.17.5 |
+| C11 | R.18.2 |
+| C12 | R.14.3, R.17.5, R.17.7 |
+| C13 | R.17.7 |
+| C14 | Unused exports in TypeScript: R.16.2, R.17.4, R.17.5, R.18.2. Rust: `duration_ms` R.11.1, the collector's R.12.6, `PANEL_MIN_WIDTH` R.18.2; `delete_key` gets its use in R.15.5 |
+| C16 | R.12.1, R.12.6, R.14.3, R.16.3, R.17.3, R.17.4, R.17.7, R.18.1, R.18.2 |
+| C17 | R.14.1, R.14.2, R.14.3, R.17.3 |
+| D1 | R.12.1–R.12.6 |
+| D2 | R.12.5 |
+| D3 | R.15.3 |
+| D4 | R.11.2 |
+| D5 | R.14.2 |
+| D6 | The parts get their use: aliases and quick add in 6.2–6.6, genre in 7.10, categories in 7.1 |
+| A1 | R.15.2, R.15.3, R.15.5–R.15.7, R.17.2 |
+| A2, A3 | R.11.1, R.11.4 |
+| A4 | R.18.1, R.18.2 |
+| A5 | R.13.1, R.13.2 |
+| A6 | R.11.1 |
+| A7 | R.16.1 |
+| A8 | R.17.3 |
+| R1, R6, R10 | Fixed in R.0 |
+| R2 | The log in R.0.5; the restart in 7.9 |
+| R3 | 7.9 |
+| R4 | R.14.1 |
+| R5 | R.12.3 |
+| R7 | R.15.4 |
+| R8 | R.11.2 |
+| R9 | R.15.4, R.16.3, R.19.1 |
+| O1 | Fixed in R.0.2 |
+| O2 | 7.9; until then the spec marks both as planned (R.11.5) |
+| O3 | R.14.4 |
+| O4 | R.13.2: the code becomes what the spec says |
+| O5, O6 | R.11.5 |
+| O7 | 6.3 |
+| O8 | Licenses fixed in R.0.8; a fresh PC, Windows 10 and SmartScreen in P.4 |
+| Z1 | R.14.4 |
+| Z2, Z3 | R.15.4 |
+| Z4 | **Won't fix.** A program of the same user can do much more than send false tabs; the threat model accepts it |
+| Z5 | R.15.5: with video off the script stops watching. The access to all pages itself stays: video detection needs it, and Chrome asks for it at installation |
+| P1, P5 | Fixed in R.0.6 and R.0.7; old days in R.14.2 |
+| P2 | New ones stopped in R.2.3; the old ones R.13.2, R.14.1 |
+| P3 | R.14.1 |
+| P4 | R.13.2, R.17.3 |
+| P6 | R.17.4 |
+| P7 | R.17.5 |
+| P8 | R.14.2 |
+| P9 | R.15.1 |
+| T1 | R.17.1 |
+| T2 | R.15.5, R.16.3 |
+| T3 | R.2.2 (types); the rest R.16.2 |
+| T4 | R.10.3 |
+| T5 | R.12.6, R.15.4 |
+| T6 | R.11.2 (all crates), 6.3 |
+| T7 | R.10.1 |
+| L1, L3 | Fixed in R.0 |
+| L2, L4 | R.19.2 |
+| L5 | **Won't fix.** Window titles can be in these scripts, and the fonts cost little |
+| U1 | R.17.7, R.17.8 |
+| U2, U3, U4 | R.17.8 |
+| U5 | 6.6 (the fixed version number), R.17.8 |
+| U6 | R.17.6, R.17.7, R.18.2 |
+| U7, U8 | R.17.6 |
+| U9 | **Won't fix.** The extension has no build step, and a test keeps the copy equal |
+| X1, X6 | R.11.5 |
+| X2 | Fixed in R.0.9 |
+| X3 | R.11.4: one place for Rust. The three JSON files stay, as each tool reads its own; the release check compares them |
+| X4 | Fixed in R.2 |
+| X5 | P.4 |
 
 ## Not checked
 

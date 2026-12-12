@@ -104,7 +104,7 @@ It sees only the signature: an async command that waits for a lock or the databa
 
 A new type gets `#[cfg_attr(test, derive(ts_rs::TS), ts(rename = "…"))]` (in `tracker-core`: `feature = "ts"` instead of `test`). The type of a new command or event also goes on the list in `ts_types.rs`; what it contains follows by itself.
 
-Still by hand, in `app/src/api/`: which command has which name, arguments and result (task R.7), and the error codes.
+Still by hand, in `app/src/api/`: which command has which name, arguments and result (task R.16.2), and the error codes.
 
 ### Tests
 
@@ -151,7 +151,7 @@ Entries today (130 when the list was made, 2026-12-12; 19 left when the nesting 
 | Seven small Clippy rules, 1–2 each | 10 |
 | **All** | **221** |
 
-`expect_used` is the one allowed `expect`, at startup; it can stay.
+`expect_used` is the one allowed `expect`, at startup; it can stay. Every other entry belongs to one task of R.10–R.19 in [`TASKS.md`](TASKS.md), which names it.
 
 ### What no rule catches
 

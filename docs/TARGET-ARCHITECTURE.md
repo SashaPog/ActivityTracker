@@ -1,17 +1,17 @@
 # Target architecture
 
-Refactor step 3 (task R.3), 2026-12-12. A proposal: no code was changed. How it is built today: [`ARCHITECTURE.md`](ARCHITECTURE.md). Finding IDs (D1, A2, …): [`AUDIT.md`](AUDIT.md). Limits: [`QUALITY.md`](QUALITY.md).
+Refactor step 3 (task R.3), 2026-12-12. The design; no code was changed. How it is built today: [`ARCHITECTURE.md`](ARCHITECTURE.md). Finding IDs (D1, A2, …): [`AUDIT.md`](AUDIT.md). Limits: [`QUALITY.md`](QUALITY.md).
 
-**Status: waiting for the owner's decision** ([section 9](#9-decisions-for-the-owner)).
+**Status: decided on 2026-12-12, option C** ([section 9](#9-decisions)). The tasks are R.10–R.19 in [`TASKS.md`](TASKS.md).
 
 ## 1. Summary
 
 - The runtime design is the same in every option: a small core that always runs, and modules that are switched on and off while the app runs. The options differ in **where the walls between the parts are, and who checks them**.
-- **Recommended: option C, a mix.** Eight library crates along the lines that matter, so the compiler rules out cycles and reaching into another part. Small signals share one crate.
+- **Chosen: option C, a mix.** Eight library crates along the lines that matter, so the compiler rules out cycles and reaching into another part. Small signals share one crate.
 - The Collector is split into ten parts with one job each. All 96 of its tests stay and guard the split.
 - Rough effort: 16–20 working days, in eight steps. The app works after each one.
 
-| | A: modules in `tracker-core` | **C: mix (recommended)** | B: one crate per module |
+| | A: modules in `tracker-core` | **C: mix (chosen)** | B: one crate per module |
 |---|---|---|---|
 | Library crates | 1 | 8 | about 16 |
 | Cycles impossible | Only through a check of our own | Yes, by the compiler | Yes, by the compiler |
@@ -35,14 +35,17 @@ Four rules also belong to the core, because **switching a module off must never 
 |---|---|---|---|---|---|
 | **Browser** | – | – | Pipe threads and connections; host registration in HKCU is removed | Extension card, site line in the overlay | Sites stay in all statistics |
 | **Video** | Browser | – | Video no longer counts as passive; the extension is told to stop watching | Its switch is greyed out, with the reason | Passive time stays |
-| **Sound and microphone** | – | Browser (sound per tab) | Audio sampling | Its options per app | Passive time stays |
+| **Sound** | – | Browser (sound per tab) | Listening to apps. Sound that a browser tab reports doesn't count either. Background layers stop too | Its options per app | Passive time stays |
+| **Microphone** | – | – | The check whether an app uses the microphone. A call no longer counts as passive, so without input it becomes AFK, in games too | Its options per app | Passive time stays |
 | **Fullscreen** | – | – | The fullscreen check | Its options per app | Passive time stays |
 | **Gamepad** | – | – | Polling | – | Nothing of its own |
 | **Background layers** | Sound | Browser (tabs) | Listing other windows; both layers | Background card, for ranges without such data | Shown for past days |
 | **Overlay** | – | Browser (site line) | Hotkey, windows, session tracking | Its settings, apart from the switch | Nothing stored |
-| *Privacy (phase 6)* | – | Browser (hide this site) | See [decision 2](#9-decisions-for-the-owner) | Rules page, "Hide…" entries | Hidden names stay hidden |
+| *Privacy (phase 6)* | – | Browser (hide this site) | Only making new rules. **Existing rules keep working** ([decision 2](#9-decisions)) | Rules page, "Hide…" entries | Hidden names stay hidden |
 | *Categories (phase 7)* | – | – | Assigning categories | Its page, the category card | Kept, not shown |
 | *Reports (phase 7)* | – | Categories | – (only reads) | Its page | Nothing stored |
+
+Sound and Microphone are independent: a call counts with Sound off, and music counts with Microphone off.
 
 **Needs** is strict: without it the module is off. **Uses** is optional: background layers without the browser module still record apps, only no tabs.
 
@@ -74,7 +77,7 @@ Switching on runs the other way: first the service, then the collector. The set 
 flowchart LR
   subgraph Sampler["Sampler thread, 1 Hz"]
     W[window, input<br/>core] --> HB[Heartbeat]
-    SRC["Sources of modules:<br/>sound, fullscreen, gamepad"] --> HB
+    SRC["Sources of modules:<br/>sound, microphone, fullscreen,<br/>gamepad, background"] --> HB
   end
   HB --> G
   subgraph Collector["Collector thread"]
@@ -93,7 +96,7 @@ flowchart LR
 
 | Seam | Job | Used by |
 |---|---|---|
-| `Source` (trait) | Adds its signal to the heartbeat, on the sampler thread. Exists only while its module is on | Sound, fullscreen, gamepad |
+| `Source` (trait) | Adds its signal to the heartbeat, on the sampler thread. Exists only while its module is on | Sound, microphone, fullscreen, gamepad, background (list of windows) |
 | `Stage` (trait) | Adds to the *draft* of a sample: who is in front, passive signals, what plays beside it | Browser, video, background, later categories |
 | `Service` (trait) | Owns threads, windows or registry keys; `start` and `stop` | Browser, overlay |
 | Table entry (data) | Name, needs, uses, default, settings | All |
@@ -193,7 +196,7 @@ flowchart TD
 - **For:** the strictest walls, every module alike, closest to later plugins.
 - **Against:** gamepad and fullscreen are a few hundred lines or less, and each would need a manifest, an interface and its own place in the checks. Types that only two modules share drift into `base`, which becomes the new god object. Every refactoring across modules touches several crates.
 
-### C: mix (recommended)
+### C: mix (chosen)
 
 ```mermaid
 flowchart TD
@@ -220,7 +223,7 @@ flowchart TD
 | `tracker-stats` | Queries, stored + live | Engine, modules |
 | `tracker-engine` | Collector parts, gate, threads, channel | Modules, Win32, statistics |
 | `tracker-win` | All Win32 code; the only crate where `unsafe` is allowed | Engine, store |
-| `tracker-signals` | The logic of sound, fullscreen, gamepad, input and background | Engine, Win32, store |
+| `tracker-signals` | The logic of sound, microphone, fullscreen, gamepad, input and background | Engine, Win32, store |
 | `tracker-browser` | Protocol, hub, pipe server, registration, tab attribution, video | Engine, overlay |
 | `tracker-overlay` | Widgets, places, hotkey, session rule | Engine, browser |
 
@@ -251,20 +254,24 @@ Only the shell knows all of them. The engine gets its sources and stages from th
 
 ## 7. Way there (option C)
 
-Each step is a task with its own commits; the app works and `check:all` passes after each. Sizes as in the audit: S up to half a day, M one to three days, L more.
+Each step is a group of small tasks with their own commits; the app works and `check:all` passes after each. Sizes as in the audit: S up to half a day, M one to three days, L more.
 
-| Step | Does | Size | Solves |
-|---|---|---|---|
-| 1. Safety net | Collector tests into their own file. A test runs random days through the old and the new collector and compares every row. Large-history test | M | T4 |
-| 2. Crates | Moves only: base, store, stats, win, signals, browser, overlay, engine. One browser list | M | A2, A3, A6, C5 |
-| 3. Collector | Split into the ten parts; draft, gate, stages | L | D1, D2, S7, R5 |
-| 4. Settings and reading | Settings table, one way to apply, async commands, two readers, one definition of counted time | L | A5, P2, P3, P4, R4, C1, D5, S5 |
-| 5. Modules | Module table and host, sources, stop for pipe and registration, switches | L | A1, D3 |
-| 6. Shell | Commands by module, permissions per window, typed commands (R.7), startup steps, DTO copies removed | M | A7, C2, C4, O3, S4, Z1 |
-| 7. UI | Manifests, settings hook and rows, components and CSS split, tokens | L | A8, S1, S2, S11, U6, U8, T1 |
-| 8. Overlay widgets | Table of widgets, sizes from Rust | M | A4, C11 |
+| Step | Tasks | Does | Size | Solves |
+|---|---|---|---|---|
+| 1. Safety net | R.10 | Collector tests into their own file. Random days are recorded with today's collector, and every later one must give the same rows. Large-history test | M | T4 |
+| 2. Crates | R.11 | Moves only: base, store, stats, win, signals, browser, overlay, engine. One browser list. The spec is split the same way | M | A2, A3, A6, C5 |
+| 3. Collector | R.12 | Split into the ten parts; draft, gate, stages | L | D1, D2, S7, R5 |
+| 4a. Settings | R.13 | Settings table, one way to apply | M | A5, P4 |
+| 4b. Reading | R.14 | Async commands, two readers, one definition of counted time, permissions per window | L | P2, P3, R4, C1, D5, S5, O3, Z1 |
+| **Phase 6** | 6.0–6.7 | Privacy, starting with the design session | – | – |
+| 5. Modules | R.15 | Module table and host, sources, stop for pipe and registration, switches | L | A1, D3 |
+| 6. Shell | R.16 | Commands by module, typed commands, startup steps, DTO copies removed | M | A7, C2, C4, S4 |
+| 7. UI | R.17 | Manifests, settings hook and rows, components and CSS split, tokens | L | A8, S1, S2, S11, U6, U8, T1 |
+| 8. Overlay widgets | R.18 | Table of widgets, sizes from Rust | M | A4, C11 |
 
-Phase 6 needs steps 1–4, because the gate and the single definition of counted time are what it builds on. Steps 5–8 can also come after it.
+R.19 collects the loose ends. Permissions per window were planned for step 6; they come before phase 6, because the PIN needs them.
+
+Phase 6 needs steps 1–4, because the gate and the single definition of counted time are what it builds on. Steps 5–8 come after it.
 
 **Option A** drops most of step 2 and adds the import check. **Option B** makes steps 2 and 5 about twice as large.
 
@@ -272,7 +279,7 @@ Phase 6 needs steps 1–4, because the gate and the single definition of counted
 
 | Risk | Answer |
 |---|---|
-| The Collector split changes what is recorded | Step 1 comes first: old tests, property test, and old against new on random days. The old collector is deleted at the end of step 3 |
+| The Collector split changes what is recorded | Step 1 comes first: old tests, property test, and random days recorded with the old collector. Because its results are kept in a file, the old collector doesn't have to stay in the code |
 | Stopping the pipe server hangs: it waits without a timeout today (R7) | Step 5 makes these waits cancellable first, with a test that switches 100 times |
 | A switch at a bad moment (pending time, away, paused) | The property test switches modules at random and checks for overlaps and for rows of a module that is off |
 | An old extension keeps trying to connect | It shows "not running", as without the app. Newer ones learn "switched off" before the pipe closes |
@@ -295,35 +302,39 @@ Phase 6 needs steps 1–4, because the gate and the single definition of counted
 |---|---|
 | D1, D2, S7, R5 | Collector in ten parts (3) |
 | D3 | Sources and signal bits (5) |
-| D5, C1, S5 | One definition of counted time, one "used today", queries split into steps (4) |
+| D5, C1, S5 | One definition of counted time, one "used today", queries split into steps (4b) |
 | A1 | Modules (5) |
 | A2, A3, A6, C5 | Crates (2) |
 | A4, C11 | Widget table (8) |
-| A5, P4 | Settings table, one write connection (4) |
-| A7, S4, Z1, O3 | Commands by module, permissions, startup steps (6) |
+| A5, P4 | Settings table, one write connection (4a) |
+| A7, S4 | Commands by module, startup steps (6) |
+| Z1, O3 | Permissions per window (4b) |
 | C2 | Core types are sent as they are, without DTO copies (6) |
 | C4 | The row key is made in Rust only and sent with each row (6) |
 | A8, S1, S2, U6, U8 | UI modules, settings rows, CSS by module with tokens (7) |
 | S11 | Files are split in the step that touches them; the baseline shows what is left (2–8) |
-| P2, P3, R4 | Async commands, two readers, no waiting under a lock (4) |
+| P2, P3, R4 | Async commands, two readers, no waiting under a lock (4b) |
 | T1, T4 | UI tests (7), large-history test (1) |
 
-**Handled in a task:**
+**Handled in a task** (low findings too: [`AUDIT.md`](AUDIT.md#where-each-finding-goes)):
 
 | Findings | Task |
 |---|---|
 | R2, O2 (restart after a panic, limit of the write buffer) | 7.9. Needs a decision there: release builds end on a panic today, so a restart means changing that or restarting the process |
 | O8, X5 (release checks on a fresh PC, antivirus, README) | P.4 |
-| S3, P6 (`smoothBars`) | R.8.1 |
-| U2, U3, U4 (keyboard and contrast) | R.8.2 |
-| P9 (memory and CPU never measured for phases 4 and 5) | R.8.3, before step 5 |
-| T2 (startup, registration) | R.8.4, with steps 5 and 6 |
-| L2 (`chrono` is unmaintained) | R.8.5 |
+| S3, P6 (`smoothBars`) | R.17.4 |
+| U2, U3, U4 (keyboard and contrast) | R.17.8 |
+| P9 (memory and CPU never measured for phases 4 and 5) | R.15.1, first in step 5 |
+| T2 (startup, registration) | R.15.5, R.16.3 |
+| L2 (`chrono` is unmaintained) | R.19.2 |
 
-## 9. Decisions for the owner
+## 9. Decisions
 
-1. **Which option?** Recommended: **C**. A is the choice if the refactor has to be as short as possible. B pays off only if plugins were next.
-2. **What does "privacy off" mean for new time?** Names hidden so far stay hidden in any case. Recommended: **existing rules keep working**, and off only removes the rules page, the "Hide…" entries and new rules. To stop a rule, you delete it, with the PIN. The alternative, rules pause while privacy is off, would store a hidden site under its real name from that moment on.
-3. **How much before phase 6?** Recommended: **steps 1–4, then phase 6, then 5–8.** Privacy then arrives sooner and on its final foundation. The price: switches for modules come later. Alternatively all eight steps first.
+Made by the owner on 2026-12-12.
 
-After the decision: the steps become tasks in [`TASKS.md`](TASKS.md), and SPEC §1 and §9.7 get the module rules.
+1. **Option C,** the mix of eight crates.
+2. **Privacy off: existing rules keep working.** Off only removes the rules page, the "Hide…" entries and new rules. A rule stops only when it is deleted, with the PIN. So switching the module off never makes anything visible, and no rule can be paused.
+3. **Order:** steps 1–4, then phase 6, starting with its design session 6.0, then steps 5–8. The price: switches for modules come after privacy.
+4. **Sound and Microphone are two modules** with two switches. Background layers need only Sound.
+
+The steps are tasks in [`TASKS.md`](TASKS.md). The rules for modules are in SPEC §1.2, §6.7 and §9.7, marked as planned until step 5 builds them.
