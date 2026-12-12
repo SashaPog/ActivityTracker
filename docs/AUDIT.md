@@ -199,7 +199,7 @@ Noted only; nothing is designed here.
 
 | ID | Where | What is wrong | Why it matters | Severity | Size |
 |---|---|---|---|---|---|
-| O1 | `core/collector/browser.rs:316` | If an incognito window comes to the front and the extension's message hasn't arrived yet, or another profile's older tab is the latest report, the result is `NoData` and the raw window title is stored. By reading; it follows SPEC §7.4 | An incognito page title can reach the database, probably for a second or so | Medium | M |
+| O1 | `core/collector/browser.rs:316` | If an incognito window comes to the front and the extension's message hasn't arrived yet, or another profile's older tab is the latest report, the result is `NoData` and the raw window title is stored. By reading; it follows SPEC §7.4 | An incognito page title can reach the database, probably for a second or so | High (raised by the owner: privacy is the core promise) | M |
 | O2 | SPEC §10 (lines 810–811) | Restart after a panic and the 10-minute buffer limit are not built (R2, R3) | SPEC is the source of truth | Medium | S |
 | O3 | SPEC §10 (line 817), `app/src-tauri/capabilities/` | SPEC says capabilities are limited to the app's own commands. Both windows have `core:default`, and app commands are not restricted (Z1) | Same | Medium | S |
 | O4 | SPEC §1 (line 39) | Describes one separate write connection; the code opens a new one per write (P4) | Same | Low | S |
