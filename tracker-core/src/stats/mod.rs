@@ -30,11 +30,54 @@ pub use top::{Block, TopEntry, TopKey, site_used_ms, stats_top};
 /// `desktop`: true for time without an app, alias or private flag (desktop,
 /// shell or a minimized window), which is never used time (SPEC §8).
 /// Used as a CTE by the queries in this module.
+///
+/// `INDEXED BY` (task R.0.6): SQLite can't know that the rows after `?1` are
+/// few and the rows before `?2` the whole history, so it may pick the index
+/// on the start and read everything.
 pub(crate) const CLIPPED_MAIN: &str = "clipped AS ( \
      SELECT s.*, min(s.end_ms, ?2) - max(s.start_ms, ?1) AS dur, \
             (s.app_id IS NULL AND s.alias_id IS NULL AND NOT s.private) AS desktop \
-     FROM segments s \
+     FROM segments s INDEXED BY seg_layer_end \
      WHERE s.layer = 'main' AND s.end_ms > ?1 AND s.start_ms < ?2)";
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// Task R.0.6: range queries read only rows newer than the range's
+    /// start, not the whole history.
+    #[test]
+    fn range_queries_use_the_end_index() {
+        let conn = crate::db::open_in_memory().expect("db");
+        let clipped = format!("WITH {CLIPPED_MAIN} SELECT sum(dur) FROM clipped");
+        for sql in [
+            clipped.as_str(),
+            strip::STRIP_SQL,
+            summary::BACKGROUND_SQL,
+            crate::db::repo::OVERLAPPING_SQL,
+        ] {
+            let plan: Vec<String> = conn
+                .prepare(&format!("EXPLAIN QUERY PLAN {sql}"))
+                .expect("prepare")
+                .query_map(
+                    rusqlite::params_from_iter((0..sql_params(sql)).map(|_| 0)),
+                    |r| r.get(3),
+                )
+                .expect("query")
+                .collect::<rusqlite::Result<_>>()
+                .expect("plan");
+            assert!(
+                plan.iter()
+                    .any(|s| s.contains("seg_layer_end (layer=? AND end_ms>?")),
+                "{sql}: {plan:?}"
+            );
+        }
+    }
+
+    fn sql_params(sql: &str) -> usize {
+        (1..=3).filter(|n| sql.contains(&format!("?{n}"))).count()
+    }
+}
 
 #[cfg(test)]
 pub(crate) mod fixture {

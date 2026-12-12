@@ -82,3 +82,38 @@ Small windows keep the overlay's footprint to the panels themselves.
 Clicks went through to the game in both. No game frame-rate effect was
 measured (no frame counter was used); a longer session with the game's own
 FPS display is left to the owner.
+
+## Queries on real data (tasks R.0.6 and R.0.7, 2026-12-12)
+
+`pnpm db:measure` (release build, median of 15 runs) on a temporary copy of
+the owner's prod database; prod was only read. The second data set repeats
+the recorded days back to a year.
+
+**Rows per day** (all layers): 119, 211, 568, 1,159, and 886 on the fifth day
+up to 21:30. So about 1,000 a day in real use; the audit's synthetic year
+assumed 3,200.
+
+| Query | 5 days, before | 5 days, index | 1 year, before | 1 year, index |
+| --- | --- | --- | --- | --- |
+| Dashboard refresh, today | 3.0 ms | 1.7 ms | 182 ms | 1.6 ms |
+| – strip | 0.6 ms | 0.3 ms | 30 ms | 0.3 ms |
+| – blocks | 0.5 ms | 0.3 ms | 31 ms | 0.3 ms |
+| Detail of one row, today | 0.3 ms | 0.1 ms | 29 ms | 0.1 ms |
+| Idle rewrite (cut 3 min) | 0.2 ms | 0.04 ms | 32 ms | 0.05 ms |
+| Blocks, last 30 days | 1.5 ms | 1.4 ms | 43 ms | 12 ms |
+| Dashboard, a day 6 months ago | – | – | 100 ms | 65 ms |
+| Dashboard, a day a year ago | – | – | 1 ms | 121 ms |
+| 1,000 new rows | 23 ms | 14 ms | 9 ms | 11 ms |
+
+The year has 271,000 rows: 33.5 MB before, 42 MB with the index.
+
+- **Index** `seg_layer_end (layer, end_ms, start_ms)`, migration 003. Today
+  no longer depends on the length of the history, and no longest segment has
+  to be assumed.
+- **The price:** the cost now grows with the age of the day that is looked
+  at, instead of with the history before it. Opening a day from a year ago
+  takes about 0.1 s.
+- `(layer, end_ms)` alone was also tried: the same for today, 96 ms and
+  159 ms for the two old days.
+- The queries name the index (`INDEXED BY`): left alone, SQLite took the old
+  one for the strip and read the whole year again.

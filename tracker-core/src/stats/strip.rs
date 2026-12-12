@@ -45,16 +45,16 @@ pub struct StripBar {
     pub state: StripState,
 }
 
+pub(super) const STRIP_SQL: &str = "SELECT max(start_ms, ?1), min(end_ms, ?2), state, \
+        (app_id IS NULL AND alias_id IS NULL AND NOT private) \
+     FROM segments INDEXED BY seg_layer_end \
+     WHERE layer = 'main' AND end_ms > ?1 AND start_ms < ?2 \
+     ORDER BY start_ms, end_ms";
+
 /// The bars of `range` (normally one day), in time order. Background layers
 /// are not included.
 pub fn day_strip(conn: &Connection, range: TimeRange) -> Result<Vec<StripBar>> {
-    let mut stmt = conn.prepare_cached(
-        "SELECT max(start_ms, ?1), min(end_ms, ?2), state, \
-                (app_id IS NULL AND alias_id IS NULL AND NOT private) \
-         FROM segments \
-         WHERE layer = 'main' AND end_ms > ?1 AND start_ms < ?2 \
-         ORDER BY start_ms, end_ms",
-    )?;
+    let mut stmt = conn.prepare_cached(STRIP_SQL)?;
     let mut rows = stmt.query(params![range.from_ms, range.to_ms])?;
     let mut bars: Vec<StripBar> = Vec::new();
     while let Some(r) = rows.next()? {

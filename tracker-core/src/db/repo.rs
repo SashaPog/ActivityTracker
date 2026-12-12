@@ -377,6 +377,11 @@ pub fn write_segments(conn: &mut Connection, segs: &[Segment]) -> Result<Vec<Seg
     Ok(ids)
 }
 
+/// The rows of a layer (`?1`) overlapping `[?2, ?3)`.
+pub(crate) const OVERLAPPING_SQL: &str = "SELECT id, start_ms, end_ms \
+     FROM segments INDEXED BY seg_layer_end \
+     WHERE layer = ?1 AND start_ms < ?3 AND end_ms > ?2";
+
 /// Removes `[from_ms, to_ms)` from the stored segments of `layer`: a segment
 /// overlapping the range is trimmed, split in two (the tail is a copy of the
 /// row) or deleted when it lies inside it.
@@ -385,10 +390,7 @@ pub fn cut_range(conn: &Connection, layer: Layer, from_ms: i64, to_ms: i64) -> R
         return Ok(());
     }
     let hits: Vec<(i64, i64, i64)> = conn
-        .prepare_cached(
-            "SELECT id, start_ms, end_ms FROM segments \
-             WHERE layer = ?1 AND start_ms < ?3 AND end_ms > ?2",
-        )?
+        .prepare_cached(OVERLAPPING_SQL)?
         .query_map(params![layer.as_str(), from_ms, to_ms], |r| {
             Ok((r.get(0)?, r.get(1)?, r.get(2)?))
         })?

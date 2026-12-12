@@ -63,22 +63,24 @@ pub struct Background {
     pub audio_ms: i64,
 }
 
+pub(super) const BACKGROUND_SQL: &str = "SELECT \
+       coalesce(sum(CASE WHEN layer = 'bg_watch' THEN dur END), 0), \
+       coalesce(sum(CASE WHEN layer = 'bg_audio' THEN dur END), 0) \
+     FROM (SELECT layer, min(end_ms, ?2) - max(start_ms, ?1) AS dur \
+           FROM segments INDEXED BY seg_layer_end \
+           WHERE layer IN ('bg_watch', 'bg_audio') AND end_ms > ?1 AND start_ms < ?2)";
+
 /// Background totals in `range`, with segments clipped to it.
 pub fn stats_background(conn: &Connection, range: TimeRange) -> Result<Background> {
-    let background = conn
-        .prepare_cached(
-            "SELECT \
-               coalesce(sum(CASE WHEN layer = 'bg_watch' THEN dur END), 0), \
-               coalesce(sum(CASE WHEN layer = 'bg_audio' THEN dur END), 0) \
-             FROM (SELECT layer, min(end_ms, ?2) - max(start_ms, ?1) AS dur FROM segments \
-                   WHERE layer IN ('bg_watch', 'bg_audio') AND end_ms > ?1 AND start_ms < ?2)",
-        )?
-        .query_row(params![range.from_ms, range.to_ms], |r| {
+    let background = conn.prepare_cached(BACKGROUND_SQL)?.query_row(
+        params![range.from_ms, range.to_ms],
+        |r| {
             Ok(Background {
                 watch_ms: r.get(0)?,
                 audio_ms: r.get(1)?,
             })
-        })?;
+        },
+    )?;
     Ok(background)
 }
 

@@ -17,6 +17,7 @@ use crate::error::{Error, Result};
 const MIGRATIONS: &[&str] = &[
     include_str!("migrations/001_initial.sql"),
     include_str!("migrations/002_browser_kinds.sql"),
+    include_str!("migrations/003_segment_end_index.sql"),
 ];
 
 /// The schema version this build migrates to.

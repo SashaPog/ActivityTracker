@@ -382,6 +382,7 @@ CREATE TABLE segments (
 );
 CREATE INDEX seg_start  ON segments(start_ms);
 CREATE INDEX seg_layer_start ON segments(layer, start_ms);
+CREATE INDEX seg_layer_end ON segments(layer, end_ms, start_ms);   -- migration 003: range queries, named with INDEXED BY
 CREATE INDEX seg_app    ON segments(app_id, start_ms);
 CREATE INDEX seg_site   ON segments(site_id, start_ms);
 

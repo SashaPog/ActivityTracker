@@ -1,5 +1,6 @@
 //! Development helpers, never shipped (SPEC §10.1).
 
+pub mod measure;
 pub mod url_keys;
 
 use std::path::{Path, PathBuf};
