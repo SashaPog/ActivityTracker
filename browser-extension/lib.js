@@ -247,10 +247,19 @@ export class VideoPages {
    * @returns {boolean}
    */
   playing(now) {
+    return this.tabs(now).size > 0;
+  }
+
+  /**
+   * The tabs they are in.
+   * @param {number} now
+   * @returns {Set<number>}
+   */
+  tabs(now) {
     for (const [key, page] of this.#pages) {
       if (now - page.at > VIDEO_STALE_MS) this.#pages.delete(key);
     }
-    return this.#pages.size > 0;
+    return new Set([...this.#pages.values()].map((p) => p.tabId));
   }
 }
 
@@ -269,11 +278,15 @@ export function keepaliveMessage(now) {
 }
 
 /**
- * Incognito tabs (task 4.12) and muted ones are left out: Chrome calls a
- * muted tab that plays audible too.
- * @param {ReadonlyArray<{id?: number, windowId?: number, url?: string, title?: string, incognito?: boolean, mutedInfo?: {muted: boolean}}>} tabs
+ * The tabs that play (SPEC §3.3): `audible` ones can be heard (Chrome calls
+ * a muted tab that plays audible too, so those are not), in `video` ones a
+ * video can be seen. Incognito tabs (task 4.12) are left out.
+ * @param {ReadonlyArray<{id?: number, windowId?: number, url?: string, title?: string, audible?: boolean, incognito?: boolean, mutedInfo?: {muted: boolean}}>} tabs
+ * @param {ReadonlySet<number>} videoTabs
  */
-export function audibleMessage(tabs) {
+export function audibleMessage(tabs, videoTabs) {
+  /** @param {{audible?: boolean, mutedInfo?: {muted: boolean}}} t */
+  const heard = (t) => t.audible === true && !t.mutedInfo?.muted;
   return {
     t: "audible",
     v: PROTOCOL_VERSION,
@@ -283,31 +296,37 @@ export function audibleMessage(tabs) {
           t.id !== undefined &&
           t.windowId !== undefined &&
           !t.incognito &&
-          !t.mutedInfo?.muted,
+          (heard(t) || videoTabs.has(t.id)),
       )
       .map((t) => ({
         window_id: t.windowId ?? 0,
         tab_id: t.id ?? 0,
         url: t.url ?? "",
         title: t.title ?? "",
+        audible: heard(t),
+        video: videoTabs.has(t.id ?? 0),
       })),
   };
 }
 
 /**
- * Whether a `tabs.onUpdated` change alters the `audible` message: the sound
- * itself, or the page of a tab that plays (the next video).
+ * Whether a `tabs.onUpdated` change may alter the `audible` message: the
+ * sound itself, or the page of a tab that plays (the next video).
  * @param {{url?: string, title?: string, audible?: boolean, mutedInfo?: object}} change
- * @param {{audible?: boolean}} tab
+ * @param {{id?: number, audible?: boolean}} tab
+ * @param {ReadonlySet<number>} videoTabs
  */
-export function changesAudible(change, tab) {
+export function changesAudible(change, tab, videoTabs) {
+  const plays = tab.audible === true || videoTabs.has(tab.id ?? -1);
   return (
     change.audible !== undefined ||
     change.mutedInfo !== undefined ||
-    (tab.audible === true &&
-      (change.url !== undefined || change.title !== undefined))
+    (plays && (change.url !== undefined || change.title !== undefined))
   );
 }
+
+/** What the service worker asks a page's `video.js`: is it running? */
+export const VIDEO_PING = "video_ping";
 
 /**
  * Whether a `tabs.onUpdated` change is one the app cares about.

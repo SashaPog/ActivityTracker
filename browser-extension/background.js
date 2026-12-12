@@ -10,6 +10,7 @@ import {
   FOCUS_CHECK_MS,
   KEEPALIVE_MS,
   POPUP_PORT,
+  VIDEO_PING,
   VideoPages,
   WINDOW_TYPES,
   audibleMessage,
@@ -124,15 +125,37 @@ async function sendActiveTab(onlyChanges = false) {
   }
 }
 
+const videoPages = new VideoPages();
+
+/** The tabs of the last `audible` sent on this port, as JSON. */
+/** @type {string | null} */
+let lastAudible = null;
+
+/**
+ * Sends the tabs that play, if they changed. Called on every event that may
+ * change them and every {@link FOCUS_CHECK_MS}, so a missed event is made
+ * up for without a tab switch (task 5.6.1).
+ */
 async function sendAudible() {
   try {
-    send(audibleMessage(await chrome.tabs.query({ audible: true })));
+    const tabs = await chrome.tabs.query({ audible: true });
+    const videoTabs = videoPages.tabs(Date.now());
+    for (const id of videoTabs) {
+      if (tabs.some((t) => t.id === id)) continue;
+      // Gone since: the tab's removal is an event of its own.
+      const tab = await chrome.tabs.get(id).catch(() => null);
+      if (tab) tabs.push(tab);
+    }
+    const msg = audibleMessage(tabs, videoTabs);
+    const key = JSON.stringify(msg.tabs);
+    if (!port || key === lastAudible) return;
+    lastAudible = key;
+    send(msg);
   } catch {
-    // Ignore: sent again on the next change.
+    // Checked again soon.
   }
 }
 
-const videoPages = new VideoPages();
 /** The last `video` sent on this port. */
 /** @type {boolean | null} */
 let lastVideo = null;
@@ -145,20 +168,38 @@ function sendVideo() {
   send(videoMessage(playing));
 }
 
+/** @param {number} tabId */
+function injectInto(tabId) {
+  chrome.scripting
+    .executeScript({ target: { tabId, allFrames: true }, files: ["video.js"] })
+    .catch(() => {
+      // A page no extension may touch (the web store), or a closed tab.
+    });
+}
+
+/**
+ * Makes sure `video.js` runs in a tab that is shown or plays (task 5.6.1):
+ * tabs open for long were found without a working copy, so their videos
+ * were never reported.
+ * @param {{id?: number | undefined, url?: string | undefined, discarded?: boolean}} tab
+ */
+async function ensureVideoScript(tab) {
+  for (const tabId of tabsToInject([tab])) {
+    try {
+      await chrome.tabs.sendMessage(tabId, { t: VIDEO_PING });
+    } catch {
+      injectInto(tabId);
+    }
+  }
+}
+
 /**
  * Runs `video.js` in the pages already open (SPEC §4.2.1). On every start of
  * the service worker: a copy that still works there is replaced.
  */
 async function injectVideoScript() {
   for (const tabId of tabsToInject(await chrome.tabs.query({}))) {
-    chrome.scripting
-      .executeScript({
-        target: { tabId, allFrames: true },
-        files: ["video.js"],
-      })
-      .catch(() => {
-        // A page no extension may touch (the web store), or a closed tab.
-      });
+    injectInto(tabId);
   }
 }
 
@@ -171,6 +212,7 @@ function onAppMessage(msg) {
       // The app (re)connected: tell it everything again.
       sendHello();
       void sendActiveTab();
+      lastAudible = null;
       void sendAudible();
       lastVideo = null;
       sendVideo();
@@ -207,6 +249,7 @@ function connect() {
     clearInterval(keepaliveTimer);
     clearInterval(focusTimer);
     lastReport = null;
+    lastAudible = null;
     lastVideo = null;
     lastStatus = null;
     lastAppMessageMs = 0;
@@ -227,6 +270,7 @@ function connect() {
   focusTimer = setInterval(() => {
     void sendActiveTab(true);
     sendVideo(); // pages that went silent
+    void sendAudible();
   }, FOCUS_CHECK_MS);
 }
 
@@ -236,12 +280,16 @@ function scheduleReconnect() {
   backoff = nextBackoff(backoff);
 }
 
-chrome.tabs.onActivated.addListener(() => {
+chrome.tabs.onActivated.addListener(({ tabId }) => {
   void sendActiveTab();
+  void chrome.tabs.get(tabId).then(ensureVideoScript, () => {});
 });
 
 chrome.tabs.onUpdated.addListener((_tabId, change, tab) => {
-  if (changesAudible(change, tab)) void sendAudible();
+  if (changesAudible(change, tab, videoPages.tabs(Date.now()))) {
+    void sendAudible();
+  }
+  if (change.audible === true) void ensureVideoScript(tab);
   if (!isRelevantChange(change)) return;
   if (tab.active) void sendActiveTab();
 });
@@ -301,6 +349,7 @@ chrome.runtime.onMessage.addListener(
           Date.now(),
         );
         sendVideo();
+        void sendAudible();
       }
     }
     if (messageType(msg) === "get_status") {

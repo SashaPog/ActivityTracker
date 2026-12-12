@@ -479,6 +479,8 @@ mod tests {
             }),
             pending_since_ms: None,
             session: None,
+            bg_watch: Vec::new(),
+            bg_audio: Vec::new(),
         }
     }
 
@@ -915,6 +917,8 @@ mod tests {
                 since_ms: t(300),
             }),
             session: None,
+            bg_watch: Vec::new(),
+            bg_audio: Vec::new(),
             pending_since_ms: Some(t(907)),
         };
         let o = overlay_data(&conn, &tz, 4, &snap, None).expect("overlay");

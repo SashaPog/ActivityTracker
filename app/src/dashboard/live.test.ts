@@ -77,6 +77,7 @@ function live(settled: number, now: number, t: Partial<LiveTotals>): Live {
     range: DAY,
     summary: totals,
     blocks: { browser: zero, games: zero, apps: totals },
+    background: { watch_ms: 0, audio_ms: 0 },
     bars: [{ start_ms: settled, end_ms: now, state: "active" }],
     sites: [],
     pages: [],
@@ -102,6 +103,17 @@ describe("withLive", () => {
     );
     expect(shown.blocks.apps.used_ms).toBe(2 * HOUR + 10 * SEC);
     expect(shown.strips[0]?.bars).toHaveLength(1);
+  });
+
+  it("adds live background time, apart from used time", () => {
+    const l = live(D + HOUR, D + HOUR + 7 * SEC, { pending_ms: 7 * SEC });
+    for (const d of l.days) d.background = { watch_ms: 7 * SEC, audio_ms: SEC };
+    const stats = stored(HOUR);
+    stats.background = { range: DAY, watch_ms: 2 * MIN, audio_ms: 0 };
+    const shown = withLive(stats, l);
+    expect(shown.background?.watch_ms).toBe(2 * MIN + 7 * SEC);
+    expect(shown.background?.audio_ms).toBe(SEC);
+    expect(shown.summary.used_ms).toBe(HOUR + 7 * SEC);
   });
 
   it("shows used time equal to the sum of the blocks", () => {

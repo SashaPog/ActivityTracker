@@ -575,9 +575,10 @@ fn background_in<Tz: TimeZone>(
     conn: &Connection,
     tz: &Tz,
     range: &RangeArg,
+    until: Option<i64>,
 ) -> CmdResult<BackgroundDto> {
     let r = resolve_range(range, tz, tracker_core::db::settings::day_start_hour(conn)?)?;
-    let b = stats::stats_background(conn, r)?;
+    let b = stats::stats_background(conn, clip_until(r, until))?;
     Ok(BackgroundDto {
         range: r.into(),
         watch_ms: b.watch_ms,
@@ -778,12 +779,15 @@ pub fn stats_summary(
     summary_in(&conn, &Local, &range, until_ms)
 }
 
-/// Background totals in `range` (SPEC §8). No `until_ms`: background time
-/// is never rewritten, so all that is stored is final.
+/// Background totals in `range` (SPEC §8).
 #[tauri::command]
-pub fn stats_background(tracker: State<'_, Tracker>, range: RangeArg) -> CmdResult<BackgroundDto> {
+pub fn stats_background(
+    tracker: State<'_, Tracker>,
+    range: RangeArg,
+    until_ms: Option<i64>,
+) -> CmdResult<BackgroundDto> {
     let conn = lock_reader(&tracker)?;
-    background_in(&conn, &Local, &range)
+    background_in(&conn, &Local, &range, until_ms)
 }
 
 /// Totals per dashboard block (Browser, Games, Apps) in `range`.
@@ -1209,7 +1213,7 @@ mod tests {
             serde_json::from_value(json!({"kind": "ms", "from_ms": 0, "to_ms": 4000}))
                 .expect("range");
         assert_eq!(
-            serde_json::to_value(background_in(&conn, &Local, &range).expect("stats"))
+            serde_json::to_value(background_in(&conn, &Local, &range, None).expect("stats"))
                 .expect("json"),
             json!({
                 "range": {"from_ms": 0, "to_ms": 4000},

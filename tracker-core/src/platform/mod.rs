@@ -5,6 +5,7 @@
 //! anywhere.
 
 pub mod audio;
+pub mod cover;
 pub mod gamepad;
 pub mod idle;
 pub mod input;

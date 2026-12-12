@@ -104,6 +104,30 @@
     document.removeEventListener("visibilitychange", update);
     window.removeEventListener("pagehide", leave);
     window.removeEventListener("pageshow", update);
+    try {
+      chrome.runtime.onMessage.removeListener(onMessage);
+    } catch {
+      // The extension was reloaded: nothing calls it any more.
+    }
+  }
+
+  /**
+   * The service worker asks whether this script runs here (task 5.6.1). The
+   * answer is that it is heard; what plays is reported again too.
+   * @param {unknown} msg
+   * @param {unknown} _sender
+   * @param {(answer: boolean) => void} reply
+   */
+  function onMessage(msg, _sender, reply) {
+    if (
+      typeof msg !== "object" ||
+      msg === null ||
+      !("t" in msg) ||
+      msg.t !== "video_ping"
+    )
+      return;
+    reply(true);
+    update();
   }
 
   for (const e of EVENTS)
@@ -111,6 +135,7 @@
   document.addEventListener("visibilitychange", update);
   window.addEventListener("pagehide", leave);
   window.addEventListener("pageshow", update);
+  chrome.runtime.onMessage.addListener(onMessage);
   // A video may already play in a page that was open before.
   update();
 })();

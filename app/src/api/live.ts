@@ -31,6 +31,8 @@ export interface LiveDay {
   range: TimeRange;
   summary: LiveTotals;
   blocks: { browser: LiveTotals; games: LiveTotals; apps: LiveTotals };
+  /** Live time in the background layers (task 5.6.1). */
+  background: { watch_ms: number; audio_ms: number };
   /** Live strip bars; `pending` ones are tentative. */
   bars: StripBar[];
   /** Browser block sites with live time. */

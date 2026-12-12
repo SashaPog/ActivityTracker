@@ -71,7 +71,7 @@ pub struct TopWindow {
     pub exe_name: String,
     pub exe_path: String,
     pub description: Option<Arc<str>>,
-    /// `None` while minimized: it only names the sound's app.
+    /// `None` while minimized or covered: it only names the sound's app.
     pub side: Option<SideWindow>,
 }
 

@@ -173,9 +173,11 @@ export function statsSummary(
   return call<Summary>("stats_summary", rangeArgs(range, untilMs));
 }
 
-/** Stored background time, at most 10 s old; it has no live part. */
-export function statsBackground(range: RangeArg): Promise<Background> {
-  return call<Background>("stats_background", { range });
+export function statsBackground(
+  range: RangeArg,
+  untilMs?: number | null,
+): Promise<Background> {
+  return call<Background>("stats_background", rangeArgs(range, untilMs));
 }
 
 export function statsBlocks(

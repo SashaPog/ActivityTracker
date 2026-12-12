@@ -10,15 +10,17 @@ use windows::Win32::Graphics::Dwm::{DWMWA_CLOAKED, DwmGetWindowAttribute};
 use windows::Win32::Graphics::Gdi::{MONITOR_DEFAULTTONEAREST, MonitorFromWindow};
 use windows::Win32::UI::WindowsAndMessaging::{
     EnumWindows, GWL_EXSTYLE, GetClassNameW, GetWindowLongW, GetWindowTextW, IsIconic,
-    IsWindowVisible, WS_EX_TOOLWINDOW,
+    IsWindowVisible, WS_EX_LAYERED, WS_EX_TOOLWINDOW, WS_EX_TRANSPARENT,
 };
 use windows::core::BOOL;
 
 use super::audio::{AudioSessions, focused};
+use super::fullscreen::monitor_rect;
 use super::process::ProcessResolver;
 use super::window::{UWP_HOST_EXE, hosted_child_pid, is_shell_class, window_pid, window_rect};
-use crate::model::{AudioSource, SideWindow, WindowInfo};
+use crate::model::{AudioSource, Rect, SideWindow, WindowInfo};
 use crate::platform::audio::{TopWindow, audible_sources};
+use crate::platform::cover::{clip, is_seen};
 
 /// How long a listing is used.
 const REFRESH_MS: u64 = 2000;
@@ -76,39 +78,51 @@ impl BackgroundSource {
         Arc::clone(&self.current)
     }
 
-    /// Every app window: shown, not cloaked (another virtual desktop, a
-    /// suspended app), no shell or tool window.
+    /// Every app window, topmost first (as Windows lists them): shown, not
+    /// cloaked (another virtual desktop, a suspended app), no shell or tool
+    /// window.
     fn top_windows(&mut self) -> Vec<TopWindow> {
         let mut handles: Vec<HWND> = Vec::new();
         // SAFETY: the callback only dereferences `lparam` as the `Vec`
         // borrowed here, which outlives the synchronous enumeration.
         let _ = unsafe { EnumWindows(Some(collect), LPARAM((&raw mut handles) as isize)) };
+        let mut above: Vec<Rect> = Vec::new();
         handles
             .into_iter()
             .filter(|&h| is_app_window(h))
-            .filter_map(|h| self.describe(h))
+            .filter_map(|h| self.describe(h, &mut above))
             .collect()
     }
 
-    fn describe(&mut self, hwnd: HWND) -> Option<TopWindow> {
+    /// `above`: the windows on top of this one, to which it is added.
+    fn describe(&mut self, hwnd: HWND, above: &mut Vec<Rect>) -> Option<TopWindow> {
+        // SAFETY: plain FFI call; any HWND is accepted.
+        let minimized = unsafe { IsIconic(hwnd) }.as_bool();
+        let mut side = None;
+        if !minimized {
+            // SAFETY: plain FFI call; any HWND is accepted.
+            let monitor = unsafe { MonitorFromWindow(hwnd, MONITOR_DEFAULTTONEAREST) }.0 as isize;
+            let full = window_rect(hwnd);
+            // A maximized window reaches a few pixels over its monitor.
+            let r = monitor_rect(monitor).map_or(full, |m| clip(full, m));
+            if is_seen(r, above) {
+                side = Some(SideWindow {
+                    hwnd: hwnd.0 as isize,
+                    monitor,
+                    area: i64::from(r.right - r.left) * i64::from(r.bottom - r.top),
+                    title: title(hwnd),
+                });
+            }
+            if is_opaque(hwnd) {
+                above.push(full);
+            }
+        }
         let mut pid = window_pid(hwnd)?;
         let mut process = self.processes.get(pid)?.clone();
         if process.exe_name == UWP_HOST_EXE {
             pid = hosted_child_pid(hwnd, pid)?;
             process = self.processes.get(pid)?.clone();
         }
-        // SAFETY: plain FFI call; any HWND is accepted.
-        let minimized = unsafe { IsIconic(hwnd) }.as_bool();
-        let side = (!minimized).then(|| {
-            let r = window_rect(hwnd);
-            SideWindow {
-                hwnd: hwnd.0 as isize,
-                // SAFETY: plain FFI call; any HWND is accepted.
-                monitor: unsafe { MonitorFromWindow(hwnd, MONITOR_DEFAULTTONEAREST) }.0 as isize,
-                area: i64::from(r.right - r.left) * i64::from(r.bottom - r.top),
-                title: title(hwnd),
-            }
-        });
         Some(TopWindow {
             pid,
             exe_name: process.exe_name,
@@ -125,6 +139,15 @@ unsafe extern "system" fn collect(hwnd: HWND, lparam: LPARAM) -> BOOL {
     let handles = unsafe { &mut *(lparam.0 as *mut Vec<HWND>) };
     handles.push(hwnd);
     BOOL(1)
+}
+
+/// Whether the window hides what is under it. Layered ones (overlays that
+/// span the screen) may be see-through.
+fn is_opaque(hwnd: HWND) -> bool {
+    // SAFETY: plain FFI call; any HWND is accepted.
+    let ex_style = unsafe { GetWindowLongW(hwnd, GWL_EXSTYLE) };
+    // Style bits, not a number: the sign is reinterpreted.
+    ex_style as u32 & (WS_EX_LAYERED.0 | WS_EX_TRANSPARENT.0) == 0
 }
 
 fn is_app_window(hwnd: HWND) -> bool {

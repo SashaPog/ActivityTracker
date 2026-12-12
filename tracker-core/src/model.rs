@@ -97,7 +97,8 @@ pub struct AudioSource {
     /// It is the family in front: its sound is the main layer's. Listed
     /// because another tab of a browser in front may be what plays.
     pub focused: bool,
-    /// Its visible windows, not minimized, the one in front included.
+    /// Its windows that can be seen (not minimized, not covered), the one in
+    /// front included.
     pub windows: Vec<SideWindow>,
 }
 
@@ -227,6 +228,50 @@ pub const BROWSER_EXES: &[&str] = &[
     "opera.exe",
     "chromium.exe",
 ];
+
+/// Lowercase exe names of music apps: their sound is listening, also while
+/// their window can be seen (SPEC §3.3).
+pub const MUSIC_EXES: &[&str] = &[
+    "spotify.exe",
+    "foobar2000.exe",
+    "aimp.exe",
+    "applemusic.exe",
+    "itunes.exe",
+    "youtube music.exe",
+    "youtube-music.exe",
+    "youtube-music-desktop-app.exe",
+    "ytmdesktop.exe",
+    "musicbee.exe",
+    "mediamonkey.exe",
+    "winamp.exe",
+    "tidal.exe",
+    "deezer.exe",
+    "qobuz.exe",
+    "amazon music.exe",
+    "cider.exe",
+    "music.ui.exe",
+];
+
+/// Hosts of web players for music: the same rule as [`MUSIC_EXES`].
+pub const MUSIC_HOSTS: &[&str] = &[
+    "music.youtube.com",
+    "open.spotify.com",
+    "music.apple.com",
+    "listen.tidal.com",
+    "tidal.com",
+    "www.deezer.com",
+    "soundcloud.com",
+    "music.amazon.com",
+    "play.qobuz.com",
+];
+
+/// Whether `url` is a page of a web player for music.
+pub fn is_music_url(url: &str) -> bool {
+    url.split_once("://").is_some_and(|(_, rest)| {
+        let host = rest.split(['/', '?', '#', ':']).next().unwrap_or_default();
+        MUSIC_HOSTS.iter().any(|h| host.eq_ignore_ascii_case(h))
+    })
+}
 
 /// Lowercase exe names of games found outside game library folders (SPEC
 /// §4.2): Battle.net installs into `Program Files`, and some games ship
@@ -707,9 +752,20 @@ mod tests {
             GAME_DIRS,
             NON_GAME_DIRS,
             NON_GAME_EXES,
+            MUSIC_EXES,
+            MUSIC_HOSTS,
         ] {
             assert!(list.iter().all(|e| *e == e.to_lowercase()));
         }
+    }
+
+    #[test]
+    fn music_players_on_the_web_are_known_by_their_host() {
+        assert!(is_music_url("https://music.youtube.com/watch?v=a"));
+        assert!(is_music_url("https://open.spotify.com"));
+        assert!(!is_music_url("https://www.youtube.com/watch?v=a"));
+        assert!(!is_music_url("https://example.com/music.youtube.com/"));
+        assert!(!is_music_url("music.youtube.com"));
     }
 
     #[test]

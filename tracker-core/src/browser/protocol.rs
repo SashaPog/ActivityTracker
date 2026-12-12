@@ -76,13 +76,24 @@ pub fn write_frame(w: &mut impl Write, body: &[u8]) -> Result<(), FrameError> {
     Ok(())
 }
 
-/// One audible tab (§7.3 `audible`).
+const fn yes() -> bool {
+    true
+}
+
+/// A tab that plays sound or a visible video (§7.3 `audible`).
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct AudibleTab {
     pub window_id: i64,
     pub tab_id: i64,
     pub url: String,
     pub title: String,
+    /// It can be heard; `false`: listed for its silent video only.
+    #[serde(default = "yes")]
+    pub audible: bool,
+    /// A video plays in it where it can be seen (SPEC §3.3). Extensions up
+    /// to 0.4.1 do not say.
+    #[serde(default)]
+    pub video: bool,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub genre: Option<String>,
 }
@@ -308,6 +319,8 @@ mod tests {
                     tab_id: 3,
                     url: "https://music.example/".into(),
                     title: "Song".into(),
+                    audible: false,
+                    video: true,
                     genre: None,
                 }],
             },

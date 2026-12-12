@@ -231,11 +231,11 @@ function BackgroundCard({
         <div className="label">Not counted in used time</div>
       </div>
       <dl>
-        <div title="A window playing with sound beside the one in front, usually on another monitor.">
+        <div title="A video you can see beside the window in front, also without sound.">
           <dt className="label">Watching</dt>
           <dd>{fmt(watch_ms)}</dd>
         </div>
-        <div title="Sound from an app or tab that is not shown beside the one in front.">
+        <div title="Sound without a visible video: music apps, background tabs, covered or minimized windows.">
           <dt className="label">Listening</dt>
           <dd>{fmt(audio_ms)}</dd>
         </div>

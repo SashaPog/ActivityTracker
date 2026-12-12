@@ -48,7 +48,7 @@ export interface ShownStats {
   strips: DayStrip[];
   /** Top sites with their live time added (task 4.10). */
   sites?: Top | null;
-  /** Time in the background layers (task 5.7); stored time only. */
+  /** Time in the background layers (task 5.7), live time added. */
   background?: Background;
   /** The listed site in front now, whose row ticks. */
   currentSite?: string | null;
@@ -220,6 +220,7 @@ export function withLive(stats: DashboardStats, live: Live | null): ShownStats {
     desktop_ms: s.desktop_ms + sum((t) => t.desktop_ms),
     used_ms: active + passive + afk + pending,
   };
+  const { background } = stats;
   const sites = stats.sites ? topWithLive(stats.sites, live) : null;
   const strips = stats.strips.map((strip) => {
     const d = days.find((x) => x.day === strip.day);
@@ -234,7 +235,17 @@ export function withLive(stats: DashboardStats, live: Live | null): ShownStats {
     },
     strips,
     sites: sites?.top ?? null,
-    background: stats.background,
+    background: background && {
+      ...background,
+      watch_ms: days.reduce(
+        (a, d) => a + d.background.watch_ms,
+        background.watch_ms,
+      ),
+      audio_ms: days.reduce(
+        (a, d) => a + d.background.audio_ms,
+        background.audio_ms,
+      ),
+    },
     currentSite: sites?.current ?? null,
   };
 }

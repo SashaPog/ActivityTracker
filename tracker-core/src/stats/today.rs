@@ -174,6 +174,8 @@ mod tests {
             now_ms: t(40),
             pieces: vec![piece(30, 35, gh), piece(35, 40, m_yt)],
             session: None,
+            bg_watch: Vec::new(),
+            bg_audio: Vec::new(),
             current: Some(CurrentFocus {
                 key: key(chrome, Some(m_yt)),
                 since_ms: t(20),
@@ -260,6 +262,8 @@ mod tests {
                 pending: false,
             }],
             session: None,
+            bg_watch: Vec::new(),
+            bg_audio: Vec::new(),
             current: Some(CurrentFocus {
                 key: key(chrome, Some(yt)),
                 since_ms: t(0),

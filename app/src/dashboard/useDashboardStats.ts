@@ -151,7 +151,7 @@ export function useDashboardStats(
           statsBlocks(arg, until),
           kind === "month" ? null : statsStrips(arg, until),
           statsTop(arg, "browser", TOP_SITES, until),
-          statsBackground(arg),
+          statsBackground(arg, until),
         ]);
         if (!cancelled) {
           setQueried((q) => ({

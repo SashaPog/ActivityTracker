@@ -183,18 +183,24 @@ else:
 | Layer | Content | Affects main state? |
 | --- | --- | --- |
 | `main` | focused window, one state each | it *is* the main state |
-| `bg_watch` | a visible, non-minimized window on a **different monitor** than the foreground window, whose process family is audible; for a browser with the extension, such a window showing a tab reported audible. At most one at a time: the largest window wins. | no |
-| `bg_audio` | any other audible app but the one in front (Spotify minimized or behind the editor, music in a background tab). At most one at a time: the one already recorded, else the first, so the total never exceeds the clock. | no |
+| `bg_watch` ("Watching") | a video that can be seen beside the window in front: a tab in which the extension reports a visible playing video (any monitor, §4.2.1), or a visible window of another audible non-browser app on a **different monitor** than the foreground window. Never a music app or music site. | no |
+| `bg_audio` ("Listening") | sound without a visible video: a tab that is audible in a background tab or a covered or minimized window, or without a video; music apps and music sites whether visible or not; minimized, covered or same-monitor players. | no |
 
-Background layers are recorded only while the main state is `active`, `passive` or `afk` (not `away`), and have `state = 'passive'` and `passive_reason = 1` (audio). Privacy rules apply to them the same way.
+At most one source per layer at a time, so neither total exceeds the clock: what can be heard before a silent video, then the one already recorded, then the first.
 
-Details (task 5.6; `collector/background.rs`):
+Background layers are recorded while the main state is `active`, `passive` or `afk`, **pending time included**; only `away` and a pause stop them. They have `state = 'passive'` and `passive_reason` 1 (sound), 8 (a visible silent video) or 9 (both). Privacy rules apply to them the same way.
+
+Details (tasks 5.6 and 5.6.1; `collector/background.rs`):
 
 - **Source.** While something is audible (§2.4, 5 s hold), the sampler lists the audible apps with their top-level windows every 2 s and on a focus change (~0.3 ms; nothing is listed in silence). A sound belongs to the app whose window's process family it is in, else to its own process. Hidden, cloaked (another virtual desktop), shell and tool windows do not count. With nothing in front (the desktop) every monitor counts as another one.
-- **Browsers with the extension:** its `audible` tabs replace process audio, so each tab has its site, URL and title. Never the tab in front. A tab counts as shown when a browser window's title starts with the tab's title. A shown tab on the **same** monitor as the foreground window is `bg_watch` only while the extension reports a playing video (Chrome does not report one in a covered window), else `bg_audio`. Browser sound no tab explains (an incognito window, another profile) is not recorded. Muted tabs are left out.
+- **Browsers with the extension:** the tabs of its `audible` message (§7.3) decide, not process audio, so each has its site, URL and title. Never the tab in front. `video: true` (its own video plays and can be seen) → `bg_watch`, and for 5 s more while the tab goes on (the next video loads); else, if `audible`, `bg_audio`. A muted tab with a visible video is watched (large videos only, §4.2.1). Browser sound no tab explains (an incognito window, another profile) is not recorded.
+- **Browsers without the extension:** always `bg_audio`: nothing says whether a video plays.
+- **Music** (`MUSIC_EXES`, `MUSIC_HOSTS` in `model.rs`): Spotify, foobar2000, AIMP, Apple Music, iTunes, YouTube Music desktop apps, MusicBee, Winamp, TIDAL, Deezer, …; music.youtube.com, open.spotify.com, soundcloud.com, … are `bg_audio` even while visible. A music video on youtube.com counts as watched; with YouTube's genre (task 7.10) "Music" can move to `bg_audio`.
+- **Covered windows:** a non-browser window counts as visible while at least 10 % of it shows under the windows above it (`platform/cover.rs`); see-through (layered) overlays cover nothing. Chrome itself reports a fully covered page as hidden.
 - **Stored:** the app; for tabs also title, URL and site; for other `bg_watch` windows the window title; for other `bg_audio` no title.
-- Segments merge as in §3.2 (quiet for up to 3 s after the hold does not split) and are written by the same flush. They end when the user goes away, on a pause and on a clock jump. A muted video on another monitor is not background time; it makes the main state passive (§4.2.1).
-- Limits: a non-browser window on another monitor counts even if another window covers it; only the default output device is heard.
+- Segments merge as in §3.2 (quiet for up to 3 s after the hold does not split) and are written by the same flush. They end when the user goes away, on a pause and on a clock jump.
+- **Live:** the `live` event carries the background time since `settled_ms` per day (kept in the collector), so the totals tick every second, also while time is pending.
+- Limit: only the default output device is heard (browser tabs are heard on any).
 
 ## 4. Activity state machine
 
@@ -231,10 +237,10 @@ Resolution order for the focused app: per-app setting → app kind default → g
 
 ### 4.2.1 Video and the passive cap (owner rule, task 5.4)
 
-- **Playing video → passive.** No input, and a video is playing (not paused, not ended) in a visible tab of a non-minimized window. Fullscreen is not required, a muted video counts (if it is large, see below), and the window need not be the focused one (a video on monitor 2 while the editor has the focus): the main segment stays the focused app's, in state `passive`.
+- **Playing video → passive.** No input, and a video is playing (not paused, not ended) in a visible tab of a non-minimized window. Fullscreen is not required, a muted video counts (if it is large, see below), and the window need not be the focused one (a video on monitor 2 while the editor has the focus): the main segment stays the focused app's, in state `passive`. The threshold is the **focused** app's (180 s for most apps, whatever the browser's is); until then the time is pending and shown as active. The video's tab is recorded as `bg_watch` at once (§3.3).
 - **Paused or ended, no input → normal AFK.** So for a focused browser tab the extension reports (or an incognito window it reports), fullscreen does not count: a paused fullscreen video is AFK. The tab's own `audible` still counts (music without a video). Without extension data nothing says whether a video plays, so process audio and fullscreen count as for other apps.
 - **Detection** (extension, `video.js`, a content script in every page and frame): an HTML `<video>` with `!paused && !ended` and data to show, in a document whose `visibilityState` is `visible`. Chrome reports a page as hidden when its tab is in the background, its window is minimized, or its window is completely covered by others, so none of those count. Not seen: videos inside shadow DOM (e.g. Reddit's player; with sound they still count as audio in the focused tab), and picture-in-picture of a hidden tab.
-- **Pages already open** (task 5.4.1): Chrome runs content scripts only in pages loaded after the extension, so the service worker also runs `video.js` (`chrome.scripting`) in every open web page when it starts (install, update, reload, browser start). The newer copy in a page replaces the older one, and reports a video that already plays. No page reload is needed.
+- **Pages already open** (task 5.4.1): Chrome runs content scripts only in pages loaded after the extension, so the service worker also runs `video.js` (`chrome.scripting`) in every open web page when it starts (install, update, reload, browser start). The newer copy in a page replaces the older one, and reports a video that already plays. No page reload is needed. When a tab is shown or starts to play sound, the service worker also asks its `video.js` whether it runs and runs it again if nothing answers (task 5.6.1).
 - The app keeps `playing: true` until `playing: false` or a disconnect (the message is not repeated), plus 5 s (as audio, §2.4), so a short gap between two videos does not split the time.
 - **Silent videos must be large** (owner rule, task 5.4.1), so small autoplay ads and GIF loops do not keep time passive. Silent: muted, volume 0, or no sound decoded (no sound track). Large: at least 30 % of the viewport, or at least 400,000 CSS px (about 854×480: a normal player is under 30 % of a 1440p or 4K screen). In a frame the browser window is the measure, not the frame. A video with sound counts at any size. Checked again every 5 s while a video plays. A large silent loop (e.g. a page's background video) still counts; the cap below bounds it.
 - **Passive cap:** when the last input is more than N hours ago, idle time is `afk` whatever the signals (all of them, also mic and audio). Setting `afk.passive_cap_h` (whole hours 1–24, default 3; Settings → Tracking), applied at once. Time before the cap stays `passive`; it is not rewritten.
@@ -284,7 +290,7 @@ The collector and state machine are pure. Tests feed scripted heartbeats with a 
 11. Suspend/resume → away segment `[suspend, resume]`.
 12. Wall-clock jump → segment closed, no negative durations.
 13. Per-app threshold override beats kind default.
-14. Background layer does not alter main segments.
+14. Background layer does not alter main segments, and goes on through pending, passive and AFK time.
 15. Invariant: no overlapping `main` segments after any sequence (property test with `proptest`).
 16. No input, video playing (no audio, not fullscreen), browser or another app focused → passive; also with a game focused.
 17. Video paused, no input, fullscreen browser tab → AFK.
@@ -570,7 +576,7 @@ Extension → app:
 | `tab` | `ts`, `window_id`, `tab_id`, `url`, `title`, `audible`, `genre?` (§7.6) | active tab of the focused window changed: `tabs.onActivated`, `tabs.onUpdated` (url/title/audible), `windows.onFocusChanged` |
 | `focus_none` | `ts` | no window of this profile is focused (`windows.onFocusChanged(WINDOW_ID_NONE)`): another app, another profile, or an incognito window it may not see. |
 | `incognito` | `ts` | an incognito window of this profile is focused (needs "Allow in Incognito"; task 4.12). No URL, title or ids. |
-| `audible` | `tabs: [{window_id, tab_id, url, title, genre?}]` | the set of audible tabs changed, or the page of one (§3.3); muted and incognito tabs are left out |
+| `audible` | `tabs: [{window_id, tab_id, url, title, audible, video, genre?}]` | the tabs that can be heard (`audible`) or whose own video plays where it can be seen (`video`), §3.3; incognito tabs are left out, muted ones are not `audible`. Sent when the list changes: `tabs.onUpdated` (sound, mute, page), a `video.js` report, a closed tab, and a check every 2 s for missed events; always after `resync` (task 5.6.1). |
 | `video` | `playing` (bool) | a video started or stopped playing in any visible tab of this profile (§4.2.1), and after `resync`. Never a URL, title or ids, so incognito windows report it too. |
 | `keepalive` | `ts` | every 20 s (also keeps the MV3 service worker alive while the port is open) |
 | `quick_add` | `req_id`, `host`, `level` (`ignore`/`alias`), `alias_name?` | popup "Hide this site" |
@@ -663,7 +669,7 @@ Blocks: **Browser**, **Games**, **Apps**, plus summary cards (Active/Passive/AFK
 | Intermediate | each block shows its top 5 (sites, games, apps) with bars. No tabs, sessions or titles. |
 | Detailed | *Lite version first (task 4.9):* plain lists with bars for the selected range, sorted by used time, top 20 per level with "show more" (20 more each time): **Browser** → sites, each expandable to its pages/videos (title + time; one row per URL, named by the title it had longest; "No site data" expands to window titles); **Apps** → apps, each expandable to window titles (title + time); **Games** → games with played / AFK. The summary and the timeline come first, then the three blocks one per row (number on top, list below). The lists show stored time up to `settled_ms` plus live time (task 4.10): only the site in front and, when open, its page in front gain time every second; other rows stay still. Seconds follow the dashboard setting (§9.1). Task 7.5 extends this view with the rest below. *Full version:* **Browser:** sites, expandable to pages/videos (titles). **Games:** sessions with open/played/passive/AFK. **Apps:** apps expandable to window titles. **Plus:** a minute-level timeline, an hour × weekday heatmap, focus sessions and context switches per hour. |
 
-- **Background card** (task 5.7): "In the background · Not counted in used time" with the totals "Watching" (`bg_watch`) and "Listening" (`bg_audio`) of the range, last on the page at every level; hidden while both are 0. The two may cover the same time, so there is no sum. Stored time only: it moves with each 10 s save, not every second, and stands still while time is pending.
+- **Background card** (task 5.7): "In the background · Not counted in used time" with the totals "Watching" (`bg_watch`) and "Listening" (`bg_audio`) of the range, last on the page at every level; hidden while both are 0. The two may cover the same time, so there is no sum. Updated every second like the other totals, also while time is pending (task 5.6.1).
 - **Now highlight** (task 4.10.4, mockup `design/design-now-highlight.html`): on Today's day view the row of what is in front (site, page, app, game, alias or "Private time") is highlighted in the Browser block's top sites and in the Detailed lists; in Detailed both the parent (youtube.com) and the current child (its video) are marked (window titles have no live identity, so an app's child is not). Rust names the row in `live.now.row` / `now.page`, so the highlight does not blink at the 10 s saves. Nothing on desktop or away, or on other days and ranges.
 - In Compact, clicking a block expands **only that block** one level (Compact → Intermediate → Detailed). The expansion is session-only.
 - **Per-block levels:** each block has a "⋯ → Always show as …" menu that stores `ui.block_levels[block]`. The global switch sets the default for blocks without an override.

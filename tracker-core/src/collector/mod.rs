@@ -406,12 +406,27 @@ impl<S: SegmentStore> Collector<S> {
 
     /// Adds what plays in the background to its layers (SPEC §3.3).
     fn record_background(&mut self, hb: &Heartbeat, ts_ms: i64) -> Result<()> {
-        if hb.audible_others.is_empty() {
+        let in_front = hb.window.as_ref();
+        if let Some(w) = in_front {
+            self.browsers
+                .note_app(&w.exe_name, &w.exe_path, w.description.as_ref());
+        }
+        for s in hb.audible_others.iter() {
+            self.browsers
+                .note_app(&s.exe_name, &s.exe_path, s.description.as_ref());
+        }
+        if hb.audible_others.is_empty() && !self.browsers.any_playing() {
             return Ok(());
         }
         // Taken out while its tabs are borrowed and ids are looked up.
         let browsers = std::mem::take(&mut self.browsers);
-        let picks = background::pick(hb, &browsers, self.front_tab, &self.bg_audio);
+        let picks = background::pick(
+            hb,
+            &browsers,
+            self.front_tab,
+            &self.bg_watch,
+            &self.bg_audio,
+        );
         let watch = self.push_background(Layer::BgWatch, picks.watch, ts_ms);
         let audio = self.push_background(Layer::BgAudio, picks.audio, ts_ms);
         self.browsers = browsers;
@@ -441,7 +456,7 @@ impl<S: SegmentStore> Collector<S> {
                 key
             }
         };
-        if let Some(closed) = self.background_layer(layer).push(ts_ms, key)? {
+        if let Some(closed) = self.background_layer(layer).push(ts_ms, key, &r)? {
             self.unwritten.push(closed);
         }
         Ok(())
@@ -818,6 +833,11 @@ impl<S: SegmentStore> Collector<S> {
                     self.merger.set_open_id(id);
                     self.written_end_ms = end;
                 }
+                // The live snapshot's settled point cannot go further back.
+                let pending = self.pending.runs().first().map(|r| r.start_ms);
+                let settled = pending.map_or(self.stored_until_ms, |p| p.min(self.stored_until_ms));
+                self.bg_watch.forget_before(settled);
+                self.bg_audio.forget_before(settled);
                 Ok(())
             }
             Err(e) => {
@@ -2458,14 +2478,24 @@ mod tests {
     }
 
     impl Harness {
+        /// Tabs that can be heard, without a visible video.
         fn audible(&mut self, tabs: &[(i64, &str, &str)]) {
+            let tabs: Vec<_> = tabs.iter().map(|&t| (t, true, false)).collect();
+            self.playing(&tabs);
+        }
+
+        /// The tabs that play, each with whether it is audible and whether
+        /// its video can be seen.
+        fn playing(&mut self, tabs: &[((i64, &str, &str), bool, bool)]) {
             let tabs = tabs
                 .iter()
-                .map(|&(tab_id, url, title)| AudibleTab {
+                .map(|&((tab_id, url, title), audible, video)| AudibleTab {
                     window_id: 1,
                     tab_id,
                     url: url.into(),
                     title: title.into(),
+                    audible,
+                    video,
                     genre: None,
                 })
                 .collect();
@@ -2478,12 +2508,15 @@ mod tests {
             let bad: i64 = conn
                 .query_row(
                     "SELECT count(*) FROM segments WHERE layer != 'main' \
-                     AND (state != 'passive' OR passive_reason != 1)",
+                     AND (state != 'passive' OR passive_reason NOT IN (1, 8, 9))",
                     [],
                     |r| r.get(0),
                 )
                 .expect("count");
-            assert_eq!(bad, 0, "background is passive, because of its sound");
+            assert_eq!(
+                bad, 0,
+                "background is passive, because of its sound or video"
+            );
             let mut stmt = conn
                 .prepare(
                     "SELECT s.layer, s.start_ms, s.end_ms, a.exe_name, si.domain, t.text \
@@ -2652,43 +2685,153 @@ mod tests {
         );
     }
 
-    #[test]
-    fn a_browser_window_beside_the_editor_is_bg_watch() {
-        let watch = |start, end| {
-            bg(
-                "bg_watch",
-                start,
-                end,
-                "chrome.exe",
-                Some("youtube.com"),
-                Some("Song - YouTube"),
-            )
-        };
-        let code = window("code.exe", "x");
-        let shown = |monitor| {
-            let w = (9, monitor, 50, "Song - YouTube - Google Chrome");
-            [source("chrome.exe", &[w])].into()
-        };
+    const FILM: (i64, &str, &str) = (8, "https://www.youtube.com/watch?v=b", "Film - YouTube");
+    const YT_MUSIC: (i64, &str, &str) = (9, "https://music.youtube.com/", "Song | YouTube Music");
+
+    /// `(layer, start s, end s)` per stored background row.
+    fn layers(rows: &[BgRow]) -> Vec<(&str, i64, i64)> {
+        rows.iter().map(|r| (r.0.as_str(), r.1, r.2)).collect()
+    }
+
+    /// A harness with Chrome known (it was in front once, at 0 s) and its
+    /// extension connected.
+    fn with_chrome() -> Harness {
         let mut h = Harness::new();
         h.hello();
-        h.audible(&[SONG]);
-        h.others = shown(2);
-        h.ticks(5, Some(&code), true);
-        assert_eq!(h.bg_rows(), [watch(0, 5)], "on another monitor");
+        h.tab("https://github.com/", "GitHub");
+        h.tick(Some(&chrome("GitHub")), true);
+        h
+    }
 
-        // On the same monitor only while a video plays where it is seen: a
-        // covered window is just sound.
-        h.others = shown(1);
-        h.ticks(5, Some(&code), true);
-        h.video(true);
-        h.ticks(5, Some(&code), true);
+    /// Task 5.6.1: a tab is watched while the extension sees its video, on
+    /// whatever monitor; its sound alone is listening.
+    #[test]
+    fn a_tab_is_watched_only_while_its_video_can_be_seen() {
+        let mut h = with_chrome();
+        let code = window("code.exe", "x");
+        // A window on another monitor says nothing for a browser.
+        let w = (9, 2, 50, "Film - YouTube - Google Chrome");
+        h.others = [source("chrome.exe", &[w])].into();
+        h.playing(&[(FILM, true, true)]);
+        h.ticks(10, Some(&code), true); // to 11 s
+        h.playing(&[(FILM, true, false)]); // covered: 5 s of hold
+        h.ticks(10, Some(&code), true);
         let rows = h.bg_rows();
-        assert_eq!(rows.len(), 3, "{rows:?}");
-        assert_eq!(
-            (rows[1].0.as_str(), rows[1].1, rows[1].2),
-            ("bg_audio", 5, 10)
+        assert_eq!(layers(&rows), [("bg_watch", 1, 16), ("bg_audio", 16, 21)]);
+        assert!(
+            rows.iter().all(|r| r.4.as_deref() == Some("youtube.com")
+                && r.5.as_deref() == Some("Film - YouTube"))
         );
-        assert_eq!(rows[2], watch(10, 15));
+    }
+
+    #[test]
+    fn a_silent_video_that_can_be_seen_is_watched() {
+        // No app is audible at all.
+        let mut h = with_chrome();
+        h.playing(&[(FILM, false, true)]);
+        h.ticks(5, Some(&window("code.exe", "x")), true);
+        assert_eq!(layers(&h.bg_rows()), [("bg_watch", 1, 6)]);
+        // What is heard goes before it.
+        h.playing(&[(FILM, false, true), (SONG, true, true)]);
+        h.ticks(5, Some(&window("code.exe", "x")), true);
+        let rows = h.bg_rows();
+        assert_eq!(rows[1].5.as_deref(), Some("Song - YouTube"));
+    }
+
+    #[test]
+    fn watching_and_listening_at_once_are_one_source_each() {
+        let mut h = with_chrome();
+        h.playing(&[(FILM, true, true), (SONG, true, false)]);
+        h.ticks(5, Some(&window("code.exe", "x")), true);
+        assert_eq!(
+            layers(&h.bg_rows()),
+            [("bg_audio", 1, 6), ("bg_watch", 1, 6)]
+        );
+    }
+
+    /// Task 5.6.1: music apps and sites are listening, also in full view.
+    #[test]
+    fn music_players_are_never_watched() {
+        let code = window("code.exe", "x");
+        for exe in ["spotify.exe", "foobar2000.exe", "aimp.exe"] {
+            let mut h = Harness::new();
+            h.others = [source(exe, &[(9, 2, 50, "Song")])].into();
+            h.ticks(5, Some(&code), true);
+            assert_eq!(h.bg_rows(), [bg("bg_audio", 0, 5, exe, None, None)]);
+        }
+        let mut h = with_chrome();
+        h.playing(&[(YT_MUSIC, true, true)]);
+        h.ticks(5, Some(&code), true);
+        h.playing(&[(YT_MUSIC, false, true)]); // muted: nothing to hear
+        h.ticks(5, Some(&code), true);
+        assert_eq!(layers(&h.bg_rows()), [("bg_audio", 1, 6)]);
+    }
+
+    /// Task 5.6.1: neither the pending time of the app in front nor AFK or
+    /// passive interrupt the background, also at the 30 s threshold.
+    #[test]
+    fn background_goes_on_while_pending_and_after_the_threshold() {
+        for audio in [false, true] {
+            let mut h = with_chrome();
+            repo::set_app_idle(h.collector.store(), AppId(1), Some(30), None).expect("threshold");
+            h.audio = audio;
+            h.others = [source("spotify.exe", &[(9, 2, 50, "Song")])].into();
+            h.playing(&[(FILM, true, !audio)]);
+            let front = window("chrome.exe", "Other");
+            h.tick(Some(&front), true);
+            for s in 2..=120 {
+                h.tick(Some(&front), false);
+                // Every second counts, also before it is stored.
+                let live = h.collector.live_snapshot();
+                let (from, to) = (T0 + 1000, T0 + (s + 1) * 1000);
+                let stored = crate::stats::stats_background(
+                    h.collector.store(),
+                    crate::stats::TimeRange {
+                        from_ms: from,
+                        to_ms: live.settled_ms.max(from),
+                    },
+                )
+                .expect("stats");
+                let sum = |v: &[(i64, i64)]| v.iter().map(|(a, b)| b - a).sum::<i64>();
+                assert_eq!(stored.audio_ms + sum(&live.bg_audio), to - from, "{s} s");
+                let watch = stored.watch_ms + sum(&live.bg_watch);
+                assert_eq!(watch, if audio { 0 } else { to - from }, "{s} s");
+            }
+            let audio_s: i64 = h
+                .bg_rows()
+                .iter()
+                .filter(|r| r.0 == "bg_audio")
+                .map(|r| r.2 - r.1)
+                .sum();
+            assert_eq!(audio_s, 120);
+            let state: String = h
+                .collector
+                .store()
+                .query_row(
+                    "SELECT state FROM segments WHERE layer = 'main' ORDER BY end_ms DESC",
+                    [],
+                    |r| r.get(0),
+                )
+                .expect("state");
+            assert_eq!(state, if audio { "passive" } else { "afk" });
+        }
+    }
+
+    /// The owner's case (task 5.6.1): idle in another app, a video can be
+    /// seen: passive from the threshold of the app in front on, and watched.
+    #[test]
+    fn a_visible_video_is_watched_and_makes_idle_time_passive() {
+        let mut h = with_chrome();
+        let code = window("code.exe", "x");
+        h.video(true);
+        h.playing(&[(FILM, true, true)]);
+        h.tick(Some(&code), true); // the last input, at 1 s
+        h.ticks(170, Some(&code), false);
+        let state = |h: &Harness| h.collector.open_segment().map(|s| s.key.state);
+        assert_eq!(state(&h), Some(State::Active), "pending until 180 s");
+        h.ticks(30, Some(&code), false);
+        assert_eq!(state(&h), Some(State::Passive));
+        assert_eq!(layers(&h.bg_rows()), [("bg_watch", 1, 202)]);
     }
 
     #[test]
@@ -2701,19 +2844,12 @@ mod tests {
         h.others = [source("chrome.exe", &[w])].into();
         h.ticks(5, Some(&code), true);
         assert_eq!(h.bg_rows(), []);
-        // No extension: the window itself, as for the main layer.
+        // No extension: nothing says whether a video plays, so it is sound.
         h.browser(BrowserEventKind::Disconnected);
         h.ticks(5, Some(&code), true);
         assert_eq!(
             h.bg_rows(),
-            [bg(
-                "bg_watch",
-                5,
-                10,
-                "chrome.exe",
-                None,
-                Some("Secret - Google Chrome")
-            )]
+            [bg("bg_audio", 5, 10, "chrome.exe", None, None)]
         );
     }
 

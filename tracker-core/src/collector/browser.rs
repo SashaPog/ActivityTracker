@@ -16,6 +16,7 @@
 //! 4. no instance of that browser at all → no extension data, window title.
 
 use std::collections::BTreeMap;
+use std::sync::Arc;
 
 use crate::browser::hub::{BrowserEvent, BrowserEventKind, ConnId, clean_browser_name};
 use crate::browser::protocol::{AudibleTab, ExtMessage};
@@ -73,12 +74,36 @@ impl Last {
     }
 }
 
+/// A tab that plays sound or a visible video (never an incognito one).
+#[derive(Debug)]
+struct Playing {
+    tab: AudibleTab,
+    /// When its video stopped or was hidden while its sound went on.
+    video_end_ms: Option<i64>,
+}
+
+/// The process behind a browser, as last seen.
+#[derive(Debug)]
+pub struct BrowserApp {
+    pub exe_name: String,
+    pub exe_path: String,
+    pub description: Option<Arc<str>>,
+}
+
+/// A [`Playing`] tab as the background layers see it.
+#[derive(Debug, Clone, Copy)]
+pub struct PlayingTab<'a> {
+    pub app: &'a BrowserApp,
+    pub tab: &'a AudibleTab,
+    /// A video plays in it where it can be seen.
+    pub video: bool,
+}
+
 #[derive(Debug, Default)]
 struct Instance {
     browser: Option<String>,
     last: Option<Last>,
-    /// Its tabs that play sound (never incognito ones).
-    audible: Vec<AudibleTab>,
+    playing: Vec<Playing>,
     /// When the popup last asked for the status.
     popup_ms: Option<i64>,
     /// A video plays in a visible tab.
@@ -106,6 +131,8 @@ pub enum Attribution<'a> {
 #[derive(Debug, Default)]
 pub struct BrowserTabs {
     instances: BTreeMap<ConnId, Instance>,
+    /// The browsers seen in front or heard.
+    apps: Vec<BrowserApp>,
 }
 
 impl BrowserTabs {
@@ -144,7 +171,25 @@ impl BrowserTabs {
                     ExtMessage::Incognito { .. } => {
                         inst.last = Some(Last::Incognito(ev.received_ms));
                     }
-                    ExtMessage::Audible { tabs } => inst.audible.clone_from(tabs),
+                    ExtMessage::Audible { tabs } => {
+                        let before = std::mem::take(&mut inst.playing);
+                        inst.playing = tabs
+                            .iter()
+                            .map(|tab| {
+                                let old = before.iter().find(|p| p.tab.tab_id == tab.tab_id);
+                                let video_end_ms = match old {
+                                    _ if tab.video => None,
+                                    Some(p) if p.tab.video => Some(ev.received_ms),
+                                    Some(p) => p.video_end_ms,
+                                    None => None,
+                                };
+                                Playing {
+                                    tab: tab.clone(),
+                                    video_end_ms,
+                                }
+                            })
+                            .collect();
+                    }
                     ExtMessage::Video { playing } => {
                         if inst.video && !playing {
                             inst.video_end_ms = Some(ev.received_ms);
@@ -175,22 +220,59 @@ impl BrowserTabs {
         })
     }
 
-    /// The audible tabs of the browser `exe_lower`, each with whether a
-    /// video plays in a visible tab of its profile; `None` when no
-    /// extension speaks for that browser.
-    pub fn audible_tabs(
-        &self,
-        exe_lower: &str,
-    ) -> Option<impl Iterator<Item = (&AudibleTab, bool)> + use<'_>> {
+    /// Notes a process that is in front or heard, if it is a browser: the
+    /// extension names only the browser, a segment needs its exe.
+    pub fn note_app(&mut self, exe_lower: &str, path: &str, description: Option<&Arc<str>>) {
+        if browser_names(exe_lower).is_empty()
+            || self
+                .apps
+                .iter()
+                .any(|a| a.exe_name == exe_lower && a.exe_path == path)
+        {
+            return;
+        }
+        self.apps.retain(|a| a.exe_name != exe_lower);
+        self.apps.push(BrowserApp {
+            exe_name: exe_lower.to_owned(),
+            exe_path: path.to_owned(),
+            description: description.cloned(),
+        });
+    }
+
+    /// Whether an extension speaks for the browser `exe_lower`.
+    pub fn speaks_for(&self, exe_lower: &str) -> bool {
         let names = browser_names(exe_lower);
-        let is_its = move |i: &&Instance| i.browser.as_deref().is_some_and(|b| names.contains(&b));
-        self.instances.values().find(is_its)?;
-        Some(
-            self.instances
-                .values()
-                .filter(is_its)
-                .flat_map(|i| i.audible.iter().map(|t| (t, i.video))),
-        )
+        self.instances
+            .values()
+            .any(|i| i.browser.as_deref().is_some_and(|b| names.contains(&b)))
+    }
+
+    pub fn any_playing(&self) -> bool {
+        self.instances.values().any(|i| !i.playing.is_empty())
+    }
+
+    /// The tabs that play sound or a visible video. A video counts for
+    /// [`VIDEO_HOLD_MS`] more while the tab goes on (the next video loads).
+    pub fn playing_tabs(&self, now_ms: i64) -> impl Iterator<Item = PlayingTab<'_>> {
+        self.instances.values().flat_map(move |i| {
+            let app = i.browser.as_deref().and_then(|b| {
+                let names = |a: &&BrowserApp| browser_names(&a.exe_name).first() == Some(&b);
+                let may_be = |a: &&BrowserApp| browser_names(&a.exe_name).contains(&b);
+                let apps = self.apps.iter();
+                apps.clone()
+                    .find(names)
+                    .or_else(|| apps.clone().find(may_be))
+            });
+            i.playing.iter().filter_map(move |p| {
+                Some(PlayingTab {
+                    app: app?,
+                    tab: &p.tab,
+                    video: p.tab.video
+                        || p.video_end_ms
+                            .is_some_and(|end| now_ms - end < VIDEO_HOLD_MS),
+                })
+            })
+        })
     }
 
     /// What the window of `exe_lower` titled `window_title` shows at `now_ms`.

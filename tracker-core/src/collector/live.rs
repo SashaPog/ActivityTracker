@@ -48,6 +48,10 @@ pub struct LiveSnapshot {
     pub now_ms: i64,
     /// The time in `[settled_ms, now_ms)`, in order, not overlapping.
     pub pieces: Vec<LivePiece>,
+    /// The background layers' time in `[settled_ms, now_ms)` as `(start,
+    /// end)` (task 5.6.1).
+    pub bg_watch: Vec<(i64, i64)>,
+    pub bg_audio: Vec<(i64, i64)>,
     pub current: Option<CurrentFocus>,
     /// The current focus's session chain (task 3.12.1): its runs since the
     /// last Away, for the overlay's session rule.
@@ -300,10 +304,21 @@ impl<S: SegmentStore> Collector<S> {
             since_ms: f.since_ms,
         });
         let session = focus.and_then(|f| self.sessions.chain(&f));
+        // Background time is never rewritten, so it has no pending part, but
+        // it is cut at the same point as the stored time it is added to.
+        let recent = |layer: &super::background::BgLayer| -> Vec<(i64, i64)> {
+            let spans = layer.recent().iter();
+            spans
+                .map(|&(start, end)| (start.max(settled_ms), end))
+                .filter(|(start, end)| end > start)
+                .collect()
+        };
         LiveSnapshot {
             settled_ms,
             now_ms,
             pieces,
+            bg_watch: recent(&self.bg_watch),
+            bg_audio: recent(&self.bg_audio),
             current,
             session,
             pending_since_ms,

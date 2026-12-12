@@ -23,6 +23,7 @@ import {
   tabMessage,
   tabsToInject,
   videoMessage,
+  VIDEO_PING,
   VIDEO_STALE_MS,
   VideoPages,
 } from "../../browser-extension/lib.js";
@@ -83,30 +84,49 @@ describe("messages", () => {
     expect(tabMessage({ id: 3, windowId: 1, incognito: true }, 9)).toBeNull();
   });
 
-  it("lists audible tabs with ids only", () => {
-    const msg = audibleMessage([
-      { id: 1, windowId: 2, url: "https://a.example/", title: "A" },
-      { windowId: 2 },
-      { id: 4, windowId: 5, url: "https://secret.example/", incognito: true },
+  it("lists the tabs that play, with sound or a visible video", () => {
+    const tab = (id: number) => ({
+      id,
+      windowId: 2,
+      url: `https://${String(id)}.example/`,
+      title: "A",
+    });
+    const msg = audibleMessage(
+      [
+        { ...tab(1), audible: true },
+        { ...tab(3), audible: true, incognito: true },
+        { ...tab(4), audible: true, mutedInfo: { muted: true } },
+        { ...tab(5), audible: true, mutedInfo: { muted: true } },
+        { ...tab(6), audible: true },
+        { windowId: 2, audible: true },
+        tab(7),
+      ],
+      new Set([3, 5, 6]),
+    );
+    expect(msg.tabs.map((t) => [t.tab_id, t.audible, t.video])).toEqual([
+      [1, true, false],
+      [5, false, true],
+      [6, true, true],
     ]);
-    expect(msg.tabs).toEqual([
-      { window_id: 2, tab_id: 1, url: "https://a.example/", title: "A" },
-    ]);
+    expect(msg.tabs[0]).toEqual({
+      window_id: 2,
+      tab_id: 1,
+      url: "https://1.example/",
+      title: "A",
+      audible: true,
+      video: false,
+    });
   });
 
-  it("leaves out muted tabs", () => {
-    const tab = { id: 5, windowId: 1, url: "https://x.com/", title: "X" };
-    const muted = { ...tab, id: 6, mutedInfo: { muted: true } };
-    const ids = audibleMessage([tab, muted]).tabs.map((t) => t.tab_id);
-    expect(ids).toEqual([5]);
-  });
-
-  it("sends the audible tabs again when one plays the next page", () => {
-    expect(changesAudible({ audible: true }, {})).toBe(true);
-    expect(changesAudible({ mutedInfo: {} }, {})).toBe(true);
-    expect(changesAudible({ title: "Next" }, { audible: true })).toBe(true);
-    expect(changesAudible({ title: "Next" }, { audible: false })).toBe(false);
-    expect(changesAudible({}, { audible: true })).toBe(false);
+  it("sends the playing tabs again when one plays the next page", () => {
+    const none = new Set<number>();
+    expect(changesAudible({ audible: true }, {}, none)).toBe(true);
+    expect(changesAudible({ mutedInfo: {} }, {}, none)).toBe(true);
+    const next = { title: "Next" };
+    expect(changesAudible(next, { audible: true }, none)).toBe(true);
+    expect(changesAudible(next, { id: 1 }, new Set([1]))).toBe(true);
+    expect(changesAudible(next, { audible: false }, none)).toBe(false);
+    expect(changesAudible({}, { audible: true }, none)).toBe(false);
   });
 
   it("cares about url, title and audible changes only", () => {
@@ -420,12 +440,24 @@ describe("video.js", () => {
     if (start.frame !== true) window.top = window;
     const scope = {};
     const sendMessage = vi.fn(() => Promise.resolve());
+    type Listener = (m: unknown, s: unknown, r: (a: boolean) => void) => void;
+    const listeners = new Set<Listener>();
+    const onMessage = {
+      addListener: (l: Listener) => listeners.add(l),
+      removeListener: (l: Listener) => listeners.delete(l),
+    };
+    /** How many copies of the script answer the service worker. */
+    const ping = () => {
+      const reply = vi.fn();
+      for (const l of listeners) l({ t: VIDEO_PING }, {}, reply);
+      return reply.mock.calls.length;
+    };
     const run = () => {
       // eslint-disable-next-line @typescript-eslint/no-implied-eval, @typescript-eslint/no-unsafe-call
       new Function("document", "window", "chrome", "globalThis", videoScript)(
         document,
         window,
-        { runtime: { sendMessage } },
+        { runtime: { sendMessage, onMessage } },
         scope,
       );
     };
@@ -438,7 +470,17 @@ describe("video.js", () => {
       return calls.map(([m]) => m.playing);
     };
     const fire = (type: string) => document.dispatchEvent(new Event(type));
-    return { video, size, document, window, sendMessage, sent, fire, run };
+    return {
+      video,
+      size,
+      document,
+      window,
+      sendMessage,
+      sent,
+      fire,
+      run,
+      ping,
+    };
   }
 
   beforeEach(() => {
@@ -518,6 +560,14 @@ describe("video.js", () => {
     p.video.paused = true;
     p.fire("pause");
     expect(p.sent()).toEqual([false]);
+  });
+
+  it("answers the service worker once, with a fresh report", () => {
+    const p = page({ paused: false });
+    p.run();
+    p.sent();
+    expect(p.ping()).toBe(1);
+    expect(p.sent()).toEqual([true]);
   });
 
   it("a small silent video does not count until it grows or has sound", () => {

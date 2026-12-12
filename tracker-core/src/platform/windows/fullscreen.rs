@@ -47,7 +47,7 @@ pub fn is_fullscreen(w: &WindowInfo) -> bool {
 }
 
 /// The full rect of a monitor; `None` if it is gone.
-fn monitor_rect(monitor: isize) -> Option<Rect> {
+pub(super) fn monitor_rect(monitor: isize) -> Option<Rect> {
     let mut info = MONITORINFO {
         cbSize: u32::try_from(size_of::<MONITORINFO>()).ok()?,
         ..Default::default()

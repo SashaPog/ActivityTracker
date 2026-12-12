@@ -72,6 +72,12 @@ impl From<LiveBlocks> for LiveBlocksDto {
     }
 }
 
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
+pub struct LiveBackgroundDto {
+    pub watch_ms: i64,
+    pub audio_ms: i64,
+}
+
 /// A live strip bar: the strip states plus `pending` (drawn greyed).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
 pub struct LiveBarDto {
@@ -126,6 +132,8 @@ pub struct LiveDayDto {
     pub range: RangeDto,
     pub summary: LiveTotalsDto,
     pub blocks: LiveBlocksDto,
+    /// Live time in the background layers (task 5.6.1).
+    pub background: LiveBackgroundDto,
     pub bars: Vec<LiveBarDto>,
     /// Browser block sites with live time (task 4.10).
     pub sites: Vec<LiveRowDto>,
@@ -140,6 +148,10 @@ impl From<LiveDay> for LiveDayDto {
             range: d.range.into(),
             summary: d.summary.into(),
             blocks: d.blocks.into(),
+            background: LiveBackgroundDto {
+                watch_ms: d.background.watch_ms,
+                audio_ms: d.background.audio_ms,
+            },
             bars: d.bars.into_iter().map(Into::into).collect(),
             sites: d.sites.into_iter().map(Into::into).collect(),
             pages: d.pages.into_iter().map(Into::into).collect(),
@@ -438,6 +450,8 @@ mod tests {
             }),
             pending_since_ms: Some(t + 3000),
             session: None,
+            bg_watch: Vec::new(),
+            bg_audio: Vec::new(),
         };
         let dto = live_dto_in(&conn, &tz, &snap, true).expect("dto");
         let v = serde_json::to_value(&dto).expect("json");

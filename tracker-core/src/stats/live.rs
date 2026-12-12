@@ -18,6 +18,7 @@ use rusqlite::{Connection, OptionalExtension};
 use super::TimeRange;
 use super::range::{DayKey, days_in};
 use super::strip::StripState;
+use super::summary::Background;
 use crate::collector::{LivePiece, LiveSnapshot};
 use crate::error::Result;
 use crate::model::{AwayReason, SampleKey, State};
@@ -73,6 +74,8 @@ pub struct LiveDay {
     pub range: TimeRange,
     pub summary: LiveTotals,
     pub blocks: LiveBlocks,
+    /// Live time in the background layers (task 5.6.1).
+    pub background: Background,
     pub bars: Vec<LiveBar>,
     /// Browser block sites with live time (task 4.10).
     pub sites: Vec<LiveRow>,
@@ -373,6 +376,12 @@ fn now_row(apps: &mut Apps<'_>, key: &SampleKey) -> Result<Option<(super::Block,
     Ok(Some((block, id)))
 }
 
+/// The time of `spans` inside `range`.
+fn clipped_ms(spans: &[(i64, i64)], range: TimeRange) -> i64 {
+    let inside = |&(from, to): &(i64, i64)| to.min(range.to_ms) - from.max(range.from_ms);
+    spans.iter().map(inside).filter(|ms| *ms > 0).sum()
+}
+
 /// Aggregates `snap` per day (days in `tz` starting at `day_start_hour`),
 /// with live time per site but not per page.
 pub fn live_overlay<Tz: TimeZone>(
@@ -393,9 +402,12 @@ pub fn live_overlay_with<Tz: TimeZone>(
     snap: &LiveSnapshot,
     pages: bool,
 ) -> Result<LiveOverlay> {
+    let bg = snap.bg_watch.iter().chain(&snap.bg_audio);
+    let main = snap.pieces.iter().map(|p| (p.start_ms, p.end_ms));
+    let spans = main.chain(bg.copied());
     let span = TimeRange {
-        from_ms: snap.pieces.first().map_or(snap.now_ms, |p| p.start_ms),
-        to_ms: snap.pieces.last().map_or(snap.now_ms, |p| p.end_ms),
+        from_ms: spans.clone().map(|s| s.0).min().unwrap_or(snap.now_ms),
+        to_ms: spans.map(|s| s.1).max().unwrap_or(snap.now_ms),
     };
     let days = days_in(tz, span, day_start_hour, MAX_LIVE_DAYS)?.unwrap_or_default();
     let mut apps = Apps {
@@ -415,6 +427,10 @@ pub fn live_overlay_with<Tz: TimeZone>(
             range,
             summary: LiveTotals::default(),
             blocks: LiveBlocks::default(),
+            background: Background {
+                watch_ms: clipped_ms(&snap.bg_watch, range),
+                audio_ms: clipped_ms(&snap.bg_audio, range),
+            },
             bars: Vec::new(),
             sites: Vec::new(),
             pages: Vec::new(),
@@ -527,6 +543,8 @@ mod tests {
             pieces,
             current: current.map(|key| CurrentFocus { key, since_ms: 5 }),
             session: None,
+            bg_watch: Vec::new(),
+            bg_audio: Vec::new(),
             pending_since_ms: None,
         }
     }
@@ -584,6 +602,28 @@ mod tests {
                 (5, StripState::Desktop, false),
             ]
         );
+    }
+
+    #[test]
+    fn background_time_is_split_by_day_and_in_no_total() {
+        let (conn, ..) = db();
+        let d10 = day_range(
+            &tz(),
+            NaiveDate::from_ymd_opt(2026, 12, 10).expect("date"),
+            4,
+        )
+        .expect("day");
+        let mut s = snap(Vec::new(), None);
+        s.bg_watch = vec![(d10.from_ms - 3 * SEC, d10.from_ms + 2 * SEC)];
+        s.bg_audio = vec![(d10.from_ms, d10.from_ms + SEC)];
+        let o = live_overlay(&conn, &tz(), 4, &s).expect("overlay");
+        let per_day: Vec<_> = o
+            .days
+            .iter()
+            .map(|d| (d.background.watch_ms, d.background.audio_ms))
+            .collect();
+        assert_eq!(per_day, [(3 * SEC, 0), (2 * SEC, SEC)]);
+        assert!(o.days.iter().all(|d| d.summary == LiveTotals::default()));
     }
 
     #[test]
