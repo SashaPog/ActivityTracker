@@ -106,7 +106,8 @@ struct AudioSource { pid: u32, exe_name: String /*lowercase*/, exe_path: String 
 | Gamepad | XInput (`XInputGetState`, packet number change = input; sticks with a deadzone, triggers > 30) | Poll connected slots every tick; re-probe disconnected slots every 5 s (probing an empty slot is slow). XInput works for background processes; Windows.Gaming.Input (gilrs default backend) may not. DirectInput-only pads: post-MVP via gilrs. |
 | Audio | Core Audio: `IMMDeviceEnumerator` → default render endpoint → `IAudioSessionManager2` → sessions → `IAudioSessionControl2::GetProcessId` + `IAudioMeterInformation::GetPeakValue` | See 2.4. Re-enumerate sessions every 2 s; read peak meters every tick. |
 | Microphone | Same, on the default **capture** endpoint: any session in `AudioSessionStateActive` | Global signal (a call in Discord counts while another app is focused). |
-| Fullscreen | `MonitorFromWindow` + `GetMonitorInfoW`; window rect (`DwmGetWindowAttribute(DWMWA_EXTENDED_FRAME_BOUNDS)`) equals the monitor rect, ±2 px | Shell classes excluded. |
+| Fullscreen | `MonitorFromWindow` + `GetMonitorInfoW`; window rect (`DwmGetWindowAttribute(DWMWA_EXTENDED_FRAME_BOUNDS)`) equals the monitor rect, ±2 px | Shell classes excluded. Not used for a browser tab the extension reports (§4.2.1). |
+| Video | the extension's `video` message (§7.3): a content script sees the page's `<video>` elements | Browsers with the extension only. See 4.2.1. |
 | Lock/unlock | `WTSRegisterSessionNotification` on a hidden top-level window (never shown): `WTS_SESSION_LOCK/UNLOCK`, `WTS_CONSOLE_DISCONNECT/CONNECT`, `WTS_REMOTE_DISCONNECT/CONNECT` | Runs on the system-events thread with its own message loop. Not a message-only window: those do not receive the `WM_POWERBROADCAST` and end-session broadcasts. |
 | Sleep/resume | `WM_POWERBROADCAST`: `PBT_APMSUSPEND`, `PBT_APMRESUMEAUTOMATIC` (and `PBT_APMRESUMESUSPEND`, a no-op duplicate) | Same hidden window. |
 | Shutdown/logoff | `WM_QUERYENDSESSION` (always allowed) / `WM_ENDSESSION` (wParam TRUE) | The window procedure sends `EndSession` and blocks until the collector has flushed the open segment (at most 4 s); Windows then ends the process. |
@@ -143,7 +144,7 @@ Chromium (and others) play audio from a child "audio service" process, not the w
 
 `audible` = the peak value > 0.001 at any read within the last 5 s (5 s hysteresis bridges quiet moments in speech).
 
-For browsers with a connected extension, the **active tab's `audible` flag** replaces process-level audio for the focused window (a background tab playing music does not make the focused tab "passive").
+For browsers with a connected extension, the **active tab's `audible` flag** replaces process-level audio for the focused window (a background tab playing music does not make the focused tab "passive"). A browser window without extension data (none connected, unreported, incognito) uses process audio.
 
 ## 3. Segments: merging
 
@@ -192,8 +193,8 @@ Background layers are recorded only while the main state is `active`, `passive` 
 | State | Meaning |
 | --- | --- |
 | `active` | input within the threshold (provisional until confirmed, see 4.3) |
-| `passive` | no input for ≥ threshold, but a passive signal allowed by the app's policy is present |
-| `afk` | no input for ≥ threshold and no allowed passive signal |
+| `passive` | no input for ≥ threshold, but a passive signal allowed by the app's policy is present (audio, fullscreen, mic, or a video playing in a visible browser tab, §4.2.1), and the last input is at most the passive cap ago |
+| `afk` | no input for ≥ threshold and no allowed passive signal, or the passive cap is exceeded |
 | `away` | locked, asleep, shut down, or console disconnected |
 
 ### 4.2 Thresholds and passive policy
@@ -202,9 +203,9 @@ Resolution order for the focused app: per-app setting → app kind default → g
 
 | Kind | AFK threshold (default) | Passive policy (default) |
 | --- | --- | --- |
-| global / `app` | 180 s | `all` (audio, fullscreen, mic) |
+| global / `app` | 180 s | `all` (audio, fullscreen, mic, video) |
 | `browser` | 300 s | `all` (tab audio when the extension is connected) |
-| `game` | 60 s | `mic_only` |
+| `game` | 60 s | `mic_only` (mic, video) |
 
 - Allowed range is 30–1800 s.
 - Game rule: a focused game playing audio or running fullscreen with no input is **AFK**, not passive. Only an active call (mic) makes it `passive`, so "played" time is `active` only.
@@ -215,7 +216,16 @@ Resolution order for the focused app: per-app setting → app kind default → g
   - `app`: everything else. `system` is only set by hand.
   - Detection runs when an app is first recorded, when its path changes, and on every database open. On open it upgrades automatic `app` kinds (so apps recorded before a rule existed pick it up) and turns automatic `game` kinds of known tools back into `app`. It never changes a manual kind. The lists live in `model.rs` (`BROWSER_EXES`, `GAME_EXES`, `GAME_DIRS`, `NON_GAME_DIRS`, `NON_GAME_EXES`). Migration 002 (browsers) predates this and is kept.
   - **Manual override:** `app_set_kind(id, kind)` stores the kind with `kind_manual = 1`; `kind: null` hands the app back to detection. The Settings UI for it comes with task 5.5.
-- Policy values: `all | mic_only | none`.
+- Policy values: `all | mic_only | none`. A playing video (§4.2.1) counts under `all` and `mic_only` (it is never the focused game's own), not under `none`.
+
+### 4.2.1 Video and the passive cap (owner rule, task 5.4)
+
+- **Playing video → passive.** No input, and a video is playing (not paused, not ended) in a visible tab of a non-minimized window. Fullscreen is not required, a muted video counts, and the window need not be the focused one (a video on monitor 2 while the editor has the focus): the main segment stays the focused app's, in state `passive`.
+- **Paused or ended, no input → normal AFK.** So for a focused browser tab the extension reports (or an incognito window it reports), fullscreen does not count: a paused fullscreen video is AFK. The tab's own `audible` still counts (music without a video). Without extension data nothing says whether a video plays, so process audio and fullscreen count as for other apps.
+- **Detection** (extension, `video.js`, a content script in every page and frame): an HTML `<video>` with `!paused && !ended` and data to show, in a document whose `visibilityState` is `visible`. Chrome reports a page as hidden when its tab is in the background, its window is minimized, or its window is completely covered by others, so none of those count. Not seen: videos in closed or open shadow roots until their events reach the document, picture-in-picture of a hidden tab, and pages that were open before the extension was installed or updated (reload them).
+- A playing video counts for 5 s after it was last reported (as audio, §2.4), so a short gap between two videos does not split the time.
+- Any playing video counts, also a silent looping one on a page; the cap below bounds it.
+- **Passive cap:** when the last input is more than N hours ago, idle time is `afk` whatever the signals (all of them, also mic and audio). Setting `afk.passive_cap_h` (whole hours 1–24, default 3; Settings → Tracking), applied at once. Time before the cap stays `passive`; it is not rewritten.
 
 ### 4.3 Transitions (per tick)
 
@@ -223,7 +233,7 @@ Resolution order for the focused app: per-app setting → app kind default → g
 input_ms   = max(last_input_ms, last_gamepad_ms)
 idle       = now - input_ms
 T          = threshold(focused app)
-signal     = passive signal allowed by policy(focused app)
+signal     = passive signal allowed by policy(focused app); none if idle > passive cap
 
 away events:   lock | suspend | console disconnect | end session  → state = away (reason)
                unlock | resume                                    → input_ms := now; leave away
@@ -232,7 +242,7 @@ if idle < T:                 state = active (sample is *pending*: recorded as ac
 if idle >= T (crossing tick): RESOLVE pending: every pending run in (input_ms, now] becomes
                                  passive if its signal flag was set, else afk  (retroactive rewrite)
                              clear pending
-if idle >= T (after crossing): state = signal ? passive : afk
+if idle >= T (after crossing): state = signal ? passive : afk   (also if T grows with a focus change: only input ends idle)
 new input (input_ms advanced): pending is confirmed active (dropped from memory); new pending window starts
 ```
 
@@ -264,6 +274,9 @@ The collector and state machine are pure. Tests feed scripted heartbeats with a 
 13. Per-app threshold override beats kind default.
 14. Background layer does not alter main segments.
 15. Invariant: no overlapping `main` segments after any sequence (property test with `proptest`).
+16. No input, video playing (no audio, not fullscreen), browser or another app focused → passive; also with a game focused.
+17. Video paused, no input, fullscreen browser tab → AFK.
+18. Passive longer than the cap since the last input → AFK from the cap on; new input → active.
 
 ## 5. Data model (SQLite)
 
@@ -344,7 +357,7 @@ CREATE TABLE segments (
   alias_id        INTEGER REFERENCES aliases(id),
   addr_hash       TEXT,                              -- hex salted SHA-256, alias segments only
   private         INTEGER NOT NULL DEFAULT 0,        -- 1 = 'Private time' (ignore + record_duration, or private mode)
-  passive_reason  INTEGER NOT NULL DEFAULT 0,        -- bit flags: 1 audio, 2 fullscreen, 4 mic
+  passive_reason  INTEGER NOT NULL DEFAULT 0,        -- bit flags: 1 audio, 2 fullscreen, 4 mic, 8 video
   away_reason     TEXT CHECK (away_reason IN ('lock','sleep','shutdown','disconnect','unknown')),
   category_id     INTEGER REFERENCES categories(id) ON DELETE SET NULL,
   category_manual INTEGER NOT NULL DEFAULT 0
@@ -366,7 +379,7 @@ ALTER TABLE urls ADD COLUMN genre_id INTEGER REFERENCES genres(id);       -- lat
 --   match_type IN ('app','domain','url_prefix','genre','title'); genre pattern: genre name, case-insensitive
 ```
 
-Settings keys: `day_start_hour` (0–23, default 4), `afk.default_s`, `afk.browser_s`, `afk.game_s`, `ui.default_level`, `ui.block_levels` (JSON map), `pin.hash` (Argon2id PHC string), `pin.detailed_requires_pin`, `pin.failures`, `pin.locked_until_ms`, `tracking.paused_until_ms`, `tracking.private_mode`, `blacklist.apps` (JSON array; same effect as an ignore app rule without `record_duration`), `url.query_allowlist` (JSON map domain → keys), `app.last_version` (§10.1), `overlay.enabled`, `overlay.visible`, `overlay.hotkey`, `overlay.layout`, `overlay.position`, `overlay.widgets`, `overlay.opacity`, `overlay.auto_hide`, `overlay.session_rule` (`keep` default / `restart`), `overlay.session_keep_min` (1–30, default 5), `overlay.show_seconds` (default true) (§9.10), `popup.show_seconds` (default true, §7.5); the 3.11 key `overlay.items` is still read once to migrate it (§9.10).
+Settings keys: `day_start_hour` (0–23, default 4), `afk.default_s`, `afk.browser_s`, `afk.game_s`, `afk.passive_cap_h` (1–24, default 3, §4.2.1), `ui.default_level`, `ui.block_levels` (JSON map), `pin.hash` (Argon2id PHC string), `pin.detailed_requires_pin`, `pin.failures`, `pin.locked_until_ms`, `tracking.paused_until_ms`, `tracking.private_mode`, `blacklist.apps` (JSON array; same effect as an ignore app rule without `record_duration`), `url.query_allowlist` (JSON map domain → keys), `app.last_version` (§10.1), `overlay.enabled`, `overlay.visible`, `overlay.hotkey`, `overlay.layout`, `overlay.position`, `overlay.widgets`, `overlay.opacity`, `overlay.auto_hide`, `overlay.session_rule` (`keep` default / `restart`), `overlay.session_keep_min` (1–30, default 5), `overlay.show_seconds` (default true) (§9.10), `popup.show_seconds` (default true, §7.5); the 3.11 key `overlay.items` is still read once to migrate it (§9.10).
 
 ### 5.1 URL normalization
 
@@ -546,6 +559,7 @@ Extension → app:
 | `focus_none` | `ts` | no window of this profile is focused (`windows.onFocusChanged(WINDOW_ID_NONE)`): another app, another profile, or an incognito window it may not see. |
 | `incognito` | `ts` | an incognito window of this profile is focused (needs "Allow in Incognito"; task 4.12). No URL, title or ids. |
 | `audible` | `tabs: [{window_id, tab_id, url, title, genre?}]` | set of audible tabs changed (background layers) |
+| `video` | `playing` (bool) | a video started or stopped playing in any visible tab of this profile (§4.2.1), and after `resync`. Never a URL, title or ids, so incognito windows report it too. |
 | `keepalive` | `ts` | every 20 s (also keeps the MV3 service worker alive while the port is open) |
 | `quick_add` | `req_id`, `host`, `level` (`ignore`/`alias`), `alias_name?` | popup "Hide this site" |
 | `get_aliases` | | popup, alias picker (phase 6) |
@@ -578,7 +592,7 @@ The collector keeps `BrowserState` per connected extension instance: last `tab`,
 - A tab segment stores the app (the browser), the tab title as `title_id` (without a leading notification counter such as "(170) ", task 4.10.3: `browser/title.rs`; the Detailed lists also strip it from browser titles stored before), and `url_id` / `site_id` from §5.1, so every page and video is its own entry (task 4.5). "No extension data" stores the app and window title as before. Private browsing stores the app with `private = 1`; the window title is not even written to `titles`. (The UI shows it as "Private time" until phase 6.)
 - Code: `collector/browser.rs` (attribution) and `Collector::sample_key`; a steady tab is two string compares per tick (cached ids).
 
-The extension filters nothing itself: privacy is enforced in the app, in one place. URLs, titles and genres go only through stdio and the pipe, never to the network. The extension has the permissions `tabs` and `nativeMessaging`, no `host_permissions`, and one content script on YouTube watch pages for the genre (§7.6); it reads the page and never fetches anything.
+The extension filters nothing itself: privacy is enforced in the app, in one place. URLs, titles and genres go only through stdio and the pipe, never to the network. The extension has the permissions `tabs` and `nativeMessaging`, no `host_permissions`, and two content scripts: `video.js` on all pages (task 5.4, §4.2.1), which only looks at whether a `<video>` is playing and tells the service worker yes or no, and one on YouTube watch pages for the genre (§7.6). They read the page and never fetch anything. Because of `video.js` Chrome lists "Read and change all your data on all websites" for the extension.
 
 ### 7.5 Extension UI
 
@@ -683,7 +697,7 @@ Sub-sections in a list on the left of the page (task 3.12), one page each; the f
 
 - **General:** "Start with Windows" (prod only; dev shows a note instead, task 3.8); "Show seconds" for the dashboard (task 4.10.1, default on); day start hour later (P.3).
 - **Overlay** (§9.10): the enable switch, shown now, hotkey (with the "held by another app" warning), layout, widgets (on, items, order or corner), position and Move, session rule (restart on switch / keep for N min, task 3.12.1), show seconds (task 4.7.2), opacity, auto-hide; the exclusive-fullscreen note.
-- **Tracking:** AFK global/browser/game thresholds and per-app overrides (table of seen apps with kind, threshold and passive policy) arrive with 5.5; the page says so until then. **Browser extension** card (task 4.7, mockup `design/design-p4-settings.html`, refreshed every 2 s): one row per known browser (Chrome, Edge, Brave, Vivaldi, Opera, Chromium) with *Connected* (a message within 60 s; keepalives come every 20 s), *No messages* (connected but silent longer) or *Not connected* (the app cannot tell "not installed" from "browser closed"), with last message age and extension version, or whether the host key is registered; this flavour's extension ID; "Re-register native host" (and the last registration error); short Chrome install steps with the bundled `browser-extension` folder path when known; "Firefox is not supported yet". "Show seconds in the popup" (`popup.show_seconds`, task 4.7.2): the popup's site and today times tick with seconds while it is open (it asks every second); the change reaches an open popup at once.
+- **Tracking:** AFK global/browser/game thresholds and per-app overrides (table of seen apps with kind, threshold and passive policy) arrive with 5.5; the page says so until then. "Passive limit" (`afk.passive_cap_h`, 1–24 h, default 3; task 5.4, §4.2.1). **Browser extension** card (task 4.7, mockup `design/design-p4-settings.html`, refreshed every 2 s): one row per known browser (Chrome, Edge, Brave, Vivaldi, Opera, Chromium) with *Connected* (a message within 60 s; keepalives come every 20 s), *No messages* (connected but silent longer) or *Not connected* (the app cannot tell "not installed" from "browser closed"), with last message age and extension version, or whether the host key is registered; this flavour's extension ID; "Re-register native host" (and the last registration error); short Chrome install steps with the bundled `browser-extension` folder path when known; "Firefox is not supported yet". "Show seconds in the popup" (`popup.show_seconds`, task 4.7.2): the popup's site and today times tick with seconds while it is open (it asks every second); the change reaches an open popup at once.
 - **Data:** DB location and size (`data_info`); **About** (version).
 
 ### 9.8 Tray

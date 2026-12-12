@@ -3,8 +3,8 @@
 
 > **Handoff (2026-12-11, third session).**
 > - **Done this session:** 4.9 (Detailed lite), 4.9.1 (Chrome dialogs not private), 4.9.2 (DEV badge, "Tracker not running"), 4.10 (live seconds for sites), 4.10.1 (dashboard "Show seconds", instant refresh, fixed sidebar), 4.10.2 (overlay "Used today", pill shows the site, totals check), 4.10.3 (notification counters stripped), 4.10.4 ("Now" highlight), 4.10.5 (compact session clock), 4.11 (release 0.4.0, tag `v0.4.0`, not pushed).
-> - **Next:** phase 5 (owner decides when). 0.4.1 released (4.12, 4.13; tag `v0.4.1`, not pushed).
-> - **Manual checks:** all of phase 4 passed (owner, Dec 11). Waiting: install 0.4.0 over 0.3.1 and the post-release checks in `docs/RELEASE.md` (DEV + prod extensions side by side, "show more" past 100 rows, autostart).
+> - **Next:** phase 5, part 1 (5.1–5.4, with the owner's video rule, §4.2.1), then one manual checklist; 5.5–5.7 after that.
+> - **Manual checks:** all of phase 4 passed (owner, Dec 12); `master` pushed up to 0.4.1.
 
 Work **one task at a time**, in order. After each task, run the build, tests and lint (see `CLAUDE.md`) and tick the box. Section numbers (§) refer to `docs/SPEC.md`.
 
@@ -188,12 +188,14 @@ Each phase ends with a **manual check** that a person can do by hand.
 - [ ] **5.1 Audio source.** Render-session enumeration (2 s cache), peak meters, process-family attribution (§2.4), 5 s hysteresis.
   *Done when:* unit tests for family matching and hysteresis pass; **manual check:** a YouTube video playing in Chrome is reported audible for `chrome.exe`.
 - [ ] **5.2 Fullscreen + mic sources.** Rect-vs-monitor check, shell exclusions; capture-session activity.
+  Fullscreen is ignored for a browser tab the extension reports (owner rule, §4.2.1; applied in 5.4).
   *Done when:* an `#[ignore]` smoke test reports fullscreen for F11 Chrome and mic for a voice recorder app.
 - [ ] **5.3 Gamepad source.** XInput polling with deadzones and a slow re-probe of empty slots.
-  *Done when:* unit tests for deadzone/packet logic pass; **manual check:** moving a stick in a background window keeps the state `active`.
-- [ ] **5.4 Passive state + policies.** Signal flags in pending runs, `passive_reason` bits, policy `all/mic_only/none`, extension tab `audible` overrides process audio.
-  *Done when:* §4.4 cases 5, 6 and 7 pass.
-- [ ] **5.5 Per-app thresholds and kinds.** Resolution order (§4.2), `apps.kind`/threshold/policy editing in Settings (AFK tab). Kind detection and `app_set_kind` exist since 3.4.1; this task adds their UI, including "back to automatic".
+  *Done when:* unit tests for deadzone/packet logic pass. (No manual check: the owner has no gamepad.)
+- [ ] **5.4 Passive state + policies.** Signal flags in pending runs, `passive_reason` bits, policy `all/mic_only/none`, extension tab `audible` overrides process audio. Default thresholds and policies per app kind (browser 300 s, game 60 s; case 6 needs them; moved here from 5.5).
+  Owner rule for video (§4.2.1): no input + a video playing in a visible tab of a non-minimized window → passive, also muted, not fullscreen or in another window than the focused one; paused or ended → AFK. The extension reports it: content script `video.js` on all pages, message `video {playing}`. Passive cap: no input for more than `afk.passive_cap_h` (default 3 h, Settings → Tracking) → AFK.
+  *Done when:* §4.4 cases 5, 6, 7, 16, 17 and 18 pass; extension tests for the video script; **manual check:** a muted YouTube video, not fullscreen, turns Passive after 5 min without input; paused, it turns AFK.
+- [ ] **5.5 Per-app thresholds and kinds.** Resolution order (§4.2; the kind defaults are in since 5.4), the global/browser/game threshold settings, `apps.kind`/threshold/policy editing in Settings (AFK tab). Kind detection and `app_set_kind` exist since 3.4.1; this task adds their UI, including "back to automatic".
   *Done when:* case 13 passes; **manual check:** set a game to 30 s and confirm AFK after 30 s idle in it.
 - [ ] **5.6 Background layers.** `bg_watch` (other monitor + audible, or audible non-focused browser tab) and `bg_audio`.
   *Done when:* case 14 passes; **manual check:** a video on monitor 2 while typing on monitor 1 yields `bg_watch` segments and the main segments stay `active` in the editor.
