@@ -61,7 +61,7 @@ Lines, including tests: `tracker-core` 22,705; `app/src` 10,241; `app/src-tauri`
 | `runtime` | Starts the sampler and collector threads, owns the channel, pause and stop |
 | `browser` | `protocol`, `hub` (connections), `pipe_server`, `registration` (manifest and HKCU keys), `url`, `psl` |
 | `db` | `schema` (2 migrations), `repo` (writes), `settings`, `backup` |
-| `stats` | `range` (days, weeks), `summary`, `blocks`, `top`, `detail`, `strip`, `today`, `live` (unstored time on top of stored) |
+| `stats` | `range` (days, weeks), `summary`, `blocks`, `top`, `detail`, `strip`, `today`, `live` (unstored time on top of stored). Tested on a generated year: `stats/tests/large_history.rs` |
 | `overlay` | `settings`, `view` (widget contents), `place` (positions) |
 | `platform` | Pure helpers (`audio`, `gamepad`, `input`, `cover`, `process_cache`) and `windows/` with all Win32 code (13 files with `unsafe`) |
 | `pause`, `flavour`, `logging`, `error` | Pause switch, prod/dev names, rotated log, error type |

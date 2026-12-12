@@ -12,7 +12,6 @@ use super::super::T0;
 use super::Recorded;
 use super::cases::{self, CASES};
 use super::output::{self, Fingerprint, Names};
-use super::rng::Rng;
 use crate::browser::hub::{BrowserEvent, BrowserEventKind, ConnId};
 use crate::browser::protocol::ExtMessage;
 use crate::collector::{AwayFlags, Collector, LiveSnapshot, SegmentStore};
@@ -22,6 +21,7 @@ use crate::model::{
     AppId, AudioSource, Clock, FakeClock, Heartbeat, IdleRules, PassivePolicy, Segment, SegmentId,
     SiteId, State, SystemEvent, SystemEventKind, TitleId, UrlId, WindowInfo,
 };
+use crate::tests::rng::Rng;
 
 /// The database, noting which cases the rewrites show.
 struct Store {

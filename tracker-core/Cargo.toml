@@ -20,6 +20,8 @@ ts = ["dep:ts-rs"]
 
 [dev-dependencies]
 proptest.workspace = true
+# `hooks`: the tests count the steps of a query.
+rusqlite = { workspace = true, features = ["hooks"] }
 
 [target.'cfg(windows)'.dependencies]
 windows = { workspace = true, features = [

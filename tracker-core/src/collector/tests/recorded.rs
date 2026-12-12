@@ -14,7 +14,6 @@
 mod cases;
 mod day;
 mod output;
-mod rng;
 mod steps;
 
 use std::collections::BTreeSet;

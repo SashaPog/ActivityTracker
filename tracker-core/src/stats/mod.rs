@@ -41,43 +41,7 @@ pub(crate) const CLIPPED_MAIN: &str = "clipped AS ( \
      WHERE s.layer = 'main' AND s.end_ms > ?1 AND s.start_ms < ?2)";
 
 #[cfg(test)]
-mod tests {
-    use super::*;
-
-    /// Task R.0.6: range queries read only rows newer than the range's
-    /// start, not the whole history.
-    #[test]
-    fn range_queries_use_the_end_index() {
-        let conn = crate::db::open_in_memory().expect("db");
-        let clipped = format!("WITH {CLIPPED_MAIN} SELECT sum(dur) FROM clipped");
-        for sql in [
-            clipped.as_str(),
-            strip::STRIP_SQL,
-            summary::BACKGROUND_SQL,
-            crate::db::repo::OVERLAPPING_SQL,
-        ] {
-            let plan: Vec<String> = conn
-                .prepare(&format!("EXPLAIN QUERY PLAN {sql}"))
-                .expect("prepare")
-                .query_map(
-                    rusqlite::params_from_iter((0..sql_params(sql)).map(|_| 0)),
-                    |r| r.get(3),
-                )
-                .expect("query")
-                .collect::<rusqlite::Result<_>>()
-                .expect("plan");
-            assert!(
-                plan.iter()
-                    .any(|s| s.contains("seg_layer_end (layer=? AND end_ms>?")),
-                "{sql}: {plan:?}"
-            );
-        }
-    }
-
-    fn sql_params(sql: &str) -> usize {
-        (1..=3).filter(|n| sql.contains(&format!("?{n}"))).count()
-    }
-}
+mod tests;
 
 #[cfg(test)]
 pub(crate) mod fixture {

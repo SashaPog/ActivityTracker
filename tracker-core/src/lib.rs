@@ -17,3 +17,6 @@ pub mod runtime;
 pub mod stats;
 
 pub use error::{Error, Result};
+
+#[cfg(test)]
+mod tests;

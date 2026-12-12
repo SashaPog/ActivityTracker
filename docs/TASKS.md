@@ -3,7 +3,7 @@
 
 > **Handoff (2026-12-13).**
 > - **Where we are:** phases 1–5 are done; 0.5.0 is released (tag `v0.5.0`). The refactor is running: R.0–R.3 and the plan (R.9) are done and approved. Nothing after 0.4.1 is pushed.
-> - **Next:** R.10.3. Stop and report after the last R.10 task.
+> - **Next:** R.10 is done (safety net). The owner looks at the report, then R.11.1.
 > - **Order (owner, Dec 13):** the whole refactor first: R.10–R.14 → release 0.5.1, which the owner runs on prod for a while → R.15–R.19 → release 0.5.2. Then the guide (D.1), which the owner reads → testing (T.1) → fixes (F.1) → design sessions (7.0, 6.0, DS.1) → phase 6 → phase 7 → MVP. This file is in that order.
 > - **Owner decisions after R.3:** option C (eight crates); privacy off leaves existing rules working; Sound and Microphone are two switches. Details: section 9 of `docs/TARGET-ARCHITECTURE.md`.
 > - **Owner decisions after R.1:** O1 (incognito title) was high. Old data of a switched-off feature is kept and shown, the feature writes nothing new, and switching privacy off never reveals hidden names.
@@ -279,6 +279,7 @@ R.6, R.7 and R.8 from earlier plans are now part of the steps: R.6 → R.14.2, R
 Design: `docs/TARGET-ARCHITECTURE.md`. For every task below:
 
 - **Nothing changes for the user,** unless the task says so under *Changes*.
+- **The safety net** (R.10) is described in `docs/QUALITY.md`: recorded days for the collector, a generated year for the statistics.
 - **Existing tests are moved, not rewritten.** A changed expectation is a changed behavior: stop and ask.
 - **Every change under *Changes* also goes into `CHANGELOG.md`,** under the next release, in the same commit.
 - **Baseline** names the entries of `quality/baseline.json` that are gone afterwards. "None" means a task without old violations; the list still may not grow.
@@ -307,7 +308,7 @@ Design: `docs/TARGET-ARCHITECTURE.md`. For every task below:
 - [x] **R.10.2 Recorded days.** M. A generator makes 1,000 random days from fixed seeds. Owner: they must cover the hard cases: pending time and the AFK rewrite, passive signals and the cap, away (lock, sleep, disconnect), gaps and clock jumps, pause, browser tabs with incognito and disowned windows, background layers; which cases are covered is listed. Today's collector writes its rows and live snapshots for them to a committed file (under 1 MB): all of them as fingerprints, the first 12 days in full. Every later collector has to give the same. So no second copy of the old collector is kept; new random days are covered by the property test.
   *Baseline:* none.
   *Done when:* each kind of event occurs in the recorded days; a deliberate error in merging, pending time and background layers each makes the test fail; all tests green, `check:all` passes.
-- [ ] **R.10.3 Large history (T4).** S. A generated year in the query tests. They compare results with a simple reference sum, and check how many rows SQLite visits, not the time, so that they don't depend on the PC.
+- [x] **R.10.3 Large history (T4).** S. A generated year in the query tests. They compare results with a simple reference sum, and check how many rows SQLite visits, not the time, so that they don't depend on the PC.
   *Baseline:* none.
   *Done when:* removing the index of migration 003 makes it fail; all tests green, `check:all` passes.
 

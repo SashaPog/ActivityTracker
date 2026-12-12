@@ -122,6 +122,15 @@ Test code may be long, repeat data, `unwrap`, and have many asserts. Nesting, pa
 
 `cargo test -p tracker-core --lib recorded_days` runs only this test (about 15 s).
 
+#### A generated year
+
+`stats/tests/large_history.rs` checks the statistics on a year of generated segments:
+
+- **Results:** every total, list and detail list equals a plain sum in Rust over the same segments, for days, a week, a month and the year.
+- **Work:** today and the last week take as many SQLite steps after a year as after 8 days (10 % more are allowed). Steps are counted, not time, so the result doesn't depend on the PC. A new query over a range belongs on the list `queries` there.
+
+It doesn't cover days long ago: they cost more the older they are, until R.14.2. Times on real data: `pnpm db:measure`.
+
 ## Old violations: `quality/baseline.json`
 
 One line per violation: rule, file, function or type, value, and the finding in [`AUDIT.md`](AUDIT.md). The check fails when
