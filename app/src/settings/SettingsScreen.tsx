@@ -1,16 +1,18 @@
 import { useState } from "react";
+import { AboutPage } from "./AboutPage";
 import { DataPage } from "./DataPage";
 import { GeneralPage } from "./GeneralPage";
 import { OverlayPage } from "./OverlayPage";
 import { TrackingPage } from "./TrackingPage";
 
-type Section = "general" | "overlay" | "tracking" | "data";
+type Section = "general" | "overlay" | "tracking" | "data" | "about";
 
 const SECTIONS: { id: Section; label: string }[] = [
   { id: "general", label: "General" },
   { id: "overlay", label: "Overlay" },
   { id: "tracking", label: "Tracking" },
   { id: "data", label: "Data" },
+  { id: "about", label: "About" },
 ];
 
 /**
@@ -54,6 +56,7 @@ export function SettingsScreen() {
           {section === "overlay" && <OverlayPage />}
           {section === "tracking" && <TrackingPage />}
           {section === "data" && <DataPage />}
+          {section === "about" && <AboutPage />}
         </div>
       </div>
     </>

@@ -6,6 +6,7 @@ import { spawnSync } from "node:child_process";
 import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { homedir, hostname, userInfo } from "node:os";
 import { join, resolve } from "node:path";
+import { NOTICES, problems as licenseProblems } from "./licenses.mjs";
 
 const root = resolve(import.meta.dirname, "..", "..");
 const release = join(root, "target", "release");
@@ -83,7 +84,10 @@ for (const exe of ["activity-tracker.exe", "native-host.exe"]) {
   if (existsSync(path)) files.push(path);
   else problems.push(`not built: ${path}`);
 }
+files.push(join(root, "LICENSE"), NOTICES);
 files.forEach(scan);
+// Licenses of everything in it (task R.0.8).
+for (const p of licenseProblems()) problems.push(`licenses: ${p}`);
 if (!/FLAVOUR = "prod"/.test(text("browser-extension/flavour.js"))) {
   problems.push("browser-extension/flavour.js is not the prod one");
 }

@@ -33,6 +33,7 @@ cd app && pnpm install && pnpm typecheck && pnpm lint && pnpm test   # `pnpm for
 cd app && pnpm tauri dev              # run the dev flavour (own data dir; never prod); writes browser-extension-dev/ first
 cd app && pnpm ext:dev                # only the dev extension copy; reload it in chrome://extensions when it says it changed
 cd app && pnpm db:copy-prod           # copy the prod DB into dev (dev app must be quit)
+cd app && pnpm licenses:update          # after a dependency change: THIRD-PARTY-NOTICES.txt (needs cargo-about); licenses:check only checks
 cd app && pnpm db:measure              # query times on a temporary copy of the dev DB, as it is and grown to a year
 ```
 

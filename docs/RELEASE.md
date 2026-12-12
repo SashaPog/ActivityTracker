@@ -17,7 +17,9 @@ and others already run older ones. So step 6 below is part of every release.
    `cargo build --workspace` so `Cargo.lock` follows.
 3. Rename `## Unreleased` in `CHANGELOG.md` to `## <version> (<date>)` and
    check its lines.
-4. Run all checks (CLAUDE.md "Commands").
+4. Run all checks (CLAUDE.md "Commands") and `pnpm licenses:check`. If a
+   dependency changed, run `pnpm licenses:update` and commit the result (it
+   needs `cargo install --locked cargo-about --features cli`).
 5. Build the installer from `app/`: `pnpm tauri build`. It builds
    `native-host` (release) first and bundles it and `browser-extension/`
    with the app (`tauri.bundle.conf.json`). It writes
@@ -41,7 +43,7 @@ virtual machine or a temporary standard user, never the owner's own account.
 
 1. `pnpm release:check` passes: one version everywhere, no path, user or PC
    name of this PC in the shipped files, no C runtime a fresh Windows lacks,
-   the prod extension.
+   the prod extension, the licenses of everything shipped.
 2. **Clean install** without admin rights: the setup asks for nothing, the app
    starts, `logs\tracker.log` has no `ERROR` or `WARN`, "Start with Windows"
    is on, the native host is registered.

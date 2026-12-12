@@ -1,0 +1,14 @@
+# cargo-about: the licenses of the crates in the shipped programs
+# (`pnpm licenses:update`, SPEC §10.1). A crate under any other license stops
+# the generation, so it is looked at before it ships.
+accepted = [
+  "MIT",
+  "Apache-2.0",
+  "BSD-3-Clause",
+  "Unicode-3.0",
+  "MPL-2.0",
+  "Zlib",
+]
+targets = ["x86_64-pc-windows-msvc"]
+ignore-build-dependencies = true
+ignore-dev-dependencies = true

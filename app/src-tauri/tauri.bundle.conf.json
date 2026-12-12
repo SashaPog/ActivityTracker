@@ -3,7 +3,9 @@
   "bundle": {
     "resources": {
       "../../target/release/native-host.exe": "native-host.exe",
-      "../../browser-extension/": "browser-extension/"
+      "../../browser-extension/": "browser-extension/",
+      "../../LICENSE": "LICENSE.txt",
+      "../THIRD-PARTY-NOTICES.txt": "THIRD-PARTY-NOTICES.txt"
     }
   }
 }

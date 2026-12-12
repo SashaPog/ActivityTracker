@@ -4,6 +4,7 @@ version = "0.5.0"
 description = "Native Messaging relay: browser stdio <-> the app's named pipe"
 edition.workspace = true
 rust-version.workspace = true
+license.workspace = true
 
 [dependencies]
 tracker-core = { path = "../tracker-core" }

@@ -1108,6 +1108,22 @@ button:disabled {
   overflow-wrap: anywhere;
 }
 
+/* Settings → About: the licenses (task R.0.8) */
+
+.license-text {
+  max-height: 60vh;
+  margin: 0;
+  padding: var(--space-3);
+  overflow: auto;
+  font-family: var(--font-body);
+  font-size: 12px;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  color: var(--muted);
+  background: var(--bg);
+  border-radius: var(--radius-control);
+}
+
 /* Settings → Tracking: thresholds and apps (task 5.5) */
 
 .control.seconds {

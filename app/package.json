@@ -1,6 +1,7 @@
 {
   "name": "activity-tracker-app",
   "private": true,
+  "license": "MIT",
   "version": "0.5.0",
   "type": "module",
   "scripts": {
@@ -11,6 +12,8 @@
     "db:copy-prod": "cargo run -q -p devtools --bin copy-prod-db",
     "db:measure": "cargo run -q --release -p devtools --bin measure-queries --",
     "ext:dev": "node scripts/ext-dev.mjs",
+    "licenses:update": "node scripts/licenses.mjs",
+    "licenses:check": "node scripts/licenses.mjs --check",
     "release:check": "node scripts/check-release.mjs",
     "url-keys": "cargo run -q -p devtools --bin url-keys --",
     "typecheck": "tsc && tsc -p tsconfig.node.json && tsc -p tsconfig.ext.json",
