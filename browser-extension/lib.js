@@ -195,6 +195,58 @@ export function incognitoMessage(now) {
   return { t: "incognito", v: PROTOCOL_VERSION, ts: now };
 }
 
+/**
+ * A page whose video was playing but that has not reported for this long is
+ * gone (it reports every 5 s while one plays; SPEC §4.2.1).
+ */
+export const VIDEO_STALE_MS = 15_000;
+
+/** The pages (tab and frame) where a visible video plays (SPEC §4.2.1). */
+export class VideoPages {
+  /** @type {Map<string, {tabId: number, at: number}>} */
+  #pages = new Map();
+
+  /**
+   * A report of the content script.
+   * @param {number} tabId
+   * @param {number} frameId
+   * @param {boolean} playing
+   * @param {number} now
+   */
+  report(tabId, frameId, playing, now) {
+    const key = `${String(tabId)}:${String(frameId)}`;
+    if (playing) this.#pages.set(key, { tabId, at: now });
+    else this.#pages.delete(key);
+  }
+
+  /** @param {number} tabId a closed tab */
+  removeTab(tabId) {
+    for (const [key, page] of this.#pages) {
+      if (page.tabId === tabId) this.#pages.delete(key);
+    }
+  }
+
+  /**
+   * @param {number} now
+   * @returns {boolean}
+   */
+  playing(now) {
+    for (const [key, page] of this.#pages) {
+      if (now - page.at > VIDEO_STALE_MS) this.#pages.delete(key);
+    }
+    return this.#pages.size > 0;
+  }
+}
+
+/**
+ * Whether a video plays in any visible tab: no URL, title or ids, so
+ * incognito tabs count too (SPEC §7.3).
+ * @param {boolean} playing
+ */
+export function videoMessage(playing) {
+  return { t: "video", v: PROTOCOL_VERSION, playing };
+}
+
 /** @param {number} now */
 export function keepaliveMessage(now) {
   return { t: "keepalive", v: PROTOCOL_VERSION, ts: now };

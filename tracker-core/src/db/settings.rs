@@ -14,6 +14,12 @@ pub const PAUSED_UNTIL_MS: &str = "tracking.paused_until_ms";
 /// 4.7.2; JSON bool, default on).
 pub const POPUP_SHOW_SECONDS: &str = "popup.show_seconds";
 
+/// Settings key: idle time is AFK once the last input is more than this many
+/// hours ago, whatever plays (SPEC §4.2.1; whole hours).
+pub const PASSIVE_CAP_H: &str = "afk.passive_cap_h";
+pub const DEFAULT_PASSIVE_CAP_H: u32 = 3;
+pub const MAX_PASSIVE_CAP_H: u32 = 24;
+
 /// Settings key for the hour the day starts at (SPEC §5.2).
 /// Dashboard → every duration shows seconds (task 4.10.1); default on.
 pub const DASHBOARD_SHOW_SECONDS: &str = "dashboard.show_seconds";
@@ -46,6 +52,33 @@ pub fn day_start_hour(conn: &Connection) -> Result<u32> {
             Ok(DEFAULT_DAY_START_HOUR)
         }
     }
+}
+
+/// [`PASSIVE_CAP_H`]; unset or invalid gives the default, 3.
+pub fn passive_cap_h(conn: &Connection) -> Result<u32> {
+    let Some(raw) = get_setting(conn, PASSIVE_CAP_H)? else {
+        return Ok(DEFAULT_PASSIVE_CAP_H);
+    };
+    match raw.trim().parse::<u32>() {
+        Ok(h) if (1..=MAX_PASSIVE_CAP_H).contains(&h) => Ok(h),
+        _ => {
+            tracing::warn!(
+                key = PASSIVE_CAP_H,
+                len = raw.len(),
+                "invalid setting value; using the default"
+            );
+            Ok(DEFAULT_PASSIVE_CAP_H)
+        }
+    }
+}
+
+/// Stores [`PASSIVE_CAP_H`]; the caller checks the range.
+pub fn set_passive_cap_h(conn: &Connection, hours: u32) -> Result<()> {
+    conn.execute(
+        "INSERT OR REPLACE INTO settings (key, value) VALUES (?1, ?2)",
+        [PASSIVE_CAP_H, hours.to_string().as_str()],
+    )?;
+    Ok(())
 }
 
 /// The stored pause, `None` when not paused. An invalid value is logged and
@@ -181,6 +214,20 @@ mod tests {
         for bad in ["24", "-1", "\"6\"", "x", ""] {
             set(&conn, DAY_START_HOUR, bad);
             assert_eq!(day_start_hour(&conn).expect("read"), 4, "value {bad:?}");
+        }
+    }
+
+    #[test]
+    fn passive_cap_defaults_to_3_hours_and_round_trips() {
+        let conn = open_in_memory().expect("db");
+        assert_eq!(passive_cap_h(&conn).expect("read"), 3);
+        for h in [1, 24] {
+            set_passive_cap_h(&conn, h).expect("write");
+            assert_eq!(passive_cap_h(&conn).expect("read"), h);
+        }
+        for bad in ["0", "25", "-1", "1.5", "x"] {
+            set(&conn, PASSIVE_CAP_H, bad);
+            assert_eq!(passive_cap_h(&conn).expect("read"), 3, "value {bad:?}");
         }
     }
 

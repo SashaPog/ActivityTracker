@@ -1,5 +1,6 @@
-// The browser extension's pure helpers (SPEC §7.3, task 4.4).
-import { describe, expect, it } from "vitest";
+// The browser extension's pure helpers (SPEC §7.3, task 4.4) and its video
+// content script (§4.2.1, task 5.4).
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
   BACKOFF_MAX_MS,
   BACKOFF_MIN_MS,
@@ -19,7 +20,11 @@ import {
   keepaliveMessage,
   nextBackoff,
   tabMessage,
+  videoMessage,
+  VIDEO_STALE_MS,
+  VideoPages,
 } from "../../browser-extension/lib.js";
+import videoScript from "../../browser-extension/video.js?raw";
 
 const brands = (...names: string[]) => names.map((brand) => ({ brand }));
 
@@ -309,5 +314,144 @@ describe("focus report (task 4.6.2)", () => {
     expect(reportKey(c)).not.toBe(reportKey(a));
     expect(reportKey(focusNoneMessage(1))).toBe("focus_none");
     expect(reportKey(null)).toBeNull();
+  });
+});
+
+describe("VideoPages", () => {
+  it("plays while any frame of any tab does", () => {
+    const pages = new VideoPages();
+    expect(pages.playing(0)).toBe(false);
+    pages.report(1, 0, true, 0);
+    pages.report(1, 5, true, 0);
+    pages.report(2, 0, true, 0);
+    pages.report(1, 0, false, 10);
+    expect(pages.playing(10)).toBe(true);
+    pages.removeTab(1);
+    expect(pages.playing(10)).toBe(true);
+    pages.report(2, 0, false, 20);
+    expect(pages.playing(20)).toBe(false);
+  });
+
+  it("forgets a page that went silent", () => {
+    const pages = new VideoPages();
+    pages.report(1, 0, true, 0);
+    expect(pages.playing(VIDEO_STALE_MS)).toBe(true);
+    expect(pages.playing(VIDEO_STALE_MS + 1)).toBe(false);
+  });
+
+  it("tells the app yes or no, nothing else", () => {
+    expect(videoMessage(true)).toEqual({ t: "video", v: 1, playing: true });
+  });
+});
+
+describe("video.js", () => {
+  /** A page with one video, just enough of it for the content script. */
+  function page() {
+    const video = {
+      paused: true,
+      ended: false,
+      readyState: 4,
+      HAVE_CURRENT_DATA: 2,
+      muted: true,
+    };
+    const document = Object.assign(new EventTarget(), {
+      visibilityState: "visible",
+      querySelectorAll: () => [video],
+    });
+    const window = new EventTarget();
+    const sendMessage = vi.fn(() => Promise.resolve());
+    // eslint-disable-next-line @typescript-eslint/no-implied-eval, @typescript-eslint/no-unsafe-call
+    new Function("document", "window", "chrome", videoScript)(
+      document,
+      window,
+      {
+        runtime: { sendMessage },
+      },
+    );
+    const sent = () => {
+      const calls = sendMessage.mock.calls as unknown as [
+        { t: string; playing: boolean },
+      ][];
+      sendMessage.mockClear();
+      return calls.map(([m]) => m.playing);
+    };
+    const fire = (type: string) => document.dispatchEvent(new Event(type));
+    return { video, document, window, sendMessage, sent, fire };
+  }
+
+  beforeEach(() => {
+    vi.useFakeTimers();
+  });
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  it("says nothing on a page where nothing plays", () => {
+    const p = page();
+    p.fire("loadeddata");
+    p.fire("pause");
+    p.fire("visibilitychange");
+    vi.advanceTimersByTime(60_000);
+    expect(p.sent()).toEqual([]);
+  });
+
+  it("reports a muted video, repeats it, and reports the pause", () => {
+    const p = page();
+    p.video.paused = false;
+    p.fire("playing");
+    expect(p.sent()).toEqual([true]);
+    vi.advanceTimersByTime(10_000);
+    expect(p.sent()).toEqual([true, true]);
+    p.video.paused = true;
+    p.fire("pause");
+    expect(p.sent()).toEqual([false]);
+    vi.advanceTimersByTime(60_000);
+    expect(p.sent()).toEqual([]);
+  });
+
+  it("an ended or not yet loaded video does not play", () => {
+    const p = page();
+    Object.assign(p.video, { paused: false, readyState: 0 });
+    p.fire("playing");
+    expect(p.sent()).toEqual([]);
+    p.video.readyState = 4;
+    p.fire("loadeddata");
+    expect(p.sent()).toEqual([true]);
+    p.video.ended = true;
+    p.fire("ended");
+    expect(p.sent()).toEqual([false]);
+  });
+
+  it("stops when the page is hidden or left, and resumes", () => {
+    const p = page();
+    p.video.paused = false;
+    p.fire("playing");
+    p.document.visibilityState = "hidden";
+    p.fire("visibilitychange");
+    p.document.visibilityState = "visible";
+    p.fire("visibilitychange");
+    p.window.dispatchEvent(new Event("pagehide"));
+    expect(p.sent()).toEqual([true, false, true, false]);
+  });
+
+  it("a video removed from the page is noticed at the next check", () => {
+    const p = page();
+    p.video.paused = false;
+    p.fire("playing");
+    p.document.querySelectorAll = () => [];
+    vi.advanceTimersByTime(5_000);
+    expect(p.sent()).toEqual([true, false]);
+  });
+
+  it("goes quiet once the extension was reloaded", () => {
+    const p = page();
+    p.sendMessage.mockImplementation(() => {
+      throw new Error("Extension context invalidated.");
+    });
+    p.video.paused = false;
+    p.fire("playing");
+    vi.advanceTimersByTime(60_000);
+    p.fire("playing");
+    expect(p.sendMessage).toHaveBeenCalledTimes(1);
   });
 });

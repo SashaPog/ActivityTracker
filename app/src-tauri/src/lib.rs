@@ -189,6 +189,7 @@ pub fn run() {
             live::live_set_detail,
             live::live_now,
             commands::settings_set_show_seconds,
+            commands::settings_set_passive_cap,
             commands::stats_strips,
             commands::stats_current_day,
             commands::settings_get,

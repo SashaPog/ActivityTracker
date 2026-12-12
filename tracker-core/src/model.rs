@@ -314,6 +314,49 @@ fn normalize_path(path: &str) -> String {
     path.to_lowercase().replace('/', r"\")
 }
 
+/// Which passive signals count for an app (`apps.passive_policy`, SPEC §4.2).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub enum PassivePolicy {
+    All,
+    /// Not the app's own sound and fullscreen: a game always has both.
+    MicOnly,
+    None,
+}
+
+impl PassivePolicy {
+    /// The part of `signals` that counts. A video (SPEC §4.2.1) plays in a
+    /// browser, never in the app `MicOnly` is for, so it counts there too.
+    pub fn filter(self, signals: PassiveReason) -> PassiveReason {
+        match self {
+            PassivePolicy::All => signals,
+            PassivePolicy::MicOnly => signals & (PassiveReason::MIC | PassiveReason::VIDEO),
+            PassivePolicy::None => PassiveReason::NONE,
+        }
+    }
+}
+
+/// How idle time in an app is judged (SPEC §4.2).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct IdleRules {
+    pub threshold_ms: i64,
+    pub policy: PassivePolicy,
+}
+
+impl IdleRules {
+    /// The defaults of an app kind.
+    pub const fn for_kind(kind: AppKind) -> Self {
+        let (threshold_ms, policy) = match kind {
+            AppKind::App | AppKind::System => (180_000, PassivePolicy::All),
+            AppKind::Browser => (300_000, PassivePolicy::All),
+            AppKind::Game => (60_000, PassivePolicy::MicOnly),
+        };
+        Self {
+            threshold_ms,
+            policy,
+        }
+    }
+}
+
 /// Generates `as_str` / `parse` for an enum mapped to a DB `TEXT` column.
 macro_rules! db_text_enum {
     ($ty:ident { $($variant:ident => $text:literal),+ $(,)? }) => {
@@ -345,6 +388,7 @@ macro_rules! db_text_enum {
 db_text_enum!(State { Active => "active", Passive => "passive", Afk => "afk", Away => "away" });
 db_text_enum!(Layer { Main => "main", BgWatch => "bg_watch", BgAudio => "bg_audio" });
 db_text_enum!(AppKind { App => "app", Browser => "browser", Game => "game", System => "system" });
+db_text_enum!(PassivePolicy { All => "all", MicOnly => "mic_only", None => "none" });
 db_text_enum!(AwayReason {
     Lock => "lock",
     Sleep => "sleep",
@@ -362,6 +406,8 @@ impl PassiveReason {
     pub const AUDIO: Self = Self(1);
     pub const FULLSCREEN: Self = Self(2);
     pub const MIC: Self = Self(4);
+    /// A video playing in a visible browser tab (SPEC §4.2.1).
+    pub const VIDEO: Self = Self(8);
 
     pub const fn contains(self, other: Self) -> bool {
         self.0 & other.0 == other.0
@@ -376,6 +422,13 @@ impl std::ops::BitOr for PassiveReason {
     type Output = Self;
     fn bitor(self, rhs: Self) -> Self {
         Self(self.0 | rhs.0)
+    }
+}
+
+impl std::ops::BitAnd for PassiveReason {
+    type Output = Self;
+    fn bitand(self, rhs: Self) -> Self {
+        Self(self.0 & rhs.0)
     }
 }
 

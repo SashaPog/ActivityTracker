@@ -64,6 +64,8 @@ pub enum CollectorMsg {
         ts_ms: i64,
         mono_ms: u64,
     },
+    /// The passive cap changed (SPEC §4.2.1), in hours.
+    PassiveCap(u32),
     /// What a browser extension said (SPEC §7.4).
     Browser(crate::browser::hub::BrowserEvent),
 }
@@ -212,6 +214,13 @@ impl Runtime {
         }
     }
 
+    /// Applies a changed passive cap (the setting itself is the caller's).
+    pub fn set_passive_cap_hours(&self, hours: u32) {
+        if let Some(sink) = &self.sink {
+            let _ = sink.tx.send(CollectorMsg::PassiveCap(hours));
+        }
+    }
+
     /// Resumes tracking now. False if it was not paused.
     pub fn resume(&self) -> bool {
         if self.pause.set(None).is_none() {
@@ -261,7 +270,10 @@ impl Runtime {
             .spawn(move || {
                 let allowlist = crate::db::settings::get_setting(&conn, "url.query_allowlist")
                     .unwrap_or_default();
+                let cap_h = crate::db::settings::passive_cap_h(&conn)
+                    .unwrap_or(crate::db::settings::DEFAULT_PASSIVE_CAP_H);
                 let mut collector = Collector::new(conn);
+                collector.set_passive_cap_hours(cap_h);
                 collector.set_query_allowlist(crate::browser::url::QueryAllowlist::with_setting(
                     allowlist.as_deref(),
                 ));
@@ -408,6 +420,7 @@ fn run_collector(
                 // The requester may have timed out and gone.
                 let _ = ack.try_send(());
             }
+            CollectorMsg::PassiveCap(hours) => collector.set_passive_cap_hours(hours),
             CollectorMsg::Browser(ev) => collector.on_browser_event(&ev),
             CollectorMsg::Snapshot(reply) => {
                 let _ = reply.try_send(collector.live_snapshot());

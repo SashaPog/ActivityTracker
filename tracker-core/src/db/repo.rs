@@ -7,7 +7,10 @@
 use rusqlite::{Connection, OptionalExtension, params};
 
 use crate::error::{Error, Result};
-use crate::model::{AppId, AppKind, AwayReason, Layer, Segment, SegmentId, SiteId, TitleId, UrlId};
+use crate::model::{
+    AppId, AppKind, AwayReason, IdleRules, Layer, PassivePolicy, Segment, SegmentId, SiteId,
+    TitleId, UrlId,
+};
 
 /// Returns the id of the app `exe_name` (stored lowercase), inserting it if new.
 ///
@@ -143,6 +146,19 @@ pub fn set_app_kind(conn: &Connection, app: AppId, kind: Option<AppKind>) -> Res
     Ok(())
 }
 
+/// How idle time in an app is judged (SPEC §4.2): its kind's defaults and
+/// its own passive policy, if set. Per-app thresholds: task 5.5.
+pub fn idle_rules(conn: &Connection, app: AppId) -> Result<IdleRules> {
+    let (kind, policy): (String, Option<String>) = conn
+        .prepare_cached("SELECT kind, passive_policy FROM apps WHERE id = ?1")?
+        .query_row([app.0], |r| Ok((r.get(0)?, r.get(1)?)))?;
+    let mut rules = IdleRules::for_kind(AppKind::parse(&kind)?);
+    if let Some(p) = policy {
+        rules.policy = PassivePolicy::parse(&p)?;
+    }
+    Ok(rules)
+}
+
 /// Returns the id of a window title, inserting it if new.
 pub fn upsert_title(conn: &Connection, text: &str) -> Result<TitleId> {
     upsert_text(
@@ -210,6 +226,18 @@ pub fn insert_segment(conn: &Connection, seg: &Segment) -> Result<SegmentId> {
     Ok(SegmentId(conn.last_insert_rowid()))
 }
 
+/// Stores the grown end of a segment and the passive reasons seen by then.
+fn update_grown_segment(conn: &Connection, id: SegmentId, seg: &Segment) -> Result<()> {
+    let n = conn
+        .prepare_cached("UPDATE segments SET end_ms = ?1, passive_reason = ?2 WHERE id = ?3")?
+        .execute(params![seg.end_ms, seg.passive_reason.0, id.0])?;
+    if n == 1 {
+        Ok(())
+    } else {
+        Err(Error::Invariant(format!("segment {} not found", id.0)))
+    }
+}
+
 /// Moves the end of a stored segment. Fails if the row does not exist.
 pub fn update_segment_end(conn: &Connection, id: SegmentId, end_ms: i64) -> Result<()> {
     let n = conn
@@ -223,7 +251,7 @@ pub fn update_segment_end(conn: &Connection, id: SegmentId, end_ms: i64) -> Resu
 }
 
 /// Writes a batch of segments in one transaction (SPEC §3.2): a segment with
-/// an id has its end updated, one without is inserted. Returns each
+/// an id has its end and passive reasons updated, one without is inserted. Returns each
 /// segment's id in order. On error nothing is written.
 pub fn write_segments(conn: &mut Connection, segs: &[Segment]) -> Result<Vec<SegmentId>> {
     let tx = conn.transaction()?;
@@ -231,7 +259,7 @@ pub fn write_segments(conn: &mut Connection, segs: &[Segment]) -> Result<Vec<Seg
     for seg in segs {
         let id = match seg.id {
             Some(id) => {
-                update_segment_end(&tx, id, seg.end_ms)?;
+                update_grown_segment(&tx, id, seg)?;
                 id
             }
             None => insert_segment(&tx, seg)?,

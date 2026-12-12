@@ -1,5 +1,4 @@
-//! The per-tick activity state machine (SPEC §4.3), without passive
-//! policies (task 5.4). Away is handled before it, in the collector
+//! The per-tick activity state machine (SPEC §4.3). Away is handled before it, in the collector
 //! ([`super::away`]); it is not ticked while away.
 //!
 //! Pure: it sees only the tick time and the latest input time, and tells the
@@ -16,7 +15,7 @@ pub enum Phase {
     /// The first tick with `idle >= T` since the last input: pending time
     /// from the last input up to now is reclassified (retroactive rewrite).
     Crossing,
-    /// `idle >= T` after the crossing tick.
+    /// After the crossing tick, until the next input.
     Idle,
 }
 
@@ -30,41 +29,34 @@ pub struct Eval {
 }
 
 /// Tracks the threshold crossing per input time.
-#[derive(Debug, Clone)]
+#[derive(Debug, Clone, Default)]
 pub struct StateMachine {
-    threshold_ms: i64,
     last_input_ms: Option<i64>,
     crossed: bool,
 }
 
 impl StateMachine {
-    pub fn new(threshold_ms: i64) -> Self {
-        Self {
-            threshold_ms,
-            last_input_ms: None,
-            crossed: false,
-        }
+    pub fn new() -> Self {
+        Self::default()
     }
 
-    pub fn threshold_ms(&self) -> i64 {
-        self.threshold_ms
-    }
-
-    /// Evaluates a tick at `now_ms` whose latest input is `input_ms`.
+    /// Evaluates a tick at `now_ms` whose latest input is `input_ms`, with
+    /// the threshold of the app in front. Only input ends idle time: a focus
+    /// change to an app with a longer threshold does not.
     ///
     /// Any change of `input_ms` counts as new input, including a step back
     /// after a clock change, so the crossing is re-armed.
-    pub fn tick(&mut self, now_ms: i64, input_ms: i64) -> Eval {
+    pub fn tick(&mut self, now_ms: i64, input_ms: i64, threshold_ms: i64) -> Eval {
         let input_advanced = self.last_input_ms != Some(input_ms);
         if input_advanced {
             self.last_input_ms = Some(input_ms);
             self.crossed = false;
         }
         let idle_ms = now_ms.saturating_sub(input_ms);
-        let phase = if idle_ms < self.threshold_ms {
-            Phase::Active
-        } else if self.crossed {
+        let phase = if self.crossed {
             Phase::Idle
+        } else if idle_ms < threshold_ms {
+            Phase::Active
         } else {
             self.crossed = true;
             Phase::Crossing
@@ -93,12 +85,12 @@ mod tests {
     const T: i64 = 180_000;
 
     fn phase(sm: &mut StateMachine, now: i64, input: i64) -> Phase {
-        sm.tick(now, input).phase
+        sm.tick(now, input, T).phase
     }
 
     #[test]
     fn active_below_threshold_then_one_crossing_then_idle() {
-        let mut sm = StateMachine::new(T);
+        let mut sm = StateMachine::new();
         assert_eq!(phase(&mut sm, 0, 0), Phase::Active);
         assert_eq!(phase(&mut sm, T - 1, 0), Phase::Active);
         assert_eq!(phase(&mut sm, T, 0), Phase::Crossing);
@@ -108,9 +100,9 @@ mod tests {
 
     #[test]
     fn new_input_re_arms_the_crossing() {
-        let mut sm = StateMachine::new(T);
-        sm.tick(T, 0);
-        let e = sm.tick(T + 1000, T + 500);
+        let mut sm = StateMachine::new();
+        sm.tick(T, 0, T);
+        let e = sm.tick(T + 1000, T + 500, T);
         assert_eq!(
             e,
             Eval {
@@ -123,17 +115,25 @@ mod tests {
 
     #[test]
     fn input_advanced_on_first_tick_and_on_change_only() {
-        let mut sm = StateMachine::new(T);
-        assert!(sm.tick(0, 0).input_advanced);
-        assert!(!sm.tick(1000, 0).input_advanced);
-        assert!(sm.tick(2000, 1500).input_advanced);
-        assert!(sm.tick(3000, 1000).input_advanced, "a step back counts");
+        let mut sm = StateMachine::new();
+        assert!(sm.tick(0, 0, T).input_advanced);
+        assert!(!sm.tick(1000, 0, T).input_advanced);
+        assert!(sm.tick(2000, 1500, T).input_advanced);
+        assert!(sm.tick(3000, 1000, T).input_advanced, "a step back counts");
     }
 
     #[test]
     fn starting_while_idle_crosses_on_the_first_tick() {
-        let mut sm = StateMachine::new(T);
+        let mut sm = StateMachine::new();
         assert_eq!(phase(&mut sm, 10 * T, 0), Phase::Crossing);
+    }
+
+    #[test]
+    fn a_longer_threshold_does_not_end_idle_time() {
+        let mut sm = StateMachine::new();
+        assert_eq!(sm.tick(60_000, 0, 60_000).phase, Phase::Crossing);
+        assert_eq!(sm.tick(61_000, 0, 300_000).phase, Phase::Idle);
+        assert_eq!(sm.tick(62_000, 61_500, 300_000).phase, Phase::Active);
     }
 
     #[test]

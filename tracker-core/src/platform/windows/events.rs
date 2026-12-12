@@ -436,6 +436,7 @@ mod tests {
                     | CollectorMsg::Snapshot(_)
                     | CollectorMsg::Pause { .. }
                     | CollectorMsg::Resume { .. }
+                    | CollectorMsg::PassiveCap(_)
                     | CollectorMsg::Browser(_) => {}
                 }
             }

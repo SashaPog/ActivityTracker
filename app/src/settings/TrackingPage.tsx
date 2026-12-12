@@ -3,30 +3,100 @@ import {
   browserReregister,
   browserSetPopupSeconds,
   browserStatus,
+  settingsGet,
+  settingsSetPassiveCap,
   toApiError,
   type BrowserStatus,
 } from "../api";
 import { linkRows } from "./browserLinks";
+import { clampPassiveCap, MAX_PASSIVE_CAP_H } from "./passiveCap";
 
 /** How often the extension status refreshes while the page is open. */
 const REFRESH_MS = 2_000;
 
 /**
  * Settings → Tracking (SPEC §9.7): the browser extension's status (task
- * 4.7). AFK thresholds and per-app overrides arrive with task 5.5.
+ * 4.7) and the passive limit (task 5.4). AFK thresholds and per-app
+ * overrides arrive with task 5.5.
  */
 export function TrackingPage() {
   return (
     <>
       <BrowserExtensionCard />
-      <section className="card settings-card" aria-label="Tracking">
-        <h2>Tracking</h2>
-        <p className="settings-note">
-          AFK thresholds (global, browser, games) and per-app overrides arrive
-          here with task 5.5.
-        </p>
-      </section>
+      <PassiveCard />
     </>
+  );
+}
+
+function PassiveCard() {
+  const [hours, setHours] = useState<number | null>(null);
+  const [error, setError] = useState<string | null>(null);
+
+  useEffect(() => {
+    let cancelled = false;
+    settingsGet().then(
+      (s) => {
+        if (!cancelled) setHours(s.passive_cap_h);
+      },
+      (e: unknown) => {
+        if (!cancelled) setError(toApiError(e).message);
+      },
+    );
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
+  const save = (h: number) => {
+    setError(null);
+    settingsSetPassiveCap(h).then(
+      () => {
+        setHours(h);
+      },
+      (e: unknown) => {
+        setError(toApiError(e).message);
+      },
+    );
+  };
+
+  return (
+    <section className="card settings-card" aria-label="Tracking">
+      <h2>Passive and AFK</h2>
+      <p className="settings-note">
+        Without input, time counts as Passive while a video plays in a visible
+        browser tab, the app in front plays sound or is fullscreen, or the
+        microphone is in use. In games only a video or the microphone counts.
+        Otherwise it is AFK.
+      </p>
+      {hours !== null && (
+        <label className="settings-field">
+          <span className="settings-label">
+            Passive limit{" "}
+            <input
+              type="number"
+              className="control session-keep"
+              min={1}
+              max={MAX_PASSIVE_CAP_H}
+              value={hours}
+              onChange={(e) => {
+                const h = clampPassiveCap(Number(e.target.value));
+                if (h !== null) save(h);
+              }}
+            />{" "}
+            h
+          </span>
+          <span className="settings-hint">
+            Without input for longer than this, time counts as AFK even if a
+            video is still playing.
+          </span>
+        </label>
+      )}
+      <p className="settings-note">
+        AFK thresholds (global, browser, games) and per-app overrides arrive
+        here with task 5.5.
+      </p>
+      {error && <p className="error">{error}</p>}
+    </section>
   );
 }
 

@@ -8,6 +8,14 @@
   "permissions": ["tabs", "nativeMessaging"],
   "incognito": "spanning",
   "background": { "service_worker": "background.js", "type": "module" },
+  "content_scripts": [
+    {
+      "matches": ["http://*/*", "https://*/*"],
+      "js": ["video.js"],
+      "all_frames": true,
+      "run_at": "document_start"
+    }
+  ],
   "action": {
     "default_title": "Activity Tracker",
     "default_popup": "popup.html",

@@ -10,6 +10,7 @@ import {
   FOCUS_CHECK_MS,
   KEEPALIVE_MS,
   POPUP_PORT,
+  VideoPages,
   WINDOW_TYPES,
   audibleMessage,
   detectBrowser,
@@ -21,6 +22,7 @@ import {
   nextBackoff,
   onFocusAction,
   reportKey,
+  videoMessage,
 } from "./lib.js";
 
 /** @type {chrome.runtime.Port | null} */
@@ -128,6 +130,19 @@ async function sendAudible() {
   }
 }
 
+const videoPages = new VideoPages();
+/** The last `video` sent on this port. */
+/** @type {boolean | null} */
+let lastVideo = null;
+
+/** Tells the app when a video starts or stops playing (SPEC §4.2.1). */
+function sendVideo() {
+  const playing = videoPages.playing(Date.now());
+  if (playing === lastVideo) return;
+  lastVideo = playing;
+  send(videoMessage(playing));
+}
+
 /** @param {unknown} msg */
 function onAppMessage(msg) {
   lastAppMessageMs = Date.now();
@@ -138,6 +153,8 @@ function onAppMessage(msg) {
       sendHello();
       void sendActiveTab();
       void sendAudible();
+      lastVideo = null;
+      sendVideo();
       break;
     case "hello_ack":
     case "status":
@@ -171,6 +188,7 @@ function connect() {
     clearInterval(keepaliveTimer);
     clearInterval(focusTimer);
     lastReport = null;
+    lastVideo = null;
     lastStatus = null;
     lastAppMessageMs = 0;
     scheduleReconnect();
@@ -189,6 +207,7 @@ function connect() {
   clearInterval(focusTimer);
   focusTimer = setInterval(() => {
     void sendActiveTab(true);
+    sendVideo(); // pages that went silent
   }, FOCUS_CHECK_MS);
 }
 
@@ -208,7 +227,9 @@ chrome.tabs.onUpdated.addListener((_tabId, change, tab) => {
   if (tab.active) void sendActiveTab();
 });
 
-chrome.tabs.onRemoved.addListener(() => {
+chrome.tabs.onRemoved.addListener((tabId) => {
+  videoPages.removeTab(tabId);
+  sendVideo();
   void sendAudible();
 });
 
@@ -243,9 +264,26 @@ chrome.runtime.onConnect.addListener((p) => {
   });
 });
 
-// The popup asks for the status (task 4.7).
+// The popup asks for the status (task 4.7); pages report their videos
+// (`video.js`, SPEC §4.2.1).
 chrome.runtime.onMessage.addListener(
-  (/** @type {unknown} */ msg, _sender, reply) => {
+  (/** @type {unknown} */ msg, sender, reply) => {
+    if (messageType(msg) === "video") {
+      const playing =
+        typeof msg === "object" &&
+        msg !== null &&
+        "playing" in msg &&
+        msg.playing === true;
+      if (sender.tab?.id !== undefined) {
+        videoPages.report(
+          sender.tab.id,
+          sender.frameId ?? 0,
+          playing,
+          Date.now(),
+        );
+        sendVideo();
+      }
+    }
     if (messageType(msg) === "get_status") {
       const url =
         typeof msg === "object" && msg !== null && "url" in msg

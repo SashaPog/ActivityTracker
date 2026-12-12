@@ -405,6 +405,8 @@ pub struct SettingsDto {
     pub day_start_hour: u32,
     /// Every dashboard duration shows seconds (task 4.10.1).
     pub show_seconds: bool,
+    /// Passive time ends this many hours after the last input (§4.2.1).
+    pub passive_cap_h: u32,
 }
 
 /// What a strip bar shows (SPEC §9.2 day strip).
@@ -584,10 +586,22 @@ fn set_app_kind_in(conn: &Connection, id: i64, kind: Option<AppKindArg>) -> CmdR
     Ok(())
 }
 
+fn check_passive_cap(hours: u32) -> CmdResult<u32> {
+    let max = tracker_core::db::settings::MAX_PASSIVE_CAP_H;
+    if (1..=max).contains(&hours) {
+        Ok(hours)
+    } else {
+        Err(CommandError::InvalidArgument(format!(
+            "hours must be 1..={max}"
+        )))
+    }
+}
+
 fn settings_in(conn: &Connection) -> CmdResult<SettingsDto> {
     Ok(SettingsDto {
         day_start_hour: tracker_core::db::settings::day_start_hour(conn)?,
         show_seconds: tracker_core::db::settings::dashboard_show_seconds(conn)?,
+        passive_cap_h: tracker_core::db::settings::passive_cap_h(conn)?,
     })
 }
 
@@ -686,6 +700,22 @@ pub fn settings_set_show_seconds(tracker: State<'_, Tracker>, on: bool) -> CmdRe
     // The reader is read-only; a short-lived writer is fine for a rare edit.
     let conn = tracker_core::db::open(&tracker.db_path)?;
     tracker_core::db::settings::set_dashboard_show_seconds(&conn, on)?;
+    Ok(())
+}
+
+/// Settings → Tracking → "Passive limit" (SPEC §4.2.1), applied at once.
+#[tauri::command]
+pub fn settings_set_passive_cap(tracker: State<'_, Tracker>, hours: u32) -> CmdResult<()> {
+    let hours = check_passive_cap(hours)?;
+    let conn = tracker_core::db::open(&tracker.db_path)?;
+    tracker_core::db::settings::set_passive_cap_h(&conn, hours)?;
+    let rt = tracker
+        .runtime
+        .lock()
+        .map_err(|_| CommandError::Internal("tracker lock poisoned".into()))?;
+    if let Some(rt) = rt.as_ref() {
+        rt.set_passive_cap_hours(hours);
+    }
     Ok(())
 }
 
@@ -947,11 +977,23 @@ mod tests {
     }
 
     #[test]
+    fn the_passive_cap_is_1_to_24_hours() {
+        assert_eq!(check_passive_cap(1).expect("min"), 1);
+        assert_eq!(check_passive_cap(24).expect("max"), 24);
+        for bad in [0, 25] {
+            assert_eq!(
+                check_passive_cap(bad).expect_err("range").code(),
+                "invalid_argument"
+            );
+        }
+    }
+
+    #[test]
     fn settings_report_day_start_hour() {
         let conn = tracker_core::db::open_in_memory().expect("db");
         assert_eq!(
             serde_json::to_value(settings_in(&conn).expect("settings")).expect("json"),
-            json!({"day_start_hour": 4, "show_seconds": true})
+            json!({"day_start_hour": 4, "show_seconds": true, "passive_cap_h": 3})
         );
         conn.execute(
             "INSERT INTO settings (key, value) VALUES ('day_start_hour', '6')",

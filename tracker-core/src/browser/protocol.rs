@@ -129,6 +129,9 @@ pub enum ExtMessage {
     Incognito { ts: i64 },
     /// The set of audible tabs changed (background layers, phase 5).
     Audible { tabs: Vec<AudibleTab> },
+    /// Whether a video plays in any visible tab of this profile (SPEC
+    /// §4.2.1). Never says which.
+    Video { playing: bool },
     /// Every 20 s while connected.
     Keepalive { ts: i64 },
     /// Popup "Hide this site" (phase 6).
@@ -159,6 +162,7 @@ impl ExtMessage {
             ExtMessage::FocusNone { .. } => "focus_none",
             ExtMessage::Incognito { .. } => "incognito",
             ExtMessage::Audible { .. } => "audible",
+            ExtMessage::Video { .. } => "video",
             ExtMessage::Keepalive { .. } => "keepalive",
             ExtMessage::QuickAdd { .. } => "quick_add",
             ExtMessage::GetAliases => "get_aliases",
@@ -308,6 +312,7 @@ mod tests {
                 }],
             },
             ExtMessage::Audible { tabs: vec![] },
+            ExtMessage::Video { playing: true },
             ExtMessage::Keepalive { ts: 9 },
             ExtMessage::QuickAdd {
                 req_id: 3,

@@ -27,6 +27,10 @@ pub const TAB_FRESH_MS: i64 = 2000;
 /// every second).
 pub const POPUP_OPEN_MS: i64 = 2500;
 
+/// A video counts as playing this long after it stopped, so the gap between
+/// two videos does not split the time (SPEC §4.2.1).
+pub const VIDEO_HOLD_MS: i64 = 5000;
+
 /// The browser names (`hello.browser`) an exe can report. Vivaldi brands
 /// itself as Chrome; Chromium builds may report either.
 pub fn browser_names(exe_lower: &str) -> &'static [&'static str] {
@@ -46,6 +50,7 @@ pub fn browser_names(exe_lower: &str) -> &'static [&'static str] {
 pub struct Tab {
     pub url: String,
     pub title: String,
+    pub audible: bool,
     /// App time it arrived.
     pub received_ms: i64,
 }
@@ -73,6 +78,10 @@ struct Instance {
     last: Option<Last>,
     /// When the popup last asked for the status.
     popup_ms: Option<i64>,
+    /// A video plays in a visible tab.
+    video: bool,
+    /// When the last one stopped.
+    video_end_ms: Option<i64>,
 }
 
 /// What a browser window in front shows.
@@ -111,10 +120,16 @@ impl BrowserTabs {
                     ExtMessage::Hello { browser, .. } => {
                         inst.browser = Some(clean_browser_name(browser));
                     }
-                    ExtMessage::Tab { url, title, .. } => {
+                    ExtMessage::Tab {
+                        url,
+                        title,
+                        audible,
+                        ..
+                    } => {
                         inst.last = Some(Last::Tab(Tab {
                             url: url.clone(),
                             title: title.clone(),
+                            audible: *audible,
                             received_ms: ev.received_ms,
                         }));
                     }
@@ -123,6 +138,12 @@ impl BrowserTabs {
                     }
                     ExtMessage::Incognito { .. } => {
                         inst.last = Some(Last::Incognito(ev.received_ms));
+                    }
+                    ExtMessage::Video { playing } => {
+                        if inst.video && !playing {
+                            inst.video_end_ms = Some(ev.received_ms);
+                        }
+                        inst.video = *playing;
                     }
                     ExtMessage::GetStatus { .. } => {
                         inst.popup_ms = Some(ev.received_ms);
@@ -136,6 +157,16 @@ impl BrowserTabs {
     /// Whether any instance has said hello (for diagnostics).
     pub fn is_empty(&self) -> bool {
         self.instances.is_empty()
+    }
+
+    /// Whether a video plays in a visible tab of any browser, whichever
+    /// window is in front (SPEC §4.2.1).
+    pub fn video_playing(&self, now_ms: i64) -> bool {
+        self.instances.values().any(|i| {
+            i.video
+                || i.video_end_ms
+                    .is_some_and(|end| now_ms - end < VIDEO_HOLD_MS)
+        })
     }
 
     /// What the window of `exe_lower` titled `window_title` shows at `now_ms`.
@@ -267,6 +298,39 @@ mod tests {
             tabs.attribute("chrome.exe", window, 3000),
             Attribution::NoData
         );
+    }
+
+    #[test]
+    fn a_video_counts_in_any_browser_until_5_s_after_it_stopped() {
+        let mut tabs = BrowserTabs::default();
+        hello(&mut tabs, 1, "chrome");
+        hello(&mut tabs, 2, "edge");
+        assert!(!tabs.video_playing(0));
+        msg(&mut tabs, 1, 500, ExtMessage::Video { playing: false });
+        assert!(!tabs.video_playing(500), "it never played");
+        msg(&mut tabs, 2, 1000, ExtMessage::Video { playing: true });
+        assert!(tabs.video_playing(3_600_000));
+        msg(
+            &mut tabs,
+            2,
+            4_000_000,
+            ExtMessage::Video { playing: false },
+        );
+        msg(
+            &mut tabs,
+            2,
+            4_003_000,
+            ExtMessage::Video { playing: false },
+        );
+        assert!(tabs.video_playing(4_004_999));
+        assert!(
+            !tabs.video_playing(4_005_000),
+            "a repeat does not extend it"
+        );
+        // A closed browser plays nothing.
+        msg(&mut tabs, 1, 5_000_000, ExtMessage::Video { playing: true });
+        tabs.on_event(&ev(1, 5_000_100, BrowserEventKind::Disconnected));
+        assert!(!tabs.video_playing(5_000_100));
     }
 
     fn msg(tabs: &mut BrowserTabs, conn: ConnId, at: i64, m: ExtMessage) {

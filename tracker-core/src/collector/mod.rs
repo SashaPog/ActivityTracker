@@ -3,8 +3,10 @@
 //!
 //! State (SPEC §4.3): a sample is `active` and *pending* while the idle time
 //! is under the threshold. On the tick that crosses it, the pending time since
-//! the last input is rewritten retroactively as `afk` (or `passive` once
-//! passive signals exist, task 5.4). No privacy filter yet.
+//! the last input is rewritten retroactively as `passive` (an allowed passive
+//! signal was there: audio, fullscreen, mic, video) or `afk`. Threshold and
+//! allowed signals follow the kind of the app in front (§4.2). No privacy
+//! filter yet.
 //!
 //! Away (SPEC §4.3): system events (lock, sleep, disconnect, end session)
 //! cut the open segment at the event time and open an `away` segment there;
@@ -43,8 +45,9 @@ use crate::browser::url::{Normalized, QueryAllowlist, normalize};
 use crate::db::repo;
 use crate::error::Result;
 use crate::model::{
-    AppId, AwayReason, HEARTBEAT_MS, Heartbeat, Layer, PassiveReason, SampleKey, Segment,
-    SegmentId, SiteId, State, SystemEvent, SystemEventKind, TitleId, UrlId, WindowInfo,
+    AppId, AppKind, AwayReason, HEARTBEAT_MS, Heartbeat, IdleRules, Layer, PassiveReason,
+    SampleKey, Segment, SegmentId, SiteId, State, SystemEvent, SystemEventKind, TitleId, UrlId,
+    WindowInfo,
 };
 use crate::platform::input::recent_synthetic_age;
 
@@ -58,8 +61,10 @@ pub use merger::{MERGE_GAP_MS, Merge, Merger};
 pub use pending::{Pending, PendingRun};
 pub use state::{Eval, Phase, StateMachine};
 
-/// Global AFK threshold (SPEC §4.2): 180 s.
-pub const DEFAULT_AFK_THRESHOLD_MS: i64 = 180_000;
+/// Default passive cap (SPEC §4.2.1): idle time is `afk` once the last input
+/// is longer ago than this.
+pub const DEFAULT_PASSIVE_CAP_MS: i64 =
+    crate::db::settings::DEFAULT_PASSIVE_CAP_H as i64 * 3_600_000;
 
 /// Batched segment writes are flushed at most this often, in monotonic
 /// heartbeat time (SPEC §3.2).
@@ -85,6 +90,8 @@ pub trait SegmentStore {
         description: Option<&str>,
         now_ms: i64,
     ) -> Result<AppId>;
+    /// How idle time in `app` is judged (SPEC §4.2).
+    fn idle_rules(&mut self, app: AppId) -> Result<IdleRules>;
     /// Id of a non-empty window title.
     fn title_id(&mut self, text: &str) -> Result<TitleId>;
     /// Ids of a site and, if given, a normalized URL on it (SPEC §5.1).
@@ -112,6 +119,10 @@ impl SegmentStore for Connection {
             repo::set_display_name_if_missing(self, id, name)?;
         }
         Ok(id)
+    }
+
+    fn idle_rules(&mut self, app: AppId) -> Result<IdleRules> {
+        repo::idle_rules(self, app)
     }
 
     fn title_id(&mut self, text: &str) -> Result<TitleId> {
@@ -171,6 +182,13 @@ pub struct Collector<S> {
     merger: Merger,
     window: Option<CachedWindow>,
     state: StateMachine,
+    /// Idle rules of the app last in front; read again at every flush, so
+    /// changed settings take effect.
+    rules: Option<(AppId, IdleRules)>,
+    /// Idle time is `afk` once the last input is longer ago than this.
+    passive_cap_ms: i64,
+    /// State of the current idle time, for the log; `None` while active.
+    idle_logged: Option<State>,
     pending: Pending,
     away: AwayFlags,
     /// Leaving away counts as input at that moment (SPEC §4.3).
@@ -222,7 +240,10 @@ impl<S: SegmentStore> Collector<S> {
             store,
             merger: Merger::new(),
             window: None,
-            state: StateMachine::new(DEFAULT_AFK_THRESHOLD_MS),
+            state: StateMachine::new(),
+            rules: None,
+            passive_cap_ms: DEFAULT_PASSIVE_CAP_MS,
+            idle_logged: None,
             pending: Pending::new(),
             away: AwayFlags::new(),
             input_floor_ms: i64::MIN,
@@ -250,6 +271,11 @@ impl<S: SegmentStore> Collector<S> {
         self.tab = None;
     }
 
+    /// Sets the passive cap (the `afk.passive_cap_h` setting).
+    pub fn set_passive_cap_hours(&mut self, hours: u32) {
+        self.passive_cap_ms = i64::from(hours) * 3_600_000;
+    }
+
     /// Records what a browser extension said; used from the next heartbeat.
     pub fn on_browser_event(&mut self, ev: &BrowserEvent) {
         self.browsers.on_event(ev);
@@ -271,6 +297,7 @@ impl<S: SegmentStore> Collector<S> {
     pub fn on_heartbeat(&mut self, hb: &Heartbeat) -> Result<()> {
         let processed = self.process_heartbeat(hb);
         let flushed = if self.flush_due(hb.mono_ms) {
+            self.rules = None;
             self.flush()
         } else {
             Ok(())
@@ -310,14 +337,27 @@ impl<S: SegmentStore> Collector<S> {
         if let Some(reason) = self.away.reason() {
             return self.merge(self.sample_start(hb.ts_ms), SampleKey::away(reason));
         }
+        let (mut key, window_signals) = self.sample_key(hb)?;
+        let rules = self.idle_rules(key.app_id)?;
         let input_ms = hb.input_ms().max(self.input_floor_ms);
-        let eval = self.state.tick(hb.ts_ms, input_ms);
+        let idle_ms = hb.ts_ms.saturating_sub(input_ms);
+        let eval = self.state.tick(hb.ts_ms, input_ms, rules.threshold_ms);
         if eval.input_advanced {
             self.pending.confirm(input_ms);
         }
-        // Passive policy is `none` until task 5.4: no signal is ever allowed.
-        let signal = PassiveReason::NONE;
-        let state = match eval.phase {
+        let signal = if idle_ms > self.passive_cap_ms {
+            PassiveReason::NONE
+        } else {
+            let mut signals = window_signals;
+            if hb.mic_active {
+                signals |= PassiveReason::MIC;
+            }
+            if self.browsers.video_playing(hb.ts_ms) {
+                signals |= PassiveReason::VIDEO;
+            }
+            rules.policy.filter(signals)
+        };
+        key.state = match eval.phase {
             Phase::Active => State::Active,
             Phase::Crossing => {
                 self.resolve_pending()?;
@@ -329,7 +369,7 @@ impl<S: SegmentStore> Collector<S> {
                     let exe = hb.window.as_ref().map_or("<none>", |w| w.exe_name.as_str());
                     tracing::info!(
                         exe,
-                        idle_ms = hb.ts_ms.saturating_sub(input_ms),
+                        idle_ms,
                         synthetic_age_ms,
                         "turned AFK with recent synthetic input"
                     );
@@ -338,13 +378,52 @@ impl<S: SegmentStore> Collector<S> {
             }
             Phase::Idle => state::idle_state(signal),
         };
-        let key = self.sample_key(hb, state)?;
+        self.log_idle(hb, key.state, signal, idle_ms);
         // After the rewrite, which may have replaced the open segment.
         let ts_ms = self.sample_start(hb.ts_ms);
-        if state == State::Active {
+        if key.state == State::Active {
             self.pending.push(ts_ms, key, signal);
         }
-        self.merge(ts_ms, key)
+        self.merge(ts_ms, key)?;
+        if key.state == State::Passive {
+            self.merger.add_reason(signal);
+        }
+        Ok(())
+    }
+
+    /// Logs when idle time starts and when it changes between `passive` and
+    /// `afk`, with the passive reason bits.
+    fn log_idle(&mut self, hb: &Heartbeat, state: State, signal: PassiveReason, idle_ms: i64) {
+        let idle = (state != State::Active).then_some(state);
+        if idle == self.idle_logged {
+            return;
+        }
+        self.idle_logged = idle;
+        if idle.is_some() {
+            let exe = hb.window.as_ref().map_or("<none>", |w| w.exe_name.as_str());
+            tracing::info!(
+                exe,
+                state = state.as_str(),
+                reasons = signal.0,
+                idle_ms,
+                "idle"
+            );
+        }
+    }
+
+    /// The idle rules of the app in front; the defaults without one.
+    fn idle_rules(&mut self, app: Option<AppId>) -> Result<IdleRules> {
+        let Some(app) = app else {
+            return Ok(IdleRules::for_kind(AppKind::App));
+        };
+        match self.rules {
+            Some((known, rules)) if known == app => Ok(rules),
+            _ => {
+                let rules = self.store.idle_rules(app)?;
+                self.rules = Some((app, rules));
+                Ok(rules)
+            }
+        }
     }
 
     /// Where a sample taken at `ts_ms` starts: never before the open
@@ -657,10 +736,12 @@ impl<S: SegmentStore> Collector<S> {
         }
     }
 
-    fn sample_key(&mut self, hb: &Heartbeat, state: State) -> Result<SampleKey> {
+    /// The key of a heartbeat (as `active`) and the passive signals of the
+    /// window in front itself: its sound and fullscreen.
+    fn sample_key(&mut self, hb: &Heartbeat) -> Result<(SampleKey, PassiveReason)> {
         let mut key = SampleKey {
             layer: Layer::Main,
-            state,
+            state: State::Active,
             app_id: None,
             title_id: None,
             url_id: None,
@@ -671,8 +752,10 @@ impl<S: SegmentStore> Collector<S> {
         };
         // Desktop, minimized or no window: used time without an app (SPEC §3.1).
         let Some(w) = &hb.window else {
-            return Ok(key);
+            return Ok((key, PassiveReason::NONE));
         };
+        let mut audible = hb.audio_focused;
+        let mut fullscreen = hb.fullscreen;
         key.app_id = Some(self.app_id(w, hb.ts_ms)?);
         // A browser's native dialog (not a Chromium frame) is no extension
         // data, never private time (task 4.9.1).
@@ -687,8 +770,16 @@ impl<S: SegmentStore> Collector<S> {
             // without its title, which may be an incognito page's.
             Attribution::Unreported => {}
             // Incognito / InPrivate: the browser, nothing else (SPEC §6.6).
-            Attribution::Private => key.private = true,
+            Attribution::Private => {
+                key.private = true;
+                fullscreen = false; // as for a tab
+            }
             Attribution::Tab(tab) => {
+                // The tab's own sound, not a background tab's. Fullscreen
+                // says nothing here: the extension reports a playing video,
+                // and a paused one is AFK (SPEC §4.2.1).
+                audible = tab.audible;
+                fullscreen = false;
                 // A steady tab costs two compares, no allocation.
                 let cached = self
                     .tab
@@ -706,7 +797,14 @@ impl<S: SegmentStore> Collector<S> {
                 key.title_id = title_id;
             }
         }
-        Ok(key)
+        let mut signals = PassiveReason::NONE;
+        if audible {
+            signals |= PassiveReason::AUDIO;
+        }
+        if fullscreen {
+            signals |= PassiveReason::FULLSCREEN;
+        }
+        Ok((key, signals))
     }
 
     /// The app id of `w`, cached while the same window stays in front.
@@ -815,6 +913,10 @@ mod tests {
         clock: FakeClock,
         collector: Collector<S>,
         last_input_ms: i64,
+        /// Passive signals of the following heartbeats.
+        audio: bool,
+        fullscreen: bool,
+        mic: bool,
     }
 
     impl Harness {
@@ -829,6 +931,9 @@ mod tests {
                 clock: FakeClock::new(T0),
                 collector: Collector::new(store),
                 last_input_ms: T0,
+                audio: false,
+                fullscreen: false,
+                mic: false,
             }
         }
 
@@ -849,9 +954,9 @@ mod tests {
                 last_input_ms: self.last_input_ms,
                 last_gamepad_ms: None,
                 last_synthetic_ms: None,
-                audio_focused: false,
-                fullscreen: false,
-                mic_active: false,
+                audio_focused: self.audio,
+                fullscreen: self.fullscreen,
+                mic_active: self.mic,
                 audible_others: Vec::new(),
             };
             let res = self.collector.on_heartbeat(&hb);
@@ -1187,6 +1292,222 @@ mod tests {
         );
     }
 
+    // ---- SPEC §4.4 cases 5-7, 16-18: passive ------------------------------
+
+    impl Harness {
+        /// `(start s, end s, state, passive reasons)` of the stored rows.
+        fn states(&mut self) -> Vec<(i64, i64, String, u8)> {
+            self.collector.flush().expect("flush");
+            let mut stmt = self
+                .collector
+                .store()
+                .prepare(
+                    "SELECT start_ms, end_ms, state, passive_reason FROM segments \
+                     ORDER BY start_ms",
+                )
+                .expect("prepare");
+            stmt.query_map([], |r| {
+                Ok((
+                    (r.get::<_, i64>(0)? - T0) / 1000,
+                    (r.get::<_, i64>(1)? - T0) / 1000,
+                    r.get(2)?,
+                    r.get(3)?,
+                ))
+            })
+            .expect("query")
+            .collect::<rusqlite::Result<_>>()
+            .expect("rows")
+        }
+
+        fn video(&mut self, playing: bool) {
+            self.browser(BrowserEventKind::Message(ExtMessage::Video { playing }));
+        }
+    }
+
+    fn st(start: i64, end: i64, state: &str, reasons: u8) -> (i64, i64, String, u8) {
+        (start, end, state.into(), reasons)
+    }
+
+    #[test]
+    fn case5_audio_without_input_is_passive_back_to_the_last_input() {
+        let mut h = Harness::new();
+        let w = window("vlc.exe", "x");
+        h.audio = true;
+        h.ticks(20, Some(&w), true); // last input at 19 s
+        h.ticks(200, Some(&w), false);
+        assert_eq!(
+            h.states(),
+            [st(0, 19, "active", 0), st(19, 220, "passive", 1)]
+        );
+    }
+
+    #[test]
+    fn audio_that_stops_splits_idle_time_into_passive_and_afk() {
+        let mut h = Harness::new();
+        let w = window("vlc.exe", "x");
+        h.tick(Some(&w), true);
+        h.audio = true;
+        h.ticks(99, Some(&w), false); // [1, 100)
+        h.audio = false;
+        h.ticks(100, Some(&w), false); // [100, 200), crossing at 180
+        h.audio = true;
+        h.ticks(10, Some(&w), false);
+        assert_eq!(
+            h.states(),
+            [
+                st(0, 1, "afk", 0), // before the sound started
+                st(1, 100, "passive", 1),
+                st(100, 200, "afk", 0),
+                st(200, 210, "passive", 1),
+            ]
+        );
+    }
+
+    #[test]
+    fn case6_game_with_audio_and_fullscreen_is_afk_after_60_s() {
+        let mut h = Harness::new();
+        let w = window("aion2.exe", "Game");
+        (h.audio, h.fullscreen) = (true, true);
+        h.ticks(10, Some(&w), true); // last input at 9 s
+        h.ticks(59, Some(&w), false); // idle 59 s at 68 s
+        assert_eq!(h.states(), [st(0, 69, "active", 0)]);
+        h.ticks(2, Some(&w), false);
+        assert_eq!(h.states(), [st(0, 9, "active", 0), st(9, 71, "afk", 0)]);
+    }
+
+    #[test]
+    fn case7_game_with_an_open_mic_is_passive() {
+        let mut h = Harness::new();
+        let w = window("aion2.exe", "Game");
+        (h.audio, h.fullscreen, h.mic) = (true, true, true);
+        h.ticks(10, Some(&w), true);
+        h.ticks(60, Some(&w), false);
+        assert_eq!(
+            h.states(),
+            [st(0, 9, "active", 0), st(9, 70, "passive", 4)],
+            "only the mic is a reason"
+        );
+    }
+
+    #[test]
+    fn case16_a_silent_video_is_passive_whatever_is_in_front() {
+        for (w, threshold) in [
+            (chrome("Song - YouTube"), 300),
+            (window("code.exe", "x"), 180),
+            (window("aion2.exe", "Game"), 60),
+        ] {
+            let mut h = Harness::new();
+            h.hello();
+            h.tab("https://www.youtube.com/watch?v=a", "Song - YouTube");
+            h.video(true);
+            h.tick(Some(&w), true);
+            h.ticks(threshold - 1, Some(&w), false);
+            assert_eq!(
+                h.states().last().expect("row").2,
+                "active",
+                "{}",
+                w.exe_name
+            );
+            h.ticks(10, Some(&w), false);
+            assert_eq!(
+                h.states(),
+                [st(0, threshold as i64 + 10, "passive", 8)],
+                "{}",
+                w.exe_name
+            );
+        }
+    }
+
+    #[test]
+    fn case17_a_paused_fullscreen_video_is_afk() {
+        let mut h = Harness::new();
+        let w = chrome("Song - YouTube");
+        h.hello();
+        h.tab("https://www.youtube.com/watch?v=a", "Song - YouTube");
+        h.video(true);
+        // A background tab's music (process audio) does not count either.
+        (h.fullscreen, h.audio) = (true, true);
+        h.ticks(400, Some(&w), false);
+        h.video(false);
+        h.ticks(100, Some(&w), false);
+        assert_eq!(
+            h.states(),
+            [st(0, 405, "passive", 8), st(405, 500, "afk", 0)],
+            "5 s hold, then AFK"
+        );
+    }
+
+    #[test]
+    fn fullscreen_counts_for_a_browser_without_the_extension() {
+        let mut h = Harness::new();
+        h.fullscreen = true;
+        h.ticks(310, Some(&chrome("Song - YouTube")), false);
+        assert_eq!(h.states(), [st(0, 310, "passive", 2)]);
+    }
+
+    #[test]
+    fn case18_the_passive_cap_ends_passive_and_input_starts_over() {
+        let mut h = Harness::new();
+        let w = window("vlc.exe", "x");
+        h.collector.set_passive_cap_hours(1);
+        (h.audio, h.mic) = (true, true);
+        h.tick(Some(&w), true);
+        h.ticks(3700, Some(&w), false);
+        h.ticks(5, Some(&w), true);
+        assert_eq!(
+            h.states(),
+            [
+                st(0, 3601, "passive", 5),
+                st(3601, 3701, "afk", 0),
+                st(3701, 3706, "active", 0),
+            ]
+        );
+    }
+
+    #[test]
+    fn the_default_cap_is_three_hours() {
+        let mut h = Harness::new();
+        h.audio = true;
+        let w = window("vlc.exe", "x");
+        h.ticks(3 * 3600 + 11, Some(&w), false);
+        assert_eq!(
+            h.states(),
+            [st(0, 10_801, "passive", 1), st(10_801, 10_811, "afk", 0)]
+        );
+    }
+
+    #[test]
+    fn policy_none_ignores_every_signal_and_is_picked_up_while_running() {
+        let mut h = Harness::new();
+        let w = window("vlc.exe", "x");
+        h.hello();
+        h.video(true);
+        (h.audio, h.mic, h.fullscreen) = (true, true, true);
+        h.ticks(200, Some(&w), false);
+        h.collector
+            .store()
+            .execute("UPDATE apps SET passive_policy = 'none'", [])
+            .expect("policy");
+        h.ticks(20, Some(&w), false);
+        let states = h.states();
+        assert_eq!(states.len(), 2, "{states:?}");
+        assert_eq!((states[0].2.as_str(), states[0].3), ("passive", 15));
+        assert!(states[0].1 <= 211, "within one flush: {states:?}");
+        assert_eq!(states[1].2, "afk");
+    }
+
+    #[test]
+    fn reasons_add_up_without_splitting_the_segment() {
+        let mut h = Harness::new();
+        let w = window("vlc.exe", "x");
+        h.audio = true;
+        h.ticks(200, Some(&w), false);
+        assert_eq!(h.states(), [st(0, 200, "passive", 1)]);
+        (h.audio, h.mic) = (false, true);
+        h.ticks(10, Some(&w), false);
+        assert_eq!(h.states(), [st(0, 210, "passive", 5)]);
+    }
+
     // ---- SPEC §4.4 case 8 -------------------------------------------------
 
     #[test]
@@ -1306,6 +1627,10 @@ mod tests {
             now_ms: i64,
         ) -> Result<AppId> {
             self.counted(|c| c.app_id(exe_name, exe_path, description, now_ms))
+        }
+
+        fn idle_rules(&mut self, app: AppId) -> Result<IdleRules> {
+            self.counted(|c| c.idle_rules(app))
         }
 
         fn title_id(&mut self, text: &str) -> Result<TitleId> {
@@ -1953,6 +2278,11 @@ mod tests {
                 ms: i64,
             },
             Event(SystemEventKind),
+            /// The passive signals from here on.
+            Signals {
+                audio: bool,
+                mic: bool,
+            },
             Flush,
         }
 
@@ -1982,6 +2312,7 @@ mod tests {
                 2 => prop_oneof![-4_000..4_000i64, -600_000..600_000i64]
                     .prop_map(|ms| Op::Jump { ms }),
                 5 => event_kind().prop_map(Op::Event),
+                2 => any::<(bool, bool)>().prop_map(|(audio, mic)| Op::Signals { audio, mic }),
                 1 => Just(Op::Flush),
             ]
         }
@@ -2005,7 +2336,7 @@ mod tests {
                 None,
                 Some(window("code.exe", "a.rs - Code")),
                 Some(window("code.exe", "b.rs - Code")),
-                Some(window("chrome.exe", "Docs")),
+                Some(window("aion2.exe", "Game")),
             ];
             let mut h = Harness::new();
             for op in ops {
@@ -2017,6 +2348,7 @@ mod tests {
                     Op::Skip { ms } | Op::Nudge { ms } => h.skip(ms),
                     Op::Jump { ms } => h.clock.jump_wall(ms),
                     Op::Event(kind) => h.event(kind),
+                    Op::Signals { audio, mic } => (h.audio, h.mic) = (audio, mic),
                     Op::Flush => h.collector.flush().expect("flush"),
                 }
             }

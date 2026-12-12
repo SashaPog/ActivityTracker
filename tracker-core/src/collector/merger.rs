@@ -5,7 +5,7 @@
 //! and starts a new one.
 
 use crate::error::Result;
-use crate::model::{HEARTBEAT_MS, SampleKey, Segment, SegmentId};
+use crate::model::{HEARTBEAT_MS, PassiveReason, SampleKey, Segment, SegmentId};
 
 /// The largest gap (`sample.ts - open.end_ms`) that still merges (SPEC §3.2).
 pub const MERGE_GAP_MS: i64 = 3000;
@@ -33,6 +33,14 @@ impl Merger {
     /// The segment currently being extended.
     pub fn open(&self) -> Option<&Segment> {
         self.open.as_ref()
+    }
+
+    /// Adds passive reasons to the open segment. They are not part of its
+    /// key: video and audio come and go without splitting the time.
+    pub fn add_reason(&mut self, reason: PassiveReason) {
+        if let Some(open) = &mut self.open {
+            open.passive_reason |= reason;
+        }
     }
 
     /// Records the row id the writer gave the open segment.
