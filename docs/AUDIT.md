@@ -412,7 +412,7 @@ Added in R.9 (2026-12-12). Every finding is fixed, has a task in [`TASKS.md`](TA
 | T4 | R.10.3 |
 | T5 | R.12.6, R.15.4 |
 | T6 | R.11.2 (all crates), 6.3 |
-| T7 | R.10.1 |
+| T7 | Fixed in R.10.1 |
 | L1, L3 | Fixed in R.0 |
 | L2, L4 | R.19.2 |
 | L5 | **Won't fix.** Window titles can be in these scripts, and the fonts cost little |

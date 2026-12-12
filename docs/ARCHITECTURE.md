@@ -57,7 +57,7 @@ Lines, including tests: `tracker-core` 22,705; `app/src` 10,241; `app/src-tauri`
 | Module | Responsibility |
 |---|---|
 | `model` | `Heartbeat`, `SampleKey`, `Segment`, states, layers, ids; also `Clock` and its implementations, and the built-in browser, music and game lists |
-| `collector` | `mod.rs`: the `Collector`. Parts: `merger` (equal samples → one segment), `state` (active/idle), `pending` (time since the last input), `away`, `browser` (which tab a window shows), `background` (watch and audio layers), `live` (snapshot, sessions) |
+| `collector` | `mod.rs`: the `Collector`. Parts: `merger` (equal samples → one segment), `state` (active/idle), `pending` (time since the last input), `away`, `browser` (which tab a window shows), `background` (watch and audio layers), `live` (snapshot, sessions). Its tests: `collector/tests.rs` |
 | `runtime` | Starts the sampler and collector threads, owns the channel, pause and stop |
 | `browser` | `protocol`, `hub` (connections), `pipe_server`, `registration` (manifest and HKCU keys), `url`, `psl` |
 | `db` | `schema` (2 migrations), `repo` (writes), `settings`, `backup` |

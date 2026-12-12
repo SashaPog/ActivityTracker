@@ -60,7 +60,6 @@
     {"rule":"clippy::too_many_arguments","file":"app/src-tauri/src/commands.rs","name":"stats_block_detail","value":6,"audit":"S8"},
     {"rule":"clippy::too_many_arguments","file":"app/src-tauri/src/commands.rs","name":"top_in","value":6,"audit":"S8"},
     {"rule":"clippy::too_many_arguments","file":"tracker-core/src/collector/live.rs","name":"push_clipped","value":6,"audit":"S8"},
-    {"rule":"clippy::too_many_arguments","file":"tracker-core/src/collector/mod.rs","name":"tests::bg","value":6,"audit":"S8"},
     {"rule":"clippy::too_many_arguments","file":"tracker-core/src/overlay/view.rs","name":"overlay_data","value":6,"audit":"S8"},
     {"rule":"clippy::too_many_arguments","file":"tracker-core/src/overlay/view.rs","name":"tests::seg","value":6,"audit":"S8"},
     {"rule":"clippy::too_many_arguments","file":"tracker-core/src/runtime.rs","name":"run_sampler","value":6,"audit":"S8"},
