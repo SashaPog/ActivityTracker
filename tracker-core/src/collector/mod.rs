@@ -870,24 +870,26 @@ impl<S: SegmentStore> Collector<S> {
         let mut audible = hb.audio_focused;
         let mut fullscreen = hb.fullscreen;
         key.app_id = Some(self.app_id(w, hb.ts_ms)?);
-        // A browser's native dialog (not a Chromium frame) is no extension
-        // data, never private time (task 4.9.1).
-        let attribution = if browser::browser_names(&w.exe_name).is_empty() || !w.chromium_frame {
-            Attribution::NoData
+        let attribution = if browser::browser_names(&w.exe_name).is_empty() {
+            None
+        } else if w.chromium_frame {
+            Some(self.browsers.attribute(&w.exe_name, &w.title, hb.ts_ms))
         } else {
-            self.browsers.attribute(&w.exe_name, &w.title, hb.ts_ms)
+            // A browser's native dialog is never private time (task 4.9.1).
+            Some(Attribution::Unconfirmed)
         };
         match attribution {
-            Attribution::NoData => key.title_id = self.window_title_id(w)?,
-            // A window no extension reports (task 4.12): "No site data",
-            // without its title, which may be an incognito page's.
-            Attribution::Unreported => {}
+            // Not a browser.
+            None => key.title_id = self.window_title_id(w)?,
+            // "No site data", without the title: it may be an incognito
+            // page's whose report is still on its way (task R.0.2).
+            Some(Attribution::Unconfirmed) => {}
             // Incognito / InPrivate: the browser, nothing else (SPEC §6.6).
-            Attribution::Private => {
+            Some(Attribution::Private) => {
                 key.private = true;
                 fullscreen = false; // as for a tab
             }
-            Attribution::Tab(tab) => {
+            Some(Attribution::Tab(tab)) => {
                 // The tab's own sound, not a background tab's. Fullscreen
                 // says nothing here: the extension reports a playing video,
                 // and a paused one is AFK (SPEC §4.2.1).
@@ -1194,7 +1196,7 @@ mod tests {
     fn app_switch_and_back_reuses_dictionary_ids() {
         let mut h = Harness::new();
         let a = window("code.exe", "a.rs - Code");
-        let b = window("chrome.exe", "Docs");
+        let b = window("slack.exe", "Docs");
         h.ticks(5, Some(&a), true);
         h.ticks(5, Some(&b), true);
         h.ticks(5, Some(&a), true);
@@ -2120,7 +2122,7 @@ mod tests {
     fn clock_jump_back_inside_the_open_segment_never_shrinks_it() {
         let mut h = Harness::new();
         let w = window("code.exe", "x");
-        let b = window("chrome.exe", "y");
+        let b = window("slack.exe", "y");
         h.ticks(20, Some(&w), true); // [0, 20)
         h.clock.jump_wall(-10_000); // wall 10 s
         h.ticks(5, Some(&b), true); // 10..=14 s: before the floor, dropped
@@ -2135,7 +2137,7 @@ mod tests {
             [
                 row(0, 20, "active", "code.exe", "x"),
                 away(20, 25),
-                row(25, 30, "active", "chrome.exe", "y"),
+                row(25, 30, "active", "slack.exe", "y"),
             ]
         );
     }
@@ -3561,25 +3563,65 @@ mod tests {
         assert_eq!(urls, 2);
     }
 
+    /// Every text in `titles`: what no privacy rule can take back.
+    fn titles(h: &Harness) -> Vec<String> {
+        h.collector
+            .store()
+            .prepare("SELECT text FROM titles ORDER BY id")
+            .expect("prepare")
+            .query_map([], |r| r.get(0))
+            .expect("query")
+            .collect::<std::result::Result<_, _>>()
+            .expect("rows")
+    }
+
+    /// Task R.0.2: without an extension nothing says whether the window is
+    /// incognito, so no browser title is stored; other apps keep theirs.
     #[test]
-    fn without_extension_data_the_window_title_is_kept() {
+    fn without_an_extension_no_browser_title_is_stored() {
         let mut h = Harness::new();
         h.ticks(2, Some(&chrome("Some page")), true);
+        h.ticks(1, Some(&window("code.exe", "main.rs")), true);
+        let rows = h.web_rows();
+        assert_eq!(rows[0], (0, 2, None, None, None, false));
+        assert_eq!(titles(&h), ["main.rs"]);
+    }
+
+    /// Task R.0.2: an incognito window in front before its report arrives.
+    #[test]
+    fn a_late_incognito_report_leaks_no_title() {
+        let mut h = Harness::new();
+        h.hello();
+        // Connected, no tab reported yet.
+        h.ticks(1, Some(&chrome("Secret")), true);
+        h.tab("https://a.example/", "A");
+        h.ticks(5, Some(&chrome("A")), true);
+        // The last report is 5 s old and of another window.
+        h.ticks(2, Some(&chrome("Secret")), true);
+        h.browser(BrowserEventKind::Message(ExtMessage::Incognito { ts: 0 }));
+        h.ticks(2, Some(&chrome("Secret")), true);
+        // The extension is reloaded while the window stays in front.
+        h.browser(BrowserEventKind::Disconnected);
+        h.ticks(2, Some(&chrome("Secret")), true);
         assert_eq!(
             h.web_rows(),
-            vec![(
-                0,
-                2,
-                None,
-                None,
-                Some("Some page - Google Chrome".into()),
-                false
-            )]
+            vec![
+                (0, 1, None, None, None, false),
+                web(1, 6, "a.example", "https://a.example/", "A"),
+                (6, 8, None, None, None, false),
+                (8, 10, None, None, None, true),
+                (10, 12, None, None, None, false),
+            ]
+        );
+        assert_eq!(
+            titles(&h),
+            ["A"],
+            "the incognito title never reaches the DB"
         );
     }
 
     #[test]
-    fn stale_tab_data_falls_back_to_the_window_title() {
+    fn stale_tab_data_stores_no_window_title() {
         let mut h = Harness::new();
         h.hello();
         h.tab("https://a.example/", "A");
@@ -3588,10 +3630,8 @@ mod tests {
         let rows = h.web_rows();
         assert_eq!(rows[0].2.as_deref(), Some("a.example"));
         assert_eq!(rows.last().and_then(|r| r.2.clone()), None);
-        assert_eq!(
-            rows.last().and_then(|r| r.4.clone()).as_deref(),
-            Some("Other - Google Chrome")
-        );
+        assert_eq!(rows.last().and_then(|r| r.4.clone()), None);
+        assert_eq!(titles(&h), ["A"]);
     }
 
     #[test]
@@ -3611,8 +3651,8 @@ mod tests {
     }
 
     /// Task 4.9.1: Chrome's own dialogs (folder picker, Save as, print)
-    /// take the focus, so the extension sends `focus_none`; they are no
-    /// extension data with their window title, not private time.
+    /// take the focus, so the extension sends `focus_none`; they are "No
+    /// site data" without a title, not private time.
     #[test]
     fn browser_dialogs_are_not_private_time() {
         let mut h = Harness::new();
@@ -3629,14 +3669,7 @@ mod tests {
         assert_eq!(
             h.web_rows(),
             vec![
-                (
-                    0,
-                    2,
-                    None,
-                    None,
-                    Some("Select the extension directory.".into()),
-                    false
-                ),
+                (0, 2, None, None, None, false),
                 (2, 3, None, None, None, true),
             ]
         );

@@ -7,13 +7,13 @@
 //!    (several match: the newest);
 //! 2. else the newest instance that claims the focus decides: `incognito`
 //!    → private browsing (§6.6); a tab under 2 s old, or with the
-//!    extension's popup open (task 4.7.1) → that tab; an older tab → no
-//!    extension data with the window title (a navigation in progress);
-//! 3. no instance claims it, but some are connected (all report
-//!    `focus_none`) → a window no extension reports: a profile without the
-//!    extension, or incognito without "Allow in Incognito". It is "No site
-//!    data" and its title is not stored;
-//! 4. no instance of that browser at all → no extension data, window title.
+//!    extension's popup open (task 4.7.1) → that tab;
+//! 3. else nothing confirms what the window shows: an older tab (a
+//!    navigation, or an incognito window whose report is still on its way),
+//!    only `focus_none` (a profile without the extension, or incognito
+//!    without "Allow in Incognito"), or no extension at all. It is "No site
+//!    data" and its title is never stored: it may be an incognito page's
+//!    (task R.0.2).
 
 use std::collections::BTreeMap;
 use std::sync::Arc;
@@ -115,13 +115,9 @@ struct Instance {
 /// What a browser window in front shows.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Attribution<'a> {
-    /// No extension data (none connected, or a stale tab): the window
-    /// title is stored.
-    NoData,
-    /// A window no connected extension reports (task 4.12): a profile
-    /// without the extension, or incognito the extension may not see.
-    /// "No site data", and the title is not stored (it may be incognito).
-    Unreported,
+    /// No fresh report says what the window shows. "No site data", and the
+    /// title is not stored (it may be incognito).
+    Unconfirmed,
     /// An extension reported an incognito/InPrivate window: no title, no URL.
     Private,
     Tab(&'a Tab),
@@ -313,16 +309,7 @@ impl BrowserTabs {
             {
                 Attribution::Tab(tab)
             }
-            Some(_) => Attribution::NoData,
-            // Connected, but every instance says the window is not its own.
-            None if self.instances.values().any(|i| {
-                i.browser.as_deref().is_some_and(|b| names.contains(&b))
-                    && matches!(i.last, Some(Last::FocusNone(_)))
-            }) =>
-            {
-                Attribution::Unreported
-            }
-            None => Attribution::NoData,
+            _ => Attribution::Unconfirmed,
         }
     }
 }
@@ -402,7 +389,7 @@ mod tests {
         );
         assert_eq!(
             tabs.attribute("chrome.exe", window, 3000),
-            Attribution::NoData
+            Attribution::Unconfirmed
         );
     }
 
@@ -458,7 +445,7 @@ mod tests {
         msg(&mut tabs, 1, 3000, ExtMessage::FocusNone { ts: 3000 });
         assert_eq!(
             tabs.attribute("msedge.exe", "InPrivate - Microsoft Edge", 3500),
-            Attribution::Unreported
+            Attribution::Unconfirmed
         );
     }
 
@@ -473,11 +460,11 @@ mod tests {
         msg(&mut tabs, 1, 1100, ExtMessage::FocusNone { ts: 1100 });
         assert_eq!(
             tabs.attribute("chrome.exe", "Other - Google Chrome", 1200),
-            Attribution::Unreported
+            Attribution::Unconfirmed
         );
         assert_eq!(
             tabs.attribute("chrome.exe", "Other - Google Chrome", 90_000),
-            Attribution::Unreported
+            Attribution::Unconfirmed
         );
     }
 
@@ -498,10 +485,10 @@ mod tests {
             url_of(tabs.attribute("chrome.exe", "Loading… - Google Chrome", 1500)),
             Some("https://home.example/")
         );
-        // Still mismatching after 2 s: no extension data (window title).
+        // Still mismatching after 2 s: not confirmed any more.
         assert_eq!(
             tabs.attribute("chrome.exe", "Loading… - Google Chrome", 4000),
-            Attribution::NoData
+            Attribution::Unconfirmed
         );
         // Profile 3 opens an incognito window: private, whatever the others.
         msg(&mut tabs, 2, 5000, ExtMessage::FocusNone { ts: 5000 });
@@ -522,22 +509,25 @@ mod tests {
     #[test]
     fn other_browsers_and_missing_extensions_have_no_data() {
         let mut tabs = BrowserTabs::default();
-        assert_eq!(tabs.attribute("chrome.exe", "x", 0), Attribution::NoData);
+        assert_eq!(
+            tabs.attribute("chrome.exe", "x", 0),
+            Attribution::Unconfirmed
+        );
         hello(&mut tabs, 1, "edge");
         tab(&mut tabs, 1, 1000, "https://a.example/", "A");
         assert_eq!(
             tabs.attribute("chrome.exe", "A - Google Chrome", 1001),
-            Attribution::NoData
+            Attribution::Unconfirmed
         );
         assert_eq!(
             tabs.attribute("notepad.exe", "A", 1001),
-            Attribution::NoData
+            Attribution::Unconfirmed
         );
         // Connected but no tab yet.
         hello(&mut tabs, 2, "chrome");
         assert_eq!(
             tabs.attribute("chrome.exe", "A - Google Chrome", 1001),
-            Attribution::NoData
+            Attribution::Unconfirmed
         );
     }
 
@@ -568,7 +558,7 @@ mod tests {
         tabs.on_event(&ev(1, 1500, BrowserEventKind::Disconnected));
         assert_eq!(
             tabs.attribute("chrome.exe", "A - Google Chrome", 1600),
-            Attribution::NoData
+            Attribution::Unconfirmed
         );
         assert!(tabs.is_empty());
     }
@@ -605,10 +595,10 @@ mod tests {
             let a = tabs.attribute("chrome.exe", "Activity Tracker", s * 1000 + 500);
             assert_eq!(url_of(a), Some("https://www.youtube.com/"), "at {s} s");
         }
-        // Closed: after the grace the mismatch is no extension data again.
+        // Closed: after the grace the mismatch is not confirmed again.
         assert_eq!(
             tabs.attribute("chrome.exe", "Activity Tracker", 10_000 + POPUP_OPEN_MS),
-            Attribution::NoData
+            Attribution::Unconfirmed
         );
         // A matching title is unaffected.
         assert!(matches!(
@@ -638,13 +628,19 @@ mod tests {
         hello(&mut tabs, 1, "chrome");
         msg(&mut tabs, 1, 100, ExtMessage::Incognito { ts: 100 });
         assert_eq!(tabs.attribute("chrome.exe", "x", 200), Attribution::Private);
-        // The extension is reloaded: its port closes. No extension data,
+        // The extension is reloaded: its port closes. Not confirmed, and
         // not private time.
         tabs.on_event(&ev(1, 300, BrowserEventKind::Disconnected));
-        assert_eq!(tabs.attribute("chrome.exe", "x", 400), Attribution::NoData);
+        assert_eq!(
+            tabs.attribute("chrome.exe", "x", 400),
+            Attribution::Unconfirmed
+        );
         // The new instance has said hello but sent no tab yet: no data.
         hello(&mut tabs, 2, "chrome");
-        assert_eq!(tabs.attribute("chrome.exe", "x", 500), Attribution::NoData);
+        assert_eq!(
+            tabs.attribute("chrome.exe", "x", 500),
+            Attribution::Unconfirmed
+        );
     }
 
     #[test]

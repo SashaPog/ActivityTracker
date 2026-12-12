@@ -230,7 +230,7 @@ Owner request after 0.5.0, in five steps. Only step 1 (R.1) and the quick fixes 
 - [ ] **R.0 Quick fixes from the audit** (owner, after R.1). One commit each; IDs are those of `docs/AUDIT.md`. Owner decisions: O1 is high (privacy is the core promise); data of a switched-off feature is kept and shown, the feature writes nothing new, and switching privacy off never reveals hidden names.
   - [x] **R.0.1 Toolchain (R10, L3).** The correct `rust-version`; the yanked `serde` versions updated.
     *Done when:* `rust-version` is the real minimum of the code and the locked crates; `cargo audit` or the lock file shows no yanked `serde`.
-  - [ ] **R.0.2 Browser titles (O1).** A browser window's title is never stored before its tab is confirmed: no fresh report → no title, as for windows no extension reports.
+  - [x] **R.0.2 Browser titles (O1).** A browser window's title is never stored before its tab is confirmed: no fresh report → no title, as for windows no extension reports.
     *Done when:* tests cover a late incognito report, another profile's older tab, a connected extension without a tab, and no extension; no title reaches `titles`.
   - [ ] **R.0.3 Database can't be opened (R1).** A clear message box (damaged, newer version, other), then exit.
     *Done when:* tests cover each message; a damaged and a newer file are tried with a real build.
@@ -254,7 +254,7 @@ Owner request after 0.5.0, in five steps. Only step 1 (R.1) and the quick fixes 
   *Done when:* tests: round-trip DPAPI, a stable hash for the same salt/input, different hashes for different salts.
 - [ ] **6.2 Rule engine.** `privacy/rules.rs`: matching (`url`/`domain` with wildcard/`title`/`app`), precedence, ignore-beats-alias; a pure function `apply(sample) → FilteredSample` implementing the §6.3 table.
   *Done when:* a table-driven test covers every row of §6.3 and every precedence case.
-- [ ] **6.3 Collector integration.** The filter runs before merging/storage and on the live tray sample; blacklist; incognito/`focus_none` handling; extension-disconnected title suppression (§6.6); logging scrubbed.
+- [ ] **6.3 Collector integration.** The filter runs before merging/storage and on the live tray sample; blacklist; incognito/`focus_none` handling; (browser titles without a confirmed tab are already never stored, R.0.2); logging scrubbed.
   *Done when:* tests assert that no title, URL or app of an ignored/aliased target reaches the writer; a grep test of the log output in a scripted run finds no test titles.
 - [ ] **6.4 PIN.** Argon2id set/verify, unlock session (5 min / window close), throttling with persisted lockout, 🔒 checks on commands.
   *Done when:* tests cover the lockout doubling and that locked commands return `PinRequired`.
