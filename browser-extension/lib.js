@@ -201,6 +201,22 @@ export function incognitoMessage(now) {
  */
 export const VIDEO_STALE_MS = 15_000;
 
+/**
+ * The tabs that were open before the extension started: Chrome runs the
+ * manifest's content scripts only in pages loaded afterwards, so `video.js`
+ * is run in these too (task 5.4.1). A discarded tab loads again when shown
+ * and gets it then.
+ * @param {{id?: number | undefined, url?: string | undefined, discarded?: boolean}[]} tabs
+ * @returns {number[]}
+ */
+export function tabsToInject(tabs) {
+  return tabs.flatMap((t) =>
+    t.id !== undefined && t.discarded !== true && /^https?:/.test(t.url ?? "")
+      ? [t.id]
+      : [],
+  );
+}
+
 /** The pages (tab and frame) where a visible video plays (SPEC §4.2.1). */
 export class VideoPages {
   /** @type {Map<string, {tabId: number, at: number}>} */

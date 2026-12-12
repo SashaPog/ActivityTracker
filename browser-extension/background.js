@@ -22,6 +22,7 @@ import {
   nextBackoff,
   onFocusAction,
   reportKey,
+  tabsToInject,
   videoMessage,
 } from "./lib.js";
 
@@ -141,6 +142,23 @@ function sendVideo() {
   if (playing === lastVideo) return;
   lastVideo = playing;
   send(videoMessage(playing));
+}
+
+/**
+ * Runs `video.js` in the pages already open (SPEC §4.2.1). On every start of
+ * the service worker: a copy that still works there is replaced.
+ */
+async function injectVideoScript() {
+  for (const tabId of tabsToInject(await chrome.tabs.query({}))) {
+    chrome.scripting
+      .executeScript({
+        target: { tabId, allFrames: true },
+        files: ["video.js"],
+      })
+      .catch(() => {
+        // A page no extension may touch (the web store), or a closed tab.
+      });
+  }
 }
 
 /** @param {unknown} msg */
@@ -301,3 +319,4 @@ chrome.runtime.onMessage.addListener(
 );
 
 connect();
+void injectVideoScript();

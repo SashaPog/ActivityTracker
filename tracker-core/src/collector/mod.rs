@@ -1418,6 +1418,51 @@ mod tests {
         }
     }
 
+    /// Task 5.4.1, the owner's failed check 1: the extension says `playing`
+    /// once, then only keepalives.
+    #[test]
+    fn seven_minutes_of_muted_video_in_the_focused_tab_are_passive() {
+        let mut h = Harness::new();
+        let w = chrome("Song - YouTube");
+        h.hello();
+        h.tab("https://www.youtube.com/watch?v=a", "Song - YouTube");
+        h.ticks(10, Some(&w), true); // last input at 9 s
+        h.video(true);
+        for _ in 0..21 {
+            h.browser(BrowserEventKind::Message(ExtMessage::Keepalive { ts: 0 }));
+            h.ticks(20, Some(&w), false);
+        }
+        let states = h.states();
+        assert_eq!(
+            states.last(),
+            Some(&st(10, 430, "passive", 8)),
+            "{states:?}"
+        );
+    }
+
+    /// Task 5.4.1, the owner's failed check 3: the browser on the other
+    /// monitor reports `focus_none`, its video goes on.
+    #[test]
+    fn a_video_in_a_window_without_focus_is_passive_for_the_app_in_front() {
+        let mut h = Harness::new();
+        h.hello();
+        h.tab("https://www.youtube.com/watch?v=a", "Song - YouTube");
+        h.video(true);
+        h.ticks(10, Some(&chrome("Song - YouTube")), true);
+        h.browser(BrowserEventKind::Message(ExtMessage::FocusNone { ts: 0 }));
+        let w = window("rustrover64.exe", "x");
+        h.ticks(5, Some(&w), true); // last input at 14 s
+        h.ticks(210, Some(&w), false);
+        assert_eq!(
+            h.states(),
+            [
+                st(0, 10, "active", 0),
+                st(10, 14, "active", 0),
+                st(14, 225, "passive", 8),
+            ]
+        );
+    }
+
     #[test]
     fn case17_a_paused_fullscreen_video_is_afk() {
         let mut h = Harness::new();

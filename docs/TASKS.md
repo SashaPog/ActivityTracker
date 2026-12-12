@@ -3,7 +3,7 @@
 
 > **Handoff (2026-12-11, third session).**
 > - **Done this session:** 4.9 (Detailed lite), 4.9.1 (Chrome dialogs not private), 4.9.2 (DEV badge, "Tracker not running"), 4.10 (live seconds for sites), 4.10.1 (dashboard "Show seconds", instant refresh, fixed sidebar), 4.10.2 (overlay "Used today", pill shows the site, totals check), 4.10.3 (notification counters stripped), 4.10.4 ("Now" highlight), 4.10.5 (compact session clock), 4.11 (release 0.4.0, tag `v0.4.0`, not pushed).
-> - **Phase 5, part 1 done** (Dec 12, not released): 5.1–5.4 with the owner's video rule and passive cap (§4.2.1). Waiting: the owner's manual checklist for them (5.3: unit tests only, no gamepad).
+> - **Phase 5, part 1 done** (Dec 12, not released): 5.1–5.4 with the owner's video rule and passive cap (§4.2.1). Owner's checks: paused, minimized, mic and game OK; muted video and second monitor failed → fixed in 5.4.1, waiting for a re-check; the passive cap check is still open.
 > - **Next:** 5.5–5.7, when the owner says so. 5.6 can use the sessions in `platform/windows/audio.rs` for `audible_others` (still empty).
 > - **Manual checks:** all of phase 4 passed (owner, Dec 12); `master` pushed up to 0.4.1.
 
@@ -196,6 +196,8 @@ Each phase ends with a **manual check** that a person can do by hand.
 - [x] **5.4 Passive state + policies.** Signal flags in pending runs, `passive_reason` bits, policy `all/mic_only/none`, extension tab `audible` overrides process audio. Default thresholds and policies per app kind (browser 300 s, game 60 s; case 6 needs them; moved here from 5.5).
   Owner rule for video (§4.2.1): no input + a video playing in a visible tab of a non-minimized window → passive, also muted, not fullscreen or in another window than the focused one; paused or ended → AFK. The extension reports it: content script `video.js` on all pages, message `video {playing}`. Passive cap: no input for more than `afk.passive_cap_h` (default 3 h, Settings → Tracking) → AFK.
   *Done when:* §4.4 cases 5, 6, 7, 16, 17 and 18 pass; extension tests for the video script; **manual check:** a muted YouTube video, not fullscreen, turns Passive after 5 min without input; paused, it turns AFK.
+- [x] **5.4.1 Video in pages already open, small silent videos** (owner's checks 1 and 3 of 5.4 failed; §4.2.1). Cause: the YouTube tab used for both never sent a `video` message, as `video.js` was not running in it (Chrome runs content scripts only in pages loaded after the extension). Not the 5 s hold: the app keeps `playing` until `false`. Now the service worker runs `video.js` in the open pages when it starts (`scripting` + host permissions). A silent video counts only when large (30 % of the viewport or 400,000 px). The dev log shows `playing`.
+  *Done when:* tests: 7 min of muted video in the focused tab → passive; a video in a window without focus + another app in front → passive; a second copy of the script takes over; small silent videos do not count. **Manual check:** checks 1 and 3 again, without reloading the tabs.
 - [ ] **5.5 Per-app thresholds and kinds.** Resolution order (§4.2; the kind defaults are in since 5.4), the global/browser/game threshold settings, `apps.kind`/threshold/policy editing in Settings (AFK tab). Kind detection and `app_set_kind` exist since 3.4.1; this task adds their UI, including "back to automatic".
   *Done when:* case 13 passes; **manual check:** set a game to 30 s and confirm AFK after 30 s idle in it.
 - [ ] **5.6 Background layers.** `bg_watch` (other monitor + audible, or audible non-focused browser tab) and `bg_audio`.

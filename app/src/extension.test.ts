@@ -20,10 +20,12 @@ import {
   keepaliveMessage,
   nextBackoff,
   tabMessage,
+  tabsToInject,
   videoMessage,
   VIDEO_STALE_MS,
   VideoPages,
 } from "../../browser-extension/lib.js";
+import manifestText from "../../browser-extension/manifest.json?raw";
 import videoScript from "../../browser-extension/video.js?raw";
 
 const brands = (...names: string[]) => names.map((brand) => ({ brand }));
@@ -344,11 +346,45 @@ describe("VideoPages", () => {
   });
 });
 
+describe("tabsToInject", () => {
+  it("takes the loaded web pages only", () => {
+    expect(
+      tabsToInject([
+        { id: 1, url: "https://www.youtube.com/watch?v=a" },
+        { id: 2, url: "http://example.com/", discarded: false },
+        { id: 3, url: "https://example.com/", discarded: true },
+        { id: 4, url: "chrome://extensions/" },
+        { id: 5 },
+        { url: "https://example.com/" },
+      ]),
+    ).toEqual([1, 2]);
+  });
+
+  it("the manifest allows it on the pages of the content script", () => {
+    const manifest = JSON.parse(manifestText) as {
+      permissions: string[];
+      host_permissions: string[];
+      content_scripts: { matches: string[] }[];
+    };
+    expect(manifest.permissions).toContain("scripting");
+    expect(manifest.host_permissions).toEqual(
+      manifest.content_scripts[0]?.matches,
+    );
+  });
+});
+
 describe("video.js", () => {
-  /** A page with one video, just enough of it for the content script. */
-  function page() {
+  /**
+   * A page with one muted 1280×720 video in a 1920×1000 viewport, just
+   * enough of it for the content script.
+   */
+  function page(start: { paused?: boolean; frame?: boolean } = {}) {
+    const size = { width: 1280, height: 720 };
     const video = {
-      paused: true,
+      paused: start.paused ?? true,
+      volume: 1,
+      webkitAudioDecodedByteCount: 1000,
+      getBoundingClientRect: () => size,
       ended: false,
       readyState: 4,
       HAVE_CURRENT_DATA: 2,
@@ -358,16 +394,26 @@ describe("video.js", () => {
       visibilityState: "visible",
       querySelectorAll: () => [video],
     });
-    const window = new EventTarget();
+    const window = Object.assign(new EventTarget(), {
+      innerWidth: start.frame === true ? 400 : 1920,
+      innerHeight: start.frame === true ? 300 : 1000,
+      outerWidth: 1920,
+      outerHeight: 1080,
+      top: {},
+    });
+    if (start.frame !== true) window.top = window;
+    const scope = {};
     const sendMessage = vi.fn(() => Promise.resolve());
-    // eslint-disable-next-line @typescript-eslint/no-implied-eval, @typescript-eslint/no-unsafe-call
-    new Function("document", "window", "chrome", videoScript)(
-      document,
-      window,
-      {
-        runtime: { sendMessage },
-      },
-    );
+    const run = () => {
+      // eslint-disable-next-line @typescript-eslint/no-implied-eval, @typescript-eslint/no-unsafe-call
+      new Function("document", "window", "chrome", "globalThis", videoScript)(
+        document,
+        window,
+        { runtime: { sendMessage } },
+        scope,
+      );
+    };
+    run();
     const sent = () => {
       const calls = sendMessage.mock.calls as unknown as [
         { t: string; playing: boolean },
@@ -376,7 +422,7 @@ describe("video.js", () => {
       return calls.map(([m]) => m.playing);
     };
     const fire = (type: string) => document.dispatchEvent(new Event(type));
-    return { video, document, window, sendMessage, sent, fire };
+    return { video, size, document, window, sendMessage, sent, fire, run };
   }
 
   beforeEach(() => {
@@ -441,6 +487,64 @@ describe("video.js", () => {
     p.document.querySelectorAll = () => [];
     vi.advanceTimersByTime(5_000);
     expect(p.sent()).toEqual([true, false]);
+  });
+
+  it("reports a video that already plays when it is injected", () => {
+    expect(page({ paused: false }).sent()).toEqual([true]);
+  });
+
+  it("run twice, only the newer copy reports", () => {
+    const p = page({ paused: false });
+    p.run();
+    expect(p.sent()).toEqual([true, true]);
+    vi.advanceTimersByTime(10_000);
+    expect(p.sent()).toEqual([true, true]);
+    p.video.paused = true;
+    p.fire("pause");
+    expect(p.sent()).toEqual([false]);
+  });
+
+  it("a small silent video does not count until it grows or has sound", () => {
+    const p = page();
+    Object.assign(p.size, { width: 640, height: 360 });
+    p.video.paused = false;
+    p.fire("playing");
+    expect(p.sent()).toEqual([]);
+    p.size.width = 1600; // 576,000 px, 30 % of the viewport
+    vi.advanceTimersByTime(5_000);
+    expect(p.sent()).toEqual([true]);
+    p.size.width = 640;
+    vi.advanceTimersByTime(5_000);
+    expect(p.sent()).toEqual([false]);
+    p.video.muted = false;
+    p.fire("volumechange");
+    expect(p.sent()).toEqual([true]);
+    // No sound track: silent although not muted.
+    p.video.webkitAudioDecodedByteCount = 0;
+    vi.advanceTimersByTime(5_000);
+    expect(p.sent()).toEqual([false]);
+  });
+
+  it("a large player counts on a big screen, a share in a small window", () => {
+    const big = page();
+    Object.assign(big.window, { innerWidth: 3840, innerHeight: 2000 });
+    big.video.paused = false;
+    big.fire("playing");
+    expect(big.sent()).toEqual([true]);
+    const small = page();
+    Object.assign(small.window, { innerWidth: 800, innerHeight: 600 });
+    Object.assign(small.size, { width: 640, height: 360 });
+    small.video.paused = false;
+    small.fire("playing");
+    expect(small.sent()).toEqual([true]);
+  });
+
+  it("a small ad that fills its frame does not count", () => {
+    const p = page({ frame: true });
+    Object.assign(p.size, { width: 400, height: 300 });
+    p.video.paused = false;
+    p.fire("playing");
+    expect(p.sent()).toEqual([]);
   });
 
   it("goes quiet once the extension was reloaded", () => {

@@ -46,8 +46,8 @@ shows the path).
   "Allow in Incognito" (in each profile). Settings → Tracking shows the
   number of connected profiles and whether it is on.
 - **After each update:** the installer replaces the folder; click reload
-  (↻) on "Activity Tracker" in `chrome://extensions`, then reload the pages
-  that were already open: until then their videos are not seen (SPEC §4.2.1).
+  (↻) on "Activity Tracker" in `chrome://extensions`. Pages already open
+  need no reload (SPEC §4.2.1).
 
 ## Dev and prod side by side (SPEC §7.1)
 

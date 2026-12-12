@@ -94,7 +94,11 @@ fn serve(conn: PipeConn, hub: &Arc<BrowserHub>, clock: &Arc<dyn Clock>, on_event
                     Ok(Some(msg)) => {
                         let now = clock.now_ms();
                         if cfg!(debug_assertions) {
-                            tracing::info!(conn = id, t = msg.kind(), "browser message");
+                            if let ExtMessage::Video { playing } = &msg {
+                                tracing::info!(conn = id, t = "video", playing, "browser message");
+                            } else {
+                                tracing::info!(conn = id, t = msg.kind(), "browser message");
+                            }
                         }
                         hub.on_message(id, &msg, now);
                         if let ExtMessage::Hello { .. } = &msg
