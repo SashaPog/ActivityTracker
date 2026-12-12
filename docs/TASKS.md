@@ -4,7 +4,7 @@
 > **Handoff (2026-12-11, third session).**
 > - **Done this session:** 4.9 (Detailed lite), 4.9.1 (Chrome dialogs not private), 4.9.2 (DEV badge, "Tracker not running"), 4.10 (live seconds for sites), 4.10.1 (dashboard "Show seconds", instant refresh, fixed sidebar), 4.10.2 (overlay "Used today", pill shows the site, totals check), 4.10.3 (notification counters stripped), 4.10.4 ("Now" highlight), 4.10.5 (compact session clock), 4.11 (release 0.4.0, tag `v0.4.0`, not pushed).
 > - **Phase 5 done and released as 0.5.0** (Dec 12, tag `v0.5.0`, not pushed). The passive cap is a 0.5.0 post-release check.
-> - **Next:** the owner upgrades prod to 0.5.0, checks the passive cap there and pushes; then a refactor, step 1 (audit), which the owner will send. Phase 6 after that.
+> - **Next:** the owner reviews the audit (R.1, `docs/AUDIT.md`) and sends refactor step 2; the owner also upgrades prod to 0.5.0, checks the passive cap there and pushes. Phase 6 comes after the refactor.
 > - **Manual checks:** all of phase 4 passed (owner, Dec 12); `master` pushed up to 0.4.1.
 
 Work **one task at a time**, in order. After each task, run the build, tests and lint (see `CLAUDE.md`) and tick the box. Section numbers (§) refer to `docs/SPEC.md`.
@@ -219,6 +219,13 @@ Each phase ends with a **manual check** that a person can do by hand.
   *Done when:* the checklist is run and its results are in RELEASE.md. **Manual check** (open): the 0.4.1 → 0.5.0 upgrade and the passive cap on the owner's prod. Deferred until a release is shared: first start on a fresh account, Windows 10, SmartScreen and antivirus (P.4).
 - [x] **5.11 Keep released installers** (owner request). Each release's installer is copied to `releases/<version>/` (gitignored) and never overwritten; RELEASE.md and CLAUDE.md say so; 0.5.0 is marked "not checked on a fresh account".
   *Done when:* `releases/` holds the installers of 0.3.0 to 0.5.0, with the same hashes as in `target/`.
+
+## Refactor (before phase 6)
+
+Owner request after 0.5.0, in five steps. Only step 1 is defined so far.
+
+- [x] **R.1 Audit of the current code** (docs only). `docs/ARCHITECTURE.md`: how the code is built today. `docs/AUDIT.md`: findings in 12 areas with place, reason, severity and fix size; what blocks features that can be turned off, and what would block plugins.
+  *Done when:* both files exist, every finding has a place, severity and size, and the summary lists the top 10 and the health per area. **Owner review** (open): steps 2–5 start after it.
 
 ## Phase 6: Privacy: ignore, aliases with hashes, PIN
 
