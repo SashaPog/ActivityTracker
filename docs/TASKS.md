@@ -3,7 +3,7 @@
 
 > **Handoff (2026-12-12).**
 > - **Where we are:** phases 1–5 are done; 0.5.0 is released (tag `v0.5.0`). The refactor before phase 6 is running: R.1 (audit, `docs/AUDIT.md`), R.0 (quick fixes) and R.2 (code rules that enforce themselves, `docs/QUALITY.md`) are done; R.0 is reviewed. Nothing after 0.4.1 is pushed.
-> - **Next:** the owner reviews R.2 and sends refactor step 3. After the refactor: 6.0 (privacy design session), then phase 6.
+> - **Next:** R.2 is accepted, with the additions R.2.1–R.2.5; then R.3 (target architecture, docs only), which waits for the owner's choice. After the refactor: 6.0 (privacy design session), then phase 6.
 > - **Owner decisions after R.1:** O1 (incognito title) was high. Old data of a switched-off feature is kept and shown, the feature writes nothing new, and switching privacy off never reveals hidden names.
 > - **Not released yet:** R.0 adds migration 003 (an index), so 0.5.0 can't open a database that a newer build has opened.
 > - **Open manual checks (owner):** on prod, the 0.4.1 → 0.5.0 upgrade and the passive cap (5.10); before a release is shared, a fresh account, Windows 10, SmartScreen and antivirus (P.4).
@@ -223,7 +223,7 @@ Each phase ends with a **manual check** that a person can do by hand.
 
 ## Refactor (before phase 6)
 
-Owner request after 0.5.0, in five steps. Steps 1 (R.1) and 2 (R.2) and the quick fixes (R.0) are defined so far.
+Owner request after 0.5.0, in five steps. Steps 1 (R.1), 2 (R.2) and 3 (R.3) and the quick fixes (R.0) are defined so far.
 
 - [x] **R.1 Audit of the current code** (docs only). `docs/ARCHITECTURE.md`: how the code is built today. `docs/AUDIT.md`: findings in 12 areas with place, reason, severity and fix size; what blocks features that can be turned off, and what would block plugins.
   *Done when:* both files exist, every finding has a place, severity and size, and the summary lists the top 10 and the health per area. **Owner review:** done (Dec 12), see R.0.
@@ -251,6 +251,20 @@ Owner request after 0.5.0, in five steps. Steps 1 (R.1) and 2 (R.2) and the quic
 
 - [x] **R.2 Rules that enforce themselves** (refactor step 2; tooling and docs, no product code). `docs/QUALITY.md` explains all of it. Limits in Clippy, ESLint (now also for the extension and scripts) and jscpd; a size check for files, structs, types and components; old violations listed in `quality/baseline.json` with their audit IDs; `pnpm check:all`; Claude Code hooks; an optional pre-commit hook; a short `CLAUDE.md` and one per area.
   *Done when:* `pnpm check:all` passes; a new violation, a worse old one and a grown list each make it fail; both hooks were tried with a bad file.
+
+  - [x] **R.2.1 Owner review: nesting.** R.2 is accepted. `excessive_nesting` goes from 4 to 5: a method may nest three blocks.
+    *Done when:* the baseline lost the entries that are fine now, and gained none.
+  - [ ] **R.2.2 TypeScript types from Rust (T3, C2).** The types of commands and events are generated from the Rust DTOs; a check fails when the generated files are out of date. A big migration of the hand-written types becomes its own task.
+    *Done when:* a renamed Rust field makes `check:all` fail.
+  - [ ] **R.2.3 Async commands (P2).** A check that every `#[tauri::command]` is async; today's sync ones are in the baseline.
+    *Done when:* a new sync command makes `check:all` fail.
+  - [ ] **R.2.4 Size tokens in CSS (U6, U7).** stylelint: `font-size` and `border-radius` only through tokens; old raw values in the baseline.
+    *Done when:* a new raw value makes `check:all` fail.
+  - [ ] **R.2.5 Unused code (C14).** knip in `check:all`; old findings in the baseline.
+    *Done when:* a new unused export makes `check:all` fail.
+
+- [ ] **R.3 Target architecture** (refactor step 3; docs only, no code). `docs/TARGET-ARCHITECTURE.md`: a small core that is always on, modules that can be switched off at runtime, boundaries the compiler checks, the Collector split up, and room for plugins, a widget grid and a generated settings page. Two or three options with diagrams, pros and cons, effort, risks, and the effect on tests, speed and phases 6/7; one is recommended.
+  *Done when:* every high and medium finding of `docs/AUDIT.md` is solved by the design or assigned to a task, and the owner has chosen an option.
 
 - [ ] **R.6 Old days got slower with the new index** (owner, after R.0; small, not now). Since R.0.6 a dashboard day from a year ago takes 121 ms instead of 1 ms (`docs/PERF.md`), because the queries name the index (`INDEXED BY`). Try `PRAGMA optimize` / `ANALYZE`, so that SQLite picks the right index per range, or choose the index by the age of the range.
   *Done when:* measured with `pnpm db:measure`: old days are fast again, and today is no slower than now; numbers in `docs/PERF.md`.

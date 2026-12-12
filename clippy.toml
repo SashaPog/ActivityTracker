@@ -3,9 +3,9 @@
 too-many-lines-threshold = 60
 cognitive-complexity-threshold = 10
 too-many-arguments-threshold = 5
-# An impl block and the function itself count: a method may nest two blocks,
-# a free function three.
-excessive-nesting-threshold = 4
+# An impl block and the function itself count: a method may nest three blocks,
+# a free function four.
+excessive-nesting-threshold = 5
 
 allow-unwrap-in-tests = true
 allow-expect-in-tests = true
