@@ -11,6 +11,7 @@ Refactor step 2. The rules keep what [`AUDIT.md`](AUDIT.md) found from coming ba
 | `pnpm quality [clippy] [eslint] [jscpd] [knip] [size] [stylelint]` | Only the code rules, or some of them |
 | `pnpm quality:update` | Takes fixed violations off the list |
 | `pnpm types:update` | Writes the TypeScript types again after a change to a Rust type the UI gets, and the totals that the dashboard's own addition is tested against |
+| `pnpm docs:serve`, `pnpm docs:build` | The developer guide as a site, see [below](#the-guide) |
 | `pnpm hooks:install` | Optional: `check:fast` before each commit. Off again: `git config --unset core.hooksPath` |
 
 `check:all` runs `cargo fmt`, Clippy, all Rust tests, ESLint, stylelint, Prettier, the three typechecks, Vitest, jscpd, knip, the size check, and the source part of the release check (versions, licenses, the extension's files). It shows the output of failed steps only, and one failure doesn't stop the others.
@@ -132,6 +133,15 @@ Test code may be long, repeat data, `unwrap`, and have many asserts. Nesting, pa
 - **Work:** today and the last week take as many SQLite steps after a year as after 8 days (10 % more are allowed). Steps are counted, not time, so the result doesn't depend on the PC. A new query over a range belongs on the list `queries` there.
 
 The same holds for days long ago: they take at most twice the steps of today. What counts at all is tested in `tests/what_counts.rs`: a row that doesn't count is missing in every statistic; a new one belongs on its list `used_time`. Times on real data: `pnpm db:measure`.
+
+## The guide
+
+`docs/index.md`, `docs/guide/` and `docs/decisions/` are a site made with mdBook; `docs/SUMMARY.md` is its sidebar, `docs/site/` its settings and CSS. `app/scripts/docs.mjs` copies all that to `target/guide/`, adds the API docs (`cargo doc`) and builds it there.
+
+- `pnpm docs:serve`: live preview at `http://localhost:3000`. More arguments go to `mdbook serve`, such as `-p 4000`.
+- `pnpm docs:build`: writes `target/guide/book/index.html`, which opens without a server, and checks the result (`docs-check.mjs`): no dead link or anchor, nothing loaded from the network, every page in the sidebar with its "In short" and "Read next", and **quoted code still in its file**. Code is quoted as a line with only the file's name in backticks and a colon, an empty line, and the code block; a comment with only `…` stands for lines left out.
+
+The first run compiles mdBook and its plugins, in fixed versions, into `target/docs-tools/`. mdBook stays at 0.4 until `mdbook-admonish` supports 0.5. `check:all` doesn't build the guide: a refactoring may leave a quote behind until task D.2.
 
 ## Old violations: `quality/baseline.json`
 

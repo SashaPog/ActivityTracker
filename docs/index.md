@@ -1,0 +1,58 @@
+# Welcome
+
+```admonish abstract title="In short"
+- This guide explains how Activity Tracker works, from the big picture down to single features.
+- You don't need to know Rust or the project. Each new word is explained where it first matters.
+- Pages are short. Follow "Read next" at the bottom, or jump with the sidebar and the search.
+- It describes the code **as it is now** (version 0.5.1).
+```
+
+## Who this is for
+
+For someone who can read a little code in any language and wants to understand, check or change this app.
+
+## Three ways to read
+
+| You want to… | Read |
+| --- | --- |
+| understand the idea, in 10 minutes | [What the app does](guide/start/what-it-does.md), then [Five ideas](guide/start/five-ideas.md) |
+| understand how it works | the above, then all of *Big picture*, starting with [The parts](guide/big-picture/parts.md) |
+| change the code | all of the above, then [Run it on your PC](guide/start/run-it.md) and the two pages on [reading Rust](guide/start/rust-values.md) |
+
+## How the pages are made
+
+- **In short**, the box at the top, is the whole page in a few lines. If you know it all, skip the page.
+- **Why** boxes give the reason for a choice.
+- **Watch out** boxes name a mistake that is easy to make.
+- **Planned** boxes name something that will change soon. They give no detail on purpose.
+- Folded blocks hold details you can skip. Click to open:
+
+<details>
+<summary>An example of a folded block</summary>
+
+Nothing on a page depends on what is in here.
+
+</details>
+
+Code that names a file is copied from that file. Lines that were left out are marked with `…`.
+
+```admonish info title="Not finished yet"
+*Features*, *Modules*, *How-to* and *Decisions* are still being written. They are grey in the sidebar until then.
+```
+
+## Other documents
+
+The guide explains. These files in `docs/` decide:
+
+| File | Holds |
+| --- | --- |
+| `SPEC.md` and `spec/` | What the app must do, in full detail. If guide and spec differ, the spec is right |
+| `ARCHITECTURE.md` | How the code is built, in short form for people who know it |
+| `TASKS.md` | What is done and what comes next |
+| `QUALITY.md` | The rules for code and the checks |
+
+The [Rust API docs](api/tracker_engine/index.html) list every type and function. They are generated from the comments in the code.
+
+## Read next
+
+- [What the app does](guide/start/what-it-does.md)

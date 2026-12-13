@@ -3,8 +3,9 @@
 
 > **Handoff (2026-12-13).**
 > - **Where we are:** phases 1–5 are done; 0.5.0 is released (tag `v0.5.0`). The refactor is running: R.0–R.3 and the plan (R.9) are done and approved. Nothing after 0.4.1 is pushed.
-> - **Next:** steps 1–4a are done (R.10–R.13: crates, the Collector in parts, one settings table) and approved. Step 4b is done (R.14.1–R.14.4) and 0.5.1 is cut (R.14.5), not pushed. **Open for the owner, before installing 0.5.1:** dev next to prod for a few hours (manual check of R.12.6, `docs/RELEASE.md`); then 0.5.1 runs on prod for a while. Step 5 (R.15.1) starts when the owner says so.
-> - **Order (owner, Dec 13):** the whole refactor first: R.10–R.14 → release 0.5.1, which the owner runs on prod for a while → R.15–R.19 → release 0.5.2. Then the guide (D.1), which the owner reads → testing (T.1) → fixes (F.1) → design sessions (7.0, 6.0, DS.1) → phase 6 → phase 7 → MVP. This file is in that order.
+> - **Next:** the guide, D.1 (owner, Dec 13: now, before step 5). D.1.1 is done (site, Start here, Big picture, Glossary); **D.1.2 Features** comes next, when the owner says so. How to write pages: see D.1 and the finished ones. After it step 5 (R.15.1).
+> - **Refactor:** steps 1–4 are done (R.10–R.14: crates, the Collector in parts, one settings table, reading) and 0.5.1 is cut (R.14.5), not pushed. **Open for the owner, before installing 0.5.1:** dev next to prod for a few hours (manual check of R.12.6, `docs/RELEASE.md`); then 0.5.1 runs on prod for a while.
+> - **Order (owner, Dec 13):** steps 1–4 and release 0.5.1 (done) → the guide (D.1) → steps 5–8 and loose ends (R.15–R.19) → guide against the final code (D.2) → release 0.5.2, and the owner reads the guide → testing (T.1) → fixes (F.1) → design sessions (7.0, 6.0, DS.1) → phase 6 → phase 7 → MVP. This file is in that order.
 > - **Owner decisions after R.3:** option C (eight crates); privacy off leaves existing rules working; Sound and Microphone are two switches. Details: section 9 of `docs/TARGET-ARCHITECTURE.md`.
 > - **Owner decisions after R.1:** O1 (incognito title) was high. Old data of a switched-off feature is kept and shown, the feature writes nothing new, and switching privacy off never reveals hidden names.
 > - **Since 0.5.1** the database has migration 003 (an index): 0.5.0 can't open it any more.
@@ -299,7 +300,7 @@ Design: `docs/TARGET-ARCHITECTURE.md`. For every task below:
 | 6. Shell | R.16 | 125 |
 | 7. UI | R.17 | 20 |
 | 8. Overlay widgets | R.18 | 6, all low |
-| Loose ends, **release 0.5.2** | R.19 | 1: the allowed `expect` at startup |
+| Loose ends, guide (D.2), **release 0.5.2** | R.19 | 1: the allowed `expect` at startup |
 
 ### Step 1: safety net
 
@@ -412,6 +413,24 @@ The recorded days (R.10.2) give the same rows after each task.
   *Baseline:* none.
   *Done when:* the checklist is reported point by point; the totals of past days are the same before and after the upgrade.
 
+### Guide (owner, Dec 13: now, before step 5)
+
+- [ ] **D.1 Developer guide and decisions** (owner request, Dec 13; docs only). Written for a beginner who knows neither Rust nor the project. It describes the code as it is after step 4; what steps 5–8 change (module switches, shell, UI modules, widget table) gets a short "Planned" box, no detail.
+  - **`docs/guide/`:** from the big picture down to each feature and module: what it does, how it works step by step, how data flows, why it is built this way; diagrams, a glossary.
+  - **`docs/decisions/`:** one ADR per important decision so far (Rust + Tauri, SQLite, one process, Raw Input, retroactive AFK, native messaging, privacy gate, option C, ratchet baseline, …): context, options, decision, consequences.
+  - **Examples everywhere:** worked ones with times and database rows (AFK, passive video, tab switch, lock and unlock, clock jump, pause), made by running them through the collector; short code quoted from the files and explained line by line; how-to pages as numbered steps with code (add a setting, a signal, a statistics query; cut a release).
+  - **Format:** mdBook with Mermaid and callouts, `pnpm docs:serve` and `pnpm docs:build` (`docs/QUALITY.md`). Works offline, light and dark, readable on a phone, links the Rust API docs.
+  - **Structure:** many short pages. Sidebar (`docs/SUMMARY.md`): Start here · Big picture · Features (one page each) · Modules (one page per crate) · How-to · Decisions · Glossary.
+  - **Every page:** an "In short" box (3–5 lines) at the top; short sections, diagrams, "Why" and "Watch out" boxes; deep details folded; "Read next" at the end. One or two screens; longer pages are split.
+
+  In four parts, one commit each; stop after each with a short report:
+  - [x] **D.1.1** Site, Start here, Big picture, Glossary.
+  - [ ] **D.1.2** Features.
+  - [ ] **D.1.3** Modules and How-to.
+  - [ ] **D.1.4** Decisions.
+
+  *Done when:* every feature and crate has a page and every decision an ADR; the built site works offline with no request to the network; no link is dead.
+
 ### Step 5: modules (after release 0.5.1)
 
 With every module on, nothing changes.
@@ -495,24 +514,17 @@ R.15.7 (privacy as a module) is in phase 6: it needs the privacy feature.
 - [ ] **R.19.3 Close the refactor.** S. `TARGET-ARCHITECTURE.md` is merged into `ARCHITECTURE.md` (with its "seams for later") and removed. `AUDIT.md` gets a final state per finding.
   *Baseline:* none.
   *Done when:* only the allowed `expect` is left in the baseline; every finding is closed, belongs to a later task or is "won't fix"; all tests green, `check:all` passes.
+- [ ] **D.2 Guide against the final code** (owner, Dec 13; docs only). Check every page of the guide and every ADR against the code after steps 5–8, update what they changed, replace the "Planned" boxes, fill the gaps.
+  *Baseline:* none.
+  *Done when:* no "Planned" box is left for anything that is built; `pnpm docs:build` passes, also its check of quoted code; every module and new seam has a page or an ADR.
+
+Then the owner reads the guide (no task).
+
 - [ ] **R.19.4 Release 0.5.2** (owner, Dec 13). Per `docs/RELEASE.md`.
   *Baseline:* none.
   *Done when:* the checklist is reported point by point; every module can be switched off and on in the installed app.
 
-## Guide (after release 0.5.2)
-
-- [ ] **D.1 Developer guide and decisions** (owner request, Dec 13; docs only). Written for a beginner who knows neither Rust nor the project.
-  - **`docs/guide/`:** from the big picture down to each feature and module: what it does, how it works step by step, how data flows, why it is built this way; diagrams, small examples, a glossary (segment, heartbeat, pending, passive, layer, gate, …).
-  - **`docs/decisions/`:** one ADR per important decision so far (Rust + Tauri, SQLite, one process, Raw Input, retroactive AFK, native messaging, privacy gate, option C, ratchet baseline, …): context, options, decision, consequences.
-  - **Format:** Markdown, built into a static site with mdBook: sidebar, search, Mermaid diagrams (`mdbook-mermaid`), callouts (`mdbook-admonish`), light and dark, readable on a phone. `pnpm docs:serve` (live preview) and `pnpm docs:build`; the output is gitignored, works offline, and loads no remote fonts or scripts. It links the generated Rust API docs (`cargo doc`).
-  - **Structure:** many short pages, never one long one. Sidebar: Start here · Big picture · Features (one page each: AFK, passive, browser, video, background, overlay, pause, …) · Modules (one page per crate) · How-to (add a setting, add a module, cut a release, …) · Decisions (one ADR per page) · Glossary.
-  - **Every page:** an "In short" box (3–5 lines) at the top; short sections with headings, diagrams and callouts ("Why", "Watch out"); deep details in collapsible blocks; "Read next" links at the end. One or two screens; longer pages are split.
-
-  *Done when:* every feature and crate has a page and every decision an ADR; the built site works offline with no request to the network; no link is dead.
-
-Then the owner reads it (no task).
-
-## Testing (after the guide)
+## Testing (after release 0.5.2)
 
 - [ ] **T.1 Test plan and long runs** (owner request, Dec 13).
   - `docs/TESTING.md`: a test plan derived from the guide, and a manual checklist for the owner per feature, grouped so that it can be done in parts, each item with its expected result.

@@ -136,7 +136,7 @@ Seams that are traits: `HeartbeatSource` and `SystemEventSink` (`source.rs`), `S
 
 ## 5. Channels and shared state
 
-- **Collector channel:** one unbounded `mpsc<CollectorMsg>`: `Heartbeat`, `Event`, `Flush(ack)`, `PassiveCap`, `Snapshot(reply)`, `Pause`, `Resume`. Handling them on one thread is what keeps the collector free of locks.
+- **Collector channel:** one unbounded `mpsc<CollectorMsg>`: `Heartbeat`, `Event`, `Flush(ack)`, `Configure`, `Snapshot(reply)`, `Pause`, `Resume`. Handling them on one thread is what keeps the collector free of locks.
 - **Sampler stop channel** and the **emitter's wake channel**, which overlay changes use.
 - **`Tracker`** (`tracker.rs` of the shell), each part behind its own mutex:
   - `runtime`: never held while waiting. `snapshot()` takes a sender from it and waits without the lock, so a pause never waits for a snapshot.

@@ -8,6 +8,7 @@ A personal Windows desktop app (10/11) that tracks focused attention (apps, brow
 - `docs/SPEC.md`: what the app does, the source of truth: the core, and a table of which file in `docs/spec/` holds which section (§). Read only the part you need. `docs/TASKS.md`: tasks and the handoff note. `docs/ARCHITECTURE.md`: how the code is built today; `docs/TARGET-ARCHITECTURE.md`: where it is going.
 - `docs/QUALITY.md`: code rules, limits, checks, hooks. `docs/AUDIT.md`: known problems by ID.
 - `docs/DESIGN.md`: design system. `docs/RELEASE.md`: release steps. `docs/PERF.md`: measurements.
+- `docs/guide/`: the guide for beginners, a site (`docs/SUMMARY.md` is its sidebar).
 - Rules per area: `crates/CLAUDE.md`, `app/CLAUDE.md`, `.claude/rules/browser-extension.md` (not in the extension's folder: that folder ships).
 
 ## Checks (in `app/`)
@@ -17,6 +18,7 @@ pnpm check:fast       # format, sizes, copies, lints of changed files (~5 s)
 pnpm quality:update   # after fixing an old violation: takes it off the list
 pnpm format           # Prettier; `cargo fmt` for Rust
 pnpm tauri dev        # run the dev flavour (own data folder, never prod)
+pnpm docs:build       # the guide: builds it, checks links and quoted code
 pnpm licenses:update  # after a dependency change (needs cargo-about)
 ```
 Other scripts (dev DB copy, query times, dev extension): `docs/QUALITY.md`. On a fresh clone run `pnpm install` first.

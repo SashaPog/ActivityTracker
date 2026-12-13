@@ -1,0 +1,38 @@
+# The developer guide: docs/guide and docs/decisions as a site (task D.1).
+# `pnpm docs:serve` and `pnpm docs:build` copy everything to target/guide and
+# run mdBook there (app/scripts/docs.mjs).
+[book]
+title = "Activity Tracker: developer guide"
+language = "en"
+src = "src"
+
+[build]
+build-dir = "book"
+create-missing = false
+
+[preprocessor.admonish]
+command = "mdbook-admonish"
+assets_version = "3.1.0" # of the CSS that `mdbook-admonish install` writes
+
+[preprocessor.mermaid]
+command = "mdbook-mermaid"
+
+[output.html]
+default-theme = "light"
+preferred-dark-theme = "navy"
+no-section-label = true
+additional-css = ["mdbook-admonish.css", "guide.css"]
+additional-js = ["mermaid.min.js", "mermaid-init.js"]
+
+[output.html.fold]
+enable = true
+level = 1
+
+# One page with everything, for printing: not wanted, and it would double
+# every search result.
+[output.html.print]
+enable = false
+
+# The "run" button would send the code to play.rust-lang.org.
+[output.html.playground]
+runnable = false

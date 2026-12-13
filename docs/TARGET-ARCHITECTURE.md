@@ -338,9 +338,9 @@ Made by the owner on 2026-12-12.
 
 1. **Option C,** the mix of eight crates.
 2. **Privacy off: existing rules keep working.** Off only removes the rules page, the "Hide…" entries and new rules. A rule stops only when it is deleted, with the PIN. So switching the module off never makes anything visible, and no rule can be paused.
-3. **Order** (changed by the owner on 2026-12-13; before, phase 6 came between steps 4 and 5):
-   1. The whole refactor: steps 1–4, release 0.5.1, steps 5–8, release 0.5.2.
-   2. The developer guide (D.1), which the owner reads.
+3. **Order** (changed by the owner twice on 2026-12-13; before, phase 6 came between steps 4 and 5, then the guide after 0.5.2):
+   1. Steps 1–4, release 0.5.1, then the developer guide (D.1).
+   2. Steps 5–8, the guide checked against the final code (D.2), release 0.5.2. The owner reads the guide.
    3. Testing (T.1) and fixes (F.1).
    4. Design sessions: categories (7.0), privacy (6.0), pages (DS.1).
    5. Phase 6, phase 7, MVP.

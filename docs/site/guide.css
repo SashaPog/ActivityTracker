@@ -1,0 +1,32 @@
+/* Small additions to mdBook's own look: room on a phone, calmer tables. */
+.content table {
+  display: block;
+  width: max-content;
+  max-width: 100%;
+  overflow-x: auto;
+  margin-inline: 0;
+}
+
+.content details {
+  margin: 1.2em 0;
+  padding: 0.5em 1em;
+  border: 1px solid var(--quote-border);
+  border-radius: 6px;
+}
+
+.content summary {
+  cursor: pointer;
+  font-weight: 600;
+}
+
+.content .mermaid {
+  overflow-x: auto;
+  text-align: center;
+}
+
+/* More columns fit on a phone. */
+@media (width <= 620px) {
+  .content table :is(th, td) {
+    padding-inline: 8px;
+  }
+}
