@@ -9,7 +9,7 @@ import {
   autostartSet,
   onLive,
   onTracking,
-  settingsSetAfk,
+  settingsSet,
   statsBackground,
   statsBlocks,
   statsCurrentDay,
@@ -117,11 +117,38 @@ describe("app rules", () => {
   it("send the threshold and policy, or null to inherit", async () => {
     invokeMock.mockResolvedValue(null);
     await appUpdate(7, 30, null);
-    const afk = { default_s: 180, browser_s: 300, game_s: 30 };
-    await settingsSetAfk(afk);
     expect(invokeMock.mock.calls).toEqual([
       ["app_update", { id: 7, thresholdS: 30, policy: null }],
-      ["settings_set_afk", { afk }],
+    ]);
+  });
+});
+
+describe("settingsSet", () => {
+  it("sends one change after the other, also after an error", async () => {
+    const answers: (() => void)[] = [];
+    invokeMock.mockImplementation(
+      () =>
+        new Promise((_, reject) => {
+          answers.push(() => {
+            reject(new Error("no"));
+          });
+        }),
+    );
+    const first = settingsSet({ "afk.game_s": 45 });
+    const second = settingsSet({ "afk.game_s": 60 });
+    await vi.waitFor(() => {
+      expect(answers).toHaveLength(1);
+    });
+    answers[0]?.();
+    await expect(first).rejects.toThrow();
+    await vi.waitFor(() => {
+      expect(answers).toHaveLength(2);
+    });
+    answers[1]?.();
+    await expect(second).rejects.toThrow();
+    expect(invokeMock.mock.calls).toEqual([
+      ["settings_set", { changes: { "afk.game_s": 45 } }],
+      ["settings_set", { changes: { "afk.game_s": 60 } }],
     ]);
   });
 });

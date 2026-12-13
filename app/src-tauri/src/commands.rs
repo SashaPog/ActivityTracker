@@ -9,11 +9,10 @@ use std::sync::MutexGuard;
 use chrono::{Local, NaiveDate, TimeZone};
 use rusqlite::Connection;
 use serde::Serialize;
-use tauri::State;
+use tauri::{AppHandle, State};
 use tracker_base::model::{AppId, PassivePolicy};
 use tracker_stats::range::DayKey;
 use tracker_stats::{self as stats, TimeRange};
-use tracker_store::settings::AfkThresholds;
 
 use crate::Tracker;
 
@@ -21,11 +20,11 @@ mod args;
 mod error;
 mod results;
 
-pub use args::{AfkThresholdsDto, AppDto, AppKindArg, BlockArg, PolicyArg, RangeArg};
+pub use args::{AppDto, AppKindArg, BlockArg, PolicyArg, RangeArg};
 pub use error::CommandError;
 pub use results::{
-    BackgroundDto, BlocksDto, DayStripDto, DetailDto, RangeDto, SettingsDto, StripBarDto,
-    StripStateDto, StripsDto, SummaryDto, TopDto, TopKeyDto,
+    BackgroundDto, BlocksDto, DayStripDto, DetailDto, RangeDto, StripBarDto, StripStateDto,
+    StripsDto, SummaryDto, TopDto, TopKeyDto,
 };
 
 /// Most entries `stats_top` and `stats_block_detail` return in one call
@@ -35,13 +34,24 @@ pub const MAX_TOP_LIMIT: u32 = 500;
 /// Most days `stats_strips` returns in one call (a month).
 pub const MAX_STRIP_DAYS: usize = 31;
 
-type CmdResult<T> = Result<T, CommandError>;
+pub type CmdResult<T> = Result<T, CommandError>;
 
-fn lock_reader(tracker: &Tracker) -> CmdResult<MutexGuard<'_, Connection>> {
+pub fn lock_reader(tracker: &Tracker) -> CmdResult<MutexGuard<'_, Connection>> {
     tracker
         .reader
         .lock()
         .map_err(|_| CommandError::Internal("reader lock poisoned".into()))
+}
+
+/// Runs database work on a thread of its own, so that the windows and the
+/// tray go on meanwhile.
+pub async fn blocking<T: Send + 'static>(
+    app: AppHandle,
+    work: impl FnOnce(&AppHandle) -> CmdResult<T> + Send + 'static,
+) -> CmdResult<T> {
+    tauri::async_runtime::spawn_blocking(move || work(&app))
+        .await
+        .map_err(|e| CommandError::Internal(e.to_string()))?
 }
 
 // ---------------------------------------------------------------------------
@@ -250,16 +260,6 @@ fn set_app_kind_in(conn: &Connection, id: i64, kind: Option<AppKindArg>) -> CmdR
     Ok(())
 }
 
-fn set_afk_thresholds_in(conn: &Connection, t: AfkThresholdsDto) -> CmdResult<()> {
-    let t = AfkThresholds {
-        default_s: t.default_s,
-        browser_s: t.browser_s,
-        game_s: t.game_s,
-    };
-    tracker_store::settings::set_afk_thresholds(conn, t)?;
-    Ok(())
-}
-
 fn update_app_in(
     conn: &Connection,
     id: i64,
@@ -291,20 +291,6 @@ fn apps_in(conn: &Connection, now_ms: i64) -> CmdResult<Vec<AppDto>> {
             default_policy: PassivePolicy::for_kind(a.kind).into(),
         })
         .collect())
-}
-
-fn settings_in(conn: &Connection) -> CmdResult<SettingsDto> {
-    let afk = tracker_store::settings::afk_thresholds(conn)?;
-    Ok(SettingsDto {
-        day_start_hour: tracker_store::settings::DAY_START_HOUR.read(conn)?,
-        show_seconds: tracker_store::settings::DASHBOARD_SHOW_SECONDS.read(conn)?,
-        passive_cap_h: tracker_store::settings::PASSIVE_CAP_H.read(conn)?,
-        afk: AfkThresholdsDto {
-            default_s: afk.default_s,
-            browser_s: afk.browser_s,
-            game_s: afk.game_s,
-        },
-    })
 }
 
 fn current_day_in<Tz: TimeZone>(conn: &Connection, tz: &Tz, now_ms: i64) -> CmdResult<String> {
@@ -399,46 +385,6 @@ pub fn stats_current_day(tracker: State<'_, Tracker>) -> CmdResult<String> {
     current_day_in(&conn, &Local, Local::now().timestamp_millis())
 }
 
-/// The settings the UI needs, e.g. `day_start_hour` for the "day starts at"
-/// hint next to the date.
-#[tauri::command]
-pub fn settings_get(tracker: State<'_, Tracker>) -> CmdResult<SettingsDto> {
-    let conn = lock_reader(&tracker)?;
-    settings_in(&conn)
-}
-
-/// Settings → General → "Show seconds" on the dashboard (task 4.10.1).
-#[tauri::command]
-pub fn settings_set_show_seconds(tracker: State<'_, Tracker>, on: bool) -> CmdResult<()> {
-    // The reader is read-only; a short-lived writer is fine for a rare edit.
-    let conn = tracker_store::open(&tracker.db_path)?;
-    tracker_store::settings::DASHBOARD_SHOW_SECONDS.write(&conn, on)?;
-    Ok(())
-}
-
-/// Settings → Tracking → "Passive limit" (SPEC §4.2.1), applied at once.
-#[tauri::command]
-pub fn settings_set_passive_cap(tracker: State<'_, Tracker>, hours: u32) -> CmdResult<()> {
-    let conn = tracker_store::open(&tracker.db_path)?;
-    tracker_store::settings::PASSIVE_CAP_H.write(&conn, hours)?;
-    let rt = tracker
-        .runtime
-        .lock()
-        .map_err(|_| CommandError::Internal("tracker lock poisoned".into()))?;
-    if let Some(rt) = rt.as_ref() {
-        rt.set_passive_cap_hours(hours);
-    }
-    Ok(())
-}
-
-/// Settings → Tracking → AFK thresholds (SPEC §4.2). The collector reads
-/// them again at its next flush, within 10 s.
-#[tauri::command]
-pub fn settings_set_afk(tracker: State<'_, Tracker>, afk: AfkThresholdsDto) -> CmdResult<()> {
-    let conn = tracker_store::open(&tracker.db_path)?;
-    set_afk_thresholds_in(&conn, afk)
-}
-
 /// Every seen app with its kind, threshold and policy, most used first.
 #[tauri::command]
 pub fn apps_list(tracker: State<'_, Tracker>) -> CmdResult<Vec<AppDto>> {
@@ -447,7 +393,7 @@ pub fn apps_list(tracker: State<'_, Tracker>) -> CmdResult<Vec<AppDto>> {
 }
 
 /// Sets an app's own AFK threshold and passive policy; `null` uses its
-/// kind's. In effect within 10 s, like [`settings_set_afk`].
+/// kind's. It counts at once.
 #[tauri::command]
 pub fn app_update(
     tracker: State<'_, Tracker>,
@@ -455,8 +401,7 @@ pub fn app_update(
     threshold_s: Option<u32>,
     policy: Option<PolicyArg>,
 ) -> CmdResult<()> {
-    let conn = tracker_store::open(&tracker.db_path)?;
-    update_app_in(&conn, id, threshold_s, policy)
+    tracker.change(|conn| update_app_in(conn, id, threshold_s, policy))
 }
 
 /// Sets an app's kind by hand, or with `kind: null` hands it back to
@@ -467,10 +412,7 @@ pub fn app_set_kind(
     id: i64,
     kind: Option<AppKindArg>,
 ) -> CmdResult<()> {
-    // The reader is read-only; a short-lived writer is fine for a rare edit
-    // (WAL lets it run next to the collector's connection).
-    let conn = tracker_store::open(&tracker.db_path)?;
-    set_app_kind_in(&conn, id, kind)
+    tracker.change(|conn| set_app_kind_in(conn, id, kind))
 }
 
 /// The Data page of Settings (SPEC §9.7): where the database is, how big
@@ -495,7 +437,7 @@ fn db_bytes(path: &std::path::Path) -> u64 {
 }
 
 #[tauri::command]
-pub fn data_info(app: tauri::AppHandle, tracker: State<'_, Tracker>) -> DataInfoDto {
+pub fn data_info(app: AppHandle, tracker: State<'_, Tracker>) -> DataInfoDto {
     DataInfoDto {
         db_path: tracker.db_path.display().to_string(),
         db_bytes: db_bytes(&tracker.db_path),
@@ -721,12 +663,9 @@ mod tests {
     fn apps_are_listed_with_their_own_and_inherited_rules() {
         let conn = tracker_store::open_in_memory().expect("db");
         let aion = tracker_store::upsert_app(&conn, "aion2.exe", None, 0).expect("app");
-        let afk = AfkThresholdsDto {
-            default_s: 180,
-            browser_s: 300,
-            game_s: 90,
-        };
-        set_afk_thresholds_in(&conn, afk).expect("thresholds");
+        tracker_store::settings::AFK_GAME_S
+            .write(&conn, 90)
+            .expect("threshold");
         let policy: PolicyArg = serde_json::from_value(json!("none")).expect("policy");
         update_app_in(&conn, aion.0, Some(30), Some(policy)).expect("update");
         assert_eq!(
@@ -744,8 +683,6 @@ mod tests {
         for bad in [0, 29, 1801] {
             let e = update_app_in(&conn, aion.0, Some(bad), None).expect_err("range");
             assert_eq!(e.code(), "invalid_argument");
-            let bad = AfkThresholdsDto { game_s: bad, ..afk };
-            assert!(set_afk_thresholds_in(&conn, bad).is_err());
         }
     }
 
@@ -770,22 +707,6 @@ mod tests {
                 "audio_ms": 2000
             })
         );
-    }
-
-    #[test]
-    fn settings_report_day_start_hour() {
-        let conn = tracker_store::open_in_memory().expect("db");
-        assert_eq!(
-            serde_json::to_value(settings_in(&conn).expect("settings")).expect("json"),
-            json!({"day_start_hour": 4, "show_seconds": true, "passive_cap_h": 3,
-                "afk": {"default_s": 180, "browser_s": 300, "game_s": 60}})
-        );
-        conn.execute(
-            "INSERT INTO settings (key, value) VALUES ('day_start_hour', '6')",
-            [],
-        )
-        .expect("set");
-        assert_eq!(settings_in(&conn).expect("settings").day_start_hour, 6);
     }
 
     #[test]

@@ -141,6 +141,8 @@ Two errors are solved on the way:
 
 ### Settings (A5)
 
+Built in R.13.
+
 One table describes each setting: key, type, default, limits, module. From it come reading, checking, writing and "back to default". There is one command to read all and one to write one.
 
 A change reaches the tracker in **one** way: a new `Config` value sent to the collector, at once. The 10-second re-read and "only after a restart" go away. All writes use one open connection, so a slider no longer opens the database at each step (P4).

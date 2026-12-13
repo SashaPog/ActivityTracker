@@ -29,7 +29,7 @@ flowchart LR
     C -- "segments, pause" --> DB[(SQLite WAL)]
     DB -- "one read-only connection<br/>(reader mutex)" --> L[live-ui<br/>1 s emitter]
     DB --> M[main thread<br/>Tauri loop, commands, tray]
-    M -- "settings: new connection per write" --> DB
+    M -- "settings: one write connection" --> DB
     C -. "Snapshot reply" .-> L
     C -. "Snapshot reply" .-> M
     PS <--> H[BrowserHub]
@@ -89,6 +89,7 @@ One file per part in `collector/`, each with one job and its own tests. Only the
 
 | Part | Its one job |
 |---|---|
+| `config` | The settings it goes by; a change is a new one |
 | `time_guard` | Late samples, gaps, clock changes: is this heartbeat usable? |
 | `presence` (with `away`) | Away and paused; coming back counts as input |
 | The stages | What the modules add to the `Draft`. Not part of the engine |
@@ -165,13 +166,9 @@ Extension → `native-host` → pipe → `browser-conn`. The hub keeps connectio
 
 They are rows in `settings(key, value)`. One entry per setting (`Setting` in `tracker_store::settings::table`) holds its key, type, default, limits, module and whether the UI may write it; reading, checking, writing and "back to default" come from it. `tracker-store` and `tracker-overlay` each list their own, `settings.rs` of the shell joins the lists and tests every key. A new setting is an entry, a place in the list and a case in that test.
 
-They reach the running tracker in three ways:
+The UI has one command to read them all (`settings_get`) and one to write some of them (`settings_set`, all or none); its TypeScript type `Settings` is generated from the table. Both leave out what only the app writes, and the overlay's settings, which have commands of their own (`overlay_get`, `overlay_set`).
 
-| Setting | How it is applied |
-|---|---|
-| Passive cap | `PassiveCap` message |
-| AFK thresholds, app kind, policy | Re-read by the collector every 10 s |
-| URL query allowlist | Read once at start |
+Every change goes the same way, `Tracker::change` in the shell: it is written with the one open write connection, and then a new `Config` goes to the collector, which uses it from the next heartbeat on. The same for the kind, threshold and policy of an app: these stay in the database, and with a new `Config` the idle judge reads them again.
 
 The overlay and stats read their own settings from the database when needed. The strip's "Active hours" choice is in the WebView's `localStorage`.
 

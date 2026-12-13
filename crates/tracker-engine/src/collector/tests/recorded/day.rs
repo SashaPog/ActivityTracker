@@ -13,7 +13,6 @@ use tracker_base::model::{
     SiteId, State, SystemEvent, SystemEventKind, TitleId, UrlId, WindowInfo,
 };
 use tracker_base::test_support::rng::Rng;
-use tracker_base::web::url::QueryAllowlist;
 use tracker_browser::hub::{BrowserEvent, BrowserEventKind, ConnId};
 use tracker_browser::protocol::ExtMessage;
 use tracker_browser::stage::SharedTabs;
@@ -24,7 +23,7 @@ use super::super::{T0, modules};
 use super::Recorded;
 use super::cases::{self, CASES};
 use super::output::{self, Fingerprint, Names};
-use crate::collector::{AwayFlags, Collector, SegmentStore};
+use crate::collector::{AwayFlags, Collector, Config, SegmentStore};
 
 /// The database, noting which cases the rewrites show.
 struct Store {
@@ -100,12 +99,9 @@ impl Day {
         let db = open_in_memory().expect("db");
         let short_cap = rng.chance(25);
         if rng.chance(20) {
-            let thresholds = settings::AfkThresholds {
-                default_s: 120,
-                browser_s: 200,
-                game_s: 90,
-            };
-            settings::set_afk_thresholds(&db, thresholds).expect("thresholds");
+            settings::AFK_DEFAULT_S.write(&db, 120).expect("threshold");
+            settings::AFK_BROWSER_S.write(&db, 200).expect("threshold");
+            settings::AFK_GAME_S.write(&db, 90).expect("threshold");
         }
         if rng.chance(20) {
             let slack = repo::upsert_app(&db, "slack.exe", None, T0).expect("app");
@@ -117,10 +113,11 @@ impl Day {
             rewrites: Vec::new(),
         };
         let tabs = SharedTabs::default();
-        let mut collector = Collector::new(store, modules(&tabs), QueryAllowlist::default());
+        let mut config = Config::default();
         if short_cap {
-            collector.set_passive_cap_hours(1);
+            config.passive_cap_h = 1;
         }
+        let collector = Collector::new(store, modules(&tabs), config);
         Self {
             number,
             rng,

@@ -174,9 +174,7 @@ pub fn shortcut_plugin() -> tauri::plugin::TauriPlugin<tauri::Wry> {
 
 /// Stores `s` and returns what was stored.
 fn store(tracker: &Tracker, s: OverlaySettings) -> Result<OverlaySettings, CommandError> {
-    // The reader is read-only; a short-lived writer is fine for a rare edit.
-    let mut conn = tracker_store::open(&tracker.db_path)?;
-    Ok(core::settings::save(&mut conn, s)?)
+    Ok(core::settings::save(&mut *tracker.writer()?, s)?)
 }
 
 /// The hotkey: shows or hides the overlay and remembers it.
@@ -526,4 +524,32 @@ fn show_panel(app: &AppHandle, state: &Overlay, p: &Prepared, plan: &PanelPlan) 
 fn day_start(conn: &Connection) -> u32 {
     let hour = tracker_store::settings::DAY_START_HOUR.read(conn);
     hour.unwrap_or(tracker_store::settings::DEFAULT_DAY_START_HOUR)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// Dragging the opacity slider stores every step (AUDIT P4).
+    #[test]
+    fn storing_settings_opens_no_database() {
+        let db = || Mutex::new(tracker_store::open_in_memory().expect("db"));
+        let tracker = Tracker {
+            runtime: Mutex::default(),
+            reader: db(),
+            writer: db(),
+            db_path: "no-such-folder/tracker.db".into(),
+            tabs: tracker_browser::stage::SharedTabs::default(),
+        };
+        for opacity in 30..=100 {
+            let s = OverlaySettings {
+                opacity,
+                ..OverlaySettings::default()
+            };
+            assert_eq!(store(&tracker, s).expect("stored").opacity, opacity);
+        }
+        let stored = core::settings::load(&tracker.writer().expect("writer"));
+        assert_eq!(stored.expect("load").opacity, 100);
+        assert!(!tracker.db_path.exists());
+    }
 }

@@ -378,7 +378,7 @@ Added in R.9 (2026-12-12). Every finding is fixed, has a task in [`TASKS.md`](TA
 | A1 | R.15.2, R.15.3, R.15.5–R.15.7, R.17.2 |
 | A2, A3 | Fixed in R.11.1–R.11.4, the last of it (engine → browser, signals) in R.12.5 |
 | A4 | R.18.1, R.18.2 |
-| A5 | R.13.1, R.13.2 |
+| A5 | Fixed in R.13.1, R.13.2 |
 | A6 | Fixed in R.11.1 |
 | A7 | R.16.1 |
 | A8 | R.17.3 |
@@ -394,7 +394,7 @@ Added in R.9 (2026-12-12). Every finding is fixed, has a task in [`TASKS.md`](TA
 | O1 | Fixed in R.0.2 |
 | O2 | 7.9; the spec marks both as planned since R.11.5 |
 | O3 | R.14.4 |
-| O4 | R.13.2: the code becomes what the spec says |
+| O4 | Fixed in R.13.2: the code does what the spec says |
 | O5, O6 | Fixed in R.11.5 |
 | O7 | 6.3 |
 | O8 | Licenses fixed in R.0.8; a fresh PC, Windows 10 and SmartScreen in P.4 |
@@ -405,7 +405,7 @@ Added in R.9 (2026-12-12). Every finding is fixed, has a task in [`TASKS.md`](TA
 | P1, P5 | Fixed in R.0.6 and R.0.7; old days in R.14.2 |
 | P2 | New ones stopped in R.2.3; the old ones R.13.2, R.14.1 |
 | P3 | R.14.1 |
-| P4 | R.13.2, R.17.3 |
+| P4 | One open connection: fixed in R.13.2. Saving at every step: R.17.3 |
 | P6 | R.17.4 |
 | P7 | R.17.5 |
 | P8 | R.14.2 |

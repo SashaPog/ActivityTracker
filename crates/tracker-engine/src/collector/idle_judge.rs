@@ -70,9 +70,17 @@ impl Default for IdleJudge {
 }
 
 impl IdleJudge {
-    /// Idle time is `afk` once the last input is longer ago than this.
-    pub fn set_passive_cap_hours(&mut self, hours: u32) {
-        self.passive_cap_ms = i64::from(hours) * 3_600_000;
+    pub fn new(passive_cap_h: u32) -> Self {
+        let mut judge = Self::default();
+        judge.configure(passive_cap_h);
+        judge
+    }
+
+    /// Idle time is `afk` once the last input is longer ago than
+    /// `passive_cap_h`. Reads the rules again next time.
+    pub fn configure(&mut self, passive_cap_h: u32) {
+        self.passive_cap_ms = i64::from(passive_cap_h) * 3_600_000;
+        self.rules = None;
     }
 
     /// The idle rules of the app in front; the global ones without one.
@@ -85,11 +93,6 @@ impl IdleJudge {
                 Ok(rules)
             }
         }
-    }
-
-    /// Reads the rules again next time, so that changed settings take effect.
-    pub fn forget_rules(&mut self) {
-        self.rules = None;
     }
 
     /// Judges a sample by the rules of the app in front, which `store` has.
@@ -270,7 +273,7 @@ mod tests {
     #[test]
     fn beyond_the_passive_cap_no_signal_counts() {
         let mut judge = IdleJudge::default();
-        judge.set_passive_cap_hours(1);
+        judge.configure(1);
         assert_eq!(decide(&mut judge, 3600, 0).state, State::Passive);
         let v = decide(&mut judge, 3601, 0);
         assert_eq!((v.state, v.signal), (State::Afk, PassiveReason::NONE));

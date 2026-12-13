@@ -250,18 +250,3 @@ pub fn browser_status(app: AppHandle) -> Result<BrowserStatusDto, crate::command
         popup_show_seconds: popup_seconds(&app),
     })
 }
-
-/// Settings → Tracking → "Show seconds in the popup" (task 4.7.2); open
-/// popups get the new status at once.
-#[tauri::command]
-pub fn browser_set_popup_seconds(
-    app: AppHandle,
-    on: bool,
-) -> Result<(), crate::commands::CommandError> {
-    let tracker = app.state::<crate::Tracker>();
-    // The reader is read-only; a short-lived writer is fine for a rare edit.
-    let conn = tracker_store::open(&tracker.db_path)?;
-    tracker_store::settings::POPUP_SHOW_SECONDS.write(&conn, on)?;
-    broadcast_status(&app);
-    Ok(())
-}

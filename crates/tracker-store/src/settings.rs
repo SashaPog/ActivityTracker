@@ -190,15 +190,6 @@ pub fn afk_thresholds(conn: &Connection) -> Result<AfkThresholds> {
     })
 }
 
-/// Checks and stores all three thresholds, or none.
-pub fn set_afk_thresholds(conn: &Connection, t: AfkThresholds) -> Result<()> {
-    let tx = conn.unchecked_transaction()?;
-    AFK_DEFAULT_S.write(&tx, t.default_s)?;
-    AFK_BROWSER_S.write(&tx, t.browser_s)?;
-    AFK_GAME_S.write(&tx, t.game_s)?;
-    Ok(tx.commit()?)
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -290,7 +281,9 @@ mod tests {
             browser_s: 1800,
             game_s: 45,
         };
-        set_afk_thresholds(&conn, t).expect("write");
+        AFK_DEFAULT_S.write(&conn, t.default_s).expect("write");
+        AFK_BROWSER_S.write(&conn, t.browser_s).expect("write");
+        AFK_GAME_S.write(&conn, t.game_s).expect("write");
         assert_eq!(afk_thresholds(&conn).expect("read"), t);
         for bad in ["29", "1801", "-1", "x"] {
             set(&conn, AFK_GAME_S.key, bad);

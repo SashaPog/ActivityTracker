@@ -6,13 +6,14 @@ use std::any::TypeId;
 use std::collections::{BTreeMap, HashSet};
 use std::path::Path;
 
+use serde_json::Value;
 use ts_rs::{Config, TS, TypeVisitor};
 
 use crate::autostart::AutostartDto;
 use crate::browser::BrowserStatusDto;
 use crate::commands::{
-    AfkThresholdsDto, AppDto, BackgroundDto, BlockArg, BlocksDto, DataInfoDto, DetailDto, RangeArg,
-    SettingsDto, StripsDto, SummaryDto, TopDto, TopKeyDto,
+    AppDto, BackgroundDto, BlockArg, BlocksDto, DataInfoDto, DetailDto, RangeArg, StripsDto,
+    SummaryDto, TopDto, TopKeyDto,
 };
 use crate::live::LiveDto;
 use crate::overlay::{OverlayDto, OverlayStatusDto};
@@ -48,6 +49,25 @@ macro_rules! visit {
     ($types:ident: $($t:ty),* $(,)?) => { $($types.visit::<$t>();)* };
 }
 
+/// What `settings_get` returns and `settings_set` takes a part of: the settings
+/// table, with the types of the defaults.
+fn settings() -> String {
+    let conn = tracker_store::open_in_memory().expect("db");
+    let mut decl = String::from(
+        "/**\n * The settings the UI reads and writes, by key.\n */\nexport type Settings = {\n",
+    );
+    for s in crate::settings::for_ui() {
+        let ts = match s.read_json(&conn).expect("default") {
+            Value::Bool(_) => "boolean",
+            Value::Number(_) => "number",
+            Value::String(_) => "string",
+            other => panic!("no TypeScript type for {}: {other}", s.key()),
+        };
+        decl.push_str(&format!("\"{}\": {ts},\n", s.key()));
+    }
+    decl + "};\n"
+}
+
 fn generate() -> String {
     let mut types = Types {
         // serde_json writes an i64 as a number.
@@ -58,10 +78,11 @@ fn generate() -> String {
     // What a command takes or returns, or an event carries. The types these
     // hold follow by themselves.
     visit!(types:
-        AfkThresholdsDto, AppDto, AutostartDto, BackgroundDto, BlockArg, BlocksDto,
+        AppDto, AutostartDto, BackgroundDto, BlockArg, BlocksDto,
         BrowserStatusDto, DataInfoDto, DetailDto, LiveDto, OverlayDto, OverlayStatusDto,
-        RangeArg, SettingsDto, StripsDto, SummaryDto, TopDto, TopKeyDto, TrackingStatusDto,
+        RangeArg, StripsDto, SummaryDto, TopDto, TopKeyDto, TrackingStatusDto,
     );
+    types.decls.insert("Settings".into(), settings());
     let decls: Vec<String> = types.decls.into_values().collect();
     format!("{HEADER}\n{}", decls.join("\n"))
 }

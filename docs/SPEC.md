@@ -56,7 +56,7 @@ Planned for after the MVP: goals and limits, Pomodoro focus mode, history search
  pipe-server thread ── last reported tabs (shared, fixed size) ──► browser and video stage
 ```
 
-- The sampler and system-events threads talk to the collector over one `std::sync::mpsc` channel. What the browser extensions report goes past it: the stages read the latest state at each heartbeat. The collector is the only writer to `segments`. UI commands that write (settings; planned: category fixes, rules) go through a separate write connection (today each write opens its own; one shared connection is planned); SQLite WAL serializes them. Only the collector writes segments in steady state; manual edits touch disjoint columns (`category_id`, `category_manual`).
+- The sampler and system-events threads talk to the collector over one `std::sync::mpsc` channel. What the browser extensions report goes past it: the stages read the latest state at each heartbeat. The collector is the only writer to `segments`. UI commands that write (settings; planned: category fixes, rules) go through one separate write connection that stays open; SQLite WAL serializes them. A changed setting or app rule is stored first and then reaches the collector as a new `Config`, so it counts from the next sample on. Only the collector writes segments in steady state; manual edits touch disjoint columns (`category_id`, `category_manual`).
 - The collector owns a `Clock` trait (`now_ms()` wall clock, `mono_ms()` monotonic ms), so tests drive it with a fake clock (`FakeClock`: `advance` moves both clocks, `jump_wall` moves only the wall clock).
 - All Win32 access is isolated in `tracker-win`. The collector only sees plain structs.
 - The engine names no module. The app passes it the stages in a fixed order; without any it records apps, window titles (not a browser's) and states.
@@ -203,7 +203,7 @@ Resolution order for the focused app: per-app setting → app kind default → g
 | `game` | 60 s | `mic_only` (mic, video) |
 
 - Allowed range is 30–1800 s, for the settings (`afk.default_s`, `afk.browser_s`, `afk.game_s`) and per-app values (`apps.afk_threshold_s`, `apps.passive_policy`; NULL inherits from the kind). The desktop (no app) uses the global threshold.
-- The collector reads the rules again at every flush, so a change takes effect within 10 s. Stored states are not rewritten.
+- A change of a setting, or of an app's kind, threshold or policy, counts from the next sample on (§1). Stored states are not rewritten.
 - Game rule: a focused game playing audio or running fullscreen with no input is **AFK**, not passive. Only an active call (mic) makes it `passive`, so "played" time is `active` only.
 - App kind (`apps.kind`) is automatic unless the user set it (`kind_manual = 1`); nothing automatic ever overrides a manual kind.
   - `browser`: a built-in exe list (chrome, msedge, brave, vivaldi, opera, chromium).

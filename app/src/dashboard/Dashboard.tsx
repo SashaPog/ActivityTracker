@@ -64,7 +64,7 @@ export function Dashboard({
     let cancelled = false;
     settingsGet().then(
       (s) => {
-        if (!cancelled) setSeconds(s.show_seconds);
+        if (!cancelled) setSeconds(s["dashboard.show_seconds"]);
       },
       () => undefined,
     );

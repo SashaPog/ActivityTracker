@@ -3,7 +3,7 @@ import {
   autostartGet,
   autostartSet,
   settingsGet,
-  settingsSetShowSeconds,
+  settingsSet,
   toApiError,
   type Autostart,
 } from "../api";
@@ -21,7 +21,7 @@ export function GeneralPage() {
     let cancelled = false;
     settingsGet().then(
       (s) => {
-        if (!cancelled) setSeconds(s.show_seconds);
+        if (!cancelled) setSeconds(s["dashboard.show_seconds"]);
       },
       (e: unknown) => {
         if (!cancelled) setError(toApiError(e).message);
@@ -54,7 +54,7 @@ export function GeneralPage() {
 
   const toggleSeconds = (on: boolean) => {
     setError(null);
-    settingsSetShowSeconds(on).then(
+    settingsSet({ "dashboard.show_seconds": on }).then(
       () => {
         setSeconds(on);
       },

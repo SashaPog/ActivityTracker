@@ -12,6 +12,8 @@ One entry per release (SPEC §10.1). Versions are `0.<phase>.<n>`.
 - An old backup that can't be deleted no longer stops the start after an update.
 - If the database can't be written at the moment you turn out to be away from
   the keyboard, that time is corrected at the next write. It used to stay Active.
+- A changed setting or app rule counts at once. The limits for idle time used to
+  take up to 10 seconds.
 - Today's time no longer jumps up for a few seconds when a song or video in the
   background changes. Stored time was always right.
 - The dashboard and overlay stay fast however long the history gets.

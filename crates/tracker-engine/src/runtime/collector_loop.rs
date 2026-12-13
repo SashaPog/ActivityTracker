@@ -49,7 +49,7 @@ impl<'a> CollectorLoop<'a> {
                 log_error("requested flush failed", self.collector.flush());
                 let _ = ack.try_send(());
             }
-            CollectorMsg::PassiveCap(hours) => self.collector.set_passive_cap_hours(hours),
+            CollectorMsg::Configure(config) => self.collector.configure(config),
             CollectorMsg::Snapshot(reply) => {
                 let _ = reply.try_send(self.collector.live_snapshot());
             }

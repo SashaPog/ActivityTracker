@@ -29,10 +29,9 @@ use tracker_base::model::{Clock, Heartbeat, SystemEvent, SystemEventKind};
 use tracker_base::pause::{Pause, PauseSwitch};
 use tracker_base::source::{HeartbeatSource, SystemEventSink};
 use tracker_base::stage::Stage;
-use tracker_base::web::url::QueryAllowlist;
 use tracker_store::Result;
 
-use crate::collector::Collector;
+use crate::collector::{Collector, Config};
 
 mod collector_loop;
 mod sampler;
@@ -63,8 +62,8 @@ pub enum CollectorMsg {
         ts_ms: i64,
         mono_ms: u64,
     },
-    /// The passive cap changed (SPEC §4.2.1), in hours.
-    PassiveCap(u32),
+    /// A setting or a rule of an app changed.
+    Configure(Config),
 }
 
 /// Lets an event source talk to the collector: stamps events with the
@@ -177,10 +176,11 @@ impl Runtime {
         }
     }
 
-    /// Applies a changed passive cap (the setting itself is the caller's).
-    pub fn set_passive_cap_hours(&self, hours: u32) {
+    /// Tracks by `config` from now on. Storing it is the caller's job, and so
+    /// is reading it again after any change ([`Config::read`]).
+    pub fn configure(&self, config: Config) {
         if let Some(sink) = &self.sink {
-            let _ = sink.tx.send(CollectorMsg::PassiveCap(hours));
+            let _ = sink.tx.send(CollectorMsg::Configure(config));
         }
     }
 
@@ -255,6 +255,7 @@ impl Runtime {
             tracker_store::settings::set_paused_until(&conn, None)?;
             initial = None;
         }
+        let config = Config::read(&conn)?;
         let pause = Arc::new(PauseSwitch::new(initial));
         let start = (clock.now_ms(), clock.mono_ms());
 
@@ -262,7 +263,7 @@ impl Runtime {
         let collector = thread::Builder::new()
             .name("tracker-collector".into())
             .spawn(move || {
-                let mut collector = new_collector(conn, stages);
+                let mut collector = Collector::new(conn, stages, config);
                 if initial.is_some()
                     && let Err(e) = collector.on_pause(start.0, start.1)
                 {
@@ -315,25 +316,13 @@ impl Drop for Runtime {
     }
 }
 
-/// The collector with the settings as stored.
-fn new_collector(conn: Connection, stages: Vec<Box<dyn Stage>>) -> Collector<Connection> {
-    let allowlist = tracker_store::settings::QUERY_ALLOWLIST.read(&conn);
-    let allowlist = QueryAllowlist::with_setting(allowlist.unwrap_or_default());
-    let cap_h = tracker_store::settings::PASSIVE_CAP_H
-        .read(&conn)
-        .unwrap_or(tracker_store::settings::DEFAULT_PASSIVE_CAP_H);
-    let mut collector = Collector::new(conn, stages, allowlist);
-    collector.set_passive_cap_hours(cap_h);
-    collector
-}
-
 fn spawn_error(e: &std::io::Error) -> Error {
     Error::Invariant(format!("cannot spawn tracker thread: {e}"))
 }
 
 #[cfg(test)]
 mod tests {
-    use tracker_base::model::{FakeClock, Rect, WindowInfo};
+    use tracker_base::model::{AppId, FakeClock, Rect, State, WindowInfo};
     use tracker_base::test_support::HANG;
 
     use super::*;
@@ -508,6 +497,35 @@ mod tests {
     fn stored_pause(path: &std::path::Path) -> Option<Pause> {
         let conn = tracker_store::open(path).expect("reader");
         tracker_store::settings::paused_until(&conn).expect("setting")
+    }
+
+    /// The way of every change: stored by another connection, then sent.
+    #[test]
+    fn a_new_config_reaches_the_running_collector() {
+        let dir = temp_db("config");
+        let path = dir.join("tracker.db");
+        let t = Stepped::start(&path);
+        // The state of a sample `s` seconds after the last input.
+        let state_after = |s: i64| {
+            let idle = Heartbeat {
+                last_input_ms: T0,
+                ..FakeSource.sample(T0 + s * 1000, s.unsigned_abs() * 1000)
+            };
+            let sent = t.sampler.sink.tx.send(CollectorMsg::Heartbeat(idle));
+            assert!(sent.is_ok(), "the collector runs");
+            let live = t.rt.live_snapshot(HANG).expect("snapshot");
+            live.current.expect("in front").key.state
+        };
+        for s in 0..40 {
+            assert_eq!(state_after(s), State::Active);
+        }
+        let writer = tracker_store::open(&path).expect("writer");
+        tracker_store::set_app_idle(&writer, AppId(1), Some(30), None).expect("rule");
+        t.rt.configure(Config::read(&writer).expect("config"));
+        assert_eq!(state_after(40), State::Afk);
+        drop(writer);
+        t.stop();
+        std::fs::remove_dir_all(&dir).expect("cleanup");
     }
 
     #[test]

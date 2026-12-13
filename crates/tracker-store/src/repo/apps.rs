@@ -416,12 +416,9 @@ mod tests {
         assert_eq!(rules(Some(game)), (60, PassivePolicy::MicOnly));
 
         // The settings move the kinds; an app's own values beat them.
-        let t = settings::AfkThresholds {
-            default_s: 100,
-            browser_s: 200,
-            game_s: 90,
-        };
-        settings::set_afk_thresholds(&conn, t).expect("settings");
+        settings::AFK_DEFAULT_S.write(&conn, 100).expect("default");
+        settings::AFK_BROWSER_S.write(&conn, 200).expect("browser");
+        settings::AFK_GAME_S.write(&conn, 90).expect("game");
         set_app_idle(&conn, code, Some(40), None).expect("threshold");
         set_app_idle(&conn, chrome, None, Some(PassivePolicy::None)).expect("policy");
         assert_eq!(rules(None), (100, PassivePolicy::All));

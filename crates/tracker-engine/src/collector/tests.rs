@@ -6,13 +6,14 @@ use rusqlite::Connection;
 use tracker_base::live::LiveSnapshot;
 use tracker_base::model::SegmentId;
 use tracker_base::model::{
-    AppId, Clock, FakeClock, IdleRules, Rect, SiteId, SystemEventKind, TitleId, UrlId, WindowInfo,
+    AppId, AppKind, Clock, FakeClock, IdleRules, PassivePolicy, Rect, SiteId, SystemEventKind,
+    TitleId, UrlId, WindowInfo,
 };
 use tracker_browser::hub::BrowserEvent;
 use tracker_browser::stage::{BrowserStage, SharedTabs, VideoStage};
 use tracker_signals::background::Background;
 use tracker_store::open_in_memory;
-use tracker_store::repo;
+use tracker_store::{repo, settings};
 
 use super::*;
 
@@ -76,7 +77,7 @@ impl<S: SegmentStore> Harness<S> {
     fn with_store(store: S) -> Self {
         Self {
             clock: FakeClock::new(T0),
-            collector: Collector::new(store, Vec::new(), QueryAllowlist::default()),
+            collector: Collector::new(store, Vec::new(), Config::default()),
             tabs: SharedTabs::default(),
             last_input_ms: T0,
             audio: false,
@@ -643,7 +644,10 @@ fn fullscreen_counts_for_a_browser_without_the_extension() {
 fn case18_the_passive_cap_ends_passive_and_input_starts_over() {
     let mut h = Harness::new();
     let w = window("vlc.exe", "x");
-    h.collector.set_passive_cap_hours(1);
+    h.collector.configure(Config {
+        passive_cap_h: 1,
+        ..Config::default()
+    });
     (h.audio, h.mic) = (true, true);
     h.tick(Some(&w), true);
     h.ticks(3700, Some(&w), false);
@@ -682,11 +686,13 @@ fn policy_none_ignores_every_signal_and_is_picked_up_while_running() {
         .store()
         .execute("UPDATE apps SET passive_policy = 'none'", [])
         .expect("policy");
+    h.reconfigure();
     h.ticks(20, Some(&w), false);
     let states = h.states();
     assert_eq!(states.len(), 2, "{states:?}");
     assert_eq!((states[0].2.as_str(), states[0].3), ("passive", 15));
-    assert!(states[0].1 <= 211, "within one flush: {states:?}");
+    assert_eq!(states[0].1, states[1].0);
+    assert_eq!(states[1].0, 200, "at once: {states:?}");
     assert_eq!(states[1].2, "afk");
 }
 
@@ -713,7 +719,8 @@ fn case13_an_apps_own_threshold_beats_its_kinds() {
         .store()
         .execute("UPDATE apps SET afk_threshold_s = 30", [])
         .expect("threshold");
-    h.ticks(5, Some(&w), true); // past the next flush: picked up
+    h.reconfigure();
+    h.ticks(5, Some(&w), true);
     h.ticks(29, Some(&w), false);
     assert_eq!(h.states(), [st(0, 44, "active", 0)], "under 30 s");
     h.ticks(5, Some(&w), false);
@@ -723,14 +730,93 @@ fn case13_an_apps_own_threshold_beats_its_kinds() {
 #[test]
 fn the_desktop_follows_the_global_threshold_setting() {
     let mut h = Harness::new();
-    let t = tracker_store::settings::AfkThresholds {
-        default_s: 60,
-        ..Default::default()
-    };
-    tracker_store::settings::set_afk_thresholds(h.collector.store(), t).expect("settings");
+    settings::AFK_DEFAULT_S
+        .write(h.collector.store(), 60)
+        .expect("settings");
     h.tick(None, true);
     h.ticks(70, None, false);
     assert_eq!(h.states(), [st(0, 71, "afk", 0)]);
+}
+
+// ---- Changed settings (R.13.2) ----------------------------------------
+
+impl Harness {
+    /// What the app does after a change in the database.
+    fn reconfigure(&mut self) {
+        let config = Config::read(self.collector.store()).expect("config");
+        self.collector.configure(config);
+    }
+
+    fn state_now(&self) -> Option<State> {
+        let live = self.collector.live_snapshot();
+        live.current.map(|c| c.key.state)
+    }
+}
+
+/// `idle_s` without input, then `change`: the next sample is AFK, which it
+/// was not before.
+fn is_afk_at_once(idle_s: usize, sound: bool, change: impl FnOnce(&Connection)) {
+    let mut h = Harness::new();
+    let w = window("code.exe", "x");
+    h.audio = sound;
+    h.tick(Some(&w), true);
+    h.ticks(idle_s, Some(&w), false);
+    assert_ne!(h.state_now(), Some(State::Afk), "before the change");
+    change(h.collector.store());
+    h.reconfigure();
+    h.tick(Some(&w), false);
+    assert_eq!(h.state_now(), Some(State::Afk), "the next sample");
+}
+
+#[test]
+fn each_changed_rule_counts_from_the_next_sample_on() {
+    is_afk_at_once(40, false, |db| {
+        settings::AFK_DEFAULT_S
+            .write(db, 30)
+            .expect("the threshold of the kind");
+    });
+    is_afk_at_once(40, false, |db| {
+        repo::set_app_idle(db, AppId(1), Some(30), None).expect("the app's threshold");
+    });
+    is_afk_at_once(70, false, |db| {
+        repo::set_app_kind(db, AppId(1), Some(AppKind::Game)).expect("its kind");
+    });
+    is_afk_at_once(200, true, |db| {
+        repo::set_app_idle(db, AppId(1), None, Some(PassivePolicy::None)).expect("its policy");
+    });
+    is_afk_at_once(3700, true, |db| {
+        settings::PASSIVE_CAP_H.write(db, 1).expect("the cap");
+    });
+}
+
+#[test]
+fn a_changed_allowlist_counts_from_the_next_sample_on() {
+    let mut h = Harness::with_modules();
+    h.hello();
+    h.tab("https://shop.example/item?id=5&utm=x", "Shop");
+    let w = window("chrome.exe", "Shop - Google Chrome");
+    h.ticks(2, Some(&w), true);
+    let allowlist = [("shop.example".to_owned(), vec!["id".to_owned()])].into();
+    settings::QUERY_ALLOWLIST
+        .write(h.collector.store(), allowlist)
+        .expect("setting");
+    h.reconfigure();
+    h.ticks(2, Some(&w), true);
+    h.collector.flush().expect("flush");
+    let sql = "SELECT u.url FROM segments s JOIN urls u ON u.id = s.url_id ORDER BY s.start_ms";
+    let mut stmt = h.collector.store().prepare(sql).expect("prepare");
+    let urls: Vec<String> = stmt
+        .query_map([], |r| r.get(0))
+        .expect("query")
+        .collect::<rusqlite::Result<_>>()
+        .expect("urls");
+    assert_eq!(
+        urls,
+        [
+            "https://shop.example/item",
+            "https://shop.example/item?id=5"
+        ]
+    );
 }
 
 // ---- SPEC §4.4 case 8 -------------------------------------------------
@@ -1935,6 +2021,7 @@ fn background_goes_on_while_pending_and_after_the_threshold() {
     for audio in [false, true] {
         let mut h = with_chrome();
         repo::set_app_idle(h.collector.store(), AppId(1), Some(30), None).expect("threshold");
+        h.reconfigure();
         h.audio = audio;
         h.others = [source("spotify.exe", &[(9, 2, 50, "Song")])].into();
         h.playing(&[(FILM, true, !audio)]);

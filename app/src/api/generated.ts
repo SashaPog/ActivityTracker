@@ -1,11 +1,6 @@
 // Generated from the Rust types by `pnpm types:update`. Don't edit.
 
 /**
- * The AFK thresholds per kind, in seconds (SPEC §4.2).
- */
-export type AfkThresholds = { default_s: number, browser_s: number, game_s: number, };
-
-/**
  * One seen app in Settings → Tracking (SPEC §9.7).
  */
 export type AppInfo = { id: number, name: string, exe_name: string, kind: AppKind, kind_manual: boolean, 
@@ -336,26 +331,17 @@ export type RangeArg = { "kind": "ms", from_ms: number, to_ms: number, } | { "ki
 export type SessionRule = "restart" | "keep";
 
 /**
- * `settings_get` result: the settings the UI needs (SPEC §9.7); more keys
- * arrive with the Settings screen.
+ * The settings the UI reads and writes, by key.
  */
-export type Settings = { 
-/**
- * Hour (0–23) at which a day starts (SPEC §5.2).
- */
-day_start_hour: number, 
-/**
- * Every dashboard duration shows seconds (task 4.10.1).
- */
-show_seconds: boolean, 
-/**
- * Passive time ends this many hours after the last input (§4.2.1).
- */
-passive_cap_h: number, 
-/**
- * Seconds without input before time is idle, per app kind (§4.2).
- */
-afk: AfkThresholds, };
+export type Settings = {
+"day_start_hour": number,
+"dashboard.show_seconds": boolean,
+"afk.default_s": number,
+"afk.browser_s": number,
+"afk.game_s": number,
+"afk.passive_cap_h": number,
+"popup.show_seconds": boolean,
+};
 
 export type SiteToday = { domain: string, today_ms: number, };
 

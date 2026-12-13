@@ -1,21 +1,73 @@
 //! All settings of the app: each crate lists its own
-//! (`tracker_store::settings::table`).
+//! (`tracker_store::settings::table`), and one command each reads and writes
+//! them.
 
-use tracker_store::settings::table::AnySetting;
+use rusqlite::Connection;
+use serde_json::{Map, Value};
+use tauri::{AppHandle, Manager};
+use tracker_store::settings::table::{AnySetting, Writer};
+
+use crate::Tracker;
+use crate::commands::{CmdResult, CommandError, blocking, lock_reader};
 
 pub fn all() -> impl Iterator<Item = &'static dyn AnySetting> {
     let core = tracker_store::settings::SETTINGS.iter();
     core.chain(tracker_overlay::settings::SETTINGS).copied()
 }
 
+/// What the two commands reach: never what only the app may write. The
+/// overlay's settings belong together with its hotkey and windows, so they
+/// have commands of their own.
+pub fn for_ui() -> impl Iterator<Item = &'static dyn AnySetting> {
+    all().filter(|s| s.writer() == Writer::Ui && s.module() != "overlay")
+}
+
+/// Every setting of [`for_ui`] by key.
+#[tauri::command]
+pub async fn settings_get(app: AppHandle) -> CmdResult<Map<String, Value>> {
+    blocking(app, |app| read(&*lock_reader(&app.state::<Tracker>())?)).await
+}
+
+/// Stores the given settings, all or none. They count at once.
+#[tauri::command]
+pub async fn settings_set(app: AppHandle, changes: Map<String, Value>) -> CmdResult<()> {
+    blocking(app, move |app| {
+        app.state::<Tracker>()
+            .change(|conn| write(conn, &changes))?;
+        // Open popups show seconds or not.
+        crate::browser::broadcast_status(app);
+        Ok(())
+    })
+    .await
+}
+
+fn read(conn: &Connection) -> CmdResult<Map<String, Value>> {
+    for_ui()
+        .map(|s| Ok((s.key().to_owned(), s.read_json(conn)?)))
+        .collect()
+}
+
+fn write(conn: &mut Connection, changes: &Map<String, Value>) -> CmdResult<()> {
+    let tx = conn
+        .transaction()
+        .map_err(tracker_store::StoreError::from)?;
+    for (key, value) in changes {
+        let setting = for_ui()
+            .find(|s| s.key() == key)
+            .ok_or_else(|| CommandError::InvalidArgument("unknown setting".into()))?;
+        setting.write_json(&tx, value.clone())?;
+    }
+    tx.commit().map_err(tracker_store::StoreError::from)?;
+    Ok(())
+}
+
 #[cfg(test)]
 mod tests {
     use std::collections::BTreeSet;
 
-    use rusqlite::{Connection, OptionalExtension};
-    use serde_json::{Value, json};
+    use rusqlite::OptionalExtension;
+    use serde_json::json;
     use tracker_store::open_in_memory;
-    use tracker_store::settings::table::Writer;
 
     use super::*;
 
@@ -214,6 +266,42 @@ mod tests {
                 assert!(done.is_err(), "{} = {bad}", c.key);
                 assert_eq!(raw(&conn, c.key), None, "{}", c.key);
             }
+        }
+    }
+
+    fn changes(json: Value) -> Map<String, Value> {
+        serde_json::from_value(json).expect("an object")
+    }
+
+    #[test]
+    fn what_is_set_is_read_back() {
+        let mut conn = open_in_memory().expect("db");
+        let defaults = read(&conn).expect("read");
+        assert_eq!(defaults["day_start_hour"], json!(4));
+        assert_eq!(defaults.len(), for_ui().count());
+        let new = changes(json!({"afk.game_s": 45, "dashboard.show_seconds": false}));
+        write(&mut conn, &new).expect("write");
+        let now = read(&conn).expect("read");
+        assert_eq!(now["afk.game_s"], json!(45));
+        assert_eq!(now["dashboard.show_seconds"], json!(false));
+        assert_eq!(now["afk.default_s"], json!(180), "the others stay");
+    }
+
+    #[test]
+    fn one_value_that_is_not_valid_stores_none() {
+        let mut conn = open_in_memory().expect("db");
+        for bad in [
+            json!({"afk.browser_s": 60, "afk.default_s": 29}),
+            json!({"afk.browser_s": 60, "afk.game_s": "60"}),
+            json!({"afk.browser_s": 60, "no.such_key": 1}),
+            // Not for the UI, though in the table.
+            json!({"afk.browser_s": 60, "app.last_version": "0.1.0"}),
+            json!({"afk.browser_s": 60, "tracking.paused_until_ms": 1}),
+            json!({"afk.browser_s": 60, "overlay.opacity": 50}),
+        ] {
+            let e = write(&mut conn, &changes(bad)).expect_err("refused");
+            assert_eq!(e.code(), "invalid_argument");
+            assert_eq!(raw(&conn, "afk.browser_s"), None);
         }
     }
 

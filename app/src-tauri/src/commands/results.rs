@@ -7,8 +7,6 @@ use tracker_stats::{
     BlockTotals, Blocks, DetailEntry, StripBar, StripState, Summary, TimeRange, TopEntry, TopKey,
 };
 
-use super::args::AfkThresholdsDto;
-
 /// A resolved range, `[from_ms, to_ms)` in UTC epoch ms.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
 #[cfg_attr(test, derive(ts_rs::TS), ts(rename = "TimeRange"))]
@@ -219,21 +217,6 @@ impl From<TopEntry> for TopEntryDto {
             used_ms,
         }
     }
-}
-
-/// `settings_get` result: the settings the UI needs (SPEC §9.7); more keys
-/// arrive with the Settings screen.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
-#[cfg_attr(test, derive(ts_rs::TS), ts(rename = "Settings"))]
-pub struct SettingsDto {
-    /// Hour (0–23) at which a day starts (SPEC §5.2).
-    pub day_start_hour: u32,
-    /// Every dashboard duration shows seconds (task 4.10.1).
-    pub show_seconds: bool,
-    /// Passive time ends this many hours after the last input (§4.2.1).
-    pub passive_cap_h: u32,
-    /// Seconds without input before time is idle, per app kind (§4.2).
-    pub afk: AfkThresholdsDto,
 }
 
 /// What a strip bar shows (SPEC §9.2 day strip).

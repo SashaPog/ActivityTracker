@@ -66,8 +66,8 @@ export function AppRulesCard({ afk }: { afk: AfkThresholds | null }) {
         <h2>Apps</h2>
         <p className="settings-note">
           The kind picks the dashboard block and the defaults. An empty seconds
-          field uses the default. Changes take effect within 10 seconds and do
-          not rewrite past Active, Passive or AFK time.
+          field uses the default. Changes count at once and do not rewrite past
+          Active, Passive or AFK time.
         </p>
       </div>
       <input

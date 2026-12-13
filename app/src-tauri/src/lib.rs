@@ -6,7 +6,6 @@ mod browser;
 mod commands;
 mod live;
 mod overlay;
-#[cfg(test)]
 mod settings;
 #[cfg(windows)]
 mod sources;
@@ -17,13 +16,16 @@ mod tray;
 mod ts_types;
 
 use std::path::{Path, PathBuf};
-use std::sync::Mutex;
+use std::sync::{Mutex, MutexGuard};
 
 use rusqlite::Connection;
 use tauri::{Manager, RunEvent};
 use tracker_base::flavour::Flavour;
 use tracker_browser::stage::SharedTabs;
+use tracker_engine::collector::Config;
 use tracker_engine::runtime::Runtime;
+
+use commands::{CmdResult, CommandError};
 
 /// Log folder inside `app_local_data_dir` (SPEC §10).
 const LOG_DIR: &str = "logs";
@@ -34,10 +36,39 @@ pub(crate) struct Tracker {
     runtime: Mutex<Option<Runtime>>,
     /// Read-only connection for UI queries (the collector owns the writer).
     pub(crate) reader: Mutex<Connection>,
-    /// The database file, for the rare commands that write.
+    /// The one connection of the commands that write. The collector has its
+    /// own for the segments.
+    writer: Mutex<Connection>,
+    /// The database file, for the Data page.
     pub(crate) db_path: PathBuf,
     /// What the browser extensions say, on its way to the tracker.
     pub(crate) tabs: SharedTabs,
+}
+
+impl Tracker {
+    pub(crate) fn writer(&self) -> CmdResult<MutexGuard<'_, Connection>> {
+        self.writer
+            .lock()
+            .map_err(|_| CommandError::Internal("writer lock poisoned".into()))
+    }
+
+    /// Changes a setting or a rule the tracker goes by, and tells it at once.
+    /// The writer stays locked until then, so that the last change wins.
+    pub(crate) fn change<T>(
+        &self,
+        change: impl FnOnce(&mut Connection) -> CmdResult<T>,
+    ) -> CmdResult<T> {
+        let mut conn = self.writer()?;
+        let done = change(&mut conn)?;
+        let config = Config::read(&conn)?;
+        let runtime = self.runtime.lock();
+        let runtime =
+            runtime.map_err(|_| CommandError::Internal("tracker lock poisoned".into()))?;
+        if let Some(rt) = runtime.as_ref() {
+            rt.configure(config);
+        }
+        Ok(done)
+    }
 }
 
 /// Logs at info level to the size-rotated `logs/tracker.log` in `dir`, and
@@ -82,13 +113,14 @@ fn start_tracker(db_path: &Path) -> tracker_store::Result<Tracker> {
     #[cfg(not(windows))]
     let runtime: Option<Runtime> = {
         tracing::warn!("tracking is only supported on Windows");
-        drop(tracker_store::open(db_path)?);
         None
     };
+    let writer = tracker_store::open(db_path)?;
     let reader = tracker_store::open_read_only(db_path)?;
     Ok(Tracker {
         runtime: Mutex::new(runtime),
         reader: Mutex::new(reader),
+        writer: Mutex::new(writer),
         db_path: db_path.to_path_buf(),
         tabs,
     })
@@ -113,9 +145,10 @@ fn backup_or_exit(dir: &Path, db_path: &Path, version: &str) {
 }
 
 /// Stores the version that opened the DB, for the next start's backup check.
-fn record_version(db_path: &Path, version: &str) {
-    let result = tracker_store::open(db_path)
-        .and_then(|c| tracker_store::backup::record_version(&c, version));
+fn record_version(tracker: &Tracker, version: &str) {
+    let result = tracker
+        .writer()
+        .and_then(|c| Ok(tracker_store::backup::record_version(&c, version)?));
     if let Err(e) = result {
         tracing::warn!(error = %e, "app version not recorded");
     }
@@ -164,8 +197,8 @@ pub fn run() {
             backup_or_exit(&dir, &db_path, &version);
             let tracker = start_tracker(&db_path)
                 .unwrap_or_else(|e| startup::fail(startup::Step::Open, &e, &dir));
+            record_version(&tracker, &version);
             app.manage(tracker);
-            record_version(&db_path, &version);
             autostart::enable_for_new_install(flavour, had_database, |on| {
                 autostart::apply(app.handle(), on)
             });
@@ -199,15 +232,13 @@ pub fn run() {
             commands::stats_block_detail,
             live::live_set_detail,
             live::live_now,
-            commands::settings_set_show_seconds,
-            commands::settings_set_passive_cap,
             commands::stats_strips,
             commands::stats_current_day,
-            commands::settings_get,
+            settings::settings_get,
+            settings::settings_set,
             commands::app_set_kind,
             commands::app_update,
             commands::apps_list,
-            commands::settings_set_afk,
             commands::data_info,
             tracking::tracking_status,
             tracking::tracking_pause,
@@ -216,7 +247,6 @@ pub fn run() {
             autostart::autostart_set,
             browser::browser_reregister,
             browser::browser_status,
-            browser::browser_set_popup_seconds,
             overlay::overlay_get,
             overlay::overlay_set,
             overlay::overlay_move_start,

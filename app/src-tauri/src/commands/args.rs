@@ -111,15 +111,6 @@ impl From<PassivePolicy> for PolicyArg {
     }
 }
 
-/// The AFK thresholds per kind, in seconds (SPEC §4.2).
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
-#[cfg_attr(test, derive(ts_rs::TS), ts(rename = "AfkThresholds"))]
-pub struct AfkThresholdsDto {
-    pub default_s: u32,
-    pub browser_s: u32,
-    pub game_s: u32,
-}
-
 /// One seen app in Settings → Tracking (SPEC §9.7).
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 #[cfg_attr(test, derive(ts_rs::TS), ts(rename = "AppInfo"))]

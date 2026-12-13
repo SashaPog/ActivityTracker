@@ -1,14 +1,13 @@
-import { useEffect, useState } from "react";
+import { useEffect, useState, type Dispatch, type SetStateAction } from "react";
 import {
   browserReregister,
-  browserSetPopupSeconds,
   browserStatus,
   settingsGet,
-  settingsSetAfk,
-  settingsSetPassiveCap,
+  settingsSet,
   toApiError,
   type AfkThresholds,
   type BrowserStatus,
+  type Settings,
 } from "../api";
 import { AppRulesCard } from "./AppRulesCard";
 import { MAX_AFK_S, MIN_AFK_S } from "./appRules";
@@ -25,37 +24,34 @@ const REFRESH_MS = 2_000;
  * per-app overrides.
  */
 export function TrackingPage() {
-  const [afk, setAfk] = useState<AfkThresholds | null>(null);
+  const [settings, setSettings] = useState<Settings | null>(null);
   return (
     <>
       <BrowserExtensionCard />
-      <PassiveCard afk={afk} setAfk={setAfk} />
-      <AppRulesCard afk={afk} />
+      <PassiveCard settings={settings} setSettings={setSettings} />
+      <AppRulesCard afk={settings} />
     </>
   );
 }
 
 const THRESHOLDS: { key: keyof AfkThresholds; label: string }[] = [
-  { key: "default_s", label: "Apps" },
-  { key: "browser_s", label: "Browsers" },
-  { key: "game_s", label: "Games" },
+  { key: "afk.default_s", label: "Apps" },
+  { key: "afk.browser_s", label: "Browsers" },
+  { key: "afk.game_s", label: "Games" },
 ];
 
 function PassiveCard(props: {
-  afk: AfkThresholds | null;
-  setAfk: (afk: AfkThresholds) => void;
+  settings: Settings | null;
+  setSettings: Dispatch<SetStateAction<Settings | null>>;
 }) {
-  const { afk, setAfk } = props;
-  const [hours, setHours] = useState<number | null>(null);
+  const { settings, setSettings } = props;
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
     let cancelled = false;
     settingsGet().then(
       (s) => {
-        if (cancelled) return;
-        setHours(s.passive_cap_h);
-        setAfk(s.afk);
+        if (!cancelled) setSettings(s);
       },
       (e: unknown) => {
         if (!cancelled) setError(toApiError(e).message);
@@ -64,25 +60,13 @@ function PassiveCard(props: {
     return () => {
       cancelled = true;
     };
-  }, [setAfk]);
+  }, [setSettings]);
 
-  const saveAfk = (next: AfkThresholds) => {
+  const save = (changes: Partial<Settings>) => {
     setError(null);
-    settingsSetAfk(next).then(
+    settingsSet(changes).then(
       () => {
-        setAfk(next);
-      },
-      (e: unknown) => {
-        setError(toApiError(e).message);
-      },
-    );
-  };
-
-  const save = (h: number) => {
-    setError(null);
-    settingsSetPassiveCap(h).then(
-      () => {
-        setHours(h);
+        setSettings((s) => s && { ...s, ...changes });
       },
       (e: unknown) => {
         setError(toApiError(e).message);
@@ -99,7 +83,7 @@ function PassiveCard(props: {
         microphone is in use. In games only a video or the microphone counts.
         Otherwise it is AFK.
       </p>
-      {afk !== null && (
+      {settings !== null && (
         <div className="settings-field">
           <span className="settings-label">Idle after, in seconds</span>
           <div className="settings-inline">
@@ -108,9 +92,9 @@ function PassiveCard(props: {
                 {label}
                 <SecondsField
                   label={`${label}: idle after, seconds`}
-                  value={afk[key]}
+                  value={settings[key]}
                   onSave={(s) => {
-                    if (s !== null) saveAfk({ ...afk, [key]: s });
+                    if (s !== null) save({ [key]: s });
                   }}
                 />
               </span>
@@ -122,7 +106,7 @@ function PassiveCard(props: {
           </span>
         </div>
       )}
-      {hours !== null && (
+      {settings !== null && (
         <label className="settings-field">
           <span className="settings-label">
             Passive limit{" "}
@@ -131,10 +115,10 @@ function PassiveCard(props: {
               className="control session-keep"
               min={1}
               max={MAX_PASSIVE_CAP_H}
-              value={hours}
+              value={settings["afk.passive_cap_h"]}
               onChange={(e) => {
                 const h = clampPassiveCap(Number(e.target.value));
-                if (h !== null) save(h);
+                if (h !== null) save({ "afk.passive_cap_h": h });
               }}
             />{" "}
             h
@@ -198,7 +182,7 @@ function BrowserExtensionCard() {
 
   const setPopupSeconds = (on: boolean) => {
     if (status) setStatus({ ...status, popup_show_seconds: on });
-    browserSetPopupSeconds(on).catch((e: unknown) => {
+    settingsSet({ "popup.show_seconds": on }).catch((e: unknown) => {
       setError(toApiError(e).message);
     });
   };

@@ -7,11 +7,10 @@ use std::time::{Duration, Instant};
 use rusqlite::Connection;
 use tracker_base::model::{AudioSource, Heartbeat, Rect, SideWindow, WindowInfo};
 use tracker_base::stage::Stage;
-use tracker_base::web::url::QueryAllowlist;
 use tracker_browser::hub::{BrowserEvent, BrowserEventKind, ConnId};
 use tracker_browser::protocol::ExtMessage;
 use tracker_browser::stage::{BrowserStage, SharedTabs, VideoStage};
-use tracker_engine::collector::Collector;
+use tracker_engine::collector::{Collector, Config};
 use tracker_signals::background::Background;
 use tracker_store::Result;
 
@@ -107,11 +106,8 @@ pub fn collector_tick() -> Result<Duration> {
         Box::new(VideoStage::new(tabs.clone())),
         Box::<Background>::default(),
     ];
-    let mut collector: Collector<Connection> = Collector::new(
-        tracker_store::open_in_memory()?,
-        stages,
-        QueryAllowlist::default(),
-    );
+    let mut collector: Collector<Connection> =
+        Collector::new(tracker_store::open_in_memory()?, stages, Config::default());
     tabs.on_event(&BrowserEvent {
         conn: CONN,
         received_ms: T0,

@@ -18,6 +18,7 @@
 //! connection, which tests open in memory.
 
 pub mod away;
+pub mod config;
 pub mod dictionary;
 pub mod gate;
 pub mod idle_judge;
@@ -35,11 +36,11 @@ use tracker_base::draft::{Beside, Draft};
 use tracker_base::live::LiveSnapshot;
 use tracker_base::model::{AwayReason, Heartbeat, Layer, SampleKey, Segment, State, SystemEvent};
 use tracker_base::stage::Stage;
-use tracker_base::web::url::QueryAllowlist;
 use tracker_store::Result;
 use tracker_store::SegmentStore;
 
 pub use away::AwayFlags;
+pub use config::Config;
 use dictionary::Dictionary;
 pub use idle_judge::DEFAULT_PASSIVE_CAP_MS;
 use idle_judge::{Evidence, IdleJudge};
@@ -74,13 +75,13 @@ pub struct Collector<S> {
 impl<S: SegmentStore> Collector<S> {
     /// `stages` is what the modules that are on add to each sample, in this
     /// order. Without any it records what the sampler saw.
-    pub fn new(store: S, stages: Vec<Box<dyn Stage>>, allowlist: QueryAllowlist) -> Self {
+    pub fn new(store: S, stages: Vec<Box<dyn Stage>>, config: Config) -> Self {
         Self {
             journal: Journal::new(store),
             main: MainTrack::default(),
             side: SideTracks::default(),
-            dictionary: Dictionary::new(allowlist),
-            judge: IdleJudge::default(),
+            dictionary: Dictionary::new(config.allowlist),
+            judge: IdleJudge::new(config.passive_cap_h),
             time: TimeGuard::default(),
             presence: Presence::default(),
             live: LiveView::default(),
@@ -88,9 +89,11 @@ impl<S: SegmentStore> Collector<S> {
         }
     }
 
-    /// Sets the passive cap (the `afk.passive_cap_h` setting).
-    pub fn set_passive_cap_hours(&mut self, hours: u32) {
-        self.judge.set_passive_cap_hours(hours);
+    /// Goes by `config` from the next heartbeat on. What is recorded stays.
+    pub fn configure(&mut self, config: Config) {
+        self.judge.configure(config.passive_cap_h);
+        // Without the last names: their addresses may be cut differently now.
+        self.dictionary = Dictionary::new(config.allowlist);
     }
 
     pub fn store(&self) -> &S {
@@ -104,7 +107,6 @@ impl<S: SegmentStore> Collector<S> {
     pub fn on_heartbeat(&mut self, hb: &Heartbeat) -> Result<()> {
         let processed = self.process_heartbeat(hb);
         let flushed = if self.journal.is_due(hb.mono_ms) {
-            self.judge.forget_rules();
             self.flush()
         } else {
             Ok(())
