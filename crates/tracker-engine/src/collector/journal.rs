@@ -89,14 +89,13 @@ impl<S: SegmentStore> Journal<S> {
     /// Replaces the stored time covered by `segs` with them, in one
     /// transaction. The rewrite cuts stored rows, so everything has to be
     /// written before. Returns the last one as stored.
-    pub fn replace(&mut self, mut segs: Vec<Segment>) -> Result<Option<Segment>> {
-        let ids = self.store.replace_segments(&segs)?;
-        self.note_stored(&segs);
-        let mut last = segs.pop();
-        if let Some(last) = &mut last {
-            last.id = ids.last().copied();
-        }
-        Ok(last)
+    pub fn replace(&mut self, segs: &[Segment]) -> Result<Option<Segment>> {
+        let ids = self.store.replace_segments(segs)?;
+        self.note_stored(segs);
+        Ok(segs.last().map(|last| Segment {
+            id: ids.last().copied(),
+            ..last.clone()
+        }))
     }
 
     /// The end of the stored `main` time; `None` before the first write.
@@ -105,7 +104,8 @@ impl<S: SegmentStore> Journal<S> {
     }
 
     /// Before this, `main` time is stored and will not change: what is
-    /// pending since `pending_ms` may still be rewritten.
+    /// pending since `pending_ms` may still be rewritten. (A rewrite that
+    /// failed is the exception: it changes earlier time once it succeeds.)
     pub fn settled_ms(&self, pending_ms: Option<i64>) -> Option<i64> {
         let stored = self.stored_until_ms?;
         Some(pending_ms.map_or(stored, |p| p.min(stored)))
@@ -233,7 +233,7 @@ mod tests {
     fn a_rewrite_returns_the_last_segment_with_its_id() {
         let mut j = Journal::new(FakeStore::default());
         let segs = vec![seg(Layer::Main, 0, 10), seg(Layer::Main, 10, 30)];
-        let last = j.replace(segs).expect("replace").expect("a last one");
+        let last = j.replace(&segs).expect("replace").expect("a last one");
         assert_eq!((last.id, last.end_ms), (Some(SegmentId(1)), 30));
         assert_eq!(j.stored_until_ms(), Some(30));
     }

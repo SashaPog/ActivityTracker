@@ -170,8 +170,8 @@ impl<S: SegmentStore> Collector<S> {
         let stored = self.journal.stored_until_ms();
         let now_ms = last_end
             .unwrap_or(stored.map_or(self.main.floor_ms(), |s| s.max(self.main.floor_ms())));
-        let pending_start = self.pending.runs().first().map(|r| r.start_ms);
-        let pending_since_ms = pending_start.filter(|&p| now_ms - p >= PENDING_SHOW_MS);
+        let pending_since_ms = self.judge.pending_since_ms();
+        let pending_since_ms = pending_since_ms.filter(|&p| now_ms - p >= PENDING_SHOW_MS);
         // Before the first write, nothing is stored: all in-memory time is live.
         let stored = stored.or(first_start).unwrap_or(now_ms);
         let settled_ms = pending_since_ms.map_or(stored, |p| p.min(stored));
@@ -179,7 +179,7 @@ impl<S: SegmentStore> Collector<S> {
         let mut pieces = Vec::new();
         // Shown pending time that is already written: from the pending runs.
         if pending_since_ms.is_some() {
-            for r in self.pending.runs() {
+            for r in self.judge.pending() {
                 push_clipped(
                     &mut pieces,
                     r.start_ms,

@@ -366,7 +366,7 @@ The recorded days (R.10.2) give the same rows after each task.
 - [x] **R.12.2 `MainTrack`, `SideTracks`, `Journal` (D1).** M. Open segments on one side, batches and transactions on the other. Only the `Journal` knows what is settled.
   *Baseline:* no entry gone yet; the numbers of `Collector` fall.
   *Done when:* a test with a failing store loses nothing and writes nothing twice; recorded days equal; all tests green, `check:all` passes.
-- [ ] **R.12.3 `IdleJudge` (D1, R5).** M. *Changes:* if a rewrite fails, the pending time is kept and tried again, and no longer stays `active`.
+- [x] **R.12.3 `IdleJudge` (D1, R5).** M. *Changes:* if a rewrite fails, the pending time is kept and tried again, and no longer stays `active`.
   *Baseline:* no entry gone yet; the numbers of `Collector` fall.
   *Done when:* a test with a store that fails during the rewrite ends with the right states; recorded days equal; all tests green, `check:all` passes.
 - [ ] **R.12.4 `Draft`, the privacy gate, `Dictionary` (D1).** M. Names get an id only as a `Cleared` sample, and only the gate makes one. For now it handles incognito windows.

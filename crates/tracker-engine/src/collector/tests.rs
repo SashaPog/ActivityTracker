@@ -5,7 +5,7 @@ mod recorded;
 use rusqlite::Connection;
 use tracker_base::live::LiveSnapshot;
 use tracker_base::model::SegmentId;
-use tracker_base::model::{Clock, FakeClock, Rect, SystemEventKind};
+use tracker_base::model::{Clock, FakeClock, IdleRules, Rect, SystemEventKind};
 use tracker_store::open_in_memory;
 use tracker_store::repo;
 
@@ -797,7 +797,10 @@ fn empty_title_is_stored_as_null() {
 struct CountingStore {
     conn: Connection,
     writes: usize,
+    /// Every write fails.
     fail: bool,
+    /// Only the rewrite fails.
+    fail_rewrite: bool,
 }
 
 impl CountingStore {
@@ -806,6 +809,7 @@ impl CountingStore {
             conn: open_in_memory().expect("db"),
             writes: 0,
             fail: false,
+            fail_rewrite: false,
         }
     }
 
@@ -850,6 +854,9 @@ impl SegmentStore for CountingStore {
     }
 
     fn replace_segments(&mut self, segs: &[Segment]) -> Result<Vec<SegmentId>> {
+        if self.fail || self.fail_rewrite {
+            return Err(tracker_base::error::Error::Invariant("disk full".into()).into());
+        }
         self.counted(|c| c.replace_segments(segs))
     }
 }
@@ -1009,6 +1016,70 @@ fn an_outage_loses_nothing_and_writes_nothing_twice() {
     let rows = day(false);
     assert!(rows.len() > 25, "{}", rows.len());
     assert_eq!(day(true), rows);
+}
+
+/// Input until 10 s, then none; the store fails from just before the
+/// crossing at 189 s until after the input at 200 s (R5).
+fn idle_during_an_outage(fail: fn(&mut CountingStore, bool)) -> Harness<CountingStore> {
+    let mut h = Harness::with_store(CountingStore::new());
+    let w = window("code.exe", "x");
+    h.ticks(10, Some(&w), true);
+    h.ticks(175, Some(&w), false);
+    fail(&mut h.collector.journal.store, true);
+    h.ticks(4, Some(&w), false);
+    assert!(h.try_tick(Some(&w), false).is_err(), "crossing at 189 s");
+    for i in 190..206 {
+        let _ = h.try_tick(Some(&w), i == 200);
+    }
+    h
+}
+
+#[test]
+fn a_rewrite_that_fails_is_tried_again() {
+    let outages: [fn(&mut CountingStore, bool); 2] =
+        [|s, on| s.fail = on, |s, on| s.fail_rewrite = on];
+    for fail in outages {
+        let mut h = idle_during_an_outage(fail);
+        fail(&mut h.collector.journal.store, false);
+        h.ticks(5, Some(&window("code.exe", "x")), true); // a flush is due by 211 s
+        assert_eq!(
+            stored_rows(&h.collector.store().conn)[..3],
+            [
+                row(0, 9, "active", "code.exe", "x"),
+                row(9, 189, "afk", "code.exe", "x"),
+                row(189, 200, "afk", "code.exe", "x"),
+            ]
+        );
+        h.collector.flush().expect("flush");
+        let rows = stored_rows(&h.collector.store().conn);
+        assert_eq!(rows[3..], [row(200, 211, "active", "code.exe", "x")]);
+    }
+}
+
+/// Leaving or pausing keeps pending time `active`, but not time that was idle
+/// already and only could not be rewritten.
+#[test]
+fn a_failed_rewrite_survives_away_and_pause() {
+    let mut h = idle_during_an_outage(|s, on| s.fail_rewrite = on);
+    let (ts_ms, mono_ms) = (h.clock.now_ms(), h.clock.mono_ms());
+    let lock = SystemEvent {
+        ts_ms,
+        mono_ms,
+        kind: SystemEventKind::Lock,
+    };
+    assert!(h.collector.on_system_event(&lock).is_err());
+    assert!(h.collector.on_pause(ts_ms, mono_ms).is_err());
+    h.collector.journal.store.fail_rewrite = false;
+    h.collector.flush().expect("flush");
+    assert_eq!(
+        stored_rows(&h.collector.store().conn)[..4],
+        [
+            row(0, 9, "active", "code.exe", "x"),
+            row(9, 189, "afk", "code.exe", "x"),
+            row(189, 200, "afk", "code.exe", "x"),
+            row(200, 206, "active", "code.exe", "x"),
+        ]
+    );
 }
 
 // ---- SPEC §4.4 case 12 ------------------------------------------------
@@ -1873,7 +1944,7 @@ fn a_visible_video_is_watched_and_makes_idle_time_passive() {
     h.playing(&[(FILM, true, true)]);
     h.tick(Some(&code), true); // the last input, at 1 s
     h.ticks(170, Some(&code), false);
-    let state = |h: &Harness| h.collector.open_segment().map(|s| s.key.state);
+    let state = |h: &Harness| h.collector.main.open().map(|s| s.key.state);
     assert_eq!(state(&h), Some(State::Active), "pending until 180 s");
     h.ticks(30, Some(&code), false);
     assert_eq!(state(&h), Some(State::Passive));

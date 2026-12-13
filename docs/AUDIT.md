@@ -383,7 +383,7 @@ Added in R.9 (2026-12-12). Every finding is fixed, has a task in [`TASKS.md`](TA
 | R2 | The log in R.0.5; the restart in 7.9 |
 | R3 | 7.9 |
 | R4 | R.14.1 |
-| R5 | R.12.3 |
+| R5 | Fixed in R.12.3 |
 | R7 | R.15.4 |
 | R8 | Fixed in R.11.2 |
 | R9 | R.15.4, R.16.3, R.19.1 |

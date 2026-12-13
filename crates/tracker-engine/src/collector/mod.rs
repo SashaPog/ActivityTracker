@@ -37,6 +37,7 @@
 
 pub mod away;
 pub mod background;
+pub mod idle_judge;
 pub mod journal;
 pub mod live;
 pub mod main_track;
@@ -50,8 +51,8 @@ pub mod time_guard;
 use background::BgRef;
 use tracker_base::browsers::names_of;
 use tracker_base::model::{
-    AppId, AwayReason, Heartbeat, IdleRules, Layer, PassiveReason, SampleKey, Segment, SiteId,
-    State, SystemEvent, TitleId, UrlId, WindowInfo,
+    AppId, AwayReason, Heartbeat, Layer, PassiveReason, SampleKey, Segment, SiteId, State,
+    SystemEvent, TitleId, UrlId, WindowInfo,
 };
 use tracker_base::web::url::{Normalized, QueryAllowlist, normalize};
 use tracker_browser::tabs::{Attribution, BrowserTabs};
@@ -59,9 +60,10 @@ use tracker_store::Result;
 use tracker_store::SegmentStore;
 
 use tracker_browser::hub::BrowserEvent;
-use tracker_signals::input::recent_synthetic_age;
 
 pub use away::AwayFlags;
+pub use idle_judge::DEFAULT_PASSIVE_CAP_MS;
+use idle_judge::{Evidence, IdleJudge, Verdict};
 pub use journal::FLUSH_INTERVAL_MS;
 use journal::Journal;
 pub use live::PENDING_SHOW_MS;
@@ -73,11 +75,6 @@ use side_tracks::SideTracks;
 pub use state::{Eval, Phase, StateMachine};
 pub use time_guard::{CLOCK_JUMP_MS, UNKNOWN_AWAY_GAP_MS};
 use time_guard::{Moment, Since, TimeGuard};
-
-/// Default passive cap (SPEC §4.2.1): idle time is `afk` once the last input
-/// is longer ago than this.
-pub const DEFAULT_PASSIVE_CAP_MS: i64 =
-    tracker_store::settings::DEFAULT_PASSIVE_CAP_H as i64 * 3_600_000;
 
 /// Dictionary ids of the last focused window, so a steady window costs three
 /// string compares per tick instead of DB lookups.
@@ -115,15 +112,7 @@ pub struct Collector<S> {
     main: MainTrack,
     side: SideTracks,
     window: Option<CachedWindow>,
-    state: StateMachine,
-    /// Idle rules of the app last in front; read again at every flush, so
-    /// changed settings take effect.
-    rules: Option<(Option<AppId>, IdleRules)>,
-    /// Idle time is `afk` once the last input is longer ago than this.
-    passive_cap_ms: i64,
-    /// State of the current idle time, for the log; `None` while active.
-    idle_logged: Option<State>,
-    pending: Pending,
+    judge: IdleJudge,
     time: TimeGuard,
     presence: Presence,
     /// The current focus (app, alias, private, desktop or away) and since
@@ -147,11 +136,7 @@ impl<S: SegmentStore> Collector<S> {
             main: MainTrack::default(),
             side: SideTracks::default(),
             window: None,
-            state: StateMachine::new(),
-            rules: None,
-            passive_cap_ms: DEFAULT_PASSIVE_CAP_MS,
-            idle_logged: None,
-            pending: Pending::new(),
+            judge: IdleJudge::default(),
             time: TimeGuard::default(),
             presence: Presence::default(),
             focus: None,
@@ -172,7 +157,7 @@ impl<S: SegmentStore> Collector<S> {
 
     /// Sets the passive cap (the `afk.passive_cap_h` setting).
     pub fn set_passive_cap_hours(&mut self, hours: u32) {
-        self.passive_cap_ms = i64::from(hours) * 3_600_000;
+        self.judge.set_passive_cap_hours(hours);
     }
 
     /// Records what a browser extension said; used from the next heartbeat.
@@ -184,11 +169,6 @@ impl<S: SegmentStore> Collector<S> {
         &self.journal.store
     }
 
-    /// The segment currently being extended.
-    pub fn open_segment(&self) -> Option<&Segment> {
-        self.main.open()
-    }
-
     /// Processes one heartbeat: evaluates its state and key and merges it.
     /// On the threshold-crossing tick the pending time is rewritten first.
     /// Every [`FLUSH_INTERVAL_MS`] the batched writes are flushed, even if
@@ -196,7 +176,7 @@ impl<S: SegmentStore> Collector<S> {
     pub fn on_heartbeat(&mut self, hb: &Heartbeat) -> Result<()> {
         let processed = self.process_heartbeat(hb);
         let flushed = if self.journal.is_due(hb.mono_ms) {
-            self.rules = None;
+            self.judge.forget_rules();
             self.flush()
         } else {
             Ok(())
@@ -221,57 +201,48 @@ impl<S: SegmentStore> Collector<S> {
             return self.merge(self.main.sample_start(hb.ts_ms), SampleKey::away(reason));
         }
         let (mut key, window_signals) = self.sample_key(hb)?;
-        let rules = self.idle_rules(key.app_id)?;
-        let input_ms = self.presence.input_ms(hb);
-        let idle_ms = hb.ts_ms.saturating_sub(input_ms);
-        let eval = self.state.tick(hb.ts_ms, input_ms, rules.threshold_ms);
-        if eval.input_advanced {
-            self.pending.confirm(input_ms);
-        }
-        let signal = if idle_ms > self.passive_cap_ms {
-            PassiveReason::NONE
+        let verdict = self.judge(hb, key.app_id, window_signals)?;
+        key.state = verdict.state;
+        let rewritten = if verdict.crossing {
+            self.rewrite_pending()
         } else {
-            let mut signals = window_signals;
-            if hb.mic_active {
-                signals |= PassiveReason::MIC;
-            }
-            if self.browsers.video_playing(hb.ts_ms) {
-                signals |= PassiveReason::VIDEO;
-            }
-            rules.policy.filter(signals)
+            Ok(())
         };
-        key.state = match eval.phase {
-            Phase::Active => State::Active,
-            Phase::Crossing => {
-                self.resolve_pending()?;
-                let state = state::idle_state(signal);
-                if state == State::Afk
-                    && let Some(synthetic_age_ms) =
-                        recent_synthetic_age(hb.ts_ms, hb.last_synthetic_ms)
-                {
-                    let exe = hb.window.as_ref().map_or("<none>", |w| w.exe_name.as_str());
-                    tracing::info!(
-                        exe,
-                        idle_ms,
-                        synthetic_age_ms,
-                        "turned AFK with recent synthetic input"
-                    );
-                }
-                state
-            }
-            Phase::Idle => state::idle_state(signal),
-        };
-        self.log_idle(hb, key.state, signal, idle_ms);
         // After the rewrite, which may have replaced the open segment.
         let ts_ms = self.main.sample_start(hb.ts_ms);
         if key.state == State::Active {
-            self.pending.push(ts_ms, key, signal);
+            self.judge.add_pending(ts_ms, key, verdict.signal);
         }
         self.merge(ts_ms, key)?;
         if key.state == State::Passive {
-            self.main.add_reason(signal);
+            self.main.add_reason(verdict.signal);
         }
-        self.record_background(hb, ts_ms)
+        rewritten.and(self.record_background(hb, ts_ms))
+    }
+
+    /// Active, passive or AFK, with `app` in front and its own signals.
+    fn judge(
+        &mut self,
+        hb: &Heartbeat,
+        app: Option<AppId>,
+        window_signals: PassiveReason,
+    ) -> Result<Verdict> {
+        let mut signals = window_signals;
+        if hb.mic_active {
+            signals |= PassiveReason::MIC;
+        }
+        if self.browsers.video_playing(hb.ts_ms) {
+            signals |= PassiveReason::VIDEO;
+        }
+        let rules = self.judge.rules(&mut self.journal.store, app)?;
+        let verdict = self.judge.judge(&Evidence {
+            now_ms: hb.ts_ms,
+            input_ms: self.presence.input_ms(hb),
+            rules,
+            signals,
+        });
+        self.judge.log(hb, &verdict);
+        Ok(verdict)
     }
 
     /// Adds what plays in the background to its layers (SPEC §3.3).
@@ -343,38 +314,6 @@ impl<S: SegmentStore> Collector<S> {
         })
     }
 
-    /// Logs when idle time starts and when it changes between `passive` and
-    /// `afk`, with the passive reason bits.
-    fn log_idle(&mut self, hb: &Heartbeat, state: State, signal: PassiveReason, idle_ms: i64) {
-        let idle = (state != State::Active).then_some(state);
-        if idle == self.idle_logged {
-            return;
-        }
-        self.idle_logged = idle;
-        if idle.is_some() {
-            let exe = hb.window.as_ref().map_or("<none>", |w| w.exe_name.as_str());
-            tracing::info!(
-                exe,
-                state = state.as_str(),
-                reasons = signal.0,
-                idle_ms,
-                "idle"
-            );
-        }
-    }
-
-    /// The idle rules of the app in front; the global ones without one.
-    fn idle_rules(&mut self, app: Option<AppId>) -> Result<IdleRules> {
-        match self.rules {
-            Some((known, rules)) if known == app => Ok(rules),
-            _ => {
-                let rules = self.journal.store.idle_rules(app)?;
-                self.rules = Some((app, rules));
-                Ok(rules)
-            }
-        }
-    }
-
     /// Processes a lock/sleep/disconnect/end-session event or its reverse.
     ///
     /// Going away: pending time stays `active` (it is already stored so), the
@@ -389,7 +328,7 @@ impl<S: SegmentStore> Collector<S> {
         };
         tracing::info!(event = ?ev.kind, ?before, ?after, "away state changed");
         if before.is_none() {
-            self.pending.clear();
+            self.judge.forget_pending();
             self.journal.queue(self.side.end_at(ev.ts_ms));
         }
         self.main.cut_at(ev.ts_ms);
@@ -414,7 +353,7 @@ impl<S: SegmentStore> Collector<S> {
         }
         self.time.note_event(Moment { ts_ms, mono_ms });
         tracing::info!("tracking paused");
-        self.pending.clear();
+        self.judge.forget_pending();
         self.journal.queue(self.side.end_at(ts_ms));
         self.main.cut_at(ts_ms);
         self.journal.queue(self.main.close());
@@ -451,7 +390,7 @@ impl<S: SegmentStore> Collector<S> {
             }
             // Pending time stays `active` as stored.
             Since::LongGap { start_ms } => {
-                self.pending.clear();
+                self.judge.forget_pending();
                 self.journal.queue(self.main.fill_hole(start_ms, hb.ts_ms)?);
             }
             Since::Gap => {
@@ -468,7 +407,7 @@ impl<S: SegmentStore> Collector<S> {
     /// before it ([`MainTrack::floor_ms`]).
     fn on_clock_jump(&mut self, now_ms: i64, skew_ms: i64) {
         tracing::info!(skew_ms, "wall clock jumped: starting a fresh segment");
-        self.pending.clear();
+        self.judge.forget_pending();
         self.journal.queue(self.side.end_at(i64::MAX));
         self.journal.queue(self.main.close());
         self.presence.on_clock_jump(now_ms);
@@ -485,22 +424,32 @@ impl<S: SegmentStore> Collector<S> {
         Ok(())
     }
 
-    /// The retroactive rewrite (SPEC §4.3): the pending time since the last
-    /// input becomes `afk`/`passive` in one transaction. The last rewritten
-    /// segment becomes the open one, so the crossing sample extends it.
-    fn resolve_pending(&mut self) -> Result<()> {
-        let segs = self.pending.resolve()?;
-        if segs.is_empty() {
+    /// The retroactive rewrite on the crossing tick (SPEC §4.3): the pending
+    /// time since the last input becomes `afk`/`passive` in one transaction.
+    /// Its last segment becomes the open one, so the crossing sample extends
+    /// it. If that fails, the rewrite is tried again by each [`Self::flush`].
+    fn rewrite_pending(&mut self) -> Result<()> {
+        if !self.judge.plan_rewrite()? {
             return Ok(());
         }
-        // The rewrite cuts stored rows: store everything batched first.
-        self.flush()?;
-        let runs = segs.len();
-        if let Some(last) = self.journal.replace(segs)? {
+        self.write_batch()?;
+        if let Some(last) = self.store_rewrite()? {
             self.main.replaced_by(last);
         }
-        tracing::debug!(runs, "pending time reclassified");
         Ok(())
+    }
+
+    /// Stores the planned rewrite, after [`Self::write_batch`]. Returns its
+    /// last segment.
+    fn store_rewrite(&mut self) -> Result<Option<Segment>> {
+        let segs = self.judge.rewrite();
+        if segs.is_empty() {
+            return Ok(None);
+        }
+        let last = self.journal.replace(segs)?;
+        tracing::debug!(runs = segs.len(), "pending time reclassified");
+        self.judge.rewritten();
+        Ok(last)
     }
 
     fn merge(&mut self, ts_ms: i64, key: SampleKey) -> Result<()> {
@@ -512,10 +461,17 @@ impl<S: SegmentStore> Collector<S> {
         Ok(())
     }
 
-    /// Writes everything batched (closed segments, the open segments'
-    /// current ends) in one transaction. On error the batch is kept and
-    /// retried by the next flush.
+    /// Writes everything batched, then a rewrite that failed before. On error
+    /// both are kept and retried by the next flush.
     pub fn flush(&mut self) -> Result<()> {
+        self.write_batch()?;
+        self.store_rewrite()?;
+        Ok(())
+    }
+
+    /// Writes the closed segments and the open segments' current ends in one
+    /// transaction.
+    fn write_batch(&mut self) -> Result<()> {
         let open = self.side.to_write().chain(self.main.to_write());
         for w in self.journal.write(open.cloned().collect())? {
             match self.side.track(w.layer) {
@@ -524,7 +480,7 @@ impl<S: SegmentStore> Collector<S> {
             }
         }
         // The live snapshot's settled point cannot go further back.
-        let pending = self.pending.runs().first().map(|r| r.start_ms);
+        let pending = self.judge.pending_since_ms();
         if let Some(settled) = self.journal.settled_ms(pending) {
             self.side.forget_before(settled);
         }

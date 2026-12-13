@@ -70,7 +70,7 @@ Lines, including tests: `crates` 25,400; `app/src` 10,350; `app/src-tauri` 4,550
 | `web` | Rules for sites, URLs and titles: `url`, `psl`, `title` |
 | `live` | Types of the live snapshot: the collector makes it, statistics, overlay and shell read it |
 | `source` | The traits between operating system and engine: `HeartbeatSource`, `SystemEventSink` |
-| `collector` | `mod.rs`: the `Collector`. Parts: `time_guard` (late samples, gaps, clock changes), `presence` (away and paused; coming back counts as input), `main_track` (the open `main` segment), `side_tracks` (the open segments of the background layers), `merger` (equal samples → one segment; both use it), `journal` (batches, transactions, what is stored), `state` (active/idle), `pending` (time since the last input), `away`, `background` (what plays beside the window), `live` (makes the snapshot, sessions). Its tests: `collector/tests.rs`, and 1,000 recorded days in `collector/tests/recorded.rs` ([`QUALITY.md`](QUALITY.md#recorded-days)) |
+| `collector` | `mod.rs`: the `Collector`. Parts: `time_guard` (late samples, gaps, clock changes), `presence` (away and paused; coming back counts as input), `main_track` (the open `main` segment), `side_tracks` (the open segments of the background layers), `merger` (equal samples → one segment; both use it), `journal` (batches, transactions, what is stored), `idle_judge` (active, passive or AFK, and the rewrite of pending time; uses `state`, the threshold, and `pending`, the time since the last input), `away`, `background` (what plays beside the window), `live` (makes the snapshot, sessions). Its tests: `collector/tests.rs`, and 1,000 recorded days in `collector/tests/recorded.rs` ([`QUALITY.md`](QUALITY.md#recorded-days)) |
 | `runtime` | Starts the sampler (`runtime/sampler.rs`) and collector threads, owns the channel, pause and stop. Knows no Win32: the shell (`sources.rs`) creates the sources and attaches them |
 | `browser` | `protocol`, `hub` (connections), `tabs` (which tab a window shows), `pipe_server`, `registration` (manifest and HKCU keys) |
 | `db` | `schema` (3 migrations), `repo/` (writes, one file per table), `segment_store` (the trait the collector writes through, and its SQLite side), `settings`, `backup` |
@@ -133,7 +133,7 @@ Seams that are traits: `HeartbeatSource` and `SystemEventSink` (`source.rs`), `S
 2. `Collector::process_heartbeat` drops stale samples, handles gaps and clock jumps, then `away`.
 3. `sample_key` resolves app, title and site ids. For a browser window, `BrowserTabs::attribute` decides which reported tab it shows.
 4. The state machine compares idle time with the app's threshold. Until it is crossed, samples count as active and are also kept as *pending*.
-5. On crossing, the pending time is rewritten as `passive` or `afk` in one transaction. The signals are sound, fullscreen, microphone and a playing video, filtered by the app's policy and the passive cap.
+5. On crossing, the pending time is rewritten as `passive` or `afk` in one transaction. If that fails, the next write that works does it. The signals are sound, fullscreen, microphone and a playing video, filtered by the app's policy and the passive cap.
 6. The merger extends the open segment or closes it. Background layers are recorded separately.
 7. Every 10 s the batch is written in one transaction. The idle rules are re-read at the same moment.
 
