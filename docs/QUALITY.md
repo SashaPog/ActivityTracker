@@ -110,6 +110,8 @@ Still by hand, in `app/src/api/`: which command has which name, arguments and re
 
 Test code may be long, repeat data, `unwrap`, and have many asserts. Nesting, parameters and (in TypeScript) complexity still count. In Rust, test code is everything under `#[cfg(test)]`, `#[test]`, a `tests/` folder or a file `tests.rs`; in TypeScript, `*.test.ts(x)`.
 
+**No result may depend on real time or on how busy the PC is.** No `sleep` to let another thread catch up: use `FakeClock`, call the step yourself (`Sampler::tick`), or wait for the event. A wait has the limit `HANG` (60 s), which only ends a test that hangs.
+
 #### Recorded days
 
 `collector/tests/recorded.rs` plays 1,000 random days from fixed seeds into the collector and compares what it stored and showed with `recorded/days.txt`, written by the collector of 0.5.0. The file starts with the cases the days contain, and on how many days: pending time, passive signals and the cap, away, gaps and clock changes, pause, browser tabs, incognito and windows nobody owns, background layers. For every day it holds totals and fingerprints of all rows, names and live snapshots; the first 12 days are written in full.

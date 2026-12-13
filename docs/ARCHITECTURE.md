@@ -58,7 +58,7 @@ Lines, including tests: `tracker-core` 22,705; `app/src` 10,241; `app/src-tauri`
 |---|---|
 | `model` | `Heartbeat`, `SampleKey`, `Segment`, states, layers, ids; also `Clock` and its implementations, and the built-in browser, music and game lists |
 | `collector` | `mod.rs`: the `Collector`. Parts: `merger` (equal samples → one segment), `state` (active/idle), `pending` (time since the last input), `away`, `browser` (which tab a window shows), `background` (watch and audio layers), `live` (snapshot, sessions). Its tests: `collector/tests.rs`, and 1,000 recorded days in `collector/tests/recorded.rs` ([`QUALITY.md`](QUALITY.md#recorded-days)) |
-| `runtime` | Starts the sampler and collector threads, owns the channel, pause and stop |
+| `runtime` | Starts the sampler (`runtime/sampler.rs`) and collector threads, owns the channel, pause and stop |
 | `browser` | `protocol`, `hub` (connections), `pipe_server`, `registration` (manifest and HKCU keys), `url`, `psl` |
 | `db` | `schema` (2 migrations), `repo` (writes), `settings`, `backup` |
 | `stats` | `range` (days, weeks), `summary`, `blocks`, `top`, `detail`, `strip`, `today`, `live` (unstored time on top of stored). Tested on a generated year: `stats/tests/large_history.rs` |
@@ -101,8 +101,8 @@ Seams that are traits: `HeartbeatSource` (`runtime.rs:42`), `SegmentStore` (`col
 | Thread | Started in | Does | Ends |
 |---|---|---|---|
 | main | `app/src-tauri/src/lib.rs:122` | Tauri event loop, tray, window calls, and **all commands** (they are sync) | Exit |
-| `tracker-sampler` | `runtime.rs:291` | Once a second builds a `Heartbeat` from all Win32 sources; ends timed pauses | Stop channel |
-| `tracker-collector` | `runtime.rs:268` | Owns the `Collector` and its write connection; the only writer of `segments` | When every sender is dropped |
+| `tracker-sampler` | `Runtime::start` | Once a second builds a `Heartbeat` from all Win32 sources; ends timed pauses | Stop channel |
+| `tracker-collector` | `Runtime::start_collector` | Owns the `Collector` and its write connection; the only writer of `segments` | When every sender is dropped |
 | `tracker-system-events` | `platform/windows/events.rs` | Hidden window: lock, sleep, shutdown, clock change, Raw Input | Close message |
 | `browser-pipe` | `browser/pipe_server.rs:47` | Accepts pipe connections | Lives as long as the process |
 | `browser-conn` (one per host) | `browser/pipe_server.rs:88` | Reads messages, updates the hub, forwards to the collector, answers | Disconnect |

@@ -288,12 +288,12 @@ Design: `docs/TARGET-ARCHITECTURE.md`. For every task below:
 
 | Step | Tasks | Baseline entries after it (221 today) |
 |---|---|---|
-| 1. Safety net | R.10 | 220 |
-| 2. Crates | R.11 | 218 |
-| 3. Collector | R.12 | 204 |
-| 4a. Settings | R.13 | 198 |
-| 4b. Reading | R.14 | 157 |
-| **Release 0.5.1** | R.14.5 | 157 |
+| 1. Safety net | R.10 | 217 |
+| 2. Crates | R.11 | 215 |
+| 3. Collector | R.12 | 203 |
+| 4a. Settings | R.13 | 197 |
+| 4b. Reading | R.14 | 156 |
+| **Release 0.5.1** | R.14.5 | 156 |
 | 5. Modules | R.15 | 143 |
 | 6. Shell | R.16 | 125 |
 | 7. UI | R.17 | 20 |
@@ -311,6 +311,9 @@ Design: `docs/TARGET-ARCHITECTURE.md`. For every task below:
 - [x] **R.10.3 Large history (T4).** S. A generated year in the query tests. They compare results with a simple reference sum, and check how many rows SQLite visits, not the time, so that they don't depend on the PC.
   *Baseline:* none.
   *Done when:* removing the index of migration 003 makes it fail; all tests green, `check:all` passes.
+- [x] **R.10.4 No test depends on real time or CPU load (T5)** (owner, Dec 13; brought forward from R.12.6). The sampler is split into one tick, which the tests call themselves, and the loop that waits. Other tests wait for the event they need; a time limit only ends a test that hangs.
+  *Baseline:* −3: `run_sampler` (S8) and a test's `redundant_clone` (C16) in `runtime.rs`, `wait_message` (S10).
+  *Done when:* the tests of the runtime, the pipe, the system events and the native host pass 20 times in a row with three busy processes per core; all tests green, `check:all` passes.
 
 ### Step 2: crates
 
@@ -369,8 +372,8 @@ The recorded days (R.10.2) give the same rows after each task.
   *Baseline:* −3: two entries of `process_heartbeat` (S7), `BrowserTabs::on_event` (S9).
   *Done when:* the engine depends only on `tracker-base` and `tracker-store`; its tests also run without any stage; recorded days equal; all tests green, `check:all` passes.
 - [ ] **R.12.6 `LiveView` and the message loop (D1, S5, S7, S11, C14).** M.
-  *Baseline:* −10: file, methods and fields of `Collector` (D1); `live_snapshot` (S5), `push_clipped` (S8), `Sessions::observe` (C16); in `runtime.rs`: `run_collector` (S7), `run_sampler` (S8), the file size (S11) and a test's `redundant_clone` (C16).
-  *Done when:* `Collector` has at most 12 fields and 15 methods and only orders the calls; the runtime's tests no longer wait in real time (T5); recorded days equal; all tests green, `check:all` passes. **Manual check (owner):** a normal day with the dev app next to prod gives matching totals.
+  *Baseline:* −8: file, methods and fields of `Collector` (D1); `live_snapshot` (S5), `push_clipped` (S8), `Sessions::observe` (C16); in `runtime.rs`: `run_collector` (S7) and the file size (S11).
+  *Done when:* `Collector` has at most 12 fields and 15 methods and only orders the calls; recorded days equal; all tests green, `check:all` passes. **Manual check (owner):** a normal day with the dev app next to prod gives matching totals.
 
 ### Step 4a: settings
 
@@ -413,8 +416,8 @@ With every module on, nothing changes.
 - [ ] **R.15.3 Sources: sound, microphone, fullscreen, gamepad (A1, D3, S7).** M. A heartbeat carries signal bits. **Sound** and **Microphone** are two modules with two switches. Sound off also ignores the sound a browser tab reports; Microphone off means a call no longer counts as passive.
   *Baseline:* −5: `Win32HeartbeatSource` fields (D3) and its `sample` twice (S7), `wnd_proc` twice (S9).
   *Done when:* a new signal is a bit and a source; each switch is tested alone, and Sound and Microphone in all four combinations; a source that is off makes no Win32 call; all tests green, `check:all` passes.
-- [ ] **R.15.4 A pipe that can stop (R7, R9, S6, S10, Z2, Z3, T5).** M. Waits can be cancelled. *Changes:* limits for the number of connections and the length of titles and URLs.
-  *Baseline:* −9: `serve` three times (S6, S9), `pipe_side` and `wait_message` (S10), indexing in `protocol.rs`, `psl.rs`, `pipe.rs` and `registry.rs` (R9).
+- [ ] **R.15.4 A pipe that can stop (R7, R9, S6, S10, Z2, Z3).** M. Waits can be cancelled. *Changes:* limits for the number of connections and the length of titles and URLs.
+  *Baseline:* −8: `serve` three times (S6, S9), `pipe_side` (S10), indexing in `protocol.rs`, `psl.rs`, `pipe.rs` and `registry.rs` (R9).
   *Done when:* 100 starts and stops leave no thread behind, also with a host that doesn't read; all tests green, `check:all` passes.
 - [ ] **R.15.5 Browser and video as modules (A1, C14, T2, Z5).** M. Browser off: no pipe, no thread, no registry keys. The extension learns "switched off" before the pipe closes, and is told to stop watching for videos. An older extension shows "not running".
   *Baseline:* none.

@@ -410,7 +410,7 @@ Added in R.9 (2026-12-12). Every finding is fixed, has a task in [`TASKS.md`](TA
 | T2 | R.15.5, R.16.3 |
 | T3 | R.2.2 (types); the rest R.16.2 |
 | T4 | Fixed in R.10.3 |
-| T5 | R.12.6, R.15.4 |
+| T5 | Fixed in R.10.4 |
 | T6 | R.11.2 (all crates), 6.3 |
 | T7 | Fixed in R.10.1 |
 | L1, L3 | Fixed in R.0 |

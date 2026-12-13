@@ -40,11 +40,9 @@ fn record(number: u64) -> Recorded {
     day.finish()
 }
 
-/// All days in order, on a third of the cores: the runtime's tests run at the
-/// same time and wait in real time (AUDIT T5).
+/// All days in order, on all cores.
 fn record_all() -> Vec<Recorded> {
-    let cores = std::thread::available_parallelism().map_or(3, |n| n.get() as u64);
-    let threads = (cores / 3).max(1);
+    let threads = std::thread::available_parallelism().map_or(4, |n| n.get() as u64);
     std::thread::scope(|scope| {
         let workers: Vec<_> = (0..threads)
             .map(|t| {

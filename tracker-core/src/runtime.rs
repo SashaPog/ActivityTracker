@@ -6,11 +6,6 @@
 //!                       (+ Flush ack)  ┘
 //! ```
 //!
-//! The sampler ticks on a drift-corrected schedule: deadlines sit on a fixed
-//! grid `origin + k · period` of the monotonic clock, so the time spent
-//! sampling does not accumulate. Ticks missed while the process was not
-//! running (sleep, a hung source) are skipped, not replayed.
-//!
 //! Shutdown: [`Runtime::stop`] (or drop) stops the system-events thread and
 //! wakes the sampler, which exits and drops its channel; the collector drains
 //! what is queued, flushes the open segment and exits. On log off / shut
@@ -23,7 +18,7 @@
 //! when its time has come. A pause stored in the DB is restored on start.
 
 use std::sync::Arc;
-use std::sync::mpsc::{self, RecvTimeoutError};
+use std::sync::mpsc;
 use std::thread::{self, JoinHandle};
 use std::time::Duration;
 
@@ -33,6 +28,10 @@ use crate::collector::{Collector, LiveSnapshot};
 use crate::error::{Error, Result};
 use crate::model::{Clock, Heartbeat, SystemEvent, SystemEventKind};
 use crate::pause::{Pause, PauseSwitch};
+
+mod sampler;
+
+use sampler::Sampler;
 
 /// Sampler period (SPEC §2.1).
 pub const TICK_MS: u64 = 1000;
@@ -127,14 +126,6 @@ impl EventSink {
         self.tx.send(CollectorMsg::Snapshot(tx)).ok()?;
         rx.recv_timeout(timeout).ok()
     }
-}
-
-/// The next tick deadline strictly after `now` on the grid
-/// `origin + k · period` (`k ≥ 1`). Pure, for testing the schedule.
-pub fn next_deadline(origin: u64, period: u64, now: u64) -> u64 {
-    let period = period.max(1);
-    let elapsed_ticks = now.saturating_sub(origin) / period;
-    origin.saturating_add(elapsed_ticks.saturating_add(1).saturating_mul(period))
 }
 
 /// The running tracker threads. Stops them on drop.
@@ -252,9 +243,34 @@ impl Runtime {
         F: FnOnce() -> S + Send + 'static,
         S: HeartbeatSource,
     {
-        let (msg_tx, msg_rx) = mpsc::channel::<CollectorMsg>();
+        let (mut rt, sink) = Self::start_collector(conn, clock)?;
         let (stop_tx, stop_rx) = mpsc::channel::<()>();
-        let sink = EventSink::new(msg_tx.clone(), Arc::clone(&clock));
+        let pause = Arc::clone(&rt.pause);
+        tracing::info!(
+            period_ms,
+            paused = pause.get().is_some(),
+            "tracking started"
+        );
+        let sampler = thread::Builder::new()
+            .name("tracker-sampler".into())
+            .spawn(move || {
+                let sampler = Sampler {
+                    source: make_source(),
+                    sink,
+                    pause,
+                };
+                sampler.run(period_ms, &stop_rx);
+            })
+            .map_err(|e| spawn_error(&e))?;
+        rt.stop_tx = Some(stop_tx);
+        rt.sampler = Some(sampler);
+        Ok(rt)
+    }
+
+    /// Starts the collector thread only; the sink is for the [`Sampler`].
+    fn start_collector(conn: Connection, clock: Arc<dyn Clock>) -> Result<(Self, EventSink)> {
+        let (msg_tx, msg_rx) = mpsc::channel::<CollectorMsg>();
+        let sink = EventSink::new(msg_tx, Arc::clone(&clock));
 
         let mut initial = crate::db::settings::paused_until(&conn)?;
         if initial.is_some_and(|p| p.is_over(clock.now_ms())) {
@@ -286,33 +302,17 @@ impl Runtime {
             })
             .map_err(|e| spawn_error(&e))?;
 
-        let sampler_clock = Arc::clone(&clock);
-        let sampler_pause = Arc::clone(&pause);
-        let sampler = thread::Builder::new()
-            .name("tracker-sampler".into())
-            .spawn(move || {
-                run_sampler(
-                    make_source(),
-                    sampler_clock.as_ref(),
-                    period_ms,
-                    &msg_tx,
-                    &stop_rx,
-                    &sampler_pause,
-                );
-            })
-            .map_err(|e| spawn_error(&e))?;
-
-        tracing::info!(period_ms, paused = initial.is_some(), "tracking started");
-        Ok(Self {
-            sink: Some(sink),
+        let rt = Self {
+            sink: Some(sink.clone()),
             pause,
             clock,
             #[cfg(windows)]
             events: None,
-            stop_tx: Some(stop_tx),
-            sampler: Some(sampler),
+            stop_tx: None,
+            sampler: None,
             collector: Some(collector),
-        })
+        };
+        Ok((rt, sink))
     }
 
     /// Stops the threads and waits until the open segment is flushed.
@@ -351,45 +351,6 @@ impl Drop for Runtime {
 
 fn spawn_error(e: &std::io::Error) -> Error {
     Error::Invariant(format!("cannot spawn tracker thread: {e}"))
-}
-
-fn run_sampler<S: HeartbeatSource>(
-    mut source: S,
-    clock: &dyn Clock,
-    period_ms: u64,
-    msg_tx: &mpsc::Sender<CollectorMsg>,
-    stop_rx: &mpsc::Receiver<()>,
-    pause: &PauseSwitch,
-) {
-    let origin = clock.mono_ms();
-    loop {
-        let mut paused = pause.get().is_some();
-        if paused && pause.expire(clock.now_ms()) {
-            tracing::info!("pause ran out");
-            let msg = CollectorMsg::Resume {
-                ts_ms: clock.now_ms(),
-                mono_ms: clock.mono_ms(),
-            };
-            if msg_tx.send(msg).is_err() {
-                return;
-            }
-            paused = false;
-        }
-        // Paused: no samples at all (SPEC §6.6).
-        if !paused {
-            let hb = source.sample(clock.now_ms(), clock.mono_ms());
-            if msg_tx.send(CollectorMsg::Heartbeat(hb)).is_err() {
-                tracing::warn!("collector gone; sampler exiting");
-                return;
-            }
-        }
-        let now = clock.mono_ms();
-        let wait = next_deadline(origin, period_ms, now) - now;
-        match stop_rx.recv_timeout(Duration::from_millis(wait)) {
-            Err(RecvTimeoutError::Timeout) => {}
-            Ok(()) | Err(RecvTimeoutError::Disconnected) => return,
-        }
-    }
 }
 
 fn run_collector(
@@ -463,31 +424,10 @@ fn store_pause(conn: &Connection, pause: Option<Pause>) {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::model::{Rect, SystemClock, WindowInfo};
+    use crate::model::{FakeClock, Rect, WindowInfo};
+    use crate::tests::HANG;
 
-    #[test]
-    fn deadlines_stay_on_the_grid() {
-        // Sampling took 30 ms: wait for the rest of the second, not a full one.
-        assert_eq!(next_deadline(5_000, 1000, 5_030), 6_000);
-        assert_eq!(next_deadline(5_000, 1000, 6_002), 7_000);
-        // Exactly on a deadline: the next one.
-        assert_eq!(next_deadline(5_000, 1000, 7_000), 8_000);
-    }
-
-    #[test]
-    fn missed_ticks_are_skipped() {
-        // Woke 3.5 periods late (sleep): next deadline is the next grid point.
-        assert_eq!(next_deadline(0, 1000, 4_500), 5_000);
-    }
-
-    #[test]
-    fn deadline_is_always_in_the_future() {
-        for now in [0, 1, 999, 1000, 1001, 123_456_789] {
-            assert!(next_deadline(0, 1000, now) > now);
-        }
-        assert_eq!(next_deadline(10, 0, 10), 11, "zero period is clamped");
-        assert!(next_deadline(100, 1000, 50) > 50, "now before origin");
-    }
+    const T0: i64 = 1_765_000_000_000;
 
     struct FakeSource;
 
@@ -519,26 +459,66 @@ mod tests {
     }
 
     fn temp_db(tag: &str) -> std::path::PathBuf {
-        let dir = std::env::temp_dir().join(format!(
-            "tracker-core-runtime-{tag}-{}-{}",
-            std::process::id(),
-            SystemClock::new().mono_ms()
-        ));
+        let dir =
+            std::env::temp_dir().join(format!("tracker-core-runtime-{tag}-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
         std::fs::create_dir_all(&dir).expect("mkdir");
         dir
+    }
+
+    /// The running collector with a sampler the test ticks itself, so that
+    /// nothing depends on how fast the threads get to run.
+    struct Stepped {
+        rt: Runtime,
+        sampler: Sampler<FakeSource>,
+        clock: Arc<FakeClock>,
+    }
+
+    impl Stepped {
+        fn start(path: &std::path::Path) -> Self {
+            let clock = Arc::new(FakeClock::new(T0));
+            let conn = crate::db::open(path).expect("open");
+            let (rt, sink) = Runtime::start_collector(conn, clock.clone()).expect("start");
+            let sampler = Sampler {
+                source: FakeSource,
+                sink,
+                pause: Arc::clone(&rt.pause),
+            };
+            Self { rt, sampler, clock }
+        }
+
+        fn tick(&mut self) {
+            assert!(self.sampler.tick(), "the collector runs");
+        }
+
+        /// `n` samples, a second apart.
+        fn ticks(&mut self, n: usize) {
+            for _ in 0..n {
+                self.tick();
+                self.clock.advance(1000);
+            }
+        }
+
+        /// Waits until the collector has handled everything sent so far.
+        fn flush(&self) {
+            assert!(self.sampler.sink.flush(HANG), "flush acknowledged");
+        }
+
+        fn stop(self) {
+            drop(self.sampler); // the collector ends once all sinks are gone
+            self.rt.stop();
+        }
     }
 
     #[test]
     fn end_session_flushes_synchronously_while_running() {
         let dir = temp_db("endsession");
         let path = dir.join("tracker.db");
-        let conn = crate::db::open(&path).expect("open");
-        let rt =
-            Runtime::start(conn, Arc::new(SystemClock::new()), 10, || FakeSource).expect("start");
-        std::thread::sleep(Duration::from_millis(50));
-        let sink = rt.event_sink().expect("sink");
+        let mut t = Stepped::start(&path);
+        t.ticks(5);
+        let sink = t.rt.event_sink().expect("sink");
         assert!(sink.send(SystemEventKind::EndSession));
-        assert!(sink.flush(Duration::from_secs(5)), "flush acknowledged");
+        assert!(sink.flush(HANG), "flush acknowledged");
 
         // Before stopping: the DB already has the active and shutdown rows.
         let reader = crate::db::open(&path).expect("reader");
@@ -558,53 +538,48 @@ mod tests {
         );
         drop(reader);
         drop(sink);
-        rt.stop();
+        t.stop();
         std::fs::remove_dir_all(&dir).expect("cleanup");
     }
 
+    /// Both threads with their real schedule. The clock stands still, so each
+    /// sample, however many there are, adds a second to the same segment.
     #[test]
     fn threads_sample_merge_and_flush_on_stop() {
-        let dir = std::env::temp_dir().join(format!(
-            "tracker-core-runtime-test-{}-{}",
-            std::process::id(),
-            SystemClock::new().mono_ms()
-        ));
-        std::fs::create_dir_all(&dir).expect("mkdir");
+        struct Counted(mpsc::Sender<()>);
+        impl HeartbeatSource for Counted {
+            fn sample(&mut self, ts_ms: i64, mono_ms: u64) -> Heartbeat {
+                let _ = self.0.send(());
+                FakeSource.sample(ts_ms, mono_ms)
+            }
+        }
+        let dir = temp_db("threads");
         let path = dir.join("tracker.db");
-
         let conn = crate::db::open(&path).expect("open");
-        // A fast period: each heartbeat still covers 1 s, so they all merge.
-        let rt =
-            Runtime::start(conn, Arc::new(SystemClock::new()), 10, || FakeSource).expect("start");
-        std::thread::sleep(Duration::from_millis(150));
+        let (tx, sampled) = mpsc::channel();
+        let clock = Arc::new(FakeClock::new(T0));
+        let rt = Runtime::start(conn, clock, 10, move || Counted(tx)).expect("start");
+        for _ in 0..5 {
+            sampled.recv_timeout(HANG).expect("a sample");
+        }
         rt.stop();
-
-        let conn = crate::db::open(&path).expect("reopen");
-        let (n, dur): (i64, i64) = conn
-            .query_row(
-                "SELECT count(*), coalesce(sum(end_ms - start_ms), 0) FROM segments",
-                [],
-                |r| Ok((r.get(0)?, r.get(1)?)),
-            )
-            .expect("query");
-        assert_eq!(n, 1, "one merged segment");
-        // ~15 heartbeats 10 ms apart, the last one covering a full second.
-        assert!(dur >= 1000, "flushed end, got {dur} ms");
-        drop(conn);
+        let rows = rows(&path);
+        assert_eq!(rows.len(), 1, "one merged segment");
+        assert_eq!((rows[0].0, rows[0].2.as_str()), (T0, "active"));
+        assert!(rows[0].1 >= T0 + 5000, "flushed end: {rows:?}");
         std::fs::remove_dir_all(&dir).expect("cleanup");
     }
 
     #[test]
     fn live_snapshot_is_served_by_the_running_collector() {
         let dir = temp_db("live");
-        let conn = crate::db::open(&dir.join("tracker.db")).expect("open");
-        let rt =
-            Runtime::start(conn, Arc::new(SystemClock::new()), 10, || FakeSource).expect("start");
-        std::thread::sleep(Duration::from_millis(50));
-        let snap = rt.live_snapshot(Duration::from_secs(5)).expect("snapshot");
+        let mut t = Stepped::start(&dir.join("tracker.db"));
+        t.ticks(5);
+        let snap = t.rt.live_snapshot(HANG).expect("snapshot");
         assert!(snap.current.is_some(), "test.exe is in front");
+        assert_eq!(snap.now_ms, T0 + 5000);
         assert!(snap.now_ms >= snap.settled_ms);
-        rt.stop();
+        t.stop();
         std::fs::remove_dir_all(&dir).expect("cleanup");
     }
 
@@ -623,86 +598,62 @@ mod tests {
         crate::db::settings::paused_until(&conn).expect("setting")
     }
 
-    /// Real time for the threads to catch up with the fake clock.
-    fn settle() {
-        std::thread::sleep(Duration::from_millis(80));
-    }
-
     #[test]
     fn a_15_min_pause_stops_samples_and_runs_out_by_itself() {
-        use crate::model::FakeClock;
-        const T0: i64 = 1_765_000_000_000;
         let dir = temp_db("pause");
         let path = dir.join("tracker.db");
-        let clock = Arc::new(FakeClock::new(T0));
-        let conn = crate::db::open(&path).expect("open");
-        let rt = Runtime::start(conn, clock.clone(), 10, || FakeSource).expect("start");
-        settle();
-        clock.advance(10_000);
-        settle();
+        let mut t = Stepped::start(&path);
+        t.ticks(10);
 
-        rt.pause(Pause::for_minutes(clock.now_ms(), Some(15)));
+        t.rt.pause(Pause::for_minutes(t.clock.now_ms(), Some(15)));
         let until = T0 + 10_000 + 15 * 60_000;
-        assert_eq!(rt.pause_state(), Some(Pause::Until(until)));
-        settle();
+        assert_eq!(t.rt.pause_state(), Some(Pause::Until(until)));
+        t.flush();
         assert_eq!(stored_pause(&path), Some(Pause::Until(until)));
-        clock.advance(5 * 60_000);
-        settle();
-        assert!(rt.pause_state().is_some(), "still paused after 5 min");
+        t.ticks(5 * 60);
+        assert!(t.rt.pause_state().is_some(), "still paused after 5 min");
 
-        clock.advance(10 * 60_000);
-        settle();
-        assert_eq!(rt.pause_state(), None, "ran out after 15 min");
+        t.ticks(10 * 60);
+        t.tick();
+        t.flush();
+        assert_eq!(t.rt.pause_state(), None, "ran out after 15 min");
         assert_eq!(stored_pause(&path), None, "setting cleared");
-        assert!(!rt.resume(), "nothing to resume");
-        rt.stop();
+        assert!(!t.rt.resume(), "nothing to resume");
+        t.stop();
 
-        // The frozen fake clock lets same-time samples queue up after each
-        // other (and the pause falls on a sample's start), so check what
-        // matters rather than exact ends; empty rows hold no time.
-        let mut rows = rows(&path);
-        rows.retain(|r| r.1 > r.0);
-        let pause_at = T0 + 10_000;
-        assert!(
-            rows.iter().all(|r| r.2 == "active"),
-            "no away/unknown: {rows:?}"
-        );
-        assert!(
-            rows.iter().all(|r| r.1 <= pause_at || r.0 >= until),
-            "{rows:?}"
-        );
-        assert_eq!(rows.first().map(|r| r.0), Some(T0));
+        // No away/unknown for the pause, and nothing recorded in it.
         assert_eq!(
-            rows.last().map(|r| r.0),
-            Some(until),
-            "resumed at the end of the pause"
+            rows(&path),
+            [
+                (T0, T0 + 10_000, "active".into()),
+                (until, until + 1000, "active".into())
+            ]
         );
         std::fs::remove_dir_all(&dir).expect("cleanup");
     }
 
     #[test]
     fn a_stored_pause_is_restored_on_start_unless_it_ran_out() {
-        use crate::model::FakeClock;
-        const T0: i64 = 1_765_000_000_000;
         let dir = temp_db("pause-restore");
         let path = dir.join("tracker.db");
-        let clock = Arc::new(FakeClock::new(T0));
+        let store = |pause| {
+            let conn = crate::db::open(&path).expect("open");
+            crate::db::settings::set_paused_until(&conn, Some(pause)).expect("set");
+        };
 
-        let conn = crate::db::open(&path).expect("open");
-        crate::db::settings::set_paused_until(&conn, Some(Pause::UntilResumed)).expect("set");
-        let rt = Runtime::start(conn, clock.clone(), 10, || FakeSource).expect("start");
-        settle();
-        assert_eq!(rt.pause_state(), Some(Pause::UntilResumed));
-        rt.stop();
+        store(Pause::UntilResumed);
+        let mut t = Stepped::start(&path);
+        t.ticks(5);
+        assert_eq!(t.rt.pause_state(), Some(Pause::UntilResumed));
+        t.stop();
         assert!(rows(&path).is_empty(), "no samples while paused");
 
-        let conn = crate::db::open(&path).expect("open");
-        crate::db::settings::set_paused_until(&conn, Some(Pause::Until(T0 - 1))).expect("set");
-        let rt = Runtime::start(conn, clock.clone(), 10, || FakeSource).expect("start");
-        settle();
-        assert_eq!(rt.pause_state(), None);
-        assert!(!rt.resume());
-        rt.stop();
+        store(Pause::Until(T0 - 1));
+        let mut t = Stepped::start(&path);
+        t.ticks(5);
+        assert_eq!(t.rt.pause_state(), None);
+        assert!(!t.rt.resume());
+        t.stop();
         assert_eq!(stored_pause(&path), None);
         let rows = rows(&path);
         assert_eq!(

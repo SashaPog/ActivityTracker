@@ -205,7 +205,7 @@ mod tests {
         let status: AppMessage = read_message(&mut &client).unwrap().unwrap();
         assert!(matches!(status, AppMessage::Status(_)));
 
-        let recv = || rx.recv_timeout(Duration::from_secs(5)).unwrap();
+        let recv = || rx.recv_timeout(crate::tests::HANG).unwrap();
         assert_eq!(recv(), BrowserEventKind::Connected);
         assert_eq!(recv(), BrowserEventKind::Message(hello));
         assert_eq!(

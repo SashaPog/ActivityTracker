@@ -327,6 +327,16 @@ mod tests {
         )
     }
 
+    /// Tries until the server has created the pipe.
+    fn connect_once_there(name: &str) -> PipeConn {
+        loop {
+            match PipeConn::connect(name) {
+                Ok(c) => return c,
+                Err(_) => std::thread::sleep(std::time::Duration::from_millis(1)),
+            }
+        }
+    }
+
     #[test]
     fn sid_looks_like_a_sid() {
         let sid = current_user_sid().unwrap();
@@ -350,12 +360,7 @@ mod tests {
             (&*conn).write_all(b"from server").unwrap();
             r.join().unwrap()
         });
-        let client = loop {
-            match PipeConn::connect(&name) {
-                Ok(c) => break c,
-                Err(_) => std::thread::sleep(std::time::Duration::from_millis(10)),
-            }
-        };
+        let client = connect_once_there(&name);
         let mut buf = [0u8; 11];
         (&client).read_exact(&mut buf).unwrap();
         assert_eq!(&buf, b"from server");
@@ -376,11 +381,10 @@ mod tests {
         let name = test_pipe_name("squat");
         let sid = current_user_sid().unwrap();
         let mut a = PipeListener::new(&name, &sid);
-        // Hold one instance open by accepting in a thread (it waits).
-        std::thread::spawn(move || {
-            let _ = a.accept();
-        });
-        std::thread::sleep(std::time::Duration::from_millis(100));
+        // A connected client shows that the first instance exists.
+        let server = std::thread::spawn(move || a.accept());
+        let _client = connect_once_there(&name);
+        let _conn = server.join().unwrap().unwrap();
         let mut b = PipeListener::new(&name, &sid);
         assert!(b.accept().is_err());
     }
