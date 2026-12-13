@@ -5,9 +5,11 @@
 
 use rusqlite::{Connection, params};
 use tracker_base::error::Error;
+use tracker_base::model::Layer;
 use tracker_store::Result;
 
 use super::TimeRange;
+use super::counted::counted;
 
 /// Segments of the same state at most this far apart join one bar (sampler
 /// jitter between consecutive segments is not a visible gap).
@@ -26,8 +28,8 @@ pub enum StripState {
 }
 
 impl StripState {
-    fn from_row(state: &str, desktop: bool) -> Result<Self> {
-        Ok(match (state, desktop) {
+    fn from_row(state: &str, nobody: bool) -> Result<Self> {
+        Ok(match (state, nobody) {
             ("away", _) => StripState::Away,
             (_, true) => StripState::Desktop,
             ("active", false) => StripState::Active,
@@ -46,16 +48,15 @@ pub struct StripBar {
     pub state: StripState,
 }
 
-pub(super) const STRIP_SQL: &str = "SELECT max(start_ms, ?1), min(end_ms, ?2), state, \
-        (app_id IS NULL AND alias_id IS NULL AND NOT private) \
-     FROM segments INDEXED BY seg_layer_end \
-     WHERE layer = 'main' AND end_ms > ?1 AND start_ms < ?2 \
-     ORDER BY start_ms, end_ms";
-
 /// The bars of `range` (normally one day), in time order. Background layers
 /// are not included.
 pub fn day_strip(conn: &Connection, range: TimeRange) -> Result<Vec<StripBar>> {
-    let mut stmt = conn.prepare_cached(STRIP_SQL)?;
+    let sql = format!(
+        "WITH {} SELECT c.from_ms, c.to_ms, c.state, c.nobody FROM counted c \
+         ORDER BY c.from_ms, c.to_ms",
+        counted(Layer::Main)
+    );
+    let mut stmt = conn.prepare_cached(&sql)?;
     let mut rows = stmt.query(params![range.from_ms, range.to_ms])?;
     let mut bars: Vec<StripBar> = Vec::new();
     while let Some(r) = rows.next()? {

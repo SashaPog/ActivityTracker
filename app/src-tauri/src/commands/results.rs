@@ -4,7 +4,7 @@
 use serde::{Deserialize, Serialize};
 use tracker_base::model::{AliasId, AppId};
 use tracker_stats::{
-    BlockTotals, Blocks, DetailEntry, StripBar, StripState, Summary, TimeRange, TopEntry, TopKey,
+    Blocks, DetailEntry, StripBar, StripState, Summary, TimeRange, Times, TopEntry, TopKey,
 };
 
 /// A resolved range, `[from_ms, to_ms)` in UTC epoch ms.
@@ -66,7 +66,7 @@ pub struct BackgroundDto {
 
 /// One block's time per state in ms.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
-#[cfg_attr(test, derive(ts_rs::TS), ts(rename = "BlockTotals"))]
+#[cfg_attr(test, derive(ts_rs::TS), ts(rename = "Times"))]
 pub struct BlockTotalsDto {
     /// Active ("played" for games).
     pub active_ms: i64,
@@ -76,8 +76,8 @@ pub struct BlockTotalsDto {
     pub used_ms: i64,
 }
 
-impl From<BlockTotals> for BlockTotalsDto {
-    fn from(t: BlockTotals) -> Self {
+impl From<Times> for BlockTotalsDto {
+    fn from(t: Times) -> Self {
         Self {
             active_ms: t.active_ms,
             passive_ms: t.passive_ms,

@@ -1,6 +1,6 @@
 # Architecture (as built)
 
-How the code works today, after R.14.1 of the refactor. It describes; it does not judge or propose. Problems are in [`AUDIT.md`](AUDIT.md), intended behavior in [`SPEC.md`](SPEC.md) and [`spec/`](spec/).
+How the code works today, after R.14.2 of the refactor. It describes; it does not judge or propose. Problems are in [`AUDIT.md`](AUDIT.md), intended behavior in [`SPEC.md`](SPEC.md) and [`spec/`](spec/).
 
 ## 1. Overview
 
@@ -75,7 +75,7 @@ Lines, including tests: `crates` 26,700; `app/src` 10,350; `app/src-tauri` 4,550
 | `runtime` | Starts the sampler (`runtime/sampler.rs`) and collector threads, owns the channel and the loop that handles its messages (`runtime/collector_loop.rs`), pause and stop. Knows no Win32: the shell (`sources.rs`) creates the sources and attaches them |
 | `browser` | `protocol`, `hub` (connections), `tabs` (which tab a window shows), `stage` (the browser and video stages, and `SharedTabs`, the state they read), `pipe_server`, `registration` (manifest and HKCU keys) |
 | `db` | `schema` (3 migrations), `repo/` (writes, one file per table), `segment_store` (the trait the collector writes through, and its SQLite side), `settings`, `backup` |
-| `stats` | `range` (days, weeks), `summary`, `blocks`, `top`, `detail`, `strip`, `today`, `live` (unstored time on top of stored). Tested on a generated year: `tests/large_history.rs` |
+| `stats` | `counted`: the one definition of what counts (which rows, whether it is used time, which block, whose time), in SQL for stored and in Rust for live time, compared by a test. On it: `range` (days, weeks), `summary`, `blocks`, `top`, `detail`, `strip`, `today`, `live` (unstored time on top of stored). Tested on a generated year: `tests/large_history.rs` |
 | `overlay` | `settings` (with `widgets` and `legacy`), `view` (widget contents), `place` (positions) |
 | `signals` | Pure logic: `audio`, `gamepad`, `input`, `idle`, `cover`, and `background`, the stage that chooses what the background layers record |
 | `win` | All Win32 code: the sources the sampler reads, `events`, `pipe`, `registry`, `process` with its `process_cache`, message box |

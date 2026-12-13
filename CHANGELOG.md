@@ -9,6 +9,7 @@ One entry per release (SPEC §10.1). Versions are `0.<phase>.<n>`.
   Without the extension, browser time has no titles any more.
 - If the database can't be opened (damaged, or from a newer version), the app
   says so and what to do, instead of disappearing.
+- Days from long ago open as fast as today in the dashboard.
 - An old backup that can't be deleted no longer stops the start after an update.
 - If the database can't be written at the moment you turn out to be away from
   the keyboard, that time is corrected at the next write. It used to stay Active.

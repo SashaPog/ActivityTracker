@@ -15,10 +15,11 @@ use std::collections::HashMap;
 use chrono::TimeZone;
 use rusqlite::{Connection, OptionalExtension};
 use tracker_base::live::{LivePiece, LiveSnapshot};
-use tracker_base::model::{AwayReason, SampleKey, State};
+use tracker_base::model::{AppId, AwayReason, SampleKey, State};
 use tracker_store::Result;
 
 use super::TimeRange;
+use super::counted::{Block, block_of, is_desktop, is_used};
 use super::range::{DayKey, days_in};
 use super::strip::StripState;
 use super::summary::Background;
@@ -106,7 +107,7 @@ pub struct LiveNow {
     /// the UI keys top entries (`app:3`, `alias:2`, `private`,
     /// `site:youtube.com`, `no_site`). Ids and domains only. `None` for
     /// desktop and away.
-    pub row: Option<(super::Block, String)>,
+    pub row: Option<(Block, String)>,
     /// The page in front (its normalized URL), only when pages are asked
     /// for (Detailed) and never for alias or private time.
     pub page: Option<String>,
@@ -120,50 +121,24 @@ pub struct LiveOverlay {
     pub now: Option<LiveNow>,
 }
 
-/// Desktop time: not away, no app, alias or private flag (SPEC §8).
-fn is_desktop(key: &SampleKey) -> bool {
-    key.state != State::Away && key.app_id.is_none() && key.alias_id.is_none() && !key.private
-}
-
-/// App kinds, site domains and URLs, looked up once per id per overlay.
-struct Apps<'c> {
+/// Blocks of apps, site domains and URLs, looked up once per id per overlay.
+struct Names<'c> {
     conn: &'c Connection,
-    kinds: HashMap<i64, Block3>,
+    blocks: HashMap<Option<AppId>, Block>,
     domains: HashMap<i64, Option<String>>,
     urls: HashMap<i64, Option<String>>,
 }
 
-/// The dashboard block of a segment (SPEC §8 block totals).
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-enum Block3 {
-    Browser,
-    Games,
-    Apps,
-}
-
-impl<'c> Apps<'c> {
-    fn block(&mut self, key: &SampleKey) -> Result<Block3> {
-        let Some(app) = key.app_id else {
-            return Ok(Block3::Apps);
-        };
-        if let Some(b) = self.kinds.get(&app.0) {
+impl Names<'_> {
+    fn block(&mut self, key: &SampleKey) -> Result<Block> {
+        if let Some(b) = self.blocks.get(&key.app_id) {
             return Ok(*b);
         }
-        let kind: Option<String> = self
-            .conn
-            .query_row("SELECT kind FROM apps WHERE id = ?1", [app.0], |r| r.get(0))
-            .optional()?;
-        let b = match kind.as_deref() {
-            Some("browser") => Block3::Browser,
-            Some("game") => Block3::Games,
-            _ => Block3::Apps,
-        };
-        self.kinds.insert(app.0, b);
+        let b = block_of(self.conn, key.app_id)?;
+        self.blocks.insert(key.app_id, b);
         Ok(b)
     }
-}
 
-impl Apps<'_> {
     /// The registrable domain of a site id, as the Browser block groups it.
     fn domain(&mut self, site: i64) -> Result<Option<String>> {
         if let Some(d) = self.domains.get(&site) {
@@ -241,7 +216,7 @@ struct PieceCtx<'a> {
 
 fn add_piece(
     day: &mut LiveDay,
-    apps: &mut Apps<'_>,
+    names: &mut Names<'_>,
     ctx: &PieceCtx<'_>,
     p: &LivePiece,
 ) -> Result<()> {
@@ -252,29 +227,29 @@ fn add_piece(
     }
     let ms = end - start;
     day.summary.add(&p.key, p.pending, ms);
-    if p.key.state != State::Away && !is_desktop(&p.key) {
-        let kind = apps.block(&p.key)?;
-        let block = match kind {
-            Block3::Browser => &mut day.blocks.browser,
-            Block3::Games => &mut day.blocks.games,
-            Block3::Apps => &mut day.blocks.apps,
+    if is_used(&p.key) {
+        let block = names.block(&p.key)?;
+        let totals = match block {
+            Block::Browser => &mut day.blocks.browser,
+            Block::Games => &mut day.blocks.games,
+            Block::Apps => &mut day.blocks.apps,
         };
-        block.add(&p.key, p.pending, ms);
+        totals.add(&p.key, p.pending, ms);
         // Sites and pages as the Browser block lists them (no alias or
         // private time: they have no site).
         let k = &p.key;
-        if kind == Block3::Browser
+        if block == Block::Browser
             && !k.private
             && k.alias_id.is_none()
             && let Some(site) = k.site_id
-            && let Some(domain) = apps.domain(site.0)?
+            && let Some(domain) = names.domain(site.0)?
         {
             let cur = ctx.current.filter(|c| !c.private && c.alias_id.is_none());
             let site_current = cur.is_some_and(|c| c.site_id == Some(site));
             add_row(&mut day.sites, domain, ms, site_current);
             if ctx.pages
                 && let Some(url_id) = k.url_id
-                && let Some(url) = apps.url(url_id.0)?
+                && let Some(url) = names.url(url_id.0)?
             {
                 let page_current = site_current && cur.is_some_and(|c| c.url_id == Some(url_id));
                 add_row(&mut day.pages, url, ms, page_current);
@@ -346,22 +321,18 @@ fn now_site(conn: &Connection, key: &SampleKey) -> Result<Option<String>> {
 
 /// The dashboard row of the key in front (task 4.10.4), keyed as the UI
 /// keys top entries; `None` for desktop and away.
-fn now_row(apps: &mut Apps<'_>, key: &SampleKey) -> Result<Option<(super::Block, String)>> {
-    if key.state == State::Away || is_desktop(key) {
+fn now_row(names: &mut Names<'_>, key: &SampleKey) -> Result<Option<(Block, String)>> {
+    if !is_used(key) {
         return Ok(None);
     }
-    let block = match apps.block(key)? {
-        Block3::Browser => super::Block::Browser,
-        Block3::Games => super::Block::Games,
-        Block3::Apps => super::Block::Apps,
-    };
+    let block = names.block(key)?;
     let id = if key.private {
         "private".to_owned()
     } else if let Some(alias) = key.alias_id {
         format!("alias:{}", alias.0)
-    } else if block == super::Block::Browser {
+    } else if block == Block::Browser {
         match key.site_id {
-            Some(site) => match apps.domain(site.0)? {
+            Some(site) => match names.domain(site.0)? {
                 Some(d) => format!("site:{d}"),
                 None => "no_site".to_owned(),
             },
@@ -410,9 +381,9 @@ pub fn live_overlay_with<Tz: TimeZone>(
         to_ms: spans.map(|s| s.1).max().unwrap_or(snap.now_ms),
     };
     let days = days_in(tz, span, day_start_hour, MAX_LIVE_DAYS)?.unwrap_or_default();
-    let mut apps = Apps {
+    let mut names = Names {
         conn,
-        kinds: HashMap::new(),
+        blocks: HashMap::new(),
         domains: HashMap::new(),
         urls: HashMap::new(),
     };
@@ -436,7 +407,7 @@ pub fn live_overlay_with<Tz: TimeZone>(
             pages: Vec::new(),
         };
         for p in &snap.pieces {
-            add_piece(&mut live, &mut apps, &ctx, p)?;
+            add_piece(&mut live, &mut names, &ctx, p)?;
         }
         out.push(live);
     }
@@ -448,12 +419,10 @@ pub fn live_overlay_with<Tz: TimeZone>(
                 NowLabel::App(_) => now_site(conn, &c.key)?,
                 _ => None,
             };
-            let row = now_row(&mut apps, &c.key)?;
+            let row = now_row(&mut names, &c.key)?;
             let page = match (&row, c.key.url_id) {
-                (Some((super::Block::Browser, k)), Some(url))
-                    if pages && k.starts_with("site:") =>
-                {
-                    apps.url(url.0)?
+                (Some((Block::Browser, k)), Some(url)) if pages && k.starts_with("site:") => {
+                    names.url(url.0)?
                 }
                 _ => None,
             };

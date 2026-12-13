@@ -1,34 +1,14 @@
 //! `stats_top` (SPEC §8): the top entries of a dashboard block in a range.
 
+use std::collections::HashMap;
+
 use rusqlite::{Connection, params};
 use tracker_base::error::Error;
 use tracker_base::model::{AliasId, AppId};
-use tracker_store::{Result, StoreError};
+use tracker_store::Result;
 
-use super::{CLIPPED_MAIN, TimeRange};
-
-/// A dashboard block (SPEC §9.2).
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
-pub enum Block {
-    /// Focused apps of kind `browser`, by site (task 4.6).
-    Browser,
-    /// Focused apps of kind `game`.
-    Games,
-    /// Focused apps of kind `app` or `system`. Desktop time (no app) is in no
-    /// block (SPEC §8).
-    Apps,
-}
-
-impl Block {
-    /// SQL condition on `a.kind` (the segment's app, NULL for no app).
-    pub(crate) const fn kind_filter(self) -> &'static str {
-        match self {
-            Block::Browser => "a.kind = 'browser'",
-            Block::Games => "a.kind = 'game'",
-            Block::Apps => "(a.kind IS NULL OR a.kind IN ('app', 'system'))",
-        }
-    }
-}
+use super::TimeRange;
+use super::counted::{Block, Times, used};
 
 /// What an entry groups (SPEC §8: alias segments group by alias, never by app).
 #[derive(Debug, Clone, PartialEq, Eq, Hash)]
@@ -74,174 +54,117 @@ impl TopEntry {
     }
 }
 
-/// The top `limit` entries of `block` in `range`: most used time first, then
-/// most active time, then by name. Away and desktop time are not counted.
 /// Used time of one site (registrable domain) in `range`, as the Browser
 /// block counts it (no alias or private time).
 pub fn site_used_ms(conn: &Connection, range: TimeRange, domain: &str) -> Result<i64> {
-    Ok(sites(conn, range)?
+    Ok(entries(conn, range, Block::Browser)?
         .iter()
         .filter(|e| matches!(&e.key, TopKey::Site(d) if d == domain))
-        .map(|e| e.active_ms + e.passive_ms + e.afk_ms)
+        .map(TopEntry::used_ms)
         .sum())
 }
 
+/// The top `limit` entries of `block` in `range`: most used time first, then
+/// most active time, then by name. Away and desktop time are not counted.
 pub fn stats_top(conn: &Connection, range: TimeRange, block: Block, limit: u32) -> Result<TopList> {
-    let mut entries = match block {
-        Block::Browser => sites(conn, range)?,
-        Block::Games | Block::Apps => apps(conn, range, block)?,
-    };
+    let mut entries = entries(conn, range, block)?;
     let total = entries.len();
     entries.truncate(usize::try_from(limit).unwrap_or(usize::MAX));
     Ok(TopList { entries, total })
 }
 
 /// Ranking order (SPEC §8): used, then active, then name (unnamed last).
+/// Entries alike in all of that still need a fixed order.
 fn rank(a: &TopEntry, b: &TopEntry) -> std::cmp::Ordering {
+    let key = |e: &TopEntry| match e.key {
+        TopKey::Private => (0, 0),
+        TopKey::Alias(id) => (1, id.0),
+        TopKey::App(id) => (2, id.0),
+        TopKey::Site(_) => (3, 0),
+        TopKey::NoSite => (4, 0),
+    };
     b.used_ms()
         .cmp(&a.used_ms())
         .then(b.active_ms.cmp(&a.active_ms))
         .then(a.name.is_none().cmp(&b.name.is_none()))
         .then(a.name.cmp(&b.name))
+        .then(key(a).cmp(&key(b)))
 }
 
-fn unexpected_group(list: &str, grp: i64, gid: Option<i64>) -> StoreError {
-    let id = gid.is_some();
-    Error::Invariant(format!(
-        "unexpected top {list} group {grp} (id present: {id})"
-    ))
-    .into()
+/// The time of one `who` in a block, with the name it has in its table.
+struct Group {
+    who: String,
+    id: Option<i64>,
+    name: Option<String>,
+    exe_name: Option<String>,
+    times: Times,
 }
 
-/// Browser block: private and alias time as in the other blocks; the rest
-/// by registrable domain of its site, and browser time without a site as
-/// one "no site data" entry.
-fn sites(conn: &Connection, range: TimeRange) -> Result<Vec<TopEntry>> {
+fn groups(conn: &Connection, range: TimeRange, block: Block) -> Result<Vec<Group>> {
     let sql = format!(
-        "WITH {CLIPPED_MAIN} \
-         SELECT grp, gid, name, \
-                sum(CASE WHEN state = 'active'  THEN dur ELSE 0 END), \
-                sum(CASE WHEN state = 'passive' THEN dur ELSE 0 END), \
-                sum(CASE WHEN state = 'afk'     THEN dur ELSE 0 END) \
-         FROM ( \
-           SELECT c.state, c.dur, \
-                  CASE WHEN c.private THEN 0 WHEN c.alias_id IS NOT NULL THEN 1 \
-                       WHEN c.site_id IS NOT NULL THEN 2 ELSE 3 END AS grp, \
-                  CASE WHEN c.private THEN NULL WHEN c.alias_id IS NOT NULL THEN c.alias_id \
-                       ELSE c.site_id END AS gid, \
-                  CASE WHEN c.private THEN NULL WHEN c.alias_id IS NOT NULL THEN al.name \
-                       ELSE si.domain END AS name \
-           FROM clipped c \
-           LEFT JOIN apps a ON a.id = c.app_id \
-           LEFT JOIN aliases al ON al.id = c.alias_id \
-           LEFT JOIN sites si ON si.id = c.site_id \
-           WHERE c.state != 'away' AND NOT c.desktop AND {kind} \
-         ) \
-         GROUP BY grp, gid",
-        kind = Block::Browser.kind_filter(),
+        "WITH {}, g AS ( \
+           SELECT who, who_id AS id, {} FROM used \
+           WHERE block = ?3 GROUP BY who, who_id) \
+         SELECT g.*, CASE g.who WHEN 'alias' THEN al.name WHEN 'site' THEN si.domain \
+                                WHEN 'app' THEN coalesce(a.display_name, a.exe_name) END, \
+                CASE g.who WHEN 'app' THEN a.exe_name END \
+         FROM g LEFT JOIN aliases al ON al.id = g.id LEFT JOIN sites si ON si.id = g.id \
+                LEFT JOIN apps a ON a.id = g.id",
+        used(),
+        Times::SUMS,
     );
     let mut stmt = conn.prepare_cached(&sql)?;
-    let rows = stmt
-        .query_map(params![range.from_ms, range.to_ms], |r| {
-            Ok((
-                r.get::<_, i64>(0)?,
-                r.get::<_, Option<i64>>(1)?,
-                r.get::<_, Option<String>>(2)?,
-                r.get::<_, i64>(3)?,
-                r.get::<_, i64>(4)?,
-                r.get::<_, i64>(5)?,
-            ))
-        })?
-        .collect::<rusqlite::Result<Vec<_>>>()?;
+    let rows = stmt.query_map(params![range.from_ms, range.to_ms, block.as_str()], |r| {
+        Ok(Group {
+            who: r.get(0)?,
+            id: r.get(1)?,
+            times: Times::read(r, 2)?,
+            name: r.get(5)?,
+            exe_name: r.get(6)?,
+        })
+    })?;
+    Ok(rows.collect::<rusqlite::Result<_>>()?)
+}
 
-    let mut by_key: std::collections::HashMap<TopKey, TopEntry> = std::collections::HashMap::new();
-    for (grp, gid, name, active, passive, afk) in rows {
-        let (key, name) = match (grp, gid, name) {
-            (0, _, _) => (TopKey::Private, None),
-            (1, Some(id), name) => (TopKey::Alias(AliasId(id)), name),
-            (2, Some(_), Some(domain)) => {
-                let site = tracker_base::web::psl::registrable_domain(&domain).to_owned();
-                (TopKey::Site(site.clone()), Some(site))
-            }
-            (3, _, _) => (TopKey::NoSite, None),
-            _ => return Err(unexpected_group("site", grp, gid)),
-        };
+/// What the list calls a group: sites by their registrable domain, private
+/// time and browser time without a site by nothing.
+fn named(who: &str, id: Option<i64>, name: Option<String>) -> Result<(TopKey, Option<String>)> {
+    Ok(match (who, id, name) {
+        ("private", _, _) => (TopKey::Private, None),
+        ("no_site", _, _) => (TopKey::NoSite, None),
+        ("alias", Some(id), name) => (TopKey::Alias(AliasId(id)), name),
+        ("app", Some(id), name) => (TopKey::App(AppId(id)), name),
+        ("site", Some(_), Some(domain)) => {
+            let site = tracker_base::web::psl::registrable_domain(&domain).to_owned();
+            (TopKey::Site(site.clone()), Some(site))
+        }
+        (who, id, _) => {
+            let text = format!("unexpected top group {who} (id present: {})", id.is_some());
+            return Err(Error::Invariant(text).into());
+        }
+    })
+}
+
+/// All entries of `block`, ranked.
+fn entries(conn: &Connection, range: TimeRange, block: Block) -> Result<Vec<TopEntry>> {
+    let mut by_key: HashMap<TopKey, TopEntry> = HashMap::new();
+    for g in groups(conn, range, block)? {
+        let (key, name) = named(&g.who, g.id, g.name)?;
         let e = by_key.entry(key.clone()).or_insert(TopEntry {
             key,
             name,
-            exe_name: None,
+            exe_name: g.exe_name,
             active_ms: 0,
             passive_ms: 0,
             afk_ms: 0,
         });
-        e.active_ms += active;
-        e.passive_ms += passive;
-        e.afk_ms += afk;
+        e.active_ms += g.times.active_ms;
+        e.passive_ms += g.times.passive_ms;
+        e.afk_ms += g.times.afk_ms;
     }
     let mut entries: Vec<TopEntry> = by_key.into_values().filter(|e| e.used_ms() > 0).collect();
     entries.sort_by(rank);
     Ok(entries)
-}
-
-/// Apps and Games blocks: by app, alias or private time.
-fn apps(conn: &Connection, range: TimeRange, block: Block) -> Result<Vec<TopEntry>> {
-    // `grp`: 0 private, 1 alias, 2 app — precedence as in §6.3.
-    let sql = format!(
-        "WITH {CLIPPED_MAIN} \
-         SELECT grp, gid, name, exe_name, \
-                sum(CASE WHEN state = 'active'  THEN dur ELSE 0 END) AS active, \
-                sum(CASE WHEN state = 'passive' THEN dur ELSE 0 END) AS passive, \
-                sum(CASE WHEN state = 'afk'     THEN dur ELSE 0 END) AS afk, \
-                sum(dur) AS used \
-         FROM ( \
-           SELECT c.state, c.dur, \
-                  CASE WHEN c.private THEN 0 WHEN c.alias_id IS NOT NULL THEN 1 \
-                       ELSE 2 END AS grp, \
-                  CASE WHEN c.private THEN NULL WHEN c.alias_id IS NOT NULL THEN c.alias_id \
-                       ELSE c.app_id END AS gid, \
-                  CASE WHEN c.private THEN NULL WHEN c.alias_id IS NOT NULL THEN al.name \
-                       ELSE coalesce(a.display_name, a.exe_name) END AS name, \
-                  CASE WHEN c.private OR c.alias_id IS NOT NULL THEN NULL \
-                       ELSE a.exe_name END AS exe_name \
-           FROM clipped c \
-           LEFT JOIN apps a ON a.id = c.app_id \
-           LEFT JOIN aliases al ON al.id = c.alias_id \
-           WHERE c.state != 'away' AND NOT c.desktop AND {kind} \
-         ) \
-         GROUP BY grp, gid \
-         HAVING used > 0 \
-         ORDER BY used DESC, active DESC, name IS NULL, name, grp, gid",
-        kind = block.kind_filter(),
-    );
-    let mut stmt = conn.prepare_cached(&sql)?;
-    let rows = stmt
-        .query_map(params![range.from_ms, range.to_ms], |r| {
-            Ok((
-                r.get::<_, i64>(0)?,
-                r.get::<_, Option<i64>>(1)?,
-                TopEntry {
-                    key: TopKey::Private, // set below
-                    name: r.get(2)?,
-                    exe_name: r.get(3)?,
-                    active_ms: r.get(4)?,
-                    passive_ms: r.get(5)?,
-                    afk_ms: r.get(6)?,
-                },
-            ))
-        })?
-        .collect::<rusqlite::Result<Vec<_>>>()?;
-
-    rows.into_iter()
-        .map(|(grp, gid, mut entry)| {
-            entry.key = match (grp, gid) {
-                (0, _) => TopKey::Private,
-                (1, Some(id)) => TopKey::Alias(AliasId(id)),
-                (2, Some(id)) => TopKey::App(AppId(id)),
-                _ => return Err(unexpected_group("app", grp, gid)),
-            };
-            Ok(entry)
-        })
-        .collect()
 }
 
 #[cfg(test)]
@@ -497,23 +420,6 @@ mod tests {
 
     // --- Browser block (task 4.6) ---
 
-    fn site_seg(
-        conn: &Connection,
-        start: i64,
-        end: i64,
-        state: &str,
-        app: i64,
-        domain: Option<&str>,
-    ) {
-        let site = domain.map(|d| tracker_store::repo::upsert_site(conn, d).expect("site").0);
-        conn.execute(
-            "INSERT INTO segments (start_ms, end_ms, layer, state, app_id, site_id) \
-             VALUES (?1, ?2, 'main', ?3, ?4, ?5)",
-            params![start, end, state, app, site],
-        )
-        .expect("insert");
-    }
-
     fn site(name: &str, active: i64, afk: i64) -> TopEntry {
         TopEntry {
             key: TopKey::Site(name.into()),
@@ -530,57 +436,40 @@ mod tests {
         let conn = open_in_memory().expect("db");
         let chrome = app(&conn, "chrome.exe");
         let code = app(&conn, "code.exe");
-        site_seg(&conn, 0, 10 * MIN, "active", chrome, Some("youtube.com"));
-        site_seg(
-            &conn,
-            10 * MIN,
-            15 * MIN,
-            "active",
-            chrome,
-            Some("m.youtube.com"),
-        );
-        site_seg(
-            &conn,
-            15 * MIN,
-            17 * MIN,
-            "afk",
-            chrome,
-            Some("music.youtube.com"),
-        );
-        site_seg(
-            &conn,
-            17 * MIN,
-            25 * MIN,
-            "active",
-            chrome,
-            Some("github.com"),
-        );
-        site_seg(
-            &conn,
-            25 * MIN,
-            28 * MIN,
-            "active",
-            chrome,
-            Some("news.bbc.co.uk"),
-        );
-        site_seg(
-            &conn,
-            28 * MIN,
-            29 * MIN,
-            "active",
-            chrome,
-            Some("(browser)"),
-        );
-        site_seg(&conn, 29 * MIN, 33 * MIN, "active", chrome, None); // no extension data
-        site_seg(&conn, 33 * MIN, 40 * MIN, "active", code, None); // not a browser
-        site_seg(
-            &conn,
-            40 * MIN,
-            45 * MIN,
-            "away",
-            chrome,
-            Some("github.com"),
-        ); // away
+        Seg::new(0, 10 * MIN, "active")
+            .app(chrome)
+            .site(&conn, "youtube.com")
+            .insert(&conn);
+        Seg::new(10 * MIN, 15 * MIN, "active")
+            .app(chrome)
+            .site(&conn, "m.youtube.com")
+            .insert(&conn);
+        Seg::new(15 * MIN, 17 * MIN, "afk")
+            .app(chrome)
+            .site(&conn, "music.youtube.com")
+            .insert(&conn);
+        Seg::new(17 * MIN, 25 * MIN, "active")
+            .app(chrome)
+            .site(&conn, "github.com")
+            .insert(&conn);
+        Seg::new(25 * MIN, 28 * MIN, "active")
+            .app(chrome)
+            .site(&conn, "news.bbc.co.uk")
+            .insert(&conn);
+        Seg::new(28 * MIN, 29 * MIN, "active")
+            .app(chrome)
+            .site(&conn, "(browser)")
+            .insert(&conn);
+        Seg::new(29 * MIN, 33 * MIN, "active")
+            .app(chrome)
+            .insert(&conn); // no extension data
+        Seg::new(33 * MIN, 40 * MIN, "active")
+            .app(code)
+            .insert(&conn); // not a browser
+        Seg::new(40 * MIN, 45 * MIN, "away")
+            .app(chrome)
+            .site(&conn, "github.com")
+            .insert(&conn); // away
         Seg::new(45 * MIN, 47 * MIN, "active")
             .app(chrome)
             .private()

@@ -250,6 +250,28 @@ The year has 271,000 rows: 33.5 MB before, 42 MB with the index.
 - The queries name the index (`INDEXED BY`): left alone, SQLite took the old
   one for the strip and read the whole year again.
 
+### Old days (task R.14.2, 2026-12-13)
+
+Queries now also stop at the first rows after the range, so a day costs the
+same however long ago it was. A year of data (189,000 rows), three runs of
+each build in turns:
+
+| Query | Before | After |
+| --- | --- | --- |
+| Dashboard, the first day | 75 ms | 0.8 ms |
+| Dashboard, a day in the middle | 38 ms | 1.1 ms |
+| Dashboard refresh, today | 2.8 ms | 2.9 ms |
+| Overlay, 10 ticks between two writes | 1.2 ms | 1.3 ms |
+| Blocks, last 30 days | 7.4 ms | 8.5 ms |
+| Detail of one row, today | 0.24 ms | 0.35 ms |
+
+- `ANALYZE` and choosing the index by the age of the range weren't needed.
+- **`seg_start` isn't needed (P8):** no query uses it. Without it the file is
+  11 % smaller (26.4 instead of 29.6 MB), and all queries take the same time.
+  It goes in phase 6's migration.
+
+### Overlay and kept totals (task R.0.7)
+
 **Overlay**, ten one-second ticks between two writes:
 
 | Data | Before | Index | Index and kept totals |

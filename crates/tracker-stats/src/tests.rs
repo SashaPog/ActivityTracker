@@ -1,6 +1,9 @@
 //! Tests of what all statistics share.
 
 mod large_history;
+mod what_counts;
+
+use tracker_base::model::Layer;
 
 use super::*;
 
@@ -9,11 +12,12 @@ use super::*;
 #[test]
 fn range_queries_use_the_end_index() {
     let conn = tracker_store::open_in_memory().expect("db");
-    let clipped = format!("WITH {CLIPPED_MAIN} SELECT sum(dur) FROM clipped");
+    let counted = [Layer::Main, Layer::BgWatch, Layer::BgAudio]
+        .map(|layer| format!("WITH {} SELECT sum(dur) FROM counted", counted(layer)));
     for sql in [
-        clipped.as_str(),
-        strip::STRIP_SQL,
-        summary::BACKGROUND_SQL,
+        counted[0].as_str(),
+        counted[1].as_str(),
+        counted[2].as_str(),
         tracker_store::repo::OVERLAPPING_SQL,
     ] {
         let plan: Vec<String> = conn

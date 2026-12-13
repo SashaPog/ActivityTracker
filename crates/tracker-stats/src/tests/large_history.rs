@@ -427,7 +427,6 @@ fn queries(range: TimeRange) -> Vec<(&'static str, Query)> {
     ]
 }
 
-/// Days further back still cost more the older they are (R.14.2).
 #[test]
 fn recent_days_cost_the_same_after_a_year_as_after_a_week() {
     let (mut short, mut long) = (History::new(8), History::new(YEAR));
@@ -439,6 +438,27 @@ fn recent_days_cost_the_same_after_a_year_as_after_a_week() {
             assert!(
                 many <= few + few / 10,
                 "{name}, {query_name}: {few} steps after 8 days, {many} after a year"
+            );
+        }
+    }
+}
+
+/// R.14.2: how long ago a day was doesn't matter either.
+#[test]
+fn old_days_cost_the_same_as_today() {
+    let mut h = History::new(YEAR);
+    let today = queries(days(1, 0));
+    for (name, ago) in [("the middle", YEAR / 2), ("the first day", YEAR - 1)] {
+        for ((query_name, new), (_, old)) in today.iter().zip(queries(days(1, ago))) {
+            if ["apps in Settings", "rewrite"].contains(query_name) {
+                continue; // only ever asked about the recent past
+            }
+            let (new, old) = (steps(&mut h.conn, new), steps(&mut h.conn, &old));
+            // The days differ in what they hold, and a few rows after an old
+            // one are read too. Half the history would be 100 times as much.
+            assert!(
+                old <= 2 * new,
+                "{name}, {query_name}: {old} steps, {new} today"
             );
         }
     }

@@ -58,22 +58,9 @@ export type Background = { range: TimeRange, watch_ms: number, audio_ms: number,
 export type Block = "browser" | "games" | "apps";
 
 /**
- * One block's time per state in ms.
- */
-export type BlockTotals = { 
-/**
- * Active ("played" for games).
- */
-active_ms: number, passive_ms: number, afk_ms: number, 
-/**
- * Used time: active + passive + AFK ("open" for games).
- */
-used_ms: number, };
-
-/**
  * `stats_blocks` result: the totals of each dashboard block.
  */
-export type Blocks = { range: TimeRange, browser: BlockTotals, games: BlockTotals, apps: BlockTotals, };
+export type Blocks = { range: TimeRange, browser: Times, games: Times, apps: Times, };
 
 /**
  * C: Browser / Games / Apps today.
@@ -378,6 +365,19 @@ used_ms: number, };
  * A resolved range, `[from_ms, to_ms)` in UTC epoch ms.
  */
 export type TimeRange = { from_ms: number, to_ms: number, };
+
+/**
+ * One block's time per state in ms.
+ */
+export type Times = { 
+/**
+ * Active ("played" for games).
+ */
+active_ms: number, passive_ms: number, afk_ms: number, 
+/**
+ * Used time: active + passive + AFK ("open" for games).
+ */
+used_ms: number, };
 
 /**
  * Today's time per state (all apps).

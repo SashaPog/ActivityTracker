@@ -1,9 +1,11 @@
 //! `stats_summary` (SPEC §8): `main`-layer totals per state in a range.
 
 use rusqlite::{Connection, params};
+use tracker_base::model::Layer;
 use tracker_store::Result;
 
-use super::{CLIPPED_MAIN, TimeRange};
+use super::TimeRange;
+use super::counted::{Times, counted};
 
 /// `main`-layer time per state in a range, in ms. Background layers are
 /// never included (SPEC §8). Desktop time (no app) is in no state total; it
@@ -30,26 +32,26 @@ impl Summary {
 /// Totals per state in `range`, with segments clipped to it.
 pub fn stats_summary(conn: &Connection, range: TimeRange) -> Result<Summary> {
     let sql = format!(
-        "WITH {CLIPPED_MAIN} \
-         SELECT \
-           coalesce(sum(CASE WHEN state = 'active'  AND NOT desktop THEN dur END), 0), \
-           coalesce(sum(CASE WHEN state = 'passive' AND NOT desktop THEN dur END), 0), \
-           coalesce(sum(CASE WHEN state = 'afk'     AND NOT desktop THEN dur END), 0), \
-           coalesce(sum(CASE WHEN state = 'away'                    THEN dur END), 0), \
-           coalesce(sum(CASE WHEN state != 'away'   AND desktop     THEN dur END), 0) \
-         FROM clipped"
+        "WITH {} SELECT \
+           sum(CASE WHEN c.state = 'active'  AND NOT c.nobody THEN c.dur END), \
+           sum(CASE WHEN c.state = 'passive' AND NOT c.nobody THEN c.dur END), \
+           sum(CASE WHEN c.state = 'afk'     AND NOT c.nobody THEN c.dur END), \
+           coalesce(sum(CASE WHEN c.state = 'away' THEN c.dur END), 0), \
+           coalesce(sum(CASE WHEN c.state != 'away' AND c.nobody THEN c.dur END), 0) \
+         FROM counted c",
+        counted(Layer::Main),
     );
-    let summary =
-        conn.prepare_cached(&sql)?
-            .query_row(params![range.from_ms, range.to_ms], |r| {
-                Ok(Summary {
-                    active_ms: r.get(0)?,
-                    passive_ms: r.get(1)?,
-                    afk_ms: r.get(2)?,
-                    away_ms: r.get(3)?,
-                    desktop_ms: r.get(4)?,
-                })
-            })?;
+    let mut stmt = conn.prepare_cached(&sql)?;
+    let summary = stmt.query_row(params![range.from_ms, range.to_ms], |r| {
+        let used = Times::read(r, 0)?;
+        Ok(Summary {
+            active_ms: used.active_ms,
+            passive_ms: used.passive_ms,
+            afk_ms: used.afk_ms,
+            away_ms: r.get(3)?,
+            desktop_ms: r.get(4)?,
+        })
+    })?;
     Ok(summary)
 }
 
@@ -63,25 +65,18 @@ pub struct Background {
     pub audio_ms: i64,
 }
 
-pub(super) const BACKGROUND_SQL: &str = "SELECT \
-       coalesce(sum(CASE WHEN layer = 'bg_watch' THEN dur END), 0), \
-       coalesce(sum(CASE WHEN layer = 'bg_audio' THEN dur END), 0) \
-     FROM (SELECT layer, min(end_ms, ?2) - max(start_ms, ?1) AS dur \
-           FROM segments INDEXED BY seg_layer_end \
-           WHERE layer IN ('bg_watch', 'bg_audio') AND end_ms > ?1 AND start_ms < ?2)";
-
 /// Background totals in `range`, with segments clipped to it.
 pub fn stats_background(conn: &Connection, range: TimeRange) -> Result<Background> {
-    let background = conn.prepare_cached(BACKGROUND_SQL)?.query_row(
-        params![range.from_ms, range.to_ms],
-        |r| {
-            Ok(Background {
-                watch_ms: r.get(0)?,
-                audio_ms: r.get(1)?,
-            })
-        },
-    )?;
-    Ok(background)
+    let total = |layer| -> Result<i64> {
+        let counted = counted(layer);
+        let sql = format!("WITH {counted} SELECT coalesce(sum(c.dur), 0) FROM counted c");
+        let mut stmt = conn.prepare_cached(&sql)?;
+        Ok(stmt.query_row(params![range.from_ms, range.to_ms], |r| r.get(0))?)
+    };
+    Ok(Background {
+        watch_ms: total(Layer::BgWatch)?,
+        audio_ms: total(Layer::BgAudio)?,
+    })
 }
 
 #[cfg(test)]

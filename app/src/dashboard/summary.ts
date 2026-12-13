@@ -1,4 +1,4 @@
-import type { BlockTotals, Summary } from "../api";
+import type { Times, Summary } from "../api";
 import { percentShares, splitUnits } from "../format";
 
 /** One part of used time: a state with its duration and share. */
@@ -22,7 +22,7 @@ export interface UsedPart {
  * states, e.g. "Played" for games.
  */
 export function usedParts(
-  t: Pick<Summary | BlockTotals, "active_ms" | "passive_ms" | "afk_ms"> & {
+  t: Pick<Summary | Times, "active_ms" | "passive_ms" | "afk_ms"> & {
     pending_ms?: number;
   },
   labels: { active?: string } = {},

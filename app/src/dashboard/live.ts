@@ -1,6 +1,6 @@
 import type {
   Background,
-  BlockTotals,
+  Times,
   Blocks,
   Detail,
   DayStrip,
@@ -34,7 +34,7 @@ export interface ShownSummary extends Summary {
   pending_ms: number;
 }
 
-export interface ShownBlockTotals extends BlockTotals {
+export interface ShownBlockTotals extends Times {
   pending_ms: number;
 }
 
@@ -160,7 +160,7 @@ export function detailWithLive(
   return { detail: { ...detail, entries }, current };
 }
 
-function addBlock(b: BlockTotals, l: LiveTotals | null): ShownBlockTotals {
+function addBlock(b: Times, l: LiveTotals | null): ShownBlockTotals {
   const pending = l?.pending_ms ?? 0;
   const active = b.active_ms + (l?.active_ms ?? 0);
   const passive = b.passive_ms + (l?.passive_ms ?? 0);

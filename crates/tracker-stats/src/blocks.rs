@@ -4,64 +4,34 @@
 use rusqlite::{Connection, params};
 use tracker_store::Result;
 
-use super::{CLIPPED_MAIN, TimeRange};
-
-/// A block's time per state in ms.
-#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
-pub struct BlockTotals {
-    /// Active ("played" for games).
-    pub active_ms: i64,
-    pub passive_ms: i64,
-    pub afk_ms: i64,
-}
-
-impl BlockTotals {
-    /// Used time (SPEC §8): active + passive + afk ("open" for games).
-    pub fn used_ms(&self) -> i64 {
-        self.active_ms + self.passive_ms + self.afk_ms
-    }
-}
+use super::TimeRange;
+use super::counted::{Block, Times, used};
 
 /// The totals of every block in a range.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
 pub struct Blocks {
-    /// Focused apps of kind `browser`.
-    pub browser: BlockTotals,
-    /// Focused apps of kind `game`.
-    pub games: BlockTotals,
-    /// Everything else: kinds `app` and `system`, and alias or private time
-    /// without an app. Desktop time (no app at all) is not in any block.
-    pub apps: BlockTotals,
+    pub browser: Times,
+    pub games: Times,
+    pub apps: Times,
 }
 
-/// Totals per block in `range`, `main` layer only, away excluded. Alias and
-/// private segments count in the block of their app's kind (SPEC §8).
+/// Totals per [`Block`] in `range`. Alias and private time counts in the
+/// block of its app's kind (SPEC §8).
 pub fn stats_blocks(conn: &Connection, range: TimeRange) -> Result<Blocks> {
     let sql = format!(
-        "WITH {CLIPPED_MAIN} \
-         SELECT \
-           CASE a.kind WHEN 'browser' THEN 0 WHEN 'game' THEN 1 ELSE 2 END AS blk, \
-           sum(CASE WHEN c.state = 'active'  THEN c.dur ELSE 0 END), \
-           sum(CASE WHEN c.state = 'passive' THEN c.dur ELSE 0 END), \
-           sum(CASE WHEN c.state = 'afk'     THEN c.dur ELSE 0 END) \
-         FROM clipped c \
-         LEFT JOIN apps a ON a.id = c.app_id \
-         WHERE c.state != 'away' AND NOT c.desktop \
-         GROUP BY blk"
+        "WITH {} SELECT block, {} FROM used GROUP BY block",
+        used(),
+        Times::SUMS,
     );
     let mut stmt = conn.prepare_cached(&sql)?;
     let mut rows = stmt.query(params![range.from_ms, range.to_ms])?;
     let mut blocks = Blocks::default();
     while let Some(r) = rows.next()? {
-        let totals = BlockTotals {
-            active_ms: r.get(1)?,
-            passive_ms: r.get(2)?,
-            afk_ms: r.get(3)?,
-        };
-        match r.get::<_, i64>(0)? {
-            0 => blocks.browser = totals,
-            1 => blocks.games = totals,
-            _ => blocks.apps = totals,
+        let totals = Times::read(r, 1)?;
+        match r.get(0)? {
+            Block::Browser => blocks.browser = totals,
+            Block::Games => blocks.games = totals,
+            Block::Apps => blocks.apps = totals,
         }
     }
     Ok(blocks)
@@ -87,8 +57,8 @@ mod tests {
         id
     }
 
-    fn totals(active: i64, passive: i64, afk: i64) -> BlockTotals {
-        BlockTotals {
+    fn totals(active: i64, passive: i64, afk: i64) -> Times {
+        Times {
             active_ms: active,
             passive_ms: passive,
             afk_ms: afk,

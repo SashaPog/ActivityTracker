@@ -6,8 +6,9 @@ use std::collections::HashMap;
 use rusqlite::{Connection, params};
 use tracker_store::Result;
 
-use super::top::{Block, TopKey};
-use super::{CLIPPED_MAIN, TimeRange};
+use super::TimeRange;
+use super::counted::{Block, Times, used};
+use super::top::TopKey;
 
 /// One page/video of a site, or one window title of an app.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -51,127 +52,76 @@ pub fn stats_block_detail(
     key: &TopKey,
     limit: u32,
 ) -> Result<DetailList> {
-    let (filter, app_id) = match key {
-        TopKey::Alias(_) | TopKey::Private => {
-            return Ok(DetailList {
-                entries: Vec::new(),
-                total: 0,
+    let rows = match key {
+        TopKey::Alias(_) | TopKey::Private => Vec::new(),
+        TopKey::App(id) => rows(conn, range, block, ("app", Some(id.0)))?,
+        TopKey::NoSite => rows(conn, range, block, ("no_site", None))?,
+        TopKey::Site(site) => {
+            let mut rows = rows(conn, range, block, ("site", None))?;
+            rows.retain(|r| {
+                let domain = r.domain.as_deref().unwrap_or_default();
+                tracker_base::web::psl::registrable_domain(domain) == site
             });
+            rows
         }
-        TopKey::App(id) => ("c.app_id = ?3", Some(id.0)),
-        TopKey::Site(_) => ("c.site_id IS NOT NULL AND ?3 IS NULL", None),
-        TopKey::NoSite => ("c.site_id IS NULL AND ?3 IS NULL", None),
     };
-    let sql = format!(
-        "WITH {CLIPPED_MAIN} \
-         SELECT si.domain, c.url_id, u.url, c.title_id, t.text, \
-                sum(CASE WHEN c.state = 'active'  THEN c.dur ELSE 0 END), \
-                sum(CASE WHEN c.state = 'passive' THEN c.dur ELSE 0 END), \
-                sum(CASE WHEN c.state = 'afk'     THEN c.dur ELSE 0 END) \
-         FROM clipped c \
-         JOIN apps a ON a.id = c.app_id \
-         LEFT JOIN sites si ON si.id = c.site_id \
-         LEFT JOIN urls u ON u.id = c.url_id \
-         LEFT JOIN titles t ON t.id = c.title_id \
-         WHERE c.state != 'away' AND NOT c.private AND c.alias_id IS NULL \
-           AND {kind} AND {filter} \
-         GROUP BY c.site_id, c.url_id, c.title_id",
-        kind = block.kind_filter(),
-    );
-    let mut stmt = conn.prepare_cached(&sql)?;
-    let rows = stmt
-        .query_map(params![range.from_ms, range.to_ms, app_id], |r| {
-            Ok(Row {
-                domain: r.get(0)?,
-                url_id: r.get(1)?,
-                url: r.get(2)?,
-                title_id: r.get(3)?,
-                title: r.get::<_, Option<String>>(4)?.map(|t| {
-                    // Titles stored before task 4.10.3 may still carry a
-                    // counter ("(170) Song"); browser titles never show it.
-                    if block == Block::Browser {
-                        tracker_base::web::title::strip_counter(&t).to_owned()
-                    } else {
-                        t
-                    }
-                }),
-                active: r.get(5)?,
-                passive: r.get(6)?,
-                afk: r.get(7)?,
-            })
-        })?
-        .collect::<rusqlite::Result<Vec<_>>>()?;
-
-    let wanted_site = match key {
-        TopKey::Site(d) => Some(d.as_str()),
-        _ => None,
-    };
-    // Group: by URL for site pages (a URL without one falls back to its
-    // title), else by title.
-    // Window titles group by their shown text, so old titles that differ
-    // only in a stripped counter are one row.
-    let mut groups: HashMap<(Option<i64>, Option<String>), Group> = HashMap::new();
-    for row in rows {
-        if let Some(site) = wanted_site {
-            let domain = row.domain.as_deref().unwrap_or_default();
-            if tracker_base::web::psl::registrable_domain(domain) != site {
-                continue;
-            }
-        }
-        let gkey = match row.url_id {
-            Some(u) if wanted_site.is_some() => (Some(u), None),
-            _ => (None, row.title.clone()),
-        };
-        let used = row.active + row.passive + row.afk;
-        let g = groups.entry(gkey).or_insert_with(|| Group {
-            entry: DetailEntry {
-                title: None,
-                url: row.url.clone().filter(|_| wanted_site.is_some()),
-                active_ms: 0,
-                passive_ms: 0,
-                afk_ms: 0,
-            },
-            title_rank: None,
-        });
-        g.entry.active_ms += row.active;
-        g.entry.passive_ms += row.passive;
-        g.entry.afk_ms += row.afk;
-        // The title it had for the most time (ties: the lower title id); a
-        // stored title wins over none.
-        let rank = (row.title.is_some(), used, std::cmp::Reverse(row.title_id));
-        if g.title_rank.is_none_or(|best| rank > best) {
-            g.title_rank = Some(rank);
-            g.entry.title = row.title;
-        }
-    }
-
-    let mut entries: Vec<DetailEntry> = groups
-        .into_values()
-        .map(|g| g.entry)
-        .filter(|e| e.used_ms() > 0)
-        .collect();
-    entries.sort_by(|a, b| {
-        b.used_ms()
-            .cmp(&a.used_ms())
-            .then(b.active_ms.cmp(&a.active_ms))
-            .then(a.title.is_none().cmp(&b.title.is_none()))
-            .then(a.title.cmp(&b.title))
-            .then(a.url.cmp(&b.url))
-    });
+    let mut entries = entries(rows);
+    entries.sort_by(rank);
     let total = entries.len();
     entries.truncate(usize::try_from(limit).unwrap_or(usize::MAX));
     Ok(DetailList { entries, total })
 }
 
+/// The time of one page and title.
 struct Row {
+    /// Of a site's pages only.
     domain: Option<String>,
     url_id: Option<i64>,
     url: Option<String>,
     title_id: Option<i64>,
     title: Option<String>,
-    active: i64,
-    passive: i64,
-    afk: i64,
+    times: Times,
+}
+
+/// The time of `who` (with the id, if one is given) in `block`.
+fn rows(
+    conn: &Connection,
+    range: TimeRange,
+    block: Block,
+    (who, id): (&str, Option<i64>),
+) -> Result<Vec<Row>> {
+    let sql = format!(
+        "WITH {}, g AS ( \
+           SELECT who, who_id, url_id, title_id, {} FROM used \
+           WHERE block = ?3 AND who = ?4 AND (?5 IS NULL OR who_id = ?5) \
+           GROUP BY who_id, url_id, title_id) \
+         SELECT g.*, u.url, t.text, si.domain FROM g \
+         LEFT JOIN urls u ON u.id = g.url_id LEFT JOIN titles t ON t.id = g.title_id \
+         LEFT JOIN sites si ON g.who = 'site' AND si.id = g.who_id",
+        used(),
+        Times::SUMS,
+    );
+    // Titles stored before task 4.10.3 may still carry a counter ("(170)
+    // Song"); browser titles never show it.
+    let shown = |title: String| match block {
+        Block::Browser => tracker_base::web::title::strip_counter(&title).to_owned(),
+        Block::Games | Block::Apps => title,
+    };
+    let mut stmt = conn.prepare_cached(&sql)?;
+    let rows = stmt.query_map(
+        params![range.from_ms, range.to_ms, block.as_str(), who, id],
+        |r| {
+            Ok(Row {
+                url_id: r.get(2)?,
+                title_id: r.get(3)?,
+                times: Times::read(r, 4)?,
+                url: r.get(7)?,
+                title: r.get::<_, Option<String>>(8)?.map(shown),
+                domain: r.get(9)?,
+            })
+        },
+    )?;
+    Ok(rows.collect::<rusqlite::Result<_>>()?)
 }
 
 type TitleRank = (bool, i64, std::cmp::Reverse<Option<i64>>);
@@ -180,6 +130,68 @@ struct Group {
     entry: DetailEntry,
     /// How the title chosen so far ranks: (stored, used ms, lower id first).
     title_rank: Option<TitleRank>,
+}
+
+impl Group {
+    fn new(url: Option<String>) -> Self {
+        let entry = DetailEntry {
+            title: None,
+            url,
+            active_ms: 0,
+            passive_ms: 0,
+            afk_ms: 0,
+        };
+        Self {
+            entry,
+            title_rank: None,
+        }
+    }
+
+    /// The entry gets the title it had for the most time (ties: the lower
+    /// title id); a stored title wins over none.
+    fn add(&mut self, title: Option<String>, title_id: Option<i64>, times: &Times) {
+        self.entry.active_ms += times.active_ms;
+        self.entry.passive_ms += times.passive_ms;
+        self.entry.afk_ms += times.afk_ms;
+        let rank = (
+            title.is_some(),
+            times.used_ms(),
+            std::cmp::Reverse(title_id),
+        );
+        if self.title_rank.is_none_or(|best| rank > best) {
+            self.title_rank = Some(rank);
+            self.entry.title = title;
+        }
+    }
+}
+
+/// One entry per URL for site pages (one without a URL falls back to its
+/// title), else per title. Titles group by their shown text, so old ones that
+/// differ only in a stripped counter are one entry.
+fn entries(rows: Vec<Row>) -> Vec<DetailEntry> {
+    let mut groups: HashMap<(Option<i64>, Option<String>), Group> = HashMap::new();
+    for row in rows {
+        let of_site = row.domain.is_some();
+        let key = match row.url_id.filter(|_| of_site) {
+            Some(url) => (Some(url), None),
+            None => (None, row.title.clone()),
+        };
+        let url = row.url.filter(|_| of_site);
+        let group = groups.entry(key).or_insert_with(|| Group::new(url));
+        group.add(row.title, row.title_id, &row.times);
+    }
+    let entries = groups.into_values().map(|g| g.entry);
+    entries.filter(|e| e.used_ms() > 0).collect()
+}
+
+/// Most used first, then most active, then by title (none last) and URL.
+fn rank(a: &DetailEntry, b: &DetailEntry) -> std::cmp::Ordering {
+    b.used_ms()
+        .cmp(&a.used_ms())
+        .then(b.active_ms.cmp(&a.active_ms))
+        .then(a.title.is_none().cmp(&b.title.is_none()))
+        .then(a.title.cmp(&b.title))
+        .then(a.url.cmp(&b.url))
 }
 
 #[cfg(test)]

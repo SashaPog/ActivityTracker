@@ -8,10 +8,10 @@
 use chrono::TimeZone;
 use rusqlite::{Connection, OptionalExtension, params};
 use tracker_base::live::LiveSnapshot;
-use tracker_base::model::{AliasId, AppId, SampleKey, State};
+use tracker_base::model::{AliasId, AppId, Layer, SampleKey, State};
 use tracker_stats::{
-    self as stats, Blocks, CLIPPED_MAIN, LiveTotals, NowLabel, Summary, TimeRange, day_of,
-    day_range, live, stats_blocks, stats_summary,
+    self as stats, Blocks, LiveTotals, NowLabel, Summary, TimeRange, day_of, day_range, live,
+    stats_blocks, stats_summary,
 };
 use tracker_store::Result;
 
@@ -115,13 +115,14 @@ fn stored_identity(conn: &Connection, range: TimeRange, key: &SampleKey) -> Resu
         return Ok(IdTime::default());
     }
     let sql = format!(
-        "WITH {CLIPPED_MAIN} \
+        "WITH {} \
          SELECT coalesce(sum(CASE WHEN state != 'away' THEN dur END), 0), \
                 coalesce(sum(CASE WHEN state = 'active' THEN dur END), 0), \
                 coalesce(sum(CASE WHEN state = 'afk' THEN dur END), 0) \
-         FROM clipped WHERE app_id IS ?3 AND alias_id IS ?4 AND private = ?5"
+         FROM counted WHERE app_id IS ?3 AND alias_id IS ?4 AND private = ?5",
+        stats::counted(Layer::Main)
     );
-    let t = conn.prepare_cached(&sql)?.query_row(
+    Ok(conn.prepare_cached(&sql)?.query_row(
         params![
             range.from_ms,
             range.to_ms,
@@ -136,8 +137,7 @@ fn stored_identity(conn: &Connection, range: TimeRange, key: &SampleKey) -> Resu
                 afk: r.get(2)?,
             })
         },
-    )?;
-    Ok(t)
+    )?)
 }
 
 /// Live time in `range` of the identity of `key`; pending time is used

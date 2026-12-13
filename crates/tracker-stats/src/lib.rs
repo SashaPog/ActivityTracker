@@ -1,10 +1,12 @@
 //! Statistics (SPEC §5.2, §8): day/week/month ranges and SQL aggregates over
 //! segments. Every query clips segments to its `[from_ms, to_ms)` range and
 //! returns pre-aggregated rows; the UI never sees raw segment lists here
-//! (the day strip merges segments into same-state bars).
+//! (the day strip merges segments into same-state bars). What counts is
+//! defined once, in [`counted`](mod@counted).
 #![forbid(unsafe_code)]
 
 pub mod blocks;
+pub mod counted;
 pub mod detail;
 pub mod live;
 pub mod range;
@@ -13,7 +15,8 @@ pub mod summary;
 pub mod today;
 pub mod top;
 
-pub use blocks::{BlockTotals, Blocks, stats_blocks};
+pub use blocks::{Blocks, stats_blocks};
+pub use counted::{Block, Times, counted, used};
 pub use detail::{DetailEntry, DetailList, stats_block_detail};
 pub use live::{
     LiveBar, LiveBlocks, LiveDay, LiveNow, LiveOverlay, LiveRow, LiveTotals, NowLabel,
@@ -23,22 +26,7 @@ pub use range::{TimeRange, day_of, day_range, days_in, month_range, week_range};
 pub use strip::{StripBar, StripState, day_strip};
 pub use summary::{Background, Summary, stats_background, stats_summary};
 pub use today::{TodayStatus, site_live_ms, today_status};
-pub use top::{Block, TopEntry, TopKey, site_used_ms, stats_top};
-
-/// SQL for the `main`-layer segments overlapping `[?1, ?2)`, each with its
-/// clipped duration `dur` (SPEC §5.2: `min(end, to) - max(start, from)`) and
-/// `desktop`: true for time without an app, alias or private flag (desktop,
-/// shell or a minimized window), which is never used time (SPEC §8).
-/// Used as a CTE by the queries in this module.
-///
-/// `INDEXED BY` (task R.0.6): SQLite can't know that the rows after `?1` are
-/// few and the rows before `?2` the whole history, so it may pick the index
-/// on the start and read everything.
-pub const CLIPPED_MAIN: &str = "clipped AS ( \
-     SELECT s.*, min(s.end_ms, ?2) - max(s.start_ms, ?1) AS dur, \
-            (s.app_id IS NULL AND s.alias_id IS NULL AND NOT s.private) AS desktop \
-     FROM segments s INDEXED BY seg_layer_end \
-     WHERE s.layer = 'main' AND s.end_ms > ?1 AND s.start_ms < ?2)";
+pub use top::{TopEntry, TopKey, site_used_ms, stats_top};
 
 #[cfg(test)]
 mod tests;
@@ -58,6 +46,7 @@ pub(crate) mod fixture {
         pub state: &'static str,
         pub app: Option<i64>,
         pub alias: Option<i64>,
+        pub site: Option<i64>,
         pub private: bool,
     }
 
@@ -70,6 +59,7 @@ pub(crate) mod fixture {
                 state,
                 app: None,
                 alias: None,
+                site: None,
                 private: false,
             }
         }
@@ -79,6 +69,14 @@ pub(crate) mod fixture {
         }
         pub fn alias(mut self, id: i64) -> Self {
             self.alias = Some(id);
+            self
+        }
+        pub fn site(mut self, conn: &Connection, domain: &str) -> Self {
+            self.site = Some(
+                tracker_store::repo::upsert_site(conn, domain)
+                    .expect("site")
+                    .0,
+            );
             self
         }
         pub fn private(mut self) -> Self {
@@ -93,8 +91,8 @@ pub(crate) mod fixture {
             let away_reason = (self.state == "away").then_some("lock");
             conn.execute(
                 "INSERT INTO segments \
-                 (start_ms, end_ms, layer, state, app_id, alias_id, private, away_reason) \
-                 VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8)",
+                 (start_ms, end_ms, layer, state, app_id, alias_id, private, away_reason, site_id) \
+                 VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9)",
                 params![
                     self.start,
                     self.end,
@@ -103,7 +101,8 @@ pub(crate) mod fixture {
                     self.app,
                     self.alias,
                     self.private,
-                    away_reason
+                    away_reason,
+                    self.site
                 ],
             )
             .expect("insert segment");
