@@ -5,7 +5,9 @@ mod recorded;
 use rusqlite::Connection;
 use tracker_base::live::LiveSnapshot;
 use tracker_base::model::SegmentId;
-use tracker_base::model::{Clock, FakeClock, IdleRules, Rect, SystemEventKind};
+use tracker_base::model::{
+    Clock, FakeClock, IdleRules, Rect, SiteId, SystemEventKind, TitleId, UrlId, WindowInfo,
+};
 use tracker_store::open_in_memory;
 use tracker_store::repo;
 

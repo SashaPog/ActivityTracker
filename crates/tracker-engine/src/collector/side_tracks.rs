@@ -4,27 +4,7 @@
 use tracker_base::model::{Layer, PassiveReason, SampleKey, Segment, SegmentId};
 use tracker_store::Result;
 
-use super::background::BgRef;
 use super::merger::{Merge, Merger};
-
-/// An owned [`BgRef`] with the key it was stored under.
-#[derive(Debug)]
-struct Known {
-    exe_name: String,
-    exe_path: String,
-    url: Option<String>,
-    title: String,
-    key: SampleKey,
-}
-
-impl Known {
-    fn matches(&self, r: &BgRef<'_>) -> bool {
-        self.title == r.title
-            && self.url.as_deref() == r.url
-            && self.exe_name == r.exe_name
-            && self.exe_path == r.exe_path
-    }
-}
 
 /// One background layer: its open segment and the source behind it.
 #[derive(Debug)]
@@ -32,7 +12,6 @@ pub struct SideTrack {
     merger: Merger,
     /// `end_ms` of the open segment as last written.
     written_end_ms: i64,
-    known: Option<Known>,
     /// `[start, end)` of the recorded time from the live snapshot's settled
     /// point on (older spans are dropped by [`SideTrack::forget_before`]).
     recent: Vec<(i64, i64)>,
@@ -43,25 +22,8 @@ impl SideTrack {
         Self {
             merger: Merger::new(),
             written_end_ms: i64::MIN,
-            known: None,
             recent: Vec::new(),
         }
-    }
-
-    /// The key `r` was stored under, if it is what was recorded last: a
-    /// steady source costs a few compares per tick.
-    pub fn known_key(&self, r: &BgRef<'_>) -> Option<SampleKey> {
-        self.known.as_ref().filter(|k| k.matches(r)).map(|k| k.key)
-    }
-
-    pub fn remember(&mut self, r: &BgRef<'_>, key: SampleKey) {
-        self.known = Some(Known {
-            exe_name: r.exe_name.to_owned(),
-            exe_path: r.exe_path.to_owned(),
-            url: r.url.map(str::to_owned),
-            title: r.title.to_owned(),
-            key,
-        });
     }
 
     /// Adds a sample; returns a segment it closed that has to be written.

@@ -37,6 +37,9 @@
 
 pub mod away;
 pub mod background;
+mod browser_stage;
+pub mod dictionary;
+pub mod gate;
 pub mod idle_judge;
 pub mod journal;
 pub mod live;
@@ -48,20 +51,19 @@ pub mod side_tracks;
 pub mod state;
 pub mod time_guard;
 
-use background::BgRef;
-use tracker_base::browsers::names_of;
+use tracker_base::draft::{Beside, Draft, Names};
 use tracker_base::model::{
-    AppId, AwayReason, Heartbeat, Layer, PassiveReason, SampleKey, Segment, SiteId, State,
-    SystemEvent, TitleId, UrlId, WindowInfo,
+    AppId, AwayReason, Heartbeat, Layer, PassiveReason, SampleKey, Segment, State, SystemEvent,
 };
-use tracker_base::web::url::{Normalized, QueryAllowlist, normalize};
-use tracker_browser::tabs::{Attribution, BrowserTabs};
+use tracker_base::web::url::QueryAllowlist;
+use tracker_browser::hub::BrowserEvent;
+use tracker_browser::tabs::BrowserTabs;
 use tracker_store::Result;
 use tracker_store::SegmentStore;
 
-use tracker_browser::hub::BrowserEvent;
-
 pub use away::AwayFlags;
+use background::Background;
+use dictionary::{Dictionary, Ids};
 pub use idle_judge::DEFAULT_PASSIVE_CAP_MS;
 use idle_judge::{Evidence, IdleJudge, Verdict};
 pub use journal::FLUSH_INTERVAL_MS;
@@ -76,42 +78,13 @@ pub use state::{Eval, Phase, StateMachine};
 pub use time_guard::{CLOCK_JUMP_MS, UNKNOWN_AWAY_GAP_MS};
 use time_guard::{Moment, Since, TimeGuard};
 
-/// Dictionary ids of the last focused window, so a steady window costs three
-/// string compares per tick instead of DB lookups.
-#[derive(Debug)]
-struct CachedWindow {
-    exe_name: String,
-    exe_path: String,
-    title: String,
-    app_id: AppId,
-    /// `None` until needed: a browser window with tab data never stores
-    /// its window title (an incognito title must not reach the DB).
-    title_id: Option<Option<TitleId>>,
-}
-
-/// Dictionary ids of the last attributed tab (SPEC §7.4).
-#[derive(Debug)]
-struct CachedTab {
-    url: String,
-    title: String,
-    site_id: SiteId,
-    url_id: Option<UrlId>,
-    title_id: Option<TitleId>,
-}
-
-impl CachedWindow {
-    fn matches(&self, w: &WindowInfo) -> bool {
-        self.title == w.title && self.exe_name == w.exe_name && self.exe_path == w.exe_path
-    }
-}
-
 /// Merges heartbeats into segments and writes them to a store.
 #[derive(Debug)]
 pub struct Collector<S> {
     journal: Journal<S>,
     main: MainTrack,
     side: SideTracks,
-    window: Option<CachedWindow>,
+    dictionary: Dictionary,
     judge: IdleJudge,
     time: TimeGuard,
     presence: Presence,
@@ -122,11 +95,7 @@ pub struct Collector<S> {
     sessions: live::Sessions,
     /// What the browser extensions last reported (SPEC §7.4).
     browsers: BrowserTabs,
-    /// Query keys kept per domain (SPEC §5.1).
-    allowlist: QueryAllowlist,
-    tab: Option<CachedTab>,
-    /// The tab shown in front on this tick, if a browser with an extension is.
-    front_tab: Option<i64>,
+    background: Background,
 }
 
 impl<S: SegmentStore> Collector<S> {
@@ -135,24 +104,21 @@ impl<S: SegmentStore> Collector<S> {
             journal: Journal::new(store),
             main: MainTrack::default(),
             side: SideTracks::default(),
-            window: None,
+            dictionary: Dictionary::default(),
             judge: IdleJudge::default(),
             time: TimeGuard::default(),
             presence: Presence::default(),
             focus: None,
             sessions: live::Sessions::default(),
             browsers: BrowserTabs::default(),
-            allowlist: QueryAllowlist::default(),
-            tab: None,
-            front_tab: None,
+            background: Background::default(),
         }
     }
 
     /// Sets the query keys kept per domain (the `url.query_allowlist`
     /// setting over the defaults).
     pub fn set_query_allowlist(&mut self, allowlist: QueryAllowlist) {
-        self.allowlist = allowlist;
-        self.tab = None;
+        self.dictionary.set_query_allowlist(allowlist);
     }
 
     /// Sets the passive cap (the `afk.passive_cap_h` setting).
@@ -200,9 +166,12 @@ impl<S: SegmentStore> Collector<S> {
         if let Some(reason) = self.presence.away_reason() {
             return self.merge(self.main.sample_start(hb.ts_ms), SampleKey::away(reason));
         }
-        let (mut key, window_signals) = self.sample_key(hb)?;
-        let verdict = self.judge(hb, key.app_id, window_signals)?;
-        key.state = verdict.state;
+        let mut draft = Draft::new(hb);
+        browser_stage::run(&mut self.browsers, hb, &mut draft);
+        self.background.run(hb, &mut draft);
+        let front = self.ids(Layer::Main, draft.front.take(), hb.ts_ms)?;
+        let verdict = self.judge(hb, front.app, draft.signals)?;
+        let key = front.key(Layer::Main, verdict.state);
         let rewritten = if verdict.crossing {
             self.rewrite_pending()
         } else {
@@ -217,23 +186,26 @@ impl<S: SegmentStore> Collector<S> {
         if key.state == State::Passive {
             self.main.add_reason(verdict.signal);
         }
-        rewritten.and(self.record_background(hb, ts_ms))
+        rewritten.and(self.record_beside(draft, ts_ms))
     }
 
-    /// Active, passive or AFK, with `app` in front and its own signals.
+    /// The ids of what the gate lets through; the desktop has none.
+    fn ids(&mut self, layer: Layer, names: Option<Names<'_>>, now_ms: i64) -> Result<Ids> {
+        let Some(names) = names else {
+            return Ok(Ids::default());
+        };
+        let store = &mut self.journal.store;
+        self.dictionary
+            .ids(store, layer, &gate::clear(names), now_ms)
+    }
+
+    /// Active, passive or AFK, with `app` in front.
     fn judge(
         &mut self,
         hb: &Heartbeat,
         app: Option<AppId>,
-        window_signals: PassiveReason,
+        signals: PassiveReason,
     ) -> Result<Verdict> {
-        let mut signals = window_signals;
-        if hb.mic_active {
-            signals |= PassiveReason::MIC;
-        }
-        if self.browsers.video_playing(hb.ts_ms) {
-            signals |= PassiveReason::VIDEO;
-        }
         let rules = self.judge.rules(&mut self.journal.store, app)?;
         let verdict = self.judge.judge(&Evidence {
             now_ms: hb.ts_ms,
@@ -245,73 +217,23 @@ impl<S: SegmentStore> Collector<S> {
         Ok(verdict)
     }
 
-    /// Adds what plays in the background to its layers (SPEC §3.3).
-    fn record_background(&mut self, hb: &Heartbeat, ts_ms: i64) -> Result<()> {
-        let in_front = hb.window.as_ref();
-        if let Some(w) = in_front {
-            self.browsers
-                .note_app(&w.exe_name, &w.exe_path, w.description.as_ref());
-        }
-        for s in hb.audible_others.iter() {
-            self.browsers
-                .note_app(&s.exe_name, &s.exe_path, s.description.as_ref());
-        }
-        if hb.audible_others.is_empty() && !self.browsers.any_playing() {
-            return Ok(());
-        }
-        // Taken out while its tabs are borrowed and ids are looked up.
-        let browsers = std::mem::take(&mut self.browsers);
-        let picks = background::pick(hb, &browsers, self.front_tab, &self.side);
-        let watch = self.push_background(Layer::BgWatch, picks.watch, ts_ms);
-        let audio = self.push_background(Layer::BgAudio, picks.audio, ts_ms);
-        self.browsers = browsers;
+    /// Adds what plays beside the window in front to its layers (SPEC §3.3).
+    fn record_beside(&mut self, draft: Draft<'_>, ts_ms: i64) -> Result<()> {
+        let watch = self.push_beside(Layer::BgWatch, draft.watch, ts_ms);
+        let audio = self.push_beside(Layer::BgAudio, draft.audio, ts_ms);
         watch.and(audio)
     }
 
-    fn push_background(
-        &mut self,
-        layer: Layer,
-        picked: Option<BgRef<'_>>,
-        ts_ms: i64,
-    ) -> Result<()> {
-        let Some(r) = picked else { return Ok(()) };
-        let known = self.side.track(layer).and_then(|t| t.known_key(&r));
-        let key = match known {
-            Some(key) => key,
-            None => self.background_key(layer, &r, ts_ms)?,
-        };
-        let Some(track) = self.side.track(layer) else {
+    fn push_beside(&mut self, layer: Layer, beside: Option<Beside<'_>>, ts_ms: i64) -> Result<()> {
+        let Some(Beside { names, reason }) = beside else {
             return Ok(());
         };
-        if known.is_none() {
-            track.remember(&r, key);
+        let ids = self.ids(layer, Some(names), ts_ms)?;
+        if let Some(track) = self.side.track(layer) {
+            let closed = track.push(ts_ms, ids.key(layer, State::Passive), reason)?;
+            self.journal.queue(closed);
         }
-        let closed = track.push(ts_ms, key, r.reason())?;
-        self.journal.queue(closed);
         Ok(())
-    }
-
-    fn background_key(&mut self, layer: Layer, r: &BgRef<'_>, now_ms: i64) -> Result<SampleKey> {
-        let app = self
-            .journal
-            .store
-            .app_id(r.exe_name, r.exe_path, r.description, now_ms)?;
-        let (site_id, url_id, title_id) = match r.url {
-            Some(url) => self.tab_ids(url, r.title)?,
-            None if r.title.is_empty() => (None, None, None),
-            None => (None, None, Some(self.journal.store.title_id(r.title)?)),
-        };
-        Ok(SampleKey {
-            layer,
-            state: State::Passive,
-            app_id: Some(app),
-            title_id,
-            url_id,
-            site_id,
-            alias_id: None,
-            private: false,
-            away_reason: None,
-        })
     }
 
     /// Processes a lock/sleep/disconnect/end-session event or its reverse.
@@ -485,151 +407,6 @@ impl<S: SegmentStore> Collector<S> {
             self.side.forget_before(settled);
         }
         Ok(())
-    }
-
-    /// The key of a heartbeat (as `active`) and the passive signals of the
-    /// window in front itself: its sound and fullscreen.
-    fn sample_key(&mut self, hb: &Heartbeat) -> Result<(SampleKey, PassiveReason)> {
-        let mut key = SampleKey {
-            layer: Layer::Main,
-            state: State::Active,
-            app_id: None,
-            title_id: None,
-            url_id: None,
-            site_id: None,
-            alias_id: None,
-            private: false,
-            away_reason: None,
-        };
-        self.front_tab = None;
-        // Desktop, minimized or no window: used time without an app (SPEC §3.1).
-        let Some(w) = &hb.window else {
-            return Ok((key, PassiveReason::NONE));
-        };
-        let mut audible = hb.audio_focused;
-        let mut fullscreen = hb.fullscreen;
-        key.app_id = Some(self.app_id(w, hb.ts_ms)?);
-        let attribution = if names_of(&w.exe_name).is_empty() {
-            None
-        } else if w.chromium_frame {
-            Some(self.browsers.attribute(&w.exe_name, &w.title, hb.ts_ms))
-        } else {
-            // A browser's native dialog is never private time (task 4.9.1).
-            Some(Attribution::Unconfirmed)
-        };
-        match attribution {
-            // Not a browser.
-            None => key.title_id = self.window_title_id(w)?,
-            // "No site data", without the title: it may be an incognito
-            // page's whose report is still on its way (task R.0.2).
-            Some(Attribution::Unconfirmed) => {}
-            // Incognito / InPrivate: the browser, nothing else (SPEC §6.6).
-            Some(Attribution::Private) => {
-                key.private = true;
-                fullscreen = false; // as for a tab
-            }
-            Some(Attribution::Tab(tab)) => {
-                // The tab's own sound, not a background tab's. Fullscreen
-                // says nothing here: the extension reports a playing video,
-                // and a paused one is AFK (SPEC §4.2.1).
-                audible = tab.audible;
-                fullscreen = false;
-                self.front_tab = Some(tab.tab_id);
-                // A steady tab costs two compares, no allocation.
-                let cached = self
-                    .tab
-                    .as_ref()
-                    .filter(|c| c.url == tab.url && c.title == tab.title);
-                let (site_id, url_id, title_id) = match cached {
-                    Some(c) => (Some(c.site_id), c.url_id, c.title_id),
-                    None => {
-                        let (url, title) = (tab.url.clone(), tab.title.clone());
-                        self.tab_ids(&url, &title)?
-                    }
-                };
-                key.site_id = site_id;
-                key.url_id = url_id;
-                key.title_id = title_id;
-            }
-        }
-        let mut signals = PassiveReason::NONE;
-        if audible {
-            signals |= PassiveReason::AUDIO;
-        }
-        if fullscreen {
-            signals |= PassiveReason::FULLSCREEN;
-        }
-        Ok((key, signals))
-    }
-
-    /// The app id of `w`, cached while the same window stays in front.
-    fn app_id(&mut self, w: &WindowInfo, now_ms: i64) -> Result<AppId> {
-        if let Some(c) = &self.window
-            && c.matches(w)
-        {
-            return Ok(c.app_id);
-        }
-        let app_id = self.journal.store.app_id(
-            &w.exe_name,
-            &w.exe_path,
-            w.description.as_deref(),
-            now_ms,
-        )?;
-        self.window = Some(CachedWindow {
-            exe_name: w.exe_name.clone(),
-            exe_path: w.exe_path.clone(),
-            title: w.title.clone(),
-            app_id,
-            title_id: None,
-        });
-        Ok(app_id)
-    }
-
-    /// The title id of the cached window `w` (call [`Self::app_id`] first).
-    fn window_title_id(&mut self, w: &WindowInfo) -> Result<Option<TitleId>> {
-        let cached = self.window.as_ref().and_then(|c| c.title_id);
-        if let Some(id) = cached {
-            return Ok(id);
-        }
-        let id = if w.title.is_empty() {
-            None
-        } else {
-            Some(self.journal.store.title_id(&w.title)?)
-        };
-        if let Some(c) = &mut self.window {
-            c.title_id = Some(id);
-        }
-        Ok(id)
-    }
-
-    /// Site, URL and title ids of a new tab (SPEC §5.1), then cached. A URL
-    /// that does not parse keeps only the title.
-    fn tab_ids(
-        &mut self,
-        url: &str,
-        title: &str,
-    ) -> Result<(Option<SiteId>, Option<UrlId>, Option<TitleId>)> {
-        // "(170) Song - YouTube" is stored as "Song - YouTube" (task 4.10.3);
-        // the cache below keeps the raw title for its cheap compare.
-        let stored_title = tracker_base::web::title::strip_counter(title);
-        let title_id = if stored_title.is_empty() {
-            None
-        } else {
-            Some(self.journal.store.title_id(stored_title)?)
-        };
-        let Some(Normalized { site, url: norm }) = normalize(url, &self.allowlist) else {
-            self.tab = None;
-            return Ok((None, None, title_id));
-        };
-        let (site_id, url_id) = self.journal.store.url_ids(&site, norm.as_deref())?;
-        self.tab = Some(CachedTab {
-            url: url.to_owned(),
-            title: title.to_owned(),
-            site_id,
-            url_id,
-            title_id,
-        });
-        Ok((Some(site_id), url_id, title_id))
     }
 }
 

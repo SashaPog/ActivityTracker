@@ -369,7 +369,7 @@ The recorded days (R.10.2) give the same rows after each task.
 - [x] **R.12.3 `IdleJudge` (D1, R5).** M. *Changes:* if a rewrite fails, the pending time is kept and tried again, and no longer stays `active`.
   *Baseline:* no entry gone yet; the numbers of `Collector` fall.
   *Done when:* a test with a store that fails during the rewrite ends with the right states; recorded days equal; all tests green, `check:all` passes.
-- [ ] **R.12.4 `Draft`, the privacy gate, `Dictionary` (D1).** M. Names get an id only as a `Cleared` sample, and only the gate makes one. For now it handles incognito windows.
+- [x] **R.12.4 `Draft`, the privacy gate, `Dictionary` (D1).** M. Names get an id only as a `Cleared` sample, and only the gate makes one. For now it handles incognito windows.
   *Baseline:* no entry gone yet; the numbers of `Collector` fall.
   *Done when:* a test that must not compile shows that a draft can't reach the dictionary; background layers pass the gate too; recorded days equal; all tests green, `check:all` passes.
 - [ ] **R.12.5 Stages: browser, video, background (D1, D2, S6, S7).** M. The shell passes them in, so the engine no longer depends on them. Tabs reach the browser stage through a small lock of fixed size, not through the collector's channel.

@@ -1,0 +1,150 @@
+//! Names → ids in the database (SPEC §5). Rows are written when a name is
+//! first seen, since segments need their ids.
+
+use tracker_base::draft::Names;
+use tracker_base::model::{AppId, Layer, SampleKey, SiteId, State, TitleId, UrlId};
+use tracker_base::web::title::strip_counter;
+use tracker_base::web::url::{Normalized, QueryAllowlist, normalize};
+use tracker_store::{Result, SegmentStore};
+
+use super::gate::Cleared;
+
+/// The stored form of cleared names; the default is the desktop.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub struct Ids {
+    pub app: Option<AppId>,
+    pub title: Option<TitleId>,
+    pub site: Option<SiteId>,
+    pub url: Option<UrlId>,
+    pub private: bool,
+}
+
+impl Ids {
+    pub fn key(self, layer: Layer, state: State) -> SampleKey {
+        SampleKey {
+            layer,
+            state,
+            app_id: self.app,
+            title_id: self.title,
+            url_id: self.url,
+            site_id: self.site,
+            alias_id: None,
+            private: self.private,
+            away_reason: None,
+        }
+    }
+}
+
+#[derive(Debug)]
+struct Known {
+    names: Names<'static>,
+    ids: Ids,
+}
+
+/// Looks names up, and remembers the last ones of each layer: a steady window
+/// costs a few compares per tick instead of database lookups.
+///
+/// It takes only what passed the gate:
+///
+/// ```
+/// use tracker_base::{draft::Names, model::Layer};
+/// use tracker_engine::collector::{dictionary::Dictionary, gate};
+/// fn store(dictionary: &mut Dictionary, db: &mut rusqlite::Connection, names: Names<'_>) {
+///     let _ = dictionary.ids(db, Layer::Main, &gate::clear(names), 0);
+/// }
+/// ```
+///
+/// Names straight from a draft don't compile:
+///
+/// ```compile_fail,E0308
+/// use tracker_base::{draft::Names, model::Layer};
+/// use tracker_engine::collector::{dictionary::Dictionary, gate};
+/// fn store(dictionary: &mut Dictionary, db: &mut rusqlite::Connection, names: Names<'_>) {
+///     let _ = dictionary.ids(db, Layer::Main, &names, 0);
+/// }
+/// ```
+#[derive(Debug, Default)]
+pub struct Dictionary {
+    /// Query keys kept per domain (SPEC §5.1).
+    allowlist: QueryAllowlist,
+    main: Option<Known>,
+    watch: Option<Known>,
+    audio: Option<Known>,
+}
+
+impl Dictionary {
+    /// Sets the query keys kept per domain (the `url.query_allowlist`
+    /// setting over the defaults).
+    pub fn set_query_allowlist(&mut self, allowlist: QueryAllowlist) {
+        *self = Self {
+            allowlist,
+            ..Self::default()
+        };
+    }
+
+    /// The ids of `cleared`, which is what `layer` records at `now_ms`.
+    pub fn ids(
+        &mut self,
+        store: &mut impl SegmentStore,
+        layer: Layer,
+        cleared: &Cleared<'_>,
+        now_ms: i64,
+    ) -> Result<Ids> {
+        let names = cleared.names();
+        let known = match layer {
+            Layer::Main => &mut self.main,
+            Layer::BgWatch => &mut self.watch,
+            Layer::BgAudio => &mut self.audio,
+        };
+        if let Some(known) = known
+            && known.names == *names
+            && known.ids.private == cleared.is_private()
+        {
+            return Ok(known.ids);
+        }
+        let ids = Ids {
+            private: cleared.is_private(),
+            ..look_up(store, &self.allowlist, names, now_ms)?
+        };
+        *known = Some(Known {
+            names: names.to_owned(),
+            ids,
+        });
+        Ok(ids)
+    }
+}
+
+fn look_up(
+    store: &mut impl SegmentStore,
+    allowlist: &QueryAllowlist,
+    names: &Names<'_>,
+    now_ms: i64,
+) -> Result<Ids> {
+    let description = names.description.as_deref();
+    let app = store.app_id(&names.exe_name, &names.exe_path, description, now_ms)?;
+    // "(170) Song - YouTube" is stored as "Song - YouTube" (task 4.10.3).
+    let title = match names.url {
+        Some(_) => strip_counter(&names.title),
+        None => &names.title,
+    };
+    let title = match title {
+        "" => None,
+        title => Some(store.title_id(title)?),
+    };
+    // A URL that does not parse keeps only the title.
+    let page = names.url.as_deref().and_then(|u| normalize(u, allowlist));
+    let (site, url) = match page {
+        Some(Normalized { site, url }) => {
+            let (site, url) = store.url_ids(&site, url.as_deref())?;
+            (Some(site), url)
+        }
+        None => (None, None),
+    };
+    Ok(Ids {
+        app: Some(app),
+        title,
+        site,
+        url,
+        private: false,
+    })
+}

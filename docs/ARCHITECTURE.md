@@ -61,7 +61,7 @@ Lines, including tests: `crates` 25,400; `app/src` 10,350; `app/src-tauri` 4,550
 
 ## 3. Modules
 
-`model`, `browsers`, `web`, `live`, `source`, `pause`, `flavour`, `logging` and `error` are in `tracker-base`; `db` is `tracker-store`, `stats` is `tracker-stats`, `browser` is `tracker-browser`, `signals` and `win` are the crates of that name, `overlay` is `tracker-overlay`; `collector` and `runtime` are in `tracker-engine`. Helpers for tests of several crates (fixed random numbers, `HANG`) are in `tracker-base` behind the feature `test-support`.
+`model`, `browsers`, `web`, `draft`, `live`, `source`, `pause`, `flavour`, `logging` and `error` are in `tracker-base`; `db` is `tracker-store`, `stats` is `tracker-stats`, `browser` is `tracker-browser`, `signals` and `win` are the crates of that name, `overlay` is `tracker-overlay`; `collector` and `runtime` are in `tracker-engine`. Helpers for tests of several crates (fixed random numbers, `HANG`) are in `tracker-base` behind the feature `test-support`.
 
 | Module | Responsibility |
 |---|---|
@@ -69,8 +69,9 @@ Lines, including tests: `crates` 25,400; `app/src` 10,350; `app/src-tauri` 4,550
 | `browsers` | The one list of browsers: exe, names, registry key, own pages. Adding a browser means editing it |
 | `web` | Rules for sites, URLs and titles: `url`, `psl`, `title` |
 | `live` | Types of the live snapshot: the collector makes it, statistics, overlay and shell read it |
+| `draft` | One sample before the privacy gate: names in clear and passive signals |
 | `source` | The traits between operating system and engine: `HeartbeatSource`, `SystemEventSink` |
-| `collector` | `mod.rs`: the `Collector`. Parts: `time_guard` (late samples, gaps, clock changes), `presence` (away and paused; coming back counts as input), `main_track` (the open `main` segment), `side_tracks` (the open segments of the background layers), `merger` (equal samples → one segment; both use it), `journal` (batches, transactions, what is stored), `idle_judge` (active, passive or AFK, and the rewrite of pending time; uses `state`, the threshold, and `pending`, the time since the last input), `away`, `background` (what plays beside the window), `live` (makes the snapshot, sessions). Its tests: `collector/tests.rs`, and 1,000 recorded days in `collector/tests/recorded.rs` ([`QUALITY.md`](QUALITY.md#recorded-days)) |
+| `collector` | `mod.rs`: the `Collector`. Parts: `time_guard` (late samples, gaps, clock changes), `presence` (away and paused; coming back counts as input), `main_track` (the open `main` segment), `side_tracks` (the open segments of the background layers), `merger` (equal samples → one segment; both use it), `journal` (batches, transactions, what is stored), `idle_judge` (active, passive or AFK, and the rewrite of pending time; uses `state`, the threshold, and `pending`, the time since the last input), `away`, `browser_stage` and `background` (what the extensions say, and what plays beside the window: both add to the draft), `gate` (the privacy gate: draft → cleared names), `dictionary` (cleared names → ids, with a cache), `live` (makes the snapshot, sessions). Its tests: `collector/tests.rs`, and 1,000 recorded days in `collector/tests/recorded.rs` ([`QUALITY.md`](QUALITY.md#recorded-days)) |
 | `runtime` | Starts the sampler (`runtime/sampler.rs`) and collector threads, owns the channel, pause and stop. Knows no Win32: the shell (`sources.rs`) creates the sources and attaches them |
 | `browser` | `protocol`, `hub` (connections), `tabs` (which tab a window shows), `pipe_server`, `registration` (manifest and HKCU keys) |
 | `db` | `schema` (3 migrations), `repo/` (writes, one file per table), `segment_store` (the trait the collector writes through, and its SQLite side), `settings`, `backup` |
@@ -99,7 +100,7 @@ flowchart TD
   overlay --> db
 ```
 
-There are no cycles. Every module may also use the shared ones: `model`, `browsers`, `web`, `live`, `source`, `pause`, `flavour`, `logging`, `error`. `collector` and `runtime` use `browser` and `signals` until the collector is split (R.12).
+There are no cycles. Every module may also use the shared ones: `model`, `browsers`, `web`, `draft`, `live`, `source`, `pause`, `flavour`, `logging`, `error`. `collector` and `runtime` use `browser` and `signals` until the collector is split (R.12).
 
 Seams that are traits: `HeartbeatSource` and `SystemEventSink` (`source.rs`), `SegmentStore` (`segment_store.rs`), `Clock` (`model/clock.rs`), `Outbox` (`tracker-browser`, `hub.rs`), `PadProbe` (`tracker-signals`, `gamepad.rs`) and `ProcessProbe` (`tracker-win`, `process_cache.rs`). Everything else is a direct call to a concrete type.
 
@@ -131,7 +132,7 @@ Seams that are traits: `HeartbeatSource` and `SystemEventSink` (`source.rs`), `S
 
 1. The sampler reads the foreground window, process, last physical input, audio, microphone, fullscreen and gamepad into one `Heartbeat`.
 2. `Collector::process_heartbeat` drops stale samples, handles gaps and clock jumps, then `away`.
-3. `sample_key` resolves app, title and site ids. For a browser window, `BrowserTabs::attribute` decides which reported tab it shows.
+3. The heartbeat becomes a `Draft`: who is in front, which passive signals there are. A browser's title is withheld; `BrowserTabs::attribute` decides which reported tab its window shows and adds that. The background layers choose what plays beside it. Only names that passed the gate get an id.
 4. The state machine compares idle time with the app's threshold. Until it is crossed, samples count as active and are also kept as *pending*.
 5. On crossing, the pending time is rewritten as `passive` or `afk` in one transaction. If that fails, the next write that works does it. The signals are sound, fullscreen, microphone and a playing video, filtered by the app's policy and the passive cap.
 6. The merger extends the open segment or closes it. Background layers are recorded separately.

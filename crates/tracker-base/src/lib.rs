@@ -4,6 +4,7 @@
 #![forbid(unsafe_code)]
 
 pub mod browsers;
+pub mod draft;
 pub mod error;
 pub mod flavour;
 pub mod live;
