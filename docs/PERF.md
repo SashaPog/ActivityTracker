@@ -56,6 +56,28 @@ difference between the columns is chance:
   for. This was so before the refactor. It is 0.4 % of one core; which source
   it is gets measured in R.15.1 (P9).
 
+**After step 2 (R.11.1–R.11.4), 2026-12-13:** nothing measurably slower. Old and
+new build in turns; year-sized data unless noted.
+
+| | Before | After step 2 |
+| --- | --- | --- |
+| Collector tick | 2.6 µs | 3.0 µs (repeats: 2.5–2.6 and 2.6–2.8) |
+| One Win32 sample | 3.3 ms | 3.3 ms |
+| Dashboard refresh, today | 2.6 ms | 2.6 ms |
+| Dashboard, a day in the middle | 38 ms | 39 ms |
+| Dashboard, the first day | 75 ms | 80 ms (repeats: 70–72 and 70–71) |
+| Blocks, last 30 days | 8.3 ms | 7.8 ms |
+| Overlay, 10 ticks between two writes | 1.2 ms | 1.2 ms |
+| 1,000 new rows | 10.2 ms | 10.2 ms |
+| Idle in the tray: memory, CPU of one core | 3.7 MB, 0.05 % | 3.6 MB, 0.05 % |
+| Overlay: memory, CPU of the app process | 83 MB, 0.20 % | 83 MB, 0.15 % |
+| Dashboard | 104 MB, 0.15 % | 103 MB, 0.25 % |
+| Dashboard and overlay | 132 MB, 0.31 % | 136 MB, 0.15 % |
+
+On the small database as recorded, some queries were over the 20 % limit in the
+first run. Three repeats cleared all but "detail of one row"; ten more gave
+0.23 ms for both builds.
+
 Size of `native-host.exe`: 263 KB, before and after R.11.3: the linker had already dropped the unused SQLite code. Compare only hosts built by `pnpm tauri build` (static C runtime); a plain `cargo build` gives 168 KB.
 
 ## Overlay (task 3.11, 2026-12-10)
