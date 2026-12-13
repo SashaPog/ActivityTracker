@@ -377,10 +377,10 @@ The recorded days (R.10.2) give the same rows after each task.
   *Done when:* the engine depends only on `tracker-base` and `tracker-store`; its tests also run without any stage; recorded days equal; all tests green, `check:all` passes.
 - [x] **R.12.6 `LiveView` and the message loop (D1, S5, S7, S11, C14).** M.
   *Baseline:* −7: file, methods and fields of `Collector` (D1); `live_snapshot` (S5), `push_clipped` (S8), `Sessions::observe` (C16); in `runtime.rs`: `run_collector` (S7).
-  *Done when:* `Collector` has at most 12 fields and 15 methods and only orders the calls; recorded days equal; all tests green, `check:all` passes. **Manual check (owner):** a normal day with the dev app next to prod gives matching totals.
-- [ ] **R.12.7 Background time in the live totals (R11).** S. **Waits for the owner's OK:** it changes the recorded days. The live snapshot leaves closed segments of the background layers out of the `main` time. *Changes:* the live totals no longer jump up for a few seconds when a song or video in the background changes.
+  *Done when:* `Collector` has at most 12 fields and 15 methods and only orders the calls; recorded days equal; all tests green, `check:all` passes. The manual check (dev next to prod) is part of R.14.5 (owner, Dec 13).
+- [x] **R.12.7 Background time in the live totals (R11).** S. OK of the owner, Dec 13. The live snapshot leaves closed segments of the background layers out of the `main` time. *Changes:* the live totals no longer jump up for a few seconds when a song or video in the background changes.
   *Baseline:* none.
-  *Done when:* a test with a background source that changes between two writes shows no extra time; in the recorded days only live snapshots differ, no row; `days.txt` is written again in a commit of its own; `check:all` passes.
+  *Done when:* a test with a background source that changes between two writes shows no extra time; in the recorded days only live snapshots differ, no row, shown by a comparison before they are written again; `days.txt` in a commit of its own; `check:all` passes.
 
 ### Step 4a: settings
 
@@ -406,7 +406,7 @@ The recorded days (R.10.2) give the same rows after each task.
   *Baseline:* no entry gone; the value of `run` falls (S4).
   *Done when:* a test compares the manifest with the registered commands; the overlay gets an error for `settings_set`; all tests green, `check:all` passes.
 
-- [ ] **R.14.5 Release 0.5.1** (owner, Dec 13). Per `docs/RELEASE.md`. The first release with the new crates and collector and with migration 003, so the upgrade is tried from every older release. The owner then runs it on prod for a while.
+- [ ] **R.14.5 Release 0.5.1** (owner, Dec 13). Per `docs/RELEASE.md`. The first release with the new crates and collector and with migration 003, so the upgrade is tried from every older release. **Before installing it, the owner runs dev next to prod for a few hours and compares the totals** (manual check of R.12.6). The live totals may differ for a few seconds (R.12.7). The owner then runs it on prod for a while.
   *Baseline:* none.
   *Done when:* the checklist is reported point by point; the totals of past days are the same before and after the upgrade.
 

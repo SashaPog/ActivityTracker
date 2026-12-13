@@ -37,6 +37,11 @@ and others already run older ones. So step 6 below is part of every release.
    on the new version backs up the database to
    `%LOCALAPPDATA%\com.activitytracker.app\backups\` before migrating.
 
+**Only for 0.5.1**, before step 9 (owner, Dec 13): run dev (`pnpm tauri dev`)
+next to prod for a few hours, then compare the totals of those hours in both
+dashboards. 0.5.1 is the first release with the new collector (R.12). Browser
+time can differ: each flavour needs its own extension.
+
 ## Shareable release (every release)
 
 Steps 2–5 need a Windows account that never had the app: Windows Sandbox, a

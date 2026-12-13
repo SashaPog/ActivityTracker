@@ -18,7 +18,7 @@ use std::collections::HashMap;
 use tracker_base::live::{
     CurrentFocus, LivePiece, LiveSnapshot, MAX_SESSION_KEEP_MS, SessionBreak, SessionChain,
 };
-use tracker_base::model::{AliasId, AppId, HEARTBEAT_MS, SampleKey, Segment, State};
+use tracker_base::model::{AliasId, AppId, HEARTBEAT_MS, Layer, SampleKey, Segment, State};
 
 use super::journal::settled_at;
 use super::merger::MERGE_GAP_MS;
@@ -163,7 +163,7 @@ impl Focus {
 /// What the tracks and the journal hold at one moment.
 #[derive(Debug)]
 pub struct Held<'a> {
-    /// Closed segments that are not written yet.
+    /// Closed segments that are not written yet, of every layer.
     pub queued: &'a [Segment],
     pub open: Option<&'a Segment>,
     pub pending: &'a [PendingRun],
@@ -175,9 +175,12 @@ pub struct Held<'a> {
 }
 
 impl Held<'_> {
-    /// Time not written yet (or written with a shorter end).
+    /// `main` time not written yet (or written with a shorter end).
     fn in_memory(&self) -> impl Iterator<Item = &Segment> {
-        self.queued.iter().chain(self.open)
+        let queued = self.queued.iter();
+        queued
+            .filter(|s| s.key.layer == Layer::Main)
+            .chain(self.open)
     }
 
     fn bounds(&self) -> Bounds {

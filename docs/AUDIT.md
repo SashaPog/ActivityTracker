@@ -203,7 +203,7 @@ Noted only; nothing is designed here.
 | R8 | `core/db/backup.rs` | File errors are wrapped as `Error::Invariant` | Misleading text in the log and message box | Low | S |
 | R9 | `shell/tray.rs:340–384`, `core/platform/windows/process.rs:188`, `registry.rs:85`, `pipe.rs:183`, `core/browser/psl.rs:136`, `protocol.rs:46` | 14 places index slices directly | No wrong one was found, but a mistake would end the app (R2) | Low | S |
 | R10 | `Cargo.toml:7` | `rust-version = "1.85"` is wrong: the code uses `if … && let`, which needs 1.88, and a locked crate needs 1.89 | A dry run of `cargo update` proposed many *downgrades* to fit 1.85 | Medium | S |
-| R11 | `tracker-engine`, `collector/live.rs` (`Held::queued`) | Found in R.12, older than it. The live snapshot takes every closed segment that waits for the next write as `main` time, also those of the background layers. Tried: 3 s of a finished song were 3 s of used time too much | After a change of the background source, the live totals are too high until the next write, at most 10 s. Nothing wrong is stored | Low | S |
+| R11 | `tracker-engine`, `collector/live.rs` (`Held::queued`) | Found in R.12, older than it. The live snapshot takes every closed segment that waits for the next write as `main` time, also those of the background layers. Tried: 3 s of a finished song were 3 s of used time too much; in the recorded days up to 18 s | After a change of the background source, the live totals are too high until the next write, at most 10 s. Nothing wrong is stored | Low | S |
 
 **Work per tick:** the exe name, path and window title are new strings each second. Audio sessions are listed every 2 s and processes every 10 s. An unchanged browser tab costs two comparisons. None of this needs changing for speed.
 
@@ -387,7 +387,7 @@ Added in R.9 (2026-12-12). Every finding is fixed, has a task in [`TASKS.md`](TA
 | R3 | 7.9 |
 | R4 | R.14.1 |
 | R5 | Fixed in R.12.3 |
-| R11 | R.12.7, if the owner agrees |
+| R11 | Fixed in R.12.7 |
 | R7 | R.15.4 |
 | R8 | Fixed in R.11.2 |
 | R9 | R.15.4, R.16.3, R.19.1 |

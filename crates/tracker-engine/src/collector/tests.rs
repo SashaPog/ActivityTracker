@@ -1889,6 +1889,28 @@ fn watching_and_listening_at_once_are_one_source_each() {
 }
 
 /// Task 5.6.1: music apps and sites are listening, also in full view.
+/// The finished part of the background waits for the next write with the
+/// `main` segments, but is no used time (AUDIT R11).
+#[test]
+fn a_change_in_the_background_adds_no_live_time() {
+    let mut h = with_chrome();
+    let code = window("code.exe", "a.rs");
+    let one = [(5, "https://a.example/1", "One")];
+    let two = [(5, "https://a.example/2", "Two")];
+    h.audible(&one);
+    for n in 0..60 {
+        h.audible(if n % 14 < 7 { &one } else { &two });
+        h.tick(Some(&code), true);
+        let live = h.collector.live_snapshot();
+        let shown: i64 = live.pieces.iter().map(|p| p.end_ms - p.start_ms).sum();
+        assert_eq!(shown, live.now_ms - live.settled_ms, "tick {n}");
+        let main = live.pieces.iter().all(|p| p.key.layer == Layer::Main);
+        assert!(main, "tick {n}: {:?}", live.pieces);
+    }
+    h.collector.flush().expect("flush");
+    assert!(h.bg_rows().len() > 5, "the background did change");
+}
+
 #[test]
 fn music_players_are_never_watched() {
     let code = window("code.exe", "x");
