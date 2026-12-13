@@ -4,6 +4,7 @@
 mod autostart;
 mod browser;
 mod commands;
+mod handler;
 mod live;
 mod overlay;
 mod settings;
@@ -158,34 +159,7 @@ pub fn run() {
             }
             Ok(())
         })
-        .invoke_handler(tauri::generate_handler![
-            commands::stats_summary,
-            commands::stats_background,
-            commands::stats_blocks,
-            commands::stats_top,
-            commands::stats_block_detail,
-            live::live_set_detail,
-            live::live_now,
-            commands::stats_strips,
-            commands::stats_current_day,
-            settings::settings_get,
-            settings::settings_set,
-            commands::apps::app_set_kind,
-            commands::apps::app_update,
-            commands::apps::apps_list,
-            commands::data::data_info,
-            tracking::tracking_status,
-            tracking::tracking_pause,
-            tracking::tracking_resume,
-            autostart::autostart_get,
-            autostart::autostart_set,
-            browser::browser_reregister,
-            browser::browser_status,
-            overlay::change::overlay_get,
-            overlay::change::overlay_set,
-            overlay::change::overlay_move_start,
-            overlay::change::overlay_move_end,
-        ])
+        .invoke_handler(handler::commands())
         .build(context)
         .expect("error while building tauri application");
 

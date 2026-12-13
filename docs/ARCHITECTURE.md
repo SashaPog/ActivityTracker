@@ -1,6 +1,6 @@
 # Architecture (as built)
 
-How the code works today, after R.14.3 of the refactor. It describes; it does not judge or propose. Problems are in [`AUDIT.md`](AUDIT.md), intended behavior in [`SPEC.md`](SPEC.md) and [`spec/`](spec/).
+How the code works today, after R.14.4 of the refactor. It describes; it does not judge or propose. Problems are in [`AUDIT.md`](AUDIT.md), intended behavior in [`SPEC.md`](SPEC.md) and [`spec/`](spec/).
 
 ## 1. Overview
 
@@ -36,7 +36,7 @@ flowchart LR
     M <--> H
   end
   L -- "events: live, overlay" --> W[WebView: dashboard, overlay]
-  W -- "invoke (29 commands)" --> M
+  W -- "invoke (26 commands)" --> M
 ```
 
 ## 2. Crates and packages
@@ -201,7 +201,7 @@ Features are wired by direct calls, not registered anywhere. These are the place
 |---|---|
 | Signal sources | Fields of `Win32HeartbeatSource` (`tracker-win`, `sampler.rs`) and of `Heartbeat` (`model/heartbeat.rs`) |
 | Services | Setup in `run` (`lib.rs`) |
-| Commands | `generate_handler!` (`lib.rs`) |
+| Commands | `generate_handler!` (`handler.rs`); each also in `command_names.rs`, from which the build makes its permission, and in the capability of the window that uses it. Tests compare the three |
 | Kinds, states, layers | Enums in `model/` and `CHECK` constraints in migration 001 |
 | Overlay widgets | `WidgetId` and a `match` in each overlay module, in Rust and TypeScript |
 | Dashboard cards, settings sections, navigation | JSX |

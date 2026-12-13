@@ -1,0 +1,117 @@
+//! The commands the windows can call. Which window may call which is decided by
+//! the files in `capabilities/`; a command must also be in
+//! `command_names.rs`, from which the build makes its permission. The tests
+//! here compare the three.
+
+use tauri::Wry;
+use tauri::ipc::Invoke;
+
+use crate::{autostart, browser, commands, live, overlay, settings, tracking};
+
+pub fn commands() -> impl Fn(Invoke<Wry>) -> bool + Send + Sync + 'static {
+    tauri::generate_handler![
+        commands::stats_summary,
+        commands::stats_background,
+        commands::stats_blocks,
+        commands::stats_top,
+        commands::stats_block_detail,
+        live::live_set_detail,
+        live::live_now,
+        commands::stats_strips,
+        commands::stats_current_day,
+        settings::settings_get,
+        settings::settings_set,
+        commands::apps::app_set_kind,
+        commands::apps::app_update,
+        commands::apps::apps_list,
+        commands::data::data_info,
+        tracking::tracking_status,
+        tracking::tracking_pause,
+        tracking::tracking_resume,
+        autostart::autostart_get,
+        autostart::autostart_set,
+        browser::browser_reregister,
+        browser::browser_status,
+        overlay::change::overlay_get,
+        overlay::change::overlay_set,
+        overlay::change::overlay_move_start,
+        overlay::change::overlay_move_end,
+    ]
+}
+
+#[cfg(test)]
+mod tests {
+    use std::collections::BTreeSet;
+
+    use serde_json::json;
+    use tauri::WebviewWindowBuilder;
+    use tauri::ipc::{CallbackFn, InvokeBody};
+    use tauri::test::{INVOKE_KEY, MockRuntime, get_ipc_response, mock_builder};
+    use tauri::webview::InvokeRequest;
+
+    #[path = "../../../command_names.rs"]
+    mod command_names;
+    use command_names::COMMANDS;
+
+    /// The names in the `generate_handler!` above.
+    fn registered() -> BTreeSet<&'static str> {
+        let source = include_str!("handler.rs");
+        let (_, list) = source.split_once("generate_handler![").expect("list");
+        let (list, _) = list.split_once(']').expect("end of the list");
+        let paths = list.split(',').map(str::trim).filter(|p| !p.is_empty());
+        paths.map(|p| p.rsplit("::").next().unwrap_or(p)).collect()
+    }
+
+    /// The app with its real capabilities. Commands that get through do
+    /// nothing.
+    fn app() -> tauri::App<MockRuntime> {
+        mock_builder()
+            .invoke_handler(|invoke| {
+                invoke.resolver.resolve(());
+                true
+            })
+            .build(tauri::generate_context!())
+            .expect("app")
+    }
+
+    /// The commands the window `label` can call.
+    fn allowed(app: &tauri::App<MockRuntime>, label: &str) -> BTreeSet<&'static str> {
+        let window = WebviewWindowBuilder::new(app, label, tauri::WebviewUrl::default())
+            .build()
+            .expect("window");
+        let call = |cmd: &str| {
+            get_ipc_response(
+                &window,
+                InvokeRequest {
+                    cmd: cmd.into(),
+                    callback: CallbackFn(0),
+                    error: CallbackFn(1),
+                    url: "http://tauri.localhost".parse().expect("url"),
+                    body: InvokeBody::Json(json!({})),
+                    headers: tauri::http::HeaderMap::default(),
+                    invoke_key: INVOKE_KEY.to_owned(),
+                },
+            )
+        };
+        let names = COMMANDS.iter().copied();
+        names.filter(|cmd| call(cmd).is_ok()).collect()
+    }
+
+    #[test]
+    fn every_command_has_a_permission() {
+        assert_eq!(registered(), COMMANDS.iter().copied().collect());
+    }
+
+    #[test]
+    fn a_window_can_call_only_its_commands() {
+        let app = app();
+        let end_move = "overlay_move_end";
+        let mut dashboard: BTreeSet<_> = COMMANDS.iter().copied().collect();
+        dashboard.remove(end_move);
+        assert_eq!(allowed(&app, "main"), dashboard);
+        for label in ["overlay", "overlay-pill"] {
+            assert_eq!(allowed(&app, label), BTreeSet::from([end_move]), "{label}");
+        }
+        assert_eq!(allowed(&app, "other"), BTreeSet::new());
+    }
+}

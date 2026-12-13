@@ -1,0 +1,31 @@
+//! Every command of `src/handler.rs`. `build.rs` makes a permission
+//! `allow-<name>` (with `-`) of each, which `capabilities/` gives to a window.
+
+pub const COMMANDS: &[&str] = &[
+    "app_set_kind",
+    "app_update",
+    "apps_list",
+    "autostart_get",
+    "autostart_set",
+    "browser_reregister",
+    "browser_status",
+    "data_info",
+    "live_now",
+    "live_set_detail",
+    "overlay_get",
+    "overlay_move_end",
+    "overlay_move_start",
+    "overlay_set",
+    "settings_get",
+    "settings_set",
+    "stats_background",
+    "stats_block_detail",
+    "stats_blocks",
+    "stats_current_day",
+    "stats_strips",
+    "stats_summary",
+    "stats_top",
+    "tracking_pause",
+    "tracking_resume",
+    "tracking_status",
+];

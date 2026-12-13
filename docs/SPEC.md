@@ -290,7 +290,7 @@ The collector and state machine are pure. Tests feed scripted heartbeats with a 
   - A test scans every `tracing` call in all crates and fails if one mentions a title or URL.
 - **Autostart:** §9.11.
 - **Security:**
-  - Tauri capabilities are limited to the app's own commands, tray, autostart and notifications (today both windows still have `core:default`; narrowing it is planned). No shell or fs plugins exposed to the UI.
+  - Each window may call only the commands it uses (`app/src-tauri/capabilities/`): the dashboard all but the overlay's own, an overlay window only `overlay_move_end`. Of Tauri's own commands both may listen to events, and an overlay window may start dragging. No shell or fs plugins exposed to the UI.
   - CSP (`app.security.csp`, also used in dev): `default-src 'self'; connect-src 'self' ipc: http://ipc.localhost; style-src 'self' 'unsafe-inline'`. `ipc:` / `http://ipc.localhost` are Tauri's local IPC endpoints (WebView2 uses the latter); without them `invoke` falls back to the slower postMessage path. `connect-src 'self'` keeps Vite's HMR websocket working in dev. Tauri adds nonces/hashes for its own inline scripts. No remote origin is allowed.
 - **Tests:**
   - the logic in `crates/` (merger, state machine, stats SQL; later privacy and categories against an in-memory DB) has unit tests.

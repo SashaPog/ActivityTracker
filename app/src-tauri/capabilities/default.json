@@ -1,9 +1,35 @@
 {
   "$schema": "../gen/schemas/desktop-schema.json",
   "identifier": "default",
-  "description": "Capability for the main window",
+  "description": "The dashboard: events, and every command but the overlay's own",
   "windows": ["main"],
   "permissions": [
-    "core:default"
+    "core:event:allow-listen",
+    "core:event:allow-unlisten",
+    "allow-app-set-kind",
+    "allow-app-update",
+    "allow-apps-list",
+    "allow-autostart-get",
+    "allow-autostart-set",
+    "allow-browser-reregister",
+    "allow-browser-status",
+    "allow-data-info",
+    "allow-live-now",
+    "allow-live-set-detail",
+    "allow-overlay-get",
+    "allow-overlay-move-start",
+    "allow-overlay-set",
+    "allow-settings-get",
+    "allow-settings-set",
+    "allow-stats-background",
+    "allow-stats-block-detail",
+    "allow-stats-blocks",
+    "allow-stats-current-day",
+    "allow-stats-strips",
+    "allow-stats-summary",
+    "allow-stats-top",
+    "allow-tracking-pause",
+    "allow-tracking-resume",
+    "allow-tracking-status"
   ]
 }
