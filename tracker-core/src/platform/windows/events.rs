@@ -7,7 +7,7 @@
 //! `WM_QUERYENDSESSION` / `WM_ENDSESSION` messages.
 //!
 //! On `WM_ENDSESSION` the window procedure blocks until the collector has
-//! written the open segment ([`EventSink::flush`]): Windows may end the
+//! written the open segment ([`SystemEventSink::flush`]): Windows may end the
 //! process as soon as the message returns.
 //!
 //! The same window receives keyboard/mouse Raw Input (SPEC §2.2.1) and
@@ -39,7 +39,7 @@ use windows::core::{PCWSTR, w};
 use crate::error::{Error, Result};
 use crate::model::SystemEventKind;
 use crate::platform::input::PhysicalInput;
-use crate::runtime::EventSink;
+use crate::source::SystemEventSink;
 
 use super::idle::last_input;
 use super::raw_input::{self, WM_REREGISTER_RAW_INPUT};
@@ -76,7 +76,7 @@ pub fn power_event(code: u32) -> Option<SystemEventKind> {
 
 /// State the window procedure reaches through `GWLP_USERDATA`.
 struct WindowContext {
-    sink: EventSink,
+    sink: Box<dyn SystemEventSink>,
     input: Arc<PhysicalInput>,
 }
 
@@ -92,7 +92,8 @@ impl SystemEventsThread {
     /// Creates the window on a new thread and starts its message loop.
     /// Returns once the window exists and is registered for notifications
     /// and Raw Input (a Raw Input failure leaves `input` not live).
-    pub fn spawn(sink: EventSink, input: Arc<PhysicalInput>) -> Result<Self> {
+    pub fn spawn(sink: impl SystemEventSink + 'static, input: Arc<PhysicalInput>) -> Result<Self> {
+        let sink = Box::new(sink);
         let (ready_tx, ready_rx) = mpsc::sync_channel::<Result<isize>>(1);
         let thread = thread::Builder::new()
             .name("tracker-system-events".into())
@@ -158,7 +159,11 @@ fn os_error(api: &'static str, e: &windows::core::Error) -> Error {
 }
 
 /// Thread body: create the window, report it, pump messages, clean up.
-fn run(sink: EventSink, input: Arc<PhysicalInput>, ready_tx: &mpsc::SyncSender<Result<isize>>) {
+fn run(
+    sink: Box<dyn SystemEventSink>,
+    input: Arc<PhysicalInput>,
+    ready_tx: &mpsc::SyncSender<Result<isize>>,
+) {
     let hwnd = match create_window() {
         Ok(h) => h,
         Err(e) => {
@@ -166,7 +171,7 @@ fn run(sink: EventSink, input: Arc<PhysicalInput>, ready_tx: &mpsc::SyncSender<R
             return;
         }
     };
-    register_raw_input(hwnd, &sink, &input);
+    register_raw_input(hwnd, sink.as_ref(), &input);
     let ctx = Box::into_raw(Box::new(WindowContext { sink, input }));
     // SAFETY: `hwnd` is our live window on this thread; `ctx` stays valid
     // until after the message loop ends, when the window no longer exists.
@@ -198,7 +203,7 @@ fn run(sink: EventSink, input: Arc<PhysicalInput>, ready_tx: &mpsc::SyncSender<R
 
 /// Registers Raw Input to `hwnd`; on success seeds the last physical input
 /// with the `GetLastInputInfo` time and marks it live.
-fn register_raw_input(hwnd: HWND, sink: &EventSink, input: &PhysicalInput) {
+fn register_raw_input(hwnd: HWND, sink: &dyn SystemEventSink, input: &PhysicalInput) {
     match raw_input::register(hwnd) {
         Ok(()) => {
             if input.last_ms_raw().is_none() {
@@ -317,7 +322,7 @@ extern "system" fn wnd_proc(hwnd: HWND, msg: u32, wparam: WPARAM, lparam: LPARAM
                 // Fall through: DefWindowProcW must see WM_INPUT for cleanup.
             }
             WM_REREGISTER_RAW_INPUT => {
-                register_raw_input(hwnd, &ctx.sink, &ctx.input);
+                register_raw_input(hwnd, ctx.sink.as_ref(), &ctx.input);
                 return LRESULT(0);
             }
             // Never block log off or shut down.
@@ -351,7 +356,6 @@ fn send(ctx: &WindowContext, kind: SystemEventKind) {
 mod tests {
     use super::*;
     use crate::model::{Clock, SystemClock};
-    use crate::runtime::CollectorMsg;
     use std::sync::Mutex;
 
     /// Raw Input registration is per process: windows created by tests that
@@ -398,10 +402,33 @@ mod tests {
         assert_eq!(power_event(10), None, "PBT_APMPOWERSTATUSCHANGE");
     }
 
-    fn sink() -> (EventSink, mpsc::Receiver<CollectorMsg>) {
+    /// What reached the engine.
+    #[derive(Debug, PartialEq, Eq)]
+    enum Got {
+        Event(SystemEventKind),
+        Flush,
+    }
+
+    /// Plays the engine: passes everything on and confirms each flush.
+    struct FakeSink(mpsc::Sender<Got>);
+
+    impl SystemEventSink for FakeSink {
+        fn now_ms(&self) -> i64 {
+            SystemClock::new().now_ms()
+        }
+
+        fn send(&self, kind: SystemEventKind) -> bool {
+            self.0.send(Got::Event(kind)).is_ok()
+        }
+
+        fn flush(&self, _timeout: Duration) -> bool {
+            self.0.send(Got::Flush).is_ok()
+        }
+    }
+
+    fn sink() -> (FakeSink, mpsc::Receiver<Got>) {
         let (tx, rx) = mpsc::channel();
-        let clock: Arc<dyn Clock> = Arc::new(SystemClock::new());
-        (EventSink::new(tx, clock), rx)
+        (FakeSink(tx), rx)
     }
 
     #[test]
@@ -422,26 +449,6 @@ mod tests {
         let _guard = one_window_at_a_time();
         let (sink, rx) = sink();
         let events = SystemEventsThread::spawn(sink, input()).expect("spawn");
-        // Play the collector: acknowledge the flush.
-        let collector = thread::spawn(move || {
-            let mut got = Vec::new();
-            for msg in rx {
-                match msg {
-                    CollectorMsg::Event(ev) => got.push(ev.kind),
-                    CollectorMsg::Flush(ack) => {
-                        let _ = ack.try_send(());
-                        got.push(SystemEventKind::EndSession);
-                    }
-                    CollectorMsg::Heartbeat(_)
-                    | CollectorMsg::Snapshot(_)
-                    | CollectorMsg::Pause { .. }
-                    | CollectorMsg::Resume { .. }
-                    | CollectorMsg::PassiveCap(_)
-                    | CollectorMsg::Browser(_) => {}
-                }
-            }
-            got
-        });
         let hwnd = HWND(events.hwnd as *mut c_void);
         // SAFETY: a live window of this process; SendMessageW blocks until
         // the window procedure (on the events thread) has returned.
@@ -461,11 +468,11 @@ mod tests {
         }
         events.stop();
         assert_eq!(
-            collector.join().expect("collector"),
+            rx.iter().collect::<Vec<_>>(),
             [
-                SystemEventKind::Suspend,
-                SystemEventKind::EndSession,
-                SystemEventKind::EndSession, // the flush request
+                Got::Event(SystemEventKind::Suspend),
+                Got::Event(SystemEventKind::EndSession),
+                Got::Flush,
             ]
         );
     }

@@ -9,8 +9,8 @@ use chrono::TimeZone;
 use rusqlite::{Connection, OptionalExtension, params};
 
 use super::settings::{BlocksItems, CardItems, PillItems};
-use crate::collector::LiveSnapshot;
-use crate::error::Result;
+use crate::db::Result;
+use crate::live::LiveSnapshot;
 use crate::model::{AliasId, AppId, SampleKey, State};
 use crate::stats::{
     self, Blocks, CLIPPED_MAIN, LiveTotals, NowLabel, Summary, TimeRange, day_of, day_range, live,
@@ -456,8 +456,8 @@ mod tests {
     use rusqlite::params;
 
     use super::*;
-    use crate::collector::{CurrentFocus, LivePiece};
     use crate::db::{open_in_memory, upsert_app};
+    use crate::live::{CurrentFocus, LivePiece};
     use crate::model::{AliasId, AppId, AwayReason, Layer, TitleId};
 
     const SEC: i64 = 1000;
@@ -699,9 +699,9 @@ mod tests {
         );
         let t = t0 + 23 * MIN;
         let mut s = snap(t, MIN, key(State::Active, Some(d.code)), false, t);
-        s.session = Some(crate::collector::SessionChain {
+        s.session = Some(crate::live::SessionChain {
             start_ms: t0,
-            breaks: vec![crate::collector::SessionBreak {
+            breaks: vec![crate::live::SessionBreak {
                 gap_ms: 3 * MIN,
                 start_ms: t,
             }],

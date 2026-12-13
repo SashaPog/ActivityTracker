@@ -8,8 +8,7 @@ use std::sync::MutexGuard;
 
 use chrono::{Local, NaiveDate, TimeZone};
 use rusqlite::Connection;
-use serde::ser::SerializeStruct;
-use serde::{Serialize, Serializer};
+use serde::Serialize;
 use tauri::State;
 use tracker_core::db::settings::{AfkThresholds, MAX_AFK_S, MIN_AFK_S};
 use tracker_core::model::{AppId, PassivePolicy};
@@ -19,9 +18,11 @@ use tracker_core::stats::{self, TimeRange};
 use crate::Tracker;
 
 mod args;
+mod error;
 mod results;
 
 pub use args::{AfkThresholdsDto, AppDto, AppKindArg, BlockArg, PolicyArg, RangeArg};
+pub use error::CommandError;
 pub use results::{
     BackgroundDto, BlocksDto, DayStripDto, DetailDto, RangeDto, SettingsDto, StripBarDto,
     StripStateDto, StripsDto, SummaryDto, TopDto, TopKeyDto,
@@ -33,56 +34,6 @@ pub const MAX_TOP_LIMIT: u32 = 500;
 
 /// Most days `stats_strips` returns in one call (a month).
 pub const MAX_STRIP_DAYS: usize = 31;
-
-/// Error returned by every command, serialized as `{code, message}`.
-///
-/// Messages never contain titles, URLs or rule patterns (SPEC §10).
-#[derive(Debug, thiserror::Error)]
-pub enum CommandError {
-    /// The UI passed a value the command does not accept.
-    #[error("{0}")]
-    InvalidArgument(String),
-    /// A database call failed.
-    #[error("{0}")]
-    Db(String),
-    /// A bug or broken invariant inside the app.
-    #[error("{0}")]
-    Internal(String),
-}
-
-impl CommandError {
-    /// The stable `code` the UI switches on.
-    pub const fn code(&self) -> &'static str {
-        match self {
-            CommandError::InvalidArgument(_) => "invalid_argument",
-            CommandError::Db(_) => "db",
-            CommandError::Internal(_) => "internal",
-        }
-    }
-}
-
-impl Serialize for CommandError {
-    fn serialize<S: Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
-        let mut s = serializer.serialize_struct("CommandError", 2)?;
-        s.serialize_field("code", self.code())?;
-        s.serialize_field("message", &self.to_string())?;
-        s.end()
-    }
-}
-
-impl From<tracker_core::Error> for CommandError {
-    fn from(e: tracker_core::Error) -> Self {
-        match e {
-            tracker_core::Error::Db(_) | tracker_core::Error::SchemaTooNew { .. } => {
-                CommandError::Db(e.to_string())
-            }
-            tracker_core::Error::NotFound(_) | tracker_core::Error::InvalidSetting { .. } => {
-                CommandError::InvalidArgument(e.to_string())
-            }
-            _ => CommandError::Internal(e.to_string()),
-        }
-    }
-}
 
 type CmdResult<T> = Result<T, CommandError>;
 
@@ -663,7 +614,8 @@ mod tests {
             serde_json::to_value(&e).expect("json"),
             json!({"code": "invalid_argument", "message": "limit must be at most 100"})
         );
-        let db: CommandError = tracker_core::Error::Db(rusqlite::Error::InvalidQuery).into();
+        let db: CommandError =
+            tracker_core::db::StoreError::Db(rusqlite::Error::InvalidQuery).into();
         assert_eq!(db.code(), "db");
         let internal: CommandError = tracker_core::Error::Invariant("x".into()).into();
         assert_eq!(internal.code(), "internal");

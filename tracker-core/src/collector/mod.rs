@@ -46,23 +46,21 @@ pub mod state;
 use rusqlite::Connection;
 
 use crate::browser::hub::BrowserEvent;
-use crate::browser::url::{Normalized, QueryAllowlist, normalize};
+use crate::browsers::names_of;
+use crate::db::Result;
 use crate::db::repo;
-use crate::error::Result;
 use crate::model::{
     AppId, AwayReason, HEARTBEAT_MS, Heartbeat, IdleRules, Layer, PassiveReason, SampleKey,
     Segment, SegmentId, SiteId, State, SystemEvent, SystemEventKind, TitleId, UrlId, WindowInfo,
 };
 use crate::platform::input::recent_synthetic_age;
+use crate::web::url::{Normalized, QueryAllowlist, normalize};
 
 use background::{BgLayer, BgRef};
 
 pub use away::AwayFlags;
 pub use browser::{Attribution, BrowserTabs};
-pub use live::{
-    CurrentFocus, LivePiece, LiveSnapshot, MAX_SESSION_KEEP_MS, PENDING_SHOW_MS, SessionBreak,
-    SessionChain,
-};
+pub use live::PENDING_SHOW_MS;
 pub use merger::{MERGE_GAP_MS, Merge, Merger};
 pub use pending::{Pending, PendingRun};
 pub use state::{Eval, Phase, StateMachine};
@@ -870,7 +868,7 @@ impl<S: SegmentStore> Collector<S> {
         let mut audible = hb.audio_focused;
         let mut fullscreen = hb.fullscreen;
         key.app_id = Some(self.app_id(w, hb.ts_ms)?);
-        let attribution = if browser::browser_names(&w.exe_name).is_empty() {
+        let attribution = if names_of(&w.exe_name).is_empty() {
             None
         } else if w.chromium_frame {
             Some(self.browsers.attribute(&w.exe_name, &w.title, hb.ts_ms))
@@ -969,7 +967,7 @@ impl<S: SegmentStore> Collector<S> {
     ) -> Result<(Option<SiteId>, Option<UrlId>, Option<TitleId>)> {
         // "(170) Song - YouTube" is stored as "Song - YouTube" (task 4.10.3);
         // the cache below keeps the raw title for its cheap compare.
-        let stored_title = crate::browser::title::strip_counter(title);
+        let stored_title = crate::web::title::strip_counter(title);
         let title_id = if stored_title.is_empty() {
             None
         } else {

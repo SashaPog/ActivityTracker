@@ -6,8 +6,8 @@ use std::path::Path;
 use std::process::ExitCode;
 
 use devtools::measure;
-use tracker_core::db::DB_FILE;
-use tracker_core::error::{Error, Result};
+use tracker_core::db::{DB_FILE, Result, StoreError};
+use tracker_core::error::Error;
 use tracker_core::overlay;
 
 const DAY_MS: i64 = 86_400_000;
@@ -25,9 +25,10 @@ fn prepare(source: &Path, dir: &Path, overlay_on: bool) -> Result<()> {
     settings.visible = true;
     settings.auto_hide = overlay::settings::AutoHide::Off;
     overlay::settings::save(&mut conn, settings)?;
-    conn.close().map_err(|(_, e)| Error::from(e))?;
+    conn.close().map_err(|(_, e)| StoreError::from(e))?;
     let io = |e: std::io::Error| Error::Invariant(format!("rename the copy: {e}"));
-    std::fs::rename(dir.join(measure::COPY), dir.join(DB_FILE)).map_err(io)
+    std::fs::rename(dir.join(measure::COPY), dir.join(DB_FILE)).map_err(io)?;
+    Ok(())
 }
 
 fn main() -> ExitCode {

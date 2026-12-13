@@ -10,7 +10,7 @@ use std::time::Duration;
 
 use rusqlite::{Connection, OpenFlags};
 
-use crate::error::{Error, Result};
+use crate::db::{Result, StoreError};
 
 /// Embedded migrations; index `i` brings the schema to version `i + 1`.
 /// Never edit an entry once it has shipped: append a new one.
@@ -83,11 +83,11 @@ pub fn schema_version(conn: &Connection) -> Result<i64> {
 
 /// Applies all pending migrations. Running it on an up-to-date database is a no-op.
 ///
-/// Fails with [`Error::SchemaTooNew`] if the database comes from a newer build.
+/// Fails with [`StoreError::SchemaTooNew`] if the database comes from a newer build.
 pub fn migrate(conn: &mut Connection) -> Result<()> {
     let current = schema_version(conn)?;
     if current > SCHEMA_VERSION {
-        return Err(Error::SchemaTooNew {
+        return Err(StoreError::SchemaTooNew {
             found: current,
             supported: SCHEMA_VERSION,
         });
@@ -155,13 +155,24 @@ mod tests {
         assert_eq!(table_count(&conn), before);
     }
 
+    /// What migration 002 lists. Fixed: newer browsers are detected when
+    /// they are first seen.
+    const BROWSERS_OF_002: [&str; 6] = [
+        "chrome.exe",
+        "msedge.exe",
+        "brave.exe",
+        "vivaldi.exe",
+        "opera.exe",
+        "chromium.exe",
+    ];
+
     #[test]
     fn migration_002_marks_known_browsers_unless_set_by_the_user() {
         let mut conn = Connection::open_in_memory().expect("open");
         conn.execute_batch(MIGRATIONS[0]).expect("001");
         conn.pragma_update(None, "user_version", 1)
             .expect("version");
-        for exe in crate::model::BROWSER_EXES {
+        for exe in BROWSERS_OF_002 {
             conn.execute(
                 "INSERT INTO apps (exe_name, first_seen_ms) VALUES (?1, 0)",
                 [exe],
@@ -181,8 +192,8 @@ mod tests {
             })
             .expect("kind")
         };
-        for exe in crate::model::BROWSER_EXES {
-            let expected = if *exe == "opera.exe" {
+        for exe in BROWSERS_OF_002 {
+            let expected = if exe == "opera.exe" {
                 "game"
             } else {
                 "browser"
@@ -199,7 +210,7 @@ mod tests {
             .expect("bump");
         assert!(matches!(
             migrate(&mut conn),
-            Err(Error::SchemaTooNew { found, supported })
+            Err(StoreError::SchemaTooNew { found, supported })
                 if found == SCHEMA_VERSION + 1 && supported == SCHEMA_VERSION
         ));
     }

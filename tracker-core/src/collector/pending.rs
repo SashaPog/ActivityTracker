@@ -6,7 +6,7 @@
 //! `passive`/`afk` segments for the retroactive rewrite.
 
 use crate::collector::merger::MERGE_GAP_MS;
-use crate::error::Result;
+use crate::db::Result;
 use crate::model::{HEARTBEAT_MS, PassiveReason, SampleKey, Segment};
 
 use super::state::idle_state;

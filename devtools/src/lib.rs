@@ -8,8 +8,9 @@ use std::path::{Path, PathBuf};
 
 use chrono::{DateTime, Utc};
 use tracker_core::db::DB_FILE;
+use tracker_core::db::Result;
 use tracker_core::db::backup::{BACKUP_DIR, KEEP_BACKUPS, backup_name, backup_to, prune};
-use tracker_core::error::{Error, Result};
+use tracker_core::error::Error;
 use tracker_core::flavour::Flavour;
 
 /// The data dir of `flavour` under `%LOCALAPPDATA%` (Tauri's
@@ -32,9 +33,7 @@ pub struct CopyReport {
 pub fn copy_prod_to_dev(local_app_data: &Path, now: DateTime<Utc>) -> Result<CopyReport> {
     let prod_db = data_dir(local_app_data, Flavour::Prod).join(DB_FILE);
     if !prod_db.exists() {
-        return Err(Error::NotFound(
-            "prod database (is the prod data dir there?)",
-        ));
+        return Err(Error::NotFound("prod database (is the prod data dir there?)").into());
     }
     let dev_dir = data_dir(local_app_data, Flavour::Dev);
     std::fs::create_dir_all(&dev_dir).map_err(|e| io("create dev dir", &e))?;

@@ -12,7 +12,7 @@ use std::time::Duration;
 use chrono::{Local, TimeZone};
 use rusqlite::Connection;
 use tauri::{AppHandle, Emitter, Manager, State as TauriState};
-use tracker_core::collector::LiveSnapshot;
+use tracker_core::live::LiveSnapshot;
 use tracker_core::stats::live_overlay_with;
 
 use crate::Tracker;
@@ -164,7 +164,7 @@ pub fn spawn_emitter(app: AppHandle) {
 mod tests {
     use chrono::{FixedOffset, NaiveDate};
     use serde_json::json;
-    use tracker_core::collector::{CurrentFocus, LivePiece};
+    use tracker_core::live::{CurrentFocus, LivePiece};
     use tracker_core::model::{AppId, Layer, SampleKey, State, TitleId};
 
     use super::*;

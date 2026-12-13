@@ -4,6 +4,7 @@ mod recorded;
 
 use super::*;
 use crate::db::open_in_memory;
+use crate::live::LiveSnapshot;
 use crate::model::{Clock, FakeClock, Rect};
 
 const T0: i64 = 1_765_000_000_000;
@@ -838,7 +839,7 @@ impl SegmentStore for CountingStore {
 
     fn write_segments(&mut self, segs: &[Segment]) -> Result<Vec<SegmentId>> {
         if self.fail {
-            return Err(crate::error::Error::Invariant("disk full".into()));
+            return Err(crate::error::Error::Invariant("disk full".into()).into());
         }
         self.counted(|c| c.write_segments(segs))
     }

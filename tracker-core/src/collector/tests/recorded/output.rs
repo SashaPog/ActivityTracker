@@ -7,7 +7,7 @@ use std::fmt::Write as _;
 use rusqlite::Connection;
 
 use super::super::T0;
-use crate::collector::LiveSnapshot;
+use crate::live::LiveSnapshot;
 use crate::model::SampleKey;
 
 /// FNV-1a, 64 bit: the same on every PC and with every compiler.

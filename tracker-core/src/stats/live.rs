@@ -19,8 +19,8 @@ use super::TimeRange;
 use super::range::{DayKey, days_in};
 use super::strip::StripState;
 use super::summary::Background;
-use crate::collector::{LivePiece, LiveSnapshot};
-use crate::error::Result;
+use crate::db::Result;
+use crate::live::{LivePiece, LiveSnapshot};
 use crate::model::{AwayReason, SampleKey, State};
 
 /// The live time spans at most a few seconds (or the pending stretch, up to
@@ -175,7 +175,7 @@ impl Apps<'_> {
                 r.get(0)
             })
             .optional()?;
-        let d = d.map(|d| crate::browser::psl::registrable_domain(&d).to_owned());
+        let d = d.map(|d| crate::web::psl::registrable_domain(&d).to_owned());
         self.domains.insert(site, d.clone());
         Ok(d)
     }
@@ -340,8 +340,8 @@ fn now_site(conn: &Connection, key: &SampleKey) -> Result<Option<String>> {
         })
         .optional()?;
     Ok(domain
-        .filter(|d| d != crate::browser::url::BROWSER_SITE)
-        .map(|d| crate::browser::psl::registrable_domain(&d).to_owned()))
+        .filter(|d| d != crate::web::url::BROWSER_SITE)
+        .map(|d| crate::web::psl::registrable_domain(&d).to_owned()))
 }
 
 /// The dashboard row of the key in front (task 4.10.4), keyed as the UI
@@ -481,8 +481,8 @@ mod tests {
     use chrono::{FixedOffset, NaiveDate};
 
     use super::*;
-    use crate::collector::CurrentFocus;
     use crate::db::{open_in_memory, upsert_app};
+    use crate::live::CurrentFocus;
     use crate::model::{AliasId, AppId, Layer, TitleId};
     use crate::stats::day_range;
 

@@ -2,7 +2,7 @@
 
 use rusqlite::{Connection, OptionalExtension};
 
-use crate::error::Result;
+use crate::db::Result;
 use crate::model::AppKind;
 use crate::pause::Pause;
 

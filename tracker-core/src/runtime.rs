@@ -24,10 +24,13 @@ use std::time::Duration;
 
 use rusqlite::Connection;
 
-use crate::collector::{Collector, LiveSnapshot};
-use crate::error::{Error, Result};
+use crate::collector::Collector;
+use crate::db::Result;
+use crate::error::Error;
+use crate::live::LiveSnapshot;
 use crate::model::{Clock, Heartbeat, SystemEvent, SystemEventKind};
 use crate::pause::{Pause, PauseSwitch};
+use crate::source::{HeartbeatSource, SystemEventSink};
 
 mod sampler;
 
@@ -35,13 +38,6 @@ use sampler::Sampler;
 
 /// Sampler period (SPEC §2.1).
 pub const TICK_MS: u64 = 1000;
-
-/// Produces one heartbeat per tick. Implemented by the Win32 sources; tests
-/// use a fake.
-pub trait HeartbeatSource {
-    /// Samples all signals at wall time `ts_ms` / monotonic time `mono_ms`.
-    fn sample(&mut self, ts_ms: i64, mono_ms: u64) -> Heartbeat;
-}
 
 /// What the collector thread receives.
 #[derive(Debug)]
@@ -88,35 +84,9 @@ impl EventSink {
         Self { tx, clock }
     }
 
-    /// The runtime's wall clock, UTC epoch ms.
-    pub fn now_ms(&self) -> i64 {
-        self.clock.now_ms()
-    }
-
-    /// Sends `kind` stamped with the current time. False if the collector
-    /// has exited.
-    pub fn send(&self, kind: SystemEventKind) -> bool {
-        let ev = SystemEvent {
-            ts_ms: self.clock.now_ms(),
-            mono_ms: self.clock.mono_ms(),
-            kind,
-        };
-        self.tx.send(CollectorMsg::Event(ev)).is_ok()
-    }
-
     /// Hands a browser event to the collector. False if it has exited.
     pub fn send_browser(&self, ev: crate::browser::hub::BrowserEvent) -> bool {
         self.tx.send(CollectorMsg::Browser(ev)).is_ok()
-    }
-
-    /// Waits until the collector has processed everything sent before and
-    /// written the open segment, at most `timeout`. True on success.
-    pub fn flush(&self, timeout: Duration) -> bool {
-        let (ack_tx, ack_rx) = mpsc::sync_channel(1);
-        if self.tx.send(CollectorMsg::Flush(ack_tx)).is_err() {
-            return false;
-        }
-        ack_rx.recv_timeout(timeout).is_ok()
     }
 
     /// The collector's live snapshot, waiting at most `timeout`. `None` if
@@ -128,6 +98,29 @@ impl EventSink {
     }
 }
 
+impl SystemEventSink for EventSink {
+    fn now_ms(&self) -> i64 {
+        self.clock.now_ms()
+    }
+
+    fn send(&self, kind: SystemEventKind) -> bool {
+        let ev = SystemEvent {
+            ts_ms: self.clock.now_ms(),
+            mono_ms: self.clock.mono_ms(),
+            kind,
+        };
+        self.tx.send(CollectorMsg::Event(ev)).is_ok()
+    }
+
+    fn flush(&self, timeout: Duration) -> bool {
+        let (ack_tx, ack_rx) = mpsc::sync_channel(1);
+        if self.tx.send(CollectorMsg::Flush(ack_tx)).is_err() {
+            return false;
+        }
+        ack_rx.recv_timeout(timeout).is_ok()
+    }
+}
+
 /// The running tracker threads. Stops them on drop.
 pub struct Runtime {
     /// Kept to hand out [`EventSink`]s; dropped on shutdown so the
@@ -135,8 +128,8 @@ pub struct Runtime {
     sink: Option<EventSink>,
     pause: Arc<PauseSwitch>,
     clock: Arc<dyn Clock>,
-    #[cfg(windows)]
-    events: Option<crate::platform::windows::SystemEventsThread>,
+    /// The system events, if any ([`Runtime::attach`]).
+    attached: Option<Box<dyn Send>>,
     stop_tx: Option<mpsc::Sender<()>>,
     sampler: Option<JoinHandle<()>>,
     collector: Option<JoinHandle<()>>,
@@ -151,28 +144,10 @@ impl std::fmt::Debug for Runtime {
 }
 
 impl Runtime {
-    /// Opens (and migrates) the database at `db_path` and starts tracking
-    /// with the Win32 sources, the system-events window and the system clock.
-    /// Without system events (the window could not be created) tracking
-    /// still runs, but lock and sleep are not recognized.
-    #[cfg(windows)]
-    pub fn start_windows(db_path: &std::path::Path) -> Result<Self> {
-        let conn = crate::db::open(db_path)?;
-        let clock: Arc<dyn Clock> = Arc::new(crate::model::SystemClock::new());
-        // Physical input (SPEC §2.2.1): written by the events window's Raw
-        // Input, read by the sampler; it falls back while not live.
-        let physical = Arc::new(crate::platform::input::PhysicalInput::new());
-        let sampler_physical = Arc::clone(&physical);
-        let mut rt = Self::start(conn, clock, TICK_MS, move || {
-            crate::platform::windows::Win32HeartbeatSource::with_physical_input(sampler_physical)
-        })?;
-        if let Some(sink) = rt.event_sink() {
-            match crate::platform::windows::SystemEventsThread::spawn(sink, physical) {
-                Ok(events) => rt.events = Some(events),
-                Err(e) => tracing::error!(error = %e, "system events unavailable"),
-            }
-        }
-        Ok(rt)
+    /// Keeps a source that holds an [`EventSink`] for as long as tracking
+    /// runs. Dropping it has to stop it: that happens before the rest stops.
+    pub fn attach(&mut self, source: impl Send + 'static) {
+        self.attached = Some(Box::new(source));
     }
 
     /// A sink for system events, while the runtime is running. The
@@ -290,7 +265,7 @@ impl Runtime {
                     .unwrap_or(crate::db::settings::DEFAULT_PASSIVE_CAP_H);
                 let mut collector = Collector::new(conn);
                 collector.set_passive_cap_hours(cap_h);
-                collector.set_query_allowlist(crate::browser::url::QueryAllowlist::with_setting(
+                collector.set_query_allowlist(crate::web::url::QueryAllowlist::with_setting(
                     allowlist.as_deref(),
                 ));
                 if initial.is_some()
@@ -306,8 +281,7 @@ impl Runtime {
             sink: Some(sink.clone()),
             pause,
             clock,
-            #[cfg(windows)]
-            events: None,
+            attached: None,
             stop_tx: None,
             sampler: None,
             collector: Some(collector),
@@ -322,10 +296,7 @@ impl Runtime {
 
     fn shutdown(&mut self) {
         // The events thread holds a collector sender: stop it first.
-        #[cfg(windows)]
-        if let Some(events) = self.events.take() {
-            events.stop();
-        }
+        drop(self.attached.take());
         drop(self.sink.take());
         // Dropping the sender wakes the sampler's wait with `Disconnected`.
         drop(self.stop_tx.take());

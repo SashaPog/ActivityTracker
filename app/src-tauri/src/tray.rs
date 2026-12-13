@@ -17,8 +17,8 @@ use tauri::image::Image;
 use tauri::menu::{Menu, MenuEvent, MenuItem, PredefinedMenuItem, Submenu};
 use tauri::tray::{MouseButton, MouseButtonState, TrayIcon, TrayIconBuilder, TrayIconEvent};
 use tauri::{AppHandle, Manager, WebviewWindowBuilder, Wry};
-use tracker_core::collector::LiveSnapshot;
 use tracker_core::flavour::Flavour;
+use tracker_core::live::LiveSnapshot;
 use tracker_core::pause::Pause;
 use tracker_core::stats::{self, NowLabel, live_overlay};
 
@@ -404,7 +404,7 @@ fn format_duration(ms: i64) -> String {
 #[cfg(test)]
 mod tests {
     use chrono::{FixedOffset, NaiveDate};
-    use tracker_core::collector::{CurrentFocus, LivePiece};
+    use tracker_core::live::{CurrentFocus, LivePiece};
     use tracker_core::model::{AppId, AwayReason, Layer, SampleKey, State};
 
     use super::*;

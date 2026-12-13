@@ -4,7 +4,7 @@
 
 use std::path::Path;
 
-use tracker_core::error::Error;
+use tracker_core::db::StoreError;
 use tracker_core::platform::error_box;
 
 const CAPTION: &str = "Activity Tracker";
@@ -18,9 +18,9 @@ pub enum Step {
 
 /// The text of the message box: what happened, that nothing was changed, and
 /// what to do.
-fn message(step: Step, e: &Error, data_dir: &Path) -> String {
+fn message(step: Step, e: &StoreError, data_dir: &Path) -> String {
     let dir = data_dir.display();
-    if let Error::SchemaTooNew { .. } = e {
+    if let StoreError::SchemaTooNew { .. } = e {
         return "Your data was last used by a newer version of Activity Tracker, which this \
                 version can't read. Nothing was changed.\n\n\
                 Install the newest version to continue."
@@ -50,7 +50,7 @@ fn message(step: Step, e: &Error, data_dir: &Path) -> String {
 }
 
 /// Logs the failure, tells the user and ends the app.
-pub fn fail(step: Step, e: &Error, data_dir: &Path) -> ! {
+pub fn fail(step: Step, e: &StoreError, data_dir: &Path) -> ! {
     tracing::error!(error = %e, ?step, "database unavailable; not starting");
     error_box(CAPTION, &message(step, e, data_dir));
     std::process::exit(1);
@@ -70,7 +70,7 @@ mod tests {
         dir.join(tracker_core::db::DB_FILE)
     }
 
-    fn start(db: &Path) -> (Step, Error) {
+    fn start(db: &Path) -> (Step, StoreError) {
         let now = chrono::Utc::now();
         match tracker_core::db::backup::backup_before_upgrade(db, "9.9.9", now) {
             Err(e) => (Step::Backup, e),
@@ -115,7 +115,7 @@ mod tests {
 
     #[test]
     fn other_errors_say_which_step_failed() {
-        let e = Error::Invariant("disk".into());
+        let e = StoreError::from(tracker_core::Error::Invariant("disk".into()));
         let dir = Path::new("data");
         assert!(message(Step::Backup, &e, dir).starts_with("Could not back up"));
         assert!(message(Step::Open, &e, dir).starts_with("The database can't be opened"));

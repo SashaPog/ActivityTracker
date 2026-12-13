@@ -20,6 +20,7 @@ use std::sync::Arc;
 
 use crate::browser::hub::{BrowserEvent, BrowserEventKind, ConnId, clean_browser_name};
 use crate::browser::protocol::{AudibleTab, ExtMessage};
+use crate::browsers::names_of;
 
 /// A tab whose title does not match the window is trusted this long.
 pub const TAB_FRESH_MS: i64 = 2000;
@@ -31,20 +32,6 @@ pub const POPUP_OPEN_MS: i64 = 2500;
 /// A video counts as playing this long after it stopped, so the gap between
 /// two videos does not split the time (SPEC §4.2.1).
 pub const VIDEO_HOLD_MS: i64 = 5000;
-
-/// The browser names (`hello.browser`) an exe can report. Vivaldi brands
-/// itself as Chrome; Chromium builds may report either.
-pub fn browser_names(exe_lower: &str) -> &'static [&'static str] {
-    match exe_lower {
-        "chrome.exe" => &["chrome", "chromium"],
-        "msedge.exe" => &["edge"],
-        "brave.exe" => &["brave"],
-        "opera.exe" => &["opera"],
-        "vivaldi.exe" => &["vivaldi", "chrome", "chromium"],
-        "chromium.exe" => &["chromium", "chrome"],
-        _ => &[],
-    }
-}
 
 /// The last tab an instance reported.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -219,7 +206,7 @@ impl BrowserTabs {
     /// Notes a process that is in front or heard, if it is a browser: the
     /// extension names only the browser, a segment needs its exe.
     pub fn note_app(&mut self, exe_lower: &str, path: &str, description: Option<&Arc<str>>) {
-        if browser_names(exe_lower).is_empty()
+        if names_of(exe_lower).is_empty()
             || self
                 .apps
                 .iter()
@@ -237,7 +224,7 @@ impl BrowserTabs {
 
     /// Whether an extension speaks for the browser `exe_lower`.
     pub fn speaks_for(&self, exe_lower: &str) -> bool {
-        let names = browser_names(exe_lower);
+        let names = names_of(exe_lower);
         self.instances
             .values()
             .any(|i| i.browser.as_deref().is_some_and(|b| names.contains(&b)))
@@ -252,8 +239,8 @@ impl BrowserTabs {
     pub fn playing_tabs(&self, now_ms: i64) -> impl Iterator<Item = PlayingTab<'_>> {
         self.instances.values().flat_map(move |i| {
             let app = i.browser.as_deref().and_then(|b| {
-                let names = |a: &&BrowserApp| browser_names(&a.exe_name).first() == Some(&b);
-                let may_be = |a: &&BrowserApp| browser_names(&a.exe_name).contains(&b);
+                let names = |a: &&BrowserApp| names_of(&a.exe_name).first() == Some(&b);
+                let may_be = |a: &&BrowserApp| names_of(&a.exe_name).contains(&b);
                 let apps = self.apps.iter();
                 apps.clone()
                     .find(names)
@@ -273,7 +260,7 @@ impl BrowserTabs {
 
     /// What the window of `exe_lower` titled `window_title` shows at `now_ms`.
     pub fn attribute(&self, exe_lower: &str, window_title: &str, now_ms: i64) -> Attribution<'_> {
-        let names = browser_names(exe_lower);
+        let names = names_of(exe_lower);
         let mut claim: Option<(&Last, &Instance)> = None;
         let mut matched: Option<&Tab> = None;
         for inst in self
@@ -572,7 +559,7 @@ mod tests {
             tabs.attribute("vivaldi.exe", "A - Vivaldi", 1100),
             Attribution::Tab(_)
         ));
-        assert!(browser_names("firefox.exe").is_empty());
+        assert!(names_of("firefox.exe").is_empty());
     }
 
     fn get_status(tabs: &mut BrowserTabs, conn: ConnId, at: i64) {
@@ -659,10 +646,10 @@ mod tests {
             Some("devtools://devtools")
         );
         // Both are browser pages, not a site.
-        let allow = crate::browser::url::QueryAllowlist::with_setting(None);
+        let allow = crate::web::url::QueryAllowlist::with_setting(None);
         for u in ["chrome://extensions/", "devtools://devtools"] {
-            let n = crate::browser::url::normalize(u, &allow).expect("url");
-            assert_eq!(n.site, crate::browser::url::BROWSER_SITE, "{u}");
+            let n = crate::web::url::normalize(u, &allow).expect("url");
+            assert_eq!(n.site, crate::web::url::BROWSER_SITE, "{u}");
         }
     }
 }

@@ -6,9 +6,10 @@ use std::time::{Duration, Instant};
 
 use chrono::{Local, Utc};
 use rusqlite::{Connection, params};
-use tracker_core::collector::{CurrentFocus, LivePiece, LiveSnapshot};
+use tracker_core::db::Result;
 use tracker_core::db::backup::backup_to;
-use tracker_core::error::{Error, Result};
+use tracker_core::error::Error;
+use tracker_core::live::{CurrentFocus, LivePiece, LiveSnapshot};
 use tracker_core::model::{AliasId, AppId, Layer, SampleKey, SiteId, State};
 use tracker_core::overlay::{StoredCache, overlay_data};
 use tracker_core::stats::{self, Block, TimeRange, TopKey, day_of, day_range};

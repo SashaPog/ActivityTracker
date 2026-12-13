@@ -3,7 +3,7 @@
 use rusqlite::{Connection, params};
 
 use super::{CLIPPED_MAIN, TimeRange};
-use crate::error::Result;
+use crate::db::Result;
 
 /// `main`-layer time per state in a range, in ms. Background layers are
 /// never included (SPEC §8). Desktop time (no app) is in no state total; it

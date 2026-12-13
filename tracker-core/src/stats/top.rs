@@ -3,7 +3,8 @@
 use rusqlite::{Connection, params};
 
 use super::{CLIPPED_MAIN, TimeRange};
-use crate::error::{Error, Result};
+use crate::db::{Result, StoreError};
+use crate::error::Error;
 use crate::model::{AliasId, AppId};
 
 /// A dashboard block (SPEC §9.2).
@@ -104,6 +105,14 @@ fn rank(a: &TopEntry, b: &TopEntry) -> std::cmp::Ordering {
         .then(a.name.cmp(&b.name))
 }
 
+fn unexpected_group(list: &str, grp: i64, gid: Option<i64>) -> StoreError {
+    let id = gid.is_some();
+    Error::Invariant(format!(
+        "unexpected top {list} group {grp} (id present: {id})"
+    ))
+    .into()
+}
+
 /// Browser block: private and alias time as in the other blocks; the rest
 /// by registrable domain of its site, and browser time without a site as
 /// one "no site data" entry.
@@ -151,16 +160,11 @@ fn sites(conn: &Connection, range: TimeRange) -> Result<Vec<TopEntry>> {
             (0, _, _) => (TopKey::Private, None),
             (1, Some(id), name) => (TopKey::Alias(AliasId(id)), name),
             (2, Some(_), Some(domain)) => {
-                let site = crate::browser::psl::registrable_domain(&domain).to_owned();
+                let site = crate::web::psl::registrable_domain(&domain).to_owned();
                 (TopKey::Site(site.clone()), Some(site))
             }
             (3, _, _) => (TopKey::NoSite, None),
-            _ => {
-                return Err(Error::Invariant(format!(
-                    "unexpected top site group {grp} (id present: {})",
-                    gid.is_some()
-                )));
-            }
+            _ => return Err(unexpected_group("site", grp, gid)),
         };
         let e = by_key.entry(key.clone()).or_insert(TopEntry {
             key,
@@ -233,12 +237,7 @@ fn apps(conn: &Connection, range: TimeRange, block: Block) -> Result<Vec<TopEntr
                 (0, _) => TopKey::Private,
                 (1, Some(id)) => TopKey::Alias(AliasId(id)),
                 (2, Some(id)) => TopKey::App(AppId(id)),
-                _ => {
-                    return Err(Error::Invariant(format!(
-                        "unexpected top group {grp} (id present: {})",
-                        gid.is_some()
-                    )));
-                }
+                _ => return Err(unexpected_group("app", grp, gid)),
             };
             Ok(entry)
         })

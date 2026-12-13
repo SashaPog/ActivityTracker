@@ -290,9 +290,9 @@ Design: `docs/TARGET-ARCHITECTURE.md`. For every task below:
 | Step | Tasks | Baseline entries after it (221 today) |
 |---|---|---|
 | 1. Safety net | R.10 | 217 |
-| 2. Crates | R.11 | 215 |
-| 3. Collector | R.12 | 203 |
-| 4a. Settings | R.13 | 197 |
+| 2. Crates | R.11 | 213 |
+| 3. Collector | R.12 | 202 |
+| 4a. Settings | R.13 | 196 |
 | 4b. Reading | R.14 | 156 |
 | **Release 0.5.1** | R.14.5 | 156 |
 | 5. Modules | R.15 | 143 |
@@ -323,8 +323,8 @@ Design: `docs/TARGET-ARCHITECTURE.md`. For every task below:
 
 Only moves. The new crates are in `crates/`. Until R.12.5 the engine still depends on `tracker-browser` and `tracker-signals`, because the old collector calls them.
 
-- [ ] **R.11.1 Break the cycles first, inside `tracker-core` (A2, A3, A6, C5, C14).** M. Source traits, event types and snapshot types leave the runtime and collector. The shell creates the Win32 sources, not the runtime. Site and URL rules leave `browser`. One browser list; migration 002 stays as it is. The shared error type lets go of SQLite: the store gets an error type of its own, because a crate can't add a conversion between two foreign types. `model.rs` is split by topic. Unused `duration_ms` is removed.
-  *Baseline:* −1: `max-file-lines` of `model.rs` (S11).
+- [x] **R.11.1 Break the cycles first, inside `tracker-core` (A2, A3, A6, C5, C14).** M. Source traits, event types and snapshot types leave the runtime and collector. The shell creates the Win32 sources, not the runtime. Site and URL rules leave `browser`. One browser list; migration 002 stays as it is. The shared error type lets go of SQLite: the store gets an error type of its own, because a crate can't add a conversion between two foreign types. `model.rs` is split by topic. Unused `duration_ms` is removed.
+  *Baseline:* −3: `max-file-lines` of `model.rs` and `runtime.rs` (S11), a copy between `overlay/view.rs` and `stats/today.rs` that was only similar imports (C17).
   *Done when:* no import cycle is left between the future crates; adding a browser means editing one list; all tests green, `check:all` passes.
 - [ ] **R.11.2 `tracker-base`, `tracker-store`, `tracker-stats` (D4, R8, T6).** M. `SegmentStore` moves next to its SQLite implementation. File errors of the backup get their own variant. `repo.rs` is split by table. The test that scans log calls for titles and URLs has to cover all crates.
   *Baseline:* −1: `max-file-lines` of `repo.rs` (S11).
@@ -376,7 +376,7 @@ The recorded days (R.10.2) give the same rows after each task.
   *Baseline:* −3: two entries of `process_heartbeat` (S7), `BrowserTabs::on_event` (S9).
   *Done when:* the engine depends only on `tracker-base` and `tracker-store`; its tests also run without any stage; recorded days equal; all tests green, `check:all` passes.
 - [ ] **R.12.6 `LiveView` and the message loop (D1, S5, S7, S11, C14).** M.
-  *Baseline:* −8: file, methods and fields of `Collector` (D1); `live_snapshot` (S5), `push_clipped` (S8), `Sessions::observe` (C16); in `runtime.rs`: `run_collector` (S7) and the file size (S11).
+  *Baseline:* −7: file, methods and fields of `Collector` (D1); `live_snapshot` (S5), `push_clipped` (S8), `Sessions::observe` (C16); in `runtime.rs`: `run_collector` (S7).
   *Done when:* `Collector` has at most 12 fields and 15 methods and only orders the calls; recorded days equal; all tests green, `check:all` passes. **Manual check (owner):** a normal day with the dev app next to prod gives matching totals.
 
 ### Step 4a: settings
@@ -397,7 +397,7 @@ The recorded days (R.10.2) give the same rows after each task.
   *Baseline:* −6: `stats_block_detail` (S5), `sites` (S9), the helper `site_seg` (S8), three copies in `blocks.rs`, `strip.rs` and `top.rs` (C7, C17).
   *Done when:* a test adds a row that doesn't count, and it is missing in **every** statistic; results equal those of before on the large history; `pnpm db:measure`: old days are fast again and today is no slower, numbers in `docs/PERF.md`; all tests green, `check:all` passes.
 - [ ] **R.14.3 "Used today" once (C1, C12, S5).** M. One Rust function (stored + live) for the tray, popup and overlay. The dashboard keeps its own addition for any range, tested against results that the Rust tests write to a file.
-  *Baseline:* −9: `overlay_data` twice (S5, S8), `live_overlay_with` (S9), file sizes of `stats/live.rs` and `overlay/view.rs` (S11), copies in `tray.rs` and `view.rs` (C1, C17), two in tests (S8, C16).
+  *Baseline:* −8: `overlay_data` twice (S5, S8), `live_overlay_with` (S9), file sizes of `stats/live.rs` and `overlay/view.rs` (S11), a copy in `tray.rs` (C1), two in tests (S8, C16).
   *Done when:* Rust and TypeScript give the same totals for the same file; all tests green, `check:all` passes.
 - [ ] **R.14.4 Commands per window (Z1, O3).** S. Brought forward from step 6, because the PIN (6.4) needs it. Tauri's command manifest gives each window only the commands it uses. The command list moves out of `run`, which may not get longer, so that phase 6 can add commands.
   *Baseline:* no entry gone; the value of `run` falls (S4).

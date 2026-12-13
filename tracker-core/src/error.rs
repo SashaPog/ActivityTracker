@@ -1,4 +1,5 @@
-//! Crate-wide error type.
+//! The shared error type. It knows nothing of SQLite: the store has its own
+//! ([`crate::db::StoreError`]), which takes this one in.
 
 use thiserror::Error;
 
@@ -10,14 +11,6 @@ pub enum Error {
     /// An invariant inside the tracker was violated. Indicates a bug.
     #[error("internal invariant violated: {0}")]
     Invariant(String),
-
-    /// A SQLite call failed.
-    #[error("database error: {0}")]
-    Db(#[from] rusqlite::Error),
-
-    /// The database was migrated by a newer build than this one.
-    #[error("database schema version {found} is newer than supported version {supported}")]
-    SchemaTooNew { found: i64, supported: i64 },
 
     /// A row the caller named (by id) does not exist. Holds the kind of row.
     #[error("{0} not found")]
@@ -33,19 +26,6 @@ pub enum Error {
     /// An OS API call failed. `code` is the HRESULT.
     #[error("{api} failed with code {code:#010x}")]
     Os { api: &'static str, code: i32 },
-}
-
-impl Error {
-    /// The file is not a database, or its content is damaged.
-    pub fn is_damaged_database(&self) -> bool {
-        matches!(
-            self,
-            Error::Db(e) if matches!(
-                e.sqlite_error_code(),
-                Some(rusqlite::ErrorCode::NotADatabase | rusqlite::ErrorCode::DatabaseCorrupt)
-            )
-        )
-    }
 }
 
 /// Convenience alias used throughout the crate.

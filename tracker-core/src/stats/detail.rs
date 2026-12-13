@@ -7,7 +7,7 @@ use rusqlite::{Connection, params};
 
 use super::top::{Block, TopKey};
 use super::{CLIPPED_MAIN, TimeRange};
-use crate::error::Result;
+use crate::db::Result;
 
 /// One page/video of a site, or one window title of an app.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -90,7 +90,7 @@ pub fn stats_block_detail(
                     // Titles stored before task 4.10.3 may still carry a
                     // counter ("(170) Song"); browser titles never show it.
                     if block == Block::Browser {
-                        crate::browser::title::strip_counter(&t).to_owned()
+                        crate::web::title::strip_counter(&t).to_owned()
                     } else {
                         t
                     }
@@ -114,7 +114,7 @@ pub fn stats_block_detail(
     for row in rows {
         if let Some(site) = wanted_site {
             let domain = row.domain.as_deref().unwrap_or_default();
-            if crate::browser::psl::registrable_domain(domain) != site {
+            if crate::web::psl::registrable_domain(domain) != site {
                 continue;
             }
         }

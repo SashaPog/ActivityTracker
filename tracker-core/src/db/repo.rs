@@ -6,8 +6,8 @@
 
 use rusqlite::{Connection, OptionalExtension, params};
 
-use crate::db::settings::{self, MAX_AFK_S, MIN_AFK_S};
-use crate::error::{Error, Result};
+use crate::db::{Result, settings, settings::MAX_AFK_S, settings::MIN_AFK_S};
+use crate::error::Error;
 use crate::model::{
     AppId, AppKind, AwayReason, IdleRules, Layer, PassivePolicy, Segment, SegmentId, SiteId,
     TitleId, UrlId,
@@ -142,7 +142,7 @@ pub fn set_app_kind(conn: &Connection, app: AppId, kind: Option<AppKind>) -> Res
         }
     };
     if updated == 0 {
-        return Err(Error::NotFound("app"));
+        return Err(Error::NotFound("app").into());
     }
     Ok(())
 }
@@ -191,7 +191,7 @@ pub fn set_app_idle(
             app.0
         ])?;
     if updated == 0 {
-        return Err(Error::NotFound("app"));
+        return Err(Error::NotFound("app").into());
     }
     Ok(())
 }
@@ -341,7 +341,7 @@ fn update_grown_segment(conn: &Connection, id: SegmentId, seg: &Segment) -> Resu
     if n == 1 {
         Ok(())
     } else {
-        Err(Error::Invariant(format!("segment {} not found", id.0)))
+        Err(Error::Invariant(format!("segment {} not found", id.0)).into())
     }
 }
 
@@ -353,7 +353,7 @@ pub fn update_segment_end(conn: &Connection, id: SegmentId, end_ms: i64) -> Resu
     if n == 1 {
         Ok(())
     } else {
-        Err(Error::Invariant(format!("segment {} not found", id.0)))
+        Err(Error::Invariant(format!("segment {} not found", id.0)).into())
     }
 }
 
@@ -451,6 +451,7 @@ fn upsert_text(conn: &Connection, select: &str, insert: &str, value: &str) -> Re
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::db::StoreError;
     use crate::db::schema::open_in_memory;
 
     const T0: i64 = 1_765_000_000_000;
@@ -619,7 +620,7 @@ mod tests {
         assert_eq!(rules(Some(code)), (90, PassivePolicy::MicOnly));
         assert!(matches!(
             set_app_idle(&conn, AppId(999), None, None),
-            Err(Error::NotFound(_))
+            Err(StoreError::Base(Error::NotFound(_)))
         ));
     }
 
@@ -670,11 +671,11 @@ mod tests {
         assert_eq!(kind_of(&conn, aion), ("game".into(), false));
         assert!(matches!(
             set_app_kind(&conn, AppId(999), Some(AppKind::Game)),
-            Err(Error::NotFound(_))
+            Err(StoreError::Base(Error::NotFound(_)))
         ));
         assert!(matches!(
             set_app_kind(&conn, AppId(999), None),
-            Err(Error::NotFound(_))
+            Err(StoreError::Base(Error::NotFound(_)))
         ));
     }
 

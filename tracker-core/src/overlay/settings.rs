@@ -6,8 +6,8 @@ use rusqlite::Connection;
 use serde::{Deserialize, Serialize};
 
 use super::hotkey::{HOTKEY, parse_hotkey};
-use crate::db::settings::get_setting;
-use crate::error::{Error, Result};
+use crate::db::{Result, StoreError, settings::get_setting};
+use crate::error::Error;
 
 pub const ENABLED: &str = "overlay.enabled";
 pub const VISIBLE: &str = "overlay.visible";
@@ -412,21 +412,19 @@ impl Default for OverlaySettings {
     }
 }
 
+fn invalid(key: &'static str, reason: &'static str) -> StoreError {
+    Error::InvalidSetting { key, reason }.into()
+}
+
 /// Checks `s` and returns it with the hotkey in canonical form and the
 /// widget order naming each widget once.
 pub fn validate(mut s: OverlaySettings) -> Result<OverlaySettings> {
     s.hotkey = parse_hotkey(&s.hotkey)?.canonical();
     if !(MIN_OPACITY..=MAX_OPACITY).contains(&s.opacity) {
-        return Err(Error::InvalidSetting {
-            key: OPACITY,
-            reason: "must be 30-100",
-        });
+        return Err(invalid(OPACITY, "must be 30-100"));
     }
     if !(MIN_SESSION_KEEP_MIN..=MAX_SESSION_KEEP_MIN).contains(&s.session_keep_min) {
-        return Err(Error::InvalidSetting {
-            key: SESSION_KEEP_MIN,
-            reason: "must be 1-30",
-        });
+        return Err(invalid(SESSION_KEEP_MIN, "must be 1-30"));
     }
     s.widgets.normalize();
     Ok(s)
@@ -722,7 +720,7 @@ mod tests {
             };
             assert!(matches!(
                 save(&mut conn, s),
-                Err(Error::InvalidSetting { key: OPACITY, .. })
+                Err(StoreError::Base(Error::InvalidSetting { key: OPACITY, .. }))
             ));
         }
         let s = OverlaySettings {
@@ -738,10 +736,10 @@ mod tests {
             };
             assert!(matches!(
                 save(&mut conn, s),
-                Err(Error::InvalidSetting {
+                Err(StoreError::Base(Error::InvalidSetting {
                     key: SESSION_KEEP_MIN,
                     ..
-                })
+                }))
             ));
         }
         for keep in [1, 30] {

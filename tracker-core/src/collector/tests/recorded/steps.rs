@@ -5,7 +5,7 @@ use super::super::{source, window};
 use super::day::Day;
 use crate::browser::hub::{BrowserEventKind, ConnId};
 use crate::browser::protocol::{AudibleTab, ExtMessage};
-use crate::collector::LiveSnapshot;
+use crate::live::LiveSnapshot;
 use crate::model::{AudioSource, AwayReason, Clock, State, SystemEventKind, WindowInfo};
 
 /// Address and title of the tabs.

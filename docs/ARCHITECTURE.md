@@ -56,15 +56,19 @@ Lines, including tests: `tracker-core` 22,705; `app/src` 10,241; `app/src-tauri`
 
 | Module | Responsibility |
 |---|---|
-| `model` | `Heartbeat`, `SampleKey`, `Segment`, states, layers, ids; also `Clock` and its implementations, and the built-in browser, music and game lists |
-| `collector` | `mod.rs`: the `Collector`. Parts: `merger` (equal samples → one segment), `state` (active/idle), `pending` (time since the last input), `away`, `browser` (which tab a window shows), `background` (watch and audio layers), `live` (snapshot, sessions). Its tests: `collector/tests.rs`, and 1,000 recorded days in `collector/tests/recorded.rs` ([`QUALITY.md`](QUALITY.md#recorded-days)) |
-| `runtime` | Starts the sampler (`runtime/sampler.rs`) and collector threads, owns the channel, pause and stop |
-| `browser` | `protocol`, `hub` (connections), `pipe_server`, `registration` (manifest and HKCU keys), `url`, `psl` |
+| `model` | `Heartbeat`, `SampleKey`, `Segment`, states, layers, ids, app kinds with the built-in music and game lists, `Clock`: one file per topic |
+| `browsers` | The one list of browsers: exe, names, registry key, own pages. Adding a browser means editing it |
+| `web` | Rules for sites, URLs and titles: `url`, `psl`, `title` |
+| `live` | Types of the live snapshot: the collector makes it, statistics, overlay and shell read it |
+| `source` | The traits between operating system and engine: `HeartbeatSource`, `SystemEventSink` |
+| `collector` | `mod.rs`: the `Collector`. Parts: `merger` (equal samples → one segment), `state` (active/idle), `pending` (time since the last input), `away`, `browser` (which tab a window shows), `background` (watch and audio layers), `live` (makes the snapshot, sessions). Its tests: `collector/tests.rs`, and 1,000 recorded days in `collector/tests/recorded.rs` ([`QUALITY.md`](QUALITY.md#recorded-days)) |
+| `runtime` | Starts the sampler (`runtime/sampler.rs`) and collector threads, owns the channel, pause and stop. Knows no Win32: the shell (`sources.rs`) creates the sources and attaches them |
+| `browser` | `protocol`, `hub` (connections), `pipe_server`, `registration` (manifest and HKCU keys) |
 | `db` | `schema` (2 migrations), `repo` (writes), `settings`, `backup` |
 | `stats` | `range` (days, weeks), `summary`, `blocks`, `top`, `detail`, `strip`, `today`, `live` (unstored time on top of stored). Tested on a generated year: `stats/tests/large_history.rs` |
 | `overlay` | `settings`, `view` (widget contents), `place` (positions) |
 | `platform` | Pure helpers (`audio`, `gamepad`, `input`, `cover`, `process_cache`) and `windows/` with all Win32 code (13 files with `unsafe`) |
-| `pause`, `flavour`, `logging`, `error` | Pause switch, prod/dev names, rotated log, error type |
+| `pause`, `flavour`, `logging`, `error` | Pause switch, prod/dev names, rotated log, shared error type. Everything that uses the database returns `db::StoreError`, which takes the shared one in |
 
 `privacy/` and `categories/` do not exist yet. Their tables and `segments` columns do, since migration 001.
 
@@ -75,26 +79,19 @@ flowchart TD
   runtime --> collector
   runtime --> browser
   runtime --> db
-  runtime <--> platform
   collector --> browser
   collector --> db
-  collector --> platform
-  browser --> platform
-  stats --> collector
-  stats --> browser
+  collector --> signals["platform (pure)"]
+  browser --> win["platform::windows"]
+  win --> signals
   stats --> db
   overlay --> stats
-  overlay --> collector
   overlay --> db
-  db --> pause
 ```
 
-Every module also uses `model`. Two edges are unexpected:
+There are no cycles. Every module may also use the shared ones: `model`, `browsers`, `web`, `live`, `source`, `pause`, `flavour`, `logging`, `error`. `collector` and `runtime` use `browser` and `platform` until the collector is split (R.12).
 
-- **`runtime` ⇄ `platform::windows` is a cycle.** The runtime creates the Win32 sources; `events.rs` uses `EventSink` and `sampler.rs` uses `HeartbeatSource`, both defined in `runtime`.
-- **`stats` and `overlay` use `collector`** for the `LiveSnapshot` types.
-
-Seams that are traits: `HeartbeatSource` (`runtime.rs:42`), `SegmentStore` (`collector/mod.rs:88`), `Clock` (`model.rs`), `Outbox` (`browser/hub.rs`), `PadProbe` (`platform/gamepad.rs`) and `ProcessProbe` (`platform/process_cache.rs`). Everything else is a direct call to a concrete type.
+Seams that are traits: `HeartbeatSource` and `SystemEventSink` (`source.rs`), `SegmentStore` (`collector/mod.rs`), `Clock` (`model/clock.rs`), `Outbox` (`browser/hub.rs`), `PadProbe` (`platform/gamepad.rs`) and `ProcessProbe` (`platform/process_cache.rs`). Everything else is a direct call to a concrete type.
 
 ## 4. Threads
 
@@ -173,9 +170,9 @@ Features are wired by direct calls, not registered anywhere. These are the place
 
 | What | Where |
 |---|---|
-| Signal sources | Fields of `Win32HeartbeatSource` (`platform/windows/sampler.rs`) and of `Heartbeat` (`model.rs`) |
+| Signal sources | Fields of `Win32HeartbeatSource` (`platform/windows/sampler.rs`) and of `Heartbeat` (`model/heartbeat.rs`) |
 | Services | Setup in `lib.rs:122` |
 | Commands | `generate_handler!` (`lib.rs:189`) |
-| Kinds, states, layers | Enums in `model.rs` and `CHECK` constraints in migration 001 |
+| Kinds, states, layers | Enums in `model/` and `CHECK` constraints in migration 001 |
 | Overlay widgets | `WidgetId` and a `match` in each overlay module, in Rust and TypeScript |
 | Dashboard cards, settings sections, navigation | JSX |

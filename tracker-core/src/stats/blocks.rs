@@ -4,7 +4,7 @@
 use rusqlite::{Connection, params};
 
 use super::{CLIPPED_MAIN, TimeRange};
-use crate::error::Result;
+use crate::db::Result;
 
 /// A block's time per state in ms.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]

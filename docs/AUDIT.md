@@ -355,7 +355,7 @@ Added in R.9 (2026-12-12). Every finding is fixed, has a task in [`TASKS.md`](TA
 | C2 | R.2.2 (types); the rest R.16.2 |
 | C3, C7, C15 | R.14.2 |
 | C4 | R.16.2 |
-| C5 | R.11.1 |
+| C5 | Fixed in R.11.1 |
 | C6 | R.13.1 |
 | C8 | R.14.1 |
 | C9 | **Won't fix.** The tray, the app and the extension run in three places that can't share code. Each formatter is small and tested |
@@ -363,7 +363,7 @@ Added in R.9 (2026-12-12). Every finding is fixed, has a task in [`TASKS.md`](TA
 | C11 | R.18.2 |
 | C12 | R.14.3, R.17.5, R.17.7 |
 | C13 | R.17.7 |
-| C14 | Unused exports in TypeScript: R.16.2, R.17.4, R.17.5, R.18.2. Rust: `duration_ms` R.11.1, the collector's R.12.6, `PANEL_MIN_WIDTH` R.18.2; `delete_key` gets its use in R.15.5 |
+| C14 | Unused exports in TypeScript: R.16.2, R.17.4, R.17.5, R.18.2. Rust: `duration_ms` done in R.11.1, the collector's R.12.6, `PANEL_MIN_WIDTH` R.18.2; `delete_key` gets its use in R.15.5 |
 | C16 | R.12.1, R.12.6, R.14.3, R.16.3, R.17.3, R.17.4, R.17.7, R.18.1, R.18.2 |
 | C17 | R.14.1, R.14.2, R.14.3, R.17.3 |
 | D1 | R.12.1–R.12.6 |
@@ -373,10 +373,10 @@ Added in R.9 (2026-12-12). Every finding is fixed, has a task in [`TASKS.md`](TA
 | D5 | R.14.2 |
 | D6 | The parts get their use: aliases and quick add in 6.2–6.6, genre in 7.10, categories in 7.1 |
 | A1 | R.15.2, R.15.3, R.15.5–R.15.7, R.17.2 |
-| A2, A3 | R.11.1, R.11.4 |
+| A2, A3 | Cycles fixed in R.11.1; crates R.11.4 |
 | A4 | R.18.1, R.18.2 |
 | A5 | R.13.1, R.13.2 |
-| A6 | R.11.1 |
+| A6 | Fixed in R.11.1 |
 | A7 | R.16.1 |
 | A8 | R.17.3 |
 | R1, R6, R10 | Fixed in R.0 |

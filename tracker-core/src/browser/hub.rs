@@ -9,6 +9,7 @@ use std::sync::{Arc, Mutex, PoisonError};
 use serde::Serialize;
 
 use super::protocol::{AppMessage, ExtMessage, TrackingStatus};
+use crate::browsers::{BROWSERS, Browser};
 
 /// One connection (one native host process, so one browser profile).
 pub type ConnId = u64;
@@ -92,9 +93,9 @@ pub struct BrowserLink {
 pub fn browser_links(
     conns: &[ConnInfo],
     now_ms: i64,
-    host_registered: impl Fn(&super::registration::BrowserTarget) -> bool,
+    host_registered: impl Fn(&Browser) -> bool,
 ) -> Vec<BrowserLink> {
-    super::registration::BROWSERS
+    BROWSERS
         .iter()
         .map(|t| {
             let mine = || conns.iter().filter(|c| c.browser.as_deref() == Some(t.id));
@@ -409,7 +410,7 @@ pub(crate) mod tests {
         ];
         let links = browser_links(&conns, now, |t| t.id != "brave");
         let row = |id: &str| links.iter().find(|l| l.id == id).expect("row");
-        assert_eq!(links.len(), super::super::registration::BROWSERS.len());
+        assert_eq!(links.len(), BROWSERS.len());
         assert_eq!(row("chrome").state, LinkState::Connected);
         assert_eq!(row("chrome").last_message_ms, Some(now - 2_000));
         // Task 4.12: two Chrome profiles; one has Allow in Incognito off.

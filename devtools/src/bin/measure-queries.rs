@@ -8,7 +8,7 @@ use std::path::{Path, PathBuf};
 use std::process::ExitCode;
 
 use devtools::measure;
-use tracker_core::error::Result;
+use tracker_core::db::Result;
 use tracker_core::flavour::Flavour;
 
 fn report(conn: &mut rusqlite::Connection, label: &str) -> Result<()> {

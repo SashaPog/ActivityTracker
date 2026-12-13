@@ -22,7 +22,7 @@ use tauri::{
     WebviewWindowBuilder,
 };
 use tauri_plugin_global_shortcut::{GlobalShortcutExt, ShortcutState};
-use tracker_core::collector::LiveSnapshot;
+use tracker_core::live::LiveSnapshot;
 use tracker_core::model::Rect;
 use tracker_core::overlay::{
     self as core, Layout, Monitor, OverlayData, OverlaySettings, Panel, PanelPlan, Placement,

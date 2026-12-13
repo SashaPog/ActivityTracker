@@ -14,14 +14,18 @@
 
 use std::collections::BTreeMap;
 
+use crate::browsers::BROWSERS;
+
 /// The site of browser-internal and non-web pages.
 pub const BROWSER_SITE: &str = "(browser)";
 
 /// Longest stored URL; longer ones are cut (paths only, never mid-host).
 pub const MAX_URL_LEN: usize = 2048;
 
-/// Schemes of the browsers' own pages: their URL is kept.
-const INTERNAL_SCHEMES: &[&str] = &["chrome", "edge", "brave", "opera", "vivaldi", "about"];
+/// Whether `scheme` is one of the browsers' own pages: their URL is kept.
+fn is_internal(scheme: &str) -> bool {
+    scheme == "about" || BROWSERS.iter().any(|b| b.scheme == scheme)
+}
 
 /// Default query keys kept per domain (SPEC §5.1, task 4.5.1): the keys
 /// that name one item (a video, a search, a story), so each item is its own
@@ -124,7 +128,7 @@ pub fn normalize(raw: &str, allow: &QueryAllowlist) -> Option<Normalized> {
     let rest = &raw[colon + 1..];
     match scheme.as_str() {
         "http" | "https" => normalize_web(&scheme, rest, allow),
-        s if INTERNAL_SCHEMES.contains(&s) => {
+        s if is_internal(s) => {
             let body = rest.split(['?', '#']).next().unwrap_or("");
             let url = cut(format!("{scheme}:{}", body.to_ascii_lowercase()));
             Some(Normalized {

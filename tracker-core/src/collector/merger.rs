@@ -4,7 +4,7 @@
 //! layer and decides, per sample, whether it extends that segment or closes it
 //! and starts a new one.
 
-use crate::error::Result;
+use crate::db::Result;
 use crate::model::{HEARTBEAT_MS, PassiveReason, SampleKey, Segment, SegmentId};
 
 /// The largest gap (`sample.ts - open.end_ms`) that still merges (SPEC §3.2).

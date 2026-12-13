@@ -14,9 +14,10 @@ use super::cases::{self, CASES};
 use super::output::{self, Fingerprint, Names};
 use crate::browser::hub::{BrowserEvent, BrowserEventKind, ConnId};
 use crate::browser::protocol::ExtMessage;
-use crate::collector::{AwayFlags, Collector, LiveSnapshot, SegmentStore};
+use crate::collector::{AwayFlags, Collector, SegmentStore};
+use crate::db::Result;
 use crate::db::{open_in_memory, repo, settings};
-use crate::error::Result;
+use crate::live::LiveSnapshot;
 use crate::model::{
     AppId, AudioSource, Clock, FakeClock, Heartbeat, IdleRules, PassivePolicy, Segment, SegmentId,
     SiteId, State, SystemEvent, SystemEventKind, TitleId, UrlId, WindowInfo,

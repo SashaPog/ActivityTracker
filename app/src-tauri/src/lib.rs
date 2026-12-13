@@ -5,6 +5,8 @@ mod browser;
 mod commands;
 mod live;
 mod overlay;
+#[cfg(windows)]
+mod sources;
 mod startup;
 mod tracking;
 mod tray;
@@ -68,9 +70,9 @@ fn init_logging(dir: &Path) {
 
 /// Starts tracking into `db_path`. The writer opens (and migrates) the file
 /// first, so the reader can open it afterwards.
-fn start_tracker(db_path: &Path) -> tracker_core::Result<Tracker> {
+fn start_tracker(db_path: &Path) -> tracker_core::db::Result<Tracker> {
     #[cfg(windows)]
-    let runtime = Some(Runtime::start_windows(db_path)?);
+    let runtime = Some(sources::start(db_path)?);
     #[cfg(not(windows))]
     let runtime: Option<Runtime> = {
         tracing::warn!("tracking is only supported on Windows");

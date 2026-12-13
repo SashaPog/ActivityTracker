@@ -6,7 +6,8 @@
 use rusqlite::{Connection, params};
 
 use super::TimeRange;
-use crate::error::{Error, Result};
+use crate::db::Result;
+use crate::error::Error;
 
 /// Segments of the same state at most this far apart join one bar (sampler
 /// jitter between consecutive segments is not a visible gap).
@@ -32,7 +33,7 @@ impl StripState {
             ("active", false) => StripState::Active,
             ("passive", false) => StripState::Passive,
             ("afk", false) => StripState::Afk,
-            _ => return Err(Error::Invariant("unknown segment state".into())),
+            _ => return Err(Error::Invariant("unknown segment state".into()).into()),
         })
     }
 }

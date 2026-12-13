@@ -45,7 +45,7 @@ Out of MVP (phase 8): goals and limits, Pomodoro focus mode, history search, edi
 ```
 Cargo.toml                 workspace: tracker-core, native-host, app/src-tauri, devtools
 tracker-core/              Rust library: model, collector, state machine, privacy, categories, db, stats, platform
-  src/model.rs             Heartbeat, Segment, State, Layer, ids
+  src/model/               Heartbeat, Segment, State, Layer, ids
   src/logging.rs           size-rotated log file (§10)
   src/collector/           merger.rs, state.rs (AFK machine), pending.rs, away.rs, live.rs (live snapshot), browser.rs (tab attribution), mod.rs
   src/privacy/             rules.rs, hash.rs, pin.rs, dpapi.rs
@@ -206,7 +206,7 @@ Details (tasks 5.6 and 5.6.1; `collector/background.rs`):
 - **Source.** While something is audible (§2.4, 5 s hold), the sampler lists the audible apps with their top-level windows every 2 s and on a focus change (~0.3 ms; nothing is listed in silence). A sound belongs to the app whose window's process family it is in, else to its own process. Hidden, cloaked (another virtual desktop), shell and tool windows do not count. With nothing in front (the desktop) every monitor counts as another one.
 - **Browsers with the extension:** the tabs of its `audible` message (§7.3) decide, not process audio, so each has its site, URL and title. Never the tab in front. `video: true` (its own video plays and can be seen) → `bg_watch`, and for 5 s more while the tab goes on (the next video loads); else, if `audible`, `bg_audio`. A muted tab with a visible video is watched (large videos only, §4.2.1). Browser sound no tab explains (an incognito window, another profile) is not recorded.
 - **Browsers without the extension:** always `bg_audio`: nothing says whether a video plays.
-- **Music** (`MUSIC_EXES`, `MUSIC_HOSTS` in `model.rs`): Spotify, foobar2000, AIMP, Apple Music, iTunes, YouTube Music desktop apps, MusicBee, Winamp, TIDAL, Deezer, …; music.youtube.com, open.spotify.com, soundcloud.com, … are `bg_audio` even while visible. A music video on youtube.com counts as watched; with YouTube's genre (task 7.10) "Music" can move to `bg_audio`.
+- **Music** (`MUSIC_EXES`, `MUSIC_HOSTS` in `model/app.rs`): Spotify, foobar2000, AIMP, Apple Music, iTunes, YouTube Music desktop apps, MusicBee, Winamp, TIDAL, Deezer, …; music.youtube.com, open.spotify.com, soundcloud.com, … are `bg_audio` even while visible. A music video on youtube.com counts as watched; with YouTube's genre (task 7.10) "Music" can move to `bg_audio`.
 - **Covered windows:** a non-browser window counts as visible while at least 10 % of it shows under the windows above it (`platform/cover.rs`); see-through (layered) overlays cover nothing. Chrome itself reports a fully covered page as hidden.
 - **Stored:** the app; for tabs also title, URL and site; for other `bg_watch` windows the window title; for other `bg_audio` no title.
 - Segments merge as in §3.2 (quiet for up to 3 s after the hold does not split) and are written by the same flush. They end when the user goes away, on a pause and on a clock jump.
@@ -242,7 +242,7 @@ Resolution order for the focused app: per-app setting → app kind default → g
   - `game`: a built-in exe list for games outside library folders (`aion2.exe`, Battle.net games such as `wow.exe`), or an exe whose path is inside a game library folder: `\steamapps\common\`, `\Epic Games\`, `\GOG Galaxy\Games\`, `\GOG Games\`, `\EA Games\`, `\Ubisoft Game Launcher\games\`, `\Riot Games\`, `\XboxGames\` (case-insensitive). Also when the app's category is under the root `Games` (phase 7).
   - **Known non-game tools stay `app`** even inside a library folder: launchers (`\Epic Games\Launcher\`, `\Riot Games\Riot Client\`), tools installed through Steam (Wallpaper Engine, SteamVR, Soundpad, Lossless Scaling, Blender, fpsVR, OVR Advanced Settings, Steamworks Shared) and `\_CommonRedist\` installers, matched by folder or by exe name (`wallpaper64.exe`, `vrmonitor.exe`, `soundpad.exe`, …). The built-in game exe list wins over this.
   - `app`: everything else. `system` is only set by hand.
-  - Detection runs when an app is first recorded, when its path changes, and on every database open. On open it upgrades automatic `app` kinds (so apps recorded before a rule existed pick it up) and turns automatic `game` kinds of known tools back into `app`. It never changes a manual kind. The lists live in `model.rs` (`BROWSER_EXES`, `GAME_EXES`, `GAME_DIRS`, `NON_GAME_DIRS`, `NON_GAME_EXES`). Migration 002 (browsers) predates this and is kept.
+  - Detection runs when an app is first recorded, when its path changes, and on every database open. On open it upgrades automatic `app` kinds (so apps recorded before a rule existed pick it up) and turns automatic `game` kinds of known tools back into `app`. It never changes a manual kind. The lists live in `browsers.rs` (`BROWSERS`) and `model/app.rs` (`GAME_EXES`, `GAME_DIRS`, `NON_GAME_DIRS`, `NON_GAME_EXES`). Migration 002 (browsers) predates this and is kept.
   - **Manual override:** `app_set_kind(id, kind)` stores the kind with `kind_manual = 1`; `kind: null` hands the app back to detection. The Settings UI is the Apps card (§9.7).
 - Policy values: `all | mic_only | none`. A playing video (§4.2.1) counts under `all` and `mic_only` (it is never the focused game's own), not under `none`.
 
@@ -413,7 +413,7 @@ Settings keys: `day_start_hour` (0–23, default 4), `afk.default_s`, `afk.brows
 
 ### 5.1 URL normalization
 
-Implemented in `browser/url.rs` (task 4.5).
+Implemented in `web/url.rs` (task 4.5).
 
 - Lowercase the scheme and host; strip a leading `www.`; drop the fragment, any user info and default ports (80/443; other ports are kept in the URL, not in the domain).
 - Drop the query string except allowlisted keys per domain (search queries are only stored at Normal level). The final default allowlist (task 4.5.1), the keys that name one item:
@@ -757,7 +757,7 @@ Sub-sections in a list on the left of the page (task 3.12), one page each; the f
 All commands are typed. TS wrappers live in `app/src/api/`.
 
 - Stats commands take a `range`: `{kind: "ms", from_ms, to_ms}`, or `{kind: "day" | "week" | "month", day}` with a `DayKey` (`"YYYY-MM-DD"`), which Rust resolves in the local zone with `day_start_hour` (§5.2). Results carry the resolved `range`. `stats_current_day()` returns today's `DayKey`. `settings_get()` returns `{day_start_hour, show_seconds, passive_cap_h, afk: {default_s, browser_s, game_s}}` for now (`settings_set_show_seconds(on)`, task 4.10.1; `settings_set_passive_cap(hours)`; `settings_set_afk(afk)`); more keys arrive with the Settings screen.
-- `stats_top` takes `block` (`"browser"`, `"games"` or `"apps"`) and `limit` ≤ 500; it returns `{range, entries, total}` (`total`: entries before the limit, for "+ N more"), each entry with a `key` tagged by `type` (`app`/`alias` with an `id`, `private`; Browser block: `site` with a `domain` (eTLD+1, or `(browser)` for browser pages) and `no_site` for browser time without extension data), `name`, `exe_name` and `{active_ms, passive_ms, afk_ms, used_ms}`. Sites are grouped by registrable domain in Rust (`browser/psl.rs`, an embedded public-suffix subset). `stats_summary` returns `{range, active_ms, passive_ms, afk_ms, away_ms, desktop_ms, used_ms}`.
+- `stats_top` takes `block` (`"browser"`, `"games"` or `"apps"`) and `limit` ≤ 500; it returns `{range, entries, total}` (`total`: entries before the limit, for "+ N more"), each entry with a `key` tagged by `type` (`app`/`alias` with an `id`, `private`; Browser block: `site` with a `domain` (eTLD+1, or `(browser)` for browser pages) and `no_site` for browser time without extension data), `name`, `exe_name` and `{active_ms, passive_ms, afk_ms, used_ms}`. Sites are grouped by registrable domain in Rust (`web/psl.rs`, an embedded public-suffix subset). `stats_summary` returns `{range, active_ms, passive_ms, afk_ms, away_ms, desktop_ms, used_ms}`.
 - `stats_block_detail(range, block, key, limit)` (task 4.9) takes a top entry's `key` as `stats_top` returns it and `limit` ≤ 500; it returns `{range, entries, total}`, each entry `{title, url, active_ms, passive_ms, afk_ms, used_ms}`: for a `site`, its pages (one per normalized URL across the domain's hosts, `title` the one it had for the most time); for an `app` or `no_site`, window titles (`url` null); `title` is null when none was stored. Alias and private keys have no entries (nothing is stored below them). Same ordering as `stats_top`.
 - `stats_blocks(range)` returns `{range, browser, games, apps}`, each `{active_ms, passive_ms, afk_ms, used_ms}` (§8 block totals; `used_ms` is their sum).
 - `stats_background(range)` returns `{range, watch_ms, audio_ms}` (§8 Background; clipped to the range; no `until_ms`, as background time is never rewritten).

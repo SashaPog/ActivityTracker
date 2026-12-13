@@ -9,7 +9,8 @@ use chrono::{DateTime, Utc};
 use rusqlite::{Connection, OpenFlags, OptionalExtension};
 
 use super::schema::{SCHEMA_VERSION, schema_version};
-use crate::error::{Error, Result};
+use crate::db::{Result, StoreError};
+use crate::error::Error;
 
 /// Folder for backups, next to the database.
 pub const BACKUP_DIR: &str = "backups";
@@ -110,7 +111,7 @@ pub fn backup_to(db_path: &Path, dir: &Path, name: &str) -> Result<PathBuf> {
     std::fs::create_dir_all(dir).map_err(|e| io_error("create backup dir", &e))?;
     let target = dir.join(name);
     if target.exists() {
-        return Err(Error::Invariant(format!("backup {name} already exists")));
+        return Err(Error::Invariant(format!("backup {name} already exists")).into());
     }
     let conn = Connection::open_with_flags(db_path, OpenFlags::SQLITE_OPEN_READ_ONLY)?;
     let target_str = target
@@ -158,7 +159,7 @@ pub fn backup_before_upgrade(
     // This build can't use it, and a backup per attempt would push the real
     // ones out.
     if db.schema > SCHEMA_VERSION {
-        return Err(Error::SchemaTooNew {
+        return Err(StoreError::SchemaTooNew {
             found: db.schema,
             supported: SCHEMA_VERSION,
         });

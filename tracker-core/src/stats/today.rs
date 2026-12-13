@@ -6,11 +6,11 @@ use rusqlite::{Connection, OptionalExtension};
 
 use super::top::site_used_ms;
 use super::{TimeRange, day_of, day_range, live_overlay, stats_summary};
-use crate::browser::psl::registrable_domain;
-use crate::browser::url::{BROWSER_SITE, QueryAllowlist, normalize};
-use crate::collector::LiveSnapshot;
-use crate::error::Result;
+use crate::db::Result;
+use crate::live::LiveSnapshot;
 use crate::model::State;
+use crate::web::psl::registrable_domain;
+use crate::web::url::{BROWSER_SITE, QueryAllowlist, normalize};
 
 /// Today's used time and, with a browser tab in front, its site (eTLD+1)
 /// with that site's used time today.
@@ -113,8 +113,8 @@ mod tests {
     use rusqlite::params;
 
     use super::*;
-    use crate::collector::{CurrentFocus, LivePiece};
     use crate::db::{open_in_memory, repo::upsert_site, upsert_app};
+    use crate::live::{CurrentFocus, LivePiece};
     use crate::model::{AppId, Layer, SampleKey, SiteId};
 
     const MIN: i64 = 60_000;

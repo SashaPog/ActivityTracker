@@ -13,6 +13,7 @@ use std::path::{Path, PathBuf};
 
 use serde::Serialize;
 
+use crate::browsers::{BROWSERS, Browser};
 use crate::flavour::Flavour;
 
 /// The manifest file in the data dir.
@@ -22,55 +23,9 @@ pub const HOST_EXE: &str = "native-host.exe";
 /// Folder in the data dir holding the registered host copy.
 pub const HOST_DIR: &str = "native-host";
 
-/// A browser and the HKCU key under which it looks for hosts.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
-pub struct BrowserTarget {
-    /// The `hello.browser` value its extension sends.
-    pub id: &'static str,
-    /// Shown in Settings.
-    pub name: &'static str,
-    /// `HKCU\<key>\<host name>` holds the manifest path.
-    #[serde(skip)]
-    pub key: &'static str,
-}
-
-/// The Chromium browsers (§0). Opera reads Chrome's key.
-pub const BROWSERS: &[BrowserTarget] = &[
-    BrowserTarget {
-        id: "chrome",
-        name: "Google Chrome",
-        key: r"Software\Google\Chrome\NativeMessagingHosts",
-    },
-    BrowserTarget {
-        id: "edge",
-        name: "Microsoft Edge",
-        key: r"Software\Microsoft\Edge\NativeMessagingHosts",
-    },
-    BrowserTarget {
-        id: "brave",
-        name: "Brave",
-        key: r"Software\BraveSoftware\Brave-Browser\NativeMessagingHosts",
-    },
-    BrowserTarget {
-        id: "vivaldi",
-        name: "Vivaldi",
-        key: r"Software\Vivaldi\NativeMessagingHosts",
-    },
-    BrowserTarget {
-        id: "opera",
-        name: "Opera",
-        key: r"Software\Google\Chrome\NativeMessagingHosts",
-    },
-    BrowserTarget {
-        id: "chromium",
-        name: "Chromium",
-        key: r"Software\Chromium\NativeMessagingHosts",
-    },
-];
-
 /// The registry key of `target` for this flavour's host.
-pub fn registry_key(flavour: Flavour, target: &BrowserTarget) -> String {
-    format!(r"{}\{}", target.key, flavour.host_name())
+pub fn registry_key(flavour: Flavour, target: &Browser) -> String {
+    format!(r"{}\{}", target.host_key, flavour.host_name())
 }
 
 /// The distinct registry keys to write (Opera shares Chrome's).
@@ -196,7 +151,7 @@ pub fn register(
 
 /// Whether `target`'s registry key points to this flavour's manifest.
 #[cfg(windows)]
-pub fn is_registered(flavour: Flavour, data_dir: &Path, target: &BrowserTarget) -> bool {
+pub fn is_registered(flavour: Flavour, data_dir: &Path, target: &Browser) -> bool {
     let manifest = data_dir.join(MANIFEST_FILE);
     crate::platform::windows::registry::get_default_value(&registry_key(flavour, target))
         .is_some_and(|v| Path::new(&v) == manifest)

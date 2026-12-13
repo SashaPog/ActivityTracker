@@ -4,9 +4,10 @@
 //! audible apps and the extensions' playing tabs; a [`BgLayer`] merges
 //! the choice into segments. Neither touches the `main` layer.
 
-use crate::collector::browser::{BrowserTabs, PlayingTab, browser_names};
+use crate::browsers::names_of;
+use crate::collector::browser::{BrowserTabs, PlayingTab};
 use crate::collector::merger::{Merge, Merger};
-use crate::error::Result;
+use crate::db::Result;
 use crate::model::{
     Heartbeat, Layer, MUSIC_EXES, PassiveReason, SampleKey, Segment, SegmentId, is_music_url,
 };
@@ -41,7 +42,7 @@ impl BgRef<'_> {
 }
 
 fn is_browser(exe_lower: &str) -> bool {
-    !browser_names(exe_lower).is_empty()
+    !names_of(exe_lower).is_empty()
 }
 
 /// An owned [`BgRef`] with the key it was stored under.

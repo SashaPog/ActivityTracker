@@ -13,7 +13,7 @@ use rusqlite::Connection;
 
 use super::super::*;
 use crate::db;
-use crate::error::Result;
+use crate::db::Result;
 use crate::model::{
     AliasId, AppId, AppKind, AwayReason, Layer, SampleKey, Segment, SiteId, State, TitleId, UrlId,
 };

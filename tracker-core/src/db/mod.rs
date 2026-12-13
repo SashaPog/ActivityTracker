@@ -5,10 +5,12 @@
 pub const DB_FILE: &str = "tracker.db";
 
 pub mod backup;
+mod error;
 pub mod repo;
 pub mod schema;
 pub mod settings;
 
+pub use error::{Result, StoreError};
 pub use repo::{
     AppInfo, cut_range, insert_segment, list_apps, refresh_auto_kinds, replace_segments,
     set_app_idle, set_app_kind, set_display_name_if_missing, update_segment_end, upsert_app,

@@ -14,7 +14,7 @@ use crate::platform::input::{
     IdleSource, IdleSourceSelector, PhysicalInput, SYNTHETIC_MAX_EXES, SYNTHETIC_PERIOD_MS,
     StableInputTime, SyntheticInputDetector, SyntheticStats,
 };
-use crate::runtime::HeartbeatSource;
+use crate::source::HeartbeatSource;
 
 use super::audio::AudioSource;
 use super::background::BackgroundSource;
