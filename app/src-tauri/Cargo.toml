@@ -25,7 +25,10 @@ serde = { version = "1", features = ["derive"] }
 serde_json = "1"
 chrono.workspace = true
 thiserror.workspace = true
+tracker-base.workspace = true
 tracker-core = { path = "../../tracker-core" }
+tracker-stats.workspace = true
+tracker-store.workspace = true
 rusqlite.workspace = true
 tracing.workspace = true
 tracing-subscriber.workspace = true

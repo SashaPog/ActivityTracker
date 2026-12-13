@@ -181,9 +181,9 @@ pub(super) fn overlay_dto(
 #[cfg(test)]
 mod tests {
     use serde_json::json;
-    use tracker_core::model::State;
+    use tracker_base::model::State;
     use tracker_core::overlay::{BlockUse, Corner, Front, Placement, Position};
-    use tracker_core::stats::NowLabel;
+    use tracker_stats::NowLabel;
 
     use super::*;
 

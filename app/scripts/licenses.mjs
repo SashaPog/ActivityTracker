@@ -24,7 +24,7 @@ const app = resolve(import.meta.dirname, "..");
 const root = resolve(app, "..");
 export const NOTICES = join(app, "THIRD-PARTY-NOTICES.txt");
 const CRATES = ["app/src-tauri", "native-host"];
-const OWN = ["activity-tracker", "native-host", "tracker-core"];
+const OWN = /^(activity-tracker|native-host|tracker-[a-z]+)$/;
 const TARGET = "x86_64-pc-windows-msvc";
 const RULE = "=".repeat(78);
 const LISTED = "Components:";
@@ -164,7 +164,7 @@ function crateTexts() {
     rmSync(out, { recursive: true });
     for (const { id, text, source_path, used_by } of about.licenses) {
       for (const { crate } of used_by) {
-        if (OWN.includes(crate.name)) continue;
+        if (OWN.test(crate.name)) continue;
         const component = {
           name: crate.name,
           version: crate.version,
@@ -274,7 +274,7 @@ function shipped(edges) {
     root,
   );
   const crates = [...tree.matchAll(/^(\S+) v(\S+)/gm)]
-    .filter((m) => !OWN.includes(m[1] ?? ""))
+    .filter((m) => !OWN.test(m[1] ?? ""))
     .map((m) => `${String(m[1])} ${String(m[2])}`);
   const others = [
     ...npmPackages().map((p) => p.component),

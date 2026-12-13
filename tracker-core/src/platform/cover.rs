@@ -1,6 +1,6 @@
 //! Whether a window can be seen behind others (SPEC §3.3), without the OS.
 
-use crate::model::Rect;
+use tracker_base::model::Rect;
 
 /// A window counts as seen while at least this share of it shows: a sliver
 /// beside the window in front is not.

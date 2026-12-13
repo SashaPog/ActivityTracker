@@ -13,8 +13,8 @@ use std::path::{Path, PathBuf};
 
 use serde::Serialize;
 
-use crate::browsers::{BROWSERS, Browser};
-use crate::flavour::Flavour;
+use tracker_base::browsers::{BROWSERS, Browser};
+use tracker_base::flavour::Flavour;
 
 /// The manifest file in the data dir.
 pub const MANIFEST_FILE: &str = "native-host.json";

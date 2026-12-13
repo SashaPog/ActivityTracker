@@ -1,6 +1,6 @@
 //! The hotkey that shows and hides the overlay (SPEC §9.10).
 
-use crate::error::{Error, Result};
+use tracker_base::error::{Error, Result};
 
 pub const HOTKEY: &str = "overlay.hotkey";
 

@@ -14,14 +14,14 @@ use std::collections::HashMap;
 
 use chrono::TimeZone;
 use rusqlite::{Connection, OptionalExtension};
+use tracker_base::live::{LivePiece, LiveSnapshot};
+use tracker_base::model::{AwayReason, SampleKey, State};
+use tracker_store::Result;
 
 use super::TimeRange;
 use super::range::{DayKey, days_in};
 use super::strip::StripState;
 use super::summary::Background;
-use crate::db::Result;
-use crate::live::{LivePiece, LiveSnapshot};
-use crate::model::{AwayReason, SampleKey, State};
 
 /// The live time spans at most a few seconds (or the pending stretch, up to
 /// the 30 min pending cap) and so at most two days; three is a safe cap.
@@ -175,7 +175,7 @@ impl Apps<'_> {
                 r.get(0)
             })
             .optional()?;
-        let d = d.map(|d| crate::web::psl::registrable_domain(&d).to_owned());
+        let d = d.map(|d| tracker_base::web::psl::registrable_domain(&d).to_owned());
         self.domains.insert(site, d.clone());
         Ok(d)
     }
@@ -340,8 +340,8 @@ fn now_site(conn: &Connection, key: &SampleKey) -> Result<Option<String>> {
         })
         .optional()?;
     Ok(domain
-        .filter(|d| d != crate::web::url::BROWSER_SITE)
-        .map(|d| crate::web::psl::registrable_domain(&d).to_owned()))
+        .filter(|d| d != tracker_base::web::url::BROWSER_SITE)
+        .map(|d| tracker_base::web::psl::registrable_domain(&d).to_owned()))
 }
 
 /// The dashboard row of the key in front (task 4.10.4), keyed as the UI
@@ -479,12 +479,12 @@ pub fn live_overlay_with<Tz: TimeZone>(
 #[cfg(test)]
 mod tests {
     use chrono::{FixedOffset, NaiveDate};
+    use tracker_base::live::CurrentFocus;
+    use tracker_base::model::{AliasId, AppId, Layer, TitleId};
+    use tracker_store::{open_in_memory, upsert_app};
 
     use super::*;
-    use crate::db::{open_in_memory, upsert_app};
-    use crate::live::CurrentFocus;
-    use crate::model::{AliasId, AppId, Layer, TitleId};
-    use crate::stats::day_range;
+    use crate::day_range;
 
     const SEC: i64 = 1000;
 
@@ -702,14 +702,14 @@ mod tests {
     #[test]
     fn live_sites_and_pages_follow_the_browser_block() {
         let (conn, code, chrome, _, alias) = db();
-        let yt = crate::db::repo::upsert_site(&conn, "youtube.com").expect("site");
-        let m_yt = crate::db::repo::upsert_site(&conn, "m.youtube.com").expect("site");
-        let gh = crate::db::repo::upsert_site(&conn, "github.com").expect("site");
-        let v1 =
-            crate::db::repo::upsert_url(&conn, yt, "https://youtube.com/watch?v=1").expect("url");
-        let v2 = crate::db::repo::upsert_url(&conn, m_yt, "https://m.youtube.com/watch?v=2")
+        let yt = tracker_store::repo::upsert_site(&conn, "youtube.com").expect("site");
+        let m_yt = tracker_store::repo::upsert_site(&conn, "m.youtube.com").expect("site");
+        let gh = tracker_store::repo::upsert_site(&conn, "github.com").expect("site");
+        let v1 = tracker_store::repo::upsert_url(&conn, yt, "https://youtube.com/watch?v=1")
             .expect("url");
-        let repo = crate::db::repo::upsert_url(&conn, gh, "https://github.com/x").expect("url");
+        let v2 = tracker_store::repo::upsert_url(&conn, m_yt, "https://m.youtube.com/watch?v=2")
+            .expect("url");
+        let repo = tracker_store::repo::upsert_url(&conn, gh, "https://github.com/x").expect("url");
         let tab = |site, url| {
             let mut k = key(State::Active, Some(chrome));
             k.site_id = Some(site);
@@ -779,9 +779,9 @@ mod tests {
     #[test]
     fn now_names_the_row_in_front() {
         let (conn, code, chrome, game, alias) = db();
-        let yt = crate::db::repo::upsert_site(&conn, "m.youtube.com").expect("site");
-        let v =
-            crate::db::repo::upsert_url(&conn, yt, "https://m.youtube.com/watch?v=1").expect("url");
+        let yt = tracker_store::repo::upsert_site(&conn, "m.youtube.com").expect("site");
+        let v = tracker_store::repo::upsert_url(&conn, yt, "https://m.youtube.com/watch?v=1")
+            .expect("url");
         let now = |k: SampleKey, pages: bool| {
             live_overlay_with(&conn, &tz(), 4, &snap(Vec::new(), Some(k)), pages)
                 .expect("overlay")
@@ -794,36 +794,33 @@ mod tests {
         let n = now(tab, true);
         assert_eq!(
             n.row,
-            Some((crate::stats::Block::Browser, "site:youtube.com".into()))
+            Some((crate::Block::Browser, "site:youtube.com".into()))
         );
         assert_eq!(n.page.as_deref(), Some("https://m.youtube.com/watch?v=1"));
         assert_eq!(now(tab, false).page, None, "pages only in Detailed");
         assert_eq!(
             now(key(State::Afk, Some(chrome)), true).row,
-            Some((crate::stats::Block::Browser, "no_site".into()))
+            Some((crate::Block::Browser, "no_site".into()))
         );
         assert_eq!(
             now(key(State::Active, Some(code)), true).row,
-            Some((crate::stats::Block::Apps, format!("app:{code}")))
+            Some((crate::Block::Apps, format!("app:{code}")))
         );
         assert_eq!(
             now(key(State::Passive, Some(game)), true).row,
-            Some((crate::stats::Block::Games, format!("app:{game}")))
+            Some((crate::Block::Games, format!("app:{game}")))
         );
         let mut private = tab;
         private.private = true;
         let n = now(private, true);
-        assert_eq!(
-            n.row,
-            Some((crate::stats::Block::Browser, "private".into()))
-        );
+        assert_eq!(n.row, Some((crate::Block::Browser, "private".into())));
         assert_eq!(n.page, None);
         let mut aliased = tab;
         aliased.alias_id = Some(AliasId(alias));
         let n = now(aliased, true);
         assert_eq!(
             n.row,
-            Some((crate::stats::Block::Browser, format!("alias:{alias}")))
+            Some((crate::Block::Browser, format!("alias:{alias}")))
         );
         assert_eq!(n.page, None);
         assert_eq!(now(key(State::Active, None), true).row, None, "desktop");
@@ -832,8 +829,8 @@ mod tests {
     #[test]
     fn now_carries_the_site_of_a_browser_tab_only() {
         let (conn, code, ..) = db();
-        let yt = crate::db::repo::upsert_site(&conn, "m.youtube.com").expect("site");
-        let internal = crate::db::repo::upsert_site(&conn, "(browser)").expect("site");
+        let yt = tracker_store::repo::upsert_site(&conn, "m.youtube.com").expect("site");
+        let internal = tracker_store::repo::upsert_site(&conn, "(browser)").expect("site");
         let site = |k: SampleKey| {
             live_overlay(&conn, &tz(), 4, &snap(Vec::new(), Some(k)))
                 .expect("overlay")

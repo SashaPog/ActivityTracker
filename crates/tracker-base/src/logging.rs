@@ -316,16 +316,18 @@ mod tests {
     }
 
     /// SPEC §10: no `tracing` call may mention a window title or URL. Scans
-    /// the Rust sources of `tracker-core` and the app for the macro calls
+    /// the sources of every crate in the workspace for the macro calls
     /// (which may span lines) and checks their text.
     #[test]
     fn no_log_statement_mentions_titles_or_urls() {
-        let root = Path::new(env!("CARGO_MANIFEST_DIR"));
+        let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
         let mut files = Vec::new();
-        for dir in [root.join("src"), root.join("../app/src-tauri/src")] {
-            collect_rs(&dir, &mut files);
+        for member in workspace_members(&root) {
+            let before = files.len();
+            collect_rs(&root.join(&member).join("src"), &mut files);
+            assert!(files.len() > before, "no sources in {member}");
         }
-        assert!(files.len() > 5, "sources not found");
+        assert!(files.len() > 100, "sources not found");
         let mut offenders = Vec::new();
         for file in files {
             let text = fs::read_to_string(&file).expect("read source");
@@ -340,6 +342,17 @@ mod tests {
             offenders.is_empty(),
             "log calls mention titles/URLs: {offenders:#?}"
         );
+    }
+
+    /// The folders listed as `members` in the workspace's manifest, so that a
+    /// new crate is scanned without anyone thinking of it.
+    fn workspace_members(root: &Path) -> Vec<String> {
+        let manifest = fs::read_to_string(root.join("Cargo.toml")).expect("manifest");
+        let list = manifest.split_once("members = [").expect("members").1;
+        let list = list.split_once(']').expect("end of members").0;
+        let members: Vec<String> = list.split('"').skip(1).step_by(2).map(Into::into).collect();
+        assert!(!members.is_empty() && members.iter().all(|m| !m.contains('*')));
+        members
     }
 
     fn collect_rs(dir: &Path, out: &mut Vec<PathBuf>) {

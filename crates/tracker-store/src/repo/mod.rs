@@ -1,0 +1,25 @@
+//! Writes, one file per table (SPEC §5).
+//!
+//! Each upsert returns the row id for a string, inserting it on first sight.
+//! Lookups go first so the steady state (string already known) does not write.
+//! Statements are prepared through the connection's statement cache.
+
+mod apps;
+mod names;
+mod segments;
+
+pub use apps::{
+    AppInfo, idle_rules, list_apps, refresh_auto_kinds, set_app_idle, set_app_kind,
+    set_display_name_if_missing, upsert_app,
+};
+pub use names::{upsert_site, upsert_title, upsert_url};
+pub use segments::{
+    OVERLAPPING_SQL, cut_range, insert_segment, replace_segments, update_segment_end,
+    write_segments,
+};
+
+#[cfg(test)]
+fn count(conn: &rusqlite::Connection, table: &str) -> i64 {
+    conn.query_row(&format!("SELECT count(*) FROM {table}"), [], |r| r.get(0))
+        .expect("count")
+}

@@ -7,6 +7,9 @@
       <sourceFolder url="file://$MODULE_DIR$/devtools/src" isTestSource="false" />
       <sourceFolder url="file://$MODULE_DIR$/native-host/src" isTestSource="false" />
       <sourceFolder url="file://$MODULE_DIR$/native-host/tests" isTestSource="true" />
+      <sourceFolder url="file://$MODULE_DIR$/crates/tracker-base/src" isTestSource="false" />
+      <sourceFolder url="file://$MODULE_DIR$/crates/tracker-stats/src" isTestSource="false" />
+      <sourceFolder url="file://$MODULE_DIR$/crates/tracker-store/src" isTestSource="false" />
       <sourceFolder url="file://$MODULE_DIR$/devtools/code-shape/src" isTestSource="false" />
       <excludeFolder url="file://$MODULE_DIR$/target" />
     </content>

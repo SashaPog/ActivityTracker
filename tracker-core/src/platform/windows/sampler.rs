@@ -8,13 +8,8 @@
 
 use std::sync::Arc;
 
-use crate::model::Heartbeat;
-use crate::platform::gamepad::Gamepads;
-use crate::platform::input::{
-    IdleSource, IdleSourceSelector, PhysicalInput, SYNTHETIC_MAX_EXES, SYNTHETIC_PERIOD_MS,
-    StableInputTime, SyntheticInputDetector, SyntheticStats,
-};
-use crate::source::HeartbeatSource;
+use tracker_base::model::Heartbeat;
+use tracker_base::source::HeartbeatSource;
 
 use super::audio::AudioSource;
 use super::background::BackgroundSource;
@@ -22,6 +17,11 @@ use super::fullscreen::is_fullscreen;
 use super::gamepad::XInput;
 use super::raw_input;
 use super::{ForegroundWindowSource, current_process_elevated, last_input};
+use crate::platform::gamepad::Gamepads;
+use crate::platform::input::{
+    IdleSource, IdleSourceSelector, PhysicalInput, SYNTHETIC_MAX_EXES, SYNTHETIC_PERIOD_MS,
+    StableInputTime, SyntheticInputDetector, SyntheticStats,
+};
 
 /// How often the Raw Input registration is checked (SPEC §2.2.1).
 const REGISTRATION_CHECK_MS: u64 = 10_000;
@@ -199,8 +199,9 @@ impl HeartbeatSource for Win32HeartbeatSource {
 
 #[cfg(test)]
 mod tests {
+    use tracker_base::model::{Clock, SystemClock};
+
     use super::*;
-    use crate::model::{Clock, SystemClock};
 
     #[test]
     fn sample_is_stamped_and_input_not_in_the_future() {

@@ -4,6 +4,7 @@
 
 use std::time::Duration;
 
+use tracker_base::model::WindowInfo;
 use windows::Win32::Foundation::{CloseHandle, S_OK};
 use windows::Win32::Media::Audio::Endpoints::IAudioMeterInformation;
 use windows::Win32::Media::Audio::{
@@ -20,7 +21,6 @@ use windows::Win32::System::Diagnostics::ToolHelp::{
 use windows::core::{Interface, Result};
 
 use super::process::ProcessResolver;
-use crate::model::WindowInfo;
 use crate::platform::audio::{Focused, Hearing, Parents, Sound, same_family};
 
 /// How often the sessions are listed again.

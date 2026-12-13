@@ -13,9 +13,17 @@ pub enum StoreError {
     #[error("database schema version {found} is newer than supported version {supported}")]
     SchemaTooNew { found: i64, supported: i64 },
 
+    /// A file of a backup could not be made or read. Holds what was tried.
+    #[error("{what}: {source}")]
+    File {
+        what: &'static str,
+        #[source]
+        source: std::io::Error,
+    },
+
     /// Nothing to do with SQLite.
     #[error(transparent)]
-    Base(#[from] crate::error::Error),
+    Base(#[from] tracker_base::error::Error),
 }
 
 impl StoreError {

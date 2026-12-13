@@ -15,11 +15,12 @@
 
 use std::collections::HashMap;
 
-use super::{Collector, SegmentStore};
-use crate::live::{
+use tracker_base::live::{
     CurrentFocus, LivePiece, LiveSnapshot, MAX_SESSION_KEEP_MS, SessionBreak, SessionChain,
 };
-use crate::model::{AliasId, AppId, HEARTBEAT_MS, SampleKey, State};
+use tracker_base::model::{AliasId, AppId, HEARTBEAT_MS, SampleKey, State};
+
+use super::{Collector, SegmentStore};
 
 /// Pending time shorter than this is not shown as pending.
 pub const PENDING_SHOW_MS: i64 = 10_000;
@@ -272,8 +273,9 @@ fn push_clipped(
 
 #[cfg(test)]
 mod session_tests {
+    use tracker_base::model::{AwayReason, Layer};
+
     use super::*;
-    use crate::model::{AwayReason, Layer};
 
     const SEC: i64 = 1000;
     const MIN: i64 = 60 * SEC;

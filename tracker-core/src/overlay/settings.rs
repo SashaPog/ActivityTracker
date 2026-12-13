@@ -4,10 +4,10 @@
 
 use rusqlite::Connection;
 use serde::{Deserialize, Serialize};
+use tracker_base::error::Error;
+use tracker_store::{Result, StoreError, settings::get_setting};
 
 use super::hotkey::{HOTKEY, parse_hotkey};
-use crate::db::{Result, StoreError, settings::get_setting};
-use crate::error::Error;
 
 pub const ENABLED: &str = "overlay.enabled";
 pub const VISIBLE: &str = "overlay.visible";
@@ -556,8 +556,9 @@ pub fn save(conn: &mut Connection, s: OverlaySettings) -> Result<OverlaySettings
 
 #[cfg(test)]
 mod tests {
+    use tracker_store::open_in_memory;
+
     use super::*;
-    use crate::db::open_in_memory;
 
     fn set(conn: &Connection, key: &str, value: &str) {
         conn.execute(

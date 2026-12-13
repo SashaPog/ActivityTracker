@@ -18,7 +18,10 @@ dependencies = [
  "thiserror 2.0.21",
  "tracing",
  "tracing-subscriber",
+ "tracker-base",
  "tracker-core",
+ "tracker-stats",
+ "tracker-store",
  "ts-rs",
 ]
 
@@ -745,7 +748,10 @@ version = "0.1.0"
 dependencies = [
  "chrono",
  "rusqlite",
+ "tracker-base",
  "tracker-core",
+ "tracker-stats",
+ "tracker-store",
 ]
 
 [[package]]
@@ -2230,6 +2236,7 @@ dependencies = [
 name = "native-host"
 version = "0.5.0"
 dependencies = [
+ "tracker-base",
  "tracker-core",
 ]
 
@@ -4156,6 +4163,15 @@ dependencies = [
 ]
 
 [[package]]
+name = "tracker-base"
+version = "0.5.0"
+dependencies = [
+ "serde_json",
+ "thiserror 2.0.21",
+ "tracing",
+]
+
+[[package]]
 name = "tracker-core"
 version = "0.5.0"
 dependencies = [
@@ -4166,8 +4182,33 @@ dependencies = [
  "serde_json",
  "thiserror 2.0.21",
  "tracing",
+ "tracker-base",
+ "tracker-stats",
+ "tracker-store",
  "ts-rs",
  "windows",
+]
+
+[[package]]
+name = "tracker-stats"
+version = "0.5.0"
+dependencies = [
+ "chrono",
+ "rusqlite",
+ "tracker-base",
+ "tracker-store",
+]
+
+[[package]]
+name = "tracker-store"
+version = "0.5.0"
+dependencies = [
+ "chrono",
+ "rusqlite",
+ "serde_json",
+ "thiserror 2.0.21",
+ "tracing",
+ "tracker-base",
 ]
 
 [[package]]

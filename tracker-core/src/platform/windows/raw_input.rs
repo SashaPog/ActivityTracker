@@ -14,7 +14,7 @@ use windows::Win32::UI::Input::{
 };
 use windows::Win32::UI::WindowsAndMessaging::{PostMessageW, WM_APP};
 
-use crate::error::{Error, Result};
+use tracker_base::error::{Error, Result};
 
 /// HID usage page "generic desktop".
 const USAGE_PAGE_GENERIC: u16 = 0x01;

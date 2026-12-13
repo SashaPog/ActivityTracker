@@ -1,6 +1,6 @@
 //! Live UI updates (task 3.5.1): while a window is open, a `live` event every
 //! second with the time not yet settled in the database, aggregated by
-//! `tracker_core::stats::live_overlay` and privacy-filtered there (names
+//! `tracker_stats::live_overlay` and privacy-filtered there (names
 //! only, never titles; page URLs only while the dashboard shows Detailed,
 //! task 4.10). No snapshots and no events while no window exists.
 
@@ -12,8 +12,8 @@ use std::time::Duration;
 use chrono::{Local, TimeZone};
 use rusqlite::Connection;
 use tauri::{AppHandle, Emitter, Manager, State as TauriState};
-use tracker_core::live::LiveSnapshot;
-use tracker_core::stats::live_overlay_with;
+use tracker_base::live::LiveSnapshot;
+use tracker_stats::live_overlay_with;
 
 use crate::Tracker;
 use crate::commands::CommandError;
@@ -71,7 +71,7 @@ pub fn live_dto_in<Tz: TimeZone>(
     snap: &LiveSnapshot,
     pages: bool,
 ) -> Result<LiveDto, CommandError> {
-    let hour = tracker_core::db::settings::day_start_hour(conn)?;
+    let hour = tracker_store::settings::day_start_hour(conn)?;
     Ok(live_overlay_with(conn, tz, hour, snap, pages)?.into())
 }
 
@@ -164,8 +164,8 @@ pub fn spawn_emitter(app: AppHandle) {
 mod tests {
     use chrono::{FixedOffset, NaiveDate};
     use serde_json::json;
-    use tracker_core::live::{CurrentFocus, LivePiece};
-    use tracker_core::model::{AppId, Layer, SampleKey, State, TitleId};
+    use tracker_base::live::{CurrentFocus, LivePiece};
+    use tracker_base::model::{AppId, Layer, SampleKey, State, TitleId};
 
     use super::*;
 
@@ -185,17 +185,14 @@ mod tests {
 
     #[test]
     fn payload_has_names_and_pending_but_no_titles() {
-        let conn = tracker_core::db::open_in_memory().expect("db");
-        let code = tracker_core::db::upsert_app(&conn, "code.exe", None, 0).expect("app");
+        let conn = tracker_store::open_in_memory().expect("db");
+        let code = tracker_store::upsert_app(&conn, "code.exe", None, 0).expect("app");
         conn.execute("INSERT INTO titles (text) VALUES ('secret plan.docx')", [])
             .expect("title");
         let tz = FixedOffset::east_opt(2 * 3600).expect("offset");
-        let d = tracker_core::stats::day_range(
-            &tz,
-            NaiveDate::from_ymd_opt(2026, 12, 9).expect("date"),
-            4,
-        )
-        .expect("day");
+        let d =
+            tracker_stats::day_range(&tz, NaiveDate::from_ymd_opt(2026, 12, 9).expect("date"), 4)
+                .expect("day");
         let t = d.from_ms + 3_600_000;
         let snap = LiveSnapshot {
             settled_ms: t,

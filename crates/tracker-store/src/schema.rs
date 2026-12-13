@@ -10,7 +10,7 @@ use std::time::Duration;
 
 use rusqlite::{Connection, OpenFlags};
 
-use crate::db::{Result, StoreError};
+use crate::{Result, StoreError};
 
 /// Embedded migrations; index `i` brings the schema to version `i + 1`.
 /// Never edit an entry once it has shipped: append a new one.

@@ -2,8 +2,9 @@
 //! read from what was stored, rewritten or shown, not from what the
 //! generator tried.
 
+use tracker_base::model::{Segment, State};
+
 use super::output::StoredRow;
-use crate::model::{Segment, State};
 
 pub const CASES: &[&str] = &[
     // Pending time and the rewrite.

@@ -18,9 +18,10 @@
 use std::collections::BTreeMap;
 use std::sync::Arc;
 
+use tracker_base::browsers::names_of;
+
 use crate::browser::hub::{BrowserEvent, BrowserEventKind, ConnId, clean_browser_name};
 use crate::browser::protocol::{AudibleTab, ExtMessage};
-use crate::browsers::names_of;
 
 /// A tab whose title does not match the window is trusted this long.
 pub const TAB_FRESH_MS: i64 = 2000;
@@ -646,10 +647,10 @@ mod tests {
             Some("devtools://devtools")
         );
         // Both are browser pages, not a site.
-        let allow = crate::web::url::QueryAllowlist::with_setting(None);
+        let allow = tracker_base::web::url::QueryAllowlist::with_setting(None);
         for u in ["chrome://extensions/", "devtools://devtools"] {
-            let n = crate::web::url::normalize(u, &allow).expect("url");
-            assert_eq!(n.site, crate::web::url::BROWSER_SITE, "{u}");
+            let n = tracker_base::web::url::normalize(u, &allow).expect("url");
+            assert_eq!(n.site, tracker_base::web::url::BROWSER_SITE, "{u}");
         }
     }
 }

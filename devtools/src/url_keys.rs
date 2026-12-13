@@ -3,7 +3,7 @@
 
 use std::collections::{BTreeMap, BTreeSet};
 
-use tracker_core::web::url::QueryAllowlist;
+use tracker_base::web::url::QueryAllowlist;
 
 /// One (domain, key) pair seen in the history.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -80,7 +80,7 @@ pub fn key_stats<'a>(urls: impl IntoIterator<Item = &'a str>) -> Vec<KeyStat> {
         .into_iter()
         .map(|((domain, key), (urls, values))| {
             let probe = format!("https://{domain}/?{key}=x");
-            let kept = tracker_core::web::url::normalize(&probe, &allow)
+            let kept = tracker_base::web::url::normalize(&probe, &allow)
                 .and_then(|n| n.url)
                 .is_some_and(|u| u.contains('?'));
             KeyStat {

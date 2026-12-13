@@ -5,7 +5,7 @@
 //! "leave" event, so resuming from sleep onto the lock screen stays away
 //! until the unlock. The reported reason is the strongest cause in effect.
 
-use crate::model::{AwayReason, SystemEventKind};
+use tracker_base::model::{AwayReason, SystemEventKind};
 
 /// The away causes currently in effect. Pure; no clock.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]

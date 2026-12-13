@@ -4,7 +4,7 @@
 use std::collections::HashMap;
 use std::sync::Arc;
 
-use crate::model::{AudioSource, SideWindow};
+use tracker_base::model::{AudioSource, SideWindow};
 
 /// A peak above this is sound.
 pub const AUDIBLE_PEAK: f32 = 0.001;

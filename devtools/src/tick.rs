@@ -5,11 +5,11 @@ use std::sync::Arc;
 use std::time::{Duration, Instant};
 
 use rusqlite::Connection;
+use tracker_base::model::{AudioSource, Heartbeat, Rect, SideWindow, WindowInfo};
 use tracker_core::browser::hub::{BrowserEvent, BrowserEventKind, ConnId};
 use tracker_core::browser::protocol::ExtMessage;
 use tracker_core::collector::Collector;
-use tracker_core::db::Result;
-use tracker_core::model::{AudioSource, Heartbeat, Rect, SideWindow, WindowInfo};
+use tracker_store::Result;
 
 const T0: i64 = 1_765_000_000_000;
 /// Eight hours, one tick a second.
@@ -97,7 +97,7 @@ fn tab(s: i64) -> ExtMessage {
 /// memory and the live snapshot included.
 pub fn collector_tick() -> Result<Duration> {
     let others = background();
-    let mut collector: Collector<Connection> = Collector::new(tracker_core::db::open_in_memory()?);
+    let mut collector: Collector<Connection> = Collector::new(tracker_store::open_in_memory()?);
     collector.on_browser_event(&BrowserEvent {
         conn: CONN,
         received_ms: T0,
@@ -126,9 +126,9 @@ pub fn collector_tick() -> Result<Duration> {
 /// The time of one Win32 sample, `runs` of them in a row.
 #[cfg(windows)]
 pub fn samples(runs: u64) -> Vec<Duration> {
-    use tracker_core::model::{Clock, SystemClock};
+    use tracker_base::model::{Clock, SystemClock};
+    use tracker_base::source::HeartbeatSource;
     use tracker_core::platform::windows::Win32HeartbeatSource;
-    use tracker_core::source::HeartbeatSource;
 
     let clock = SystemClock::new();
     let mut source = Win32HeartbeatSource::new();

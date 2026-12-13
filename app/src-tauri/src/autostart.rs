@@ -6,7 +6,7 @@
 use serde::Serialize;
 use tauri::{AppHandle, Manager};
 use tauri_plugin_autostart::ManagerExt;
-use tracker_core::flavour::Flavour;
+use tracker_base::flavour::Flavour;
 
 use crate::commands::CommandError;
 

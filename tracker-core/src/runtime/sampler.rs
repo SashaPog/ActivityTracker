@@ -9,8 +9,9 @@ use std::sync::Arc;
 use std::sync::mpsc::{self, RecvTimeoutError};
 use std::time::Duration;
 
+use tracker_base::pause::PauseSwitch;
+
 use super::{CollectorMsg, EventSink, HeartbeatSource};
-use crate::pause::PauseSwitch;
 
 /// Takes the samples, unless paused, and ends a pause that ran out.
 pub(super) struct Sampler<S> {

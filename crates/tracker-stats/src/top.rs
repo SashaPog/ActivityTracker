@@ -1,11 +1,11 @@
 //! `stats_top` (SPEC §8): the top entries of a dashboard block in a range.
 
 use rusqlite::{Connection, params};
+use tracker_base::error::Error;
+use tracker_base::model::{AliasId, AppId};
+use tracker_store::{Result, StoreError};
 
 use super::{CLIPPED_MAIN, TimeRange};
-use crate::db::{Result, StoreError};
-use crate::error::Error;
-use crate::model::{AliasId, AppId};
 
 /// A dashboard block (SPEC §9.2).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
@@ -160,7 +160,7 @@ fn sites(conn: &Connection, range: TimeRange) -> Result<Vec<TopEntry>> {
             (0, _, _) => (TopKey::Private, None),
             (1, Some(id), name) => (TopKey::Alias(AliasId(id)), name),
             (2, Some(_), Some(domain)) => {
-                let site = crate::web::psl::registrable_domain(&domain).to_owned();
+                let site = tracker_base::web::psl::registrable_domain(&domain).to_owned();
                 (TopKey::Site(site.clone()), Some(site))
             }
             (3, _, _) => (TopKey::NoSite, None),
@@ -247,11 +247,11 @@ fn apps(conn: &Connection, range: TimeRange, block: Block) -> Result<Vec<TopEntr
 #[cfg(test)]
 mod tests {
     use chrono::{FixedOffset, NaiveDate};
+    use tracker_store::{open_in_memory, upsert_app};
 
     use super::*;
-    use crate::db::{open_in_memory, upsert_app};
-    use crate::stats::day_range;
-    use crate::stats::fixture::Seg;
+    use crate::day_range;
+    use crate::fixture::Seg;
 
     const MIN: i64 = 60_000;
     const HOUR: i64 = 60 * MIN;
@@ -505,7 +505,7 @@ mod tests {
         app: i64,
         domain: Option<&str>,
     ) {
-        let site = domain.map(|d| crate::db::repo::upsert_site(conn, d).expect("site").0);
+        let site = domain.map(|d| tracker_store::repo::upsert_site(conn, d).expect("site").0);
         conn.execute(
             "INSERT INTO segments (start_ms, end_ms, layer, state, app_id, site_id) \
              VALUES (?1, ?2, 'main', ?3, ?4, ?5)",

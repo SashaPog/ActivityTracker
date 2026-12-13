@@ -5,6 +5,7 @@
 use std::ffi::c_void;
 use std::sync::Arc;
 
+use tracker_base::model::{AudioSource, Rect, SideWindow, WindowInfo};
 use windows::Win32::Foundation::{HWND, LPARAM};
 use windows::Win32::Graphics::Dwm::{DWMWA_CLOAKED, DwmGetWindowAttribute};
 use windows::Win32::Graphics::Gdi::{MONITOR_DEFAULTTONEAREST, MonitorFromWindow};
@@ -18,7 +19,6 @@ use super::audio::{AudioSessions, focused};
 use super::fullscreen::monitor_rect;
 use super::process::ProcessResolver;
 use super::window::{UWP_HOST_EXE, hosted_child_pid, is_shell_class, window_pid, window_rect};
-use crate::model::{AudioSource, Rect, SideWindow, WindowInfo};
 use crate::platform::audio::{TopWindow, audible_sources};
 use crate::platform::cover::{clip, is_seen};
 

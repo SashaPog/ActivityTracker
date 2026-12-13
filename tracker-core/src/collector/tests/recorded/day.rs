@@ -7,6 +7,14 @@ use std::fmt::Write as _;
 use std::sync::Arc;
 
 use rusqlite::Connection;
+use tracker_base::live::LiveSnapshot;
+use tracker_base::model::{
+    AppId, AudioSource, Clock, FakeClock, Heartbeat, IdleRules, PassivePolicy, Segment, SegmentId,
+    SiteId, State, SystemEvent, SystemEventKind, TitleId, UrlId, WindowInfo,
+};
+use tracker_base::test_support::rng::Rng;
+use tracker_store::Result;
+use tracker_store::{open_in_memory, repo, settings};
 
 use super::super::T0;
 use super::Recorded;
@@ -15,14 +23,6 @@ use super::output::{self, Fingerprint, Names};
 use crate::browser::hub::{BrowserEvent, BrowserEventKind, ConnId};
 use crate::browser::protocol::ExtMessage;
 use crate::collector::{AwayFlags, Collector, SegmentStore};
-use crate::db::Result;
-use crate::db::{open_in_memory, repo, settings};
-use crate::live::LiveSnapshot;
-use crate::model::{
-    AppId, AudioSource, Clock, FakeClock, Heartbeat, IdleRules, PassivePolicy, Segment, SegmentId,
-    SiteId, State, SystemEvent, SystemEventKind, TitleId, UrlId, WindowInfo,
-};
-use crate::tests::rng::Rng;
 
 /// The database, noting which cases the rewrites show.
 struct Store {

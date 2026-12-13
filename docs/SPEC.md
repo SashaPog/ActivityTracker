@@ -443,7 +443,7 @@ Implemented in `web/url.rs` (task 4.5).
 - Weeks run Monday to Sunday and months from the 1st; a multi-day range runs from the start of its first day to the start of the day after its last, so ranges tile.
 - Daylight saving: a day start that falls in a skipped hour moves to the first valid local time after it; one in a repeated hour uses its first occurrence. Days can be 23 or 25 h long.
 - A missing or invalid `day_start_hour` setting reads as the default, 4.
-- All aggregation is SQL in `stats/` and returns pre-aggregated rows to the UI. No raw segment lists are sent to the UI except for the timeline and detail views of one day.
+- All aggregation is SQL in `tracker-stats` and returns pre-aggregated rows to the UI. No raw segment lists are sent to the UI except for the timeline and detail views of one day.
 
 ### 5.3 Category resolution
 

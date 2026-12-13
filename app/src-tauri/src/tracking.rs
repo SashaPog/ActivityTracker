@@ -7,7 +7,7 @@ use std::sync::Mutex;
 
 use serde::Serialize;
 use tauri::{AppHandle, Emitter, Manager};
-use tracker_core::pause::Pause;
+use tracker_base::pause::Pause;
 
 use crate::Tracker;
 use crate::commands::CommandError;

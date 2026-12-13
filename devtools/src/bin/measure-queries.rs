@@ -8,8 +8,8 @@ use std::path::{Path, PathBuf};
 use std::process::ExitCode;
 
 use devtools::measure;
-use tracker_core::db::Result;
-use tracker_core::flavour::Flavour;
+use tracker_base::flavour::Flavour;
+use tracker_store::Result;
 
 fn report(conn: &mut rusqlite::Connection, label: &str) -> Result<()> {
     let s = measure::size(conn)?;
@@ -63,7 +63,7 @@ fn main() -> ExitCode {
     }
     let Some(db) = db.or_else(|| {
         let local = PathBuf::from(std::env::var_os("LOCALAPPDATA")?);
-        Some(devtools::data_dir(&local, Flavour::Dev).join(tracker_core::db::DB_FILE))
+        Some(devtools::data_dir(&local, Flavour::Dev).join(tracker_store::DB_FILE))
     }) else {
         eprintln!("LOCALAPPDATA is not set");
         return ExitCode::FAILURE;

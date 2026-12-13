@@ -18,7 +18,7 @@ use std::sync::Mutex;
 
 use rusqlite::Connection;
 use tauri::{Manager, RunEvent};
-use tracker_core::flavour::Flavour;
+use tracker_base::flavour::Flavour;
 use tracker_core::platform::error_box;
 use tracker_core::runtime::Runtime;
 
@@ -39,7 +39,7 @@ pub(crate) struct Tracker {
 /// to stderr in debug builds (SPEC §10). Without a log file the app runs on.
 fn init_logging(dir: &Path) {
     use tracing_subscriber::fmt::writer::MakeWriterExt;
-    use tracker_core::logging::{LOG_KEEP_FILES, LOG_MAX_BYTES, RollingFile};
+    use tracker_base::logging::{LOG_KEEP_FILES, LOG_MAX_BYTES, RollingFile};
 
     let builder = tracing_subscriber::fmt()
         .with_max_level(tracing::Level::INFO)
@@ -63,23 +63,23 @@ fn init_logging(dir: &Path) {
         }
     };
     if result.is_ok() {
-        tracker_core::logging::log_panics();
+        tracker_base::logging::log_panics();
         tracing::info!(version = env!("CARGO_PKG_VERSION"), "app starting");
     }
 }
 
 /// Starts tracking into `db_path`. The writer opens (and migrates) the file
 /// first, so the reader can open it afterwards.
-fn start_tracker(db_path: &Path) -> tracker_core::db::Result<Tracker> {
+fn start_tracker(db_path: &Path) -> tracker_store::Result<Tracker> {
     #[cfg(windows)]
     let runtime = Some(sources::start(db_path)?);
     #[cfg(not(windows))]
     let runtime: Option<Runtime> = {
         tracing::warn!("tracking is only supported on Windows");
-        drop(tracker_core::db::open(db_path)?);
+        drop(tracker_store::open(db_path)?);
         None
     };
-    let reader = tracker_core::db::open_read_only(db_path)?;
+    let reader = tracker_store::open_read_only(db_path)?;
     Ok(Tracker {
         runtime: Mutex::new(runtime),
         reader: Mutex::new(reader),
@@ -95,7 +95,7 @@ tauri.dev.conf.json (the dev flavour).";
 /// Backs the DB up if this build is new to it (SPEC §10.1). On failure the
 /// app stops before anything opens the DB.
 fn backup_or_exit(dir: &Path, db_path: &Path, version: &str) {
-    match tracker_core::db::backup::backup_before_upgrade(db_path, version, chrono::Utc::now()) {
+    match tracker_store::backup::backup_before_upgrade(db_path, version, chrono::Utc::now()) {
         Ok(Some(path)) => tracing::info!(
             file = %path.file_name().map(|n| n.to_string_lossy()).unwrap_or_default(),
             "backup made"
@@ -107,8 +107,8 @@ fn backup_or_exit(dir: &Path, db_path: &Path, version: &str) {
 
 /// Stores the version that opened the DB, for the next start's backup check.
 fn record_version(db_path: &Path, version: &str) {
-    let result = tracker_core::db::open(db_path)
-        .and_then(|c| tracker_core::db::backup::record_version(&c, version));
+    let result = tracker_store::open(db_path)
+        .and_then(|c| tracker_store::backup::record_version(&c, version));
     if let Err(e) = result {
         tracing::warn!(error = %e, "app version not recorded");
     }
@@ -150,7 +150,7 @@ pub fn run() {
             init_logging(&dir);
             tracing::info!(flavour = ?flavour, "flavour");
             app.manage(flavour);
-            let db_path = dir.join(tracker_core::db::DB_FILE);
+            let db_path = dir.join(tracker_store::DB_FILE);
             // Before anything creates it.
             let had_database = db_path.exists();
             let version = app.package_info().version.to_string();

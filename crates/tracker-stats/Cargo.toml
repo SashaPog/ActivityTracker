@@ -1,0 +1,21 @@
+[package]
+name = "tracker-stats"
+description = "Statistics over the stored segments"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+
+[dependencies]
+chrono.workspace = true
+rusqlite.workspace = true
+tracker-base.workspace = true
+tracker-store.workspace = true
+
+[dev-dependencies]
+# `hooks`: the tests count the steps of a query.
+rusqlite = { workspace = true, features = ["hooks"] }
+tracker-base = { workspace = true, features = ["test-support"] }
+
+[lints]
+workspace = true

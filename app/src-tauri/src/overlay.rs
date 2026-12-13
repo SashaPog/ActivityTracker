@@ -22,8 +22,8 @@ use tauri::{
     WebviewWindowBuilder,
 };
 use tauri_plugin_global_shortcut::{GlobalShortcutExt, ShortcutState};
-use tracker_core::live::LiveSnapshot;
-use tracker_core::model::Rect;
+use tracker_base::live::LiveSnapshot;
+use tracker_base::model::Rect;
 use tracker_core::overlay::{
     self as core, Layout, Monitor, OverlayData, OverlaySettings, Panel, PanelPlan, Placement,
 };
@@ -175,7 +175,7 @@ pub fn shortcut_plugin() -> tauri::plugin::TauriPlugin<tauri::Wry> {
 /// Stores `s` and returns what was stored.
 fn store(tracker: &Tracker, s: OverlaySettings) -> Result<OverlaySettings, CommandError> {
     // The reader is read-only; a short-lived writer is fine for a rare edit.
-    let mut conn = tracker_core::db::open(&tracker.db_path)?;
+    let mut conn = tracker_store::open(&tracker.db_path)?;
     Ok(core::settings::save(&mut conn, s)?)
 }
 
@@ -524,6 +524,6 @@ fn show_panel(app: &AppHandle, state: &Overlay, p: &Prepared, plan: &PanelPlan) 
 }
 
 fn day_start(conn: &Connection) -> u32 {
-    tracker_core::db::settings::day_start_hour(conn)
-        .unwrap_or(tracker_core::db::settings::DEFAULT_DAY_START_HOUR)
+    tracker_store::settings::day_start_hour(conn)
+        .unwrap_or(tracker_store::settings::DEFAULT_DAY_START_HOUR)
 }

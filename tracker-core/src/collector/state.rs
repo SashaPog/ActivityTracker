@@ -5,7 +5,7 @@
 //! collector which phase the tick is in. The collector owns the pending
 //! buffer and the retroactive rewrite.
 
-use crate::model::{PassiveReason, State};
+use tracker_base::model::{PassiveReason, State};
 
 /// Where a tick falls relative to the AFK threshold `T`.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]

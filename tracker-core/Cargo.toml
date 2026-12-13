@@ -8,10 +8,13 @@ license.workspace = true
 [dependencies]
 chrono.workspace = true
 rusqlite.workspace = true
-serde = { version = "1", features = ["derive"] }
-serde_json = "1"
+serde.workspace = true
+serde_json.workspace = true
 thiserror.workspace = true
 tracing.workspace = true
+tracker-base.workspace = true
+tracker-stats.workspace = true
+tracker-store.workspace = true
 ts-rs = { workspace = true, optional = true }
 
 [features]
@@ -20,8 +23,7 @@ ts = ["dep:ts-rs"]
 
 [dev-dependencies]
 proptest.workspace = true
-# `hooks`: the tests count the steps of a query.
-rusqlite = { workspace = true, features = ["hooks"] }
+tracker-base = { workspace = true, features = ["test-support"] }
 
 [target.'cfg(windows)'.dependencies]
 windows = { workspace = true, features = [

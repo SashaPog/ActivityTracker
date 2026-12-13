@@ -23,14 +23,14 @@ use std::thread::{self, JoinHandle};
 use std::time::Duration;
 
 use rusqlite::Connection;
+use tracker_base::error::Error;
+use tracker_base::live::LiveSnapshot;
+use tracker_base::model::{Clock, Heartbeat, SystemEvent, SystemEventKind};
+use tracker_base::pause::{Pause, PauseSwitch};
+use tracker_base::source::{HeartbeatSource, SystemEventSink};
+use tracker_store::Result;
 
 use crate::collector::Collector;
-use crate::db::Result;
-use crate::error::Error;
-use crate::live::LiveSnapshot;
-use crate::model::{Clock, Heartbeat, SystemEvent, SystemEventKind};
-use crate::pause::{Pause, PauseSwitch};
-use crate::source::{HeartbeatSource, SystemEventSink};
 
 mod sampler;
 
@@ -247,9 +247,9 @@ impl Runtime {
         let (msg_tx, msg_rx) = mpsc::channel::<CollectorMsg>();
         let sink = EventSink::new(msg_tx, Arc::clone(&clock));
 
-        let mut initial = crate::db::settings::paused_until(&conn)?;
+        let mut initial = tracker_store::settings::paused_until(&conn)?;
         if initial.is_some_and(|p| p.is_over(clock.now_ms())) {
-            crate::db::settings::set_paused_until(&conn, None)?;
+            tracker_store::settings::set_paused_until(&conn, None)?;
             initial = None;
         }
         let pause = Arc::new(PauseSwitch::new(initial));
@@ -259,15 +259,15 @@ impl Runtime {
         let collector = thread::Builder::new()
             .name("tracker-collector".into())
             .spawn(move || {
-                let allowlist = crate::db::settings::get_setting(&conn, "url.query_allowlist")
+                let allowlist = tracker_store::settings::get_setting(&conn, "url.query_allowlist")
                     .unwrap_or_default();
-                let cap_h = crate::db::settings::passive_cap_h(&conn)
-                    .unwrap_or(crate::db::settings::DEFAULT_PASSIVE_CAP_H);
+                let cap_h = tracker_store::settings::passive_cap_h(&conn)
+                    .unwrap_or(tracker_store::settings::DEFAULT_PASSIVE_CAP_H);
                 let mut collector = Collector::new(conn);
                 collector.set_passive_cap_hours(cap_h);
-                collector.set_query_allowlist(crate::web::url::QueryAllowlist::with_setting(
-                    allowlist.as_deref(),
-                ));
+                collector.set_query_allowlist(
+                    tracker_base::web::url::QueryAllowlist::with_setting(allowlist.as_deref()),
+                );
                 if initial.is_some()
                     && let Err(e) = collector.on_pause(start.0, start.1)
                 {
@@ -387,16 +387,17 @@ fn run_collector(
 
 /// Keeps the pause across restarts; a failure only loses that.
 fn store_pause(conn: &Connection, pause: Option<Pause>) {
-    if let Err(e) = crate::db::settings::set_paused_until(conn, pause) {
+    if let Err(e) = tracker_store::settings::set_paused_until(conn, pause) {
         tracing::error!(error = %e, "pause setting not stored");
     }
 }
 
 #[cfg(test)]
 mod tests {
+    use tracker_base::model::{FakeClock, Rect, WindowInfo};
+    use tracker_base::test_support::HANG;
+
     use super::*;
-    use crate::model::{FakeClock, Rect, WindowInfo};
-    use crate::tests::HANG;
 
     const T0: i64 = 1_765_000_000_000;
 
@@ -448,7 +449,7 @@ mod tests {
     impl Stepped {
         fn start(path: &std::path::Path) -> Self {
             let clock = Arc::new(FakeClock::new(T0));
-            let conn = crate::db::open(path).expect("open");
+            let conn = tracker_store::open(path).expect("open");
             let (rt, sink) = Runtime::start_collector(conn, clock.clone()).expect("start");
             let sampler = Sampler {
                 source: FakeSource,
@@ -492,7 +493,7 @@ mod tests {
         assert!(sink.flush(HANG), "flush acknowledged");
 
         // Before stopping: the DB already has the active and shutdown rows.
-        let reader = crate::db::open(&path).expect("reader");
+        let reader = tracker_store::open(&path).expect("reader");
         let states: Vec<(String, Option<String>)> = reader
             .prepare("SELECT state, away_reason FROM segments ORDER BY start_ms, id")
             .expect("prepare")
@@ -526,7 +527,7 @@ mod tests {
         }
         let dir = temp_db("threads");
         let path = dir.join("tracker.db");
-        let conn = crate::db::open(&path).expect("open");
+        let conn = tracker_store::open(&path).expect("open");
         let (tx, sampled) = mpsc::channel();
         let clock = Arc::new(FakeClock::new(T0));
         let rt = Runtime::start(conn, clock, 10, move || Counted(tx)).expect("start");
@@ -555,7 +556,7 @@ mod tests {
     }
 
     fn rows(path: &std::path::Path) -> Vec<(i64, i64, String)> {
-        let conn = crate::db::open(path).expect("reader");
+        let conn = tracker_store::open(path).expect("reader");
         conn.prepare("SELECT start_ms, end_ms, state FROM segments ORDER BY start_ms")
             .expect("prepare")
             .query_map([], |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?)))
@@ -565,8 +566,8 @@ mod tests {
     }
 
     fn stored_pause(path: &std::path::Path) -> Option<Pause> {
-        let conn = crate::db::open(path).expect("reader");
-        crate::db::settings::paused_until(&conn).expect("setting")
+        let conn = tracker_store::open(path).expect("reader");
+        tracker_store::settings::paused_until(&conn).expect("setting")
     }
 
     #[test]
@@ -608,8 +609,8 @@ mod tests {
         let dir = temp_db("pause-restore");
         let path = dir.join("tracker.db");
         let store = |pause| {
-            let conn = crate::db::open(&path).expect("open");
-            crate::db::settings::set_paused_until(&conn, Some(pause)).expect("set");
+            let conn = tracker_store::open(&path).expect("open");
+            tracker_store::settings::set_paused_until(&conn, Some(pause)).expect("set");
         };
 
         store(Pause::UntilResumed);

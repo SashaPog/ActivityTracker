@@ -9,9 +9,10 @@ use std::sync::{Arc, Mutex, PoisonError};
 use std::thread::{self, JoinHandle};
 use std::time::Duration;
 
+use tracker_base::model::Clock;
+
 use super::hub::{BrowserEvent, BrowserEventKind, BrowserHub, Outbox};
 use super::protocol::{AppMessage, ExtMessage, FrameError, read_message, write_message};
-use crate::model::Clock;
 use crate::platform::windows::pipe::{PipeConn, PipeListener};
 
 /// Wait before creating a pipe instance again after a failure.
@@ -148,11 +149,13 @@ fn serve(conn: PipeConn, hub: &Arc<BrowserHub>, clock: &Arc<dyn Clock>, on_event
 
 #[cfg(test)]
 mod tests {
+    use std::sync::mpsc;
+
+    use tracker_base::model::SystemClock;
+
     use super::*;
     use crate::browser::protocol::TrackingStatus;
-    use crate::model::SystemClock;
     use crate::platform::windows::pipe::current_user_sid;
-    use std::sync::mpsc;
 
     #[test]
     fn a_test_client_gets_resync_then_hello_ack() {
@@ -205,7 +208,7 @@ mod tests {
         let status: AppMessage = read_message(&mut &client).unwrap().unwrap();
         assert!(matches!(status, AppMessage::Status(_)));
 
-        let recv = || rx.recv_timeout(crate::tests::HANG).unwrap();
+        let recv = || rx.recv_timeout(tracker_base::test_support::HANG).unwrap();
         assert_eq!(recv(), BrowserEventKind::Connected);
         assert_eq!(recv(), BrowserEventKind::Message(hello));
         assert_eq!(

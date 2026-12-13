@@ -4,7 +4,7 @@
 use std::path::PathBuf;
 use std::process::ExitCode;
 
-use tracker_core::flavour::Flavour;
+use tracker_base::flavour::Flavour;
 
 fn main() -> ExitCode {
     let Some(local) = std::env::var_os("LOCALAPPDATA").map(PathBuf::from) else {

@@ -4,13 +4,14 @@
 //! audible apps and the extensions' playing tabs; a [`BgLayer`] merges
 //! the choice into segments. Neither touches the `main` layer.
 
-use crate::browsers::names_of;
-use crate::collector::browser::{BrowserTabs, PlayingTab};
-use crate::collector::merger::{Merge, Merger};
-use crate::db::Result;
-use crate::model::{
+use tracker_base::browsers::names_of;
+use tracker_base::model::{
     Heartbeat, Layer, MUSIC_EXES, PassiveReason, SampleKey, Segment, SegmentId, is_music_url,
 };
+use tracker_store::Result;
+
+use crate::collector::browser::{BrowserTabs, PlayingTab};
+use crate::collector::merger::{Merge, Merger};
 
 /// What plays in the background, borrowed from this tick's inputs.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]

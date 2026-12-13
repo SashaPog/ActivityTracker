@@ -13,7 +13,7 @@
 
 use chrono::{Datelike, Days, Duration, LocalResult, Months, NaiveDate, TimeZone};
 
-use crate::error::{Error, Result};
+use tracker_base::error::{Error, Result};
 
 /// A calendar day as the user sees it (SPEC §9.9 `DayKey`).
 pub type DayKey = NaiveDate;

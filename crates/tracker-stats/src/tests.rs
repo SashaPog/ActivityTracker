@@ -8,13 +8,13 @@ use super::*;
 /// start, not the whole history.
 #[test]
 fn range_queries_use_the_end_index() {
-    let conn = crate::db::open_in_memory().expect("db");
+    let conn = tracker_store::open_in_memory().expect("db");
     let clipped = format!("WITH {CLIPPED_MAIN} SELECT sum(dur) FROM clipped");
     for sql in [
         clipped.as_str(),
         strip::STRIP_SQL,
         summary::BACKGROUND_SQL,
-        crate::db::repo::OVERLAPPING_SQL,
+        tracker_store::repo::OVERLAPPING_SQL,
     ] {
         let plan: Vec<String> = conn
             .prepare(&format!("EXPLAIN QUERY PLAN {sql}"))

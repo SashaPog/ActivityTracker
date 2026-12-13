@@ -126,7 +126,7 @@ Test code may be long, repeat data, `unwrap`, and have many asserts. Nesting, pa
 
 #### A generated year
 
-`stats/tests/large_history.rs` checks the statistics on a year of generated segments:
+`tracker-stats/src/tests/large_history.rs` checks the statistics on a year of generated segments:
 
 - **Results:** every total, list and detail list equals a plain sum in Rust over the same segments, for days, a week, a month and the year.
 - **Work:** today and the last week take as many SQLite steps after a year as after 8 days (10 % more are allowed). Steps are counted, not time, so the result doesn't depend on the PC. A new query over a range belongs on the list `queries` there.

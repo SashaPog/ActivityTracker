@@ -2,8 +2,8 @@
 //! (`ts_types.rs`).
 
 use serde::{Deserialize, Serialize};
-use tracker_core::model::{AliasId, AppId};
-use tracker_core::stats::{
+use tracker_base::model::{AliasId, AppId};
+use tracker_stats::{
     BlockTotals, Blocks, DetailEntry, StripBar, StripState, Summary, TimeRange, TopEntry, TopKey,
 };
 

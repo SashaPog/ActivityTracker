@@ -1,10 +1,10 @@
 //! The `settings` table (SPEC §5): JSON values by key.
 
 use rusqlite::{Connection, OptionalExtension};
+use tracker_base::model::AppKind;
+use tracker_base::pause::Pause;
 
-use crate::db::Result;
-use crate::model::AppKind;
-use crate::pause::Pause;
+use crate::Result;
 
 /// Settings key for the current pause (SPEC §6.6): a number is the wall
 /// time it ends (UTC epoch ms), `null` means until resumed; no row means
@@ -247,7 +247,7 @@ pub fn set_dashboard_show_seconds(conn: &Connection, on: bool) -> Result<()> {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::db::open_in_memory;
+    use crate::open_in_memory;
 
     #[test]
     fn popup_seconds_default_on_and_round_trip() {

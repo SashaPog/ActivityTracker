@@ -1,0 +1,19 @@
+[package]
+name = "tracker-base"
+description = "Model, clock, traits and rules shared by all crates of the tracker"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+
+[features]
+# Helpers for the tests of the other crates.
+test-support = []
+
+[dependencies]
+serde_json.workspace = true
+thiserror.workspace = true
+tracing.workspace = true
+
+[lints]
+workspace = true

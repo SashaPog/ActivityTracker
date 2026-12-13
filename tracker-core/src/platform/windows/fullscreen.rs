@@ -6,7 +6,7 @@ use windows::Win32::UI::WindowsAndMessaging::{
     GWL_STYLE, GetWindowLongW, IsZoomed, WS_CAPTION, WS_THICKFRAME,
 };
 
-use crate::model::{Rect, WindowInfo};
+use tracker_base::model::{Rect, WindowInfo};
 
 /// Allowed difference per edge, px.
 const TOLERANCE_PX: i32 = 2;

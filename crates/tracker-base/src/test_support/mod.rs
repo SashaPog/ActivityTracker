@@ -1,4 +1,4 @@
-//! Helpers shared by the tests of several modules.
+//! Helpers shared by the tests of several crates (feature `test-support`).
 
 pub mod rng;
 

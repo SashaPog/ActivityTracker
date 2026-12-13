@@ -2,8 +2,8 @@
 //! these (`ts_types.rs`).
 
 use serde::Serialize;
-use tracker_core::model::{AwayReason, State};
-use tracker_core::stats::{
+use tracker_base::model::{AwayReason, State};
+use tracker_stats::{
     LiveBar, LiveBlocks, LiveDay, LiveNow, LiveOverlay, LiveRow, LiveTotals, NowLabel,
 };
 

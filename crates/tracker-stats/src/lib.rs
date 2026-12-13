@@ -21,8 +21,7 @@ pub use live::{
 pub use range::{TimeRange, day_of, day_range, days_in, month_range, week_range};
 pub use strip::{StripBar, StripState, day_strip};
 pub use summary::{Background, Summary, stats_background, stats_summary};
-pub(crate) use today::site_live_ms;
-pub use today::{TodayStatus, today_status};
+pub use today::{TodayStatus, site_live_ms, today_status};
 pub use top::{Block, TopEntry, TopKey, site_used_ms, stats_top};
 
 /// SQL for the `main`-layer segments overlapping `[?1, ?2)`, each with its
@@ -34,7 +33,7 @@ pub use top::{Block, TopEntry, TopKey, site_used_ms, stats_top};
 /// `INDEXED BY` (task R.0.6): SQLite can't know that the rows after `?1` are
 /// few and the rows before `?2` the whole history, so it may pick the index
 /// on the start and read everything.
-pub(crate) const CLIPPED_MAIN: &str = "clipped AS ( \
+pub const CLIPPED_MAIN: &str = "clipped AS ( \
      SELECT s.*, min(s.end_ms, ?2) - max(s.start_ms, ?1) AS dur, \
             (s.app_id IS NULL AND s.alias_id IS NULL AND NOT s.private) AS desktop \
      FROM segments s INDEXED BY seg_layer_end \

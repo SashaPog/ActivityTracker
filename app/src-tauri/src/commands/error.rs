@@ -2,8 +2,8 @@
 
 use serde::ser::SerializeStruct;
 use serde::{Serialize, Serializer};
-use tracker_core::Error;
-use tracker_core::db::StoreError;
+use tracker_base::Error;
+use tracker_store::StoreError;
 
 /// Error returned by every command, serialized as `{code, message}`.
 ///
@@ -56,6 +56,7 @@ impl From<StoreError> for CommandError {
     fn from(e: StoreError) -> Self {
         match e {
             StoreError::Db(_) | StoreError::SchemaTooNew { .. } => CommandError::Db(e.to_string()),
+            StoreError::File { .. } => CommandError::Internal(e.to_string()),
             StoreError::Base(e) => e.into(),
         }
     }

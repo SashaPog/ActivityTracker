@@ -7,15 +7,15 @@
 
 use chrono::TimeZone;
 use rusqlite::{Connection, OptionalExtension, params};
+use tracker_base::live::LiveSnapshot;
+use tracker_base::model::{AliasId, AppId, SampleKey, State};
+use tracker_stats::{
+    self as stats, Blocks, CLIPPED_MAIN, LiveTotals, NowLabel, Summary, TimeRange, day_of,
+    day_range, live, stats_blocks, stats_summary,
+};
+use tracker_store::Result;
 
 use super::settings::{BlocksItems, CardItems, PillItems};
-use crate::db::Result;
-use crate::live::LiveSnapshot;
-use crate::model::{AliasId, AppId, SampleKey, State};
-use crate::stats::{
-    self, Blocks, CLIPPED_MAIN, LiveTotals, NowLabel, Summary, TimeRange, day_of, day_range, live,
-    stats_blocks, stats_summary,
-};
 
 /// What is in front. `session_ms` and `session_afk_ms` are `None` for
 /// Desktop and Away.
@@ -454,11 +454,11 @@ pub fn blocks_view(d: &OverlayData, items: &BlocksItems) -> BlocksView {
 mod tests {
     use chrono::{FixedOffset, NaiveDate};
     use rusqlite::params;
+    use tracker_base::live::{CurrentFocus, LivePiece};
+    use tracker_base::model::{AliasId, AppId, AwayReason, Layer, TitleId};
+    use tracker_store::{open_in_memory, upsert_app};
 
     use super::*;
-    use crate::db::{open_in_memory, upsert_app};
-    use crate::live::{CurrentFocus, LivePiece};
-    use crate::model::{AliasId, AppId, AwayReason, Layer, TitleId};
 
     const SEC: i64 = 1000;
     const MIN: i64 = 60 * SEC;
@@ -660,9 +660,9 @@ mod tests {
     fn browser_line_has_the_site_and_its_time_today() {
         let d = db();
         let t0 = day_start();
-        let yt = crate::db::repo::upsert_site(&d.conn, "www.youtube.com").expect("site");
-        let gh = crate::db::repo::upsert_site(&d.conn, "github.com").expect("site");
-        let site_seg = |start: i64, end: i64, site: crate::model::SiteId| {
+        let yt = tracker_store::repo::upsert_site(&d.conn, "www.youtube.com").expect("site");
+        let gh = tracker_store::repo::upsert_site(&d.conn, "github.com").expect("site");
+        let site_seg = |start: i64, end: i64, site: tracker_base::model::SiteId| {
             d.conn
                 .execute(
                     "INSERT INTO segments (start_ms, end_ms, layer, state, app_id, site_id) \
@@ -699,9 +699,9 @@ mod tests {
         );
         let t = t0 + 23 * MIN;
         let mut s = snap(t, MIN, key(State::Active, Some(d.code)), false, t);
-        s.session = Some(crate::live::SessionChain {
+        s.session = Some(tracker_base::live::SessionChain {
             start_ms: t0,
-            breaks: vec![crate::live::SessionBreak {
+            breaks: vec![tracker_base::live::SessionBreak {
                 gap_ms: 3 * MIN,
                 start_ms: t,
             }],
@@ -729,7 +729,7 @@ mod tests {
     fn kept_totals_equal_fresh_ones() {
         let d = db();
         let t = day_start() + 60 * MIN;
-        let site = crate::db::repo::upsert_site(&d.conn, "github.com").expect("site");
+        let site = tracker_store::repo::upsert_site(&d.conn, "github.com").expect("site");
         let mut browser = key(State::Active, Some(d.chrome));
         browser.site_id = Some(site);
         let fronts = [
@@ -800,11 +800,11 @@ mod tests {
         let _ = std::fs::remove_dir_all(&dir);
         std::fs::create_dir_all(&dir).expect("mkdir");
         let path = dir.join("tracker.db");
-        let writer = crate::db::open(&path).expect("writer");
+        let writer = tracker_store::open(&path).expect("writer");
         let app = upsert_app(&writer, "thing.exe", None, 0).expect("app").0;
         let t = day_start() + 60 * MIN;
         seg(&writer, t - 10 * MIN, t, "active", Some(app), false);
-        let reader = crate::db::open_read_only(&path).expect("reader");
+        let reader = tracker_store::open_read_only(&path).expect("reader");
         let mut cache = StoredCache::default();
         let s = snap(t, 1000, key(State::Active, Some(app)), false, t);
         assert_eq!(
@@ -1045,10 +1045,10 @@ mod tests {
         let conn = open_in_memory().expect("db");
         let chrome = upsert_app(&conn, "chrome.exe", None, 0).expect("app").0;
         let code = upsert_app(&conn, "code.exe", None, 0).expect("app").0;
-        let yt = crate::db::repo::upsert_site(&conn, "youtube.com").expect("site");
+        let yt = tracker_store::repo::upsert_site(&conn, "youtube.com").expect("site");
         let tz = FixedOffset::east_opt(0).expect("offset");
         let day =
-            crate::stats::day_range(&tz, NaiveDate::from_ymd_opt(2026, 12, 11).expect("date"), 4)
+            tracker_stats::day_range(&tz, NaiveDate::from_ymd_opt(2026, 12, 11).expect("date"), 4)
                 .expect("day");
         let t = |s: i64| day.from_ms + 3_600_000 + s * SEC;
         let seg = |s: i64, e: i64, app: i64, site: Option<i64>| {
@@ -1100,14 +1100,14 @@ mod tests {
         };
         let o =
             overlay_data(&conn, &tz, 4, &snap, None, &mut StoredCache::default()).expect("overlay");
-        let p = crate::stats::today_status(&conn, &tz, t(912), Some(&snap), None).expect("popup");
+        let p = tracker_stats::today_status(&conn, &tz, t(912), Some(&snap), None).expect("popup");
         assert_eq!(o.today.used_ms(), 912 * SEC);
         assert_eq!(p.used_ms, o.today.used_ms());
         let o_site = o.app_line.and_then(|l| l.site);
         assert_eq!(o_site, Some(("youtube.com".into(), 612 * SEC)));
         assert_eq!(p.site, o_site);
         // The dashboard: stored blocks up to settled + the live day's blocks.
-        let stored = crate::stats::stats_blocks(
+        let stored = tracker_stats::stats_blocks(
             &conn,
             TimeRange {
                 from_ms: day.from_ms,
@@ -1121,7 +1121,7 @@ mod tests {
             stored.browser.used_ms() + b.active_ms + b.passive_ms + b.afk_ms + b.pending_ms;
         assert_eq!(o.blocks.browser_ms, dashboard_browser);
         // And the dashboard's site row: stored site + live site row.
-        let site_row = crate::stats::site_used_ms(
+        let site_row = tracker_stats::site_used_ms(
             &conn,
             TimeRange {
                 from_ms: day.from_ms,

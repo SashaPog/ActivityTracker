@@ -7,9 +7,9 @@ use std::collections::BTreeMap;
 use std::sync::{Arc, Mutex, PoisonError};
 
 use serde::Serialize;
+use tracker_base::browsers::{BROWSERS, Browser};
 
 use super::protocol::{AppMessage, ExtMessage, TrackingStatus};
-use crate::browsers::{BROWSERS, Browser};
 
 /// One connection (one native host process, so one browser profile).
 pub type ConnId = u64;

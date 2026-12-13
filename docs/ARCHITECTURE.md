@@ -43,16 +43,21 @@ flowchart LR
 
 | Unit | Role | Depends on |
 |---|---|---|
-| `tracker-core` | Library: model, collector, db, stats, overlay logic, browser protocol and pipe, Win32 code | `windows`, `rusqlite`, `serde`, `chrono`, `tracing`, `thiserror` |
-| `native-host` | stdio ⇄ pipe relay | `tracker-core` (protocol, pipe) |
+| `crates/tracker-base` | What all share: model, clock, traits, rules for sites and browsers, errors, log file | `thiserror`, `tracing`, `serde_json` |
+| `crates/tracker-store` | SQLite: schema, migrations, reads and writes of rows, settings, backup | `tracker-base`, `rusqlite`, `chrono` |
+| `crates/tracker-stats` | Queries over the stored segments, live time on top | `tracker-base`, `tracker-store` |
+| `tracker-core` | The rest until R.11.4: collector, overlay logic, browser protocol and pipe, Win32 code | `windows`, `rusqlite`, `serde`, `chrono`, `tracing`, `thiserror` |
+| `native-host` | stdio ⇄ pipe relay | `tracker-core` (protocol, pipe), `tracker-base` |
 | `app/src-tauri` | Tauri shell: commands, tray, windows, live emitter, browser registration | `tracker-core`, Tauri 2 and 3 plugins (single instance, autostart, global shortcut) |
 | `app/src` | React UI, two entries: `index.html` (dashboard, settings) and `overlay.html` | Tauri API, ECharts |
 | `browser-extension` | MV3 extension, plain JS | Nothing; has its own copy of `tokens.css` |
-| `devtools` | `copy-prod-db`, not shipped | `tracker-core` |
+| `devtools` | `copy-prod-db`, `pnpm db:measure`, `pnpm perf`; not shipped | The crates above |
 
 Lines, including tests: `tracker-core` 22,705; `app/src` 10,241; `app/src-tauri` 4,188; extension 1,312; `devtools` 359; `native-host` 314. Rust is 15,935 lines of code and 11,714 of tests.
 
-## 3. Modules of `tracker-core`
+## 3. Modules
+
+`model`, `browsers`, `web`, `live`, `source`, `pause`, `flavour`, `logging` and `error` are in `tracker-base`; `db` is `tracker-store`, `stats` is `tracker-stats`; the others are in `tracker-core`. Helpers for tests of several crates (fixed random numbers, `HANG`) are in `tracker-base` behind the feature `test-support`.
 
 | Module | Responsibility |
 |---|---|
@@ -64,11 +69,11 @@ Lines, including tests: `tracker-core` 22,705; `app/src` 10,241; `app/src-tauri`
 | `collector` | `mod.rs`: the `Collector`. Parts: `merger` (equal samples → one segment), `state` (active/idle), `pending` (time since the last input), `away`, `browser` (which tab a window shows), `background` (watch and audio layers), `live` (makes the snapshot, sessions). Its tests: `collector/tests.rs`, and 1,000 recorded days in `collector/tests/recorded.rs` ([`QUALITY.md`](QUALITY.md#recorded-days)) |
 | `runtime` | Starts the sampler (`runtime/sampler.rs`) and collector threads, owns the channel, pause and stop. Knows no Win32: the shell (`sources.rs`) creates the sources and attaches them |
 | `browser` | `protocol`, `hub` (connections), `pipe_server`, `registration` (manifest and HKCU keys) |
-| `db` | `schema` (2 migrations), `repo` (writes), `settings`, `backup` |
-| `stats` | `range` (days, weeks), `summary`, `blocks`, `top`, `detail`, `strip`, `today`, `live` (unstored time on top of stored). Tested on a generated year: `stats/tests/large_history.rs` |
+| `db` | `schema` (3 migrations), `repo/` (writes, one file per table), `segment_store` (the trait the collector writes through, and its SQLite side), `settings`, `backup` |
+| `stats` | `range` (days, weeks), `summary`, `blocks`, `top`, `detail`, `strip`, `today`, `live` (unstored time on top of stored). Tested on a generated year: `tests/large_history.rs` |
 | `overlay` | `settings`, `view` (widget contents), `place` (positions) |
 | `platform` | Pure helpers (`audio`, `gamepad`, `input`, `cover`, `process_cache`) and `windows/` with all Win32 code (13 files with `unsafe`) |
-| `pause`, `flavour`, `logging`, `error` | Pause switch, prod/dev names, rotated log, shared error type. Everything that uses the database returns `db::StoreError`, which takes the shared one in |
+| `pause`, `flavour`, `logging`, `error` | Pause switch, prod/dev names, rotated log, shared error type. Everything that uses the database returns `tracker_store::StoreError`, which takes the shared one in |
 
 `privacy/` and `categories/` do not exist yet. Their tables and `segments` columns do, since migration 001.
 
@@ -91,7 +96,7 @@ flowchart TD
 
 There are no cycles. Every module may also use the shared ones: `model`, `browsers`, `web`, `live`, `source`, `pause`, `flavour`, `logging`, `error`. `collector` and `runtime` use `browser` and `platform` until the collector is split (R.12).
 
-Seams that are traits: `HeartbeatSource` and `SystemEventSink` (`source.rs`), `SegmentStore` (`collector/mod.rs`), `Clock` (`model/clock.rs`), `Outbox` (`browser/hub.rs`), `PadProbe` (`platform/gamepad.rs`) and `ProcessProbe` (`platform/process_cache.rs`). Everything else is a direct call to a concrete type.
+Seams that are traits: `HeartbeatSource` and `SystemEventSink` (`source.rs`), `SegmentStore` (`segment_store.rs`), `Clock` (`model/clock.rs`), `Outbox` (`browser/hub.rs`), `PadProbe` (`platform/gamepad.rs`) and `ProcessProbe` (`platform/process_cache.rs`). Everything else is a direct call to a concrete type.
 
 ## 4. Threads
 

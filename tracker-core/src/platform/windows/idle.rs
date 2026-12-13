@@ -2,11 +2,11 @@
 //!
 //! The tick → wall conversion is in [`crate::platform::idle`].
 
+use tracker_base::{Error, Result};
 use windows::Win32::System::SystemInformation::GetTickCount64;
 use windows::Win32::UI::Input::KeyboardAndMouse::{GetLastInputInfo, LASTINPUTINFO};
 
 use crate::platform::idle::last_input_wall_ms;
-use crate::{Error, Result};
 
 /// One `GetLastInputInfo` reading. It includes synthetic input (SPEC §2.2.1).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -50,8 +50,9 @@ pub fn last_input(now_ms: i64) -> Result<OsLastInput> {
 
 #[cfg(test)]
 mod tests {
+    use tracker_base::model::{Clock, SystemClock};
+
     use super::*;
-    use crate::model::{Clock, SystemClock};
 
     #[test]
     fn last_input_is_not_in_the_future() {

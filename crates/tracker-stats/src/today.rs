@@ -3,14 +3,14 @@
 
 use chrono::TimeZone;
 use rusqlite::{Connection, OptionalExtension};
+use tracker_base::live::LiveSnapshot;
+use tracker_base::model::State;
+use tracker_base::web::psl::registrable_domain;
+use tracker_base::web::url::{BROWSER_SITE, QueryAllowlist, normalize};
+use tracker_store::Result;
 
 use super::top::site_used_ms;
 use super::{TimeRange, day_of, day_range, live_overlay, stats_summary};
-use crate::db::Result;
-use crate::live::LiveSnapshot;
-use crate::model::State;
-use crate::web::psl::registrable_domain;
-use crate::web::url::{BROWSER_SITE, QueryAllowlist, normalize};
 
 /// Today's used time and, with a browser tab in front, its site (eTLD+1)
 /// with that site's used time today.
@@ -36,7 +36,7 @@ pub fn today_status<Tz: TimeZone>(
     snap: Option<&LiveSnapshot>,
     popup_url: Option<&str>,
 ) -> Result<TodayStatus> {
-    let hour = crate::db::settings::day_start_hour(conn)?;
+    let hour = tracker_store::settings::day_start_hour(conn)?;
     let day = day_of(tz, now_ms, hour)?;
     let range = day_range(tz, day, hour)?;
     let settled = snap.map_or(now_ms, |s| s.settled_ms);
@@ -85,7 +85,7 @@ fn popup_domain(url: &str) -> Option<String> {
 /// Live used time of `domain` (eTLD+1) in `range`, without away, alias and
 /// private time; the stored part is [`site_used_ms`]. Shared by the popup
 /// status and the overlay's site line.
-pub(crate) fn site_live_ms(
+pub fn site_live_ms(
     conn: &Connection,
     range: TimeRange,
     snap: &LiveSnapshot,
@@ -111,11 +111,11 @@ pub(crate) fn site_live_ms(
 mod tests {
     use chrono::{FixedOffset, NaiveDate};
     use rusqlite::params;
+    use tracker_base::live::{CurrentFocus, LivePiece};
+    use tracker_base::model::{AppId, Layer, SampleKey, SiteId};
+    use tracker_store::{open_in_memory, repo::upsert_site, upsert_app};
 
     use super::*;
-    use crate::db::{open_in_memory, repo::upsert_site, upsert_app};
-    use crate::live::{CurrentFocus, LivePiece};
-    use crate::model::{AppId, Layer, SampleKey, SiteId};
 
     const MIN: i64 = 60_000;
 

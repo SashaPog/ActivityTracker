@@ -13,7 +13,7 @@ describe("extension keys", () => {
       .slice(0, 32)
       .replace(/./g, (c: string) => String.fromCharCode(97 + parseInt(c, 16)));
 
-  it("match the IDs the app registers (tracker-core flavour.rs)", () => {
+  it("match the IDs the app registers (flavour.rs)", () => {
     const root = resolve(import.meta.dirname, "..", "..");
     const manifest = JSON.parse(
       readFileSync(join(root, "browser-extension", "manifest.json"), "utf8"),
@@ -26,7 +26,7 @@ describe("extension keys", () => {
     const devKey = /DEV_KEY =\s*"([^"]+)"/.exec(devScript)?.[1] ?? "";
     expect(idOf(devKey)).toBe("fmfgnfafdjfgjmpdknnoildfbpiigbod");
     const flavour = readFileSync(
-      join(root, "tracker-core", "src", "flavour.rs"),
+      join(root, "crates", "tracker-base", "src", "flavour.rs"),
       "utf8",
     );
     expect(flavour).toContain(`"${idOf(manifest.key)}"`);

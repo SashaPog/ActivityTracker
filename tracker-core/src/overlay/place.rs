@@ -1,8 +1,9 @@
 //! Where the overlay panels go and how big they are (SPEC §9.10). Pure:
 //! monitors and the front window come in as plain rects in physical px.
 
+use tracker_base::model::Rect;
+
 use super::settings::{Corner, Layout, OverlaySettings, Position, WidgetId, Widgets};
-use crate::model::Rect;
 
 /// Window width in logical px: the widest a panel may grow with long names
 /// (task 4.7.1). Panels are at least [`PANEL_MIN_WIDTH`] and fit their text

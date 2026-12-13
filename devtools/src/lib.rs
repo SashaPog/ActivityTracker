@@ -7,11 +7,11 @@ pub mod url_keys;
 use std::path::{Path, PathBuf};
 
 use chrono::{DateTime, Utc};
-use tracker_core::db::DB_FILE;
-use tracker_core::db::Result;
-use tracker_core::db::backup::{BACKUP_DIR, KEEP_BACKUPS, backup_name, backup_to, prune};
-use tracker_core::error::Error;
-use tracker_core::flavour::Flavour;
+use tracker_base::error::Error;
+use tracker_base::flavour::Flavour;
+use tracker_store::DB_FILE;
+use tracker_store::Result;
+use tracker_store::backup::{BACKUP_DIR, KEEP_BACKUPS, backup_name, backup_to, prune};
 
 /// The data dir of `flavour` under `%LOCALAPPDATA%` (Tauri's
 /// `app_local_data_dir`).
@@ -100,7 +100,7 @@ mod tests {
 
         let prod_db = data_dir(&local, Flavour::Prod).join(DB_FILE);
         std::fs::create_dir_all(prod_db.parent().expect("dir")).expect("mkdir");
-        let prod = tracker_core::db::open(&prod_db).expect("prod");
+        let prod = tracker_store::open(&prod_db).expect("prod");
         prod.execute("INSERT INTO titles (text) VALUES ('from prod')", [])
             .expect("row");
 
@@ -108,7 +108,7 @@ mod tests {
         assert_eq!(first.dev_backup, None, "no dev DB to back up");
         assert_eq!(titles(&first.dev_db), ["from prod"]);
 
-        let dev = tracker_core::db::open(&first.dev_db).expect("dev");
+        let dev = tracker_store::open(&first.dev_db).expect("dev");
         dev.execute("INSERT INTO titles (text) VALUES ('dev only')", [])
             .expect("row");
         drop(dev);

@@ -1,12 +1,13 @@
 //! The steps of a random day. What a step was meant to show is noted only if
 //! the collector's answer shows it ([`Day::saw_if`]).
 
+use tracker_base::live::LiveSnapshot;
+use tracker_base::model::{AudioSource, AwayReason, Clock, State, SystemEventKind, WindowInfo};
+
 use super::super::{source, window};
 use super::day::Day;
 use crate::browser::hub::{BrowserEventKind, ConnId};
 use crate::browser::protocol::{AudibleTab, ExtMessage};
-use crate::live::LiveSnapshot;
-use crate::model::{AudioSource, AwayReason, Clock, State, SystemEventKind, WindowInfo};
 
 /// Address and title of the tabs.
 const TABS: &[(&str, &str)] = &[

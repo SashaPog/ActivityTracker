@@ -4,8 +4,8 @@
 //! layer and decides, per sample, whether it extends that segment or closes it
 //! and starts a new one.
 
-use crate::db::Result;
-use crate::model::{HEARTBEAT_MS, PassiveReason, SampleKey, Segment, SegmentId};
+use tracker_base::model::{HEARTBEAT_MS, PassiveReason, SampleKey, Segment, SegmentId};
+use tracker_store::Result;
 
 /// The largest gap (`sample.ts - open.end_ms`) that still merges (SPEC §3.2).
 pub const MERGE_GAP_MS: i64 = 3000;
@@ -92,8 +92,9 @@ impl Merger {
 
 #[cfg(test)]
 mod tests {
+    use tracker_base::model::{AppId, Layer, State, TitleId};
+
     use super::*;
-    use crate::model::{AppId, Layer, State, TitleId};
 
     const T0: i64 = 1_765_000_000_000;
 

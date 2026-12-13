@@ -1,9 +1,9 @@
 //! `stats_summary` (SPEC §8): `main`-layer totals per state in a range.
 
 use rusqlite::{Connection, params};
+use tracker_store::Result;
 
 use super::{CLIPPED_MAIN, TimeRange};
-use crate::db::Result;
 
 /// `main`-layer time per state in a range, in ms. Background layers are
 /// never included (SPEC §8). Desktop time (no app) is in no state total; it
@@ -87,11 +87,11 @@ pub fn stats_background(conn: &Connection, range: TimeRange) -> Result<Backgroun
 #[cfg(test)]
 mod tests {
     use chrono::{FixedOffset, NaiveDate};
+    use tracker_store::open_in_memory;
 
     use super::*;
-    use crate::db::open_in_memory;
-    use crate::stats::day_range;
-    use crate::stats::fixture::Seg;
+    use crate::day_range;
+    use crate::fixture::Seg;
 
     const MIN: i64 = 60_000;
     const HOUR: i64 = 60 * MIN;
@@ -103,7 +103,7 @@ mod tests {
     /// A database with one app, [`APP`].
     fn db() -> Connection {
         let conn = open_in_memory().expect("db");
-        let id = crate::db::upsert_app(&conn, "code.exe", None, 0).expect("app");
+        let id = tracker_store::upsert_app(&conn, "code.exe", None, 0).expect("app");
         assert_eq!(id.0, APP);
         conn
     }

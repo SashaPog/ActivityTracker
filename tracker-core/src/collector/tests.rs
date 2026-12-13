@@ -2,10 +2,14 @@
 
 mod recorded;
 
+use rusqlite::Connection;
+use tracker_base::live::LiveSnapshot;
+use tracker_base::model::SegmentId;
+use tracker_base::model::{Clock, FakeClock, Rect};
+use tracker_store::open_in_memory;
+use tracker_store::repo;
+
 use super::*;
-use crate::db::open_in_memory;
-use crate::live::LiveSnapshot;
-use crate::model::{Clock, FakeClock, Rect};
 
 const T0: i64 = 1_765_000_000_000;
 
@@ -35,7 +39,7 @@ struct Harness<S = Connection> {
     audio: bool,
     fullscreen: bool,
     mic: bool,
-    others: std::sync::Arc<[crate::model::AudioSource]>,
+    others: std::sync::Arc<[tracker_base::model::AudioSource]>,
 }
 
 impl Harness {
@@ -694,11 +698,11 @@ fn case13_an_apps_own_threshold_beats_its_kinds() {
 #[test]
 fn the_desktop_follows_the_global_threshold_setting() {
     let mut h = Harness::new();
-    let t = crate::db::settings::AfkThresholds {
+    let t = tracker_store::settings::AfkThresholds {
         default_s: 60,
         ..Default::default()
     };
-    crate::db::settings::set_afk_thresholds(h.collector.store(), t).expect("settings");
+    tracker_store::settings::set_afk_thresholds(h.collector.store(), t).expect("settings");
     h.tick(None, true);
     h.ticks(70, None, false);
     assert_eq!(h.states(), [st(0, 71, "afk", 0)]);
@@ -839,7 +843,7 @@ impl SegmentStore for CountingStore {
 
     fn write_segments(&mut self, segs: &[Segment]) -> Result<Vec<SegmentId>> {
         if self.fail {
-            return Err(crate::error::Error::Invariant("disk full".into()).into());
+            return Err(tracker_base::error::Error::Invariant("disk full".into()).into());
         }
         self.counted(|c| c.write_segments(segs))
     }
@@ -1443,8 +1447,9 @@ fn repeated_events_change_nothing() {
 
 // ---- SPEC §4.4 case 14: background layers ------------------------------
 
+use tracker_base::model::{AudioSource, SideWindow};
+
 use crate::browser::protocol::AudibleTab;
-use crate::model::{AudioSource, SideWindow};
 
 /// An audible app; its windows as `(hwnd, monitor, area, title)`. The
 /// window in front ([`window`]) is hwnd 1 on monitor 1.
@@ -1787,9 +1792,9 @@ fn background_goes_on_while_pending_and_after_the_threshold() {
             // Every second counts, also before it is stored.
             let live = h.collector.live_snapshot();
             let (from, to) = (T0 + 1000, T0 + (s + 1) * 1000);
-            let stored = crate::stats::stats_background(
+            let stored = tracker_stats::stats_background(
                 h.collector.store(),
-                crate::stats::TimeRange {
+                tracker_stats::TimeRange {
                     from_ms: from,
                     to_ms: live.settled_ms.max(from),
                 },
@@ -2034,10 +2039,10 @@ fn live_secs(snap: &LiveSnapshot) -> Vec<(State, bool, i64)> {
 }
 
 /// Stored `main` time per state before `until`, in seconds.
-fn stored_secs(conn: &Connection, until: i64) -> crate::stats::Summary {
-    crate::stats::stats_summary(
+fn stored_secs(conn: &Connection, until: i64) -> tracker_stats::Summary {
+    tracker_stats::stats_summary(
         conn,
-        crate::stats::TimeRange {
+        tracker_stats::TimeRange {
             from_ms: T0 - 3_600_000,
             to_ms: until,
         },
@@ -2177,7 +2182,7 @@ fn stored_before_settled_plus_live_is_all_recorded_time() {
 /// settled point plus the live overlay. Returns (used, sum of the state
 /// parts, sum of the three blocks, all recorded time incl. away/desktop).
 fn shown_totals(h: &Harness) -> (i64, i64, i64, i64) {
-    use crate::stats::{TimeRange, live_overlay, stats_blocks, stats_summary};
+    use tracker_stats::{TimeRange, live_overlay, stats_blocks, stats_summary};
     let tz = chrono::FixedOffset::east_opt(0).expect("utc");
     let snap = h.collector.live_snapshot();
     let conn = h.collector.store();
@@ -2240,11 +2245,11 @@ fn live_used_time_adds_up_every_second_across_blocks() {
     assert_eq!(steps, 295);
 
     h.collector.flush().expect("flush");
-    let all = crate::stats::TimeRange {
+    let all = tracker_stats::TimeRange {
         from_ms: T0,
         to_ms: T0 + 3_600_000,
     };
-    let b = crate::stats::stats_blocks(h.collector.store(), all).expect("blocks");
+    let b = tracker_stats::stats_blocks(h.collector.store(), all).expect("blocks");
     assert_eq!(b.apps.used_ms(), 30_000);
     assert_eq!(b.browser.used_ms(), 30_000);
     assert!(b.games.afk_ms > 0 && b.games.active_ms > 0);

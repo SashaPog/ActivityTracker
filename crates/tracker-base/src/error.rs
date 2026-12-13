@@ -1,5 +1,5 @@
 //! The shared error type. It knows nothing of SQLite: the store has its own
-//! ([`crate::db::StoreError`]), which takes this one in.
+//! (`tracker_store::StoreError`), which takes this one in.
 
 use thiserror::Error;
 

@@ -2,8 +2,8 @@
 //! TypeScript types are generated from these (`ts_types.rs`).
 
 use serde::{Deserialize, Serialize};
-use tracker_core::model::{AppKind, PassivePolicy};
-use tracker_core::stats::Block;
+use tracker_base::model::{AppKind, PassivePolicy};
+use tracker_stats::Block;
 
 /// A stats range (SPEC §9.9): explicit `{from_ms, to_ms}`, or the day, week
 /// or month containing a `DayKey` (`"YYYY-MM-DD"`), resolved in the local

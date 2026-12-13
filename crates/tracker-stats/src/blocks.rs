@@ -2,9 +2,9 @@
 //! Compact view's big numbers.
 
 use rusqlite::{Connection, params};
+use tracker_store::Result;
 
 use super::{CLIPPED_MAIN, TimeRange};
-use crate::db::Result;
 
 /// A block's time per state in ms.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
@@ -69,9 +69,10 @@ pub fn stats_blocks(conn: &Connection, range: TimeRange) -> Result<Blocks> {
 
 #[cfg(test)]
 mod tests {
+    use tracker_store::{open_in_memory, upsert_app};
+
     use super::*;
-    use crate::db::{open_in_memory, upsert_app};
-    use crate::stats::fixture::Seg;
+    use crate::fixture::Seg;
 
     const MIN: i64 = 60_000;
     const HOUR: i64 = 60 * MIN;

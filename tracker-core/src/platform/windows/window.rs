@@ -6,6 +6,7 @@
 
 use std::ffi::c_void;
 
+use tracker_base::model::{Rect, WindowInfo};
 use windows::Win32::Foundation::{HWND, LPARAM, RECT};
 use windows::Win32::Graphics::Dwm::{DWMWA_EXTENDED_FRAME_BOUNDS, DwmGetWindowAttribute};
 use windows::Win32::Graphics::Gdi::{MONITOR_DEFAULTTONEAREST, MonitorFromWindow};
@@ -16,7 +17,6 @@ use windows::Win32::UI::WindowsAndMessaging::{
 use windows::core::BOOL;
 
 use super::process::ProcessResolver;
-use crate::model::{Rect, WindowInfo};
 
 /// Exe that hosts UWP app windows.
 pub(super) const UWP_HOST_EXE: &str = "applicationframehost.exe";

@@ -4,10 +4,10 @@
 //! segment list.
 
 use rusqlite::{Connection, params};
+use tracker_base::error::Error;
+use tracker_store::Result;
 
 use super::TimeRange;
-use crate::db::Result;
-use crate::error::Error;
 
 /// Segments of the same state at most this far apart join one bar (sampler
 /// jitter between consecutive segments is not a visible gap).
@@ -83,11 +83,11 @@ pub fn day_strip(conn: &Connection, range: TimeRange) -> Result<Vec<StripBar>> {
 #[cfg(test)]
 mod tests {
     use chrono::{FixedOffset, NaiveDate};
+    use tracker_store::open_in_memory;
 
     use super::*;
-    use crate::db::open_in_memory;
-    use crate::stats::day_range;
-    use crate::stats::fixture::Seg;
+    use crate::day_range;
+    use crate::fixture::Seg;
 
     const SEC: i64 = 1_000;
     const MIN: i64 = 60 * SEC;
@@ -96,7 +96,7 @@ mod tests {
 
     fn db() -> Connection {
         let conn = open_in_memory().expect("db");
-        let id = crate::db::upsert_app(&conn, "code.exe", None, 0).expect("app");
+        let id = tracker_store::upsert_app(&conn, "code.exe", None, 0).expect("app");
         assert_eq!(id.0, APP);
         conn
     }

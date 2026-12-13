@@ -27,6 +27,7 @@ impl Rng {
     }
 
     pub fn pick<'a, T>(&mut self, from: &'a [T]) -> &'a T {
-        &from[self.range(0, from.len() as u64 - 1) as usize]
+        let i = self.range(0, from.len() as u64 - 1) as usize;
+        from.get(i).unwrap_or_else(|| unreachable!())
     }
 }

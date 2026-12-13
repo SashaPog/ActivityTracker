@@ -6,13 +6,13 @@ use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
 use tauri::{AppHandle, Manager};
+use tracker_base::flavour::Flavour;
+use tracker_base::pause::Pause;
 use tracker_core::browser::hub::{BrowserEvent, BrowserHub};
 use tracker_core::browser::hub::{BrowserLink, browser_links};
 use tracker_core::browser::protocol::{SiteStatus, TrackingStatus};
 use tracker_core::browser::registration::{self, HOST_EXE};
-use tracker_core::flavour::Flavour;
-use tracker_core::pause::Pause;
-use tracker_core::stats::{self, TodayStatus};
+use tracker_stats::{self as stats, TodayStatus};
 
 /// Browser link state shared with commands.
 pub struct Browser {
@@ -53,7 +53,7 @@ fn popup_seconds(app: &AppHandle) -> bool {
     let Ok(conn) = tracker.reader.lock() else {
         return true;
     };
-    tracker_core::db::settings::popup_show_seconds(&conn).unwrap_or(true)
+    tracker_store::settings::popup_show_seconds(&conn).unwrap_or(true)
 }
 
 /// The tracking status the extension sees (§7.3); `popup_url` is the
@@ -130,7 +130,7 @@ pub fn init(app: &AppHandle, flavour: Flavour, data_dir: &Path) {
 
 #[cfg(windows)]
 fn start_server(app: &AppHandle, flavour: Flavour, hub: &Arc<BrowserHub>) {
-    use tracker_core::model::SystemClock;
+    use tracker_base::model::SystemClock;
     use tracker_core::platform::windows::pipe::current_user_sid;
 
     let sid = match current_user_sid() {
@@ -265,8 +265,8 @@ pub fn browser_set_popup_seconds(
 ) -> Result<(), crate::commands::CommandError> {
     let tracker = app.state::<crate::Tracker>();
     // The reader is read-only; a short-lived writer is fine for a rare edit.
-    let conn = tracker_core::db::open(&tracker.db_path)?;
-    tracker_core::db::settings::set_popup_show_seconds(&conn, on)?;
+    let conn = tracker_store::open(&tracker.db_path)?;
+    tracker_store::settings::set_popup_show_seconds(&conn, on)?;
     broadcast_status(&app);
     Ok(())
 }

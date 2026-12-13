@@ -369,7 +369,7 @@ Added in R.9 (2026-12-12). Every finding is fixed, has a task in [`TASKS.md`](TA
 | D1 | R.12.1–R.12.6 |
 | D2 | R.12.5 |
 | D3 | R.15.3 |
-| D4 | R.11.2 |
+| D4 | Fixed in R.11.2 |
 | D5 | R.14.2 |
 | D6 | The parts get their use: aliases and quick add in 6.2–6.6, genre in 7.10, categories in 7.1 |
 | A1 | R.15.2, R.15.3, R.15.5–R.15.7, R.17.2 |
@@ -385,7 +385,7 @@ Added in R.9 (2026-12-12). Every finding is fixed, has a task in [`TASKS.md`](TA
 | R4 | R.14.1 |
 | R5 | R.12.3 |
 | R7 | R.15.4 |
-| R8 | R.11.2 |
+| R8 | Fixed in R.11.2 |
 | R9 | R.15.4, R.16.3, R.19.1 |
 | O1 | Fixed in R.0.2 |
 | O2 | 7.9; until then the spec marks both as planned (R.11.5) |
@@ -411,7 +411,7 @@ Added in R.9 (2026-12-12). Every finding is fixed, has a task in [`TASKS.md`](TA
 | T3 | R.2.2 (types); the rest R.16.2 |
 | T4 | Fixed in R.10.3 |
 | T5 | Fixed in R.10.4 |
-| T6 | R.11.2 (all crates), 6.3 |
+| T6 | All crates since R.11.2; 6.3 |
 | T7 | Fixed in R.10.1 |
 | L1, L3 | Fixed in R.0 |
 | L2, L4 | R.19.2 |

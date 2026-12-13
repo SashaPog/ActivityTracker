@@ -33,7 +33,7 @@
 //! (apps, titles) are written when first seen, since segments need their ids.
 //!
 //! Storage is behind [`SegmentStore`]; the real implementation is a SQLite
-//! [`Connection`], which tests open in memory.
+//! connection, which tests open in memory.
 
 pub mod away;
 pub mod background;
@@ -43,20 +43,18 @@ pub mod merger;
 pub mod pending;
 pub mod state;
 
-use rusqlite::Connection;
+use background::{BgLayer, BgRef};
+use tracker_base::browsers::names_of;
+use tracker_base::model::{
+    AppId, AwayReason, HEARTBEAT_MS, Heartbeat, IdleRules, Layer, PassiveReason, SampleKey,
+    Segment, SiteId, State, SystemEvent, SystemEventKind, TitleId, UrlId, WindowInfo,
+};
+use tracker_base::web::url::{Normalized, QueryAllowlist, normalize};
+use tracker_store::Result;
+use tracker_store::SegmentStore;
 
 use crate::browser::hub::BrowserEvent;
-use crate::browsers::names_of;
-use crate::db::Result;
-use crate::db::repo;
-use crate::model::{
-    AppId, AwayReason, HEARTBEAT_MS, Heartbeat, IdleRules, Layer, PassiveReason, SampleKey,
-    Segment, SegmentId, SiteId, State, SystemEvent, SystemEventKind, TitleId, UrlId, WindowInfo,
-};
 use crate::platform::input::recent_synthetic_age;
-use crate::web::url::{Normalized, QueryAllowlist, normalize};
-
-use background::{BgLayer, BgRef};
 
 pub use away::AwayFlags;
 pub use browser::{Attribution, BrowserTabs};
@@ -68,7 +66,7 @@ pub use state::{Eval, Phase, StateMachine};
 /// Default passive cap (SPEC §4.2.1): idle time is `afk` once the last input
 /// is longer ago than this.
 pub const DEFAULT_PASSIVE_CAP_MS: i64 =
-    crate::db::settings::DEFAULT_PASSIVE_CAP_H as i64 * 3_600_000;
+    tracker_store::settings::DEFAULT_PASSIVE_CAP_H as i64 * 3_600_000;
 
 /// Batched segment writes are flushed at most this often, in monotonic
 /// heartbeat time (SPEC §3.2).
@@ -81,74 +79,6 @@ pub const UNKNOWN_AWAY_GAP_MS: i64 = 60_000;
 /// Wall and monotonic deltas differing by more than this are a clock change
 /// (SPEC §2.3).
 pub const CLOCK_JUMP_MS: u64 = 5000;
-
-/// What the collector needs from storage.
-pub trait SegmentStore {
-    /// Id of the app `exe_name`; `exe_path` is empty when unknown. A
-    /// `description` (FileDescription) becomes the app's display name while
-    /// it has none.
-    fn app_id(
-        &mut self,
-        exe_name: &str,
-        exe_path: &str,
-        description: Option<&str>,
-        now_ms: i64,
-    ) -> Result<AppId>;
-    /// How idle time in `app` is judged; `None`: the desktop (SPEC §4.2).
-    fn idle_rules(&mut self, app: Option<AppId>) -> Result<IdleRules>;
-    /// Id of a non-empty window title.
-    fn title_id(&mut self, text: &str) -> Result<TitleId>;
-    /// Ids of a site and, if given, a normalized URL on it (SPEC §5.1).
-    fn url_ids(&mut self, site: &str, url: Option<&str>) -> Result<(SiteId, Option<UrlId>)>;
-    /// Writes `segs` in one transaction: a segment with an id has its end
-    /// updated, one without is inserted. Returns their ids in order; on error
-    /// nothing is written.
-    fn write_segments(&mut self, segs: &[Segment]) -> Result<Vec<SegmentId>>;
-    /// Atomically replaces the stored time covered by `segs` with `segs`
-    /// (retroactive rewrite); returns their new ids in order.
-    fn replace_segments(&mut self, segs: &[Segment]) -> Result<Vec<SegmentId>>;
-}
-
-impl SegmentStore for Connection {
-    fn app_id(
-        &mut self,
-        exe_name: &str,
-        exe_path: &str,
-        description: Option<&str>,
-        now_ms: i64,
-    ) -> Result<AppId> {
-        let path = (!exe_path.is_empty()).then_some(exe_path);
-        let id = repo::upsert_app(self, exe_name, path, now_ms)?;
-        if let Some(name) = description {
-            repo::set_display_name_if_missing(self, id, name)?;
-        }
-        Ok(id)
-    }
-
-    fn idle_rules(&mut self, app: Option<AppId>) -> Result<IdleRules> {
-        repo::idle_rules(self, app)
-    }
-
-    fn title_id(&mut self, text: &str) -> Result<TitleId> {
-        repo::upsert_title(self, text)
-    }
-
-    fn url_ids(&mut self, site: &str, url: Option<&str>) -> Result<(SiteId, Option<UrlId>)> {
-        let site_id = repo::upsert_site(self, site)?;
-        let url_id = url
-            .map(|u| repo::upsert_url(self, site_id, u))
-            .transpose()?;
-        Ok((site_id, url_id))
-    }
-
-    fn write_segments(&mut self, segs: &[Segment]) -> Result<Vec<SegmentId>> {
-        repo::write_segments(self, segs)
-    }
-
-    fn replace_segments(&mut self, segs: &[Segment]) -> Result<Vec<SegmentId>> {
-        repo::replace_segments(self, segs)
-    }
-}
 
 /// Dictionary ids of the last focused window, so a steady window costs three
 /// string compares per tick instead of DB lookups.
@@ -967,7 +897,7 @@ impl<S: SegmentStore> Collector<S> {
     ) -> Result<(Option<SiteId>, Option<UrlId>, Option<TitleId>)> {
         // "(170) Song - YouTube" is stored as "Song - YouTube" (task 4.10.3);
         // the cache below keeps the raw title for its cheap compare.
-        let stored_title = crate::web::title::strip_counter(title);
+        let stored_title = tracker_base::web::title::strip_counter(title);
         let title_id = if stored_title.is_empty() {
             None
         } else {

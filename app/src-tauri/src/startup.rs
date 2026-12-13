@@ -4,8 +4,8 @@
 
 use std::path::Path;
 
-use tracker_core::db::StoreError;
 use tracker_core::platform::error_box;
+use tracker_store::StoreError;
 
 const CAPTION: &str = "Activity Tracker";
 
@@ -67,16 +67,16 @@ mod tests {
         ));
         let _ = std::fs::remove_dir_all(&dir);
         std::fs::create_dir_all(&dir).expect("mkdir");
-        dir.join(tracker_core::db::DB_FILE)
+        dir.join(tracker_store::DB_FILE)
     }
 
     fn start(db: &Path) -> (Step, StoreError) {
         let now = chrono::Utc::now();
-        match tracker_core::db::backup::backup_before_upgrade(db, "9.9.9", now) {
+        match tracker_store::backup::backup_before_upgrade(db, "9.9.9", now) {
             Err(e) => (Step::Backup, e),
             Ok(_) => (
                 Step::Open,
-                tracker_core::db::open(db).expect_err("must not open"),
+                tracker_store::open(db).expect_err("must not open"),
             ),
         }
     }
@@ -101,7 +101,7 @@ mod tests {
     #[test]
     fn a_database_from_a_newer_version_asks_for_an_update_and_makes_no_backup() {
         let db = temp_db("newer");
-        let conn = tracker_core::db::open(&db).expect("open");
+        let conn = tracker_store::open(&db).expect("open");
         conn.pragma_update(None, "user_version", 999).expect("bump");
         drop(conn);
         let (step, e) = start(&db);
@@ -115,7 +115,7 @@ mod tests {
 
     #[test]
     fn other_errors_say_which_step_failed() {
-        let e = StoreError::from(tracker_core::Error::Invariant("disk".into()));
+        let e = StoreError::from(tracker_base::Error::Invariant("disk".into()));
         let dir = Path::new("data");
         assert!(message(Step::Backup, &e, dir).starts_with("Could not back up"));
         assert!(message(Step::Open, &e, dir).starts_with("The database can't be opened"));

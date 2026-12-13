@@ -1,0 +1,17 @@
+//! What every crate of the tracker shares: the model, the clock, the traits
+//! between the parts, and the rules for sites and browsers. Uses nothing else
+//! of ours, and no database.
+
+pub mod browsers;
+pub mod error;
+pub mod flavour;
+pub mod live;
+pub mod logging;
+pub mod model;
+pub mod pause;
+pub mod source;
+#[cfg(any(test, feature = "test-support"))]
+pub mod test_support;
+pub mod web;
+
+pub use error::{Error, Result};

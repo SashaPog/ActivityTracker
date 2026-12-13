@@ -10,14 +10,14 @@ use std::sync::Arc;
 use std::sync::atomic::{AtomicU64, Ordering};
 
 use rusqlite::Connection;
-
-use super::super::*;
-use crate::db;
-use crate::db::Result;
-use crate::model::{
+use tracker_base::model::{
     AliasId, AppId, AppKind, AwayReason, Layer, SampleKey, Segment, SiteId, State, TitleId, UrlId,
 };
-use crate::tests::rng::Rng;
+use tracker_base::test_support::rng::Rng;
+use tracker_store as db;
+use tracker_store::Result;
+
+use super::super::*;
 
 const HOUR: i64 = 3_600_000;
 const DAY: i64 = 24 * HOUR;

@@ -5,11 +5,11 @@
 //! before it, which is dropped; the crossing tick resolves what is left into
 //! `passive`/`afk` segments for the retroactive rewrite.
 
-use crate::collector::merger::MERGE_GAP_MS;
-use crate::db::Result;
-use crate::model::{HEARTBEAT_MS, PassiveReason, SampleKey, Segment};
+use tracker_base::model::{HEARTBEAT_MS, PassiveReason, SampleKey, Segment};
+use tracker_store::Result;
 
 use super::state::idle_state;
+use crate::collector::merger::MERGE_GAP_MS;
 
 /// Most runs kept (SPEC §4.3: `T_max` = 1800 s of 1 s samples). When full,
 /// the oldest run is dropped and stays `active`.
@@ -109,8 +109,9 @@ impl Pending {
 
 #[cfg(test)]
 mod tests {
+    use tracker_base::model::{AppId, Layer, State, TitleId};
+
     use super::*;
-    use crate::model::{AppId, Layer, State, TitleId};
 
     fn key(app: i64) -> SampleKey {
         SampleKey {

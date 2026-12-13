@@ -5,10 +5,10 @@ use std::collections::HashMap;
 use std::fmt::Write as _;
 
 use rusqlite::Connection;
+use tracker_base::live::LiveSnapshot;
+use tracker_base::model::SampleKey;
 
 use super::super::T0;
-use crate::live::LiveSnapshot;
-use crate::model::SampleKey;
 
 /// FNV-1a, 64 bit: the same on every PC and with every compiler.
 pub struct Fingerprint(pub u64);

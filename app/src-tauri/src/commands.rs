@@ -10,10 +10,10 @@ use chrono::{Local, NaiveDate, TimeZone};
 use rusqlite::Connection;
 use serde::Serialize;
 use tauri::State;
-use tracker_core::db::settings::{AfkThresholds, MAX_AFK_S, MIN_AFK_S};
-use tracker_core::model::{AppId, PassivePolicy};
-use tracker_core::stats::range::DayKey;
-use tracker_core::stats::{self, TimeRange};
+use tracker_base::model::{AppId, PassivePolicy};
+use tracker_stats::range::DayKey;
+use tracker_stats::{self as stats, TimeRange};
+use tracker_store::settings::{AfkThresholds, MAX_AFK_S, MIN_AFK_S};
 
 use crate::Tracker;
 
@@ -115,7 +115,7 @@ fn summary_in<Tz: TimeZone>(
     range: &RangeArg,
     until: Option<i64>,
 ) -> CmdResult<SummaryDto> {
-    let r = resolve_range(range, tz, tracker_core::db::settings::day_start_hour(conn)?)?;
+    let r = resolve_range(range, tz, tracker_store::settings::day_start_hour(conn)?)?;
     Ok(SummaryDto::new(
         r,
         stats::stats_summary(conn, clip_until(r, until))?,
@@ -128,7 +128,7 @@ fn background_in<Tz: TimeZone>(
     range: &RangeArg,
     until: Option<i64>,
 ) -> CmdResult<BackgroundDto> {
-    let r = resolve_range(range, tz, tracker_core::db::settings::day_start_hour(conn)?)?;
+    let r = resolve_range(range, tz, tracker_store::settings::day_start_hour(conn)?)?;
     let b = stats::stats_background(conn, clip_until(r, until))?;
     Ok(BackgroundDto {
         range: r.into(),
@@ -143,7 +143,7 @@ fn blocks_in<Tz: TimeZone>(
     range: &RangeArg,
     until: Option<i64>,
 ) -> CmdResult<BlocksDto> {
-    let r = resolve_range(range, tz, tracker_core::db::settings::day_start_hour(conn)?)?;
+    let r = resolve_range(range, tz, tracker_store::settings::day_start_hour(conn)?)?;
     Ok(BlocksDto::new(
         r,
         stats::stats_blocks(conn, clip_until(r, until))?,
@@ -159,7 +159,7 @@ fn top_in<Tz: TimeZone>(
     limit: u32,
 ) -> CmdResult<TopDto> {
     let limit = check_limit(limit)?;
-    let r = resolve_range(range, tz, tracker_core::db::settings::day_start_hour(conn)?)?;
+    let r = resolve_range(range, tz, tracker_store::settings::day_start_hour(conn)?)?;
     let top = stats::stats_top(conn, clip_until(r, until), block.into(), limit)?;
     Ok(TopDto {
         range: r.into(),
@@ -178,7 +178,7 @@ fn detail_in<Tz: TimeZone>(
     limit: u32,
 ) -> CmdResult<DetailDto> {
     let limit = check_limit(limit)?;
-    let r = resolve_range(range, tz, tracker_core::db::settings::day_start_hour(conn)?)?;
+    let r = resolve_range(range, tz, tracker_store::settings::day_start_hour(conn)?)?;
     let list =
         stats::stats_block_detail(conn, clip_until(r, until), block.into(), &key.into(), limit)?;
     Ok(DetailDto {
@@ -194,7 +194,7 @@ fn strips_in<Tz: TimeZone>(
     range: &RangeArg,
     until: Option<i64>,
 ) -> CmdResult<StripsDto> {
-    let hour = tracker_core::db::settings::day_start_hour(conn)?;
+    let hour = tracker_store::settings::day_start_hour(conn)?;
     let r = resolve_range(range, tz, hour)?;
     let days = stats::days_in(tz, r, hour, MAX_STRIP_DAYS)?.ok_or_else(|| {
         CommandError::InvalidArgument(format!("range spans more than {MAX_STRIP_DAYS} days"))
@@ -226,12 +226,12 @@ fn strips_in<Tz: TimeZone>(
 }
 
 fn set_app_kind_in(conn: &Connection, id: i64, kind: Option<AppKindArg>) -> CmdResult<()> {
-    tracker_core::db::set_app_kind(conn, AppId(id), kind.map(Into::into))?;
+    tracker_store::set_app_kind(conn, AppId(id), kind.map(Into::into))?;
     Ok(())
 }
 
 fn check_passive_cap(hours: u32) -> CmdResult<u32> {
-    let max = tracker_core::db::settings::MAX_PASSIVE_CAP_H;
+    let max = tracker_store::settings::MAX_PASSIVE_CAP_H;
     if (1..=max).contains(&hours) {
         Ok(hours)
     } else {
@@ -257,7 +257,7 @@ fn set_afk_thresholds_in(conn: &Connection, t: AfkThresholdsDto) -> CmdResult<()
         browser_s: check_afk_s(t.browser_s)?,
         game_s: check_afk_s(t.game_s)?,
     };
-    tracker_core::db::settings::set_afk_thresholds(conn, t)?;
+    tracker_store::settings::set_afk_thresholds(conn, t)?;
     Ok(())
 }
 
@@ -268,7 +268,7 @@ fn update_app_in(
     policy: Option<PolicyArg>,
 ) -> CmdResult<()> {
     let threshold_s = threshold_s.map(check_afk_s).transpose()?;
-    tracker_core::db::set_app_idle(conn, AppId(id), threshold_s, policy.map(Into::into))?;
+    tracker_store::set_app_idle(conn, AppId(id), threshold_s, policy.map(Into::into))?;
     Ok(())
 }
 
@@ -276,8 +276,8 @@ fn update_app_in(
 const APPS_USED_OVER_MS: i64 = 30 * 24 * 3_600_000;
 
 fn apps_in(conn: &Connection, now_ms: i64) -> CmdResult<Vec<AppDto>> {
-    let afk = tracker_core::db::settings::afk_thresholds(conn)?;
-    let apps = tracker_core::db::list_apps(conn, now_ms.saturating_sub(APPS_USED_OVER_MS))?;
+    let afk = tracker_store::settings::afk_thresholds(conn)?;
+    let apps = tracker_store::list_apps(conn, now_ms.saturating_sub(APPS_USED_OVER_MS))?;
     Ok(apps
         .into_iter()
         .map(|a| AppDto {
@@ -296,11 +296,11 @@ fn apps_in(conn: &Connection, now_ms: i64) -> CmdResult<Vec<AppDto>> {
 }
 
 fn settings_in(conn: &Connection) -> CmdResult<SettingsDto> {
-    let afk = tracker_core::db::settings::afk_thresholds(conn)?;
+    let afk = tracker_store::settings::afk_thresholds(conn)?;
     Ok(SettingsDto {
-        day_start_hour: tracker_core::db::settings::day_start_hour(conn)?,
-        show_seconds: tracker_core::db::settings::dashboard_show_seconds(conn)?,
-        passive_cap_h: tracker_core::db::settings::passive_cap_h(conn)?,
+        day_start_hour: tracker_store::settings::day_start_hour(conn)?,
+        show_seconds: tracker_store::settings::dashboard_show_seconds(conn)?,
+        passive_cap_h: tracker_store::settings::passive_cap_h(conn)?,
         afk: AfkThresholdsDto {
             default_s: afk.default_s,
             browser_s: afk.browser_s,
@@ -310,7 +310,7 @@ fn settings_in(conn: &Connection) -> CmdResult<SettingsDto> {
 }
 
 fn current_day_in<Tz: TimeZone>(conn: &Connection, tz: &Tz, now_ms: i64) -> CmdResult<String> {
-    let hour = tracker_core::db::settings::day_start_hour(conn)?;
+    let hour = tracker_store::settings::day_start_hour(conn)?;
     Ok(format_day(stats::day_of(tz, now_ms, hour)?))
 }
 
@@ -413,8 +413,8 @@ pub fn settings_get(tracker: State<'_, Tracker>) -> CmdResult<SettingsDto> {
 #[tauri::command]
 pub fn settings_set_show_seconds(tracker: State<'_, Tracker>, on: bool) -> CmdResult<()> {
     // The reader is read-only; a short-lived writer is fine for a rare edit.
-    let conn = tracker_core::db::open(&tracker.db_path)?;
-    tracker_core::db::settings::set_dashboard_show_seconds(&conn, on)?;
+    let conn = tracker_store::open(&tracker.db_path)?;
+    tracker_store::settings::set_dashboard_show_seconds(&conn, on)?;
     Ok(())
 }
 
@@ -422,8 +422,8 @@ pub fn settings_set_show_seconds(tracker: State<'_, Tracker>, on: bool) -> CmdRe
 #[tauri::command]
 pub fn settings_set_passive_cap(tracker: State<'_, Tracker>, hours: u32) -> CmdResult<()> {
     let hours = check_passive_cap(hours)?;
-    let conn = tracker_core::db::open(&tracker.db_path)?;
-    tracker_core::db::settings::set_passive_cap_h(&conn, hours)?;
+    let conn = tracker_store::open(&tracker.db_path)?;
+    tracker_store::settings::set_passive_cap_h(&conn, hours)?;
     let rt = tracker
         .runtime
         .lock()
@@ -438,7 +438,7 @@ pub fn settings_set_passive_cap(tracker: State<'_, Tracker>, hours: u32) -> CmdR
 /// them again at its next flush, within 10 s.
 #[tauri::command]
 pub fn settings_set_afk(tracker: State<'_, Tracker>, afk: AfkThresholdsDto) -> CmdResult<()> {
-    let conn = tracker_core::db::open(&tracker.db_path)?;
+    let conn = tracker_store::open(&tracker.db_path)?;
     set_afk_thresholds_in(&conn, afk)
 }
 
@@ -458,7 +458,7 @@ pub fn app_update(
     threshold_s: Option<u32>,
     policy: Option<PolicyArg>,
 ) -> CmdResult<()> {
-    let conn = tracker_core::db::open(&tracker.db_path)?;
+    let conn = tracker_store::open(&tracker.db_path)?;
     update_app_in(&conn, id, threshold_s, policy)
 }
 
@@ -472,7 +472,7 @@ pub fn app_set_kind(
 ) -> CmdResult<()> {
     // The reader is read-only; a short-lived writer is fine for a rare edit
     // (WAL lets it run next to the collector's connection).
-    let conn = tracker_core::db::open(&tracker.db_path)?;
+    let conn = tracker_store::open(&tracker.db_path)?;
     set_app_kind_in(&conn, id, kind)
 }
 
@@ -614,19 +614,18 @@ mod tests {
             serde_json::to_value(&e).expect("json"),
             json!({"code": "invalid_argument", "message": "limit must be at most 100"})
         );
-        let db: CommandError =
-            tracker_core::db::StoreError::Db(rusqlite::Error::InvalidQuery).into();
+        let db: CommandError = tracker_store::StoreError::Db(rusqlite::Error::InvalidQuery).into();
         assert_eq!(db.code(), "db");
-        let internal: CommandError = tracker_core::Error::Invariant("x".into()).into();
+        let internal: CommandError = tracker_base::Error::Invariant("x".into()).into();
         assert_eq!(internal.code(), "internal");
     }
 
     #[test]
     fn summary_and_top_return_typed_rows_for_the_day() {
-        let conn = tracker_core::db::open_in_memory().expect("db");
+        let conn = tracker_store::open_in_memory().expect("db");
         let start = dec9_start();
-        let code = tracker_core::db::upsert_app(&conn, "code.exe", None, 0).expect("app");
-        let chrome = tracker_core::db::upsert_app(&conn, "chrome.exe", None, 0).expect("app");
+        let code = tracker_store::upsert_app(&conn, "code.exe", None, 0).expect("app");
+        let chrome = tracker_store::upsert_app(&conn, "chrome.exe", None, 0).expect("app");
         conn.execute_batch(&format!(
             "INSERT INTO segments (start_ms, end_ms, state, app_id) VALUES \
              ({a}, {b}, 'active', {code}), \
@@ -697,8 +696,8 @@ mod tests {
 
     #[test]
     fn app_kind_can_be_set_by_hand_and_reset() {
-        let conn = tracker_core::db::open_in_memory().expect("db");
-        let aion = tracker_core::db::upsert_app(&conn, "aion2.exe", None, 0).expect("app");
+        let conn = tracker_store::open_in_memory().expect("db");
+        let aion = tracker_store::upsert_app(&conn, "aion2.exe", None, 0).expect("app");
         let kind: Option<AppKindArg> = serde_json::from_value(json!("browser")).expect("kind");
         set_app_kind_in(&conn, aion.0, kind).expect("set");
         let row = || -> (String, bool) {
@@ -723,8 +722,8 @@ mod tests {
 
     #[test]
     fn apps_are_listed_with_their_own_and_inherited_rules() {
-        let conn = tracker_core::db::open_in_memory().expect("db");
-        let aion = tracker_core::db::upsert_app(&conn, "aion2.exe", None, 0).expect("app");
+        let conn = tracker_store::open_in_memory().expect("db");
+        let aion = tracker_store::upsert_app(&conn, "aion2.exe", None, 0).expect("app");
         let afk = AfkThresholdsDto {
             default_s: 180,
             browser_s: 300,
@@ -755,7 +754,7 @@ mod tests {
 
     #[test]
     fn background_totals_are_reported_for_a_range() {
-        let conn = tracker_core::db::open_in_memory().expect("db");
+        let conn = tracker_store::open_in_memory().expect("db");
         conn.execute(
             "INSERT INTO segments (start_ms, end_ms, layer, state) VALUES \
              (0, 5000, 'bg_watch', 'passive'), (1000, 3000, 'bg_audio', 'passive')",
@@ -790,7 +789,7 @@ mod tests {
 
     #[test]
     fn settings_report_day_start_hour() {
-        let conn = tracker_core::db::open_in_memory().expect("db");
+        let conn = tracker_store::open_in_memory().expect("db");
         assert_eq!(
             serde_json::to_value(settings_in(&conn).expect("settings")).expect("json"),
             json!({"day_start_hour": 4, "show_seconds": true, "passive_cap_h": 3,
@@ -806,7 +805,7 @@ mod tests {
 
     #[test]
     fn current_day_honours_day_start_hour() {
-        let conn = tracker_core::db::open_in_memory().expect("db");
+        let conn = tracker_store::open_in_memory().expect("db");
         let start = dec9_start();
         assert_eq!(
             current_day_in(&conn, &utc2(), start).expect("day"),
@@ -820,9 +819,9 @@ mod tests {
 
     #[test]
     fn strips_give_one_day_or_seven_with_typed_bars() {
-        let conn = tracker_core::db::open_in_memory().expect("db");
+        let conn = tracker_store::open_in_memory().expect("db");
         let start = dec9_start();
-        let code = tracker_core::db::upsert_app(&conn, "code.exe", None, 0).expect("app");
+        let code = tracker_store::upsert_app(&conn, "code.exe", None, 0).expect("app");
         conn.execute_batch(&format!(
             "INSERT INTO segments (start_ms, end_ms, state, app_id, away_reason) VALUES \
              ({a}, {b}, 'active', {code}, NULL), \
@@ -926,9 +925,9 @@ mod tests {
 
     #[test]
     fn until_ms_cuts_the_queried_time_but_not_the_range() {
-        let conn = tracker_core::db::open_in_memory().expect("db");
+        let conn = tracker_store::open_in_memory().expect("db");
         let start = dec9_start();
-        let code = tracker_core::db::upsert_app(&conn, "code.exe", None, 0).expect("app");
+        let code = tracker_store::upsert_app(&conn, "code.exe", None, 0).expect("app");
         conn.execute(
             "INSERT INTO segments (start_ms, end_ms, state, app_id) VALUES (?1, ?2, 'active', ?3)",
             rusqlite::params![start, start + HOUR, code.0],

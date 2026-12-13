@@ -8,7 +8,7 @@ use std::process::ExitCode;
 fn main() -> ExitCode {
     use std::time::Duration;
 
-    use tracker_core::flavour::Flavour;
+    use tracker_base::flavour::Flavour;
     use tracker_core::platform::windows::pipe::current_user_sid;
 
     let origin = std::env::args().nth(1).unwrap_or_default();

@@ -18,6 +18,9 @@ use std::sync::{Arc, mpsc};
 use std::thread::{self, JoinHandle};
 use std::time::Duration;
 
+use tracker_base::error::{Error, Result};
+use tracker_base::model::SystemEventKind;
+use tracker_base::source::SystemEventSink;
 use windows::Win32::Foundation::{
     ERROR_CLASS_ALREADY_EXISTS, GetLastError, HWND, LPARAM, LRESULT, WPARAM,
 };
@@ -36,13 +39,9 @@ use windows::Win32::UI::WindowsAndMessaging::{
 };
 use windows::core::{PCWSTR, w};
 
-use crate::error::{Error, Result};
-use crate::model::SystemEventKind;
-use crate::platform::input::PhysicalInput;
-use crate::source::SystemEventSink;
-
 use super::idle::last_input;
 use super::raw_input::{self, WM_REREGISTER_RAW_INPUT};
+use crate::platform::input::PhysicalInput;
 
 /// Window class of the hidden events window.
 const CLASS_NAME: PCWSTR = w!("ActivityTrackerSystemEvents");
@@ -354,9 +353,11 @@ fn send(ctx: &WindowContext, kind: SystemEventKind) {
 
 #[cfg(test)]
 mod tests {
-    use super::*;
-    use crate::model::{Clock, SystemClock};
     use std::sync::Mutex;
+
+    use tracker_base::model::{Clock, SystemClock};
+
+    use super::*;
 
     /// Raw Input registration is per process: windows created by tests that
     /// run in parallel would take it from each other.

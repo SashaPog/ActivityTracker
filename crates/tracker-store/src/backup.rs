@@ -7,10 +7,10 @@ use std::path::{Path, PathBuf};
 
 use chrono::{DateTime, Utc};
 use rusqlite::{Connection, OpenFlags, OptionalExtension};
+use tracker_base::error::Error;
 
 use super::schema::{SCHEMA_VERSION, schema_version};
-use crate::db::{Result, StoreError};
-use crate::error::Error;
+use crate::{Result, StoreError};
 
 /// Folder for backups, next to the database.
 pub const BACKUP_DIR: &str = "backups";
@@ -108,7 +108,10 @@ pub fn beyond_keep(names: &[String], keep: usize) -> Vec<String> {
 /// Copies the DB at `db_path` into `dir` as `name` with `VACUUM INTO`: a
 /// consistent copy even while another connection writes. Never overwrites.
 pub fn backup_to(db_path: &Path, dir: &Path, name: &str) -> Result<PathBuf> {
-    std::fs::create_dir_all(dir).map_err(|e| io_error("create backup dir", &e))?;
+    std::fs::create_dir_all(dir).map_err(|source| StoreError::File {
+        what: "create backup dir",
+        source,
+    })?;
     let target = dir.join(name);
     if target.exists() {
         return Err(Error::Invariant(format!("backup {name} already exists")).into());
@@ -189,10 +192,6 @@ pub fn record_version(conn: &Connection, app_version: &str) -> Result<()> {
         [LAST_VERSION, &format!("\"{app_version}\"")],
     )?;
     Ok(())
-}
-
-fn io_error(what: &str, e: &std::io::Error) -> Error {
-    Error::Invariant(format!("{what}: {e}"))
 }
 
 #[cfg(test)]
@@ -284,7 +283,7 @@ mod tests {
             None
         );
 
-        let conn = crate::db::open(&db).expect("open");
+        let conn = crate::open(&db).expect("open");
         conn.execute("INSERT INTO titles (text) VALUES ('kept')", [])
             .expect("row");
         // Data from before 3.9: no version recorded yet.
@@ -330,7 +329,7 @@ mod tests {
     fn old_backups_are_pruned_to_five() {
         let dir = temp_dir("prune");
         let db = dir.join("tracker.db");
-        let conn = crate::db::open(&db).expect("open");
+        let conn = crate::open(&db).expect("open");
         for s in 0..7 {
             backup_before_upgrade(&db, &format!("0.{s}.0"), at(s))
                 .expect("backup")
@@ -359,7 +358,7 @@ mod tests {
 
         let dir = temp_dir("locked");
         let db = dir.join("tracker.db");
-        drop(crate::db::open(&db).expect("open"));
+        drop(crate::open(&db).expect("open"));
         let backups = dir.join(BACKUP_DIR);
         std::fs::create_dir_all(&backups).expect("mkdir");
         for s in 0..6 {
@@ -390,7 +389,7 @@ mod tests {
     fn a_failed_backup_is_an_error() {
         let dir = temp_dir("fail");
         let db = dir.join("tracker.db");
-        drop(crate::db::open(&db).expect("open"));
+        drop(crate::open(&db).expect("open"));
         // The backups "folder" is a file: the backup cannot be written.
         std::fs::write(dir.join(BACKUP_DIR), b"x").expect("blocker");
         assert!(backup_before_upgrade(&db, "0.3.0", at(0)).is_err());

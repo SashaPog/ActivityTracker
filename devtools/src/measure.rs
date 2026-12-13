@@ -6,13 +6,13 @@ use std::time::{Duration, Instant};
 
 use chrono::{Local, Utc};
 use rusqlite::{Connection, params};
-use tracker_core::db::Result;
-use tracker_core::db::backup::backup_to;
-use tracker_core::error::Error;
-use tracker_core::live::{CurrentFocus, LivePiece, LiveSnapshot};
-use tracker_core::model::{AliasId, AppId, Layer, SampleKey, SiteId, State};
+use tracker_base::error::Error;
+use tracker_base::live::{CurrentFocus, LivePiece, LiveSnapshot};
+use tracker_base::model::{AliasId, AppId, Layer, SampleKey, SiteId, State};
 use tracker_core::overlay::{StoredCache, overlay_data};
-use tracker_core::stats::{self, Block, TimeRange, TopKey, day_of, day_range};
+use tracker_stats::{self as stats, Block, TimeRange, TopKey, day_of, day_range};
+use tracker_store::Result;
+use tracker_store::backup::backup_to;
 
 const DAY_MS: i64 = 86_400_000;
 /// File name of the copy [`open_copy`] makes.
@@ -59,7 +59,7 @@ pub fn rows_per_day(conn: &Connection) -> Result<Vec<(String, i64, i64)>> {
 /// migrated by this build.
 pub fn open_copy(source: &Path, dir: &Path) -> Result<Connection> {
     let copy = backup_to(source, dir, COPY)?;
-    tracker_core::db::open(&copy)
+    tracker_store::open(&copy)
 }
 
 /// Repeats the recorded days into the past until the history is `days`
@@ -154,7 +154,7 @@ fn dashboard(conn: &Connection, day: TimeRange) -> Result<()> {
 
 /// Times every query for the newest day, one in the middle and the first.
 pub fn measure(conn: &mut Connection) -> Result<Vec<(String, Duration)>> {
-    let hour = tracker_core::db::settings::day_start_hour(conn)?;
+    let hour = tracker_store::settings::day_start_hour(conn)?;
     let range_of = |ms: i64| day_range(&Local, day_of(&Local, ms, hour)?, hour);
     let (key, settled) = front(conn)?;
     let today = range_of(settled)?;
@@ -225,7 +225,7 @@ pub fn measure(conn: &mut Connection) -> Result<Vec<(String, Duration)>> {
     // Writes: rolled back, so every run sees the same data.
     let cut = median(|| {
         let tx = conn.transaction()?;
-        tracker_core::db::cut_range(&tx, Layer::Main, settled - 180_000, settled)?;
+        tracker_store::cut_range(&tx, Layer::Main, settled - 180_000, settled)?;
         Ok(tx.rollback()?)
     })?;
     out.push(("idle rewrite (cut 3 min)".into(), cut));
@@ -260,8 +260,8 @@ mod tests {
 
     #[test]
     fn a_grown_copy_keeps_the_newest_day_and_measures() {
-        let mut conn = tracker_core::db::open_in_memory().expect("db");
-        let app = tracker_core::db::upsert_app(&conn, "a.exe", None, 0).expect("app");
+        let mut conn = tracker_store::open_in_memory().expect("db");
+        let app = tracker_store::upsert_app(&conn, "a.exe", None, 0).expect("app");
         let t = 1_765_000_000_000_i64;
         for i in 0..20 {
             conn.execute(

@@ -17,10 +17,10 @@ use tauri::image::Image;
 use tauri::menu::{Menu, MenuEvent, MenuItem, PredefinedMenuItem, Submenu};
 use tauri::tray::{MouseButton, MouseButtonState, TrayIcon, TrayIconBuilder, TrayIconEvent};
 use tauri::{AppHandle, Manager, WebviewWindowBuilder, Wry};
-use tracker_core::flavour::Flavour;
-use tracker_core::live::LiveSnapshot;
-use tracker_core::pause::Pause;
-use tracker_core::stats::{self, NowLabel, live_overlay};
+use tracker_base::flavour::Flavour;
+use tracker_base::live::LiveSnapshot;
+use tracker_base::pause::Pause;
+use tracker_stats::{self as stats, NowLabel, live_overlay};
 
 use crate::Tracker;
 use crate::commands::{CommandError, clip_until};
@@ -277,7 +277,7 @@ pub fn tooltip_in<Tz: TimeZone>(
     now_ms: i64,
     pause: Option<Pause>,
 ) -> Result<String, CommandError> {
-    let hour = tracker_core::db::settings::day_start_hour(conn)?;
+    let hour = tracker_store::settings::day_start_hour(conn)?;
     let day = stats::day_of(tz, now_ms, hour)?;
     let range = stats::day_range(tz, day, hour)?;
     let settled = snap.map_or(now_ms, |s| s.settled_ms);
@@ -404,8 +404,8 @@ fn format_duration(ms: i64) -> String {
 #[cfg(test)]
 mod tests {
     use chrono::{FixedOffset, NaiveDate};
-    use tracker_core::live::{CurrentFocus, LivePiece};
-    use tracker_core::model::{AppId, AwayReason, Layer, SampleKey, State};
+    use tracker_base::live::{CurrentFocus, LivePiece};
+    use tracker_base::model::{AppId, AwayReason, Layer, SampleKey, State};
 
     use super::*;
 
@@ -461,8 +461,8 @@ mod tests {
 
     #[test]
     fn today_is_stored_plus_live_time_without_double_counting() {
-        let conn = tracker_core::db::open_in_memory().expect("db");
-        let code = tracker_core::db::upsert_app(&conn, "code.exe", None, 0).expect("app");
+        let conn = tracker_store::open_in_memory().expect("db");
+        let code = tracker_store::upsert_app(&conn, "code.exe", None, 0).expect("app");
         conn.execute(
             "UPDATE apps SET display_name = 'VS Code' WHERE id = ?1",
             [code.0],
@@ -526,8 +526,8 @@ mod tests {
 
     #[test]
     fn private_time_names_no_app() {
-        let conn = tracker_core::db::open_in_memory().expect("db");
-        let code = tracker_core::db::upsert_app(&conn, "code.exe", None, 0).expect("app");
+        let conn = tracker_store::open_in_memory().expect("db");
+        let code = tracker_store::upsert_app(&conn, "code.exe", None, 0).expect("app");
         let tz = FixedOffset::east_opt(0).expect("offset");
         let d = stats::day_range(&tz, NaiveDate::from_ymd_opt(2026, 12, 9).expect("d"), 4)
             .expect("day");
@@ -574,7 +574,7 @@ mod tests {
 
     #[test]
     fn paused_tooltip_uses_stored_time_without_now() {
-        let conn = tracker_core::db::open_in_memory().expect("db");
+        let conn = tracker_store::open_in_memory().expect("db");
         let tz = FixedOffset::east_opt(0).expect("offset");
         let d = stats::day_range(&tz, NaiveDate::from_ymd_opt(2026, 12, 9).expect("d"), 4)
             .expect("day");
