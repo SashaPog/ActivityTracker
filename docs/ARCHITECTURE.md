@@ -1,6 +1,6 @@
 # Architecture (as built)
 
-How the code works today, after step 3 of the refactor (R.12). It describes; it does not judge or propose. Problems are in [`AUDIT.md`](AUDIT.md), intended behavior in [`SPEC.md`](SPEC.md) and [`spec/`](spec/).
+How the code works today, after step 4a of the refactor (R.13). It describes; it does not judge or propose. Problems are in [`AUDIT.md`](AUDIT.md), intended behavior in [`SPEC.md`](SPEC.md) and [`spec/`](spec/).
 
 ## 1. Overview
 

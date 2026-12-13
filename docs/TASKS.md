@@ -3,7 +3,7 @@
 
 > **Handoff (2026-12-13).**
 > - **Where we are:** phases 1–5 are done; 0.5.0 is released (tag `v0.5.0`). The refactor is running: R.0–R.3 and the plan (R.9) are done and approved. Nothing after 0.4.1 is pushed.
-> - **Next:** steps 1–3 are done (R.10–R.12: the Collector is split into parts, the recorded days unchanged, performance within the limits). The owner looks at the report, decides on R.12.7 (background time in the live totals, found on the way, older than the refactor) and does the manual check of R.12.6. Then step 4a: R.13.1.
+> - **Next:** steps 1–4a are done (R.10–R.13: crates, the Collector in parts, one settings table; performance within the limits). The owner looks at the report of R.12.7 and R.13. Then step 4b: R.14.1. The manual check of R.12.6 (dev next to prod) is part of the release checks of 0.5.1 (R.14.5, `docs/RELEASE.md`).
 > - **Order (owner, Dec 13):** the whole refactor first: R.10–R.14 → release 0.5.1, which the owner runs on prod for a while → R.15–R.19 → release 0.5.2. Then the guide (D.1), which the owner reads → testing (T.1) → fixes (F.1) → design sessions (7.0, 6.0, DS.1) → phase 6 → phase 7 → MVP. This file is in that order.
 > - **Owner decisions after R.3:** option C (eight crates); privacy off leaves existing rules working; Sound and Microphone are two switches. Details: section 9 of `docs/TARGET-ARCHITECTURE.md`.
 > - **Owner decisions after R.1:** O1 (incognito title) was high. Old data of a switched-off feature is kept and shown, the feature writes nothing new, and switching privacy off never reveals hidden names.
@@ -292,7 +292,7 @@ Design: `docs/TARGET-ARCHITECTURE.md`. For every task below:
 | 1. Safety net | R.10 | 217 |
 | 2. Crates | R.11 | 213 |
 | 3. Collector | R.12 | 202 |
-| 4a. Settings | R.13 | 196 |
+| 4a. Settings | R.13 | 196 (is 195) |
 | 4b. Reading | R.14 | 156 |
 | **Release 0.5.1** | R.14.5 | 156 |
 | 5. Modules | R.15 | 143 |
@@ -455,7 +455,7 @@ R.15.7 (privacy as a module) is in phase 6: it needs the privacy feature.
   *Baseline:* −3: `StatusBox` (S2), `headerText` (S8), `TopBar` (S11).
   *Done when:* navigation, settings and dashboard contain no module name; a switched-off module disappears at once, and its old data stays visible; all tests green, `check:all` passes.
 - [ ] **R.17.3 Settings pages (A8, S1, S2, P4).** M. One hook for loading, saving and errors; one row component. *Changes:* a slider saves when it is released.
-  *Baseline:* −10: `OverlayPage` five times (S1, C16), `BrowserExtensionCard` and `PassiveCard` (S2), `linkRows` twice (S9), a copy in `AboutPage` (C17).
+  *Baseline:* −9: `OverlayPage` five times (S1, C16), `BrowserExtensionCard` (S2; `PassiveCard` went in R.13.2), `linkRows` twice (S9), a copy in `AboutPage` (C17).
   *Done when:* no page has its own code for saving or errors; all tests green, `check:all` passes.
 - [ ] **R.17.4 Day strip (S2, S3, P6).** M. `smoothBars` in parts and linear.
   *Baseline:* −11: `smoothBars` twice (S3), `DayStrip` (S2), `hoverAt` (S8), nested conditions in three places (C16), four exports of `strip.ts` (C14).

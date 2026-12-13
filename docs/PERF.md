@@ -103,6 +103,27 @@ noted.
 The tick is about 0.15 µs (5 %) slower on average over five repeats, at one tick
 per second. Likely from the draft, which copies the tab's names once per tick.
 
+**After step 4a (R.12.7, R.13.1, R.13.2), 2026-12-13:** nothing slower. Three
+builds in turns, so "before" differs a little from the table above.
+
+| | Before step 2 | After step 3 | After step 4a |
+| --- | --- | --- | --- |
+| Collector tick, average of 5 repeats | 2.8 µs | 3.0 µs | 2.8 µs |
+| One Win32 sample | 3.2 ms | 3.2 ms | 3.2 ms |
+| Dashboard refresh, today | 2.5 ms | 2.8 ms | 2.6 ms |
+| Dashboard, a day in the middle | 37 ms | 36 ms | 36 ms |
+| Dashboard, the first day | 70 ms | 70 ms | 69 ms |
+| Blocks, last 30 days | 7.4 ms | 7.1 ms | 6.9 ms |
+| Overlay, 10 ticks between two writes | 1.2 ms | 1.2 ms | 1.1 ms |
+| 1,000 new rows | 12.8 ms | 8.3 ms | 9.0 ms |
+| Idle in the tray: memory, CPU of one core | 3.9 MB, 0.05 % | 3.8 MB, 0.00 % | 4.1 MB, 0.10 % |
+| Overlay: memory, CPU of the app process | 83 MB, 0.30 % | 83 MB, 0.20 % | 83 MB, 0.25 % |
+| Dashboard | 102 MB, 0.25 % | 100 MB, 0.20 % | 103 MB, 0.25 % |
+| Dashboard and overlay | 127 MB, 0.45 % | 127 MB, 0.35 % | 124 MB, 0.40 % |
+
+One step of the opacity slider takes about 2 ms from the window to the database
+and back (71 steps in 155 ms), over the connection that stays open.
+
 ## Overlay (task 3.11, 2026-12-10)
 
 Dev build (`pnpm tauri dev`, debug Rust, Vite dev server), Windows 11, two

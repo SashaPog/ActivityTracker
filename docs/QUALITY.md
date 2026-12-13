@@ -146,18 +146,18 @@ One line per violation: rule, file, function or type, value, and the finding in 
 
 **A new rule** may bring its own entries: add its name to `rules`. Doing that for a rule that already applies everywhere, raising a limit, or an `allow` in the code would get around the check; each needs the owner's OK.
 
-Entries after R.12 (130 when the list was made, 2026-12-12; 19 left when the nesting limit went from 4 to 5; new rules brought their own):
+Entries after R.13 (130 when the list was made, 2026-12-12; 19 left when the nesting limit went from 4 to 5; new rules brought their own):
 
 | Rule | Entries |
 |---|---|
 | `stylelint/font-size` | 57 |
-| `rust/async-command` | 29 |
+| `rust/async-command` | 24 |
 | `knip/exports`, `knip/types` | 16, 2 |
-| `size/max-file-lines` | 12 |
+| `size/max-file-lines` | 11 |
 | `clippy::too_many_lines` | 10 |
 | `complexity` | 10 |
 | `jscpd` | 9 |
-| `max-lines-per-function` | 7 |
+| `max-lines-per-function` | 6 |
 | `clippy::indexing_slicing` | 6 |
 | `clippy::too_many_arguments` | 6 |
 | `no-nested-ternary` | 6 |
@@ -171,7 +171,7 @@ Entries after R.12 (130 when the list was made, 2026-12-12; 19 left when the nes
 | `max-depth` | 1 |
 | `size/max-struct-fields` | 1 |
 | Five small Clippy rules, 1–2 each | 7 |
-| **All** | **202** |
+| **All** | **195** |
 
 `expect_used` is the one allowed `expect`, at startup; it can stay. Every other entry belongs to one task of R.10–R.19 in [`TASKS.md`](TASKS.md), which names it.
 
