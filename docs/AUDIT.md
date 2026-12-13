@@ -10,6 +10,8 @@ Refactor step 1, 2026-12-12, at commit `f0a6329` (0.5.0). Findings only: no code
 
 **Added in step 2:** S9–S11, C16 and C17, found by the new code rules ([`QUALITY.md`](QUALITY.md)); X4 (one command for all checks) is fixed there.
 
+**Added in R.12:** R11.
+
 **Planned in R.9:** every finding has a task or a reason, see [Where each finding goes](#where-each-finding-goes).
 
 ## Summary
@@ -201,6 +203,7 @@ Noted only; nothing is designed here.
 | R8 | `core/db/backup.rs` | File errors are wrapped as `Error::Invariant` | Misleading text in the log and message box | Low | S |
 | R9 | `shell/tray.rs:340–384`, `core/platform/windows/process.rs:188`, `registry.rs:85`, `pipe.rs:183`, `core/browser/psl.rs:136`, `protocol.rs:46` | 14 places index slices directly | No wrong one was found, but a mistake would end the app (R2) | Low | S |
 | R10 | `Cargo.toml:7` | `rust-version = "1.85"` is wrong: the code uses `if … && let`, which needs 1.88, and a locked crate needs 1.89 | A dry run of `cargo update` proposed many *downgrades* to fit 1.85 | Medium | S |
+| R11 | `tracker-engine`, `collector/live.rs` (`Held::queued`) | Found in R.12, older than it. The live snapshot takes every closed segment that waits for the next write as `main` time, also those of the background layers. Tried: 3 s of a finished song were 3 s of used time too much | After a change of the background source, the live totals are too high until the next write, at most 10 s. Nothing wrong is stored | Low | S |
 
 **Work per tick:** the exe name, path and window title are new strings each second. Audio sessions are listed every 2 s and processes every 10 s. An unchanged browser tab costs two comparisons. None of this needs changing for speed.
 
@@ -366,7 +369,7 @@ Added in R.9 (2026-12-12). Every finding is fixed, has a task in [`TASKS.md`](TA
 | C14 | Unused exports in TypeScript: R.16.2, R.17.4, R.17.5, R.18.2. Rust: `duration_ms` done in R.11.1, the collector's R.12.6, `PANEL_MIN_WIDTH` R.18.2; `delete_key` gets its use in R.15.5 |
 | C16 | R.12.1, R.12.6, R.14.3, R.16.3, R.17.3, R.17.4, R.17.7, R.18.1, R.18.2 |
 | C17 | R.14.1, R.14.2, R.14.3, R.17.3 |
-| D1 | R.12.1–R.12.6 |
+| D1 | Fixed in R.12.1–R.12.6 |
 | D2 | Fixed in R.12.5 |
 | D3 | R.15.3 |
 | D4 | Fixed in R.11.2 |
@@ -384,6 +387,7 @@ Added in R.9 (2026-12-12). Every finding is fixed, has a task in [`TASKS.md`](TA
 | R3 | 7.9 |
 | R4 | R.14.1 |
 | R5 | Fixed in R.12.3 |
+| R11 | R.12.7, if the owner agrees |
 | R7 | R.15.4 |
 | R8 | Fixed in R.11.2 |
 | R9 | R.15.4, R.16.3, R.19.1 |

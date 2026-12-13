@@ -29,12 +29,15 @@ use tracker_base::model::{Clock, Heartbeat, SystemEvent, SystemEventKind};
 use tracker_base::pause::{Pause, PauseSwitch};
 use tracker_base::source::{HeartbeatSource, SystemEventSink};
 use tracker_base::stage::Stage;
+use tracker_base::web::url::QueryAllowlist;
 use tracker_store::Result;
 
 use crate::collector::Collector;
 
+mod collector_loop;
 mod sampler;
 
+use collector_loop::CollectorLoop;
 use sampler::Sampler;
 
 /// Sampler period (SPEC §2.1).
@@ -259,21 +262,13 @@ impl Runtime {
         let collector = thread::Builder::new()
             .name("tracker-collector".into())
             .spawn(move || {
-                let allowlist = tracker_store::settings::get_setting(&conn, "url.query_allowlist")
-                    .unwrap_or_default();
-                let cap_h = tracker_store::settings::passive_cap_h(&conn)
-                    .unwrap_or(tracker_store::settings::DEFAULT_PASSIVE_CAP_H);
-                let mut collector = Collector::with_stages(conn, stages);
-                collector.set_passive_cap_hours(cap_h);
-                collector.set_query_allowlist(
-                    tracker_base::web::url::QueryAllowlist::with_setting(allowlist.as_deref()),
-                );
+                let mut collector = new_collector(conn, stages);
                 if initial.is_some()
                     && let Err(e) = collector.on_pause(start.0, start.1)
                 {
                     tracing::error!(error = %e, "pause on start failed");
                 }
-                run_collector(collector, &msg_rx, &collector_pause);
+                CollectorLoop::new(collector, &collector_pause).run(&msg_rx);
             })
             .map_err(|e| spawn_error(&e))?;
 
@@ -320,75 +315,20 @@ impl Drop for Runtime {
     }
 }
 
+/// The collector with the settings as stored.
+fn new_collector(conn: Connection, stages: Vec<Box<dyn Stage>>) -> Collector<Connection> {
+    let allowlist =
+        tracker_store::settings::get_setting(&conn, "url.query_allowlist").unwrap_or_default();
+    let allowlist = QueryAllowlist::with_setting(allowlist.as_deref());
+    let cap_h = tracker_store::settings::passive_cap_h(&conn)
+        .unwrap_or(tracker_store::settings::DEFAULT_PASSIVE_CAP_H);
+    let mut collector = Collector::new(conn, stages, allowlist);
+    collector.set_passive_cap_hours(cap_h);
+    collector
+}
+
 fn spawn_error(e: &std::io::Error) -> Error {
     Error::Invariant(format!("cannot spawn tracker thread: {e}"))
-}
-
-fn run_collector(
-    mut collector: Collector<Connection>,
-    msg_rx: &mpsc::Receiver<CollectorMsg>,
-    pause: &PauseSwitch,
-) {
-    let mut failures: u64 = 0;
-    // Error texts carry no titles: SQLite reports constraint names, not values.
-    for msg in msg_rx {
-        match msg {
-            CollectorMsg::Heartbeat(hb) => {
-                if let Err(e) = collector.on_heartbeat(&hb) {
-                    failures += 1;
-                    tracing::warn!(error = %e, failures, "heartbeat not stored");
-                }
-            }
-            CollectorMsg::Event(ev) => {
-                if let Err(e) = collector.on_system_event(&ev) {
-                    failures += 1;
-                    tracing::warn!(error = %e, failures, event = ?ev.kind, "system event not stored");
-                }
-            }
-            CollectorMsg::Flush(ack) => {
-                if let Err(e) = collector.flush() {
-                    tracing::error!(error = %e, "requested flush failed");
-                }
-                // The requester may have timed out and gone.
-                let _ = ack.try_send(());
-            }
-            CollectorMsg::PassiveCap(hours) => collector.set_passive_cap_hours(hours),
-            CollectorMsg::Snapshot(reply) => {
-                let _ = reply.try_send(collector.live_snapshot());
-            }
-            CollectorMsg::Pause {
-                ts_ms,
-                mono_ms,
-                pause,
-            } => {
-                if let Err(e) = collector.on_pause(ts_ms, mono_ms) {
-                    tracing::error!(error = %e, "pause not stored");
-                }
-                store_pause(collector.store(), Some(pause));
-            }
-            CollectorMsg::Resume { ts_ms, mono_ms } => {
-                // A pause set after this resume was sent wins (it raced the
-                // sampler ending the previous one).
-                if pause.get().is_some() {
-                    continue;
-                }
-                if let Err(e) = collector.on_resume(ts_ms, mono_ms) {
-                    tracing::error!(error = %e, "resume not stored");
-                }
-                store_pause(collector.store(), None);
-            }
-        }
-    }
-    if let Err(e) = collector.flush() {
-        tracing::error!(error = %e, "final flush failed");
-    }
-}
-
-/// Keeps the pause across restarts; a failure only loses that.
-fn store_pause(conn: &Connection, pause: Option<Pause>) {
-    if let Err(e) = tracker_store::settings::set_paused_until(conn, pause) {
-        tracing::error!(error = %e, "pause setting not stored");
-    }
 }
 
 #[cfg(test)]

@@ -1,36 +1,18 @@
 //! The collector: turns heartbeats into samples and samples into stored
 //! segments (SPEC §1, §3).
 //!
-//! State (SPEC §4.3): a sample is `active` and *pending* while the idle time
-//! is under the threshold. On the tick that crosses it, the pending time since
-//! the last input is rewritten retroactively as `passive` (an allowed passive
-//! signal was there: audio, fullscreen, mic, video) or `afk`. Threshold and
-//! allowed signals follow the kind of the app in front (§4.2). No privacy
-//! filter yet.
+//! [`Collector`] only calls its parts in the right order; each part has one
+//! job and describes its rules:
 //!
-//! Away (SPEC §4.3): system events (lock, sleep, disconnect, end session)
-//! cut the open segment at the event time and open an `away` segment there;
-//! while away, heartbeats only extend it. Leaving away ends it at the event
-//! time (so a sleep with no heartbeats is covered up to the resume) and
-//! counts as input.
-//!
-//! Gaps and clock changes (SPEC §2.3): a hole of more than 3 s between
-//! heartbeats closes the open segment; more than 60 s with no system event
-//! inserts `away/unknown` for it. When the wall clock and the monotonic clock
-//! disagree by more than 5 s, the open segment is closed and a fresh one
-//! starts; after a backward jump nothing is recorded until the wall clock
-//! passes the end of what is already stored, so segments never overlap.
-//!
-//! Background layers (SPEC §3.3): what plays beside the window in front is
-//! merged into `bg_watch` / `bg_audio` segments of its own, after the main
-//! sample and only while not away; it never changes `main`.
-//!
-//! Persistence (SPEC §3.2): segment writes are batched in memory. Closed
-//! segments and the open one are written together, in one transaction, at
-//! most every [`FLUSH_INTERVAL_MS`] of heartbeat time, and at once on a system
-//! event, before a retroactive rewrite, and on [`Collector::flush`]
-//! (shutdown). A crash loses at most the last interval. Dictionary rows
-//! (apps, titles) are written when first seen, since segments need their ids.
+//! 1. [`time_guard`]: is this heartbeat usable, what happened since the last?
+//! 2. [`presence`]: is the user there, is tracking on?
+//! 3. The stages of the modules add what they know to the [`Draft`].
+//! 4. [`gate`]: what of it may be stored? [`dictionary`]: its ids.
+//! 5. [`idle_judge`]: active, passive or AFK, and how to rewrite the time
+//!    since the last input.
+//! 6. [`main_track`], [`side_tracks`]: the open segments.
+//! 7. [`journal`]: batches, transactions, what is settled.
+//! 8. [`live`]: what the UI sees before it is stored.
 //!
 //! Storage is behind [`SegmentStore`]; the real implementation is a SQLite
 //! connection, which tests open in memory.
@@ -49,22 +31,22 @@ pub mod side_tracks;
 pub mod state;
 pub mod time_guard;
 
-use tracker_base::draft::{Beside, Draft, Names};
-use tracker_base::model::{
-    AppId, AwayReason, Heartbeat, Layer, PassiveReason, SampleKey, Segment, State, SystemEvent,
-};
+use tracker_base::draft::{Beside, Draft};
+use tracker_base::live::LiveSnapshot;
+use tracker_base::model::{AwayReason, Heartbeat, Layer, SampleKey, Segment, State, SystemEvent};
 use tracker_base::stage::Stage;
 use tracker_base::web::url::QueryAllowlist;
 use tracker_store::Result;
 use tracker_store::SegmentStore;
 
 pub use away::AwayFlags;
-use dictionary::{Dictionary, Ids};
+use dictionary::Dictionary;
 pub use idle_judge::DEFAULT_PASSIVE_CAP_MS;
-use idle_judge::{Evidence, IdleJudge, Verdict};
+use idle_judge::{Evidence, IdleJudge};
 pub use journal::FLUSH_INTERVAL_MS;
 use journal::Journal;
 pub use live::PENDING_SHOW_MS;
+use live::{Held, LiveView};
 use main_track::MainTrack;
 pub use merger::{MERGE_GAP_MS, Merge, Merger};
 pub use pending::{Pending, PendingRun};
@@ -84,40 +66,26 @@ pub struct Collector<S> {
     judge: IdleJudge,
     time: TimeGuard,
     presence: Presence,
-    /// The current focus (app, alias, private, desktop or away) and since
-    /// when, for the live "Now" bar.
-    focus: Option<live::Focus>,
-    /// Session chains per app for the overlay's session rule (task 3.12.1).
-    sessions: live::Sessions,
+    live: LiveView,
     /// What the modules add to each sample, in this order.
     stages: Vec<Box<dyn Stage>>,
 }
 
 impl<S: SegmentStore> Collector<S> {
-    /// Without any module: it records what the sampler saw.
-    pub fn new(store: S) -> Self {
-        Self::with_stages(store, Vec::new())
-    }
-
-    pub fn with_stages(store: S, stages: Vec<Box<dyn Stage>>) -> Self {
+    /// `stages` is what the modules that are on add to each sample, in this
+    /// order. Without any it records what the sampler saw.
+    pub fn new(store: S, stages: Vec<Box<dyn Stage>>, allowlist: QueryAllowlist) -> Self {
         Self {
             journal: Journal::new(store),
             main: MainTrack::default(),
             side: SideTracks::default(),
-            dictionary: Dictionary::default(),
+            dictionary: Dictionary::new(allowlist),
             judge: IdleJudge::default(),
             time: TimeGuard::default(),
             presence: Presence::default(),
-            focus: None,
-            sessions: live::Sessions::default(),
+            live: LiveView::default(),
             stages,
         }
-    }
-
-    /// Sets the query keys kept per domain (the `url.query_allowlist`
-    /// setting over the defaults).
-    pub fn set_query_allowlist(&mut self, allowlist: QueryAllowlist) {
-        self.dictionary.set_query_allowlist(allowlist);
     }
 
     /// Sets the passive cap (the `afk.passive_cap_h` setting).
@@ -164,14 +132,25 @@ impl<S: SegmentStore> Collector<S> {
         for stage in &mut self.stages {
             stage.run(hb, &mut draft);
         }
-        let front = self.ids(Layer::Main, draft.front.take(), hb.ts_ms)?;
-        let verdict = self.judge(hb, front.app, draft.signals)?;
-        let key = front.key(Layer::Main, verdict.state);
-        let rewritten = if verdict.crossing {
-            self.rewrite_pending()
+        let front = draft.front.take().map(gate::clear);
+        let store = &mut self.journal.store;
+        let ids = self
+            .dictionary
+            .ids(store, Layer::Main, front.as_ref(), hb.ts_ms)?;
+        let evidence = Evidence {
+            hb,
+            app: ids.app,
+            input_ms: self.presence.input_ms(hb),
+            signals: draft.signals,
+        };
+        let verdict = self.judge.judge(store, &evidence)?;
+        // If it fails, every flush tries it again.
+        let rewritten = if verdict.planned {
+            self.write().map(|last| self.main.replaced_by(last))
         } else {
             Ok(())
         };
+        let key = ids.key(Layer::Main, verdict.state);
         // After the rewrite, which may have replaced the open segment.
         let ts_ms = self.main.sample_start(hb.ts_ms);
         if key.state == State::Active {
@@ -181,49 +160,19 @@ impl<S: SegmentStore> Collector<S> {
         if key.state == State::Passive {
             self.main.add_reason(verdict.signal);
         }
-        rewritten.and(self.record_beside(draft, ts_ms))
-    }
-
-    /// The ids of what the gate lets through; the desktop has none.
-    fn ids(&mut self, layer: Layer, names: Option<Names<'_>>, now_ms: i64) -> Result<Ids> {
-        let Some(names) = names else {
-            return Ok(Ids::default());
-        };
-        let store = &mut self.journal.store;
-        self.dictionary
-            .ids(store, layer, &gate::clear(names), now_ms)
-    }
-
-    /// Active, passive or AFK, with `app` in front.
-    fn judge(
-        &mut self,
-        hb: &Heartbeat,
-        app: Option<AppId>,
-        signals: PassiveReason,
-    ) -> Result<Verdict> {
-        let rules = self.judge.rules(&mut self.journal.store, app)?;
-        let verdict = self.judge.judge(&Evidence {
-            now_ms: hb.ts_ms,
-            input_ms: self.presence.input_ms(hb),
-            rules,
-            signals,
-        });
-        self.judge.log(hb, &verdict);
-        Ok(verdict)
-    }
-
-    /// Adds what plays beside the window in front to its layers (SPEC §3.3).
-    fn record_beside(&mut self, draft: Draft<'_>, ts_ms: i64) -> Result<()> {
         let watch = self.push_beside(Layer::BgWatch, draft.watch, ts_ms);
         let audio = self.push_beside(Layer::BgAudio, draft.audio, ts_ms);
-        watch.and(audio)
+        rewritten.and(watch).and(audio)
     }
 
+    /// Adds what plays beside the window in front to a layer (SPEC §3.3).
     fn push_beside(&mut self, layer: Layer, beside: Option<Beside<'_>>, ts_ms: i64) -> Result<()> {
         let Some(Beside { names, reason }) = beside else {
             return Ok(());
         };
-        let ids = self.ids(layer, Some(names), ts_ms)?;
+        let cleared = gate::clear(names);
+        let store = &mut self.journal.store;
+        let ids = self.dictionary.ids(store, layer, Some(&cleared), ts_ms)?;
         if let Some(track) = self.side.track(layer) {
             let closed = track.push(ts_ms, ids.key(layer, State::Passive), reason)?;
             self.journal.queue(closed);
@@ -255,11 +204,6 @@ impl<S: SegmentStore> Collector<S> {
         self.flush()
     }
 
-    /// True while tracking is paused.
-    pub fn is_paused(&self) -> bool {
-        self.presence.is_paused()
-    }
-
     /// Pauses tracking at `ts_ms` (SPEC §6.6). As when going away, pending
     /// time stays `active`; the open segment ends at the pause and is
     /// written at once. Until [`Self::on_resume`] nothing is stored: the
@@ -274,7 +218,7 @@ impl<S: SegmentStore> Collector<S> {
         self.journal.queue(self.side.end_at(ts_ms));
         self.main.cut_at(ts_ms);
         self.journal.queue(self.main.close());
-        self.focus = None;
+        self.live.on_pause();
         self.flush()
     }
 
@@ -296,12 +240,20 @@ impl<S: SegmentStore> Collector<S> {
     /// Handles what happened since the previous heartbeat (SPEC §2.3): a clock
     /// change starts a fresh segment; a hole is covered by the `away` segment
     /// while away, becomes `away/unknown` if it is long, and otherwise closes
-    /// the open segment.
+    /// the open segment. Nothing new starts before the end of a closed one
+    /// ([`MainTrack::floor_ms`]), also after the clock went back.
     fn close_gap(&mut self, hb: &Heartbeat) -> Result<()> {
         let is_away = self.presence.away_reason().is_some();
         match self.time.check(hb) {
             Since::Steady => {}
-            Since::ClockJump { skew_ms } => self.on_clock_jump(hb.ts_ms, skew_ms),
+            // Pending time stays `active`, its times are on the old clock.
+            Since::ClockJump { skew_ms } => {
+                tracing::info!(skew_ms, "wall clock jumped: starting a fresh segment");
+                self.judge.forget_pending();
+                self.journal.queue(self.side.end_at(i64::MAX));
+                self.journal.queue(self.main.close());
+                self.presence.on_clock_jump(hb.ts_ms);
+            }
             Since::Gap | Since::LongGap { .. } if is_away => {
                 self.main.cut_at(hb.ts_ms);
             }
@@ -317,78 +269,31 @@ impl<S: SegmentStore> Collector<S> {
         Ok(())
     }
 
-    /// The wall clock moved by `skew_ms` relative to the monotonic clock:
-    /// close the open segment and forget pending time (it stays `active`,
-    /// its times are on the old clock). After a backward jump, time up to
-    /// the closed segment's end is already stored, so nothing new starts
-    /// before it ([`MainTrack::floor_ms`]).
-    fn on_clock_jump(&mut self, now_ms: i64, skew_ms: i64) {
-        tracing::info!(skew_ms, "wall clock jumped: starting a fresh segment");
-        self.judge.forget_pending();
-        self.journal.queue(self.side.end_at(i64::MAX));
-        self.journal.queue(self.main.close());
-        self.presence.on_clock_jump(now_ms);
-    }
-
     /// Opens an `away` segment at `t_ms`, which is also what is in front now.
     fn start_away(&mut self, t_ms: i64, reason: AwayReason) -> Result<()> {
         self.journal.queue(self.main.start_away(t_ms, reason)?);
         if let Some(open) = self.main.open() {
-            let focus = live::Focus::start(&open.key, open.start_ms);
-            self.sessions.observe(&focus);
-            self.focus = Some(focus);
+            self.live.on_away(open);
         }
         Ok(())
-    }
-
-    /// The retroactive rewrite on the crossing tick (SPEC §4.3): the pending
-    /// time since the last input becomes `afk`/`passive` in one transaction.
-    /// Its last segment becomes the open one, so the crossing sample extends
-    /// it. If that fails, the rewrite is tried again by each [`Self::flush`].
-    fn rewrite_pending(&mut self) -> Result<()> {
-        if !self.judge.plan_rewrite()? {
-            return Ok(());
-        }
-        self.write_batch()?;
-        if let Some(last) = self.store_rewrite()? {
-            self.main.replaced_by(last);
-        }
-        Ok(())
-    }
-
-    /// Stores the planned rewrite, after [`Self::write_batch`]. Returns its
-    /// last segment.
-    fn store_rewrite(&mut self) -> Result<Option<Segment>> {
-        let segs = self.judge.rewrite();
-        if segs.is_empty() {
-            return Ok(None);
-        }
-        let last = self.journal.replace(segs)?;
-        tracing::debug!(runs = segs.len(), "pending time reclassified");
-        self.judge.rewritten();
-        Ok(last)
     }
 
     fn merge(&mut self, ts_ms: i64, key: SampleKey) -> Result<()> {
-        live::Focus::track(&mut self.focus, &key, ts_ms);
-        if let Some(f) = &self.focus {
-            self.sessions.observe(f);
-        }
+        self.live.on_sample(&key, ts_ms);
         self.journal.queue(self.main.push(ts_ms, key)?);
         Ok(())
     }
 
-    /// Writes everything batched, then a rewrite that failed before. On error
-    /// both are kept and retried by the next flush.
+    /// Writes everything that waits. On error it is kept and retried by the
+    /// next flush.
     pub fn flush(&mut self) -> Result<()> {
-        self.write_batch()?;
-        self.store_rewrite()?;
-        Ok(())
+        self.write().map(drop)
     }
 
     /// Writes the closed segments and the open segments' current ends in one
-    /// transaction.
-    fn write_batch(&mut self) -> Result<()> {
+    /// transaction, then the retroactive rewrite if one is planned (SPEC §4.3)
+    /// in another. Returns the last segment of the rewrite.
+    fn write(&mut self) -> Result<Option<Segment>> {
         let open = self.side.to_write().chain(self.main.to_write());
         for w in self.journal.write(open.cloned().collect())? {
             match self.side.track(w.layer) {
@@ -401,7 +306,21 @@ impl<S: SegmentStore> Collector<S> {
         if let Some(settled) = self.journal.settled_ms(pending) {
             self.side.forget_before(settled);
         }
-        Ok(())
+        let last = self.journal.replace(self.judge.rewrite())?;
+        self.judge.rewritten();
+        Ok(last)
+    }
+
+    /// The live time not yet settled in the database.
+    pub fn live_snapshot(&self) -> LiveSnapshot {
+        self.live.snapshot(&Held {
+            queued: self.journal.queued(),
+            open: self.main.open(),
+            pending: self.judge.pending(),
+            side: &self.side,
+            stored_until_ms: self.journal.stored_until_ms(),
+            floor_ms: self.main.floor_ms(),
+        })
     }
 }
 

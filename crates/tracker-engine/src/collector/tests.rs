@@ -6,7 +6,7 @@ use rusqlite::Connection;
 use tracker_base::live::LiveSnapshot;
 use tracker_base::model::SegmentId;
 use tracker_base::model::{
-    Clock, FakeClock, IdleRules, Rect, SiteId, SystemEventKind, TitleId, UrlId, WindowInfo,
+    AppId, Clock, FakeClock, IdleRules, Rect, SiteId, SystemEventKind, TitleId, UrlId, WindowInfo,
 };
 use tracker_browser::hub::BrowserEvent;
 use tracker_browser::stage::{BrowserStage, SharedTabs, VideoStage};
@@ -76,7 +76,7 @@ impl<S: SegmentStore> Harness<S> {
     fn with_store(store: S) -> Self {
         Self {
             clock: FakeClock::new(T0),
-            collector: Collector::new(store),
+            collector: Collector::new(store, Vec::new(), QueryAllowlist::default()),
             tabs: SharedTabs::default(),
             last_input_ms: T0,
             audio: false,
@@ -772,13 +772,10 @@ fn starting_while_idle_does_not_touch_earlier_rows() {
     h.ticks(5, Some(&w), true);
     h.collector.flush().expect("flush");
     // A new collector (app restart) on the same DB, user idle for 10 min.
-    let conn = std::mem::replace(
-        &mut h.collector,
-        Collector::new(open_in_memory().expect("db")),
-    )
-    .journal
-    .store;
-    h.collector = Collector::new(conn);
+    let conn = std::mem::replace(&mut h.collector, Harness::new().collector)
+        .journal
+        .store;
+    h.collector = Harness::with_store(conn).collector;
     h.skip(600_000);
     h.ticks(3, Some(&w), false);
     assert_eq!(
@@ -2462,10 +2459,10 @@ fn pausing_or_resuming_twice_changes_nothing() {
     h.pause();
     h.skip(5000);
     h.pause();
-    assert!(h.collector.is_paused());
+    assert!(h.collector.presence.is_paused());
     h.resume();
     h.resume();
-    assert!(!h.collector.is_paused());
+    assert!(!h.collector.presence.is_paused());
     h.ticks(2, Some(&code), true);
     assert_eq!(
         h.rows(),

@@ -21,11 +21,13 @@ pub const DEFAULT_PASSIVE_CAP_MS: i64 =
 
 /// What the judge needs to know about a sample.
 #[derive(Debug, Clone, Copy)]
-pub struct Evidence {
-    pub now_ms: i64,
+pub struct Evidence<'a> {
+    pub hb: &'a Heartbeat,
+    /// The app in front.
+    pub app: Option<AppId>,
+    /// The last input; coming back counts as one.
     pub input_ms: i64,
-    pub rules: IdleRules,
-    /// Every passive signal there is; the rules say which count.
+    /// Every passive signal there is; the app's rules say which count.
     pub signals: PassiveReason,
 }
 
@@ -35,8 +37,10 @@ pub struct Verdict {
     /// The signals that count for this app.
     pub signal: PassiveReason,
     pub idle_ms: i64,
-    /// The threshold was crossed now: the pending time has to be rewritten.
+    /// The first tick over the threshold.
     pub crossing: bool,
+    /// Pending time has just joined the [`IdleJudge::rewrite`].
+    pub planned: bool,
 }
 
 #[derive(Debug)]
@@ -72,11 +76,7 @@ impl IdleJudge {
     }
 
     /// The idle rules of the app in front; the global ones without one.
-    pub fn rules(
-        &mut self,
-        store: &mut impl SegmentStore,
-        app: Option<AppId>,
-    ) -> Result<IdleRules> {
+    fn rules(&mut self, store: &mut impl SegmentStore, app: Option<AppId>) -> Result<IdleRules> {
         match self.rules {
             Some((known, rules)) if known == app => Ok(rules),
             _ => {
@@ -92,27 +92,39 @@ impl IdleJudge {
         self.rules = None;
     }
 
-    /// Judges a sample. Input confirms the pending time before it as `active`.
-    pub fn judge(&mut self, e: &Evidence) -> Verdict {
-        let idle_ms = e.now_ms.saturating_sub(e.input_ms);
-        let eval = self.state.tick(e.now_ms, e.input_ms, e.rules.threshold_ms);
+    /// Judges a sample by the rules of the app in front, which `store` has.
+    /// Input confirms the pending time before it as `active`; crossing the
+    /// threshold plans its rewrite.
+    pub fn judge(&mut self, store: &mut impl SegmentStore, e: &Evidence<'_>) -> Result<Verdict> {
+        let rules = self.rules(store, e.app)?;
+        let verdict = self.decide(e, rules)?;
+        self.log(e.hb, &verdict);
+        Ok(verdict)
+    }
+
+    fn decide(&mut self, e: &Evidence<'_>, rules: IdleRules) -> Result<Verdict> {
+        let now_ms = e.hb.ts_ms;
+        let idle_ms = now_ms.saturating_sub(e.input_ms);
+        let eval = self.state.tick(now_ms, e.input_ms, rules.threshold_ms);
         if eval.input_advanced {
             self.pending.confirm(e.input_ms);
         }
         let signal = if idle_ms > self.passive_cap_ms {
             PassiveReason::NONE
         } else {
-            e.rules.policy.filter(e.signals)
+            rules.policy.filter(e.signals)
         };
-        Verdict {
+        let crossing = eval.phase == Phase::Crossing;
+        Ok(Verdict {
             state: match eval.phase {
                 Phase::Active => State::Active,
                 Phase::Crossing | Phase::Idle => idle_state(signal),
             },
             signal,
             idle_ms,
-            crossing: eval.phase == Phase::Crossing,
-        }
+            crossing,
+            planned: crossing && self.plan_rewrite()?,
+        })
     }
 
     /// An `active` sample is pending until the next input.
@@ -134,9 +146,8 @@ impl IdleJudge {
         self.pending().first().map(|r| r.start_ms)
     }
 
-    /// On the crossing tick: the pending time joins the rewrite. False if
-    /// there is none.
-    pub fn plan_rewrite(&mut self) -> Result<bool> {
+    /// The pending time joins the rewrite. False if there is none.
+    fn plan_rewrite(&mut self) -> Result<bool> {
         let segs = self.pending.resolve()?;
         let planned = !segs.is_empty();
         self.rewrite.extend(segs);
@@ -156,7 +167,7 @@ impl IdleJudge {
 
     /// Logs when idle time starts and when it changes between `passive` and
     /// `afk`, with the passive reason bits.
-    pub fn log(&mut self, hb: &Heartbeat, v: &Verdict) {
+    fn log(&mut self, hb: &Heartbeat, v: &Verdict) {
         let exe = || hb.window.as_ref().map_or("<none>", |w| w.exe_name.as_str());
         if v.crossing
             && v.state == State::Afk
@@ -184,6 +195,8 @@ impl IdleJudge {
 
 #[cfg(test)]
 mod tests {
+    use std::sync::Arc;
+
     use tracker_base::model::{Layer, PassivePolicy};
 
     use super::*;
@@ -200,36 +213,51 @@ mod tests {
         away_reason: None,
     };
 
+    const RULES: IdleRules = IdleRules {
+        threshold_ms: 10_000,
+        policy: PassivePolicy::All,
+    };
+
     /// A sample at `now_s` with the last input at `input_s` and sound.
-    fn evidence(now_s: i64, input_s: i64) -> Evidence {
-        Evidence {
-            now_ms: now_s * 1000,
+    fn decide(judge: &mut IdleJudge, now_s: i64, input_s: i64) -> Verdict {
+        let hb = Heartbeat {
+            ts_ms: now_s * 1000,
+            mono_ms: 0,
+            window: None,
+            last_input_ms: 0,
+            last_gamepad_ms: None,
+            last_synthetic_ms: None,
+            audio_focused: true,
+            fullscreen: false,
+            mic_active: false,
+            audible_others: Arc::default(),
+        };
+        let evidence = Evidence {
+            hb: &hb,
+            app: None,
             input_ms: input_s * 1000,
-            rules: IdleRules {
-                threshold_ms: 10_000,
-                policy: PassivePolicy::All,
-            },
             signals: PassiveReason::AUDIO,
-        }
+        };
+        judge.decide(&evidence, RULES).expect("verdict")
     }
 
     #[test]
     fn the_rewrite_stays_until_it_is_stored() {
         let mut judge = IdleJudge::default();
         for s in 0..10 {
-            let v = judge.judge(&evidence(s, 0));
+            let v = decide(&mut judge, s, 0);
             assert_eq!((v.state, v.crossing), (State::Active, false));
             judge.add_pending(s * 1000, KEY, v.signal);
         }
-        let v = judge.judge(&evidence(10, 0));
-        assert_eq!((v.state, v.crossing), (State::Passive, true));
-        assert!(judge.plan_rewrite().expect("plan"));
+        let v = decide(&mut judge, 10, 0);
+        assert_eq!((v.state, v.planned), (State::Passive, true));
         assert!(judge.pending().is_empty());
 
-        // Neither input nor going away changes what that time was.
-        judge.judge(&evidence(11, 11));
+        // Neither input, going away nor another crossing changes it.
+        decide(&mut judge, 11, 11);
         judge.forget_pending();
-        assert!(!judge.plan_rewrite().expect("plan"), "nothing new");
+        let v = decide(&mut judge, 21, 11);
+        assert_eq!((v.crossing, v.planned), (true, false), "nothing new");
         let [seg] = judge.rewrite() else {
             panic!("one segment: {:?}", judge.rewrite());
         };
@@ -243,8 +271,8 @@ mod tests {
     fn beyond_the_passive_cap_no_signal_counts() {
         let mut judge = IdleJudge::default();
         judge.set_passive_cap_hours(1);
-        assert_eq!(judge.judge(&evidence(3600, 0)).state, State::Passive);
-        let v = judge.judge(&evidence(3601, 0));
+        assert_eq!(decide(&mut judge, 3600, 0).state, State::Passive);
+        let v = decide(&mut judge, 3601, 0);
         assert_eq!((v.state, v.signal), (State::Afk, PassiveReason::NONE));
     }
 }

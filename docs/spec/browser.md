@@ -42,7 +42,7 @@ Implemented in `web/url.rs` (`tracker-base`).
 ### 7.1 Components
 
 ```
-extension (service worker) ⇄ stdio ⇄ native-host.exe ⇄ named pipe ⇄ app (pipe-server thread → collector)
+extension (service worker) ⇄ stdio ⇄ native-host.exe ⇄ named pipe ⇄ app (pipe-server thread → browser stages of the collector)
 ```
 
 - **Per flavour (§0):** every name below differs between prod and dev, so both can run side by side, each with its own extension, and never see each other's data.
@@ -62,7 +62,7 @@ extension (service worker) ⇄ stdio ⇄ native-host.exe ⇄ named pipe ⇄ app 
 - **Firefox:** not supported; planned for after the MVP (its own manifest location and registry key, `allowed_extensions` instead of `allowed_origins`, MV2/MV3 differences). Nothing in the messages or the host is Chrome-specific apart from mapping the caller origin, which that extends.
 - **Registration:** the app writes it idempotently on every start (and on Settings → "Re-register native host", command `browser_reregister`), to HKCU only (no admin): `Software\Google\Chrome\NativeMessagingHosts\<name>` (also read by Opera), `Software\Microsoft\Edge\…`, `Software\BraveSoftware\Brave-Browser\…`, `Software\Chromium\…`, `Software\Vivaldi\…`. The default value is the manifest path. A failure is logged and the app runs on without site data.
 - **Host location:** `native-host.exe` ships next to the app (prod: bundled by `pnpm tauri build` via `tauri.bundle.conf.json`; dev: `pnpm tauri dev` builds it into `target/debug/`). The app copies it to `<data dir>\native-host\native-host-<content hash>.exe` and the manifest points to that copy, so a host still running in a browser never locks the file an update or rebuild replaces; older copies are deleted when no longer in use.
-- **Pipe server:** `pipe_server.rs` accepts one connection per host, sends `resync` on connect, answers `hello` / `get_status` (`hub.rs`), and hands the messages on to the collector. The first pipe instance is created with `FILE_FLAG_FIRST_PIPE_INSTANCE`, so another process cannot own the name first.
+- **Pipe server:** `pipe_server.rs` accepts one connection per host, sends `resync` on connect, answers `hello` / `get_status` (`hub.rs`), and keeps the latest state for the collector's browser stages. The first pipe instance is created with `FILE_FLAG_FIRST_PIPE_INSTANCE`, so another process cannot own the name first.
 
 ### 7.2 Framing
 
@@ -108,7 +108,7 @@ App → extension:
 
 ### 7.4 Attribution of tab to window
 
-The collector keeps `BrowserState` per connected extension instance: last `tab`, last focus event time, connected browser name. For a foreground window whose app kind is `browser`:
+The app keeps `BrowserState` per connected extension instance: last `tab`, last focus event time, connected browser name. For a foreground window whose app kind is `browser`:
 
 1. Take the extension instances whose `browser` matches the exe (`chrome.exe` → chrome, `msedge.exe` → edge, ...): one per browser profile with the extension.
 2. If the window title starts with an instance's last tab title (the window title is `"<tab title> - <Browser name>"`), use that tab's URL/title (several match: the newest).

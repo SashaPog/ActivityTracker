@@ -121,9 +121,11 @@ impl MainTrack {
 
     /// The end of the stored time was rewritten: `last`, its last segment,
     /// takes the place of the open one, which is part of what was replaced.
-    pub fn replaced_by(&mut self, last: Segment) {
-        self.written_end_ms = last.end_ms;
-        self.merger.reopen(last);
+    pub fn replaced_by(&mut self, last: Option<Segment>) {
+        if let Some(last) = last {
+            self.written_end_ms = last.end_ms;
+            self.merger.reopen(last);
+        }
     }
 
     /// The open segment, if it has to be written.
@@ -235,7 +237,7 @@ mod tests {
         let mut t = track(5);
         let mut last = Segment::new(1000, 5000, key(1)).expect("segment");
         last.id = Some(SegmentId(7));
-        t.replaced_by(last);
+        t.replaced_by(Some(last));
         assert_eq!(t.to_write(), None);
         assert_eq!(t.push(5000, key(1)).expect("push"), None);
         assert_eq!(span(t.to_write()), Some((1000, 6000)));

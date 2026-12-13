@@ -50,7 +50,7 @@ struct Known {
 /// use tracker_base::{draft::Names, model::Layer};
 /// use tracker_engine::collector::{dictionary::Dictionary, gate};
 /// fn store(dictionary: &mut Dictionary, db: &mut rusqlite::Connection, names: Names<'_>) {
-///     let _ = dictionary.ids(db, Layer::Main, &gate::clear(names), 0);
+///     let _ = dictionary.ids(db, Layer::Main, Some(&gate::clear(names)), 0);
 /// }
 /// ```
 ///
@@ -60,7 +60,7 @@ struct Known {
 /// use tracker_base::{draft::Names, model::Layer};
 /// use tracker_engine::collector::{dictionary::Dictionary, gate};
 /// fn store(dictionary: &mut Dictionary, db: &mut rusqlite::Connection, names: Names<'_>) {
-///     let _ = dictionary.ids(db, Layer::Main, &names, 0);
+///     let _ = dictionary.ids(db, Layer::Main, Some(&names), 0);
 /// }
 /// ```
 #[derive(Debug, Default)]
@@ -73,23 +73,26 @@ pub struct Dictionary {
 }
 
 impl Dictionary {
-    /// Sets the query keys kept per domain (the `url.query_allowlist`
-    /// setting over the defaults).
-    pub fn set_query_allowlist(&mut self, allowlist: QueryAllowlist) {
-        *self = Self {
+    /// `allowlist`: the `url.query_allowlist` setting over the defaults.
+    pub fn new(allowlist: QueryAllowlist) -> Self {
+        Self {
             allowlist,
             ..Self::default()
-        };
+        }
     }
 
     /// The ids of `cleared`, which is what `layer` records at `now_ms`.
+    /// `None`, the desktop, has none.
     pub fn ids(
         &mut self,
         store: &mut impl SegmentStore,
         layer: Layer,
-        cleared: &Cleared<'_>,
+        cleared: Option<&Cleared<'_>>,
         now_ms: i64,
     ) -> Result<Ids> {
+        let Some(cleared) = cleared else {
+            return Ok(Ids::default());
+        };
         let names = cleared.names();
         let known = match layer {
             Layer::Main => &mut self.main,

@@ -13,6 +13,7 @@ use tracker_base::model::{
     SiteId, State, SystemEvent, SystemEventKind, TitleId, UrlId, WindowInfo,
 };
 use tracker_base::test_support::rng::Rng;
+use tracker_base::web::url::QueryAllowlist;
 use tracker_browser::hub::{BrowserEvent, BrowserEventKind, ConnId};
 use tracker_browser::protocol::ExtMessage;
 use tracker_browser::stage::SharedTabs;
@@ -114,7 +115,7 @@ impl Day {
             rewrites: Vec::new(),
         };
         let tabs = SharedTabs::default();
-        let mut collector = Collector::with_stages(store, modules(&tabs));
+        let mut collector = Collector::new(store, modules(&tabs), QueryAllowlist::default());
         if short_cap {
             collector.set_passive_cap_hours(1);
         }

@@ -88,9 +88,14 @@ impl<S: SegmentStore> Journal<S> {
 
     /// Replaces the stored time covered by `segs` with them, in one
     /// transaction. The rewrite cuts stored rows, so everything has to be
-    /// written before. Returns the last one as stored.
+    /// written before. Returns the last one as stored. Nothing to replace: no
+    /// transaction.
     pub fn replace(&mut self, segs: &[Segment]) -> Result<Option<Segment>> {
+        if segs.is_empty() {
+            return Ok(None);
+        }
         let ids = self.store.replace_segments(segs)?;
+        tracing::debug!(runs = segs.len(), "pending time reclassified");
         self.note_stored(segs);
         Ok(segs.last().map(|last| Segment {
             id: ids.last().copied(),
@@ -108,13 +113,19 @@ impl<S: SegmentStore> Journal<S> {
     /// failed is the exception: it changes earlier time once it succeeds.)
     pub fn settled_ms(&self, pending_ms: Option<i64>) -> Option<i64> {
         let stored = self.stored_until_ms?;
-        Some(pending_ms.map_or(stored, |p| p.min(stored)))
+        Some(settled_at(stored, pending_ms))
     }
 
     fn note_stored(&mut self, segs: &[Segment]) {
         let main = segs.iter().filter(|s| s.key.layer == Layer::Main);
         self.stored_until_ms = main.map(|s| s.end_ms).chain(self.stored_until_ms).max();
     }
+}
+
+/// The end of the settled time, if time is stored until `stored_ms` and may
+/// still be rewritten from `pending_ms` on.
+pub fn settled_at(stored_ms: i64, pending_ms: Option<i64>) -> i64 {
+    pending_ms.map_or(stored_ms, |p| p.min(stored_ms))
 }
 
 #[cfg(test)]

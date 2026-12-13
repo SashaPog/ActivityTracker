@@ -375,9 +375,12 @@ The recorded days (R.10.2) give the same rows after each task.
 - [x] **R.12.5 Stages: browser, video, background (D1, D2, S6, S7).** M. The shell passes them in, so the engine no longer depends on them. Tabs reach the browser stage through a small lock of fixed size, not through the collector's channel.
   *Baseline:* −3: two entries of `process_heartbeat` (S7), `BrowserTabs::on_event` (S9).
   *Done when:* the engine depends only on `tracker-base` and `tracker-store`; its tests also run without any stage; recorded days equal; all tests green, `check:all` passes.
-- [ ] **R.12.6 `LiveView` and the message loop (D1, S5, S7, S11, C14).** M.
+- [x] **R.12.6 `LiveView` and the message loop (D1, S5, S7, S11, C14).** M.
   *Baseline:* −7: file, methods and fields of `Collector` (D1); `live_snapshot` (S5), `push_clipped` (S8), `Sessions::observe` (C16); in `runtime.rs`: `run_collector` (S7).
   *Done when:* `Collector` has at most 12 fields and 15 methods and only orders the calls; recorded days equal; all tests green, `check:all` passes. **Manual check (owner):** a normal day with the dev app next to prod gives matching totals.
+- [ ] **R.12.7 Background time in the live totals (R11).** S. **Waits for the owner's OK:** it changes the recorded days. The live snapshot leaves closed segments of the background layers out of the `main` time. *Changes:* the live totals no longer jump up for a few seconds when a song or video in the background changes.
+  *Baseline:* none.
+  *Done when:* a test with a background source that changes between two writes shows no extra time; in the recorded days only live snapshots differ, no row; `days.txt` is written again in a commit of its own; `check:all` passes.
 
 ### Step 4a: settings
 

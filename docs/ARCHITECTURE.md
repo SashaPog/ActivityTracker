@@ -1,6 +1,6 @@
 # Architecture (as built)
 
-How the code works today, after step 2 of the refactor (R.11). It describes; it does not judge or propose. Problems are in [`AUDIT.md`](AUDIT.md), intended behavior in [`SPEC.md`](SPEC.md) and [`spec/`](spec/).
+How the code works today, after step 3 of the refactor (R.12). It describes; it does not judge or propose. Problems are in [`AUDIT.md`](AUDIT.md), intended behavior in [`SPEC.md`](SPEC.md) and [`spec/`](spec/).
 
 ## 1. Overview
 
@@ -57,7 +57,7 @@ flowchart LR
 | `browser-extension` | MV3 extension, plain JS | Nothing; has its own copy of `tokens.css` |
 | `devtools` | `copy-prod-db`, `pnpm db:measure`, `pnpm perf`; not shipped | The crates above |
 
-Lines, including tests: `crates` 25,400; `app/src` 10,350; `app/src-tauri` 4,550; extension 1,350; `devtools` 1,310; `native-host` 330.
+Lines, including tests: `crates` 26,700; `app/src` 10,350; `app/src-tauri` 4,550; extension 1,350; `devtools` 1,310; `native-host` 330.
 
 ## 3. Modules
 
@@ -71,8 +71,8 @@ Lines, including tests: `crates` 25,400; `app/src` 10,350; `app/src-tauri` 4,550
 | `live` | Types of the live snapshot: the collector makes it, statistics, overlay and shell read it |
 | `draft` | One sample before the privacy gate: names in clear and passive signals |
 | `source`, `stage` | The traits between operating system and engine (`HeartbeatSource`, `SystemEventSink`), and between engine and modules (`Stage`) |
-| `collector` | `mod.rs`: the `Collector`. Parts: `time_guard` (late samples, gaps, clock changes), `presence` (away and paused; coming back counts as input), `main_track` (the open `main` segment), `side_tracks` (the open segments of the background layers), `merger` (equal samples → one segment; both use it), `journal` (batches, transactions, what is stored), `idle_judge` (active, passive or AFK, and the rewrite of pending time; uses `state`, the threshold, and `pending`, the time since the last input), `away`, `gate` (the privacy gate: draft → cleared names), `dictionary` (cleared names → ids, with a cache), `live` (makes the snapshot, sessions). Its tests: `collector/tests.rs`, and 1,000 recorded days in `collector/tests/recorded.rs` ([`QUALITY.md`](QUALITY.md#recorded-days)) |
-| `runtime` | Starts the sampler (`runtime/sampler.rs`) and collector threads, owns the channel, pause and stop. Knows no Win32: the shell (`sources.rs`) creates the sources and attaches them |
+| `collector` | Heartbeats → stored segments. `Collector` only orders the calls of its parts, see [below](#the-collector). Its tests: `collector/tests.rs`, and 1,000 recorded days in `collector/tests/recorded.rs` ([`QUALITY.md`](QUALITY.md#recorded-days)) |
+| `runtime` | Starts the sampler (`runtime/sampler.rs`) and collector threads, owns the channel and the loop that handles its messages (`runtime/collector_loop.rs`), pause and stop. Knows no Win32: the shell (`sources.rs`) creates the sources and attaches them |
 | `browser` | `protocol`, `hub` (connections), `tabs` (which tab a window shows), `stage` (the browser and video stages, and `SharedTabs`, the state they read), `pipe_server`, `registration` (manifest and HKCU keys) |
 | `db` | `schema` (3 migrations), `repo/` (writes, one file per table), `segment_store` (the trait the collector writes through, and its SQLite side), `settings`, `backup` |
 | `stats` | `range` (days, weeks), `summary`, `blocks`, `top`, `detail`, `strip`, `today`, `live` (unstored time on top of stored). Tested on a generated year: `tests/large_history.rs` |
@@ -82,6 +82,22 @@ Lines, including tests: `crates` 25,400; `app/src` 10,350; `app/src-tauri` 4,550
 | `pause`, `flavour`, `logging`, `error` | Pause switch, prod/dev names, rotated log, shared error type. Everything that uses the database returns `tracker_store::StoreError`, which takes the shared one in |
 
 `privacy/` and `categories/` do not exist yet. Their tables and `segments` columns do, since migration 001.
+
+### The collector
+
+One file per part in `collector/`, each with one job and its own tests. Only the journal and the dictionary write to the database, through `SegmentStore`.
+
+| Part | Its one job |
+|---|---|
+| `time_guard` | Late samples, gaps, clock changes: is this heartbeat usable? |
+| `presence` (with `away`) | Away and paused; coming back counts as input |
+| The stages | What the modules add to the `Draft`. Not part of the engine |
+| `gate` | The privacy gate: draft → `Cleared` names. Nothing else can make one. No state yet, so it is a function |
+| `dictionary` | Cleared names → ids, with the last ones of each layer cached |
+| `idle_judge` (with `state`, `pending`) | Active, passive or AFK; keeps the pending time and the rewrite until it is stored |
+| `main_track`, `side_tracks` (with `merger`) | The open segments of `main` and of the background layers |
+| `journal` | Batches, transactions, up to when time is stored and settled |
+| `live` | Focus, sessions, the snapshot for the UI |
 
 ### Who depends on whom
 
@@ -128,9 +144,9 @@ Seams that are traits: `HeartbeatSource` and `SystemEventSink` (`source.rs`), `S
 ### From a sample to a segment
 
 1. The sampler reads the foreground window, process, last physical input, audio, microphone, fullscreen and gamepad into one `Heartbeat`.
-2. `Collector::process_heartbeat` drops stale samples, handles gaps and clock jumps, then `away`.
+2. The time guard drops late samples and finds gaps and clock changes; presence knows away and pause.
 3. The heartbeat becomes a `Draft`: who is in front, which passive signals there are. A browser's title is withheld. Then the stages add what they know: the browser stage the tab that the window shows (`BrowserTabs::attribute`) and the tabs that play, the video stage its signal, the background stage what each background layer records. Only names that passed the gate get an id.
-4. The state machine compares idle time with the app's threshold. Until it is crossed, samples count as active and are also kept as *pending*.
+4. The idle judge compares idle time with the app's threshold. Until it is crossed, samples count as active and are also kept as *pending*.
 5. On crossing, the pending time is rewritten as `passive` or `afk` in one transaction. If that fails, the next write that works does it. The signals are sound, fullscreen, microphone and a playing video, filtered by the app's policy and the passive cap.
 6. The merger extends the open segment or closes it. Background layers are recorded separately.
 7. Every 10 s the batch is written in one transaction. The idle rules are re-read at the same moment.

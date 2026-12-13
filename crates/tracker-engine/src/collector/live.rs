@@ -1,5 +1,5 @@
-//! Live snapshot (task 3.5.1): the `main` time the database does not hold
-//! in final form yet, for the UI's once-a-second update.
+//! Live view (task 3.5.1): what is in front, and the `main` time the database
+//! does not hold in final form yet, for the UI's once-a-second update.
 //!
 //! The UI shows `stats(until settled_ms) + live time from settled_ms on`.
 //! Everything before `settled_ms` is written and will not change, so the two
@@ -18,9 +18,12 @@ use std::collections::HashMap;
 use tracker_base::live::{
     CurrentFocus, LivePiece, LiveSnapshot, MAX_SESSION_KEEP_MS, SessionBreak, SessionChain,
 };
-use tracker_base::model::{AliasId, AppId, HEARTBEAT_MS, SampleKey, State};
+use tracker_base::model::{AliasId, AppId, HEARTBEAT_MS, SampleKey, Segment, State};
 
-use super::{Collector, SegmentStore};
+use super::journal::settled_at;
+use super::merger::MERGE_GAP_MS;
+use super::pending::PendingRun;
+use super::side_tracks::{SideTrack, SideTracks};
 
 /// Pending time shorter than this is not shown as pending.
 pub const PENDING_SHOW_MS: i64 = 10_000;
@@ -34,13 +37,13 @@ struct Tracked {
 
 /// The session chain per identity, updated with each sample.
 #[derive(Debug, Default)]
-pub(super) struct Sessions {
+struct Sessions {
     chains: HashMap<Identity, Tracked>,
 }
 
 impl Sessions {
     /// Notes the current focus run. Away ends every session.
-    pub(super) fn observe(&mut self, f: &Focus) {
+    fn observe(&mut self, f: &Focus) {
         if f.identity == Identity::Away {
             self.chains.clear();
             return;
@@ -51,19 +54,14 @@ impl Sessions {
             }
             Some(t) => {
                 let gap = f.since_ms - t.last_end_ms;
-                if !(0..=MAX_SESSION_KEEP_MS).contains(&gap) {
-                    t.chain = SessionChain {
-                        start_ms: f.since_ms,
-                        breaks: Vec::new(),
-                    };
-                } else {
-                    while t.chain.breaks.last().is_some_and(|b| b.gap_ms <= gap) {
-                        t.chain.breaks.pop();
-                    }
+                if (0..=MAX_SESSION_KEEP_MS).contains(&gap) {
+                    t.chain.breaks.retain(|b| b.gap_ms > gap);
                     t.chain.breaks.push(SessionBreak {
                         gap_ms: gap,
                         start_ms: f.since_ms,
                     });
+                } else {
+                    t.chain = new_chain(f);
                 }
                 t.run_start_ms = f.since_ms;
                 t.last_end_ms = f.end_ms;
@@ -74,10 +72,7 @@ impl Sessions {
                     Tracked {
                         run_start_ms: f.since_ms,
                         last_end_ms: f.end_ms,
-                        chain: SessionChain {
-                            start_ms: f.since_ms,
-                            breaks: Vec::new(),
-                        },
+                        chain: new_chain(f),
                     },
                 );
             }
@@ -91,8 +86,15 @@ impl Sessions {
     }
 
     /// The chain of `f`'s identity.
-    pub(super) fn chain(&self, f: &Focus) -> Option<SessionChain> {
+    fn chain(&self, f: &Focus) -> Option<SessionChain> {
         self.chains.get(&f.identity).map(|t| t.chain.clone())
+    }
+}
+
+fn new_chain(f: &Focus) -> SessionChain {
+    SessionChain {
+        start_ms: f.since_ms,
+        breaks: Vec::new(),
     }
 }
 
@@ -123,7 +125,7 @@ impl Identity {
 
 /// The current focus run, tracked as samples are merged.
 #[derive(Debug, Clone, Copy)]
-pub(super) struct Focus {
+struct Focus {
     identity: Identity,
     key: SampleKey,
     since_ms: i64,
@@ -131,7 +133,7 @@ pub(super) struct Focus {
 }
 
 impl Focus {
-    pub(super) fn start(key: &SampleKey, ts_ms: i64) -> Self {
+    fn start(key: &SampleKey, ts_ms: i64) -> Self {
         Self {
             identity: Identity::of(key),
             key: *key,
@@ -142,12 +144,10 @@ impl Focus {
 
     /// A sample at `ts_ms`: extends the run if it is the same identity and
     /// follows on (merge rule), else starts a new one.
-    pub(super) fn track(focus: &mut Option<Focus>, key: &SampleKey, ts_ms: i64) {
+    fn track(focus: &mut Option<Focus>, key: &SampleKey, ts_ms: i64) {
         let end_ms = ts_ms.saturating_add(HEARTBEAT_MS);
         match focus {
-            Some(f)
-                if f.identity == Identity::of(key) && ts_ms - f.end_ms <= super::MERGE_GAP_MS =>
-            {
+            Some(f) if f.identity == Identity::of(key) && ts_ms - f.end_ms <= MERGE_GAP_MS => {
                 f.key = *key;
                 f.end_ms = f.end_ms.max(end_ms);
             }
@@ -160,108 +160,148 @@ impl Focus {
     }
 }
 
-impl<S: SegmentStore> Collector<S> {
-    /// The live time not yet settled in the database. Cheap: a few pieces.
-    pub fn live_snapshot(&self) -> LiveSnapshot {
-        let open = self.main.open();
-        let in_memory = self.journal.queued().iter().chain(open);
-        let first_start = in_memory.clone().map(|s| s.start_ms).min();
-        let last_end = in_memory.clone().map(|s| s.end_ms).max();
-        let stored = self.journal.stored_until_ms();
-        let now_ms = last_end
-            .unwrap_or(stored.map_or(self.main.floor_ms(), |s| s.max(self.main.floor_ms())));
-        let pending_since_ms = self.judge.pending_since_ms();
-        let pending_since_ms = pending_since_ms.filter(|&p| now_ms - p >= PENDING_SHOW_MS);
-        // Before the first write, nothing is stored: all in-memory time is live.
-        let stored = stored.or(first_start).unwrap_or(now_ms);
-        let settled_ms = pending_since_ms.map_or(stored, |p| p.min(stored));
+/// What the tracks and the journal hold at one moment.
+#[derive(Debug)]
+pub struct Held<'a> {
+    /// Closed segments that are not written yet.
+    pub queued: &'a [Segment],
+    pub open: Option<&'a Segment>,
+    pub pending: &'a [PendingRun],
+    pub side: &'a SideTracks,
+    /// The end of the stored time; `None` before the first write.
+    pub stored_until_ms: Option<i64>,
+    /// No time is recorded before this.
+    pub floor_ms: i64,
+}
 
-        let mut pieces = Vec::new();
-        // Shown pending time that is already written: from the pending runs.
-        if pending_since_ms.is_some() {
-            for r in self.judge.pending() {
-                push_clipped(
-                    &mut pieces,
-                    r.start_ms,
-                    r.end_ms.min(stored),
-                    settled_ms,
-                    r.key,
-                    true,
-                );
-            }
-        }
-        // Time not written yet (or written with a shorter end).
-        for seg in in_memory {
-            let start = seg.start_ms.max(stored);
-            match pending_since_ms {
-                Some(p) if seg.key.state != State::Away => {
-                    push_clipped(
-                        &mut pieces,
-                        start,
-                        seg.end_ms.min(p),
-                        settled_ms,
-                        seg.key,
-                        false,
-                    );
-                    push_clipped(
-                        &mut pieces,
-                        start.max(p),
-                        seg.end_ms,
-                        settled_ms,
-                        seg.key,
-                        true,
-                    );
-                }
-                _ => push_clipped(&mut pieces, start, seg.end_ms, settled_ms, seg.key, false),
-            }
-        }
-        pieces.sort_by_key(|p| p.start_ms);
+impl Held<'_> {
+    /// Time not written yet (or written with a shorter end).
+    fn in_memory(&self) -> impl Iterator<Item = &Segment> {
+        self.queued.iter().chain(self.open)
+    }
 
-        let focus = open.and(self.focus);
-        let current = focus.map(|f| CurrentFocus {
-            key: f.key,
-            since_ms: f.since_ms,
+    fn bounds(&self) -> Bounds {
+        let last_end = self.in_memory().map(|s| s.end_ms).max();
+        let now_ms = last_end.unwrap_or_else(|| {
+            let stored = self.stored_until_ms.unwrap_or(self.floor_ms);
+            stored.max(self.floor_ms)
         });
-        let session = focus.and_then(|f| self.sessions.chain(&f));
-        // Background time is never rewritten, so it has no pending part, but
-        // it is cut at the same point as the stored time it is added to.
-        let recent = |layer: &super::side_tracks::SideTrack| -> Vec<(i64, i64)> {
-            let spans = layer.recent().iter();
-            spans
-                .map(|&(start, end)| (start.max(settled_ms), end))
-                .filter(|(start, end)| end > start)
-                .collect()
-        };
-        LiveSnapshot {
-            settled_ms,
+        let pending_ms = self.pending.first().map(|r| r.start_ms);
+        // Before the first write, nothing is stored: all time in memory is live.
+        let first_start = self.in_memory().map(|s| s.start_ms).min();
+        let stored_ms = self.stored_until_ms.or(first_start).unwrap_or(now_ms);
+        let pending_ms = pending_ms.filter(|&p| now_ms - p >= PENDING_SHOW_MS);
+        Bounds {
             now_ms,
-            pieces,
-            bg_watch: recent(self.side.watch()),
-            bg_audio: recent(self.side.audio()),
-            current,
-            session,
-            pending_since_ms,
+            stored_ms,
+            pending_ms,
+            settled_ms: settled_at(stored_ms, pending_ms),
         }
     }
 }
 
-/// Adds `[start, end)` from `floor` on, if not empty.
-fn push_clipped(
-    pieces: &mut Vec<LivePiece>,
-    start: i64,
-    end: i64,
-    floor: i64,
-    key: SampleKey,
-    pending: bool,
-) {
-    let start = start.max(floor);
-    if end > start {
-        pieces.push(LivePiece {
-            start_ms: start,
-            end_ms: end,
-            key,
-            pending,
-        });
+/// The points in time that divide a snapshot.
+#[derive(Debug, Clone, Copy)]
+struct Bounds {
+    now_ms: i64,
+    stored_ms: i64,
+    /// Since when time is shown as pending.
+    pending_ms: Option<i64>,
+    settled_ms: i64,
+}
+
+/// The unsettled `main` time, in order.
+fn pieces(held: &Held<'_>, at: Bounds) -> Vec<LivePiece> {
+    let mut pieces = Vec::new();
+    let mut add = |start_ms: i64, end_ms: i64, key: SampleKey, pending: bool| {
+        let start_ms = start_ms.max(at.settled_ms);
+        if end_ms > start_ms {
+            pieces.push(LivePiece {
+                start_ms,
+                end_ms,
+                key,
+                pending,
+            });
+        }
+    };
+    // Shown pending time that is already written: from the pending runs.
+    if at.pending_ms.is_some() {
+        for r in held.pending {
+            add(r.start_ms, r.end_ms.min(at.stored_ms), r.key, true);
+        }
+    }
+    for seg in held.in_memory() {
+        let start = seg.start_ms.max(at.stored_ms);
+        match at.pending_ms {
+            Some(p) if seg.key.state != State::Away => {
+                add(start, seg.end_ms.min(p), seg.key, false);
+                add(start.max(p), seg.end_ms, seg.key, true);
+            }
+            _ => add(start, seg.end_ms, seg.key, false),
+        }
+    }
+    pieces.sort_by_key(|p| p.start_ms);
+    pieces
+}
+
+/// The time of a background layer from `settled_ms` on. It is never
+/// rewritten, so it has no pending part, but it is cut at the same point as
+/// the stored time it is added to.
+fn recent(track: &SideTrack, settled_ms: i64) -> Vec<(i64, i64)> {
+    let spans = track.recent().iter();
+    spans
+        .map(|&(start, end)| (start.max(settled_ms), end))
+        .filter(|(start, end)| end > start)
+        .collect()
+}
+
+/// What is in front since when, and the sessions of the apps: what only the
+/// UI needs to know about the samples.
+#[derive(Debug, Default)]
+pub struct LiveView {
+    /// The current focus (app, alias, private, desktop or away); `None` while
+    /// paused.
+    focus: Option<Focus>,
+    sessions: Sessions,
+}
+
+impl LiveView {
+    /// A `main` sample at `ts_ms`.
+    pub fn on_sample(&mut self, key: &SampleKey, ts_ms: i64) {
+        Focus::track(&mut self.focus, key, ts_ms);
+        if let Some(f) = &self.focus {
+            self.sessions.observe(f);
+        }
+    }
+
+    /// The user left: `open` is the `away` segment that begins.
+    pub fn on_away(&mut self, open: &Segment) {
+        let focus = Focus::start(&open.key, open.start_ms);
+        self.sessions.observe(&focus);
+        self.focus = Some(focus);
+    }
+
+    pub fn on_pause(&mut self) {
+        self.focus = None;
+    }
+
+    /// The live time not yet settled in the database. Cheap: a few pieces.
+    pub fn snapshot(&self, held: &Held<'_>) -> LiveSnapshot {
+        let at = held.bounds();
+        let focus = held.open.and(self.focus);
+        LiveSnapshot {
+            settled_ms: at.settled_ms,
+            now_ms: at.now_ms,
+            pieces: pieces(held, at),
+            bg_watch: recent(held.side.watch(), at.settled_ms),
+            bg_audio: recent(held.side.audio(), at.settled_ms),
+            current: focus.map(|f| CurrentFocus {
+                key: f.key,
+                since_ms: f.since_ms,
+            }),
+            session: focus.and_then(|f| self.sessions.chain(&f)),
+            pending_since_ms: at.pending_ms,
+        }
     }
 }
 

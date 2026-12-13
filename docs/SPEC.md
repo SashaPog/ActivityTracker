@@ -39,21 +39,27 @@ Planned for after the MVP: goals and limits, Pomodoro focus mode, history search
 ```
  sampler thread (1 Hz) ───────┐  Heartbeat
  system-events thread ────────┤  SystemEvent (lock/unlock/suspend/resume/shutdown)
- pipe-server thread ──────────┤  BrowserEvent (from native-host relay)
                               ▼
                      collector thread  (owns all tracking state)
-                        ├─ privacy filter   (rules applied BEFORE anything is stored; planned)
-                        ├─ state machine    (active/passive/afk/away, retroactive)
-                        ├─ segment merger   (heartbeats → segments, layers)
-                        ├─ categorizer      (planned)
-                        └─ writer           (batched SQLite transactions)
+                        ├─ time, presence   (late samples, gaps, clock changes; away, pause)
+                        ├─ stages           (browser, video, background: what modules add;
+                        │                    categories planned)
+                        ├─ privacy gate     (BEFORE anything is stored; only cleared names
+                        │                    get an id; rules planned)
+                        ├─ idle judge       (active/passive/afk, retroactive)
+                        ├─ tracks           (samples → segments; main and background layers)
+                        ├─ journal          (batched SQLite transactions)
+                        └─ live view        (what the UI sees before it is stored)
                               ▼
                      SQLite (WAL)  ◄── read-only connection(s) ── Tauri commands ── React UI / tray
+
+ pipe-server thread ── last reported tabs (shared, fixed size) ──► browser and video stage
 ```
 
-- Threads talk over `std::sync::mpsc` channels; the collector is the only writer to `segments`. UI commands that write (settings; planned: category fixes, rules) go through a separate write connection (today each write opens its own; one shared connection is planned); SQLite WAL serializes them. Only the collector writes segments in steady state; manual edits touch disjoint columns (`category_id`, `category_manual`).
+- The sampler and system-events threads talk to the collector over one `std::sync::mpsc` channel. What the browser extensions report goes past it: the stages read the latest state at each heartbeat. The collector is the only writer to `segments`. UI commands that write (settings; planned: category fixes, rules) go through a separate write connection (today each write opens its own; one shared connection is planned); SQLite WAL serializes them. Only the collector writes segments in steady state; manual edits touch disjoint columns (`category_id`, `category_manual`).
 - The collector owns a `Clock` trait (`now_ms()` wall clock, `mono_ms()` monotonic ms), so tests drive it with a fake clock (`FakeClock`: `advance` moves both clocks, `jump_wall` moves only the wall clock).
 - All Win32 access is isolated in `tracker-win`. The collector only sees plain structs.
+- The engine names no module. The app passes it the stages in a fixed order; without any it records apps, window titles (not a browser's) and states.
 
 ### 1.1 Repository layout
 

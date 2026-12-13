@@ -115,6 +115,8 @@ Until phase 6 the gate only handles incognito windows. Task 6.2 adds the rules t
 
 ### The Collector, split (D1, D2)
 
+Built in R.12, with one difference: the gate has no state until phase 6, so it is a function and `Collector` has nine fields.
+
 Each of today's 27 fields has exactly one new owner:
 
 | Part | Its one job | Takes over |
