@@ -119,7 +119,7 @@ Test code may be long, repeat data, `unwrap`, and have many asserts. Nesting, pa
 | When | Do |
 |---|---|
 | A day differs and shouldn't | Run the test with `RECORDED_DAY=<number>` here and on the last good commit, and compare the two `target/recorded-day-<number>.txt` |
-| The behavior is meant to change (owner's OK) | Run it with `RECORDED_DAYS=write` and commit the new file |
+| The behavior is meant to change (owner's OK) | First the proof: run it with `RECORDED_DAYS=trace:days-old` before the change and `trace:days-new` after it, then `pnpm days:compare days-old days-new` (fails if more than live snapshots differ). Then `RECORDED_DAYS=write`, in a commit of its own with that output |
 | A new signal or rule | Add a step and its cases, then write the file again in a commit that leaves the collector alone |
 
 `cargo test -p tracker-engine --lib recorded_days` runs only this test (about 15 s).

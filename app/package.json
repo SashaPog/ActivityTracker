@@ -10,6 +10,7 @@
     "preview": "vite preview",
     "tauri": "node scripts/tauri.mjs",
     "db:copy-prod": "cargo run -q -p devtools --bin copy-prod-db",
+    "days:compare": "node scripts/days-compare.mjs",
     "db:measure": "cargo run -q --release -p devtools --bin measure-queries --",
     "perf": "node scripts/perf.mjs",
     "ext:dev": "node scripts/ext-dev.mjs",

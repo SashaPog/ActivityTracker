@@ -90,6 +90,8 @@ pub struct Day {
     names: Names,
     live: Fingerprint,
     full: String,
+    /// Every snapshot, also those that are only in the fingerprint.
+    trace: String,
 }
 
 impl Day {
@@ -137,6 +139,7 @@ impl Day {
             names: Names::default(),
             live: Fingerprint::new(),
             full: format!("\n# Day {number}\n"),
+            trace: String::new(),
         }
     }
 
@@ -183,7 +186,7 @@ impl Day {
         self.ticks += 1;
         if self.ticks.is_multiple_of(5) {
             let text = self.snapshot_text();
-            self.live.add(&text);
+            self.add_live(&text);
         }
         let jitter = self.rng.chance(5);
         let ms = if jitter {
@@ -251,10 +254,16 @@ impl Day {
         self.names.snapshot(&self.collector.store().db, &snapshot)
     }
 
+    fn add_live(&mut self, text: &str) {
+        self.live.add(text);
+        self.trace.push_str(text);
+        self.trace.push('\n');
+    }
+
     /// Notes a step and what is shown after it.
     pub fn note(&mut self, step: &str) {
         let text = self.snapshot_text();
-        self.live.add(&text);
+        self.add_live(&text);
         let _ = writeln!(self.full, "{step} ({})\n{text}", self.clock.now_ms() - T0);
     }
 
@@ -296,6 +305,7 @@ impl Day {
         Recorded {
             line,
             full: self.full,
+            trace: self.trace,
             cases: self.cases,
         }
     }

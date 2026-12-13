@@ -9,7 +9,9 @@
 //!   here and on the last good commit. Each run writes the whole day to
 //!   `target/recorded-day-<number>.txt`; compare the two files.
 //! - **The behavior is meant to change** (owner's OK): run this test with
-//!   `RECORDED_DAYS=write` and commit the new file.
+//!   `RECORDED_DAYS=write` and commit the new file. First show what changes:
+//!   run it with `RECORDED_DAYS=trace:<folder>` before and after the change
+//!   and compare the folders with `pnpm days:compare <old> <new>`.
 
 mod cases;
 mod day;
@@ -31,6 +33,8 @@ const FULL: u64 = 12;
 struct Recorded {
     line: String,
     full: String,
+    /// Every snapshot of the day, one per line.
+    trace: String,
     cases: BTreeSet<&'static str>,
 }
 
@@ -103,6 +107,23 @@ fn differences(old: &str, new: &str, max: usize) -> Vec<String> {
         .collect()
 }
 
+/// One file per day with all of it: cases, totals, rows, names, snapshots.
+fn write_traces(days: &[Recorded], folder: &str) {
+    let folder = path("../../target").join(folder);
+    std::fs::create_dir_all(&folder).expect("create the folder");
+    for (number, day) in days.iter().enumerate() {
+        let cases: Vec<_> = day.cases.iter().copied().collect();
+        let text = format!(
+            "cases\n{}\n{}\n{}\nsnapshots\n{}",
+            cases.join("\n"),
+            day.line,
+            day.full,
+            day.trace
+        );
+        std::fs::write(folder.join(format!("{number:03}.txt")), text).expect("write the day");
+    }
+}
+
 #[test]
 fn recorded_days_give_the_same_rows_and_snapshots() {
     if let Ok(number) = std::env::var("RECORDED_DAY") {
@@ -112,12 +133,17 @@ fn recorded_days_give_the_same_rows_and_snapshots() {
         return;
     }
     let days = record_all();
+    let mode = std::env::var("RECORDED_DAYS").unwrap_or_default();
+    if let Some(folder) = mode.strip_prefix("trace:") {
+        write_traces(&days, folder);
+        return;
+    }
     let missing: Vec<_> = CASES.iter().filter(|c| days_with(&days, c) < 10).collect();
     assert!(missing.is_empty(), "in fewer than 10 days: {missing:?}");
 
     let text = to_text(&days);
     let file = path("src/collector/tests/recorded/days.txt");
-    if std::env::var("RECORDED_DAYS").is_ok_and(|v| v == "write") {
+    if mode == "write" {
         std::fs::write(&file, text).expect("write the days");
         return;
     }
