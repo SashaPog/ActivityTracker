@@ -33,10 +33,11 @@ Only Chromium for now (owner, Dec 11). Messages and helper contain nothing that 
 
 **The price**
 
-- Firefox time is app time without sites, and its private windows aren't recognized. How to handle those is an open privacy question.
+- Firefox time is app time without sites, and its private windows aren't recognized. How to handle those is an open [privacy question](../guide/planned/privacy-more.md).
 
 **Recorded in:** `docs/TASKS.md` 4.0 and 8.11, `docs/SPEC.md` §0.
 
 ## Read next
 
 - [The overlay is made of small, ordinary windows](overlay.md)
+- [After the MVP](../guide/planned/after-mvp.md)

@@ -64,7 +64,7 @@ The browser block counts incognito time as "Private time" and unconfirmed time a
 ```
 
 ```admonish info title="Planned"
-Categories, month calendar and year heatmap. The parts of the page will become modules that can be switched off.
+[Categories](../planned/categories.md), month calendar and year heatmap, and [more in *Detailed*](../planned/detailed.md). The parts of the page will become [modules](../planned/dashboard-grid.md) that can be switched off.
 ```
 
 ## Read next

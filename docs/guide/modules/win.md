@@ -68,7 +68,7 @@ A few tests here do ask the real Windows, for example that reading empty control
 The shell (`app/src-tauri`) starts it. `tracker-browser` uses its pipes and the registry. The engine doesn't know it: it only knows the promise `HeartbeatSource`.
 
 ```admonish info title="Planned"
-The list of fixed fields in a heartbeat becomes a list of sources that can be switched off: module switches.
+The list of fixed fields in a heartbeat becomes a list of sources that can be switched off: [module switches](../planned/modules.md).
 ```
 
 ## Read next

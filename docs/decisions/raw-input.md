@@ -36,7 +36,7 @@ Raw Input is the source. Only input from a real device counts. The simple clock 
 
 **The price**
 
-- Remote control (TeamViewer and others) and the on-screen keyboard don't count as you. A setting for that is planned.
+- Remote control (TeamViewer and others) and the on-screen keyboard don't count as you. A setting for that is [planned](../guide/planned/trust-input.md).
 - Touch and pen aren't registered.
 
 **Recorded in:** `docs/SPEC.md` §2.2.1, tasks 2.7–2.10.

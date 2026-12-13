@@ -76,7 +76,7 @@ While tracking is paused, nobody needs tab messages. In a queue they would pile 
 All windows and the tray run on the main thread. If it waited for the database, everything would freeze. So each command that uses the database runs on a thread of its own and reports back when it is done.
 
 ```admonish info title="Planned"
-Parts like the browser connection will get a switch, and their threads will run only while the part is switched on.
+Parts like the browser connection will get a [switch](../planned/modules.md), and their threads will run only while the part is switched on.
 ```
 
 ## Read next

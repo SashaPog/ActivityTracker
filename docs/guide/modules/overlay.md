@@ -62,7 +62,7 @@ Windows can only be opened in a running app. With the plan apart, the difficult 
 Only the shell. It uses `tracker-stats`, `tracker-store` and `tracker-base`.
 
 ```admonish info title="Planned"
-A widget becomes one entry in a table, and a fourth widget follows.
+A widget becomes one entry in a table, and a [fourth widget](../planned/overlay-widgets.md) follows.
 ```
 
 ## Read next

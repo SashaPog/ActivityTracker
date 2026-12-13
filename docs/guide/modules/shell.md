@@ -81,7 +81,7 @@ Never use the database on the main thread. All windows and the tray wait for it.
 ```
 
 ```admonish info title="Planned"
-Tray menu, overlay and settings will ask which modules are on.
+Tray menu, overlay and settings will ask which [modules](../planned/modules.md) are on.
 ```
 
 ## Read next

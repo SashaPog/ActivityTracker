@@ -70,7 +70,7 @@ The list of windows is only made while something can be heard, and at most every
 While you are away or paused. AFK doesn't stop the layers.
 
 ```admonish info title="Planned"
-Background will get a switch of its own.
+Background will get a switch of its own: [module switches](../planned/modules.md).
 ```
 
 ## Read next

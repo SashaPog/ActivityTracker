@@ -76,7 +76,7 @@ Not in components. `Dashboard.tsx` draws, and next to it lie plain files like `l
 - **Changes** go through `change` instead of `call`. It sends them one after the other, so the last click wins.
 
 ```admonish info title="Planned"
-The dashboard becomes a list of cards on a grid, and each module brings its own.
+The dashboard becomes a list of cards ([UI modules and the grid](../planned/dashboard-grid.md)), and each module brings its own.
 ```
 
 ## Read next

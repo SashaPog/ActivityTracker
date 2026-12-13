@@ -36,7 +36,7 @@ SQLite, in the mode *WAL*. With it, the dashboard can read while the collector w
 
 **The price**
 
-- The file isn't encrypted. Whoever can read your Windows account can read it. Encryption is on the list for later.
+- The file isn't encrypted. Whoever can read your Windows account can read it. Encryption is on the [list for later](../guide/planned/after-mvp.md).
 - Writers have to take turns, so there is one for segments and one for settings.
 
 **Recorded in:** `docs/SPEC.md` §1, `docs/spec/store.md`.

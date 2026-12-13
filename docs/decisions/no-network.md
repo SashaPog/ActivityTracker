@@ -36,7 +36,7 @@ No network calls, no telemetry, no fonts or scripts from elsewhere. Fonts and ic
 **The price**
 
 - A new version has to be fetched by hand.
-- Pictures of sites are letters on a color, not real icons. An idea for that is on the list for later.
+- Pictures of sites are letters on a color, not real icons. An idea for that is on the [list for later](../guide/planned/after-mvp.md).
 - Backups lie on the same disk. If it dies, the data is gone.
 
 **Recorded in:** `docs/SPEC.md` §0 and §9.9.

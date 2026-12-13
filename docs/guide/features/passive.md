@@ -66,7 +66,7 @@ Only a level above almost zero counts. A paused player keeps its sound channel o
 </details>
 
 ```admonish info title="Planned"
-Sound and microphone will become two switches of their own.
+Sound and microphone will become two [switches](../planned/modules.md) of their own.
 ```
 
 ## Read next

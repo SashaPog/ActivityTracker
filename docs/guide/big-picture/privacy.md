@@ -60,7 +60,7 @@ A browser's window title could belong to an incognito window. So it is withheld 
 | Log file | Numbers, lengths and app names, but no titles and addresses. A test searches the code for violations |
 
 ```admonish info title="Planned"
-Rules of your own, to ignore or rename apps and sites, and a PIN. They will work in this same gate.
+[Rules of your own](../planned/privacy.md), to ignore or rename apps and sites, and a PIN. They will work in this same gate.
 ```
 
 ```admonish warning title="Watch out"

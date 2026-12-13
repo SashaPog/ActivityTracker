@@ -30,7 +30,7 @@ The records name the choice and its reason, but no full list of alternatives. Th
 
 **Good**
 
-- Rules from phase 6 have one place to go.
+- Rules from [phase 6](../guide/planned/privacy.md) have one place to go.
 - What isn't stored can't leak: not from a backup, not through a new screen.
 
 **The price**

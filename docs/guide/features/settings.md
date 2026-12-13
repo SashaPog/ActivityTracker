@@ -101,7 +101,7 @@ Then the default counts, and the log gets a line with the name of the setting an
 </details>
 
 ```admonish info title="Planned"
-Switches for whole parts of the app. They will be settings like these.
+[Switches](../planned/modules.md) for whole parts of the app. They will be settings like these.
 ```
 
 ## Read next

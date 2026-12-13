@@ -4,7 +4,7 @@
 - This guide explains how Activity Tracker works, from the big picture down to single features.
 - You don't need to know Rust or the project. Each new word is explained where it first matters.
 - Pages are short. Follow "Read next" at the bottom, or jump with the sidebar and the search.
-- It describes the code **as it is now** (version 0.5.1).
+- It describes the code **as it is now** (version 0.5.1). Only the pages under *Planned* describe what doesn't exist yet.
 ```
 
 ## Who this is for
@@ -20,6 +20,7 @@ For someone who can read a little code in any language and wants to understand, 
 | look up one feature | its page under *Features*, for example [AFK](guide/features/afk.md) |
 | know one part of the code | its page under *Modules*, for example [the collector](guide/modules/collector.md) |
 | know why it is like this | [Decisions](decisions/overview.md): one page per important choice, with its price |
+| judge what comes next | [What is planned](guide/planned/overview.md): per feature what is decided and what is still open |
 | change something | [Run it on your PC](guide/start/run-it.md), the two pages on [reading Rust](guide/start/rust-values.md), then a recipe under *How-to*. The easiest is [an app on a list](guide/how-to/add-to-list.md) |
 
 ## How the pages are made
@@ -28,7 +29,7 @@ For someone who can read a little code in any language and wants to understand, 
 - **Why** boxes give the reason for a choice.
 - **Watch out** boxes name a mistake that is easy to make.
 - **If you know Java** boxes compare with Java. Skip them if you don't: nothing depends on them.
-- **Planned** boxes name something that will change soon. They give no detail on purpose.
+- **Planned** boxes name something that will change soon. They are short. The detail is under [What is planned](guide/planned/overview.md).
 - Folded blocks hold details you can skip. Click to open:
 
 <details>

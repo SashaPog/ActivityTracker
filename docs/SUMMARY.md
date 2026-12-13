@@ -99,6 +99,24 @@
 - [21. The list that only gets shorter](decisions/ratchet.md)
 - [22. Modules that can be switched off](decisions/modules.md)
 
+# Planned
+
+- [What is planned](guide/planned/overview.md)
+- [Module switches](guide/planned/modules.md)
+- [UI modules and the dashboard as a grid](guide/planned/dashboard-grid.md)
+- [Privacy: rules and levels](guide/planned/privacy.md)
+- [Privacy: PIN and quick hiding](guide/planned/privacy-pin.md)
+- [Privacy: incognito and other questions](guide/planned/privacy-more.md)
+- [Categories](guide/planned/categories.md)
+- [Categories: what is open](guide/planned/categories-options.md)
+- [Timeline and manual fixes](guide/planned/timeline.md)
+- [Intermediate and full Detailed](guide/planned/detailed.md)
+- [Weekly report](guide/planned/weekly-report.md)
+- [Overlay widget D and the tray widget](guide/planned/overlay-widgets.md)
+- [Trust synthetic input](guide/planned/trust-input.md)
+- [Polish](guide/planned/polish.md)
+- [After the MVP](guide/planned/after-mvp.md)
+
 # Glossary
 
 - [Words of tracking](guide/glossary/tracking.md)

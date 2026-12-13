@@ -89,7 +89,7 @@ The place is stored per monitor. If that monitor is gone, the panel goes to the 
 </details>
 
 ```admonish info title="Planned"
-Widgets will be entries in a table, so that a new one needs fewer changes.
+Widgets will be entries in a table, so that a new one needs fewer changes. The first one is for [categories](../planned/overlay-widgets.md).
 ```
 
 ## Read next

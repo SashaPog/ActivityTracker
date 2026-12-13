@@ -1,0 +1,68 @@
+# Weekly report
+
+```admonish info title="Planned"
+Nothing on this page is built yet. It repeats what the spec and the task list say on December 13, 2026, and may change.
+```
+
+```admonish abstract title="In short"
+- A look back at last week, Monday to Sunday.
+- Two versions: a short one to glance at, a long one to study.
+- It compares with the week before.
+- It is made on your PC and stays there. A small message says that it is ready.
+```
+
+## How it is meant to work
+
+Monday morning, you open the app for the first time. Windows shows "Weekly report ready". It is a message from your own PC, nothing comes from the network.
+
+The **short** version holds:
+
+```text
+Week of 7–13 December
+
+Used            31 h 20 min
+                Active 24 h · Passive 5 h · AFK 2 h 20 min
+
+Work            14 h    +2 h    (+17 %)
+Entertainment    9 h    −3 h    (−25 %)
+Games            5 h    ±0
+
+Longest focus   1 h 35 min
+Most used day   Wednesday
+```
+
+The numbers are made up. This is how a change is calculated: last week 14 h, the week before 12 h. That makes +2 h, and 2 of 12 is 17 %.
+
+The **detailed** version adds:
+
+- the top 10 of each block, and the game sessions,
+- the [heatmap](detailed.md),
+- context switches per day,
+- the change of **all** categories.
+
+## Without categories
+
+The report works, but leaves out what it can't know: shares and changes of categories. A focus session then goes by app.
+
+## What is decided
+
+- Content and both versions, as above.
+- It is a [module](modules.md) with its own page. It only reads and stores nothing.
+- Hidden time stays hidden: the report uses the same numbers as everything else. Aliases appear with their alias.
+
+## What is open
+
+How the page looks is for the design session (DS.1). What you want to know at the end of a week also depends on the [categories](categories-options.md).
+
+```admonish question title="Noticed while writing"
+- Can you look at **older** weeks, too? The spec only speaks of the previous one.
+- Can the message be switched off without switching off the report?
+- Your day starts at 04:00. Does the week also start on Monday at 04:00, as in the dashboard? Probably, but it isn't written down.
+```
+
+**Tasks:** 7.7.
+
+## Read next
+
+- [Overlay widget D and the tray widget](overlay-widgets.md)
+- [Categories: what is open](categories-options.md)

@@ -3,7 +3,7 @@
 
 > **Handoff (2026-12-13).**
 > - **Where we are:** phases 1–5 are done; 0.5.0 is released (tag `v0.5.0`). The refactor is running: R.0–R.3 and the plan (R.9) are done and approved. Nothing after 0.4.1 is pushed.
-> - **Next:** the guide, D.1 (owner, Dec 13: now, before step 5). D.1.1–D.1.4 are done; **D.1.5 Planned** comes next. How to write pages: see D.1 and the finished ones. After it step 5 (R.15.1).
+> - **Next:** step 5 (R.15.1), when the owner says so. The guide (D.1) is done; D.1.3–D.1.5 wait for the owner's review. Its Planned pages list the open questions for the design sessions, and gaps in the spec under "Noticed while writing".
 > - **Refactor:** steps 1–4 are done (R.10–R.14: crates, the Collector in parts, one settings table, reading) and 0.5.1 is cut (R.14.5), not pushed. **Open for the owner, before installing 0.5.1:** dev next to prod for a few hours (manual check of R.12.6, `docs/RELEASE.md`); then 0.5.1 runs on prod for a while.
 > - **Order (owner, Dec 13):** steps 1–4 and release 0.5.1 (done) → the guide (D.1) → steps 5–8 and loose ends (R.15–R.19) → guide against the final code (D.2) → release 0.5.2, and the owner reads the guide → testing (T.1) → fixes (F.1) → design sessions (7.0, 6.0, DS.1) → phase 6 → phase 7 → MVP. This file is in that order.
 > - **Owner decisions after R.3:** option C (eight crates); privacy off leaves existing rules working; Sound and Microphone are two switches. Details: section 9 of `docs/TARGET-ARCHITECTURE.md`.
@@ -415,7 +415,7 @@ The recorded days (R.10.2) give the same rows after each task.
 
 ### Guide (owner, Dec 13: now, before step 5)
 
-- [ ] **D.1 Developer guide and decisions** (owner request, Dec 13; docs only). Written for a beginner who knows neither Rust nor the project. It describes the code as it is after step 4; what steps 5–8 change (module switches, shell, UI modules, widget table) gets a short "Planned" box, no detail.
+- [x] **D.1 Developer guide and decisions** (owner request, Dec 13; docs only). Written for a beginner who knows neither Rust nor the project. It describes the code as it is after step 4; what steps 5–8 change (module switches, shell, UI modules, widget table) gets a short "Planned" box, no detail.
   - **`docs/guide/`:** from the big picture down to each feature and module: what it does, how it works step by step, how data flows, why it is built this way; diagrams, a glossary.
   - **`docs/decisions/`:** one ADR per important decision so far (Rust + Tauri, SQLite, one process, Raw Input, retroactive AFK, native messaging, privacy gate, option C, ratchet baseline, …): context, options, decision, consequences.
   - **Examples everywhere:** worked ones with times and database rows (AFK, passive video, tab switch, lock and unlock, clock jump, pause), made by running them through the collector; short code quoted from the files and explained line by line; how-to pages as numbered steps with code (add a setting, a signal, a statistics query; cut a release).
@@ -429,7 +429,7 @@ The recorded days (R.10.2) give the same rows after each task.
   - [x] **D.1.2** Features. Approved (owner, Dec 13). The clock set back stays as it is: not recording the repeated minutes is right.
   - [x] **D.1.3** Modules and How-to. The recipes for a setting, a signal and a statistics query were carried out in full, passed `check:all` and were undone.
   - [x] **D.1.4** Decisions: 22 ADRs. Only two comparisons of options were recorded at the time (crates, overlay); the other pages say that theirs was added later.
-  - [ ] **D.1.5** Planned (owner, Dec 13), so that the owner can judge planned features before the design sessions (7.0, 6.0, DS.1). One page per planned feature, only from what the spec, this file and `docs/TARGET-ARCHITECTURE.md` say; no new decisions. Each page: a "Planned" banner, "In short", how it is meant to work with an example, what is decided, what is open (as questions, with the options so far), the task numbers.
+  - [x] **D.1.5** Planned (owner, Dec 13), so that the owner can judge planned features before the design sessions (7.0, 6.0, DS.1). One page per planned feature, only from what the spec, this file and `docs/TARGET-ARCHITECTURE.md` say; no new decisions. Each page: a "Planned" banner, "In short", how it is meant to work with an example, what is decided, what is open (as questions, with the options so far), the task numbers.
 
   *Done when:* every feature and crate has a page and every decision an ADR; the built site works offline with no request to the network; no link is dead.
 
@@ -516,7 +516,7 @@ R.15.7 (privacy as a module) is in phase 6: it needs the privacy feature.
 - [ ] **R.19.3 Close the refactor.** S. `TARGET-ARCHITECTURE.md` is merged into `ARCHITECTURE.md` (with its "seams for later") and removed. `AUDIT.md` gets a final state per finding.
   *Baseline:* none.
   *Done when:* only the allowed `expect` is left in the baseline; every finding is closed, belongs to a later task or is "won't fix"; all tests green, `check:all` passes.
-- [ ] **D.2 Guide against the final code** (owner, Dec 13; docs only). Check every page of the guide and every ADR against the code after steps 5–8, update what they changed, replace the "Planned" boxes, fill the gaps.
+- [ ] **D.2 Guide against the final code** (owner, Dec 13; docs only). Check every page of the guide and every ADR against the code after steps 5–8, update what they changed, replace the "Planned" boxes and the Planned pages of what is built by then, fill the gaps.
   *Baseline:* none.
   *Done when:* no "Planned" box is left for anything that is built; `pnpm docs:build` passes, also its check of quoted code; every module and new seam has a page or an ADR.
 

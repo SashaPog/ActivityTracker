@@ -106,7 +106,7 @@ By default, a new signal counts for normal apps and browsers. For games only mic
 3. `pnpm check:all`, then try it in the dev app.
 
 ```admonish info title="Planned"
-Each signal becomes a source that can be switched off. Then steps 2 and 4 get shorter: module switches.
+Each signal becomes a source that can be switched off. Then steps 2 and 4 get shorter: [module switches](../planned/modules.md).
 ```
 
 ## Read next

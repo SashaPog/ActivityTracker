@@ -68,7 +68,7 @@ That is how it was before. Over time every part had learned to use every other p
 ```
 
 ```admonish info title="Planned"
-Parts like browser, sound or overlay will become modules that can be switched off while the app runs.
+Parts like browser, sound or overlay will become [modules](../planned/modules.md) that can be switched off while the app runs.
 ```
 
 ## Read next

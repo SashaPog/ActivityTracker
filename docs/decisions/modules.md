@@ -45,4 +45,5 @@ Switches at run time, with a table that says which module needs which. Decided b
 
 ## Read next
 
+- [Planned: module switches](../guide/planned/modules.md)
 - [Kinds and rules of apps](../guide/features/kinds.md)

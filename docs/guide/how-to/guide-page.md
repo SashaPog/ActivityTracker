@@ -51,6 +51,10 @@ If the code is **not** in the repo, as in a recipe, put the file's name into a s
 
 A code block with `mermaid` becomes a picture. Keep it under ten boxes, or it can't be read on a phone.
 
+```admonish warning title="Watch out"
+A link to a page of the [Planned](../planned/overview.md) section should say that it is planned. Nobody should look for a button that doesn't exist.
+```
+
 ## Read next
 
 - [Welcome](../../index.md): how the guide is built up
