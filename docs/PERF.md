@@ -80,6 +80,29 @@ first run. Three repeats cleared all but "detail of one row"; ten more gave
 
 Size of `native-host.exe`: 263 KB, before and after R.11.3: the linker had already dropped the unused SQLite code. Compare only hosts built by `pnpm tauri build` (static C runtime); a plain `cargo build` gives 168 KB.
 
+**After step 3 (R.12.1–R.12.6), 2026-12-13:** nothing measurably slower by the
+limits above. Old (before step 2) and new build in turns; year-sized data unless
+noted.
+
+| | Before | After step 3 |
+| --- | --- | --- |
+| Collector tick | 2.7 µs (repeats: 2.7–3.1) | 2.9 µs (repeats: 2.9–3.1) |
+| One Win32 sample | 3.4 ms | 3.4 ms |
+| Dashboard refresh, today | 2.7 ms | 2.7 ms |
+| Dashboard, a day in the middle | 41 ms | 38 ms |
+| Dashboard, the first day | 73 ms | 75 ms |
+| Blocks, last 30 days | 7.5 ms | 7.3 ms |
+| Overlay, 10 ticks between two writes | 1.2 ms | 1.2 ms |
+| Idle rewrite (cut 3 min) | 0.05 ms | 0.04 ms |
+| 1,000 new rows | 9.0 ms | 9.1 ms |
+| Idle in the tray: memory, CPU of one core | 3.9 MB, 0.25 % | 4.0 MB, 0.25 % |
+| Overlay: memory, CPU of the app process | 83 MB, 0.25 % | 83 MB, 0.25 % |
+| Dashboard | 106 MB, 0.20 % | 107 MB, 0.25 % |
+| Dashboard and overlay | 132 MB, 0.40 % | 131 MB, 0.30 % |
+
+The tick is about 0.15 µs (5 %) slower on average over five repeats, at one tick
+per second. Likely from the draft, which copies the tab's names once per tick.
+
 ## Overlay (task 3.11, 2026-12-10)
 
 Dev build (`pnpm tauri dev`, debug Rust, Vite dev server), Windows 11, two
