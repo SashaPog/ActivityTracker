@@ -8,7 +8,7 @@ use rusqlite::Connection;
 use tracker_base::model::{AudioSource, Heartbeat, Rect, SideWindow, WindowInfo};
 use tracker_browser::hub::{BrowserEvent, BrowserEventKind, ConnId};
 use tracker_browser::protocol::ExtMessage;
-use tracker_core::collector::Collector;
+use tracker_engine::collector::Collector;
 use tracker_store::Result;
 
 const T0: i64 = 1_765_000_000_000;

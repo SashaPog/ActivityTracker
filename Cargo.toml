@@ -7,7 +7,8 @@ members = [
   "crates/tracker-signals",
   "crates/tracker-win",
   "crates/tracker-browser",
-  "tracker-core",
+  "crates/tracker-overlay",
+  "crates/tracker-engine",
   "native-host",
   "app/src-tauri",
   "devtools",
@@ -30,6 +31,8 @@ thiserror = "2"
 tracing = "0.1"
 tracker-base = { path = "crates/tracker-base" }
 tracker-browser = { path = "crates/tracker-browser" }
+tracker-engine = { path = "crates/tracker-engine" }
+tracker-overlay = { path = "crates/tracker-overlay" }
 tracker-signals = { path = "crates/tracker-signals" }
 tracker-stats = { path = "crates/tracker-stats" }
 tracker-store = { path = "crates/tracker-store" }

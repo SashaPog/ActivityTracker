@@ -1,5 +1,6 @@
 //! The overlay (SPEC §9.10): settings, placement and view model. The window
 //! itself lives in the app; everything here is pure or plain SQL.
+#![forbid(unsafe_code)]
 
 pub mod hotkey;
 pub mod place;

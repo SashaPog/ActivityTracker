@@ -20,7 +20,15 @@ const problems = [];
 /** @param {string} path */
 const text = (path) => readFileSync(join(root, path), "utf8");
 
-// One version everywhere.
+/** The manifests of the crates that ship. */
+function ownManifests() {
+  const crates = readdirSync(join(root, "crates"), { withFileTypes: true })
+    .filter((f) => f.isDirectory())
+    .map((f) => `crates/${f.name}/Cargo.toml`);
+  return ["app/src-tauri/Cargo.toml", "native-host/Cargo.toml", ...crates];
+}
+
+// One version everywhere: Rust has it once, in the workspace.
 /** @type {Record<string, string | undefined>} */
 const versions = {};
 for (const f of [
@@ -31,9 +39,11 @@ for (const f of [
   const json = /** @type {{version?: string}} */ (JSON.parse(text(f)));
   versions[f] = json.version;
 }
-for (const dir of ["app/src-tauri", "tracker-core", "native-host"]) {
-  const f = `${dir}/Cargo.toml`;
-  versions[f] = /^version = "(.+)"/m.exec(text(f))?.[1];
+versions["Cargo.toml"] = /^version = "(.+)"/m.exec(text("Cargo.toml"))?.[1];
+for (const crate of ownManifests()) {
+  if (!/^version\.workspace = true/m.test(text(crate))) {
+    problems.push(`${crate}: version.workspace = true is missing`);
+  }
 }
 const version = versions["app/src-tauri/tauri.conf.json"];
 for (const [f, v] of Object.entries(versions)) {

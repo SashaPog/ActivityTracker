@@ -87,7 +87,7 @@ pub fn resume(app: &AppHandle) {
             .runtime
             .lock()
             .ok()
-            .and_then(|rt| rt.as_ref().map(tracker_core::runtime::Runtime::resume))
+            .and_then(|rt| rt.as_ref().map(tracker_engine::runtime::Runtime::resume))
             .unwrap_or(false)
     });
     if resumed {

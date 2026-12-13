@@ -102,7 +102,7 @@ It sees only the signature: an async command that waits for a lock or the databa
 
 `app/src/api/generated.ts` holds the TypeScript types of everything commands take or return and events carry. `ts-rs` makes them from the Rust types, names and comments included; it is a test dependency and doesn't ship. A Rust test (`ts_types.rs`) fails while the file is out of date, and after `pnpm types:update` the typecheck shows each place in the UI that no longer fits. The other code rules don't apply to the file.
 
-A new type gets `#[cfg_attr(test, derive(ts_rs::TS), ts(rename = "…"))]` (in `tracker-core`: `feature = "ts"` instead of `test`). The type of a new command or event also goes on the list in `ts_types.rs`; what it contains follows by itself.
+A new type gets `#[cfg_attr(test, derive(ts_rs::TS), ts(rename = "…"))]` (in `crates/`: `feature = "ts"` instead of `test`). The type of a new command or event also goes on the list in `ts_types.rs`; what it contains follows by itself.
 
 Still by hand, in `app/src/api/`: which command has which name, arguments and result (task R.16.2), and the error codes.
 
@@ -122,7 +122,7 @@ Test code may be long, repeat data, `unwrap`, and have many asserts. Nesting, pa
 | The behavior is meant to change (owner's OK) | Run it with `RECORDED_DAYS=write` and commit the new file |
 | A new signal or rule | Add a step and its cases, then write the file again in a commit that leaves the collector alone |
 
-`cargo test -p tracker-core --lib recorded_days` runs only this test (about 15 s).
+`cargo test -p tracker-engine --lib recorded_days` runs only this test (about 15 s).
 
 #### A generated year
 

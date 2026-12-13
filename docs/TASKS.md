@@ -332,7 +332,7 @@ Only moves. The new crates are in `crates/`. Until R.12.5 the engine still depen
 - [x] **R.11.3 `tracker-win`, `tracker-signals`, `tracker-browser`.** M. `unsafe` only in `tracker-win`, `#![forbid(unsafe_code)]` in the other crates. `native-host` uses only `tracker-browser`.
   *Baseline:* none.
   *Done when:* `cargo tree -p native-host` shows no SQLite, and its size is in `docs/PERF.md`; all tests green, `check:all` passes.
-- [ ] **R.11.4 `tracker-overlay`, `tracker-engine`; `tracker-core` is gone (A2, A3, X3).** M. The Rust version number is in one place (`workspace.package`); the release check compares it with the three JSON files. Scripts, devtools, type generation and license notices use the new paths. `crates/CLAUDE.md` replaces `tracker-core/CLAUDE.md`.
+- [x] **R.11.4 `tracker-overlay`, `tracker-engine`; `tracker-core` is gone (A2, A3, X3).** M. The Rust version number is in one place (`workspace.package`); the release check compares it with the three JSON files. Scripts, devtools, type generation and license notices use the new paths. `crates/CLAUDE.md` replaces `tracker-core/CLAUDE.md`.
   *Baseline:* none.
   *Done when:* the crates depend on each other as in section 5 of the target, apart from the exception above; a release build starts, records and upgrades a copy of a 0.5.0 database; all tests green, `check:all` passes.
 - [ ] **R.11.5 Split the spec, remove stale docs (X1, X6, O2, O5, O6).** M. Docs only.

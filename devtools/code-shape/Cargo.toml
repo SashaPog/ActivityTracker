@@ -7,7 +7,7 @@ rust-version.workspace = true
 license.workspace = true
 publish = false
 
-# Nothing from this workspace: a change in tracker-core must not rebuild this
+# Nothing from this workspace: a change in the tracker must not rebuild this
 # tool, it runs after every edit.
 [dependencies]
 proc-macro2 = { version = "1", features = ["span-locations"] }

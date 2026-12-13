@@ -20,7 +20,7 @@ use std::sync::Mutex;
 use rusqlite::Connection;
 use tauri::{Manager, RunEvent};
 use tracker_base::flavour::Flavour;
-use tracker_core::runtime::Runtime;
+use tracker_engine::runtime::Runtime;
 
 /// Log folder inside `app_local_data_dir` (SPEC §10).
 const LOG_DIR: &str = "logs";

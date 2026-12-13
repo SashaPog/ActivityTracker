@@ -2,7 +2,7 @@
 //! from these (`ts_types.rs`).
 
 use serde::Serialize;
-use tracker_core::overlay::{
+use tracker_overlay::{
     self as core, AppLine, OverlayData, OverlaySettings, Panel, PanelPlan, Today, WidgetId, Widgets,
 };
 
@@ -182,7 +182,7 @@ pub(super) fn overlay_dto(
 mod tests {
     use serde_json::json;
     use tracker_base::model::State;
-    use tracker_core::overlay::{BlockUse, Corner, Front, Placement, Position};
+    use tracker_overlay::{BlockUse, Corner, Front, Placement, Position};
     use tracker_stats::NowLabel;
 
     use super::*;

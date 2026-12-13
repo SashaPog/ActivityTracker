@@ -176,7 +176,7 @@ mod tests {
 
     fn temp_dir(tag: &str) -> PathBuf {
         let dir = std::env::temp_dir().join(format!(
-            "tracker-core-logging-{tag}-{}-{}",
+            "tracker-logging-{tag}-{}-{}",
             std::process::id(),
             SystemClock::new().now_ms()
         ));

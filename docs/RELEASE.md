@@ -10,10 +10,10 @@ and others already run older ones. So step 6 below is part of every release.
 ## Cut a release
 
 1. Finish the phase's tasks; `git status` is clean on `master`.
-2. Pick the version `0.<phase>.<n>` and set it in all six places:
-   `app/src-tauri/tauri.conf.json` (`version`), `app/package.json`,
-   `app/src-tauri/Cargo.toml`, `tracker-core/Cargo.toml`,
-   `native-host/Cargo.toml` and `browser-extension/manifest.json`. Run
+2. Pick the version `0.<phase>.<n>` and set it in all four places:
+   `Cargo.toml` (`workspace.package`, for all crates),
+   `app/src-tauri/tauri.conf.json` (`version`), `app/package.json` and
+   `browser-extension/manifest.json`. Run
    `cargo build --workspace` so `Cargo.lock` follows.
 3. Rename `## Unreleased` in `CHANGELOG.md` to `## <version> (<date>)` and
    check its lines.

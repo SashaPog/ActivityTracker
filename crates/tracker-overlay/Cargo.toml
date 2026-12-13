@@ -1,9 +1,14 @@
 [package]
-name = "tracker-core"
-version = "0.5.0"
+name = "tracker-overlay"
+description = "Overlay: widgets, their content and places, hotkey"
+version.workspace = true
 edition.workspace = true
 rust-version.workspace = true
 license.workspace = true
+
+[features]
+# TypeScript types of what the UI gets. Only the tests of the app turn it on.
+ts = ["dep:ts-rs"]
 
 [dependencies]
 chrono.workspace = true
@@ -12,19 +17,9 @@ serde.workspace = true
 serde_json.workspace = true
 tracing.workspace = true
 tracker-base.workspace = true
-tracker-browser.workspace = true
-tracker-signals.workspace = true
 tracker-stats.workspace = true
 tracker-store.workspace = true
 ts-rs = { workspace = true, optional = true }
-
-[features]
-# TypeScript types of what the UI gets. Only the tests of the app turn it on.
-ts = ["dep:ts-rs"]
-
-[dev-dependencies]
-proptest.workspace = true
-tracker-base = { workspace = true, features = ["test-support"] }
 
 [lints]
 workspace = true

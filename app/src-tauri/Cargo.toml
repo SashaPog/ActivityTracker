@@ -1,6 +1,6 @@
 [package]
 name = "activity-tracker"
-version = "0.5.0"
+version.workspace = true
 description = "Personal PC activity tracker"
 authors = []
 edition.workspace = true
@@ -27,7 +27,8 @@ chrono.workspace = true
 thiserror.workspace = true
 tracker-base.workspace = true
 tracker-browser.workspace = true
-tracker-core = { path = "../../tracker-core" }
+tracker-engine.workspace = true
+tracker-overlay.workspace = true
 tracker-signals.workspace = true
 tracker-stats.workspace = true
 tracker-store.workspace = true
@@ -40,8 +41,8 @@ tauri-plugin-autostart = "2"
 tauri-plugin-global-shortcut = "2"
 
 [dev-dependencies]
-tracker-core = { path = "../../tracker-core", features = ["ts"] }
 tracker-browser = { workspace = true, features = ["ts"] }
+tracker-overlay = { workspace = true, features = ["ts"] }
 ts-rs.workspace = true
 
 [lints]

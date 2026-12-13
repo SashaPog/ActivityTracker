@@ -432,7 +432,7 @@ mod tests {
 
     fn temp_db(tag: &str) -> std::path::PathBuf {
         let dir =
-            std::env::temp_dir().join(format!("tracker-core-runtime-{tag}-{}", std::process::id()));
+            std::env::temp_dir().join(format!("tracker-runtime-{tag}-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&dir);
         std::fs::create_dir_all(&dir).expect("mkdir");
         dir

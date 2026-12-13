@@ -52,7 +52,7 @@ Refactor step 1, 2026-12-12, at commit `f0a6329` (0.5.0). Findings only: no code
 
 - **Severity:** *high* = hurts users or blocks the plan; *medium* = will cost time or cause bugs; *low* = tidy up when nearby.
 - **Fix size:** *S* = up to half a day, *M* = one to three days, *L* = more. These are estimates.
-- **Paths** are shortened: `core/` = `tracker-core/src/`, `shell/` = `app/src-tauri/src/`, `ui/` = `app/src/`, `ext/` = `browser-extension/`.
+- **Paths** are shortened: `core/` = `tracker-core/src/` (split into `crates/` in R.11), `shell/` = `app/src-tauri/src/`, `ui/` = `app/src/`, `ext/` = `browser-extension/`.
 - **"By reading"** means the finding follows from the code and was not reproduced.
 
 What was not checked is listed [at the end](#not-checked).
@@ -373,7 +373,7 @@ Added in R.9 (2026-12-12). Every finding is fixed, has a task in [`TASKS.md`](TA
 | D5 | R.14.2 |
 | D6 | The parts get their use: aliases and quick add in 6.2–6.6, genre in 7.10, categories in 7.1 |
 | A1 | R.15.2, R.15.3, R.15.5–R.15.7, R.17.2 |
-| A2, A3 | Cycles fixed in R.11.1; crates R.11.4 |
+| A2, A3 | Fixed in R.11.1–R.11.4; the engine uses the browser and signals crates until R.12.5 |
 | A4 | R.18.1, R.18.2 |
 | A5 | R.13.1, R.13.2 |
 | A6 | Fixed in R.11.1 |
@@ -424,7 +424,7 @@ Added in R.9 (2026-12-12). Every finding is fixed, has a task in [`TASKS.md`](TA
 | U9 | **Won't fix.** The extension has no build step, and a test keeps the copy equal |
 | X1, X6 | R.11.5 |
 | X2 | Fixed in R.0.9 |
-| X3 | R.11.4: one place for Rust. The three JSON files stay, as each tool reads its own; the release check compares them |
+| X3 | Fixed in R.11.4: one place for Rust. The three JSON files stay, as each tool reads its own; the release check compares them |
 | X4 | Fixed in R.2 |
 | X5 | P.4 |
 

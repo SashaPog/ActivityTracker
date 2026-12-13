@@ -8,7 +8,7 @@ use std::process::ExitCode;
 
 use devtools::measure;
 use tracker_base::error::Error;
-use tracker_core::overlay;
+use tracker_overlay as overlay;
 use tracker_store::{DB_FILE, Result, StoreError};
 
 const DAY_MS: i64 = 86_400_000;

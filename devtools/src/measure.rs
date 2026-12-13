@@ -9,7 +9,7 @@ use rusqlite::{Connection, params};
 use tracker_base::error::Error;
 use tracker_base::live::{CurrentFocus, LivePiece, LiveSnapshot};
 use tracker_base::model::{AliasId, AppId, Layer, SampleKey, SiteId, State};
-use tracker_core::overlay::{StoredCache, overlay_data};
+use tracker_overlay::{StoredCache, overlay_data};
 use tracker_stats::{self as stats, Block, TimeRange, TopKey, day_of, day_range};
 use tracker_store::Result;
 use tracker_store::backup::backup_to;

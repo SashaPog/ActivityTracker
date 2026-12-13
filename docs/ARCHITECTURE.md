@@ -49,18 +49,19 @@ flowchart LR
 | `crates/tracker-signals` | The logic behind sound, gamepad, input and covered windows; no Win32 | `tracker-base` |
 | `crates/tracker-win` | All Win32 code; the only crate with `unsafe` (the others forbid it) | `tracker-base`, `tracker-signals`, `windows` |
 | `crates/tracker-browser` | Browser integration: protocol, connections, tabs, pipe server, registration | `tracker-base`, `tracker-win` (pipe, registry) |
-| `tracker-core` | The rest until R.11.4: collector, runtime, overlay logic | The crates above, except `tracker-win` |
+| `crates/tracker-overlay` | Overlay: widgets, their content and places, hotkey | `tracker-base`, `tracker-store`, `tracker-stats` |
+| `crates/tracker-engine` | Collector and its threads | `tracker-base`, `tracker-store`; until R.12.5 also `tracker-browser`, `tracker-signals` |
 | `native-host` | stdio ⇄ pipe relay | `tracker-browser` only; no SQLite |
 | `app/src-tauri` | Tauri shell: commands, tray, windows, live emitter, browser registration | The crates above, Tauri 2 and 3 plugins (single instance, autostart, global shortcut) |
 | `app/src` | React UI, two entries: `index.html` (dashboard, settings) and `overlay.html` | Tauri API, ECharts |
 | `browser-extension` | MV3 extension, plain JS | Nothing; has its own copy of `tokens.css` |
 | `devtools` | `copy-prod-db`, `pnpm db:measure`, `pnpm perf`; not shipped | The crates above |
 
-Lines, including tests: `tracker-core` 22,705; `app/src` 10,241; `app/src-tauri` 4,188; extension 1,312; `devtools` 359; `native-host` 314. Rust is 15,935 lines of code and 11,714 of tests.
+Lines, including tests: `crates` 25,400; `app/src` 10,350; `app/src-tauri` 4,550; extension 1,350; `devtools` 1,310; `native-host` 330.
 
 ## 3. Modules
 
-`model`, `browsers`, `web`, `live`, `source`, `pause`, `flavour`, `logging` and `error` are in `tracker-base`; `db` is `tracker-store`, `stats` is `tracker-stats`, `browser` is `tracker-browser`, `signals` and `win` are the crates of that name; the others are in `tracker-core`. Helpers for tests of several crates (fixed random numbers, `HANG`) are in `tracker-base` behind the feature `test-support`.
+`model`, `browsers`, `web`, `live`, `source`, `pause`, `flavour`, `logging` and `error` are in `tracker-base`; `db` is `tracker-store`, `stats` is `tracker-stats`, `browser` is `tracker-browser`, `signals` and `win` are the crates of that name, `overlay` is `tracker-overlay`; `collector` and `runtime` are in `tracker-engine`. Helpers for tests of several crates (fixed random numbers, `HANG`) are in `tracker-base` behind the feature `test-support`.
 
 | Module | Responsibility |
 |---|---|
@@ -179,7 +180,7 @@ Features are wired by direct calls, not registered anywhere. These are the place
 
 | What | Where |
 |---|---|
-| Signal sources | Fields of `Win32HeartbeatSource` (`platform/windows/sampler.rs`) and of `Heartbeat` (`model/heartbeat.rs`) |
+| Signal sources | Fields of `Win32HeartbeatSource` (`tracker-win`, `sampler.rs`) and of `Heartbeat` (`model/heartbeat.rs`) |
 | Services | Setup in `lib.rs:122` |
 | Commands | `generate_handler!` (`lib.rs:189`) |
 | Kinds, states, layers | Enums in `model/` and `CHECK` constraints in migration 001 |

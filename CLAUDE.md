@@ -2,13 +2,13 @@
 
 A personal Windows desktop app (10/11) that tracks focused attention (apps, browser tabs, games) with active / passive / AFK / away states. All data stays local.
 
-**Stack:** Rust 2024 (`tracker-core`, `native-host`), Tauri 2 (`app/src-tauri`), React 19 + TypeScript + Vite (`app/src`, `pnpm`), a Chromium MV3 extension in plain JS (`browser-extension`). `devtools/` is not shipped.
+**Stack:** Rust 2024 (`crates/`, `native-host`), Tauri 2 (`app/src-tauri`), React 19 + TypeScript + Vite (`app/src`, `pnpm`), a Chromium MV3 extension in plain JS (`browser-extension`). `devtools/` is not shipped.
 
 ## Where things are
 - `docs/SPEC.md`: what the app does, the source of truth. `docs/TASKS.md`: tasks and the handoff note. `docs/ARCHITECTURE.md`: how the code is built today; `docs/TARGET-ARCHITECTURE.md`: where it is going.
 - `docs/QUALITY.md`: code rules, limits, checks, hooks. `docs/AUDIT.md`: known problems by ID.
 - `docs/DESIGN.md`: design system. `docs/RELEASE.md`: release steps. `docs/PERF.md`: measurements.
-- Rules per area: `tracker-core/CLAUDE.md`, `app/CLAUDE.md`, `.claude/rules/browser-extension.md` (not in the extension's folder: that folder ships).
+- Rules per area: `crates/CLAUDE.md`, `app/CLAUDE.md`, `.claude/rules/browser-extension.md` (not in the extension's folder: that folder ships).
 
 ## Checks (in `app/`)
 ```

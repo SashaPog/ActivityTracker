@@ -232,7 +232,7 @@ mod tests {
     #[test]
     fn file_db_uses_wal_and_reopens_cleanly() {
         let dir = std::env::temp_dir().join(format!(
-            "tracker-core-schema-test-{}-{}",
+            "tracker-schema-test-{}-{}",
             std::process::id(),
             std::time::SystemTime::now()
                 .duration_since(std::time::UNIX_EPOCH)

@@ -4,7 +4,7 @@ use std::path::Path;
 use std::sync::Arc;
 
 use tracker_base::model::{Clock, SystemClock};
-use tracker_core::runtime::{Runtime, TICK_MS};
+use tracker_engine::runtime::{Runtime, TICK_MS};
 use tracker_signals::input::PhysicalInput;
 use tracker_store as db;
 use tracker_win::{SystemEventsThread, Win32HeartbeatSource};

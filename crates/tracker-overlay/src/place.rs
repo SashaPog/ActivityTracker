@@ -323,7 +323,7 @@ pub fn custom_position(monitors: &[Monitor], rect: &Rect) -> Option<Position> {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::overlay::settings::CardItems;
+    use crate::settings::CardItems;
 
     fn rect(left: i32, top: i32, right: i32, bottom: i32) -> Rect {
         Rect {
@@ -467,7 +467,7 @@ mod tests {
         assert_eq!(p.placement.height, h);
         assert_eq!(p.placement.y, 1040 - 16 - i32::try_from(h).expect("h"));
         s.widgets = Widgets {
-            card: crate::overlay::settings::Widget {
+            card: crate::settings::Widget {
                 on: false,
                 ..Widgets::default().card
             },

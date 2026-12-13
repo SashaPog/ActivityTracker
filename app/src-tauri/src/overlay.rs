@@ -24,7 +24,7 @@ use tauri::{
 use tauri_plugin_global_shortcut::{GlobalShortcutExt, ShortcutState};
 use tracker_base::live::LiveSnapshot;
 use tracker_base::model::Rect;
-use tracker_core::overlay::{
+use tracker_overlay::{
     self as core, Layout, Monitor, OverlayData, OverlaySettings, Panel, PanelPlan, Placement,
 };
 

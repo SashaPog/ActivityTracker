@@ -12,7 +12,8 @@ chrono.workspace = true
 rusqlite.workspace = true
 tracker-base.workspace = true
 tracker-browser.workspace = true
-tracker-core = { path = "../tracker-core" }
+tracker-engine.workspace = true
+tracker-overlay.workspace = true
 tracker-stats.workspace = true
 tracker-store.workspace = true
 tracker-win.workspace = true

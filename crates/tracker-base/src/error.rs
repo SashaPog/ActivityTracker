@@ -3,7 +3,7 @@
 
 use thiserror::Error;
 
-/// Errors produced by `tracker-core`.
+/// Errors shared by all crates of the tracker.
 ///
 /// Variants are added as modules land (database, platform, protocol, ...).
 #[derive(Debug, Error)]
