@@ -5,6 +5,59 @@ the overlay closed, < 0.5 % average CPU of one core.
 Memory is the private working set (Task Manager's "Memory" column) of the
 app process and every WebView2 process under it.
 
+## Guard for the refactor (task R.10.5)
+
+Owner (Dec 13): no step may make anything measurably slower without the owner
+knowing. After each step of R.11–R.18, **old and new build are measured in
+turns on the same data**, not against the numbers below: those also depend on
+what else the PC does.
+
+```
+pnpm perf save <label>       # builds this commit, keeps its programs in target/measure/
+pnpm perf run before <label> # ticks, queries, then the running app; about 25 min for two
+pnpm perf app before <label> # only the running app
+```
+
+- The build `before` is the code before step 2 (R.10.4). It stays in
+  `target/measure/`, together with a copy of the dev database from that day
+  (`source.db`); `cargo clean` deletes both. To build it again: check out the
+  commit of R.10.5.
+- **The measured app** has its own identifier, so it runs next to the dev and
+  the installed app. Its data folder starts as `source.db` repeated to a year
+  and is deleted afterwards. It registers no native host and has no autostart.
+- **Each case** runs 3 times: 15 s to settle, then 30 s measured. Don't compile
+  meanwhile. Dashboard and overlay appear on the screen.
+
+**Baseline, 2026-12-13,** i5-11400F, the same build measured twice; the
+difference between the columns is chance:
+
+| | First | Second |
+| --- | --- | --- |
+| Collector tick, writes in memory and live snapshot included | 2.7 µs | 2.9 µs |
+| One Win32 sample | 3.6 ms | 3.6 ms |
+| Dashboard refresh, today, 1 year | 3.0 ms | 2.6 ms |
+| Dashboard, a day in the middle, 1 year | 39 ms | 41 ms |
+| Dashboard, the first day, 1 year | 75 ms | 88 ms |
+| Blocks, last 30 days, 1 year | 7.8 ms | 8.2 ms |
+| Overlay, 10 ticks between two writes, 1 year | 1.3 ms | 1.1 ms |
+| Idle rewrite (cut 3 min), 1 year | 0.04 ms | 0.04 ms |
+| 1,000 new rows, 1 year | 9.5 ms | 9.6 ms |
+| Idle in the tray: memory, CPU of one core | 3.8 MB, 0.15 % | 3.9 MB, 0.25 % |
+| Overlay | 84 MB, 1.3 % | 86 MB, 1.7 % |
+| Dashboard | 109 MB, 3.4 % | 110 MB, 1.9 % |
+| Dashboard and overlay | 135 MB, 2.7 % | 136 MB, 6.3 % |
+
+- **What counts as slower:** ticks and queries more than 20 %, memory more than
+  5 %, idle CPU above 0.5 %, in two runs one after the other.
+- **CPU with a WebView open can't be compared:** single runs of the same build
+  went from 2 % to 47 %. The script therefore also gives the CPU of the app
+  process alone, which is where our Rust code runs.
+- **One Win32 sample takes 3.6 ms,** not the "about 1 ms" the project rules aim
+  for. This was so before the refactor. It is 0.4 % of one core; which source
+  it is gets measured in R.15.1 (P9).
+
+Size of `native-host.exe`: 263 KB.
+
 ## Overlay (task 3.11, 2026-12-10)
 
 Dev build (`pnpm tauri dev`, debug Rust, Vite dev server), Windows 11, two

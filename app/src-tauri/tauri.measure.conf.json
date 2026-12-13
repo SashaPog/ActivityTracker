@@ -1,0 +1,17 @@
+{
+  "$schema": "https://schema.tauri.app/config/2",
+  "productName": "Activity Tracker MEASURE",
+  "identifier": "com.activitytracker.app.dev.measure",
+  "app": {
+    "windows": [
+      {
+        "create": false,
+        "title": "Activity Tracker MEASURE",
+        "width": 1100,
+        "height": 720,
+        "minWidth": 800,
+        "minHeight": 560
+      }
+    ]
+  }
+}

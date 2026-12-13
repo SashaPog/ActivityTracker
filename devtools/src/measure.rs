@@ -14,6 +14,8 @@ use tracker_core::overlay::{StoredCache, overlay_data};
 use tracker_core::stats::{self, Block, TimeRange, TopKey, day_of, day_range};
 
 const DAY_MS: i64 = 86_400_000;
+/// File name of the copy [`open_copy`] makes.
+pub const COPY: &str = "measure.db";
 /// Each query runs this often; the median is reported.
 const RUNS: usize = 15;
 
@@ -55,7 +57,7 @@ pub fn rows_per_day(conn: &Connection) -> Result<Vec<(String, i64, i64)>> {
 /// Copies the DB at `source` (only read) to `dir` and opens the copy,
 /// migrated by this build.
 pub fn open_copy(source: &Path, dir: &Path) -> Result<Connection> {
-    let copy = backup_to(source, dir, "measure.db")?;
+    let copy = backup_to(source, dir, COPY)?;
     tracker_core::db::open(&copy)
 }
 

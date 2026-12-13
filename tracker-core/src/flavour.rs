@@ -20,10 +20,12 @@ pub enum Flavour {
 }
 
 impl Flavour {
-    /// The flavour of a Tauri identifier: the dev identifier is dev, any
+    /// The flavour of a Tauri identifier: the dev identifier and those below
+    /// it (`….dev.measure`, the build `pnpm perf` measures) are dev, any
     /// other one prod (so an unexpected identifier gets prod's caution).
     pub fn from_identifier(identifier: &str) -> Self {
-        if identifier == DEV_IDENTIFIER {
+        let below = identifier.strip_prefix(DEV_IDENTIFIER);
+        if below.is_some_and(|rest| rest.is_empty() || rest.starts_with('.')) {
             Flavour::Dev
         } else {
             Flavour::Prod
@@ -108,6 +110,9 @@ mod tests {
         assert_eq!(Flavour::from_identifier(PROD_IDENTIFIER), Flavour::Prod);
         assert_eq!(Flavour::from_identifier(DEV_IDENTIFIER), Flavour::Dev);
         assert_eq!(Flavour::from_identifier("something.else"), Flavour::Prod);
+        let below = |s: &str| Flavour::from_identifier(&format!("{DEV_IDENTIFIER}{s}"));
+        assert_eq!(below(".measure"), Flavour::Dev);
+        assert_eq!(below("elopment"), Flavour::Prod);
         for f in [Flavour::Prod, Flavour::Dev] {
             assert_eq!(Flavour::from_identifier(f.identifier()), f);
         }

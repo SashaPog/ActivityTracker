@@ -284,6 +284,7 @@ Design: `docs/TARGET-ARCHITECTURE.md`. For every task below:
 - **Every change under *Changes* also goes into `CHANGELOG.md`,** under the next release, in the same commit.
 - **Baseline** names the entries of `quality/baseline.json` that are gone afterwards. "None" means a task without old violations; the list still may not grow.
 - **Docs in the same commit:** `docs/ARCHITECTURE.md` describes the code as it is after the task, with stale parts removed. A behavior that changes is updated in the spec.
+- **Performance after each step:** `pnpm perf run before <step>` (`docs/PERF.md`). Anything measurably slower is reported to the owner, not left for later.
 - Sizes: S up to half a day, M one to three days.
 
 | Step | Tasks | Baseline entries after it (221 today) |
@@ -314,6 +315,9 @@ Design: `docs/TARGET-ARCHITECTURE.md`. For every task below:
 - [x] **R.10.4 No test depends on real time or CPU load (T5)** (owner, Dec 13; brought forward from R.12.6). The sampler is split into one tick, which the tests call themselves, and the loop that waits. Other tests wait for the event they need; a time limit only ends a test that hangs.
   *Baseline:* −3: `run_sampler` (S8) and a test's `redundant_clone` (C16) in `runtime.rs`, `wait_message` (S10).
   *Done when:* the tests of the runtime, the pipe, the system events and the native host pass 20 times in a row with three busy processes per core; all tests green, `check:all` passes.
+- [x] **R.10.5 Performance guard** (owner, Dec 13). `pnpm perf` keeps a build and measures saved builds in turns: collector tick, Win32 sample, queries, and the running app idle, with overlay, with dashboard, with both. Baseline from before step 2 in `docs/PERF.md`. An identifier below the dev one now counts as dev, so the measured app never touches dev or prod data.
+  *Baseline:* none.
+  *Done when:* the same build measured twice shows how large the chance differences are; dev and prod app keep running meanwhile; all tests green, `check:all` passes.
 
 ### Step 2: crates
 
