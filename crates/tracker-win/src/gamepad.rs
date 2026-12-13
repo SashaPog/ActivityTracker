@@ -3,7 +3,7 @@
 use windows::Win32::Foundation::ERROR_SUCCESS;
 use windows::Win32::UI::Input::XboxController::{XINPUT_STATE, XInputGetState};
 
-use crate::platform::gamepad::{PadProbe, PadState};
+use tracker_signals::gamepad::{PadProbe, PadState};
 
 /// Reads slots with `XInputGetState`.
 #[derive(Debug, Default)]
@@ -28,8 +28,9 @@ impl PadProbe for XInput {
 
 #[cfg(test)]
 mod tests {
+    use tracker_signals::gamepad::Gamepads;
+
     use super::*;
-    use crate::platform::gamepad::Gamepads;
 
     #[test]
     fn polling_without_controllers_is_harmless() {

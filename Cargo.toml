@@ -4,6 +4,9 @@ members = [
   "crates/tracker-base",
   "crates/tracker-store",
   "crates/tracker-stats",
+  "crates/tracker-signals",
+  "crates/tracker-win",
+  "crates/tracker-browser",
   "tracker-core",
   "native-host",
   "app/src-tauri",
@@ -26,8 +29,11 @@ serde_json = "1"
 thiserror = "2"
 tracing = "0.1"
 tracker-base = { path = "crates/tracker-base" }
+tracker-browser = { path = "crates/tracker-browser" }
+tracker-signals = { path = "crates/tracker-signals" }
 tracker-stats = { path = "crates/tracker-stats" }
 tracker-store = { path = "crates/tracker-store" }
+tracker-win = { path = "crates/tracker-win" }
 ts-rs = { version = "12", features = ["no-serde-warnings"] }
 tracing-subscriber = { version = "0.3", default-features = false, features = ["chrono", "fmt", "std"] }
 windows = "0.62"

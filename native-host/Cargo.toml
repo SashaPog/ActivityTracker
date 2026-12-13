@@ -7,8 +7,7 @@ rust-version.workspace = true
 license.workspace = true
 
 [dependencies]
-tracker-base.workspace = true
-tracker-core = { path = "../tracker-core" }
+tracker-browser.workspace = true
 
 [lints]
 workspace = true

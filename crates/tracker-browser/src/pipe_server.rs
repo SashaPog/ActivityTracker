@@ -10,10 +10,10 @@ use std::thread::{self, JoinHandle};
 use std::time::Duration;
 
 use tracker_base::model::Clock;
+use tracker_win::pipe::{PipeConn, PipeListener};
 
 use super::hub::{BrowserEvent, BrowserEventKind, BrowserHub, Outbox};
 use super::protocol::{AppMessage, ExtMessage, FrameError, read_message, write_message};
-use crate::platform::windows::pipe::{PipeConn, PipeListener};
 
 /// Wait before creating a pipe instance again after a failure.
 const RETRY: Duration = Duration::from_secs(5);
@@ -152,10 +152,10 @@ mod tests {
     use std::sync::mpsc;
 
     use tracker_base::model::SystemClock;
+    use tracker_win::pipe::current_user_sid;
 
     use super::*;
-    use crate::browser::protocol::TrackingStatus;
-    use crate::platform::windows::pipe::current_user_sid;
+    use crate::protocol::TrackingStatus;
 
     #[test]
     fn a_test_client_gets_resync_then_hello_ack() {
@@ -203,7 +203,7 @@ mod tests {
         ));
 
         // An invalid frame is skipped; the connection stays usable.
-        crate::browser::protocol::write_frame(&mut &client, b"{\"t\":\"nope\",\"v\":1}").unwrap();
+        crate::protocol::write_frame(&mut &client, b"{\"t\":\"nope\",\"v\":1}").unwrap();
         write_message(&mut &client, &ExtMessage::GetStatus { url: None }).unwrap();
         let status: AppMessage = read_message(&mut &client).unwrap().unwrap();
         assert!(matches!(status, AppMessage::Status(_)));

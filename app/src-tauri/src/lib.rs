@@ -1,4 +1,5 @@
 //! Tauri app: starts the tracker runtime and serves read-only queries to the UI.
+#![forbid(unsafe_code)]
 
 mod autostart;
 mod browser;
@@ -19,7 +20,6 @@ use std::sync::Mutex;
 use rusqlite::Connection;
 use tauri::{Manager, RunEvent};
 use tracker_base::flavour::Flavour;
-use tracker_core::platform::error_box;
 use tracker_core::runtime::Runtime;
 
 /// Log folder inside `app_local_data_dir` (SPEC §10).
@@ -120,7 +120,7 @@ pub fn run() {
     let flavour = Flavour::from_identifier(&context.config().identifier);
     if !flavour.may_start(cfg!(debug_assertions)) {
         eprintln!("{REFUSED_START}");
-        error_box("Activity Tracker", REFUSED_START);
+        startup::error_box(REFUSED_START);
         std::process::exit(1);
     }
     let mut builder = tauri::Builder::default()

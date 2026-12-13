@@ -1,5 +1,6 @@
 //! `code-shape <file.rs>…` prints a JSON array with the shape of each file.
 //! Called by `app/scripts/quality/`.
+#![forbid(unsafe_code)]
 
 use std::error::Error;
 use std::path::Path;

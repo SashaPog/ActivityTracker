@@ -1,0 +1,13 @@
+[package]
+name = "tracker-signals"
+description = "The logic behind sound, gamepad and input signals, without Win32"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+
+[dependencies]
+tracker-base.workspace = true
+
+[lints]
+workspace = true

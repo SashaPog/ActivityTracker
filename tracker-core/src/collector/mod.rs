@@ -37,7 +37,6 @@
 
 pub mod away;
 pub mod background;
-pub mod browser;
 pub mod live;
 pub mod merger;
 pub mod pending;
@@ -50,14 +49,14 @@ use tracker_base::model::{
     Segment, SiteId, State, SystemEvent, SystemEventKind, TitleId, UrlId, WindowInfo,
 };
 use tracker_base::web::url::{Normalized, QueryAllowlist, normalize};
+use tracker_browser::tabs::{Attribution, BrowserTabs};
 use tracker_store::Result;
 use tracker_store::SegmentStore;
 
-use crate::browser::hub::BrowserEvent;
-use crate::platform::input::recent_synthetic_age;
+use tracker_browser::hub::BrowserEvent;
+use tracker_signals::input::recent_synthetic_age;
 
 pub use away::AwayFlags;
-pub use browser::{Attribution, BrowserTabs};
 pub use live::PENDING_SHOW_MS;
 pub use merger::{MERGE_GAP_MS, Merge, Merger};
 pub use pending::{Pending, PendingRun};

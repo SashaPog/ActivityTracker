@@ -3,11 +3,11 @@
 
 use tracker_base::live::LiveSnapshot;
 use tracker_base::model::{AudioSource, AwayReason, Clock, State, SystemEventKind, WindowInfo};
+use tracker_browser::hub::{BrowserEventKind, ConnId};
+use tracker_browser::protocol::{AudibleTab, ExtMessage};
 
 use super::super::{source, window};
 use super::day::Day;
-use crate::browser::hub::{BrowserEventKind, ConnId};
-use crate::browser::protocol::{AudibleTab, ExtMessage};
 
 /// Address and title of the tabs.
 const TABS: &[(&str, &str)] = &[

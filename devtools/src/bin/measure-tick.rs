@@ -1,5 +1,6 @@
 //! Part of `pnpm perf`: how long one tick of the collector and of the Win32
 //! sampler takes, one `name<TAB>µs` per line.
+#![forbid(unsafe_code)]
 
 use std::process::ExitCode;
 use std::time::Duration;

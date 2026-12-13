@@ -279,7 +279,7 @@ impl BrowserHub {
 #[cfg(test)]
 pub(crate) mod tests {
     use super::*;
-    use crate::browser::protocol::SiteStatus;
+    use crate::protocol::SiteStatus;
 
     /// Records what the app sent.
     #[derive(Default)]

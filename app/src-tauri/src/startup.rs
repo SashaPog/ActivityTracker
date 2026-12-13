@@ -4,10 +4,17 @@
 
 use std::path::Path;
 
-use tracker_core::platform::error_box;
 use tracker_store::StoreError;
 
 const CAPTION: &str = "Activity Tracker";
+
+/// Shows a blocking error message (Windows); elsewhere it only logs.
+pub fn error_box(text: &str) {
+    #[cfg(windows)]
+    tracker_win::error_box(CAPTION, text);
+    #[cfg(not(windows))]
+    tracing::error!(CAPTION, text, "error box");
+}
 
 /// The step that failed.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -52,7 +59,7 @@ fn message(step: Step, e: &StoreError, data_dir: &Path) -> String {
 /// Logs the failure, tells the user and ends the app.
 pub fn fail(step: Step, e: &StoreError, data_dir: &Path) -> ! {
     tracing::error!(error = %e, ?step, "database unavailable; not starting");
-    error_box(CAPTION, &message(step, e, data_dir));
+    error_box(&message(step, e, data_dir));
     std::process::exit(1);
 }
 

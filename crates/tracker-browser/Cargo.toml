@@ -1,0 +1,28 @@
+[package]
+name = "tracker-browser"
+description = "Browser integration: protocol, connections, tabs, pipe server, registration"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+
+[features]
+# TypeScript types of what the UI gets. Only the tests of the app turn it on.
+ts = ["dep:ts-rs"]
+
+[dependencies]
+serde.workspace = true
+serde_json.workspace = true
+thiserror.workspace = true
+tracing.workspace = true
+tracker-base.workspace = true
+ts-rs = { workspace = true, optional = true }
+
+[target.'cfg(windows)'.dependencies]
+tracker-win.workspace = true
+
+[dev-dependencies]
+tracker-base = { workspace = true, features = ["test-support"] }
+
+[lints]
+workspace = true

@@ -3,6 +3,7 @@
 //! the dev one), as it is and grown to `n` days (default 365). `--sql` runs
 //! on the copy first, to try an index. The source is only read, the copy is
 //! deleted, and only counts and times are printed.
+#![forbid(unsafe_code)]
 
 use std::path::{Path, PathBuf};
 use std::process::ExitCode;

@@ -329,7 +329,7 @@ Only moves. The new crates are in `crates/`. Until R.12.5 the engine still depen
 - [x] **R.11.2 `tracker-base`, `tracker-store`, `tracker-stats` (D4, R8, T6).** M. `SegmentStore` moves next to its SQLite implementation. File errors of the backup get their own variant. `repo.rs` is split by table. The test that scans log calls for titles and URLs has to cover all crates.
   *Baseline:* −1: `max-file-lines` of `repo.rs` (S11).
   *Done when:* a log call with a title in any crate makes that test fail; all tests green, `check:all` passes.
-- [ ] **R.11.3 `tracker-win`, `tracker-signals`, `tracker-browser`.** M. `unsafe` only in `tracker-win`, `#![forbid(unsafe_code)]` in the other crates. `native-host` uses only `tracker-browser`.
+- [x] **R.11.3 `tracker-win`, `tracker-signals`, `tracker-browser`.** M. `unsafe` only in `tracker-win`, `#![forbid(unsafe_code)]` in the other crates. `native-host` uses only `tracker-browser`.
   *Baseline:* none.
   *Done when:* `cargo tree -p native-host` shows no SQLite, and its size is in `docs/PERF.md`; all tests green, `check:all` passes.
 - [ ] **R.11.4 `tracker-overlay`, `tracker-engine`; `tracker-core` is gone (A2, A3, X3).** M. The Rust version number is in one place (`workspace.package`); the release check compares it with the three JSON files. Scripts, devtools, type generation and license notices use the new paths. `crates/CLAUDE.md` replaces `tracker-core/CLAUDE.md`.

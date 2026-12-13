@@ -1,6 +1,7 @@
 //! `native-host.exe`: started by the browser for each extension connection.
 //! Its first argument is the caller's origin (`chrome-extension://<ID>/`),
 //! which picks the prod or dev pipe (§7.1); any other caller is refused.
+#![forbid(unsafe_code)]
 
 use std::process::ExitCode;
 
@@ -8,8 +9,8 @@ use std::process::ExitCode;
 fn main() -> ExitCode {
     use std::time::Duration;
 
-    use tracker_base::flavour::Flavour;
-    use tracker_core::platform::windows::pipe::current_user_sid;
+    use tracker_browser::host::Flavour;
+    use tracker_browser::host::current_user_sid;
 
     let origin = std::env::args().nth(1).unwrap_or_default();
     let Some(flavour) = Flavour::from_origin(&origin) else {

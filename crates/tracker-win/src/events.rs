@@ -21,6 +21,7 @@ use std::time::Duration;
 use tracker_base::error::{Error, Result};
 use tracker_base::model::SystemEventKind;
 use tracker_base::source::SystemEventSink;
+use tracker_signals::input::PhysicalInput;
 use windows::Win32::Foundation::{
     ERROR_CLASS_ALREADY_EXISTS, GetLastError, HWND, LPARAM, LRESULT, WPARAM,
 };
@@ -41,7 +42,6 @@ use windows::core::{PCWSTR, w};
 
 use super::idle::last_input;
 use super::raw_input::{self, WM_REREGISTER_RAW_INPUT};
-use crate::platform::input::PhysicalInput;
 
 /// Window class of the hidden events window.
 const CLASS_NAME: PCWSTR = w!("ActivityTrackerSystemEvents");
@@ -523,7 +523,7 @@ mod tests {
     }
 
     /// Waits up to 15 s for physical keyboard/mouse input. Run with
-    /// `cargo test -p tracker-core -- --ignored --nocapture physical_input_smoke`
+    /// `cargo test -p tracker-win -- --ignored --nocapture physical_input_smoke`
     /// and move the mouse.
     #[test]
     #[ignore = "needs an interactive desktop and a person moving the mouse"]

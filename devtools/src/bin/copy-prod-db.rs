@@ -1,5 +1,6 @@
 //! `pnpm db:copy-prod`: copies the prod DB into the dev data dir so the
 //! dev build can be tested on real data (SPEC §10.1). Prod is only read.
+#![forbid(unsafe_code)]
 
 use std::path::PathBuf;
 use std::process::ExitCode;
@@ -12,7 +13,7 @@ fn main() -> ExitCode {
         return ExitCode::FAILURE;
     };
     #[cfg(windows)]
-    if tracker_core::platform::windows::instance_running(Flavour::Dev.identifier()) {
+    if tracker_win::instance_running(Flavour::Dev.identifier()) {
         eprintln!("The dev app is running: quit it (tray → Quit) and try again.");
         return ExitCode::FAILURE;
     }

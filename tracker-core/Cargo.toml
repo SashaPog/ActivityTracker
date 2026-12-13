@@ -10,9 +10,10 @@ chrono.workspace = true
 rusqlite.workspace = true
 serde.workspace = true
 serde_json.workspace = true
-thiserror.workspace = true
 tracing.workspace = true
 tracker-base.workspace = true
+tracker-browser.workspace = true
+tracker-signals.workspace = true
 tracker-stats.workspace = true
 tracker-store.workspace = true
 ts-rs = { workspace = true, optional = true }
@@ -24,33 +25,6 @@ ts = ["dep:ts-rs"]
 [dev-dependencies]
 proptest.workspace = true
 tracker-base = { workspace = true, features = ["test-support"] }
-
-[target.'cfg(windows)'.dependencies]
-windows = { workspace = true, features = [
-  "Win32_Foundation",
-  "Win32_Graphics_Dwm",
-  "Win32_Graphics_Gdi",
-  "Win32_Media_Audio",
-  "Win32_Media_Audio_Endpoints",
-  "Win32_Security",
-  "Win32_Security_Authorization",
-  "Win32_Storage_FileSystem",
-  "Win32_System_Com",
-  "Win32_System_Com_StructuredStorage",
-  "Win32_System_Diagnostics_ToolHelp",
-  "Win32_System_IO",
-  "Win32_System_LibraryLoader",
-  "Win32_System_Pipes",
-  "Win32_System_Registry",
-  "Win32_System_RemoteDesktop",
-  "Win32_System_SystemInformation",
-  "Win32_System_Threading",
-  "Win32_System_Variant",
-  "Win32_UI_Input",
-  "Win32_UI_Input_KeyboardAndMouse",
-  "Win32_UI_Input_XboxController",
-  "Win32_UI_WindowsAndMessaging",
-] }
 
 [lints]
 workspace = true

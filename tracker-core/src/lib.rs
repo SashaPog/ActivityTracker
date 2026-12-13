@@ -2,9 +2,8 @@
 //! the activity state machine), privacy, categories, storage and statistics.
 //!
 //! See `docs/SPEC.md` for the specification.
+#![forbid(unsafe_code)]
 
-pub mod browser;
 pub mod collector;
 pub mod overlay;
-pub mod platform;
 pub mod runtime;

@@ -102,7 +102,7 @@ pub fn register(
     data_dir: &Path,
     host_src: &Path,
 ) -> Result<Registration, RegisterError> {
-    use crate::platform::windows::registry;
+    use tracker_win::registry;
     let io = |what| move |source| RegisterError::Io { what, source };
 
     let bytes = std::fs::read(host_src).map_err(|e| {
@@ -153,7 +153,7 @@ pub fn register(
 #[cfg(windows)]
 pub fn is_registered(flavour: Flavour, data_dir: &Path, target: &Browser) -> bool {
     let manifest = data_dir.join(MANIFEST_FILE);
-    crate::platform::windows::registry::get_default_value(&registry_key(flavour, target))
+    tracker_win::registry::get_default_value(&registry_key(flavour, target))
         .is_some_and(|v| Path::new(&v) == manifest)
         && manifest.exists()
 }

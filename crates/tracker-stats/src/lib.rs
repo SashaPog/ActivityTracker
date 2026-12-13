@@ -2,6 +2,7 @@
 //! segments. Every query clips segments to its `[from_ms, to_ms)` range and
 //! returns pre-aggregated rows; the UI never sees raw segment lists here
 //! (the day strip merges segments into same-state bars).
+#![forbid(unsafe_code)]
 
 pub mod blocks;
 pub mod detail;

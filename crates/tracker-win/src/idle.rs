@@ -1,12 +1,12 @@
 //! Keyboard/mouse idle source via `GetLastInputInfo` (SPEC §2.2).
 //!
-//! The tick → wall conversion is in [`crate::platform::idle`].
+//! The tick → wall conversion is in [`tracker_signals::idle`].
 
 use tracker_base::{Error, Result};
 use windows::Win32::System::SystemInformation::GetTickCount64;
 use windows::Win32::UI::Input::KeyboardAndMouse::{GetLastInputInfo, LASTINPUTINFO};
 
-use crate::platform::idle::last_input_wall_ms;
+use tracker_signals::idle::last_input_wall_ms;
 
 /// One `GetLastInputInfo` reading. It includes synthetic input (SPEC §2.2.1).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -62,7 +62,7 @@ mod tests {
     }
 
     /// Prints the current idle time. Run with
-    /// `cargo test -p tracker-core -- --ignored --nocapture idle_smoke`
+    /// `cargo test -p tracker-win -- --ignored --nocapture idle_smoke`
     #[test]
     #[ignore = "needs an interactive desktop"]
     fn idle_smoke() {

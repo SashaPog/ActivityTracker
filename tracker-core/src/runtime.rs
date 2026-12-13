@@ -62,7 +62,7 @@ pub enum CollectorMsg {
     /// The passive cap changed (SPEC §4.2.1), in hours.
     PassiveCap(u32),
     /// What a browser extension said (SPEC §7.4).
-    Browser(crate::browser::hub::BrowserEvent),
+    Browser(tracker_browser::hub::BrowserEvent),
 }
 
 /// Lets an event source talk to the collector: stamps events with the
@@ -85,7 +85,7 @@ impl EventSink {
     }
 
     /// Hands a browser event to the collector. False if it has exited.
-    pub fn send_browser(&self, ev: crate::browser::hub::BrowserEvent) -> bool {
+    pub fn send_browser(&self, ev: tracker_browser::hub::BrowserEvent) -> bool {
         self.tx.send(CollectorMsg::Browser(ev)).is_ok()
     }
 

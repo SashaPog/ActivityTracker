@@ -4,10 +4,10 @@ use std::path::Path;
 use std::sync::Arc;
 
 use tracker_base::model::{Clock, SystemClock};
-use tracker_core::platform::input::PhysicalInput;
-use tracker_core::platform::windows::{SystemEventsThread, Win32HeartbeatSource};
 use tracker_core::runtime::{Runtime, TICK_MS};
+use tracker_signals::input::PhysicalInput;
 use tracker_store as db;
+use tracker_win::{SystemEventsThread, Win32HeartbeatSource};
 
 /// Opens (and migrates) the database at `db_path` and starts tracking with
 /// the Win32 sources and the system clock. Without system events (their

@@ -1,4 +1,7 @@
-//! Win32 signal sources (SPEC §2.2). Compiled on Windows only.
+//! Everything that talks to Windows (SPEC §2.2): signal sources, system
+//! events, pipes, registry. The only crate where `unsafe` is allowed; empty
+//! on other systems. What the values mean is decided in `tracker-signals`.
+#![cfg(windows)]
 
 pub mod audio;
 pub mod background;
@@ -10,6 +13,7 @@ pub mod idle;
 pub mod instance;
 pub mod pipe;
 pub mod process;
+pub mod process_cache;
 pub mod raw_input;
 pub mod registry;
 pub mod sampler;

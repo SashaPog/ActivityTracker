@@ -10,6 +10,11 @@ use std::sync::Arc;
 
 use tracker_base::model::Heartbeat;
 use tracker_base::source::HeartbeatSource;
+use tracker_signals::gamepad::Gamepads;
+use tracker_signals::input::{
+    IdleSource, IdleSourceSelector, PhysicalInput, SYNTHETIC_MAX_EXES, SYNTHETIC_PERIOD_MS,
+    StableInputTime, SyntheticInputDetector, SyntheticStats,
+};
 
 use super::audio::AudioSource;
 use super::background::BackgroundSource;
@@ -17,11 +22,6 @@ use super::fullscreen::is_fullscreen;
 use super::gamepad::XInput;
 use super::raw_input;
 use super::{ForegroundWindowSource, current_process_elevated, last_input};
-use crate::platform::gamepad::Gamepads;
-use crate::platform::input::{
-    IdleSource, IdleSourceSelector, PhysicalInput, SYNTHETIC_MAX_EXES, SYNTHETIC_PERIOD_MS,
-    StableInputTime, SyntheticInputDetector, SyntheticStats,
-};
 
 /// How often the Raw Input registration is checked (SPEC §2.2.1).
 const REGISTRATION_CHECK_MS: u64 = 10_000;

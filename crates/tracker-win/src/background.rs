@@ -6,6 +6,8 @@ use std::ffi::c_void;
 use std::sync::Arc;
 
 use tracker_base::model::{AudioSource, Rect, SideWindow, WindowInfo};
+use tracker_signals::audio::{TopWindow, audible_sources};
+use tracker_signals::cover::{clip, is_seen};
 use windows::Win32::Foundation::{HWND, LPARAM};
 use windows::Win32::Graphics::Dwm::{DWMWA_CLOAKED, DwmGetWindowAttribute};
 use windows::Win32::Graphics::Gdi::{MONITOR_DEFAULTTONEAREST, MonitorFromWindow};
@@ -19,8 +21,6 @@ use super::audio::{AudioSessions, focused};
 use super::fullscreen::monitor_rect;
 use super::process::ProcessResolver;
 use super::window::{UWP_HOST_EXE, hosted_child_pid, is_shell_class, window_pid, window_rect};
-use crate::platform::audio::{TopWindow, audible_sources};
-use crate::platform::cover::{clip, is_seen};
 
 /// How long a listing is used.
 const REFRESH_MS: u64 = 2000;
@@ -196,11 +196,11 @@ fn title(hwnd: HWND) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::platform::windows::ForegroundWindowSource;
+    use crate::ForegroundWindowSource;
     use std::time::{Duration, Instant};
 
     /// Prints the audible apps and the cost of a tick for 20 s:
-    /// `cargo test -p tracker-core -- --ignored --nocapture background_smoke`
+    /// `cargo test -p tracker-win -- --ignored --nocapture background_smoke`
     #[test]
     #[ignore = "needs an interactive desktop"]
     fn background_smoke() {

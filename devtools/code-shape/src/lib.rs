@@ -1,5 +1,6 @@
 //! What the quality check (docs/QUALITY.md) needs to know about a Rust file:
 //! its lines without tests, its functions, its structs and its impl blocks.
+#![forbid(unsafe_code)]
 
 use proc_macro2::Span;
 use serde::Serialize;

@@ -67,8 +67,8 @@ pub(super) fn monitor_rect(monitor: isize) -> Option<Rect> {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::platform::windows::ForegroundWindowSource;
-    use crate::platform::windows::audio::AudioSessions;
+    use crate::ForegroundWindowSource;
+    use crate::audio::AudioSessions;
     use std::time::Duration;
 
     const fn rect(left: i32, top: i32, right: i32, bottom: i32) -> Rect {
@@ -98,7 +98,7 @@ mod tests {
     }
 
     /// Prints fullscreen and microphone use of what is in front, for 20 s:
-    /// `cargo test -p tracker-core -- --ignored --nocapture signals_smoke`
+    /// `cargo test -p tracker-win -- --ignored --nocapture signals_smoke`
     /// (switch to an F11 Chrome window, then to a voice recorder).
     #[test]
     #[ignore = "needs an interactive desktop"]

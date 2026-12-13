@@ -11,9 +11,11 @@ publish = false
 chrono.workspace = true
 rusqlite.workspace = true
 tracker-base.workspace = true
+tracker-browser.workspace = true
 tracker-core = { path = "../tracker-core" }
 tracker-stats.workspace = true
 tracker-store.workspace = true
+tracker-win.workspace = true
 
 [lints]
 workspace = true

@@ -8,10 +8,10 @@ use std::time::Duration;
 use tauri::{AppHandle, Manager};
 use tracker_base::flavour::Flavour;
 use tracker_base::pause::Pause;
-use tracker_core::browser::hub::{BrowserEvent, BrowserHub};
-use tracker_core::browser::hub::{BrowserLink, browser_links};
-use tracker_core::browser::protocol::{SiteStatus, TrackingStatus};
-use tracker_core::browser::registration::{self, HOST_EXE};
+use tracker_browser::hub::{BrowserEvent, BrowserHub};
+use tracker_browser::hub::{BrowserLink, browser_links};
+use tracker_browser::protocol::{SiteStatus, TrackingStatus};
+use tracker_browser::registration::{self, HOST_EXE};
 use tracker_stats::{self as stats, TodayStatus};
 
 /// Browser link state shared with commands.
@@ -131,7 +131,7 @@ pub fn init(app: &AppHandle, flavour: Flavour, data_dir: &Path) {
 #[cfg(windows)]
 fn start_server(app: &AppHandle, flavour: Flavour, hub: &Arc<BrowserHub>) {
     use tracker_base::model::SystemClock;
-    use tracker_core::platform::windows::pipe::current_user_sid;
+    use tracker_win::pipe::current_user_sid;
 
     let sid = match current_user_sid() {
         Ok(sid) => sid,
@@ -151,7 +151,7 @@ fn start_server(app: &AppHandle, flavour: Flavour, hub: &Arc<BrowserHub>) {
             sink.send_browser(ev);
         }
     });
-    if let Err(e) = tracker_core::browser::pipe_server::spawn(
+    if let Err(e) = tracker_browser::pipe_server::spawn(
         flavour.pipe_name(&sid),
         &sid,
         Arc::clone(hub),

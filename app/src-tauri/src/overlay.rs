@@ -346,7 +346,7 @@ fn monitors(app: &AppHandle) -> Vec<Monitor> {
 
 #[cfg(windows)]
 fn front_rect() -> Option<Rect> {
-    tracker_core::platform::windows::foreground_rect()
+    tracker_win::foreground_rect()
 }
 
 #[cfg(not(windows))]

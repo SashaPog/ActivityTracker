@@ -275,7 +275,7 @@ mod tests {
     }
 
     /// Prints the current foreground window. Needs a desktop session:
-    /// `cargo test -p tracker-core -- --ignored --nocapture foreground_smoke`
+    /// `cargo test -p tracker-win -- --ignored --nocapture foreground_smoke`
     #[test]
     #[ignore = "needs an interactive desktop"]
     fn foreground_smoke() {

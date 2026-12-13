@@ -1449,7 +1449,7 @@ fn repeated_events_change_nothing() {
 
 use tracker_base::model::{AudioSource, SideWindow};
 
-use crate::browser::protocol::AudibleTab;
+use tracker_browser::protocol::AudibleTab;
 
 /// An audible app; its windows as `(hwnd, monitor, area, title)`. The
 /// window in front ([`window`]) is hwnd 1 on monitor 1.
@@ -2428,8 +2428,8 @@ fn file_description_becomes_the_display_name_once() {
 
 // --- Browser tabs (SPEC §7.4, tasks 4.5 / 4.5.1) ---
 
-use crate::browser::hub::BrowserEventKind;
-use crate::browser::protocol::ExtMessage;
+use tracker_browser::hub::BrowserEventKind;
+use tracker_browser::protocol::ExtMessage;
 
 /// (start s, end s, site, url, title, private) of each stored segment.
 type WebRow = (

@@ -15,7 +15,7 @@ use windows::Win32::System::Threading::{
 };
 use windows::core::{PCWSTR, PWSTR, w};
 
-use crate::platform::process_cache::{OpenError, ProcessCache, ProcessProbe, clean_description};
+use crate::process_cache::{OpenError, ProcessCache, ProcessProbe, clean_description};
 
 /// Image path buffer, in UTF-16 units. Long enough for `\\?\` paths in practice.
 const PATH_BUF_LEN: usize = 1024;

@@ -5,6 +5,7 @@
 use std::time::Duration;
 
 use tracker_base::model::WindowInfo;
+use tracker_signals::audio::{Focused, Hearing, Parents, Sound, same_family};
 use windows::Win32::Foundation::{CloseHandle, S_OK};
 use windows::Win32::Media::Audio::Endpoints::IAudioMeterInformation;
 use windows::Win32::Media::Audio::{
@@ -21,7 +22,6 @@ use windows::Win32::System::Diagnostics::ToolHelp::{
 use windows::core::{Interface, Result};
 
 use super::process::ProcessResolver;
-use crate::platform::audio::{Focused, Hearing, Parents, Sound, same_family};
 
 /// How often the sessions are listed again.
 const SESSIONS_MS: u64 = 2000;
@@ -342,7 +342,7 @@ mod tests {
     }
 
     /// Prints the render sessions and the cost of a tick for 5 s:
-    /// `cargo test -p tracker-core -- --ignored --nocapture audio_smoke`
+    /// `cargo test -p tracker-win -- --ignored --nocapture audio_smoke`
     #[test]
     #[ignore = "needs an audio device"]
     fn audio_smoke() {

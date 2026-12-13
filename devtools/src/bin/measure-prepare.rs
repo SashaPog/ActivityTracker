@@ -1,6 +1,7 @@
 //! Part of `pnpm perf`: writes the database the measured app starts with.
 //! `measure-prepare <source db> <target dir> overlay|plain`. The source is
 //! only read; its newest day becomes today and its history a year long.
+#![forbid(unsafe_code)]
 
 use std::path::Path;
 use std::process::ExitCode;

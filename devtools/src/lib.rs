@@ -1,4 +1,5 @@
 //! Development helpers, never shipped (SPEC §10.1).
+#![forbid(unsafe_code)]
 
 pub mod measure;
 pub mod tick;

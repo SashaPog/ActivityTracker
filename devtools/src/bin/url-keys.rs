@@ -3,6 +3,7 @@
 //! Chromium `History` file (default: Chrome's Default profile) and prints,
 //! per domain and key, how many URLs carry it and how many distinct values
 //! it has. Values and paths are never printed. Prints to this terminal only.
+#![forbid(unsafe_code)]
 
 use std::path::PathBuf;
 use std::process::ExitCode;

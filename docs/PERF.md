@@ -56,7 +56,7 @@ difference between the columns is chance:
   for. This was so before the refactor. It is 0.4 % of one core; which source
   it is gets measured in R.15.1 (P9).
 
-Size of `native-host.exe`: 263 KB.
+Size of `native-host.exe`: 263 KB; 168 KB since R.11.3, which took SQLite and the collector out of it.
 
 ## Overlay (task 3.11, 2026-12-10)
 

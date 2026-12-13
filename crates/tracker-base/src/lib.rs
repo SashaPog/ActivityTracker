@@ -1,6 +1,7 @@
 //! What every crate of the tracker shares: the model, the clock, the traits
 //! between the parts, and the rules for sites and browsers. Uses nothing else
 //! of ours, and no database.
+#![forbid(unsafe_code)]
 
 pub mod browsers;
 pub mod error;

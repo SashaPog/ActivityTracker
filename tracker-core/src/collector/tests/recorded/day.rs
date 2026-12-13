@@ -13,6 +13,8 @@ use tracker_base::model::{
     SiteId, State, SystemEvent, SystemEventKind, TitleId, UrlId, WindowInfo,
 };
 use tracker_base::test_support::rng::Rng;
+use tracker_browser::hub::{BrowserEvent, BrowserEventKind, ConnId};
+use tracker_browser::protocol::ExtMessage;
 use tracker_store::Result;
 use tracker_store::{open_in_memory, repo, settings};
 
@@ -20,8 +22,6 @@ use super::super::T0;
 use super::Recorded;
 use super::cases::{self, CASES};
 use super::output::{self, Fingerprint, Names};
-use crate::browser::hub::{BrowserEvent, BrowserEventKind, ConnId};
-use crate::browser::protocol::ExtMessage;
 use crate::collector::{AwayFlags, Collector, SegmentStore};
 
 /// The database, noting which cases the rewrites show.

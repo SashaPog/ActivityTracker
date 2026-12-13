@@ -46,9 +46,12 @@ flowchart LR
 | `crates/tracker-base` | What all share: model, clock, traits, rules for sites and browsers, errors, log file | `thiserror`, `tracing`, `serde_json` |
 | `crates/tracker-store` | SQLite: schema, migrations, reads and writes of rows, settings, backup | `tracker-base`, `rusqlite`, `chrono` |
 | `crates/tracker-stats` | Queries over the stored segments, live time on top | `tracker-base`, `tracker-store` |
-| `tracker-core` | The rest until R.11.4: collector, overlay logic, browser protocol and pipe, Win32 code | `windows`, `rusqlite`, `serde`, `chrono`, `tracing`, `thiserror` |
-| `native-host` | stdio ⇄ pipe relay | `tracker-core` (protocol, pipe), `tracker-base` |
-| `app/src-tauri` | Tauri shell: commands, tray, windows, live emitter, browser registration | `tracker-core`, Tauri 2 and 3 plugins (single instance, autostart, global shortcut) |
+| `crates/tracker-signals` | The logic behind sound, gamepad, input and covered windows; no Win32 | `tracker-base` |
+| `crates/tracker-win` | All Win32 code; the only crate with `unsafe` (the others forbid it) | `tracker-base`, `tracker-signals`, `windows` |
+| `crates/tracker-browser` | Browser integration: protocol, connections, tabs, pipe server, registration | `tracker-base`, `tracker-win` (pipe, registry) |
+| `tracker-core` | The rest until R.11.4: collector, runtime, overlay logic | The crates above, except `tracker-win` |
+| `native-host` | stdio ⇄ pipe relay | `tracker-browser` only; no SQLite |
+| `app/src-tauri` | Tauri shell: commands, tray, windows, live emitter, browser registration | The crates above, Tauri 2 and 3 plugins (single instance, autostart, global shortcut) |
 | `app/src` | React UI, two entries: `index.html` (dashboard, settings) and `overlay.html` | Tauri API, ECharts |
 | `browser-extension` | MV3 extension, plain JS | Nothing; has its own copy of `tokens.css` |
 | `devtools` | `copy-prod-db`, `pnpm db:measure`, `pnpm perf`; not shipped | The crates above |
@@ -57,7 +60,7 @@ Lines, including tests: `tracker-core` 22,705; `app/src` 10,241; `app/src-tauri`
 
 ## 3. Modules
 
-`model`, `browsers`, `web`, `live`, `source`, `pause`, `flavour`, `logging` and `error` are in `tracker-base`; `db` is `tracker-store`, `stats` is `tracker-stats`; the others are in `tracker-core`. Helpers for tests of several crates (fixed random numbers, `HANG`) are in `tracker-base` behind the feature `test-support`.
+`model`, `browsers`, `web`, `live`, `source`, `pause`, `flavour`, `logging` and `error` are in `tracker-base`; `db` is `tracker-store`, `stats` is `tracker-stats`, `browser` is `tracker-browser`, `signals` and `win` are the crates of that name; the others are in `tracker-core`. Helpers for tests of several crates (fixed random numbers, `HANG`) are in `tracker-base` behind the feature `test-support`.
 
 | Module | Responsibility |
 |---|---|
@@ -66,13 +69,14 @@ Lines, including tests: `tracker-core` 22,705; `app/src` 10,241; `app/src-tauri`
 | `web` | Rules for sites, URLs and titles: `url`, `psl`, `title` |
 | `live` | Types of the live snapshot: the collector makes it, statistics, overlay and shell read it |
 | `source` | The traits between operating system and engine: `HeartbeatSource`, `SystemEventSink` |
-| `collector` | `mod.rs`: the `Collector`. Parts: `merger` (equal samples → one segment), `state` (active/idle), `pending` (time since the last input), `away`, `browser` (which tab a window shows), `background` (watch and audio layers), `live` (makes the snapshot, sessions). Its tests: `collector/tests.rs`, and 1,000 recorded days in `collector/tests/recorded.rs` ([`QUALITY.md`](QUALITY.md#recorded-days)) |
+| `collector` | `mod.rs`: the `Collector`. Parts: `merger` (equal samples → one segment), `state` (active/idle), `pending` (time since the last input), `away`, `background` (watch and audio layers), `live` (makes the snapshot, sessions). Its tests: `collector/tests.rs`, and 1,000 recorded days in `collector/tests/recorded.rs` ([`QUALITY.md`](QUALITY.md#recorded-days)) |
 | `runtime` | Starts the sampler (`runtime/sampler.rs`) and collector threads, owns the channel, pause and stop. Knows no Win32: the shell (`sources.rs`) creates the sources and attaches them |
-| `browser` | `protocol`, `hub` (connections), `pipe_server`, `registration` (manifest and HKCU keys) |
+| `browser` | `protocol`, `hub` (connections), `tabs` (which tab a window shows), `pipe_server`, `registration` (manifest and HKCU keys) |
 | `db` | `schema` (3 migrations), `repo/` (writes, one file per table), `segment_store` (the trait the collector writes through, and its SQLite side), `settings`, `backup` |
 | `stats` | `range` (days, weeks), `summary`, `blocks`, `top`, `detail`, `strip`, `today`, `live` (unstored time on top of stored). Tested on a generated year: `tests/large_history.rs` |
 | `overlay` | `settings`, `view` (widget contents), `place` (positions) |
-| `platform` | Pure helpers (`audio`, `gamepad`, `input`, `cover`, `process_cache`) and `windows/` with all Win32 code (13 files with `unsafe`) |
+| `signals` | Pure logic: `audio`, `gamepad`, `input`, `idle`, `cover` |
+| `win` | All Win32 code: the sources the sampler reads, `events`, `pipe`, `registry`, `process` with its `process_cache`, message box |
 | `pause`, `flavour`, `logging`, `error` | Pause switch, prod/dev names, rotated log, shared error type. Everything that uses the database returns `tracker_store::StoreError`, which takes the shared one in |
 
 `privacy/` and `categories/` do not exist yet. Their tables and `segments` columns do, since migration 001.
@@ -86,17 +90,17 @@ flowchart TD
   runtime --> db
   collector --> browser
   collector --> db
-  collector --> signals["platform (pure)"]
-  browser --> win["platform::windows"]
+  collector --> signals
+  browser --> win
   win --> signals
   stats --> db
   overlay --> stats
   overlay --> db
 ```
 
-There are no cycles. Every module may also use the shared ones: `model`, `browsers`, `web`, `live`, `source`, `pause`, `flavour`, `logging`, `error`. `collector` and `runtime` use `browser` and `platform` until the collector is split (R.12).
+There are no cycles. Every module may also use the shared ones: `model`, `browsers`, `web`, `live`, `source`, `pause`, `flavour`, `logging`, `error`. `collector` and `runtime` use `browser` and `signals` until the collector is split (R.12).
 
-Seams that are traits: `HeartbeatSource` and `SystemEventSink` (`source.rs`), `SegmentStore` (`segment_store.rs`), `Clock` (`model/clock.rs`), `Outbox` (`browser/hub.rs`), `PadProbe` (`platform/gamepad.rs`) and `ProcessProbe` (`platform/process_cache.rs`). Everything else is a direct call to a concrete type.
+Seams that are traits: `HeartbeatSource` and `SystemEventSink` (`source.rs`), `SegmentStore` (`segment_store.rs`), `Clock` (`model/clock.rs`), `Outbox` (`tracker-browser`, `hub.rs`), `PadProbe` (`tracker-signals`, `gamepad.rs`) and `ProcessProbe` (`tracker-win`, `process_cache.rs`). Everything else is a direct call to a concrete type.
 
 ## 4. Threads
 
@@ -105,9 +109,9 @@ Seams that are traits: `HeartbeatSource` and `SystemEventSink` (`source.rs`), `S
 | main | `app/src-tauri/src/lib.rs:122` | Tauri event loop, tray, window calls, and **all commands** (they are sync) | Exit |
 | `tracker-sampler` | `Runtime::start` | Once a second builds a `Heartbeat` from all Win32 sources; ends timed pauses | Stop channel |
 | `tracker-collector` | `Runtime::start_collector` | Owns the `Collector` and its write connection; the only writer of `segments` | When every sender is dropped |
-| `tracker-system-events` | `platform/windows/events.rs` | Hidden window: lock, sleep, shutdown, clock change, Raw Input | Close message |
-| `browser-pipe` | `browser/pipe_server.rs:47` | Accepts pipe connections | Lives as long as the process |
-| `browser-conn` (one per host) | `browser/pipe_server.rs:88` | Reads messages, updates the hub, forwards to the collector, answers | Disconnect |
+| `tracker-system-events` | `tracker-win`, `events.rs` | Hidden window: lock, sleep, shutdown, clock change, Raw Input | Close message |
+| `browser-pipe` | `tracker-browser`, `pipe_server.rs` | Accepts pipe connections | Lives as long as the process |
+| `browser-conn` (one per host) | `tracker-browser`, `pipe_server.rs` | Reads messages, updates the hub, forwards to the collector, answers | Disconnect |
 | `live-ui` | `app/src-tauri/src/live.rs:329` | Once a second, if a window or the overlay needs it: snapshot, queries, emits `live` and `overlay` | Lives as long as the process |
 | `browser-status`, `tray-tooltip` | `browser.rs`, `tray.rs` in `app/src-tauri` | Short-lived jobs | When done |
 

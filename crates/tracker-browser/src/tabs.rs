@@ -20,8 +20,8 @@ use std::sync::Arc;
 
 use tracker_base::browsers::names_of;
 
-use crate::browser::hub::{BrowserEvent, BrowserEventKind, ConnId, clean_browser_name};
-use crate::browser::protocol::{AudibleTab, ExtMessage};
+use crate::hub::{BrowserEvent, BrowserEventKind, ConnId, clean_browser_name};
+use crate::protocol::{AudibleTab, ExtMessage};
 
 /// A tab whose title does not match the window is trusted this long.
 pub const TAB_FRESH_MS: i64 = 2000;

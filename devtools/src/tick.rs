@@ -6,8 +6,8 @@ use std::time::{Duration, Instant};
 
 use rusqlite::Connection;
 use tracker_base::model::{AudioSource, Heartbeat, Rect, SideWindow, WindowInfo};
-use tracker_core::browser::hub::{BrowserEvent, BrowserEventKind, ConnId};
-use tracker_core::browser::protocol::ExtMessage;
+use tracker_browser::hub::{BrowserEvent, BrowserEventKind, ConnId};
+use tracker_browser::protocol::ExtMessage;
 use tracker_core::collector::Collector;
 use tracker_store::Result;
 
@@ -128,7 +128,7 @@ pub fn collector_tick() -> Result<Duration> {
 pub fn samples(runs: u64) -> Vec<Duration> {
     use tracker_base::model::{Clock, SystemClock};
     use tracker_base::source::HeartbeatSource;
-    use tracker_core::platform::windows::Win32HeartbeatSource;
+    use tracker_win::Win32HeartbeatSource;
 
     let clock = SystemClock::new();
     let mut source = Win32HeartbeatSource::new();

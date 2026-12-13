@@ -7,6 +7,7 @@
 //! drops browser frames (they describe current state; the app asks for a
 //! resync when it connects) and retries every `retry`. It ends when stdin
 //! closes. It never parses messages, so it is browser-neutral.
+#![forbid(unsafe_code)]
 
 #[cfg(windows)]
 mod relay {
@@ -15,8 +16,8 @@ mod relay {
     use std::sync::{Arc, Mutex, PoisonError};
     use std::time::Duration;
 
-    use tracker_core::browser::protocol::{read_frame, write_frame};
-    use tracker_core::platform::windows::pipe::PipeConn;
+    use tracker_browser::host::PipeConn;
+    use tracker_browser::protocol::{read_frame, write_frame};
 
     type Shared<T> = Arc<Mutex<T>>;
 

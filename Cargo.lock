@@ -19,9 +19,12 @@ dependencies = [
  "tracing",
  "tracing-subscriber",
  "tracker-base",
+ "tracker-browser",
  "tracker-core",
+ "tracker-signals",
  "tracker-stats",
  "tracker-store",
+ "tracker-win",
  "ts-rs",
 ]
 
@@ -749,9 +752,11 @@ dependencies = [
  "chrono",
  "rusqlite",
  "tracker-base",
+ "tracker-browser",
  "tracker-core",
  "tracker-stats",
  "tracker-store",
+ "tracker-win",
 ]
 
 [[package]]
@@ -2236,8 +2241,7 @@ dependencies = [
 name = "native-host"
 version = "0.5.0"
 dependencies = [
- "tracker-base",
- "tracker-core",
+ "tracker-browser",
 ]
 
 [[package]]
@@ -4172,6 +4176,19 @@ dependencies = [
 ]
 
 [[package]]
+name = "tracker-browser"
+version = "0.5.0"
+dependencies = [
+ "serde",
+ "serde_json",
+ "thiserror 2.0.21",
+ "tracing",
+ "tracker-base",
+ "tracker-win",
+ "ts-rs",
+]
+
+[[package]]
 name = "tracker-core"
 version = "0.5.0"
 dependencies = [
@@ -4180,13 +4197,20 @@ dependencies = [
  "rusqlite",
  "serde",
  "serde_json",
- "thiserror 2.0.21",
  "tracing",
  "tracker-base",
+ "tracker-browser",
+ "tracker-signals",
  "tracker-stats",
  "tracker-store",
  "ts-rs",
- "windows",
+]
+
+[[package]]
+name = "tracker-signals"
+version = "0.5.0"
+dependencies = [
+ "tracker-base",
 ]
 
 [[package]]
@@ -4205,10 +4229,19 @@ version = "0.5.0"
 dependencies = [
  "chrono",
  "rusqlite",
- "serde_json",
  "thiserror 2.0.21",
  "tracing",
  "tracker-base",
+]
+
+[[package]]
+name = "tracker-win"
+version = "0.5.0"
+dependencies = [
+ "tracing",
+ "tracker-base",
+ "tracker-signals",
+ "windows",
 ]
 
 [[package]]

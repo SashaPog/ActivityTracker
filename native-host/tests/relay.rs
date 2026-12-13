@@ -7,10 +7,8 @@ use std::sync::{Arc, Condvar, Mutex};
 use std::thread;
 use std::time::Duration;
 
-use tracker_core::browser::protocol::{
-    AppMessage, ExtMessage, read_frame, read_message, write_message,
-};
-use tracker_core::platform::windows::pipe::{PipeListener, current_user_sid};
+use tracker_browser::host::{PipeListener, current_user_sid};
+use tracker_browser::protocol::{AppMessage, ExtMessage, read_frame, read_message, write_message};
 
 /// Ends a test that hangs; no result depends on real time.
 const HANG: Duration = Duration::from_secs(60);
