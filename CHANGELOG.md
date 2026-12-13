@@ -2,7 +2,12 @@
 
 One entry per release (SPEC §10.1). Versions are `0.<phase>.<n>`.
 
-## Unreleased
+## 0.5.1 (2026-12-13)
+
+After the update: click reload (↻) on "Activity Tracker" in
+`chrome://extensions`, in each Chrome profile. The database is backed up and
+then converted, so 0.5.0 can't open it any more; the way back is the backup
+(`docs/RELEASE.md`, "Restore a backup").
 
 - Privacy: a browser window's title is only stored once the extension confirms
   which tab it shows. An incognito title could be stored for a moment before.
@@ -10,6 +15,7 @@ One entry per release (SPEC §10.1). Versions are `0.<phase>.<n>`.
 - If the database can't be opened (damaged, or from a newer version), the app
   says so and what to do, instead of disappearing.
 - Days from long ago open as fast as today in the dashboard.
+- The windows and the tray keep reacting while a long range loads.
 - An old backup that can't be deleted no longer stops the start after an update.
 - If the database can't be written at the moment you turn out to be away from
   the keyboard, that time is corrected at the next write. It used to stay Active.

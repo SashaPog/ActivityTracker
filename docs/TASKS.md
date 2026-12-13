@@ -3,11 +3,11 @@
 
 > **Handoff (2026-12-13).**
 > - **Where we are:** phases 1–5 are done; 0.5.0 is released (tag `v0.5.0`). The refactor is running: R.0–R.3 and the plan (R.9) are done and approved. Nothing after 0.4.1 is pushed.
-> - **Next:** steps 1–4a are done (R.10–R.13: crates, the Collector in parts, one settings table) and approved. Step 4b is running: R.14.1–R.14.4 are done; next the full performance run, then R.14.5 (release 0.5.1). The manual check of R.12.6 (dev next to prod) is part of the release checks of 0.5.1 (R.14.5, `docs/RELEASE.md`).
+> - **Next:** steps 1–4a are done (R.10–R.13: crates, the Collector in parts, one settings table) and approved. Step 4b is done (R.14.1–R.14.4) and 0.5.1 is cut (R.14.5), not pushed. **Open for the owner, before installing 0.5.1:** dev next to prod for a few hours (manual check of R.12.6, `docs/RELEASE.md`); then 0.5.1 runs on prod for a while. Step 5 (R.15.1) starts when the owner says so.
 > - **Order (owner, Dec 13):** the whole refactor first: R.10–R.14 → release 0.5.1, which the owner runs on prod for a while → R.15–R.19 → release 0.5.2. Then the guide (D.1), which the owner reads → testing (T.1) → fixes (F.1) → design sessions (7.0, 6.0, DS.1) → phase 6 → phase 7 → MVP. This file is in that order.
 > - **Owner decisions after R.3:** option C (eight crates); privacy off leaves existing rules working; Sound and Microphone are two switches. Details: section 9 of `docs/TARGET-ARCHITECTURE.md`.
 > - **Owner decisions after R.1:** O1 (incognito title) was high. Old data of a switched-off feature is kept and shown, the feature writes nothing new, and switching privacy off never reveals hidden names.
-> - **Not released yet:** R.0 adds migration 003 (an index), so 0.5.0 can't open a database that a newer build has opened.
+> - **Since 0.5.1** the database has migration 003 (an index): 0.5.0 can't open it any more.
 > - **Open manual checks (owner):** on prod, the 0.4.1 → 0.5.0 upgrade and the passive cap (5.10); before a release is shared, a fresh account, Windows 10, SmartScreen and antivirus (P.4).
 
 Work **one task at a time**, in order. After each task, run the build, tests and lint (see `CLAUDE.md`) and tick the box. Section numbers (§) refer to the spec; `docs/SPEC.md` says which file holds which.
@@ -408,7 +408,7 @@ The recorded days (R.10.2) give the same rows after each task.
   *Baseline:* no entry gone; the value of `run` falls (S4).
   *Done when:* a test compares the manifest with the registered commands; the overlay gets an error for `settings_set`; all tests green, `check:all` passes.
 
-- [ ] **R.14.5 Release 0.5.1** (owner, Dec 13). Per `docs/RELEASE.md`. The first release with the new crates and collector and with migration 003, so the upgrade is tried from every older release. **Before installing it, the owner runs dev next to prod for a few hours and compares the totals** (manual check of R.12.6). The live totals may differ for a few seconds (R.12.7). The owner then runs it on prod for a while.
+- [x] **R.14.5 Release 0.5.1** (owner, Dec 13). Per `docs/RELEASE.md`. The first release with the new crates and collector and with migration 003, so the upgrade is tried from every older release. **Before installing it, the owner runs dev next to prod for a few hours and compares the totals** (manual check of R.12.6). The live totals may differ for a few seconds (R.12.7). The owner then runs it on prod for a while.
   *Baseline:* none.
   *Done when:* the checklist is reported point by point; the totals of past days are the same before and after the upgrade.
 

@@ -4,7 +4,7 @@ version = 4
 
 [[package]]
 name = "activity-tracker"
-version = "0.5.0"
+version = "0.5.1"
 dependencies = [
  "chrono",
  "rusqlite",
@@ -2242,7 +2242,7 @@ dependencies = [
 
 [[package]]
 name = "native-host"
-version = "0.5.0"
+version = "0.5.1"
 dependencies = [
  "tracker-browser",
 ]
@@ -4171,7 +4171,7 @@ dependencies = [
 
 [[package]]
 name = "tracker-base"
-version = "0.5.0"
+version = "0.5.1"
 dependencies = [
  "serde_json",
  "thiserror 2.0.21",
@@ -4180,7 +4180,7 @@ dependencies = [
 
 [[package]]
 name = "tracker-browser"
-version = "0.5.0"
+version = "0.5.1"
 dependencies = [
  "serde",
  "serde_json",
@@ -4193,7 +4193,7 @@ dependencies = [
 
 [[package]]
 name = "tracker-engine"
-version = "0.5.0"
+version = "0.5.1"
 dependencies = [
  "chrono",
  "proptest",
@@ -4208,7 +4208,7 @@ dependencies = [
 
 [[package]]
 name = "tracker-overlay"
-version = "0.5.0"
+version = "0.5.1"
 dependencies = [
  "chrono",
  "rusqlite",
@@ -4223,14 +4223,14 @@ dependencies = [
 
 [[package]]
 name = "tracker-signals"
-version = "0.5.0"
+version = "0.5.1"
 dependencies = [
  "tracker-base",
 ]
 
 [[package]]
 name = "tracker-stats"
-version = "0.5.0"
+version = "0.5.1"
 dependencies = [
  "chrono",
  "rusqlite",
@@ -4240,7 +4240,7 @@ dependencies = [
 
 [[package]]
 name = "tracker-store"
-version = "0.5.0"
+version = "0.5.1"
 dependencies = [
  "chrono",
  "rusqlite",
@@ -4253,7 +4253,7 @@ dependencies = [
 
 [[package]]
 name = "tracker-win"
-version = "0.5.0"
+version = "0.5.1"
 dependencies = [
  "tracing",
  "tracker-base",

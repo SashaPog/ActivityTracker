@@ -133,7 +133,32 @@ builds in turns, so "before" differs a little from the table above.
 One step of the opacity slider takes about 2 ms from the window to the database
 and back (71 steps in 155 ms), over the connection that stays open.
 
-The numbers with a window open (overlay, dashboard) in the tables above may be
+**Before release 0.5.1 (after step 4b, R.14.4), 2026-12-13: the reference from
+now on.** The owner didn't touch the windows. Full run, then five runs of the
+queries (median), four of the tick and two of the app in all; year-sized data.
+
+| | Before step 2 | 0.5.1 |
+| --- | --- | --- |
+| Collector tick | 2.9 µs | 2.8 µs |
+| One Win32 sample | 3.5 ms | 3.5 ms |
+| Dashboard refresh, today | 2.6 ms | 2.8 ms |
+| Dashboard, a day in the middle | 37 ms | 1.1 ms |
+| Dashboard, the first day | 72 ms | 0.8 ms |
+| Blocks, last 30 days | 7.3 ms | 8.4 ms |
+| Detail of one row, today | 0.22 ms | **0.32 ms** |
+| Overlay, 10 ticks between two writes | 1.2 ms | 1.3 ms |
+| 1,000 new rows | 12.4 ms | 10.2 ms |
+| Idle in the tray: memory, CPU of one core | 3.8 and 4.0 MB, 0.05 and 0.20 % | **4.2 and 4.3 MB**, 0.25 and 0.15 % |
+| Overlay: memory, CPU of the app process | 83 and 83 MB, 0.20 and 0.25 % | 84 and 83 MB, 0.35 and 0.25 % |
+| Dashboard | 102 and 101 MB, 0.15 and 0.10 % | 100 and 101 MB, 0.25 and 0.15 % |
+| Dashboard and overlay | 125 and 125 MB, 0.30 and 0.40 % | 127 and 127 MB, 0.50 and 0.25 % |
+
+Two values are over the limits in both runs, both small: opening a detail list
+takes 0.1 ms longer, once per click (one definition of counted time, R.14.2), and
+the idle app uses 0.3–0.4 MB more, probably the second read connection (R.14.1).
+One refresh of 4.6 ms in the first run didn't come back in four repeats.
+
+The numbers with a window open (overlay, dashboard) in the tables before 0.5.1 may be
 too low: the owner minimized the app's windows a few times during some of the
 runs.
 

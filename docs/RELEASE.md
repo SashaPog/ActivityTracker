@@ -71,6 +71,21 @@ setup (`/S`) is safe there: it does not start the app.
 
 ### Results
 
+**0.5.1** (Dec 13, 2026): **not checked on a fresh account,** as 0.5.0. The app
+was checked as a release build with its own data folder, not as the installed
+app.
+
+| Check | Result |
+|---|---|
+| 1 `release:check` | passed |
+| 2 install, uninstall, autostart and native host on a fresh account | **not checked**, deferred until sharing |
+| 3 first run | starts with no data, log without errors; the screens with an empty database: **not checked** again |
+| 4 databases recorded by 0.3.0, 0.3.1, 0.4.0, 0.4.1 and 0.5.0, opened by the 0.5.1 app | passed for all five: backup made and equal to the old database, every old row unchanged, totals and blocks of every past day equal to what the old version's own code gives |
+| 4 setup over an installed older release | **not checked**; on the owner's prod from 0.5.0 |
+| 5 setup text followed in a browser, reload reminder | **needs manual check** |
+| 6 CHANGELOG | passed |
+| dev next to prod for a few hours (0.5.1 only) | **open**, the owner, before installing |
+
 **0.5.0** (Dec 12, 2026): **not checked on a fresh account.** The installer ran
 under a temporary standard user (deleted afterwards), but the app was not
 started there. Owner's decision: the first start on a fresh account, Windows
