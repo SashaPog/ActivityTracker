@@ -13,7 +13,7 @@ use chrono::{Local, TimeZone};
 use rusqlite::Connection;
 use tauri::{AppHandle, Emitter, Manager};
 use tracker_base::live::LiveSnapshot;
-use tracker_stats::live_overlay_with;
+use tracker_stats::{LiveSplit, live_overlay_with};
 
 use crate::Tracker;
 use crate::commands::{CmdResult, CommandError, blocking};
@@ -34,8 +34,12 @@ const PERIOD: Duration = Duration::from_secs(1);
 pub struct LiveDetail(AtomicBool);
 
 impl LiveDetail {
-    fn get(&self) -> bool {
-        self.0.load(Ordering::Relaxed)
+    fn split(&self) -> LiveSplit {
+        if self.0.load(Ordering::Relaxed) {
+            LiveSplit::Pages
+        } else {
+            LiveSplit::Sites
+        }
     }
     fn set(&self, on: bool) {
         self.0.store(on, Ordering::Relaxed);
@@ -57,27 +61,31 @@ pub async fn live_now(app: AppHandle) -> CmdResult<Option<LiveDto>> {
     blocking(app, |app| {
         let tracker = app.state::<Tracker>();
         let snap = tracker.snapshot();
-        let pages = app.state::<LiveDetail>().get();
-        Ok(live_payload(&*tracker.live_reader()?, snap.as_ref(), pages))
+        let split = app.state::<LiveDetail>().split();
+        Ok(live_payload(&*tracker.live_reader()?, snap.as_ref(), split))
     })
     .await
 }
 
 /// The payload for `snap`, with days in `tz` and the stored
-/// `day_start_hour`; live time per page only with `pages`.
+/// `day_start_hour`; live time per page only if `split` asks for it.
 pub fn live_dto_in<Tz: TimeZone>(
     conn: &Connection,
     tz: &Tz,
     snap: &LiveSnapshot,
-    pages: bool,
+    split: LiveSplit,
 ) -> Result<LiveDto, CommandError> {
     let hour = tracker_store::settings::DAY_START_HOUR.read(conn)?;
-    Ok(live_overlay_with(conn, tz, hour, snap, pages)?.into())
+    Ok(live_overlay_with(conn, tz, hour, snap, split)?.into())
 }
 
 /// One dashboard tick: the payload, or `None` when there is nothing to send.
-fn live_payload(conn: &Connection, snap: Option<&LiveSnapshot>, pages: bool) -> Option<LiveDto> {
-    match live_dto_in(conn, &Local, snap?, pages) {
+fn live_payload(
+    conn: &Connection,
+    snap: Option<&LiveSnapshot>,
+    split: LiveSplit,
+) -> Option<LiveDto> {
+    match live_dto_in(conn, &Local, snap?, split) {
         Ok(dto) => Some(dto),
         Err(e) => {
             tracing::warn!(error = %e, "live update failed");
@@ -130,8 +138,8 @@ pub fn spawn_emitter(app: AppHandle) {
                     };
                     (
                         open.then(|| {
-                            let pages = app.state::<LiveDetail>().get();
-                            live_payload(&conn, snap.as_ref(), pages)
+                            let split = app.state::<LiveDetail>().split();
+                            live_payload(&conn, snap.as_ref(), split)
                         })
                         .flatten(),
                         overlay.then(|| crate::overlay::prepare(&app, snap.as_ref(), &conn)),
@@ -213,7 +221,7 @@ mod tests {
             bg_watch: Vec::new(),
             bg_audio: Vec::new(),
         };
-        let dto = live_dto_in(&conn, &tz, &snap, true).expect("dto");
+        let dto = live_dto_in(&conn, &tz, &snap, LiveSplit::Pages).expect("dto");
         let v = serde_json::to_value(&dto).expect("json");
         assert!(!v.to_string().contains("secret"), "no titles");
         assert!(

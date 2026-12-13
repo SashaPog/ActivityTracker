@@ -14,8 +14,8 @@ pub use settings::{
     SessionRule, WidgetId, Widgets,
 };
 pub use view::{
-    AppLine, BlockUse, BlocksView, CardView, Front, OverlayData, PillView, StoredCache, Today,
-    blocks_view, card_view, front_is_game, overlay_data, pill_view,
+    AppLine, BlocksView, CardView, Front, OverlayData, PillView, StoredCache, blocks_view,
+    card_view, front_is_game, overlay_data, pill_view,
 };
 
 /// Whether the overlay windows should exist now: enabled, and in Move mode,

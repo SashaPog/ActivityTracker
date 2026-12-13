@@ -212,7 +212,6 @@ pub fn prepare(app: &AppHandle, snap: Option<&LiveSnapshot>, conn: &Connection) 
             core::overlay_data(
                 conn,
                 &Local,
-                day_start(conn),
                 snap,
                 settings.session_keep_ms(),
                 &mut lock(&app.state::<Overlay>().stored),
@@ -333,9 +332,4 @@ fn show_panel(app: &AppHandle, state: &Overlay, p: &Prepared, plan: &PanelPlan) 
             overlay_dto(&p.settings, p.move_mode, plan, data),
         );
     }
-}
-
-fn day_start(conn: &Connection) -> u32 {
-    let hour = tracker_store::settings::DAY_START_HOUR.read(conn);
-    hour.unwrap_or(tracker_store::settings::DEFAULT_DAY_START_HOUR)
 }

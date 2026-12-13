@@ -88,12 +88,11 @@ fn generate() -> String {
     format!("{HEADER}\n{}", decls.join("\n"))
 }
 
-#[test]
-fn typescript_types_are_up_to_date() {
-    let path = Path::new(env!("CARGO_MANIFEST_DIR")).join(FILE);
-    let generated = generate();
+/// Compares `generated` with `file`, or writes it with `UPDATE_TYPES`.
+pub(crate) fn compare_or_write(file: &str, generated: &str) {
+    let path = Path::new(env!("CARGO_MANIFEST_DIR")).join(file);
     if std::env::var_os("UPDATE_TYPES").is_some() {
-        std::fs::write(&path, generated).expect("write generated.ts");
+        std::fs::write(&path, generated).expect("write the file");
         return;
     }
     let stored = std::fs::read_to_string(&path)
@@ -101,6 +100,11 @@ fn typescript_types_are_up_to_date() {
         .replace("\r\n", "\n");
     assert!(
         stored == generated,
-        "app/src/api/generated.ts is out of date: run `pnpm types:update`"
+        "{file} is out of date: run `pnpm types:update`"
     );
+}
+
+#[test]
+fn typescript_types_are_up_to_date() {
+    compare_or_write(FILE, &generate());
 }

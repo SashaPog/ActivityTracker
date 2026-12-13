@@ -1,5 +1,7 @@
-//! Today's numbers for the extension popup (task 4.7, SPEC §7.3): used time
-//! and the site in front with its time today, stored + live.
+//! Today's time, stored + live: the one place that adds the two for the tray,
+//! the popup and the overlay ([`TodayParts`]). The dashboard adds them itself,
+//! for any range (`app/src/dashboard/live.ts`); a test of the app compares
+//! the two. Also the numbers of the extension popup (task 4.7, SPEC §7.3).
 
 use chrono::TimeZone;
 use rusqlite::{Connection, OptionalExtension};
@@ -10,7 +12,96 @@ use tracker_base::web::url::{BROWSER_SITE, QueryAllowlist, normalize};
 use tracker_store::Result;
 
 use super::top::site_used_ms;
-use super::{TimeRange, day_of, day_range, live_overlay, stats_summary};
+use super::{
+    Blocks, LiveDay, LiveOverlay, Summary, TimeRange, day_of, day_range, live_overlay,
+    stats_summary,
+};
+
+/// Today's time for all apps, per state; `pending_ms` is tentative used
+/// time in no state.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub struct Today {
+    pub active_ms: i64,
+    pub passive_ms: i64,
+    pub afk_ms: i64,
+    pub pending_ms: i64,
+}
+
+impl Today {
+    pub fn used_ms(&self) -> i64 {
+        self.active_ms + self.passive_ms + self.afk_ms + self.pending_ms
+    }
+}
+
+/// Today's used time per dashboard block.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub struct BlockUse {
+    pub browser_ms: i64,
+    pub games_ms: i64,
+    pub apps_ms: i64,
+}
+
+/// The day of one moment, and where its time is: stored up to the snapshot's
+/// settled point, live after it. Without a snapshot (no tracker) only stored
+/// time counts, up to that moment.
+pub struct TodayParts {
+    /// The whole day.
+    pub range: TimeRange,
+    /// The part of it to read from the database.
+    pub stored: TimeRange,
+    pub live: Option<LiveOverlay>,
+}
+
+impl TodayParts {
+    pub fn at<Tz: TimeZone>(
+        conn: &Connection,
+        tz: &Tz,
+        now_ms: i64,
+        snap: Option<&LiveSnapshot>,
+    ) -> Result<Self> {
+        let hour = tracker_store::settings::DAY_START_HOUR.read(conn)?;
+        let range = day_range(tz, day_of(tz, now_ms, hour)?, hour)?;
+        let settled = snap.map_or(now_ms, |s| s.settled_ms);
+        let stored = TimeRange {
+            from_ms: range.from_ms,
+            to_ms: settled.clamp(range.from_ms, range.to_ms),
+        };
+        let live = snap
+            .map(|snap| live_overlay(conn, tz, hour, snap))
+            .transpose()?;
+        Ok(Self {
+            range,
+            stored,
+            live,
+        })
+    }
+
+    fn live_day(&self) -> Option<&LiveDay> {
+        let days = &self.live.as_ref()?.days;
+        days.iter().find(|d| d.range == self.range)
+    }
+
+    /// Today's time; `stored` is the summary of the stored part.
+    pub fn totals(&self, stored: &Summary) -> Today {
+        let live = self.live_day().map(|d| d.summary).unwrap_or_default();
+        Today {
+            active_ms: stored.active_ms + live.active_ms,
+            passive_ms: stored.passive_ms + live.passive_ms,
+            afk_ms: stored.afk_ms + live.afk_ms,
+            pending_ms: live.pending_ms,
+        }
+    }
+
+    /// Today's used time per block; `stored` are the blocks of the stored part.
+    pub fn blocks(&self, stored: &Blocks) -> BlockUse {
+        let live = self.live_day().map(|d| d.blocks).unwrap_or_default();
+        BlockUse {
+            browser_ms: stored.browser.used_ms() + live.browser.used_ms(),
+            games_ms: stored.games.used_ms() + live.games.used_ms(),
+            apps_ms: stored.apps.used_ms() + live.apps.used_ms(),
+        }
+    }
+}
 
 /// Today's used time and, with a browser tab in front, its site (eTLD+1)
 /// with that site's used time today.
@@ -36,24 +127,9 @@ pub fn today_status<Tz: TimeZone>(
     snap: Option<&LiveSnapshot>,
     popup_url: Option<&str>,
 ) -> Result<TodayStatus> {
-    let hour = tracker_store::settings::DAY_START_HOUR.read(conn)?;
-    let day = day_of(tz, now_ms, hour)?;
-    let range = day_range(tz, day, hour)?;
-    let settled = snap.map_or(now_ms, |s| s.settled_ms);
-    let stored = TimeRange {
-        from_ms: range.from_ms,
-        to_ms: range.to_ms.min(settled).max(range.from_ms),
-    };
-    let mut used_ms = stats_summary(conn, stored)?.used_ms();
-    let mut front_site = None;
-    if let Some(snap) = snap {
-        let overlay = live_overlay(conn, tz, hour, snap)?;
-        if let Some(today) = overlay.days.iter().find(|d| d.day == day) {
-            let t = &today.summary;
-            used_ms += t.active_ms + t.passive_ms + t.afk_ms + t.pending_ms;
-        }
-        front_site = overlay.now.and_then(|n| n.site);
-    }
+    let today = TodayParts::at(conn, tz, now_ms, snap)?;
+    let used_ms = today.totals(&stats_summary(conn, today.stored)?).used_ms();
+    let front_site = today.live.and_then(|l| l.now).and_then(|n| n.site);
     let domain = match popup_url {
         Some(url) => popup_domain(url),
         None => front_site,
@@ -65,10 +141,10 @@ pub fn today_status<Tz: TimeZone>(
         });
     };
     let live_ms = match snap {
-        Some(snap) => site_live_ms(conn, range, snap, &domain)?,
+        Some(snap) => site_live_ms(conn, today.range, snap, &domain)?,
         None => 0,
     };
-    let site_ms = site_used_ms(conn, stored, &domain)? + live_ms;
+    let site_ms = site_used_ms(conn, today.stored, &domain)? + live_ms;
     Ok(TodayStatus {
         used_ms,
         site: Some((domain, site_ms)),
@@ -197,7 +273,7 @@ mod tests {
         );
 
         // No extension data in front: no site.
-        let mut no_tab = snap.clone();
+        let mut no_tab = snap;
         no_tab.current = Some(CurrentFocus {
             key: key(chrome, None),
             since_ms: t(20),

@@ -3,7 +3,7 @@
 
 > **Handoff (2026-12-13).**
 > - **Where we are:** phases 1–5 are done; 0.5.0 is released (tag `v0.5.0`). The refactor is running: R.0–R.3 and the plan (R.9) are done and approved. Nothing after 0.4.1 is pushed.
-> - **Next:** steps 1–4a are done (R.10–R.13: crates, the Collector in parts, one settings table) and approved. Step 4b is running: R.14.1 and R.14.2 are done, R.14.3 is next. The manual check of R.12.6 (dev next to prod) is part of the release checks of 0.5.1 (R.14.5, `docs/RELEASE.md`).
+> - **Next:** steps 1–4a are done (R.10–R.13: crates, the Collector in parts, one settings table) and approved. Step 4b is running: R.14.1–R.14.3 are done, R.14.4 is next. The manual check of R.12.6 (dev next to prod) is part of the release checks of 0.5.1 (R.14.5, `docs/RELEASE.md`).
 > - **Order (owner, Dec 13):** the whole refactor first: R.10–R.14 → release 0.5.1, which the owner runs on prod for a while → R.15–R.19 → release 0.5.2. Then the guide (D.1), which the owner reads → testing (T.1) → fixes (F.1) → design sessions (7.0, 6.0, DS.1) → phase 6 → phase 7 → MVP. This file is in that order.
 > - **Owner decisions after R.3:** option C (eight crates); privacy off leaves existing rules working; Sound and Microphone are two switches. Details: section 9 of `docs/TARGET-ARCHITECTURE.md`.
 > - **Owner decisions after R.1:** O1 (incognito title) was high. Old data of a switched-off feature is kept and shown, the feature writes nothing new, and switching privacy off never reveals hidden names.
@@ -401,7 +401,7 @@ The recorded days (R.10.2) give the same rows after each task.
 - [x] **R.14.2 One definition of counted time (D5, C3, C7, C15, P8).** M. Which layer, which block, what is hidden: one place, used by all queries. Also old days (was R.6): since migration 003 a day from a year ago takes 121 ms instead of 1 ms, because the queries name the index. Try `ANALYZE`, or choose the index by the age of the range. Measure whether `seg_start` is still needed; dropping it would go into phase 6's migration.
   *Baseline:* −6: `stats_block_detail` (S5), `sites` (S9), the helper `site_seg` (S8), three copies in `blocks.rs`, `strip.rs` and `top.rs` (C7, C17).
   *Done when:* a test adds a row that doesn't count, and it is missing in **every** statistic; results equal those of before on the large history; `pnpm db:measure`: old days are fast again and today is no slower, numbers in `docs/PERF.md`; all tests green, `check:all` passes.
-- [ ] **R.14.3 "Used today" once (C1, C12, S5).** M. One Rust function (stored + live) for the tray, popup and overlay. The dashboard keeps its own addition for any range, tested against results that the Rust tests write to a file.
+- [x] **R.14.3 "Used today" once (C1, C12, S5).** M. One Rust function (stored + live) for the tray, popup and overlay. The dashboard keeps its own addition for any range, tested against results that the Rust tests write to a file.
   *Baseline:* −8: `overlay_data` twice (S5, S8), `live_overlay_with` (S9), file sizes of `stats/live.rs` and `overlay/view.rs` (S11), a copy in `tray.rs` (C1), two in tests (S8, C16).
   *Done when:* Rust and TypeScript give the same totals for the same file; all tests green, `check:all` passes.
 - [ ] **R.14.4 Commands per window (Z1, O3).** S. Brought forward from step 6, because the PIN (6.4) needs it. Tauri's command manifest gives each window only the commands it uses. The command list moves out of `run`, which may not get longer, so that phase 6 can add commands.

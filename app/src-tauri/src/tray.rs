@@ -19,10 +19,10 @@ use tauri::{AppHandle, Manager, WebviewWindowBuilder, Wry};
 use tracker_base::flavour::Flavour;
 use tracker_base::live::LiveSnapshot;
 use tracker_base::pause::Pause;
-use tracker_stats::{self as stats, NowLabel, live_overlay};
+use tracker_stats::{NowLabel, TodayParts, stats_summary};
 
 use crate::Tracker;
-use crate::commands::{CommandError, clip_until};
+use crate::commands::CommandError;
 
 /// The dashboard window's label (the first window in `tauri.conf.json`).
 pub const MAIN_WINDOW: &str = "main";
@@ -270,23 +270,12 @@ pub fn tooltip_in<Tz: TimeZone>(
     now_ms: i64,
     pause: Option<Pause>,
 ) -> Result<String, CommandError> {
-    let hour = tracker_store::settings::DAY_START_HOUR.read(conn)?;
-    let day = stats::day_of(tz, now_ms, hour)?;
-    let range = stats::day_range(tz, day, hour)?;
-    let settled = snap.map_or(now_ms, |s| s.settled_ms);
-    let mut used = stats::stats_summary(conn, clip_until(range, Some(settled)))?.used_ms();
-    let mut now = None;
-    if let Some(snap) = snap {
-        let overlay = live_overlay(conn, tz, hour, snap)?;
-        if let Some(today) = overlay.days.iter().find(|d| d.day == day) {
-            let t = &today.summary;
-            used += t.active_ms + t.passive_ms + t.afk_ms + t.pending_ms;
-        }
-        now = overlay.now.map(|n| n.label);
-    }
+    let today = TodayParts::at(conn, tz, now_ms, snap)?;
+    let used = today.totals(&stats_summary(conn, today.stored)?).used_ms();
     if let Some(p) = pause {
         return Ok(paused_text(used, p, now_ms));
     }
+    let now = today.live.and_then(|l| l.now).map(|n| n.label);
     Ok(tooltip_text(used, now.as_ref()))
 }
 
@@ -463,7 +452,7 @@ mod tests {
         .expect("name");
         let tz = FixedOffset::east_opt(2 * 3600).expect("offset");
         let day = NaiveDate::from_ymd_opt(2026, 12, 9).expect("date");
-        let d = stats::day_range(&tz, day, 4).expect("day");
+        let d = tracker_stats::day_range(&tz, day, 4).expect("day");
         let t = d.from_ms + 3_600_000;
         let insert = |start: i64, end: i64, state: &str| {
             conn.execute(
@@ -522,7 +511,7 @@ mod tests {
         let conn = tracker_store::open_in_memory().expect("db");
         let code = tracker_store::upsert_app(&conn, "code.exe", None, 0).expect("app");
         let tz = FixedOffset::east_opt(0).expect("offset");
-        let d = stats::day_range(&tz, NaiveDate::from_ymd_opt(2026, 12, 9).expect("d"), 4)
+        let d = tracker_stats::day_range(&tz, NaiveDate::from_ymd_opt(2026, 12, 9).expect("d"), 4)
             .expect("day");
         let t = d.from_ms + 60_000;
         let k = key(State::Active, Some(code), true);
@@ -569,7 +558,7 @@ mod tests {
     fn paused_tooltip_uses_stored_time_without_now() {
         let conn = tracker_store::open_in_memory().expect("db");
         let tz = FixedOffset::east_opt(0).expect("offset");
-        let d = stats::day_range(&tz, NaiveDate::from_ymd_opt(2026, 12, 9).expect("d"), 4)
+        let d = tracker_stats::day_range(&tz, NaiveDate::from_ymd_opt(2026, 12, 9).expect("d"), 4)
             .expect("day");
         let text = tooltip_in(
             &conn,

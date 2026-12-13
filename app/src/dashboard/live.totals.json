@@ -1,0 +1,629 @@
+[
+  {
+    "expected": {
+      "active_ms": 3433000,
+      "afk_ms": 242000,
+      "apps_ms": 428000,
+      "browser_ms": 1641000,
+      "games_ms": 2042000,
+      "passive_ms": 427000,
+      "pending_ms": 9000,
+      "used_ms": 4111000
+    },
+    "live": {
+      "days": [
+        {
+          "background": {
+            "audio_ms": 0,
+            "watch_ms": 45000
+          },
+          "bars": [
+            {
+              "end_ms": 1796786883000,
+              "start_ms": 1796786880000,
+              "state": "active"
+            },
+            {
+              "end_ms": 1796786885000,
+              "start_ms": 1796786883000,
+              "state": "afk"
+            },
+            {
+              "end_ms": 1796786890000,
+              "start_ms": 1796786885000,
+              "state": "active"
+            },
+            {
+              "end_ms": 1796786896000,
+              "start_ms": 1796786890000,
+              "state": "desktop"
+            },
+            {
+              "end_ms": 1796786904000,
+              "start_ms": 1796786896000,
+              "state": "away"
+            },
+            {
+              "end_ms": 1796786909000,
+              "start_ms": 1796786904000,
+              "state": "active"
+            },
+            {
+              "end_ms": 1796786916000,
+              "start_ms": 1796786909000,
+              "state": "passive"
+            },
+            {
+              "end_ms": 1796786925000,
+              "start_ms": 1796786916000,
+              "state": "pending"
+            }
+          ],
+          "blocks": {
+            "apps": {
+              "active_ms": 8000,
+              "afk_ms": 0,
+              "away_ms": 0,
+              "desktop_ms": 0,
+              "passive_ms": 0,
+              "pending_ms": 0
+            },
+            "browser": {
+              "active_ms": 5000,
+              "afk_ms": 0,
+              "away_ms": 0,
+              "desktop_ms": 0,
+              "passive_ms": 7000,
+              "pending_ms": 9000
+            },
+            "games": {
+              "active_ms": 0,
+              "afk_ms": 2000,
+              "away_ms": 0,
+              "desktop_ms": 0,
+              "passive_ms": 0,
+              "pending_ms": 0
+            }
+          },
+          "day": "2026-12-09",
+          "pages": [],
+          "range": {
+            "from_ms": 1796781600000,
+            "to_ms": 1796868000000
+          },
+          "sites": [
+            {
+              "current": true,
+              "key": "youtube.com",
+              "used_ms": 21000
+            }
+          ],
+          "summary": {
+            "active_ms": 13000,
+            "afk_ms": 2000,
+            "away_ms": 8000,
+            "desktop_ms": 6000,
+            "passive_ms": 7000,
+            "pending_ms": 9000
+          }
+        }
+      ],
+      "now": {
+        "label": {
+          "name": "chrome.exe",
+          "type": "app"
+        },
+        "page": null,
+        "pending_since_ms": null,
+        "row": {
+          "block": "browser",
+          "key": "site:youtube.com"
+        },
+        "since_ms": 1796786916000,
+        "site": "youtube.com",
+        "state": "active"
+      },
+      "now_ms": 1796786925000,
+      "settled_ms": 1796786880000
+    },
+    "name": "live time of every kind",
+    "site_in_front": [
+      "youtube.com",
+      1641000
+    ],
+    "stats": {
+      "blocks": {
+        "apps": {
+          "active_ms": 420000,
+          "afk_ms": 0,
+          "passive_ms": 0,
+          "used_ms": 420000
+        },
+        "browser": {
+          "active_ms": 1200000,
+          "afk_ms": 0,
+          "passive_ms": 420000,
+          "used_ms": 1620000
+        },
+        "games": {
+          "active_ms": 1800000,
+          "afk_ms": 240000,
+          "passive_ms": 0,
+          "used_ms": 2040000
+        },
+        "range": {
+          "from_ms": 1796781600000,
+          "to_ms": 1796868000000
+        }
+      },
+      "sites": {
+        "entries": [
+          {
+            "active_ms": 1200000,
+            "afk_ms": 0,
+            "exe_name": null,
+            "key": {
+              "domain": "youtube.com",
+              "type": "site"
+            },
+            "name": "youtube.com",
+            "passive_ms": 420000,
+            "used_ms": 1620000
+          }
+        ],
+        "range": {
+          "from_ms": 1796781600000,
+          "to_ms": 1796868000000
+        },
+        "total": 1
+      },
+      "strips": [],
+      "summary": {
+        "active_ms": 3420000,
+        "afk_ms": 240000,
+        "away_ms": 900000,
+        "desktop_ms": 300000,
+        "passive_ms": 420000,
+        "range": {
+          "from_ms": 1796781600000,
+          "to_ms": 1796868000000
+        },
+        "used_ms": 4080000
+      }
+    }
+  },
+  {
+    "expected": {
+      "active_ms": 3390000,
+      "afk_ms": 240000,
+      "apps_ms": 390000,
+      "browser_ms": 1620000,
+      "games_ms": 2040000,
+      "passive_ms": 420000,
+      "pending_ms": 0,
+      "used_ms": 4050000
+    },
+    "live": {
+      "days": [
+        {
+          "background": {
+            "audio_ms": 0,
+            "watch_ms": 30000
+          },
+          "bars": [
+            {
+              "end_ms": 1796786790000,
+              "start_ms": 1796786760000,
+              "state": "active"
+            }
+          ],
+          "blocks": {
+            "apps": {
+              "active_ms": 30000,
+              "afk_ms": 0,
+              "away_ms": 0,
+              "desktop_ms": 0,
+              "passive_ms": 0,
+              "pending_ms": 0
+            },
+            "browser": {
+              "active_ms": 0,
+              "afk_ms": 0,
+              "away_ms": 0,
+              "desktop_ms": 0,
+              "passive_ms": 0,
+              "pending_ms": 0
+            },
+            "games": {
+              "active_ms": 0,
+              "afk_ms": 0,
+              "away_ms": 0,
+              "desktop_ms": 0,
+              "passive_ms": 0,
+              "pending_ms": 0
+            }
+          },
+          "day": "2026-12-09",
+          "pages": [],
+          "range": {
+            "from_ms": 1796781600000,
+            "to_ms": 1796868000000
+          },
+          "sites": [],
+          "summary": {
+            "active_ms": 30000,
+            "afk_ms": 0,
+            "away_ms": 0,
+            "desktop_ms": 0,
+            "passive_ms": 0,
+            "pending_ms": 0
+          }
+        }
+      ],
+      "now": {
+        "label": {
+          "name": "code.exe",
+          "type": "app"
+        },
+        "page": null,
+        "pending_since_ms": null,
+        "row": {
+          "block": "apps",
+          "key": "app:1"
+        },
+        "since_ms": 1796786760000,
+        "site": null,
+        "state": "active"
+      },
+      "now_ms": 1796786790000,
+      "settled_ms": 1796786760000
+    },
+    "name": "rows after the settled point",
+    "site_in_front": null,
+    "stats": {
+      "blocks": {
+        "apps": {
+          "active_ms": 360000,
+          "afk_ms": 0,
+          "passive_ms": 0,
+          "used_ms": 360000
+        },
+        "browser": {
+          "active_ms": 1200000,
+          "afk_ms": 0,
+          "passive_ms": 420000,
+          "used_ms": 1620000
+        },
+        "games": {
+          "active_ms": 1800000,
+          "afk_ms": 240000,
+          "passive_ms": 0,
+          "used_ms": 2040000
+        },
+        "range": {
+          "from_ms": 1796781600000,
+          "to_ms": 1796868000000
+        }
+      },
+      "sites": {
+        "entries": [
+          {
+            "active_ms": 1200000,
+            "afk_ms": 0,
+            "exe_name": null,
+            "key": {
+              "domain": "youtube.com",
+              "type": "site"
+            },
+            "name": "youtube.com",
+            "passive_ms": 420000,
+            "used_ms": 1620000
+          }
+        ],
+        "range": {
+          "from_ms": 1796781600000,
+          "to_ms": 1796868000000
+        },
+        "total": 1
+      },
+      "strips": [],
+      "summary": {
+        "active_ms": 3360000,
+        "afk_ms": 240000,
+        "away_ms": 840000,
+        "desktop_ms": 300000,
+        "passive_ms": 420000,
+        "range": {
+          "from_ms": 1796781600000,
+          "to_ms": 1796868000000
+        },
+        "used_ms": 4020000
+      }
+    }
+  },
+  {
+    "expected": {
+      "active_ms": 6000,
+      "afk_ms": 0,
+      "apps_ms": 0,
+      "browser_ms": 7000,
+      "games_ms": 0,
+      "passive_ms": 0,
+      "pending_ms": 1000,
+      "used_ms": 7000
+    },
+    "live": {
+      "days": [
+        {
+          "background": {
+            "audio_ms": 0,
+            "watch_ms": 4000
+          },
+          "bars": [
+            {
+              "end_ms": 1796781600000,
+              "start_ms": 1796781596000,
+              "state": "active"
+            }
+          ],
+          "blocks": {
+            "apps": {
+              "active_ms": 0,
+              "afk_ms": 0,
+              "away_ms": 0,
+              "desktop_ms": 0,
+              "passive_ms": 0,
+              "pending_ms": 0
+            },
+            "browser": {
+              "active_ms": 4000,
+              "afk_ms": 0,
+              "away_ms": 0,
+              "desktop_ms": 0,
+              "passive_ms": 0,
+              "pending_ms": 0
+            },
+            "games": {
+              "active_ms": 0,
+              "afk_ms": 0,
+              "away_ms": 0,
+              "desktop_ms": 0,
+              "passive_ms": 0,
+              "pending_ms": 0
+            }
+          },
+          "day": "2026-12-08",
+          "pages": [],
+          "range": {
+            "from_ms": 1796695200000,
+            "to_ms": 1796781600000
+          },
+          "sites": [
+            {
+              "current": true,
+              "key": "youtube.com",
+              "used_ms": 4000
+            }
+          ],
+          "summary": {
+            "active_ms": 4000,
+            "afk_ms": 0,
+            "away_ms": 0,
+            "desktop_ms": 0,
+            "passive_ms": 0,
+            "pending_ms": 0
+          }
+        },
+        {
+          "background": {
+            "audio_ms": 0,
+            "watch_ms": 7000
+          },
+          "bars": [
+            {
+              "end_ms": 1796781606000,
+              "start_ms": 1796781600000,
+              "state": "active"
+            },
+            {
+              "end_ms": 1796781607000,
+              "start_ms": 1796781606000,
+              "state": "pending"
+            }
+          ],
+          "blocks": {
+            "apps": {
+              "active_ms": 0,
+              "afk_ms": 0,
+              "away_ms": 0,
+              "desktop_ms": 0,
+              "passive_ms": 0,
+              "pending_ms": 0
+            },
+            "browser": {
+              "active_ms": 6000,
+              "afk_ms": 0,
+              "away_ms": 0,
+              "desktop_ms": 0,
+              "passive_ms": 0,
+              "pending_ms": 1000
+            },
+            "games": {
+              "active_ms": 0,
+              "afk_ms": 0,
+              "away_ms": 0,
+              "desktop_ms": 0,
+              "passive_ms": 0,
+              "pending_ms": 0
+            }
+          },
+          "day": "2026-12-09",
+          "pages": [],
+          "range": {
+            "from_ms": 1796781600000,
+            "to_ms": 1796868000000
+          },
+          "sites": [
+            {
+              "current": true,
+              "key": "youtube.com",
+              "used_ms": 7000
+            }
+          ],
+          "summary": {
+            "active_ms": 6000,
+            "afk_ms": 0,
+            "away_ms": 0,
+            "desktop_ms": 0,
+            "passive_ms": 0,
+            "pending_ms": 1000
+          }
+        }
+      ],
+      "now": {
+        "label": {
+          "name": "chrome.exe",
+          "type": "app"
+        },
+        "page": null,
+        "pending_since_ms": null,
+        "row": {
+          "block": "browser",
+          "key": "site:youtube.com"
+        },
+        "since_ms": 1796781606000,
+        "site": "youtube.com",
+        "state": "active"
+      },
+      "now_ms": 1796781607000,
+      "settled_ms": 1796781596000
+    },
+    "name": "live time across the day start",
+    "site_in_front": [
+      "youtube.com",
+      7000
+    ],
+    "stats": {
+      "blocks": {
+        "apps": {
+          "active_ms": 0,
+          "afk_ms": 0,
+          "passive_ms": 0,
+          "used_ms": 0
+        },
+        "browser": {
+          "active_ms": 0,
+          "afk_ms": 0,
+          "passive_ms": 0,
+          "used_ms": 0
+        },
+        "games": {
+          "active_ms": 0,
+          "afk_ms": 0,
+          "passive_ms": 0,
+          "used_ms": 0
+        },
+        "range": {
+          "from_ms": 1796781600000,
+          "to_ms": 1796868000000
+        }
+      },
+      "sites": {
+        "entries": [],
+        "range": {
+          "from_ms": 1796781600000,
+          "to_ms": 1796868000000
+        },
+        "total": 0
+      },
+      "strips": [],
+      "summary": {
+        "active_ms": 0,
+        "afk_ms": 0,
+        "away_ms": 0,
+        "desktop_ms": 0,
+        "passive_ms": 0,
+        "range": {
+          "from_ms": 1796781600000,
+          "to_ms": 1796868000000
+        },
+        "used_ms": 0
+      }
+    }
+  },
+  {
+    "expected": {
+      "active_ms": 3420000,
+      "afk_ms": 240000,
+      "apps_ms": 420000,
+      "browser_ms": 1620000,
+      "games_ms": 2040000,
+      "passive_ms": 420000,
+      "pending_ms": 0,
+      "used_ms": 4080000
+    },
+    "live": null,
+    "name": "no tracker",
+    "site_in_front": null,
+    "stats": {
+      "blocks": {
+        "apps": {
+          "active_ms": 420000,
+          "afk_ms": 0,
+          "passive_ms": 0,
+          "used_ms": 420000
+        },
+        "browser": {
+          "active_ms": 1200000,
+          "afk_ms": 0,
+          "passive_ms": 420000,
+          "used_ms": 1620000
+        },
+        "games": {
+          "active_ms": 1800000,
+          "afk_ms": 240000,
+          "passive_ms": 0,
+          "used_ms": 2040000
+        },
+        "range": {
+          "from_ms": 1796781600000,
+          "to_ms": 1796868000000
+        }
+      },
+      "sites": {
+        "entries": [
+          {
+            "active_ms": 1200000,
+            "afk_ms": 0,
+            "exe_name": null,
+            "key": {
+              "domain": "youtube.com",
+              "type": "site"
+            },
+            "name": "youtube.com",
+            "passive_ms": 420000,
+            "used_ms": 1620000
+          }
+        ],
+        "range": {
+          "from_ms": 1796781600000,
+          "to_ms": 1796868000000
+        },
+        "total": 1
+      },
+      "strips": [],
+      "summary": {
+        "active_ms": 3420000,
+        "afk_ms": 240000,
+        "away_ms": 900000,
+        "desktop_ms": 300000,
+        "passive_ms": 420000,
+        "range": {
+          "from_ms": 1796781600000,
+          "to_ms": 1796868000000
+        },
+        "used_ms": 4080000
+      }
+    }
+  }
+]

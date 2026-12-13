@@ -10,7 +10,7 @@ Refactor step 2. The rules keep what [`AUDIT.md`](AUDIT.md) found from coming ba
 | `pnpm check:fast` | Formatting, sizes, copies, ESLint and stylelint on changed files. About 5 s |
 | `pnpm quality [clippy] [eslint] [jscpd] [knip] [size] [stylelint]` | Only the code rules, or some of them |
 | `pnpm quality:update` | Takes fixed violations off the list |
-| `pnpm types:update` | Writes the TypeScript types again after a change to a Rust type the UI gets |
+| `pnpm types:update` | Writes the TypeScript types again after a change to a Rust type the UI gets, and the totals that the dashboard's own addition is tested against |
 | `pnpm hooks:install` | Optional: `check:fast` before each commit. Off again: `git config --unset core.hooksPath` |
 
 `check:all` runs `cargo fmt`, Clippy, all Rust tests, ESLint, stylelint, Prettier, the three typechecks, Vitest, jscpd, knip, the size check, and the source part of the release check (versions, licenses, the extension's files). It shows the output of failed steps only, and one failure doesn't stop the others.

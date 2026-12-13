@@ -10,19 +10,24 @@
 //! is added only when asked for, while the dashboard shows Detailed (task
 //! 4.10). Neither exists for alias, private or "no extension data" time.
 
-use std::collections::HashMap;
-
 use chrono::TimeZone;
-use rusqlite::{Connection, OptionalExtension};
+use rusqlite::Connection;
 use tracker_base::live::{LivePiece, LiveSnapshot};
-use tracker_base::model::{AppId, AwayReason, SampleKey, State};
+use tracker_base::model::{SampleKey, State};
 use tracker_store::Result;
 
 use super::TimeRange;
-use super::counted::{Block, block_of, is_desktop, is_used};
+use super::counted::{Block, is_desktop, is_used};
 use super::range::{DayKey, days_in};
 use super::strip::StripState;
 use super::summary::Background;
+
+mod names;
+mod now;
+
+use names::Names;
+use now::live_now;
+pub use now::{LiveNow, NowLabel};
 
 /// The live time spans at most a few seconds (or the pending stretch, up to
 /// the 30 min pending cap) and so at most two days; three is a safe cap.
@@ -84,88 +89,12 @@ pub struct LiveDay {
     pub pages: Vec<LiveRow>,
 }
 
-/// What the "Now" bar names, privacy-filtered.
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub enum NowLabel {
-    App(String),
-    Alias(String),
-    Private,
-    Desktop,
-    Away(AwayReason),
-}
-
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct LiveNow {
-    pub label: NowLabel,
-    /// With a browser in front under its own name: the tab's registrable
-    /// domain (task 4.6.1). Never for alias, private or browser pages.
-    pub site: Option<String>,
-    pub state: State,
-    pub since_ms: i64,
-    pub pending_since_ms: Option<i64>,
-    /// The dashboard row in front (task 4.10.4): its block and its key as
-    /// the UI keys top entries (`app:3`, `alias:2`, `private`,
-    /// `site:youtube.com`, `no_site`). Ids and domains only. `None` for
-    /// desktop and away.
-    pub row: Option<(Block, String)>,
-    /// The page in front (its normalized URL), only when pages are asked
-    /// for (Detailed) and never for alias or private time.
-    pub page: Option<String>,
-}
-
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct LiveOverlay {
     pub settled_ms: i64,
     pub now_ms: i64,
     pub days: Vec<LiveDay>,
     pub now: Option<LiveNow>,
-}
-
-/// Blocks of apps, site domains and URLs, looked up once per id per overlay.
-struct Names<'c> {
-    conn: &'c Connection,
-    blocks: HashMap<Option<AppId>, Block>,
-    domains: HashMap<i64, Option<String>>,
-    urls: HashMap<i64, Option<String>>,
-}
-
-impl Names<'_> {
-    fn block(&mut self, key: &SampleKey) -> Result<Block> {
-        if let Some(b) = self.blocks.get(&key.app_id) {
-            return Ok(*b);
-        }
-        let b = block_of(self.conn, key.app_id)?;
-        self.blocks.insert(key.app_id, b);
-        Ok(b)
-    }
-
-    /// The registrable domain of a site id, as the Browser block groups it.
-    fn domain(&mut self, site: i64) -> Result<Option<String>> {
-        if let Some(d) = self.domains.get(&site) {
-            return Ok(d.clone());
-        }
-        let d: Option<String> = self
-            .conn
-            .query_row("SELECT domain FROM sites WHERE id = ?1", [site], |r| {
-                r.get(0)
-            })
-            .optional()?;
-        let d = d.map(|d| tracker_base::web::psl::registrable_domain(&d).to_owned());
-        self.domains.insert(site, d.clone());
-        Ok(d)
-    }
-
-    fn url(&mut self, url: i64) -> Result<Option<String>> {
-        if let Some(u) = self.urls.get(&url) {
-            return Ok(u.clone());
-        }
-        let u: Option<String> = self
-            .conn
-            .query_row("SELECT url FROM urls WHERE id = ?1", [url], |r| r.get(0))
-            .optional()?;
-        self.urls.insert(url, u.clone());
-        Ok(u)
-    }
 }
 
 /// Adds `ms` to the row `key`, marking it current if it is.
@@ -184,6 +113,11 @@ fn add_row(rows: &mut Vec<LiveRow>, key: String, ms: i64, current: bool) {
 }
 
 impl LiveTotals {
+    /// Used time: every state but away, and the tentative time.
+    pub fn used_ms(&self) -> i64 {
+        self.active_ms + self.passive_ms + self.afk_ms + self.pending_ms
+    }
+
     fn add(&mut self, key: &SampleKey, pending: bool, ms: i64) {
         let slot = match key.state {
             State::Away => &mut self.away_ms,
@@ -211,7 +145,7 @@ fn strip_state(key: &SampleKey) -> StripState {
 struct PieceCtx<'a> {
     /// The key in front now (its site and page rows tick).
     current: Option<&'a SampleKey>,
-    pages: bool,
+    split: LiveSplit,
 }
 
 fn add_piece(
@@ -247,7 +181,7 @@ fn add_piece(
             let cur = ctx.current.filter(|c| !c.private && c.alias_id.is_none());
             let site_current = cur.is_some_and(|c| c.site_id == Some(site));
             add_row(&mut day.sites, domain, ms, site_current);
-            if ctx.pages
+            if ctx.split == LiveSplit::Pages
                 && let Some(url_id) = k.url_id
                 && let Some(url) = names.url(url_id.0)?
             {
@@ -272,125 +206,55 @@ fn add_piece(
     Ok(())
 }
 
-fn now_label(conn: &Connection, key: &SampleKey) -> Result<NowLabel> {
-    if let Some(reason) = key.away_reason.filter(|_| key.state == State::Away) {
-        return Ok(NowLabel::Away(reason));
-    }
-    if key.private {
-        return Ok(NowLabel::Private);
-    }
-    if let Some(alias) = key.alias_id {
-        let name: Option<String> = conn
-            .query_row("SELECT name FROM aliases WHERE id = ?1", [alias.0], |r| {
-                r.get(0)
-            })
-            .optional()?;
-        // An alias never falls back to the app behind it.
-        return Ok(NowLabel::Alias(name.unwrap_or_default()));
-    }
-    let Some(app) = key.app_id else {
-        return Ok(NowLabel::Desktop);
-    };
-    let name: Option<String> = conn
-        .query_row(
-            "SELECT coalesce(display_name, exe_name) FROM apps WHERE id = ?1",
-            [app.0],
-            |r| r.get(0),
-        )
-        .optional()?;
-    Ok(NowLabel::App(name.unwrap_or_default()))
-}
-
-/// The registrable domain of the key's site, if it has a real one.
-fn now_site(conn: &Connection, key: &SampleKey) -> Result<Option<String>> {
-    if key.private || key.alias_id.is_some() {
-        return Ok(None);
-    }
-    let Some(site) = key.site_id else {
-        return Ok(None);
-    };
-    let domain: Option<String> = conn
-        .query_row("SELECT domain FROM sites WHERE id = ?1", [site.0], |r| {
-            r.get(0)
-        })
-        .optional()?;
-    Ok(domain
-        .filter(|d| d != tracker_base::web::url::BROWSER_SITE)
-        .map(|d| tracker_base::web::psl::registrable_domain(&d).to_owned()))
-}
-
-/// The dashboard row of the key in front (task 4.10.4), keyed as the UI
-/// keys top entries; `None` for desktop and away.
-fn now_row(names: &mut Names<'_>, key: &SampleKey) -> Result<Option<(Block, String)>> {
-    if !is_used(key) {
-        return Ok(None);
-    }
-    let block = names.block(key)?;
-    let id = if key.private {
-        "private".to_owned()
-    } else if let Some(alias) = key.alias_id {
-        format!("alias:{}", alias.0)
-    } else if block == Block::Browser {
-        match key.site_id {
-            Some(site) => match names.domain(site.0)? {
-                Some(d) => format!("site:{d}"),
-                None => "no_site".to_owned(),
-            },
-            None => "no_site".to_owned(),
-        }
-    } else {
-        match key.app_id {
-            Some(app) => format!("app:{}", app.0),
-            None => return Ok(None),
-        }
-    };
-    Ok(Some((block, id)))
-}
-
 /// The time of `spans` inside `range`.
 fn clipped_ms(spans: &[(i64, i64)], range: TimeRange) -> i64 {
     let inside = |&(from, to): &(i64, i64)| to.min(range.to_ms) - from.max(range.from_ms);
     spans.iter().map(inside).filter(|ms| *ms > 0).sum()
 }
 
-/// Aggregates `snap` per day (days in `tz` starting at `day_start_hour`),
-/// with live time per site but not per page.
+/// How far the live time of the Browser block is split.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum LiveSplit {
+    /// Per site.
+    Sites,
+    /// Per site and per page, as Detailed lists them (task 4.10).
+    Pages,
+}
+
+/// The time range all spans of `snap` lie in.
+fn span_of(snap: &LiveSnapshot) -> TimeRange {
+    let main = snap.pieces.iter().map(|p| (p.start_ms, p.end_ms));
+    let spans = main.chain(snap.bg_watch.iter().chain(&snap.bg_audio).copied());
+    TimeRange {
+        from_ms: spans.clone().map(|s| s.0).min().unwrap_or(snap.now_ms),
+        to_ms: spans.map(|s| s.1).max().unwrap_or(snap.now_ms),
+    }
+}
+
+/// [`live_overlay_with`] the live time per site.
 pub fn live_overlay<Tz: TimeZone>(
     conn: &Connection,
     tz: &Tz,
     day_start_hour: u32,
     snap: &LiveSnapshot,
 ) -> Result<LiveOverlay> {
-    live_overlay_with(conn, tz, day_start_hour, snap, false)
+    live_overlay_with(conn, tz, day_start_hour, snap, LiveSplit::Sites)
 }
 
-/// [`live_overlay`], with live time per page too when `pages` (the
-/// dashboard shows Detailed, task 4.10).
+/// Aggregates `snap` per day (days in `tz` starting at `day_start_hour`).
 pub fn live_overlay_with<Tz: TimeZone>(
     conn: &Connection,
     tz: &Tz,
     day_start_hour: u32,
     snap: &LiveSnapshot,
-    pages: bool,
+    split: LiveSplit,
 ) -> Result<LiveOverlay> {
-    let bg = snap.bg_watch.iter().chain(&snap.bg_audio);
-    let main = snap.pieces.iter().map(|p| (p.start_ms, p.end_ms));
-    let spans = main.chain(bg.copied());
-    let span = TimeRange {
-        from_ms: spans.clone().map(|s| s.0).min().unwrap_or(snap.now_ms),
-        to_ms: spans.map(|s| s.1).max().unwrap_or(snap.now_ms),
-    };
-    let days = days_in(tz, span, day_start_hour, MAX_LIVE_DAYS)?.unwrap_or_default();
-    let mut names = Names {
-        conn,
-        blocks: HashMap::new(),
-        domains: HashMap::new(),
-        urls: HashMap::new(),
-    };
+    let mut names = Names::new(conn);
     let ctx = PieceCtx {
         current: snap.current.as_ref().map(|c| &c.key),
-        pages,
+        split,
     };
+    let days = days_in(tz, span_of(snap), day_start_hour, MAX_LIVE_DAYS)?.unwrap_or_default();
     let mut out = Vec::with_capacity(days.len());
     for (day, range) in days {
         let mut live = LiveDay {
@@ -411,37 +275,11 @@ pub fn live_overlay_with<Tz: TimeZone>(
         }
         out.push(live);
     }
-    let now = snap
-        .current
-        .map(|c| -> Result<LiveNow> {
-            let label = now_label(conn, &c.key)?;
-            let site = match label {
-                NowLabel::App(_) => now_site(conn, &c.key)?,
-                _ => None,
-            };
-            let row = now_row(&mut names, &c.key)?;
-            let page = match (&row, c.key.url_id) {
-                (Some((Block::Browser, k)), Some(url)) if pages && k.starts_with("site:") => {
-                    names.url(url.0)?
-                }
-                _ => None,
-            };
-            Ok(LiveNow {
-                label,
-                site,
-                state: c.key.state,
-                since_ms: c.since_ms,
-                pending_since_ms: snap.pending_since_ms,
-                row,
-                page,
-            })
-        })
-        .transpose()?;
     Ok(LiveOverlay {
         settled_ms: snap.settled_ms,
         now_ms: snap.now_ms,
         days: out,
-        now,
+        now: live_now(&mut names, snap, split)?,
     })
 }
 
@@ -449,7 +287,7 @@ pub fn live_overlay_with<Tz: TimeZone>(
 mod tests {
     use chrono::{FixedOffset, NaiveDate};
     use tracker_base::live::CurrentFocus;
-    use tracker_base::model::{AliasId, AppId, Layer, TitleId};
+    use tracker_base::model::{AliasId, AppId, AwayReason, Layer, TitleId};
     use tracker_store::{open_in_memory, upsert_app};
 
     use super::*;
@@ -723,7 +561,7 @@ mod tests {
         );
         assert!(o.days[0].pages.is_empty(), "pages only when asked for");
 
-        let o = live_overlay_with(&conn, &tz(), 4, &s, true).expect("overlay");
+        let o = live_overlay_with(&conn, &tz(), 4, &s, LiveSplit::Pages).expect("overlay");
         assert_eq!(
             o.days[0].pages,
             [
@@ -738,7 +576,7 @@ mod tests {
             key: private,
             since_ms: t(5),
         });
-        let o = live_overlay_with(&conn, &tz(), 4, &s, true).expect("overlay");
+        let o = live_overlay_with(&conn, &tz(), 4, &s, LiveSplit::Pages).expect("overlay");
         assert!(o.days[0].sites.iter().all(|r| !r.current));
         assert!(o.days[0].pages.iter().all(|r| !r.current));
     }
@@ -751,8 +589,8 @@ mod tests {
         let yt = tracker_store::repo::upsert_site(&conn, "m.youtube.com").expect("site");
         let v = tracker_store::repo::upsert_url(&conn, yt, "https://m.youtube.com/watch?v=1")
             .expect("url");
-        let now = |k: SampleKey, pages: bool| {
-            live_overlay_with(&conn, &tz(), 4, &snap(Vec::new(), Some(k)), pages)
+        let now = |k: SampleKey, split: LiveSplit| {
+            live_overlay_with(&conn, &tz(), 4, &snap(Vec::new(), Some(k)), split)
                 .expect("overlay")
                 .now
                 .expect("now")
@@ -760,39 +598,47 @@ mod tests {
         let mut tab = key(State::Active, Some(chrome));
         tab.site_id = Some(yt);
         tab.url_id = Some(v);
-        let n = now(tab, true);
+        let n = now(tab, LiveSplit::Pages);
         assert_eq!(
             n.row,
             Some((crate::Block::Browser, "site:youtube.com".into()))
         );
         assert_eq!(n.page.as_deref(), Some("https://m.youtube.com/watch?v=1"));
-        assert_eq!(now(tab, false).page, None, "pages only in Detailed");
         assert_eq!(
-            now(key(State::Afk, Some(chrome)), true).row,
+            now(tab, LiveSplit::Sites).page,
+            None,
+            "pages only in Detailed"
+        );
+        assert_eq!(
+            now(key(State::Afk, Some(chrome)), LiveSplit::Pages).row,
             Some((crate::Block::Browser, "no_site".into()))
         );
         assert_eq!(
-            now(key(State::Active, Some(code)), true).row,
+            now(key(State::Active, Some(code)), LiveSplit::Pages).row,
             Some((crate::Block::Apps, format!("app:{code}")))
         );
         assert_eq!(
-            now(key(State::Passive, Some(game)), true).row,
+            now(key(State::Passive, Some(game)), LiveSplit::Pages).row,
             Some((crate::Block::Games, format!("app:{game}")))
         );
         let mut private = tab;
         private.private = true;
-        let n = now(private, true);
+        let n = now(private, LiveSplit::Pages);
         assert_eq!(n.row, Some((crate::Block::Browser, "private".into())));
         assert_eq!(n.page, None);
         let mut aliased = tab;
         aliased.alias_id = Some(AliasId(alias));
-        let n = now(aliased, true);
+        let n = now(aliased, LiveSplit::Pages);
         assert_eq!(
             n.row,
             Some((crate::Block::Browser, format!("alias:{alias}")))
         );
         assert_eq!(n.page, None);
-        assert_eq!(now(key(State::Active, None), true).row, None, "desktop");
+        assert_eq!(
+            now(key(State::Active, None), LiveSplit::Pages).row,
+            None,
+            "desktop"
+        );
     }
 
     #[test]

@@ -17,6 +17,8 @@ mod args;
 pub mod data;
 mod error;
 mod results;
+#[cfg(test)]
+mod same_totals;
 
 pub use args::{AppDto, AppKindArg, BlockArg, PolicyArg, RangeArg};
 pub use error::CommandError;

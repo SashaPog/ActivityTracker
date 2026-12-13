@@ -3,8 +3,9 @@
 
 use serde::Serialize;
 use tracker_overlay::{
-    self as core, AppLine, OverlayData, OverlaySettings, Panel, PanelPlan, Today, WidgetId, Widgets,
+    self as core, AppLine, OverlayData, OverlaySettings, Panel, PanelPlan, WidgetId, Widgets,
 };
+use tracker_stats::Today;
 
 use crate::live::{NowLabelDto, StateDto};
 
@@ -182,7 +183,8 @@ pub(super) fn overlay_dto(
 mod tests {
     use serde_json::json;
     use tracker_base::model::State;
-    use tracker_overlay::{BlockUse, Corner, Front, Placement, Position};
+    use tracker_overlay::{Corner, Front, Placement, Position};
+    use tracker_stats::BlockUse;
     use tracker_stats::NowLabel;
 
     use super::*;

@@ -3,3 +3,4 @@ node_modules
 src-tauri
 pnpm-lock.yaml
 src/api/generated.ts
+src/dashboard/live.totals.json

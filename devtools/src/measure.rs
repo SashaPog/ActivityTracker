@@ -166,7 +166,7 @@ pub fn measure(conn: &mut Connection) -> Result<Vec<(String, Duration)>> {
         let mut cache = StoredCache::default();
         for s in 1..=10 {
             let snap = snapshot(key, settled, s * 1000);
-            overlay_data(c, &Local, hour, &snap, None, &mut cache)?;
+            overlay_data(c, &Local, &snap, None, &mut cache)?;
         }
         Ok(())
     })?;

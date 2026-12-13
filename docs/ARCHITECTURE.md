@@ -1,6 +1,6 @@
 # Architecture (as built)
 
-How the code works today, after R.14.2 of the refactor. It describes; it does not judge or propose. Problems are in [`AUDIT.md`](AUDIT.md), intended behavior in [`SPEC.md`](SPEC.md) and [`spec/`](spec/).
+How the code works today, after R.14.3 of the refactor. It describes; it does not judge or propose. Problems are in [`AUDIT.md`](AUDIT.md), intended behavior in [`SPEC.md`](SPEC.md) and [`spec/`](spec/).
 
 ## 1. Overview
 
@@ -75,8 +75,8 @@ Lines, including tests: `crates` 26,700; `app/src` 10,350; `app/src-tauri` 4,550
 | `runtime` | Starts the sampler (`runtime/sampler.rs`) and collector threads, owns the channel and the loop that handles its messages (`runtime/collector_loop.rs`), pause and stop. Knows no Win32: the shell (`sources.rs`) creates the sources and attaches them |
 | `browser` | `protocol`, `hub` (connections), `tabs` (which tab a window shows), `stage` (the browser and video stages, and `SharedTabs`, the state they read), `pipe_server`, `registration` (manifest and HKCU keys) |
 | `db` | `schema` (3 migrations), `repo/` (writes, one file per table), `segment_store` (the trait the collector writes through, and its SQLite side), `settings`, `backup` |
-| `stats` | `counted`: the one definition of what counts (which rows, whether it is used time, which block, whose time), in SQL for stored and in Rust for live time, compared by a test. On it: `range` (days, weeks), `summary`, `blocks`, `top`, `detail`, `strip`, `today`, `live` (unstored time on top of stored). Tested on a generated year: `tests/large_history.rs` |
-| `overlay` | `settings` (with `widgets` and `legacy`), `view` (widget contents), `place` (positions) |
+| `stats` | `counted`: the one definition of what counts (which rows, whether it is used time, which block, whose time), in SQL for stored and in Rust for live time, compared by a test. On it: `range` (days, weeks), `summary`, `blocks`, `top`, `detail`, `strip`, `live` (unstored time per day, and what is in front), `today` (stored + live for the tray, popup and overlay). Tested on a generated year: `tests/large_history.rs` |
+| `overlay` | `settings` (with `widgets` and `legacy`), `view` (widget contents; `view/stored.rs` keeps stored totals between ticks), `place` (positions) |
 | `signals` | Pure logic: `audio`, `gamepad`, `input`, `idle`, `cover`, and `background`, the stage that chooses what the background layers record |
 | `win` | All Win32 code: the sources the sampler reads, `events`, `pipe`, `registry`, `process` with its `process_cache`, message box |
 | `pause`, `flavour`, `logging`, `error` | Pause switch, prod/dev names, rotated log, shared error type. Everything that uses the database returns `tracker_store::StoreError`, which takes the shared one in |
@@ -161,7 +161,7 @@ Seams that are traits: `HeartbeatSource` and `SystemEventSink` (`source.rs`), `S
 ### From the database to the screen
 
 - **Stored time:** React calls a `stats_*` command; Rust queries with the stats reader and returns a DTO.
-- **Live time:** time since the last settled write comes from a `LiveSnapshot`. Queries stop at the settled point (`untilMs`) and the live part is added on top: in TypeScript for the dashboard (`dashboard/live.ts`), in Rust for the tray, popup and overlay.
+- **Live time:** time since the last settled write comes from a `LiveSnapshot`. Queries stop at the settled point (`untilMs`) and the live part is added on top: in TypeScript for the dashboard (`dashboard/live.ts`), in Rust for the tray, popup and overlay (`tracker_stats::TodayParts`). The Rust tests write cases with their totals to `dashboard/live.totals.json`; the UI tests must get the same from them.
 - **Refresh:** the `live` event arrives every second. Stored stats are re-queried when the settled point moves, about every 10 s.
 
 ### Browser messages
