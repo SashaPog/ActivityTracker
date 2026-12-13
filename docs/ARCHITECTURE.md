@@ -1,6 +1,6 @@
 # Architecture (as built)
 
-How the code works today, at version 0.5.0 (commit `f0a6329`). It describes; it does not judge or propose. Problems are in [`AUDIT.md`](AUDIT.md), intended behavior in [`SPEC.md`](SPEC.md).
+How the code works today, after step 2 of the refactor (R.11). It describes; it does not judge or propose. Problems are in [`AUDIT.md`](AUDIT.md), intended behavior in [`SPEC.md`](SPEC.md) and [`spec/`](spec/).
 
 ## 1. Overview
 

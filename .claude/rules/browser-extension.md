@@ -5,7 +5,7 @@ paths:
 
 # browser-extension
 
-A Chromium MV3 extension in plain JS (`// @ts-check`), without a build step. It talks to the app through `native-host` and a named pipe. Protocol: `docs/SPEC.md` §7.
+A Chromium MV3 extension in plain JS (`// @ts-check`), without a build step. It talks to the app through `native-host` and a named pipe. Protocol: `docs/spec/browser.md` §7.
 
 - **The whole folder ships** with the installer. Nothing for developers may be in it: no docs, tests or notes. `release:check` fails on a `.md` file.
 - Logic goes in `lib.js` as pure functions without `chrome.*`; `background.js`, `popup.js` and `video.js` only connect it to the browser. Tests: `app/src/extension.test.ts`.

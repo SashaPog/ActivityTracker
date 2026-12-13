@@ -22,7 +22,8 @@ and others already run older ones. So step 6 below is part of every release.
    needs `cargo install --locked cargo-about --features cli`).
 5. Build the installer from `app/`: `pnpm tauri build`. It builds
    `native-host` (release) first and bundles it and `browser-extension/`
-   with the app (`tauri.bundle.conf.json`). It writes
+   with the app (`tauri.bundle.conf.json`). It cuts build paths from the
+   programs and links the C runtime into `native-host.exe`. It writes
    `target/release/bundle/nsis/Activity Tracker_<version>_x64-setup.exe`.
    Never build before step 2: the file would carry the last release's name.
 6. Run `pnpm release:check` and the "Shareable release" checklist below.

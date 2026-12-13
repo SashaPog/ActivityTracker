@@ -388,10 +388,10 @@ Added in R.9 (2026-12-12). Every finding is fixed, has a task in [`TASKS.md`](TA
 | R8 | Fixed in R.11.2 |
 | R9 | R.15.4, R.16.3, R.19.1 |
 | O1 | Fixed in R.0.2 |
-| O2 | 7.9; until then the spec marks both as planned (R.11.5) |
+| O2 | 7.9; the spec marks both as planned since R.11.5 |
 | O3 | R.14.4 |
 | O4 | R.13.2: the code becomes what the spec says |
-| O5, O6 | R.11.5 |
+| O5, O6 | Fixed in R.11.5 |
 | O7 | 6.3 |
 | O8 | Licenses fixed in R.0.8; a fresh PC, Windows 10 and SmartScreen in P.4 |
 | Z1 | R.14.4 |
@@ -422,7 +422,7 @@ Added in R.9 (2026-12-12). Every finding is fixed, has a task in [`TASKS.md`](TA
 | U6 | R.17.6, R.17.7, R.18.2 |
 | U7, U8 | R.17.6 |
 | U9 | **Won't fix.** The extension has no build step, and a test keeps the copy equal |
-| X1, X6 | R.11.5 |
+| X1, X6 | Fixed in R.11.5 |
 | X2 | Fixed in R.0.9 |
 | X3 | Fixed in R.11.4: one place for Rust. The three JSON files stay, as each tool reads its own; the release check compares them |
 | X4 | Fixed in R.2 |

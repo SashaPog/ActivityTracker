@@ -5,7 +5,7 @@ A personal Windows desktop app (10/11) that tracks focused attention (apps, brow
 **Stack:** Rust 2024 (`crates/`, `native-host`), Tauri 2 (`app/src-tauri`), React 19 + TypeScript + Vite (`app/src`, `pnpm`), a Chromium MV3 extension in plain JS (`browser-extension`). `devtools/` is not shipped.
 
 ## Where things are
-- `docs/SPEC.md`: what the app does, the source of truth. `docs/TASKS.md`: tasks and the handoff note. `docs/ARCHITECTURE.md`: how the code is built today; `docs/TARGET-ARCHITECTURE.md`: where it is going.
+- `docs/SPEC.md`: what the app does, the source of truth: the core, and a table of which file in `docs/spec/` holds which section (§). Read only the part you need. `docs/TASKS.md`: tasks and the handoff note. `docs/ARCHITECTURE.md`: how the code is built today; `docs/TARGET-ARCHITECTURE.md`: where it is going.
 - `docs/QUALITY.md`: code rules, limits, checks, hooks. `docs/AUDIT.md`: known problems by ID.
 - `docs/DESIGN.md`: design system. `docs/RELEASE.md`: release steps. `docs/PERF.md`: measurements.
 - Rules per area: `crates/CLAUDE.md`, `app/CLAUDE.md`, `.claude/rules/browser-extension.md` (not in the extension's folder: that folder ships).
@@ -24,7 +24,7 @@ Other scripts (dev DB copy, query times, dev extension): `docs/QUALITY.md`. On a
 ## Workflow
 - **One task from `docs/TASKS.md` at a time.** Then `pnpm check:all`, tick the task, commit. Don't start the next task or phase unprompted.
 - Work that is not a task gets a task entry first.
-- If the spec is wrong or unclear, update `docs/SPEC.md` in the same change and say so. Never diverge silently.
+- If the spec is wrong or unclear, update it (`docs/SPEC.md`, `docs/spec/`) in the same change and say so. Never diverge silently.
 - End-of-task report, short: what changed, how "done when" was verified, what the owner should check or decide.
 - Save tokens: read big files by section, filter build and test output, check library APIs in the installed sources (`app/node_modules`, `~/.cargo/registry`).
 

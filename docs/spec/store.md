@@ -1,0 +1,130 @@
+# Store
+
+Tables, settings keys and backups. Crate `tracker-store`. Part of the [specification](../SPEC.md).
+
+## 5. Data model (SQLite)
+
+Connection setup: `journal_mode=WAL`, `synchronous=NORMAL`, `foreign_keys=ON`, `busy_timeout=2000`.
+
+Migrations: `PRAGMA user_version`, embedded SQL files run in order inside a transaction.
+
+Times are UTC epoch **milliseconds** (`INTEGER`). The database file is `%LOCALAPPDATA%\com.activitytracker.app\tracker.db` (Tauri `app_local_data_dir`; dev: `com.activitytracker.app.dev`, §0). Backups: §5.4.
+
+```sql
+-- Dictionary tables (dedupe repeated strings)
+CREATE TABLE apps (
+  id            INTEGER PRIMARY KEY,
+  exe_name      TEXT NOT NULL UNIQUE,          -- lowercase, e.g. 'chrome.exe'
+  exe_path      TEXT,                          -- last seen full path
+  display_name  TEXT,                          -- FileDescription, or user override
+  kind          TEXT NOT NULL DEFAULT 'app' CHECK (kind IN ('app','browser','game','system')),
+  kind_manual   INTEGER NOT NULL DEFAULT 0,
+  afk_threshold_s INTEGER,                     -- NULL = inherit
+  passive_policy  TEXT CHECK (passive_policy IN ('all','mic_only','none')),
+  first_seen_ms INTEGER NOT NULL
+);
+CREATE TABLE titles (id INTEGER PRIMARY KEY, text TEXT NOT NULL UNIQUE);
+CREATE TABLE sites  (id INTEGER PRIMARY KEY, domain TEXT NOT NULL UNIQUE);   -- registrable host, lowercase, no 'www.'
+CREATE TABLE urls (
+  id      INTEGER PRIMARY KEY,
+  site_id INTEGER NOT NULL REFERENCES sites(id),
+  url     TEXT NOT NULL UNIQUE                -- normalized, see 5.1
+);
+
+-- Categories
+CREATE TABLE categories (
+  id        INTEGER PRIMARY KEY,
+  parent_id INTEGER REFERENCES categories(id) ON DELETE CASCADE,
+  name      TEXT NOT NULL,
+  color     TEXT NOT NULL,                     -- '#rrggbb'
+  rating    TEXT NOT NULL DEFAULT 'neutral' CHECK (rating IN ('productive','neutral','wasting')),
+  sort      INTEGER NOT NULL DEFAULT 0,
+  UNIQUE (parent_id, name)
+);
+CREATE TABLE category_rules (
+  id          INTEGER PRIMARY KEY,
+  category_id INTEGER NOT NULL REFERENCES categories(id) ON DELETE CASCADE,
+  match_type  TEXT NOT NULL CHECK (match_type IN ('app','domain','url_prefix','title')),
+  pattern     TEXT NOT NULL,                   -- app: exe name; domain: 'youtube.com' or '*.reddit.com'; title: keyword (case-insensitive)
+  priority    INTEGER NOT NULL DEFAULT 0,
+  enabled     INTEGER NOT NULL DEFAULT 1
+);
+
+-- Privacy
+CREATE TABLE aliases (
+  id          INTEGER PRIMARY KEY,
+  name        TEXT NOT NULL UNIQUE,            -- 'Reading', 'Project B'
+  category_id INTEGER REFERENCES categories(id) ON DELETE SET NULL
+);
+CREATE TABLE privacy_rules (
+  id              INTEGER PRIMARY KEY,
+  match_type      TEXT NOT NULL CHECK (match_type IN ('app','domain','url','title')),
+  pattern_enc     BLOB NOT NULL,               -- DPAPI-encrypted UTF-8 pattern (see 6.4)
+  level           TEXT NOT NULL CHECK (level IN ('alias','ignore')),
+  alias_id        INTEGER REFERENCES aliases(id) ON DELETE RESTRICT,
+  record_duration INTEGER NOT NULL DEFAULT 0,  -- ignore only: keep a 'Private time' segment
+  created_ms      INTEGER NOT NULL,
+  CHECK ((level = 'alias') = (alias_id IS NOT NULL))
+);
+
+-- Segments
+CREATE TABLE segments (
+  id              INTEGER PRIMARY KEY,
+  start_ms        INTEGER NOT NULL,
+  end_ms          INTEGER NOT NULL CHECK (end_ms >= start_ms),
+  layer           TEXT NOT NULL DEFAULT 'main' CHECK (layer IN ('main','bg_watch','bg_audio')),
+  state           TEXT NOT NULL CHECK (state IN ('active','passive','afk','away')),
+  app_id          INTEGER REFERENCES apps(id),
+  title_id        INTEGER REFERENCES titles(id),
+  url_id          INTEGER REFERENCES urls(id),
+  site_id         INTEGER REFERENCES sites(id),      -- denormalized from url for fast "top sites"
+  alias_id        INTEGER REFERENCES aliases(id),
+  addr_hash       TEXT,                              -- hex salted SHA-256, alias segments only
+  private         INTEGER NOT NULL DEFAULT 0,        -- 1 = 'Private time' (ignore + record_duration, or private mode)
+  passive_reason  INTEGER NOT NULL DEFAULT 0,        -- bit flags: 1 audio, 2 fullscreen, 4 mic, 8 video
+  away_reason     TEXT CHECK (away_reason IN ('lock','sleep','shutdown','disconnect','unknown')),
+  category_id     INTEGER REFERENCES categories(id) ON DELETE SET NULL,
+  category_manual INTEGER NOT NULL DEFAULT 0
+);
+CREATE INDEX seg_start  ON segments(start_ms);
+CREATE INDEX seg_layer_start ON segments(layer, start_ms);
+CREATE INDEX seg_layer_end ON segments(layer, end_ms, start_ms);   -- migration 003: range queries, named with INDEXED BY
+CREATE INDEX seg_app    ON segments(app_id, start_ms);
+CREATE INDEX seg_site   ON segments(site_id, start_ms);
+
+CREATE TABLE settings (key TEXT PRIMARY KEY, value TEXT NOT NULL);   -- JSON values
+```
+
+Planned migration (page genre, §7.6):
+
+```sql
+CREATE TABLE genres (id INTEGER PRIMARY KEY, name TEXT NOT NULL UNIQUE);  -- as the site reports it, e.g. 'Music'
+ALTER TABLE urls ADD COLUMN genre_id INTEGER REFERENCES genres(id);       -- latest genre seen for this URL
+-- category_rules is rebuilt (SQLite cannot change a CHECK) with:
+--   match_type IN ('app','domain','url_prefix','genre','title'); genre pattern: genre name, case-insensitive
+```
+
+Settings keys:
+
+| Key | Value |
+| --- | --- |
+| `day_start_hour` | 0–23, default 4 (§5.2) |
+| `afk.default_s`, `afk.browser_s`, `afk.game_s` | Seconds without input, 30–1800 (§4.2) |
+| `afk.passive_cap_h` | 1–24, default 3 (§4.2) |
+| `dashboard.show_seconds` | Default true (§9.1) |
+| `popup.show_seconds` | Default true (§7.5) |
+| `tracking.paused_until_ms` | UTC epoch ms, or `null` until resumed; no row = not paused (§4.5) |
+| `url.query_allowlist` | JSON map domain → keys (§5.1) |
+| `app.last_version` | The last version that opened the database (§5.4) |
+| `overlay.enabled`, `.visible`, `.hotkey`, `.layout`, `.position`, `.widgets`, `.opacity`, `.auto_hide` | §9.10 |
+| `overlay.session_rule`, `overlay.session_keep_min` | `keep` (default) or `restart`; 1–30, default 5 (§9.10) |
+| `overlay.show_seconds` | Default true (§9.10) |
+| `overlay.items` | Old; read once to move it to `overlay.widgets` (§9.10) |
+| Planned: `ui.default_level`, `ui.block_levels` | Detail level (JSON map for the blocks, §9.2) |
+| Planned: `pin.hash`, `pin.detailed_requires_pin`, `pin.failures`, `pin.locked_until_ms` | §6.5; the hash is an Argon2id PHC string |
+| Planned: `tracking.private_mode`, `blacklist.apps` | §6.6; the blacklist is a JSON array, with the same effect as an ignore app rule without `record_duration` |
+
+### 5.4 Backups
+
+- **DB backup before upgrade:** on start, before migrating, the app compares its version and latest migration with the DB's (`settings` key `app.last_version`, the migrations table). If either differs (or the DB has no recorded version), it copies the DB with `VACUUM INTO` (a consistent copy) to `<data dir>\backups\tracker-<old version>-<UTC date>.db` and keeps the last 5 (an old one that can't be deleted is logged and tried again next time). If the backup fails, the app stops with an error (log and message box) instead of migrating without one. The same goes for a database that can't be opened (`startup.rs`): the box says whether it is damaged (and how to go back to a backup), from a newer version (no backup is made then) or otherwise not available, and the app exits without changing it. Migrations stay forward-only; going back means reinstalling the old version and restoring a backup by hand (steps: `docs/RELEASE.md`).
+- **Copy prod → dev:** `pnpm db:copy-prod` copies the prod DB into the dev data dir with SQLite's online backup (consistent while prod runs; prod is opened read-only). It refuses while the dev app runs (its single-instance mutex `<identifier>-sim` exists) and backs up the existing dev DB into the dev `backups\` first. A `devtools` binary, not shipped.

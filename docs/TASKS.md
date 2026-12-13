@@ -10,7 +10,7 @@
 > - **Not released yet:** R.0 adds migration 003 (an index), so 0.5.0 can't open a database that a newer build has opened.
 > - **Open manual checks (owner):** on prod, the 0.4.1 → 0.5.0 upgrade and the passive cap (5.10); before a release is shared, a fresh account, Windows 10, SmartScreen and antivirus (P.4).
 
-Work **one task at a time**, in order. After each task, run the build, tests and lint (see `CLAUDE.md`) and tick the box. Section numbers (§) refer to `docs/SPEC.md`.
+Work **one task at a time**, in order. After each task, run the build, tests and lint (see `CLAUDE.md`) and tick the box. Section numbers (§) refer to the spec; `docs/SPEC.md` says which file holds which.
 
 Each phase ends with a **manual check** that a person can do by hand.
 
@@ -335,7 +335,7 @@ Only moves. The new crates are in `crates/`. Until R.12.5 the engine still depen
 - [x] **R.11.4 `tracker-overlay`, `tracker-engine`; `tracker-core` is gone (A2, A3, X3).** M. The Rust version number is in one place (`workspace.package`); the release check compares it with the three JSON files. Scripts, devtools, type generation and license notices use the new paths. `crates/CLAUDE.md` replaces `tracker-core/CLAUDE.md`.
   *Baseline:* none.
   *Done when:* the crates depend on each other as in section 5 of the target, apart from the exception above; a release build starts, records and upgrades a copy of a 0.5.0 database; all tests green, `check:all` passes.
-- [ ] **R.11.5 Split the spec, remove stale docs (X1, X6, O2, O5, O6).** M. Docs only.
+- [x] **R.11.5 Split the spec, remove stale docs (X1, X6, O2, O5, O6).** M. Docs only.
   - `docs/SPEC.md` becomes the short core: scope, process model, rules for modules, sampling, input, segments, states, pause, quality goals, and a list of the other files.
   - One file per crate or module in `docs/spec/`:
 
