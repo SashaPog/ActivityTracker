@@ -75,7 +75,29 @@
 
 # Decisions
 
-- [Why it is built this way]()
+- [Why it is built this way](decisions/overview.md)
+- [1. Rust and Tauri](decisions/rust-tauri.md)
+- [2. One SQLite file](decisions/sqlite.md)
+- [3. One process, windows are closed for real](decisions/one-process.md)
+- [4. Segments instead of samples](decisions/segments.md)
+- [5. AFK changes the past](decisions/retroactive-afk.md)
+- [6. Only real input counts](decisions/raw-input.md)
+- [7. Watching counts, but not everywhere](decisions/passive.md)
+- [8. The extension talks through a helper](decisions/native-messaging.md)
+- [9. Titles only from confirmed tabs](decisions/confirmed-tabs.md)
+- [10. One gate before the database](decisions/privacy-gate.md)
+- [11. No network, at all](decisions/no-network.md)
+- [12. Only Chromium browsers for now](decisions/chromium-only.md)
+- [13. The overlay is made of small, ordinary windows](decisions/overlay.md)
+- [14. Two flavours: prod and dev](decisions/flavours.md)
+- [15. Only steps forward, with a backup](decisions/migrations.md)
+- [16. Eight crates, enforced by the compiler](decisions/crates.md)
+- [17. The collector in ten parts, proven by recorded days](decisions/collector.md)
+- [18. One description per setting](decisions/settings-table.md)
+- [19. One definition of counted time](decisions/counted-time.md)
+- [20. Types are generated, rights are per window](decisions/types.md)
+- [21. The list that only gets shorter](decisions/ratchet.md)
+- [22. Modules that can be switched off](decisions/modules.md)
 
 # Glossary
 

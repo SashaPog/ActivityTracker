@@ -3,7 +3,7 @@
 
 > **Handoff (2026-12-13).**
 > - **Where we are:** phases 1–5 are done; 0.5.0 is released (tag `v0.5.0`). The refactor is running: R.0–R.3 and the plan (R.9) are done and approved. Nothing after 0.4.1 is pushed.
-> - **Next:** the guide, D.1 (owner, Dec 13: now, before step 5). D.1.1–D.1.3 are done; **D.1.4 Decisions** comes next, then D.1.5 Planned. How to write pages: see D.1 and the finished ones. After it step 5 (R.15.1).
+> - **Next:** the guide, D.1 (owner, Dec 13: now, before step 5). D.1.1–D.1.4 are done; **D.1.5 Planned** comes next. How to write pages: see D.1 and the finished ones. After it step 5 (R.15.1).
 > - **Refactor:** steps 1–4 are done (R.10–R.14: crates, the Collector in parts, one settings table, reading) and 0.5.1 is cut (R.14.5), not pushed. **Open for the owner, before installing 0.5.1:** dev next to prod for a few hours (manual check of R.12.6, `docs/RELEASE.md`); then 0.5.1 runs on prod for a while.
 > - **Order (owner, Dec 13):** steps 1–4 and release 0.5.1 (done) → the guide (D.1) → steps 5–8 and loose ends (R.15–R.19) → guide against the final code (D.2) → release 0.5.2, and the owner reads the guide → testing (T.1) → fixes (F.1) → design sessions (7.0, 6.0, DS.1) → phase 6 → phase 7 → MVP. This file is in that order.
 > - **Owner decisions after R.3:** option C (eight crates); privacy off leaves existing rules working; Sound and Microphone are two switches. Details: section 9 of `docs/TARGET-ARCHITECTURE.md`.
@@ -428,7 +428,7 @@ The recorded days (R.10.2) give the same rows after each task.
   - [x] **D.1.1** Site, Start here, Big picture, Glossary.
   - [x] **D.1.2** Features. Approved (owner, Dec 13). The clock set back stays as it is: not recording the repeated minutes is right.
   - [x] **D.1.3** Modules and How-to. The recipes for a setting, a signal and a statistics query were carried out in full, passed `check:all` and were undone.
-  - [ ] **D.1.4** Decisions.
+  - [x] **D.1.4** Decisions: 22 ADRs. Only two comparisons of options were recorded at the time (crates, overlay); the other pages say that theirs was added later.
   - [ ] **D.1.5** Planned (owner, Dec 13), so that the owner can judge planned features before the design sessions (7.0, 6.0, DS.1). One page per planned feature, only from what the spec, this file and `docs/TARGET-ARCHITECTURE.md` say; no new decisions. Each page: a "Planned" banner, "In short", how it is meant to work with an example, what is decided, what is open (as questions, with the options so far), the task numbers.
 
   *Done when:* every feature and crate has a page and every decision an ADR; the built site works offline with no request to the network; no link is dead.
