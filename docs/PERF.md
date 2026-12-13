@@ -8,9 +8,18 @@ app process and every WebView2 process under it.
 ## Guard for the refactor (task R.10.5)
 
 Owner (Dec 13): no step may make anything measurably slower without the owner
-knowing. After each step of R.11–R.18, **old and new build are measured in
-turns on the same data**, not against the numbers below: those also depend on
-what else the PC does.
+knowing. **Old and new build are measured in turns on the same data**, not
+against the numbers below: those also depend on what else the PC does.
+
+**When** (owner, Dec 13; before, it was after every step):
+
+| When | What |
+| --- | --- |
+| Before release 0.5.1 (after step 4b) and before 0.5.2 | Full run, `pnpm perf run`. The run before 0.5.1 is the reference from then on |
+| After step 5 (modules) | A quick one: the Win32 sample and the idle app, for what the signals cost (with R.15.1) |
+| After other steps | Nothing |
+
+A task whose goal is speed still shows its own numbers (`pnpm db:measure`).
 
 ```
 pnpm perf save <label>       # builds this commit, keeps its programs in target/measure/
@@ -123,6 +132,10 @@ builds in turns, so "before" differs a little from the table above.
 
 One step of the opacity slider takes about 2 ms from the window to the database
 and back (71 steps in 155 ms), over the connection that stays open.
+
+The numbers with a window open (overlay, dashboard) in the tables above may be
+too low: the owner minimized the app's windows a few times during some of the
+runs.
 
 ## Overlay (task 3.11, 2026-12-10)
 

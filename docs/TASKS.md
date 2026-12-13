@@ -3,7 +3,7 @@
 
 > **Handoff (2026-12-13).**
 > - **Where we are:** phases 1–5 are done; 0.5.0 is released (tag `v0.5.0`). The refactor is running: R.0–R.3 and the plan (R.9) are done and approved. Nothing after 0.4.1 is pushed.
-> - **Next:** steps 1–4a are done (R.10–R.13: crates, the Collector in parts, one settings table; performance within the limits). The owner looks at the report of R.12.7 and R.13. Then step 4b: R.14.1. The manual check of R.12.6 (dev next to prod) is part of the release checks of 0.5.1 (R.14.5, `docs/RELEASE.md`).
+> - **Next:** steps 1–4a are done (R.10–R.13: crates, the Collector in parts, one settings table) and approved. Step 4b is running: R.14.1 is next. The manual check of R.12.6 (dev next to prod) is part of the release checks of 0.5.1 (R.14.5, `docs/RELEASE.md`).
 > - **Order (owner, Dec 13):** the whole refactor first: R.10–R.14 → release 0.5.1, which the owner runs on prod for a while → R.15–R.19 → release 0.5.2. Then the guide (D.1), which the owner reads → testing (T.1) → fixes (F.1) → design sessions (7.0, 6.0, DS.1) → phase 6 → phase 7 → MVP. This file is in that order.
 > - **Owner decisions after R.3:** option C (eight crates); privacy off leaves existing rules working; Sound and Microphone are two switches. Details: section 9 of `docs/TARGET-ARCHITECTURE.md`.
 > - **Owner decisions after R.1:** O1 (incognito title) was high. Old data of a switched-off feature is kept and shown, the feature writes nothing new, and switching privacy off never reveals hidden names.
@@ -284,7 +284,7 @@ Design: `docs/TARGET-ARCHITECTURE.md`. For every task below:
 - **Every change under *Changes* also goes into `CHANGELOG.md`,** under the next release, in the same commit.
 - **Baseline** names the entries of `quality/baseline.json` that are gone afterwards. "None" means a task without old violations; the list still may not grow.
 - **Docs in the same commit:** `docs/ARCHITECTURE.md` describes the code as it is after the task, with stale parts removed. A behavior that changes is updated in the spec.
-- **Performance after each step:** `pnpm perf run before <step>` (`docs/PERF.md`). Anything measurably slower is reported to the owner, not left for later.
+- **Performance** (owner, Dec 13): a full `pnpm perf run` before 0.5.1 and before 0.5.2, a quick one after step 5, none after other steps (`docs/PERF.md`). Anything measurably slower is reported to the owner, not left for later.
 - Sizes: S up to half a day, M one to three days.
 
 | Step | Tasks | Baseline entries after it (221 today) |
@@ -393,6 +393,8 @@ The recorded days (R.10.2) give the same rows after each task.
 
 ### Step 4b: reading
 
+- [x] **R.14.0 When to measure** (owner, Dec 13; docs only). Performance is measured before 0.5.1, before 0.5.2 and, shorter, after step 5; no longer after every step.
+  *Done when:* `docs/PERF.md` and `docs/QUALITY.md` say so.
 - [ ] **R.14.1 Async commands, two readers (P2, P3, R4, C8).** M. Database, registry and file work runs on Tauri's blocking threads. One read connection for the live emitter, one for commands. One helper for the snapshot, which doesn't hold the runtime's lock while it waits. Writes keep their order.
   *Baseline:* −26: `async-command` of the other 24 commands (P2), two copies in `src-tauri/src/browser.rs` (C8, C17).
   *Done when:* a test with a slow query shows that other commands and the pause still answer; all tests green, `check:all` passes. **Manual check:** tray and windows react while a month loads.
