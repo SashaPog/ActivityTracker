@@ -25,7 +25,25 @@
 
 # Features
 
-- [One page per feature]()
+- [AFK: are you still there?](guide/features/afk.md)
+- [Kinds and rules of apps](guide/features/kinds.md)
+- [Passive: you watch or listen](guide/features/passive.md)
+- [When signals don't count](guide/features/passive-limits.md)
+- [Real input](guide/features/input.md)
+- [Away: locked, asleep, off](guide/features/away.md)
+- [Gaps and clock changes](guide/features/gaps.md)
+- [Pause](guide/features/pause.md)
+- [Sites: which tab is this?](guide/features/sites.md)
+- [What is stored of an address](guide/features/addresses.md)
+- [How the extension connects](guide/features/extension.md)
+- [Video in the browser](guide/features/video.md)
+- [What plays in the background](guide/features/background.md)
+- [The dashboard](guide/features/dashboard.md)
+- [The day strip](guide/features/day-strip.md)
+- [The overlay](guide/features/overlay.md)
+- [Tray and start with Windows](guide/features/tray.md)
+- [Settings](guide/features/settings.md)
+- [Backups and upgrades](guide/features/backups.md)
 
 # Modules
 

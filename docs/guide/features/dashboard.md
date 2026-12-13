@@ -1,0 +1,73 @@
+# The dashboard
+
+```admonish abstract title="In short"
+- The window with your numbers: a day, a week or a month.
+- One total, *used time*, split into the blocks Browser, Games and Apps.
+- Today it ticks every second.
+- *Compact* shows the overview, *Detailed* opens sites, pages and window titles.
+```
+
+## From top to bottom
+
+| Part | Shows |
+| --- | --- |
+| Now bar | What is in front, since when, and its state |
+| Summary | Used time, split into active, passive, AFK and pending. Away and desktop beside it, "not counted" |
+| Blocks | Browser with its top 4 sites, Games, Apps |
+| Timeline | The [day strip](day-strip.md) |
+| In the background | Watching and listening, [not counted](background.md) |
+
+In *Detailed* each block has its full list, 20 rows at a time. Sites open to pages, apps to window titles.
+
+## Example: how the numbers fit together
+
+Your day so far:
+
+| What | State | Time |
+| --- | --- | --- |
+| Editor | active | 2 h 00 min |
+| Editor | AFK | 10 min |
+| YouTube | passive | 40 min |
+| GitHub | active | 20 min |
+| A game | active | 30 min |
+| A game | AFK | 5 min |
+| Desktop | – | 3 min |
+| PC locked | away | 45 min |
+
+The dashboard says:
+
+- **Used today: 3 h 45 min.** That is everything except desktop and away.
+- Active 2 h 50 min, passive 40 min, AFK 15 min. Together again 3 h 45 min.
+- Blocks: Apps 2 h 10 min, Browser 1 h 00 min, Games 35 min. Together again 3 h 45 min.
+- Games shows "played 30 min" as its big number, with "open 35 min" beside it.
+
+Each way of splitting gives the same total. That is a rule for the whole app, and tests check it.
+
+```admonish question title="Why is AFK part of used time?"
+The app was in front and you had it open. Hiding the time would leave holes in the day. So it is counted but always shown apart, and you can judge for yourself.
+```
+
+## Small sums that add up
+
+With *Show seconds* off, times are whole minutes. Rounding each part alone gives wrong sums: 1.4 + 1.4 + 1.2 minutes are 4.0, but 1 + 1 + 1 is 3.
+
+So the parts are rounded together. First all are rounded down, then the missing minutes go to those that lost the most. Here that gives 2 + 1 + 1 = 4. The same is done for percentages.
+
+## How it stays current
+
+Each second the page gets an event with the live time and adds it to the stored numbers. The whole way is described in [From the database to the screen](../big-picture/to-the-screen.md).
+
+The row of the site or app in front is marked "Now", and only this one moves.
+
+```admonish warning title="Watch out"
+The browser block counts incognito time as "Private time" and unconfirmed time as "No site data". So its sites alone can add up to less than the block, but its rows always add up to all of it.
+```
+
+```admonish info title="Planned"
+Categories, month calendar and year heatmap. The parts of the page will become modules that can be switched off.
+```
+
+## Read next
+
+- [The day strip](day-strip.md)
+- [What is stored](../big-picture/what-is-stored.md)

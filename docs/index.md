@@ -11,12 +11,13 @@
 
 For someone who can read a little code in any language and wants to understand, check or change this app.
 
-## Three ways to read
+## Four ways to read
 
 | You want to… | Read |
 | --- | --- |
 | understand the idea, in 10 minutes | [What the app does](guide/start/what-it-does.md), then [Five ideas](guide/start/five-ideas.md) |
 | understand how it works | the above, then all of *Big picture*, starting with [The parts](guide/big-picture/parts.md) |
+| look up one feature | its page under *Features*, for example [AFK](guide/features/afk.md) |
 | change the code | all of the above, then [Run it on your PC](guide/start/run-it.md) and the two pages on [reading Rust](guide/start/rust-values.md) |
 
 ## How the pages are made
@@ -38,7 +39,7 @@ Nothing on a page depends on what is in here.
 Code that names a file is copied from that file. Lines that were left out are marked with `…`.
 
 ```admonish info title="Not finished yet"
-*Features*, *Modules*, *How-to* and *Decisions* are still being written. They are grey in the sidebar until then.
+*Modules*, *How-to* and *Decisions* are still being written. They are grey in the sidebar until then.
 ```
 
 ## Other documents

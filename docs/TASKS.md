@@ -3,7 +3,7 @@
 
 > **Handoff (2026-12-13).**
 > - **Where we are:** phases 1–5 are done; 0.5.0 is released (tag `v0.5.0`). The refactor is running: R.0–R.3 and the plan (R.9) are done and approved. Nothing after 0.4.1 is pushed.
-> - **Next:** the guide, D.1 (owner, Dec 13: now, before step 5). D.1.1 is done (site, Start here, Big picture, Glossary); **D.1.2 Features** comes next, when the owner says so. How to write pages: see D.1 and the finished ones. After it step 5 (R.15.1).
+> - **Next:** the guide, D.1 (owner, Dec 13: now, before step 5). D.1.1 (site, Start here, Big picture, Glossary) and D.1.2 (Features) are done; **D.1.3 Modules and How-to** comes next, when the owner says so. How to write pages: see D.1 and the finished ones. After it step 5 (R.15.1).
 > - **Refactor:** steps 1–4 are done (R.10–R.14: crates, the Collector in parts, one settings table, reading) and 0.5.1 is cut (R.14.5), not pushed. **Open for the owner, before installing 0.5.1:** dev next to prod for a few hours (manual check of R.12.6, `docs/RELEASE.md`); then 0.5.1 runs on prod for a while.
 > - **Order (owner, Dec 13):** steps 1–4 and release 0.5.1 (done) → the guide (D.1) → steps 5–8 and loose ends (R.15–R.19) → guide against the final code (D.2) → release 0.5.2, and the owner reads the guide → testing (T.1) → fixes (F.1) → design sessions (7.0, 6.0, DS.1) → phase 6 → phase 7 → MVP. This file is in that order.
 > - **Owner decisions after R.3:** option C (eight crates); privacy off leaves existing rules working; Sound and Microphone are two switches. Details: section 9 of `docs/TARGET-ARCHITECTURE.md`.
@@ -426,7 +426,7 @@ The recorded days (R.10.2) give the same rows after each task.
 
   In four parts, one commit each; stop after each with a short report:
   - [x] **D.1.1** Site, Start here, Big picture, Glossary.
-  - [ ] **D.1.2** Features.
+  - [x] **D.1.2** Features.
   - [ ] **D.1.3** Modules and How-to.
   - [ ] **D.1.4** Decisions.
 
