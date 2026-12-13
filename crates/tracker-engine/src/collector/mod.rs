@@ -36,8 +36,6 @@
 //! connection, which tests open in memory.
 
 pub mod away;
-pub mod background;
-mod browser_stage;
 pub mod dictionary;
 pub mod gate;
 pub mod idle_judge;
@@ -55,14 +53,12 @@ use tracker_base::draft::{Beside, Draft, Names};
 use tracker_base::model::{
     AppId, AwayReason, Heartbeat, Layer, PassiveReason, SampleKey, Segment, State, SystemEvent,
 };
+use tracker_base::stage::Stage;
 use tracker_base::web::url::QueryAllowlist;
-use tracker_browser::hub::BrowserEvent;
-use tracker_browser::tabs::BrowserTabs;
 use tracker_store::Result;
 use tracker_store::SegmentStore;
 
 pub use away::AwayFlags;
-use background::Background;
 use dictionary::{Dictionary, Ids};
 pub use idle_judge::DEFAULT_PASSIVE_CAP_MS;
 use idle_judge::{Evidence, IdleJudge, Verdict};
@@ -93,13 +89,17 @@ pub struct Collector<S> {
     focus: Option<live::Focus>,
     /// Session chains per app for the overlay's session rule (task 3.12.1).
     sessions: live::Sessions,
-    /// What the browser extensions last reported (SPEC §7.4).
-    browsers: BrowserTabs,
-    background: Background,
+    /// What the modules add to each sample, in this order.
+    stages: Vec<Box<dyn Stage>>,
 }
 
 impl<S: SegmentStore> Collector<S> {
+    /// Without any module: it records what the sampler saw.
     pub fn new(store: S) -> Self {
+        Self::with_stages(store, Vec::new())
+    }
+
+    pub fn with_stages(store: S, stages: Vec<Box<dyn Stage>>) -> Self {
         Self {
             journal: Journal::new(store),
             main: MainTrack::default(),
@@ -110,8 +110,7 @@ impl<S: SegmentStore> Collector<S> {
             presence: Presence::default(),
             focus: None,
             sessions: live::Sessions::default(),
-            browsers: BrowserTabs::default(),
-            background: Background::default(),
+            stages,
         }
     }
 
@@ -124,11 +123,6 @@ impl<S: SegmentStore> Collector<S> {
     /// Sets the passive cap (the `afk.passive_cap_h` setting).
     pub fn set_passive_cap_hours(&mut self, hours: u32) {
         self.judge.set_passive_cap_hours(hours);
-    }
-
-    /// Records what a browser extension said; used from the next heartbeat.
-    pub fn on_browser_event(&mut self, ev: &BrowserEvent) {
-        self.browsers.on_event(ev);
     }
 
     pub fn store(&self) -> &S {
@@ -167,8 +161,9 @@ impl<S: SegmentStore> Collector<S> {
             return self.merge(self.main.sample_start(hb.ts_ms), SampleKey::away(reason));
         }
         let mut draft = Draft::new(hb);
-        browser_stage::run(&mut self.browsers, hb, &mut draft);
-        self.background.run(hb, &mut draft);
+        for stage in &mut self.stages {
+            stage.run(hb, &mut draft);
+        }
         let front = self.ids(Layer::Main, draft.front.take(), hb.ts_ms)?;
         let verdict = self.judge(hb, front.app, draft.signals)?;
         let key = front.key(Layer::Main, verdict.state);

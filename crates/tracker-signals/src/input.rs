@@ -301,17 +301,6 @@ impl IdleSourceSelector {
     }
 }
 
-/// How recent synthetic input must be for an AFK crossing to be logged with
-/// it (SPEC §2.2.1).
-pub const SYNTHETIC_RECENT_MS: i64 = 60_000;
-
-/// The age of the synthetic input at `now_ms` if it is recent enough to
-/// mention when time turns AFK; `None` otherwise.
-pub fn recent_synthetic_age(now_ms: i64, last_synthetic_ms: Option<i64>) -> Option<i64> {
-    let age = now_ms.saturating_sub(last_synthetic_ms?);
-    (0..=SYNTHETIC_RECENT_MS).contains(&age).then_some(age)
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -481,14 +470,5 @@ mod tests {
         assert_eq!(s.update(true), None);
         assert_eq!(s.current(), IdleSource::RawInput);
         assert_eq!(s.last_input_ms(1_000, 5_000), 1_000);
-    }
-
-    #[test]
-    fn recent_synthetic_is_within_the_last_minute() {
-        assert_eq!(recent_synthetic_age(100_000, None), None);
-        assert_eq!(recent_synthetic_age(100_000, Some(100_000)), Some(0));
-        assert_eq!(recent_synthetic_age(100_000, Some(40_000)), Some(60_000));
-        assert_eq!(recent_synthetic_age(100_000, Some(39_999)), None);
-        assert_eq!(recent_synthetic_age(100_000, Some(100_500)), None, "future");
     }
 }

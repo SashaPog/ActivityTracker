@@ -28,6 +28,7 @@ use tracker_base::live::LiveSnapshot;
 use tracker_base::model::{Clock, Heartbeat, SystemEvent, SystemEventKind};
 use tracker_base::pause::{Pause, PauseSwitch};
 use tracker_base::source::{HeartbeatSource, SystemEventSink};
+use tracker_base::stage::Stage;
 use tracker_store::Result;
 
 use crate::collector::Collector;
@@ -61,8 +62,6 @@ pub enum CollectorMsg {
     },
     /// The passive cap changed (SPEC §4.2.1), in hours.
     PassiveCap(u32),
-    /// What a browser extension said (SPEC §7.4).
-    Browser(tracker_browser::hub::BrowserEvent),
 }
 
 /// Lets an event source talk to the collector: stamps events with the
@@ -82,11 +81,6 @@ impl std::fmt::Debug for EventSink {
 impl EventSink {
     pub fn new(tx: mpsc::Sender<CollectorMsg>, clock: Arc<dyn Clock>) -> Self {
         Self { tx, clock }
-    }
-
-    /// Hands a browser event to the collector. False if it has exited.
-    pub fn send_browser(&self, ev: tracker_browser::hub::BrowserEvent) -> bool {
-        self.tx.send(CollectorMsg::Browser(ev)).is_ok()
     }
 
     /// The collector's live snapshot, waiting at most `timeout`. `None` if
@@ -205,20 +199,22 @@ impl Runtime {
     /// Starts the sampler and collector threads, paused if the DB holds a
     /// pause that has not run out.
     ///
-    /// `conn` must be configured and migrated; the collector thread owns it.
+    /// `conn` must be configured and migrated; the collector thread owns it,
+    /// and the `stages`, which run in this order.
     /// `make_source` runs on the sampler thread, so the source itself need not
     /// be `Send`.
     pub fn start<F, S>(
         conn: Connection,
         clock: Arc<dyn Clock>,
         period_ms: u64,
+        stages: Vec<Box<dyn Stage>>,
         make_source: F,
     ) -> Result<Self>
     where
         F: FnOnce() -> S + Send + 'static,
         S: HeartbeatSource,
     {
-        let (mut rt, sink) = Self::start_collector(conn, clock)?;
+        let (mut rt, sink) = Self::start_collector(conn, clock, stages)?;
         let (stop_tx, stop_rx) = mpsc::channel::<()>();
         let pause = Arc::clone(&rt.pause);
         tracing::info!(
@@ -243,7 +239,11 @@ impl Runtime {
     }
 
     /// Starts the collector thread only; the sink is for the [`Sampler`].
-    fn start_collector(conn: Connection, clock: Arc<dyn Clock>) -> Result<(Self, EventSink)> {
+    fn start_collector(
+        conn: Connection,
+        clock: Arc<dyn Clock>,
+        stages: Vec<Box<dyn Stage>>,
+    ) -> Result<(Self, EventSink)> {
         let (msg_tx, msg_rx) = mpsc::channel::<CollectorMsg>();
         let sink = EventSink::new(msg_tx, Arc::clone(&clock));
 
@@ -263,7 +263,7 @@ impl Runtime {
                     .unwrap_or_default();
                 let cap_h = tracker_store::settings::passive_cap_h(&conn)
                     .unwrap_or(tracker_store::settings::DEFAULT_PASSIVE_CAP_H);
-                let mut collector = Collector::new(conn);
+                let mut collector = Collector::with_stages(conn, stages);
                 collector.set_passive_cap_hours(cap_h);
                 collector.set_query_allowlist(
                     tracker_base::web::url::QueryAllowlist::with_setting(allowlist.as_deref()),
@@ -353,7 +353,6 @@ fn run_collector(
                 let _ = ack.try_send(());
             }
             CollectorMsg::PassiveCap(hours) => collector.set_passive_cap_hours(hours),
-            CollectorMsg::Browser(ev) => collector.on_browser_event(&ev),
             CollectorMsg::Snapshot(reply) => {
                 let _ = reply.try_send(collector.live_snapshot());
             }
@@ -450,7 +449,8 @@ mod tests {
         fn start(path: &std::path::Path) -> Self {
             let clock = Arc::new(FakeClock::new(T0));
             let conn = tracker_store::open(path).expect("open");
-            let (rt, sink) = Runtime::start_collector(conn, clock.clone()).expect("start");
+            let (rt, sink) =
+                Runtime::start_collector(conn, clock.clone(), Vec::new()).expect("start");
             let sampler = Sampler {
                 source: FakeSource,
                 sink,
@@ -530,7 +530,7 @@ mod tests {
         let conn = tracker_store::open(&path).expect("open");
         let (tx, sampled) = mpsc::channel();
         let clock = Arc::new(FakeClock::new(T0));
-        let rt = Runtime::start(conn, clock, 10, move || Counted(tx)).expect("start");
+        let rt = Runtime::start(conn, clock, 10, Vec::new(), move || Counted(tx)).expect("start");
         for _ in 0..5 {
             sampled.recv_timeout(HANG).expect("a sample");
         }

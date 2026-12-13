@@ -1,27 +1,77 @@
-//! What the browser extensions add to a draft (SPEC §7.4): the confirmed tab
-//! in front, a playing video, and the tabs that play beside it.
+//! What the browser extensions add to a sample (SPEC §7.4, §4.2.1): the
+//! confirmed tab in front, the tabs that play beside it, a playing video.
+
+use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 
 use tracker_base::draft::{Draft, Names, PlayingTab};
 use tracker_base::model::{Heartbeat, PassiveReason, WindowInfo};
-use tracker_browser::tabs::{Attribution, BrowserTabs};
+use tracker_base::stage::Stage;
 
-pub fn run<'a>(tabs: &mut BrowserTabs, hb: &'a Heartbeat, draft: &mut Draft<'a>) {
-    if let Some(w) = &hb.window {
-        tabs.note_app(&w.exe_name, &w.exe_path, w.description.as_ref());
+use crate::hub::BrowserEvent;
+use crate::tabs::{Attribution, BrowserTabs};
+
+/// What the extensions last reported: written by the pipe's threads, read by
+/// the stages. Only the latest state is kept, so nothing piles up while
+/// tracking is paused.
+#[derive(Debug, Clone, Default)]
+pub struct SharedTabs(Arc<Mutex<BrowserTabs>>);
+
+impl SharedTabs {
+    /// Records what an extension said; used from the next heartbeat.
+    pub fn on_event(&self, ev: &BrowserEvent) {
+        self.lock().on_event(ev);
     }
-    for s in hb.audible_others.iter() {
-        tabs.note_app(&s.exe_name, &s.exe_path, s.description.as_ref());
+
+    /// A panic elsewhere leaves at worst an older report.
+    fn lock(&self) -> MutexGuard<'_, BrowserTabs> {
+        self.0.lock().unwrap_or_else(PoisonError::into_inner)
     }
-    let front_tab = hb
-        .window
-        .as_ref()
-        .and_then(|w| show_front(tabs, w, hb.ts_ms, draft));
-    if tabs.video_playing(hb.ts_ms) {
-        draft.signals |= PassiveReason::VIDEO;
+}
+
+/// Adds the tab in front and the tabs that play beside it.
+#[derive(Debug)]
+pub struct BrowserStage(SharedTabs);
+
+impl BrowserStage {
+    pub fn new(tabs: SharedTabs) -> Self {
+        Self(tabs)
     }
-    // With an extension its tabs decide, not the browser's sound.
-    draft.heard.retain(|s| !tabs.speaks_for(&s.exe_name));
-    add_playing(tabs, hb, front_tab, draft);
+}
+
+impl Stage for BrowserStage {
+    fn run<'a>(&mut self, hb: &'a Heartbeat, draft: &mut Draft<'a>) {
+        let mut tabs = self.0.lock();
+        if let Some(w) = &hb.window {
+            tabs.note_app(&w.exe_name, &w.exe_path, w.description.as_ref());
+        }
+        for s in hb.audible_others.iter() {
+            tabs.note_app(&s.exe_name, &s.exe_path, s.description.as_ref());
+        }
+        // With an extension its tabs decide, not the browser's sound.
+        draft.heard.retain(|s| !tabs.speaks_for(&s.exe_name));
+        let front = hb.window.as_ref();
+        let front_tab = front.and_then(|w| show_front(&tabs, w, hb.ts_ms, draft));
+        add_playing(&tabs, hb, front_tab, draft);
+    }
+}
+
+/// A video that plays in a visible tab is a passive signal, whatever is in
+/// front.
+#[derive(Debug)]
+pub struct VideoStage(SharedTabs);
+
+impl VideoStage {
+    pub fn new(tabs: SharedTabs) -> Self {
+        Self(tabs)
+    }
+}
+
+impl Stage for VideoStage {
+    fn run<'a>(&mut self, hb: &'a Heartbeat, draft: &mut Draft<'a>) {
+        if self.0.lock().video_playing(hb.ts_ms) {
+            draft.signals |= PassiveReason::VIDEO;
+        }
+    }
 }
 
 /// Adds what the window in front shows; returns the id of its tab.

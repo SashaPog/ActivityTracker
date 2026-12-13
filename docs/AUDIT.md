@@ -367,13 +367,13 @@ Added in R.9 (2026-12-12). Every finding is fixed, has a task in [`TASKS.md`](TA
 | C16 | R.12.1, R.12.6, R.14.3, R.16.3, R.17.3, R.17.4, R.17.7, R.18.1, R.18.2 |
 | C17 | R.14.1, R.14.2, R.14.3, R.17.3 |
 | D1 | R.12.1–R.12.6 |
-| D2 | R.12.5 |
+| D2 | Fixed in R.12.5 |
 | D3 | R.15.3 |
 | D4 | Fixed in R.11.2 |
 | D5 | R.14.2 |
 | D6 | The parts get their use: aliases and quick add in 6.2–6.6, genre in 7.10, categories in 7.1 |
 | A1 | R.15.2, R.15.3, R.15.5–R.15.7, R.17.2 |
-| A2, A3 | Fixed in R.11.1–R.11.4; the engine uses the browser and signals crates until R.12.5 |
+| A2, A3 | Fixed in R.11.1–R.11.4, the last of it (engine → browser, signals) in R.12.5 |
 | A4 | R.18.1, R.18.2 |
 | A5 | R.13.1, R.13.2 |
 | A6 | Fixed in R.11.1 |

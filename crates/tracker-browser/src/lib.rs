@@ -1,5 +1,5 @@
 //! Browser integration (SPEC §7): the extension's messages, the connected
-//! instances, which tab a window shows, the pipe server and the registration
+//! instances, which tab a window shows and which play, the pipe server and the registration
 //! of the native host. `native-host` uses this crate alone.
 #![forbid(unsafe_code)]
 
@@ -8,6 +8,7 @@ pub mod hub;
 pub mod pipe_server;
 pub mod protocol;
 pub mod registration;
+pub mod stage;
 pub mod tabs;
 
 /// What `native-host` needs besides the protocol.

@@ -140,23 +140,16 @@ fn start_server(app: &AppHandle, flavour: Flavour, hub: &Arc<BrowserHub>) {
             return;
         }
     };
-    // A sink per event, not one held for good: the runtime's shutdown
-    // waits until every sink is dropped.
-    let events_app = app.clone();
-    let on_event = Arc::new(move |ev: BrowserEvent| {
-        let sink = events_app
-            .try_state::<crate::Tracker>()
-            .and_then(|t| t.runtime.lock().ok()?.as_ref()?.event_sink());
-        if let Some(sink) = sink {
-            sink.send_browser(ev);
-        }
-    });
+    let Some(tabs) = app.try_state::<crate::Tracker>().map(|t| t.tabs.clone()) else {
+        tracing::error!("no tracker; browser pipe not started");
+        return;
+    };
     if let Err(e) = tracker_browser::pipe_server::spawn(
         flavour.pipe_name(&sid),
         &sid,
         Arc::clone(hub),
         Arc::new(SystemClock::new()),
-        on_event,
+        Arc::new(move |ev: BrowserEvent| tabs.on_event(&ev)),
     ) {
         tracing::error!(error = %e, "browser pipe thread not started");
     }

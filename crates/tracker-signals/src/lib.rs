@@ -4,6 +4,7 @@
 #![forbid(unsafe_code)]
 
 pub mod audio;
+pub mod background;
 pub mod cover;
 pub mod gamepad;
 pub mod idle;

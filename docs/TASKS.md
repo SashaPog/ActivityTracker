@@ -321,7 +321,7 @@ Design: `docs/TARGET-ARCHITECTURE.md`. For every task below:
 
 ### Step 2: crates
 
-Only moves. The new crates are in `crates/`. Until R.12.5 the engine still depends on `tracker-browser` and `tracker-signals`, because the old collector calls them.
+Only moves. The new crates are in `crates/`. Until R.12.5 the engine still depended on `tracker-browser` and `tracker-signals`.
 
 - [x] **R.11.1 Break the cycles first, inside `tracker-core` (A2, A3, A6, C5, C14).** M. Source traits, event types and snapshot types leave the runtime and collector. The shell creates the Win32 sources, not the runtime. Site and URL rules leave `browser`. One browser list; migration 002 stays as it is. The shared error type lets go of SQLite: the store gets an error type of its own, because a crate can't add a conversion between two foreign types. `model.rs` is split by topic. Unused `duration_ms` is removed.
   *Baseline:* −3: `max-file-lines` of `model.rs` and `runtime.rs` (S11), a copy between `overlay/view.rs` and `stats/today.rs` that was only similar imports (C17).
@@ -372,7 +372,7 @@ The recorded days (R.10.2) give the same rows after each task.
 - [x] **R.12.4 `Draft`, the privacy gate, `Dictionary` (D1).** M. Names get an id only as a `Cleared` sample, and only the gate makes one. For now it handles incognito windows.
   *Baseline:* no entry gone yet; the numbers of `Collector` fall.
   *Done when:* a test that must not compile shows that a draft can't reach the dictionary; background layers pass the gate too; recorded days equal; all tests green, `check:all` passes.
-- [ ] **R.12.5 Stages: browser, video, background (D1, D2, S6, S7).** M. The shell passes them in, so the engine no longer depends on them. Tabs reach the browser stage through a small lock of fixed size, not through the collector's channel.
+- [x] **R.12.5 Stages: browser, video, background (D1, D2, S6, S7).** M. The shell passes them in, so the engine no longer depends on them. Tabs reach the browser stage through a small lock of fixed size, not through the collector's channel.
   *Baseline:* −3: two entries of `process_heartbeat` (S7), `BrowserTabs::on_event` (S9).
   *Done when:* the engine depends only on `tracker-base` and `tracker-store`; its tests also run without any stage; recorded days equal; all tests green, `check:all` passes.
 - [ ] **R.12.6 `LiveView` and the message loop (D1, S5, S7, S11, C14).** M.

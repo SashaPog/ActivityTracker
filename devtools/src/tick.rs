@@ -6,9 +6,12 @@ use std::time::{Duration, Instant};
 
 use rusqlite::Connection;
 use tracker_base::model::{AudioSource, Heartbeat, Rect, SideWindow, WindowInfo};
+use tracker_base::stage::Stage;
 use tracker_browser::hub::{BrowserEvent, BrowserEventKind, ConnId};
 use tracker_browser::protocol::ExtMessage;
+use tracker_browser::stage::{BrowserStage, SharedTabs, VideoStage};
 use tracker_engine::collector::Collector;
+use tracker_signals::background::Background;
 use tracker_store::Result;
 
 const T0: i64 = 1_765_000_000_000;
@@ -97,8 +100,15 @@ fn tab(s: i64) -> ExtMessage {
 /// memory and the live snapshot included.
 pub fn collector_tick() -> Result<Duration> {
     let others = background();
-    let mut collector: Collector<Connection> = Collector::new(tracker_store::open_in_memory()?);
-    collector.on_browser_event(&BrowserEvent {
+    let tabs = SharedTabs::default();
+    let stages: Vec<Box<dyn Stage>> = vec![
+        Box::new(BrowserStage::new(tabs.clone())),
+        Box::new(VideoStage::new(tabs.clone())),
+        Box::<Background>::default(),
+    ];
+    let mut collector: Collector<Connection> =
+        Collector::with_stages(tracker_store::open_in_memory()?, stages);
+    tabs.on_event(&BrowserEvent {
         conn: CONN,
         received_ms: T0,
         kind: BrowserEventKind::Connected,
@@ -108,13 +118,13 @@ pub fn collector_tick() -> Result<Duration> {
         ext_version: "0.5.0".into(),
         incognito_allowed: None,
     };
-    collector.on_browser_event(&browser(0, hello));
+    tabs.on_event(&browser(0, hello));
     let beats: Vec<Heartbeat> = (0..TICKS).map(|s| heartbeat(s, &others)).collect();
 
     let start = Instant::now();
     for (s, hb) in (0..).zip(&beats) {
         if s % 160 == 40 {
-            collector.on_browser_event(&browser(s, tab(s)));
+            tabs.on_event(&browser(s, tab(s)));
         }
         collector.on_heartbeat(hb)?;
         std::hint::black_box(collector.live_snapshot());

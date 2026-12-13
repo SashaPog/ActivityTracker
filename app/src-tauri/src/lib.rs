@@ -20,6 +20,7 @@ use std::sync::Mutex;
 use rusqlite::Connection;
 use tauri::{Manager, RunEvent};
 use tracker_base::flavour::Flavour;
+use tracker_browser::stage::SharedTabs;
 use tracker_engine::runtime::Runtime;
 
 /// Log folder inside `app_local_data_dir` (SPEC §10).
@@ -33,6 +34,8 @@ pub(crate) struct Tracker {
     pub(crate) reader: Mutex<Connection>,
     /// The database file, for the rare commands that write.
     pub(crate) db_path: PathBuf,
+    /// What the browser extensions say, on its way to the tracker.
+    pub(crate) tabs: SharedTabs,
 }
 
 /// Logs at info level to the size-rotated `logs/tracker.log` in `dir`, and
@@ -71,8 +74,9 @@ fn init_logging(dir: &Path) {
 /// Starts tracking into `db_path`. The writer opens (and migrates) the file
 /// first, so the reader can open it afterwards.
 fn start_tracker(db_path: &Path) -> tracker_store::Result<Tracker> {
+    let tabs = SharedTabs::default();
     #[cfg(windows)]
-    let runtime = Some(sources::start(db_path)?);
+    let runtime = Some(sources::start(db_path, &tabs)?);
     #[cfg(not(windows))]
     let runtime: Option<Runtime> = {
         tracing::warn!("tracking is only supported on Windows");
@@ -84,6 +88,7 @@ fn start_tracker(db_path: &Path) -> tracker_store::Result<Tracker> {
         runtime: Mutex::new(runtime),
         reader: Mutex::new(reader),
         db_path: db_path.to_path_buf(),
+        tabs,
     })
 }
 

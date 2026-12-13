@@ -5,6 +5,10 @@ use std::sync::Arc;
 /// One heartbeat covers `[ts_ms, ts_ms + HEARTBEAT_MS)` (SPEC §3.1).
 pub const HEARTBEAT_MS: i64 = 1000;
 
+/// How recent synthetic input must be for an AFK crossing to be logged with
+/// it (SPEC §2.2.1).
+pub const SYNTHETIC_RECENT_MS: i64 = 60_000;
+
 /// Screen rectangle in physical pixels.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
 pub struct Rect {
@@ -88,6 +92,13 @@ impl Heartbeat {
     pub fn input_ms(&self) -> i64 {
         self.last_gamepad_ms
             .map_or(self.last_input_ms, |g| g.max(self.last_input_ms))
+    }
+
+    /// The age of the synthetic input if it is recent enough to mention when
+    /// time turns AFK; `None` otherwise.
+    pub fn recent_synthetic_age(&self) -> Option<i64> {
+        let age = self.ts_ms.saturating_sub(self.last_synthetic_ms?);
+        (0..=SYNTHETIC_RECENT_MS).contains(&age).then_some(age)
     }
 }
 

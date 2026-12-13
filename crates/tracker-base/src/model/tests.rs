@@ -224,3 +224,28 @@ fn heartbeat_input_ms_takes_latest_of_keyboard_and_gamepad() {
     hb.last_gamepad_ms = Some(T0 - 9000);
     assert_eq!(hb.input_ms(), T0 - 5000);
 }
+
+#[test]
+fn recent_synthetic_is_within_the_last_minute() {
+    let mut hb = Heartbeat {
+        ts_ms: 100_000,
+        mono_ms: 0,
+        window: None,
+        last_input_ms: 0,
+        last_gamepad_ms: None,
+        last_synthetic_ms: None,
+        audio_focused: false,
+        fullscreen: false,
+        mic_active: false,
+        audible_others: Arc::default(),
+    };
+    let mut age = |last_synthetic_ms| {
+        hb.last_synthetic_ms = last_synthetic_ms;
+        hb.recent_synthetic_age()
+    };
+    assert_eq!(age(None), None);
+    assert_eq!(age(Some(100_000)), Some(0));
+    assert_eq!(age(Some(40_000)), Some(60_000));
+    assert_eq!(age(Some(39_999)), None);
+    assert_eq!(age(Some(100_500)), None, "future");
+}

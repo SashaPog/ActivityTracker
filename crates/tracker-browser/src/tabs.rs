@@ -1,6 +1,6 @@
 //! Which tab a browser window in front shows (SPEC §7.4).
 //!
-//! The collector keeps the last event of each connected extension instance
+//! The app keeps the last event of each connected extension instance
 //! (one per browser profile). For a browser window in front, over the
 //! instances of that browser (task 4.12):
 //! 1. the window title starts with an instance's last tab title → that tab
@@ -100,6 +100,64 @@ struct Instance {
     video_end_ms: Option<i64>,
 }
 
+impl Instance {
+    fn on_message(&mut self, msg: &ExtMessage, at_ms: i64) {
+        match msg {
+            ExtMessage::Hello { browser, .. } => {
+                self.browser = Some(clean_browser_name(browser));
+            }
+            ExtMessage::Tab {
+                tab_id,
+                url,
+                title,
+                audible,
+                ..
+            } => {
+                self.last = Some(Last::Tab(Tab {
+                    tab_id: *tab_id,
+                    url: url.clone(),
+                    title: title.clone(),
+                    audible: *audible,
+                    received_ms: at_ms,
+                }));
+            }
+            ExtMessage::FocusNone { .. } => self.last = Some(Last::FocusNone(at_ms)),
+            ExtMessage::Incognito { .. } => self.last = Some(Last::Incognito(at_ms)),
+            ExtMessage::Audible { tabs } => self.set_playing(tabs, at_ms),
+            ExtMessage::Video { playing } => {
+                if self.video && !playing {
+                    self.video_end_ms = Some(at_ms);
+                }
+                self.video = *playing;
+            }
+            ExtMessage::GetStatus { .. } => self.popup_ms = Some(at_ms),
+            _ => {}
+        }
+    }
+
+    /// The tabs that play from now on; one whose video just stopped notes
+    /// when.
+    fn set_playing(&mut self, tabs: &[AudibleTab], at_ms: i64) {
+        let before = std::mem::take(&mut self.playing);
+        self.playing = tabs
+            .iter()
+            .map(|tab| {
+                let old = before.iter().find(|p| p.tab.tab_id == tab.tab_id);
+                let video_end_ms = match old {
+                    _ if tab.video => None,
+                    Some(p) if p.tab.video => Some(at_ms),
+                    Some(p) => p.video_end_ms,
+                    None => None,
+                };
+                Playing {
+                    tab: tab.clone(),
+                    video_end_ms,
+                }
+            })
+            .collect();
+    }
+}
+
 /// What a browser window in front shows.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Attribution<'a> {
@@ -130,61 +188,7 @@ impl BrowserTabs {
             }
             BrowserEventKind::Message(msg) => {
                 let inst = self.instances.entry(ev.conn).or_default();
-                match msg {
-                    ExtMessage::Hello { browser, .. } => {
-                        inst.browser = Some(clean_browser_name(browser));
-                    }
-                    ExtMessage::Tab {
-                        tab_id,
-                        url,
-                        title,
-                        audible,
-                        ..
-                    } => {
-                        inst.last = Some(Last::Tab(Tab {
-                            tab_id: *tab_id,
-                            url: url.clone(),
-                            title: title.clone(),
-                            audible: *audible,
-                            received_ms: ev.received_ms,
-                        }));
-                    }
-                    ExtMessage::FocusNone { .. } => {
-                        inst.last = Some(Last::FocusNone(ev.received_ms));
-                    }
-                    ExtMessage::Incognito { .. } => {
-                        inst.last = Some(Last::Incognito(ev.received_ms));
-                    }
-                    ExtMessage::Audible { tabs } => {
-                        let before = std::mem::take(&mut inst.playing);
-                        inst.playing = tabs
-                            .iter()
-                            .map(|tab| {
-                                let old = before.iter().find(|p| p.tab.tab_id == tab.tab_id);
-                                let video_end_ms = match old {
-                                    _ if tab.video => None,
-                                    Some(p) if p.tab.video => Some(ev.received_ms),
-                                    Some(p) => p.video_end_ms,
-                                    None => None,
-                                };
-                                Playing {
-                                    tab: tab.clone(),
-                                    video_end_ms,
-                                }
-                            })
-                            .collect();
-                    }
-                    ExtMessage::Video { playing } => {
-                        if inst.video && !playing {
-                            inst.video_end_ms = Some(ev.received_ms);
-                        }
-                        inst.video = *playing;
-                    }
-                    ExtMessage::GetStatus { .. } => {
-                        inst.popup_ms = Some(ev.received_ms);
-                    }
-                    _ => {}
-                }
+                inst.on_message(msg, ev.received_ms);
             }
         }
     }

@@ -8,6 +8,9 @@ use tracker_base::model::SegmentId;
 use tracker_base::model::{
     Clock, FakeClock, IdleRules, Rect, SiteId, SystemEventKind, TitleId, UrlId, WindowInfo,
 };
+use tracker_browser::hub::BrowserEvent;
+use tracker_browser::stage::{BrowserStage, SharedTabs, VideoStage};
+use tracker_signals::background::Background;
 use tracker_store::open_in_memory;
 use tracker_store::repo;
 
@@ -36,6 +39,8 @@ fn window(exe: &str, title: &str) -> WindowInfo {
 struct Harness<S = Connection> {
     clock: FakeClock,
     collector: Collector<S>,
+    /// What the extensions say; only used with [`modules`].
+    tabs: SharedTabs,
     last_input_ms: i64,
     /// Passive signals of the following heartbeats.
     audio: bool,
@@ -44,9 +49,26 @@ struct Harness<S = Connection> {
     others: std::sync::Arc<[tracker_base::model::AudioSource]>,
 }
 
+/// The stages of all modules, as the app plugs them in.
+fn modules(tabs: &SharedTabs) -> Vec<Box<dyn Stage>> {
+    vec![
+        Box::new(BrowserStage::new(tabs.clone())),
+        Box::new(VideoStage::new(tabs.clone())),
+        Box::<Background>::default(),
+    ]
+}
+
 impl Harness {
+    /// The engine alone, without any stage.
     fn new() -> Self {
         Harness::with_store(open_in_memory().expect("db"))
+    }
+
+    /// With the stages of all modules.
+    fn with_modules() -> Self {
+        let mut h = Self::new();
+        h.collector.stages = modules(&h.tabs);
+        h
     }
 }
 
@@ -55,6 +77,7 @@ impl<S: SegmentStore> Harness<S> {
         Self {
             clock: FakeClock::new(T0),
             collector: Collector::new(store),
+            tabs: SharedTabs::default(),
             last_input_ms: T0,
             audio: false,
             fullscreen: false,
@@ -522,7 +545,7 @@ fn case16_a_silent_video_is_passive_whatever_is_in_front() {
         (window("code.exe", "x"), 180),
         (window("aion2.exe", "Game"), 60),
     ] {
-        let mut h = Harness::new();
+        let mut h = Harness::with_modules();
         h.hello();
         h.tab("https://www.youtube.com/watch?v=a", "Song - YouTube");
         h.video(true);
@@ -548,7 +571,7 @@ fn case16_a_silent_video_is_passive_whatever_is_in_front() {
 /// once, then only keepalives.
 #[test]
 fn seven_minutes_of_muted_video_in_the_focused_tab_are_passive() {
-    let mut h = Harness::new();
+    let mut h = Harness::with_modules();
     let w = chrome("Song - YouTube");
     h.hello();
     h.tab("https://www.youtube.com/watch?v=a", "Song - YouTube");
@@ -570,7 +593,7 @@ fn seven_minutes_of_muted_video_in_the_focused_tab_are_passive() {
 /// monitor reports `focus_none`, its video goes on.
 #[test]
 fn a_video_in_a_window_without_focus_is_passive_for_the_app_in_front() {
-    let mut h = Harness::new();
+    let mut h = Harness::with_modules();
     h.hello();
     h.tab("https://www.youtube.com/watch?v=a", "Song - YouTube");
     h.video(true);
@@ -591,7 +614,7 @@ fn a_video_in_a_window_without_focus_is_passive_for_the_app_in_front() {
 
 #[test]
 fn case17_a_paused_fullscreen_video_is_afk() {
-    let mut h = Harness::new();
+    let mut h = Harness::with_modules();
     let w = chrome("Song - YouTube");
     h.hello();
     h.tab("https://www.youtube.com/watch?v=a", "Song - YouTube");
@@ -649,7 +672,7 @@ fn the_default_cap_is_three_hours() {
 
 #[test]
 fn policy_none_ignores_every_signal_and_is_picked_up_while_running() {
-    let mut h = Harness::new();
+    let mut h = Harness::with_modules();
     let w = window("vlc.exe", "x");
     h.hello();
     h.video(true);
@@ -1663,7 +1686,7 @@ impl Harness {
 
 #[test]
 fn case14_a_video_on_monitor_2_is_bg_watch_and_the_editor_stays_active() {
-    let mut h = Harness::new();
+    let mut h = Harness::with_modules();
     let code = window("code.exe", "x");
     h.others = [source(
         "vlc.exe",
@@ -1691,7 +1714,7 @@ fn case14_a_video_on_monitor_2_is_bg_watch_and_the_editor_stays_active() {
 
 #[test]
 fn sound_without_a_window_on_another_monitor_is_bg_audio() {
-    let mut h = Harness::new();
+    let mut h = Harness::with_modules();
     let code = window("code.exe", "x");
     // Behind the editor, then minimized: the same time goes on.
     h.others = [source("music.exe", &[(9, 1, 50, "Song A")])].into();
@@ -1723,7 +1746,7 @@ fn sound_without_a_window_on_another_monitor_is_bg_audio() {
 
 #[test]
 fn the_app_in_front_is_not_its_own_background() {
-    let mut h = Harness::new();
+    let mut h = Harness::with_modules();
     let mut vlc = source("vlc.exe", &[(1, 1, 50, "Film"), (2, 2, 10, "Playlist")]);
     vlc.focused = true;
     h.others = [vlc].into();
@@ -1733,7 +1756,7 @@ fn the_app_in_front_is_not_its_own_background() {
 
 #[test]
 fn background_stops_while_away_and_paused() {
-    let mut h = Harness::new();
+    let mut h = Harness::with_modules();
     let code = window("code.exe", "x");
     h.others = [source("music.exe", &[])].into();
     h.ticks(5, Some(&code), true);
@@ -1757,7 +1780,7 @@ fn background_stops_while_away_and_paused() {
 
 #[test]
 fn background_goes_on_while_passive_and_afk() {
-    let mut h = Harness::new();
+    let mut h = Harness::with_modules();
     let code = window("code.exe", "x");
     h.others = [source("music.exe", &[])].into();
     h.tick(Some(&code), true);
@@ -1782,7 +1805,7 @@ const SONG: (i64, &str, &str) = (7, "https://www.youtube.com/watch?v=a", "Song -
 
 #[test]
 fn a_background_tab_is_bg_audio_with_its_site() {
-    let mut h = Harness::new();
+    let mut h = Harness::with_modules();
     h.hello();
     h.tab("https://github.com/", "GitHub"); // tab 1, in front
     h.audible(&[(1, "https://github.com/", "GitHub"), SONG]);
@@ -1814,7 +1837,7 @@ fn layers(rows: &[BgRow]) -> Vec<(&str, i64, i64)> {
 /// A harness with Chrome known (it was in front once, at 0 s) and its
 /// extension connected.
 fn with_chrome() -> Harness {
-    let mut h = Harness::new();
+    let mut h = Harness::with_modules();
     h.hello();
     h.tab("https://github.com/", "GitHub");
     h.tick(Some(&chrome("GitHub")), true);
@@ -1873,7 +1896,7 @@ fn watching_and_listening_at_once_are_one_source_each() {
 fn music_players_are_never_watched() {
     let code = window("code.exe", "x");
     for exe in ["spotify.exe", "foobar2000.exe", "aimp.exe"] {
-        let mut h = Harness::new();
+        let mut h = Harness::with_modules();
         h.others = [source(exe, &[(9, 2, 50, "Song")])].into();
         h.ticks(5, Some(&code), true);
         assert_eq!(h.bg_rows(), [bg("bg_audio", (0, 5), exe, None, None)]);
@@ -1958,7 +1981,7 @@ fn with_an_extension_unreported_browser_sound_is_not_recorded() {
     // E.g. an incognito window: neither its sound nor its title.
     let code = window("code.exe", "x");
     let w = (9, 2, 50, "Secret - Google Chrome");
-    let mut h = Harness::new();
+    let mut h = Harness::with_modules();
     h.hello();
     h.others = [source("chrome.exe", &[w])].into();
     h.ticks(5, Some(&code), true);
@@ -1969,6 +1992,28 @@ fn with_an_extension_unreported_browser_sound_is_not_recorded() {
     assert_eq!(
         h.bg_rows(),
         [bg("bg_audio", (5, 10), "chrome.exe", None, None)]
+    );
+}
+
+/// Without any module the engine records apps and other windows' titles, but
+/// nothing a module would have to confirm or choose.
+#[test]
+fn without_stages_there_are_no_sites_and_no_background() {
+    let mut h = Harness::new();
+    h.others = [source("vlc.exe", &[(9, 2, 50, "Film")])].into();
+    h.hello();
+    h.tab("https://github.com/", "GitHub");
+    h.video(true);
+    h.ticks(10, Some(&chrome("GitHub")), true);
+    h.ticks(190, Some(&window("code.exe", "a.rs")), false);
+    assert!(h.bg_rows().is_empty());
+    assert_eq!(
+        h.rows(),
+        [
+            (0, 9000, "active".into(), Some("chrome.exe".into()), None),
+            (9000, 10_000, "afk".into(), Some("chrome.exe".into()), None),
+            row(10, 200, "afk", "code.exe", "a.rs"),
+        ]
     );
 }
 
@@ -2058,8 +2103,9 @@ mod invariant {
             .expect("rows")
     }
 
-    /// Runs the script; with `background`, a player is heard on
-    /// another monitor and one without a window.
+    /// Runs the script; with `background`, all modules are on, a player is
+    /// heard on another monitor and one without a window. Without it the
+    /// engine runs alone.
     fn run(ops: &[Op], background: bool) -> Harness {
         let windows = [
             None,
@@ -2067,7 +2113,11 @@ mod invariant {
             Some(window("code.exe", "b.rs - Code")),
             Some(window("aion2.exe", "Game")),
         ];
-        let mut h = Harness::new();
+        let mut h = if background {
+            Harness::with_modules()
+        } else {
+            Harness::new()
+        };
         if background {
             h.others = [
                 source("vlc.exe", &[(9, 2, 50, "Film")]),
@@ -2559,7 +2609,7 @@ impl Harness {
             received_ms: self.clock.now_ms(),
             kind,
         };
-        self.collector.on_browser_event(&ev);
+        self.tabs.on_event(&ev);
     }
 
     fn hello(&mut self) {
@@ -2627,7 +2677,7 @@ fn web(start: i64, end: i64, site: &str, url: &str, title: &str) -> WebRow {
 
 #[test]
 fn switching_tabs_stores_separate_segments_with_sites() {
-    let mut h = Harness::new();
+    let mut h = Harness::with_modules();
     h.hello();
     h.tab("https://www.youtube.com/watch?v=a&t=5", "Song - YouTube");
     h.ticks(3, Some(&chrome("Song - YouTube")), true);
@@ -2656,7 +2706,7 @@ fn switching_tabs_stores_separate_segments_with_sites() {
 
 #[test]
 fn two_videos_in_one_tab_are_two_urls() {
-    let mut h = Harness::new();
+    let mut h = Harness::with_modules();
     h.hello();
     h.tab("https://www.youtube.com/watch?v=one&si=x", "One - YouTube");
     h.ticks(2, Some(&chrome("One - YouTube")), true);
@@ -2707,7 +2757,7 @@ fn without_an_extension_no_browser_title_is_stored() {
 /// Task R.0.2: an incognito window in front before its report arrives.
 #[test]
 fn a_late_incognito_report_leaks_no_title() {
-    let mut h = Harness::new();
+    let mut h = Harness::with_modules();
     h.hello();
     // Connected, no tab reported yet.
     h.ticks(1, Some(&chrome("Secret")), true);
@@ -2739,7 +2789,7 @@ fn a_late_incognito_report_leaks_no_title() {
 
 #[test]
 fn stale_tab_data_stores_no_window_title() {
-    let mut h = Harness::new();
+    let mut h = Harness::with_modules();
     h.hello();
     h.tab("https://a.example/", "A");
     // A different window title, and the tab data is 2 s old by the 3rd tick.
@@ -2753,7 +2803,7 @@ fn stale_tab_data_stores_no_window_title() {
 
 #[test]
 fn private_browsing_stores_no_title_or_url() {
-    let mut h = Harness::new();
+    let mut h = Harness::with_modules();
     h.hello();
     h.tab("https://a.example/", "A");
     h.browser(BrowserEventKind::Message(ExtMessage::Incognito { ts: 0 }));
@@ -2772,7 +2822,7 @@ fn private_browsing_stores_no_title_or_url() {
 /// site data" without a title, not private time.
 #[test]
 fn browser_dialogs_are_not_private_time() {
-    let mut h = Harness::new();
+    let mut h = Harness::with_modules();
     h.hello();
     h.tab("https://a.example/", "A");
     h.browser(BrowserEventKind::Message(ExtMessage::Incognito { ts: 0 }));
@@ -2796,7 +2846,7 @@ fn browser_dialogs_are_not_private_time() {
 /// it) is "No site data", not private, and its title is not stored.
 #[test]
 fn an_unreported_browser_window_stores_no_title() {
-    let mut h = Harness::new();
+    let mut h = Harness::with_modules();
     h.hello();
     h.tab("https://a.example/", "A");
     h.browser(BrowserEventKind::Message(ExtMessage::FocusNone { ts: 0 }));
@@ -2813,7 +2863,7 @@ fn an_unreported_browser_window_stores_no_title() {
 /// Task 4.10.3: a tab title's notification counter is not stored.
 #[test]
 fn tab_titles_are_stored_without_notification_counters() {
-    let mut h = Harness::new();
+    let mut h = Harness::with_modules();
     h.hello();
     h.tab("https://www.youtube.com/watch?v=a", "(170) Song - YouTube");
     h.ticks(2, Some(&chrome("(170) Song - YouTube")), true);
@@ -2835,7 +2885,7 @@ fn tab_titles_are_stored_without_notification_counters() {
 
 #[test]
 fn browser_pages_belong_to_the_browser_site() {
-    let mut h = Harness::new();
+    let mut h = Harness::with_modules();
     h.hello();
     h.tab("chrome://settings/", "Settings");
     h.ticks(1, Some(&chrome("Settings")), true);

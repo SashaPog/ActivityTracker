@@ -15,10 +15,11 @@ use tracker_base::model::{
 use tracker_base::test_support::rng::Rng;
 use tracker_browser::hub::{BrowserEvent, BrowserEventKind, ConnId};
 use tracker_browser::protocol::ExtMessage;
+use tracker_browser::stage::SharedTabs;
 use tracker_store::Result;
 use tracker_store::{open_in_memory, repo, settings};
 
-use super::super::T0;
+use super::super::{T0, modules};
 use super::Recorded;
 use super::cases::{self, CASES};
 use super::output::{self, Fingerprint, Names};
@@ -82,6 +83,7 @@ pub struct Day {
     /// The passive cap is 1 h today, not 3 h.
     pub short_cap: bool,
     collector: Collector<Store>,
+    tabs: SharedTabs,
     ticks: u64,
     cases: BTreeSet<&'static str>,
     names: Names,
@@ -107,10 +109,12 @@ impl Day {
             let policy = Some(PassivePolicy::None);
             repo::set_app_idle(&db, slack, Some(45), policy).expect("rules");
         }
-        let mut collector = Collector::new(Store {
+        let store = Store {
             db,
             rewrites: Vec::new(),
-        });
+        };
+        let tabs = SharedTabs::default();
+        let mut collector = Collector::with_stages(store, modules(&tabs));
         if short_cap {
             collector.set_passive_cap_hours(1);
         }
@@ -126,6 +130,7 @@ impl Day {
             conns: BTreeSet::new(),
             short_cap,
             collector,
+            tabs,
             ticks: 0,
             cases: BTreeSet::new(),
             names: Names::default(),
@@ -199,7 +204,7 @@ impl Day {
     }
 
     pub fn browser(&mut self, conn: ConnId, kind: BrowserEventKind) {
-        self.collector.on_browser_event(&BrowserEvent {
+        self.tabs.on_event(&BrowserEvent {
             conn,
             received_ms: self.clock.now_ms(),
             kind,

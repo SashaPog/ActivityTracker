@@ -14,6 +14,7 @@ tracker-base.workspace = true
 tracker-browser.workspace = true
 tracker-engine.workspace = true
 tracker-overlay.workspace = true
+tracker-signals.workspace = true
 tracker-stats.workspace = true
 tracker-store.workspace = true
 tracker-win.workspace = true

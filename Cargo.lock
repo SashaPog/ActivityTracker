@@ -756,6 +756,7 @@ dependencies = [
  "tracker-browser",
  "tracker-engine",
  "tracker-overlay",
+ "tracker-signals",
  "tracker-stats",
  "tracker-store",
  "tracker-win",

@@ -1,10 +1,14 @@
 //! Background layers (SPEC §3.3): chooses what is recorded beside the window
 //! in front. Never touches the `main` layer.
+//!
+//! Runs after the browser stage: where an extension is connected, that one
+//! says which tabs play and takes the browser out of the apps that are heard.
 
 use tracker_base::browsers::names_of;
 use tracker_base::draft::{Beside, Draft, Names, PlayingTab};
 use tracker_base::model::is_music_url;
 use tracker_base::model::{AudioSource, Heartbeat, MUSIC_EXES, PassiveReason, WindowInfo};
+use tracker_base::stage::Stage;
 
 /// Remembers what each layer recorded last.
 #[derive(Debug, Default)]
@@ -13,7 +17,7 @@ pub struct Background {
     audio: Option<Names<'static>>,
 }
 
-impl Background {
+impl Stage for Background {
     /// Chooses what each background layer records for `hb`, from the apps
     /// that are heard and the tabs that play.
     ///
@@ -24,7 +28,7 @@ impl Background {
     ///
     /// One source per layer: what can be heard before a silent video, then the
     /// one already recorded, then the first.
-    pub fn run<'a>(&mut self, hb: &'a Heartbeat, draft: &mut Draft<'a>) {
+    fn run<'a>(&mut self, hb: &'a Heartbeat, draft: &mut Draft<'a>) {
         let tabs = std::mem::take(&mut draft.playing_tabs).into_iter();
         let apps = std::mem::take(&mut draft.heard).into_iter();
         let candidates = tabs

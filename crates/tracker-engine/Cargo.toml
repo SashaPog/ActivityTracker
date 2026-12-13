@@ -10,15 +10,15 @@ license.workspace = true
 rusqlite.workspace = true
 tracing.workspace = true
 tracker-base.workspace = true
-# Until R.12.5, when both become stages the shell plugs in.
-tracker-browser.workspace = true
-tracker-signals.workspace = true
 tracker-store.workspace = true
 
 [dev-dependencies]
 chrono.workspace = true
 proptest.workspace = true
 tracker-base = { workspace = true, features = ["test-support"] }
+# The stages, as the shell plugs them in.
+tracker-browser.workspace = true
+tracker-signals.workspace = true
 tracker-stats.workspace = true
 
 [lints]

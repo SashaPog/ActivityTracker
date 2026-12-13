@@ -9,7 +9,6 @@
 //! store and cached.
 
 use tracker_base::model::{AppId, Heartbeat, IdleRules, PassiveReason, SampleKey, Segment, State};
-use tracker_signals::input::recent_synthetic_age;
 use tracker_store::{Result, SegmentStore};
 
 use super::pending::{Pending, PendingRun};
@@ -161,7 +160,7 @@ impl IdleJudge {
         let exe = || hb.window.as_ref().map_or("<none>", |w| w.exe_name.as_str());
         if v.crossing
             && v.state == State::Afk
-            && let Some(synthetic_age_ms) = recent_synthetic_age(hb.ts_ms, hb.last_synthetic_ms)
+            && let Some(synthetic_age_ms) = hb.recent_synthetic_age()
         {
             tracing::info!(
                 exe = exe(),
