@@ -1,17 +1,14 @@
 //! Background layers (SPEC §3.3): what plays next to the window in front.
 //!
 //! Pure. [`pick`] chooses at most one source per layer from a heartbeat's
-//! audible apps and the extensions' playing tabs; a [`BgLayer`] merges
+//! audible apps and the extensions' playing tabs; a [`SideTrack`] merges
 //! the choice into segments. Neither touches the `main` layer.
 
 use tracker_base::browsers::names_of;
-use tracker_base::model::{
-    Heartbeat, Layer, MUSIC_EXES, PassiveReason, SampleKey, Segment, SegmentId, is_music_url,
-};
+use tracker_base::model::{Heartbeat, MUSIC_EXES, PassiveReason, is_music_url};
 use tracker_browser::tabs::{BrowserTabs, PlayingTab};
-use tracker_store::Result;
 
-use crate::collector::merger::{Merge, Merger};
+use super::side_tracks::SideTracks;
 
 /// What plays in the background, borrowed from this tick's inputs.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -30,7 +27,7 @@ pub struct BgRef<'a> {
 }
 
 impl BgRef<'_> {
-    fn reason(&self) -> PassiveReason {
+    pub fn reason(&self) -> PassiveReason {
         let mut reason = PassiveReason::NONE;
         if self.sound {
             reason |= PassiveReason::AUDIO;
@@ -44,25 +41,6 @@ impl BgRef<'_> {
 
 fn is_browser(exe_lower: &str) -> bool {
     !names_of(exe_lower).is_empty()
-}
-
-/// An owned [`BgRef`] with the key it was stored under.
-#[derive(Debug)]
-struct Known {
-    exe_name: String,
-    exe_path: String,
-    url: Option<String>,
-    title: String,
-    key: SampleKey,
-}
-
-impl Known {
-    fn matches(&self, r: &BgRef<'_>) -> bool {
-        self.title == r.title
-            && self.url.as_deref() == r.url
-            && self.exe_name == r.exe_name
-            && self.exe_path == r.exe_path
-    }
 }
 
 /// The choice for each layer.
@@ -88,17 +66,16 @@ pub fn pick<'a>(
     hb: &'a Heartbeat,
     browsers: &'a BrowserTabs,
     front_tab: Option<i64>,
-    watch_layer: &BgLayer,
-    audio_layer: &BgLayer,
+    recorded: &SideTracks,
 ) -> Picks<'a> {
     let front = hb.window.as_ref();
     let mut watch: Option<BgRef<'a>> = None;
     let mut audio: Option<BgRef<'a>> = None;
     let mut add = |r: BgRef<'a>, seen: bool| {
         let (best, layer) = if seen {
-            (&mut watch, watch_layer)
+            (&mut watch, recorded.watch())
         } else {
-            (&mut audio, audio_layer)
+            (&mut audio, recorded.audio())
         };
         let rank = |r: &BgRef<'_>| (r.sound, layer.known_key(r).is_some());
         if best.as_ref().is_none_or(|b| rank(&r) > rank(b)) {
@@ -152,106 +129,4 @@ pub fn pick<'a>(
         add(r, window.is_some());
     }
     Picks { watch, audio }
-}
-
-/// One background layer: its open segment and the source behind it.
-#[derive(Debug)]
-pub struct BgLayer {
-    layer: Layer,
-    merger: Merger,
-    /// `end_ms` of the open segment as last written.
-    written_end_ms: i64,
-    known: Option<Known>,
-    /// `[start, end)` of the recorded time from the live snapshot's settled
-    /// point on (older spans are dropped by [`BgLayer::forget_before`]).
-    recent: Vec<(i64, i64)>,
-}
-
-impl BgLayer {
-    pub fn new(layer: Layer) -> Self {
-        Self {
-            layer,
-            merger: Merger::new(),
-            written_end_ms: i64::MIN,
-            known: None,
-            recent: Vec::new(),
-        }
-    }
-
-    pub const fn layer(&self) -> Layer {
-        self.layer
-    }
-
-    /// The key `r` was stored under, if it is what was recorded last: a
-    /// steady source costs a few compares per tick.
-    pub fn known_key(&self, r: &BgRef<'_>) -> Option<SampleKey> {
-        self.known.as_ref().filter(|k| k.matches(r)).map(|k| k.key)
-    }
-
-    pub fn remember(&mut self, r: &BgRef<'_>, key: SampleKey) {
-        self.known = Some(Known {
-            exe_name: r.exe_name.to_owned(),
-            exe_path: r.exe_path.to_owned(),
-            url: r.url.map(str::to_owned),
-            title: r.title.to_owned(),
-            key,
-        });
-    }
-
-    /// Adds a sample; returns a segment it closed that has to be written.
-    /// A source that went quiet leaves its segment open: it grows again if
-    /// the sound is back within the merge gap.
-    pub fn push(&mut self, ts_ms: i64, key: SampleKey, r: &BgRef<'_>) -> Result<Option<Segment>> {
-        let merged = self.merger.push(ts_ms, key)?;
-        self.merger.add_reason(r.reason());
-        if let Some(open) = self.merger.open() {
-            match self.recent.last_mut() {
-                Some(last) if last.0 == open.start_ms => last.1 = open.end_ms,
-                _ => self.recent.push((open.start_ms, open.end_ms)),
-            }
-        }
-        Ok(match merged {
-            Merge::Started { closed } => closed.filter(|s| self.is_unwritten(s)),
-            Merge::Extended => None,
-        })
-    }
-
-    /// Ends the open segment, at `t_ms` at the latest; returns it if it has
-    /// to be written.
-    pub fn end_at(&mut self, t_ms: i64) -> Option<Segment> {
-        let mut seg = self.merger.close()?;
-        seg.end_ms = seg.end_ms.min(t_ms).max(seg.start_ms);
-        if let Some(last) = self.recent.last_mut() {
-            last.1 = seg.end_ms;
-        }
-        self.is_unwritten(&seg).then_some(seg)
-    }
-
-    /// The recorded time from the last [`BgLayer::forget_before`] on.
-    pub fn recent(&self) -> &[(i64, i64)] {
-        &self.recent
-    }
-
-    /// The time before `t_ms` is stored and settled.
-    pub fn forget_before(&mut self, t_ms: i64) {
-        self.recent.retain(|&(_, end)| end > t_ms);
-    }
-
-    fn is_unwritten(&self, seg: &Segment) -> bool {
-        match seg.id {
-            Some(_) => seg.end_ms != self.written_end_ms,
-            None => seg.end_ms > seg.start_ms,
-        }
-    }
-
-    /// The open segment, if it has to be written.
-    pub fn to_write(&self) -> Option<&Segment> {
-        self.merger.open().filter(|s| self.is_unwritten(s))
-    }
-
-    /// The open segment was stored as `id` up to `end_ms`.
-    pub fn written(&mut self, id: SegmentId, end_ms: i64) {
-        self.merger.set_open_id(id);
-        self.written_end_ms = end_ms;
-    }
 }

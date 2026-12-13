@@ -751,6 +751,7 @@ fn starting_while_idle_does_not_touch_earlier_rows() {
         &mut h.collector,
         Collector::new(open_in_memory().expect("db")),
     )
+    .journal
     .store;
     h.collector = Collector::new(conn);
     h.skip(600_000);
@@ -957,11 +958,11 @@ fn a_failed_flush_keeps_the_batch_and_retries() {
     let mut h = Harness::with_store(CountingStore::new());
     let (a, b) = (window("code.exe", "a"), window("code.exe", "b"));
     h.ticks(4, Some(&a), true);
-    h.collector.store.fail = true;
+    h.collector.journal.store.fail = true;
     h.ticks(6, Some(&b), true); // no flush due before 10 s
     assert!(h.try_tick(Some(&b), true).is_err(), "the 10 s flush fails");
     h.ticks(5, Some(&a), true);
-    h.collector.store.fail = false;
+    h.collector.journal.store.fail = false;
     h.collector.flush().expect("retry");
     assert_eq!(
         stored_rows(&h.collector.store().conn),
@@ -971,6 +972,43 @@ fn a_failed_flush_keeps_the_batch_and_retries() {
             row(11, 16, "active", "code.exe", "a"),
         ]
     );
+}
+
+/// Every other 25 s the database can't be written, while windows change and
+/// the PC is locked: in the end it holds the same as without that.
+#[test]
+fn an_outage_loses_nothing_and_writes_nothing_twice() {
+    let day = |outages: bool| {
+        let mut h = Harness::with_store(CountingStore::new());
+        for i in 0..200 {
+            h.collector.journal.store.fail = outages && i / 25 % 2 == 1;
+            let kind = match i {
+                90 => Some(SystemEventKind::Lock),
+                110 => Some(SystemEventKind::Unlock),
+                _ => None,
+            };
+            if let Some(kind) = kind {
+                let (ts_ms, mono_ms) = (h.clock.now_ms(), h.clock.mono_ms());
+                let ev = SystemEvent {
+                    ts_ms,
+                    mono_ms,
+                    kind,
+                };
+                assert_eq!(
+                    h.collector.on_system_event(&ev).is_err(),
+                    outages && i == 90
+                );
+            }
+            let title = format!("title {}", i / 7 % 5);
+            let _ = h.try_tick(Some(&window("code.exe", &title)), true);
+        }
+        h.collector.journal.store.fail = false;
+        h.collector.flush().expect("flush");
+        stored_rows(&h.collector.store().conn)
+    };
+    let rows = day(false);
+    assert!(rows.len() > 25, "{}", rows.len());
+    assert_eq!(day(true), rows);
 }
 
 // ---- SPEC §4.4 case 12 ------------------------------------------------

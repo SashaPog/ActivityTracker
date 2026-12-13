@@ -363,7 +363,7 @@ The recorded days (R.10.2) give the same rows after each task.
 - [x] **R.12.1 `TimeGuard` and `Presence` (D1).** S. Late samples, gaps and clock changes; away and paused.
   *Baseline:* −1: `unnecessary_wraps` of `on_clock_jump` (C16).
   *Done when:* both have their own tests without a database; recorded days equal; all tests green, `check:all` passes.
-- [ ] **R.12.2 `MainTrack`, `SideTracks`, `Journal` (D1).** M. Open segments on one side, batches and transactions on the other. Only the `Journal` knows what is settled.
+- [x] **R.12.2 `MainTrack`, `SideTracks`, `Journal` (D1).** M. Open segments on one side, batches and transactions on the other. Only the `Journal` knows what is settled.
   *Baseline:* no entry gone yet; the numbers of `Collector` fall.
   *Done when:* a test with a failing store loses nothing and writes nothing twice; recorded days equal; all tests green, `check:all` passes.
 - [ ] **R.12.3 `IdleJudge` (D1, R5).** M. *Changes:* if a rewrite fails, the pending time is kept and tried again, and no longer stays `active`.

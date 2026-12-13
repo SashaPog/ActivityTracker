@@ -37,14 +37,17 @@
 
 pub mod away;
 pub mod background;
+pub mod journal;
 pub mod live;
+pub mod main_track;
 pub mod merger;
 pub mod pending;
 pub mod presence;
+pub mod side_tracks;
 pub mod state;
 pub mod time_guard;
 
-use background::{BgLayer, BgRef};
+use background::BgRef;
 use tracker_base::browsers::names_of;
 use tracker_base::model::{
     AppId, AwayReason, Heartbeat, IdleRules, Layer, PassiveReason, SampleKey, Segment, SiteId,
@@ -59,10 +62,14 @@ use tracker_browser::hub::BrowserEvent;
 use tracker_signals::input::recent_synthetic_age;
 
 pub use away::AwayFlags;
+pub use journal::FLUSH_INTERVAL_MS;
+use journal::Journal;
 pub use live::PENDING_SHOW_MS;
+use main_track::MainTrack;
 pub use merger::{MERGE_GAP_MS, Merge, Merger};
 pub use pending::{Pending, PendingRun};
 use presence::{AwayChange, Presence};
+use side_tracks::SideTracks;
 pub use state::{Eval, Phase, StateMachine};
 pub use time_guard::{CLOCK_JUMP_MS, UNKNOWN_AWAY_GAP_MS};
 use time_guard::{Moment, Since, TimeGuard};
@@ -71,10 +78,6 @@ use time_guard::{Moment, Since, TimeGuard};
 /// is longer ago than this.
 pub const DEFAULT_PASSIVE_CAP_MS: i64 =
     tracker_store::settings::DEFAULT_PASSIVE_CAP_H as i64 * 3_600_000;
-
-/// Batched segment writes are flushed at most this often, in monotonic
-/// heartbeat time (SPEC §3.2).
-pub const FLUSH_INTERVAL_MS: u64 = 10_000;
 
 /// Dictionary ids of the last focused window, so a steady window costs three
 /// string compares per tick instead of DB lookups.
@@ -108,8 +111,9 @@ impl CachedWindow {
 /// Merges heartbeats into segments and writes them to a store.
 #[derive(Debug)]
 pub struct Collector<S> {
-    store: S,
-    merger: Merger,
+    journal: Journal<S>,
+    main: MainTrack,
+    side: SideTracks,
     window: Option<CachedWindow>,
     state: StateMachine,
     /// Idle rules of the app last in front; read again at every flush, so
@@ -122,22 +126,6 @@ pub struct Collector<S> {
     pending: Pending,
     time: TimeGuard,
     presence: Presence,
-    /// Closed segments not yet written (new, or with a changed end).
-    unwritten: Vec<Segment>,
-    /// `end_ms` of the open segment as last written; meaningful while the
-    /// open segment has an id.
-    written_end_ms: i64,
-    /// Monotonic time of the last periodic flush.
-    last_flush_mono: Option<u64>,
-    /// No segment starts before this wall time: the end of the last segment
-    /// closed outside the merger (gap, clock jump). With the merger's own
-    /// clamp to the open segment's end, `main` segments never overlap, even
-    /// after the wall clock moved back.
-    floor_ms: i64,
-    /// Everything before this wall time is written (the end of the furthest
-    /// segment written); `i64::MIN` before the first write. The live
-    /// snapshot's settled point (task 3.5.1).
-    stored_until_ms: i64,
     /// The current focus (app, alias, private, desktop or away) and since
     /// when, for the live "Now" bar.
     focus: Option<live::Focus>,
@@ -150,15 +138,14 @@ pub struct Collector<S> {
     tab: Option<CachedTab>,
     /// The tab shown in front on this tick, if a browser with an extension is.
     front_tab: Option<i64>,
-    bg_watch: BgLayer,
-    bg_audio: BgLayer,
 }
 
 impl<S: SegmentStore> Collector<S> {
     pub fn new(store: S) -> Self {
         Self {
-            store,
-            merger: Merger::new(),
+            journal: Journal::new(store),
+            main: MainTrack::default(),
+            side: SideTracks::default(),
             window: None,
             state: StateMachine::new(),
             rules: None,
@@ -167,19 +154,12 @@ impl<S: SegmentStore> Collector<S> {
             pending: Pending::new(),
             time: TimeGuard::default(),
             presence: Presence::default(),
-            unwritten: Vec::new(),
-            written_end_ms: i64::MIN,
-            last_flush_mono: None,
-            floor_ms: i64::MIN,
-            stored_until_ms: i64::MIN,
             focus: None,
             sessions: live::Sessions::default(),
             browsers: BrowserTabs::default(),
             allowlist: QueryAllowlist::default(),
             tab: None,
             front_tab: None,
-            bg_watch: BgLayer::new(Layer::BgWatch),
-            bg_audio: BgLayer::new(Layer::BgAudio),
         }
     }
 
@@ -201,12 +181,12 @@ impl<S: SegmentStore> Collector<S> {
     }
 
     pub fn store(&self) -> &S {
-        &self.store
+        &self.journal.store
     }
 
     /// The segment currently being extended.
     pub fn open_segment(&self) -> Option<&Segment> {
-        self.merger.open()
+        self.main.open()
     }
 
     /// Processes one heartbeat: evaluates its state and key and merges it.
@@ -215,29 +195,13 @@ impl<S: SegmentStore> Collector<S> {
     /// processing this heartbeat failed.
     pub fn on_heartbeat(&mut self, hb: &Heartbeat) -> Result<()> {
         let processed = self.process_heartbeat(hb);
-        let flushed = if self.flush_due(hb.mono_ms) {
+        let flushed = if self.journal.is_due(hb.mono_ms) {
             self.rules = None;
             self.flush()
         } else {
             Ok(())
         };
         processed.and(flushed)
-    }
-
-    /// True once every [`FLUSH_INTERVAL_MS`] of monotonic time; the first
-    /// heartbeat starts the interval.
-    fn flush_due(&mut self, mono_ms: u64) -> bool {
-        match self.last_flush_mono {
-            Some(last) if mono_ms.saturating_sub(last) < FLUSH_INTERVAL_MS => false,
-            Some(_) => {
-                self.last_flush_mono = Some(mono_ms);
-                true
-            }
-            None => {
-                self.last_flush_mono = Some(mono_ms);
-                false
-            }
-        }
     }
 
     fn process_heartbeat(&mut self, hb: &Heartbeat) -> Result<()> {
@@ -249,12 +213,12 @@ impl<S: SegmentStore> Collector<S> {
             return Ok(());
         }
         self.close_gap(hb)?;
-        if hb.ts_ms < self.floor_ms {
+        if hb.ts_ms < self.main.floor_ms() {
             tracing::debug!("heartbeat before the end of stored time dropped");
             return Ok(());
         }
         if let Some(reason) = self.presence.away_reason() {
-            return self.merge(self.sample_start(hb.ts_ms), SampleKey::away(reason));
+            return self.merge(self.main.sample_start(hb.ts_ms), SampleKey::away(reason));
         }
         let (mut key, window_signals) = self.sample_key(hb)?;
         let rules = self.idle_rules(key.app_id)?;
@@ -299,13 +263,13 @@ impl<S: SegmentStore> Collector<S> {
         };
         self.log_idle(hb, key.state, signal, idle_ms);
         // After the rewrite, which may have replaced the open segment.
-        let ts_ms = self.sample_start(hb.ts_ms);
+        let ts_ms = self.main.sample_start(hb.ts_ms);
         if key.state == State::Active {
             self.pending.push(ts_ms, key, signal);
         }
         self.merge(ts_ms, key)?;
         if key.state == State::Passive {
-            self.merger.add_reason(signal);
+            self.main.add_reason(signal);
         }
         self.record_background(hb, ts_ms)
     }
@@ -326,25 +290,11 @@ impl<S: SegmentStore> Collector<S> {
         }
         // Taken out while its tabs are borrowed and ids are looked up.
         let browsers = std::mem::take(&mut self.browsers);
-        let picks = background::pick(
-            hb,
-            &browsers,
-            self.front_tab,
-            &self.bg_watch,
-            &self.bg_audio,
-        );
+        let picks = background::pick(hb, &browsers, self.front_tab, &self.side);
         let watch = self.push_background(Layer::BgWatch, picks.watch, ts_ms);
         let audio = self.push_background(Layer::BgAudio, picks.audio, ts_ms);
         self.browsers = browsers;
         watch.and(audio)
-    }
-
-    fn background_layer(&mut self, layer: Layer) -> &mut BgLayer {
-        if layer == Layer::BgWatch {
-            &mut self.bg_watch
-        } else {
-            &mut self.bg_audio
-        }
     }
 
     fn push_background(
@@ -354,28 +304,31 @@ impl<S: SegmentStore> Collector<S> {
         ts_ms: i64,
     ) -> Result<()> {
         let Some(r) = picked else { return Ok(()) };
-        let key = match self.background_layer(layer).known_key(&r) {
+        let known = self.side.track(layer).and_then(|t| t.known_key(&r));
+        let key = match known {
             Some(key) => key,
-            None => {
-                let key = self.background_key(layer, &r, ts_ms)?;
-                self.background_layer(layer).remember(&r, key);
-                key
-            }
+            None => self.background_key(layer, &r, ts_ms)?,
         };
-        if let Some(closed) = self.background_layer(layer).push(ts_ms, key, &r)? {
-            self.unwritten.push(closed);
+        let Some(track) = self.side.track(layer) else {
+            return Ok(());
+        };
+        if known.is_none() {
+            track.remember(&r, key);
         }
+        let closed = track.push(ts_ms, key, r.reason())?;
+        self.journal.queue(closed);
         Ok(())
     }
 
     fn background_key(&mut self, layer: Layer, r: &BgRef<'_>, now_ms: i64) -> Result<SampleKey> {
         let app = self
+            .journal
             .store
             .app_id(r.exe_name, r.exe_path, r.description, now_ms)?;
         let (site_id, url_id, title_id) = match r.url {
             Some(url) => self.tab_ids(url, r.title)?,
             None if r.title.is_empty() => (None, None, None),
-            None => (None, None, Some(self.store.title_id(r.title)?)),
+            None => (None, None, Some(self.journal.store.title_id(r.title)?)),
         };
         Ok(SampleKey {
             layer,
@@ -388,13 +341,6 @@ impl<S: SegmentStore> Collector<S> {
             private: false,
             away_reason: None,
         })
-    }
-
-    /// Ends the background segments, at `t_ms` at the latest: the user went
-    /// away, tracking paused or the clock jumped.
-    fn end_background(&mut self, t_ms: i64) {
-        self.unwritten.extend(self.bg_watch.end_at(t_ms));
-        self.unwritten.extend(self.bg_audio.end_at(t_ms));
     }
 
     /// Logs when idle time starts and when it changes between `passive` and
@@ -422,21 +368,11 @@ impl<S: SegmentStore> Collector<S> {
         match self.rules {
             Some((known, rules)) if known == app => Ok(rules),
             _ => {
-                let rules = self.store.idle_rules(app)?;
+                let rules = self.journal.store.idle_rules(app)?;
                 self.rules = Some((app, rules));
                 Ok(rules)
             }
         }
-    }
-
-    /// Where a sample taken at `ts_ms` starts: never before the open
-    /// segment's end. That only differs from `ts_ms` for sampler jitter or
-    /// a backward clock correction under [`CLOCK_JUMP_MS`]; the merger and
-    /// the pending buffer then both see the same shifted sample, so pending
-    /// runs keep matching the stored segments and the rewrite never leaves
-    /// an overlap.
-    fn sample_start(&self, ts_ms: i64) -> i64 {
-        self.merger.open().map_or(ts_ms, |o| ts_ms.max(o.end_ms))
     }
 
     /// Processes a lock/sleep/disconnect/end-session event or its reverse.
@@ -454,11 +390,11 @@ impl<S: SegmentStore> Collector<S> {
         tracing::info!(event = ?ev.kind, ?before, ?after, "away state changed");
         if before.is_none() {
             self.pending.clear();
-            self.end_background(ev.ts_ms);
+            self.journal.queue(self.side.end_at(ev.ts_ms));
         }
-        let cut_end = self.cut_open_at(ev.ts_ms);
+        self.main.cut_at(ev.ts_ms);
         if let Some(reason) = after {
-            self.start_away(ev.ts_ms, cut_end, reason)?;
+            self.start_away(ev.ts_ms, reason)?;
         }
         self.flush()
     }
@@ -479,9 +415,9 @@ impl<S: SegmentStore> Collector<S> {
         self.time.note_event(Moment { ts_ms, mono_ms });
         tracing::info!("tracking paused");
         self.pending.clear();
-        self.end_background(ts_ms);
-        self.cut_open_at(ts_ms);
-        self.close_open();
+        self.journal.queue(self.side.end_at(ts_ms));
+        self.main.cut_at(ts_ms);
+        self.journal.queue(self.main.close());
         self.focus = None;
         self.flush()
     }
@@ -496,7 +432,7 @@ impl<S: SegmentStore> Collector<S> {
         self.time.note_event(Moment { ts_ms, mono_ms });
         tracing::info!("tracking resumed");
         if let Some(reason) = self.presence.away_reason() {
-            self.start_away(ts_ms, None, reason)?;
+            self.start_away(ts_ms, reason)?;
         }
         self.flush()
     }
@@ -511,11 +447,15 @@ impl<S: SegmentStore> Collector<S> {
             Since::Steady => {}
             Since::ClockJump { skew_ms } => self.on_clock_jump(hb.ts_ms, skew_ms),
             Since::Gap | Since::LongGap { .. } if is_away => {
-                self.cut_open_at(hb.ts_ms);
+                self.main.cut_at(hb.ts_ms);
             }
-            Since::LongGap { start_ms } => self.insert_unknown_away(start_ms, hb.ts_ms)?,
+            // Pending time stays `active` as stored.
+            Since::LongGap { start_ms } => {
+                self.pending.clear();
+                self.journal.queue(self.main.fill_hole(start_ms, hb.ts_ms)?);
+            }
             Since::Gap => {
-                self.close_open();
+                self.journal.queue(self.main.close());
             }
         }
         Ok(())
@@ -525,88 +465,23 @@ impl<S: SegmentStore> Collector<S> {
     /// close the open segment and forget pending time (it stays `active`,
     /// its times are on the old clock). After a backward jump, time up to
     /// the closed segment's end is already stored, so nothing new starts
-    /// before it ([`Self::floor_ms`]).
+    /// before it ([`MainTrack::floor_ms`]).
     fn on_clock_jump(&mut self, now_ms: i64, skew_ms: i64) {
         tracing::info!(skew_ms, "wall clock jumped: starting a fresh segment");
         self.pending.clear();
-        self.end_background(i64::MAX);
-        self.close_open();
+        self.journal.queue(self.side.end_at(i64::MAX));
+        self.journal.queue(self.main.close());
         self.presence.on_clock_jump(now_ms);
     }
 
-    /// A hole with no heartbeats and no event: the open segment ends where
-    /// it is, and `[start, end)` is stored as `away/unknown`. Pending time
-    /// stays `active` as stored. The away segment becomes the open one, so
-    /// the next sample starts right after it. A hole that lies wholly before
-    /// [`Self::floor_ms`] (the clock went back) is already stored: nothing
-    /// is inserted.
-    fn insert_unknown_away(&mut self, start_ms: i64, end_ms: i64) -> Result<()> {
-        self.pending.clear();
-        let open_end = self.close_open();
-        let start = open_end.unwrap_or(start_ms).max(self.floor_ms);
-        if start >= end_ms {
-            return Ok(());
+    /// Opens an `away` segment at `t_ms`, which is also what is in front now.
+    fn start_away(&mut self, t_ms: i64, reason: AwayReason) -> Result<()> {
+        self.journal.queue(self.main.start_away(t_ms, reason)?);
+        if let Some(open) = self.main.open() {
+            let focus = live::Focus::start(&open.key, open.start_ms);
+            self.sessions.observe(&focus);
+            self.focus = Some(focus);
         }
-        let seg = Segment::new(start, end_ms, SampleKey::away(AwayReason::Unknown))?;
-        tracing::info!(
-            gap_ms = end_ms - start,
-            "gap without heartbeats stored as away"
-        );
-        self.reopen(seg);
-        Ok(())
-    }
-
-    /// Closes the open segment at its current end, queues it for writing
-    /// and returns that end. Nothing later starts before it
-    /// ([`Self::floor_ms`]).
-    fn close_open(&mut self) -> Option<i64> {
-        let seg = self.merger.close()?;
-        let end = seg.end_ms;
-        self.floor_ms = self.floor_ms.max(end);
-        self.queue_closed(seg);
-        Some(end)
-    }
-
-    /// Makes `seg` the open segment; the one it replaces is queued.
-    fn reopen(&mut self, seg: Segment) {
-        if let Some(prev) = self.merger.reopen(seg) {
-            self.queue_closed(prev);
-        }
-    }
-
-    /// Queues a segment that left the merger, unless it is stored as is.
-    fn queue_closed(&mut self, seg: Segment) {
-        if seg.id.is_none() || seg.end_ms != self.written_end_ms {
-            self.unwritten.push(seg);
-        }
-    }
-
-    /// Moves the open segment's end to `t_ms`. An `away` segment may grow
-    /// to `t_ms` (no heartbeats while asleep); any other segment is only cut
-    /// short. It stays the merger's open segment, so the next sample, having
-    /// another key, starts no earlier than its end. Returns that end.
-    fn cut_open_at(&mut self, t_ms: i64) -> Option<i64> {
-        let mut seg = self.merger.close()?;
-        let end = if seg.key.state == State::Away {
-            t_ms
-        } else {
-            t_ms.min(seg.end_ms)
-        };
-        seg.end_ms = end.max(seg.start_ms);
-        let end = seg.end_ms;
-        self.merger.reopen(seg);
-        Some(end)
-    }
-
-    /// Opens an empty `away` segment at `t_ms` (not before the end of the
-    /// segment just cut); heartbeats and the leave event extend it.
-    fn start_away(&mut self, t_ms: i64, after_ms: Option<i64>, reason: AwayReason) -> Result<()> {
-        let start = after_ms.map_or(t_ms, |e| t_ms.max(e)).max(self.floor_ms);
-        let key = SampleKey::away(reason);
-        let focus = live::Focus::start(&key, start);
-        self.sessions.observe(&focus);
-        self.focus = Some(focus);
-        self.reopen(Segment::new(start, start, key)?);
         Ok(())
     }
 
@@ -620,17 +495,11 @@ impl<S: SegmentStore> Collector<S> {
         }
         // The rewrite cuts stored rows: store everything batched first.
         self.flush()?;
-        self.merger.close();
-        let ids = self.store.replace_segments(&segs)?;
-        tracing::debug!(runs = segs.len(), "pending time reclassified");
-        if let Some(end) = segs.iter().map(|s| s.end_ms).max() {
-            self.stored_until_ms = self.stored_until_ms.max(end);
+        let runs = segs.len();
+        if let Some(last) = self.journal.replace(segs)? {
+            self.main.replaced_by(last);
         }
-        if let (Some(mut last), Some(&id)) = (segs.into_iter().last(), ids.last()) {
-            last.id = Some(id);
-            self.written_end_ms = last.end_ms;
-            self.reopen(last);
-        }
+        tracing::debug!(runs, "pending time reclassified");
         Ok(())
     }
 
@@ -639,58 +508,27 @@ impl<S: SegmentStore> Collector<S> {
         if let Some(f) = &self.focus {
             self.sessions.observe(f);
         }
-        if let Merge::Started { closed: Some(seg) } = self.merger.push(ts_ms, key)? {
-            self.queue_closed(seg);
-        }
+        self.journal.queue(self.main.push(ts_ms, key)?);
         Ok(())
     }
 
     /// Writes everything batched (closed segments, the open segments'
-    /// current ends) in one transaction. Nothing to write: no transaction.
-    /// On error the batch is kept and retried by the next flush.
+    /// current ends) in one transaction. On error the batch is kept and
+    /// retried by the next flush.
     pub fn flush(&mut self) -> Result<()> {
-        let open = self
-            .merger
-            .open()
-            .filter(|o| o.id.is_none() || o.end_ms != self.written_end_ms)
-            .cloned();
-        let mut batch = std::mem::take(&mut self.unwritten);
-        let closed = batch.len();
-        batch.extend(self.bg_watch.to_write().cloned());
-        batch.extend(self.bg_audio.to_write().cloned());
-        let open_end = open.as_ref().map(|o| o.end_ms);
-        batch.extend(open);
-        if batch.is_empty() {
-            return Ok(());
-        }
-        match self.store.write_segments(&batch) {
-            Ok(ids) => {
-                for (seg, &id) in batch.iter().zip(&ids).skip(closed) {
-                    if seg.key.layer != Layer::Main {
-                        self.background_layer(seg.key.layer).written(id, seg.end_ms);
-                    }
-                }
-                let main = batch.iter().filter(|s| s.key.layer == Layer::Main);
-                if let Some(end) = main.map(|s| s.end_ms).max() {
-                    self.stored_until_ms = self.stored_until_ms.max(end);
-                }
-                if let (Some(end), Some(&id)) = (open_end, ids.last()) {
-                    self.merger.set_open_id(id);
-                    self.written_end_ms = end;
-                }
-                // The live snapshot's settled point cannot go further back.
-                let pending = self.pending.runs().first().map(|r| r.start_ms);
-                let settled = pending.map_or(self.stored_until_ms, |p| p.min(self.stored_until_ms));
-                self.bg_watch.forget_before(settled);
-                self.bg_audio.forget_before(settled);
-                Ok(())
-            }
-            Err(e) => {
-                batch.truncate(closed);
-                self.unwritten = batch;
-                Err(e)
+        let open = self.side.to_write().chain(self.main.to_write());
+        for w in self.journal.write(open.cloned().collect())? {
+            match self.side.track(w.layer) {
+                Some(track) => track.written(w.id, w.end_ms),
+                None => self.main.written(w.id, w.end_ms),
             }
         }
+        // The live snapshot's settled point cannot go further back.
+        let pending = self.pending.runs().first().map(|r| r.start_ms);
+        if let Some(settled) = self.journal.settled_ms(pending) {
+            self.side.forget_before(settled);
+        }
+        Ok(())
     }
 
     /// The key of a heartbeat (as `active`) and the passive signals of the
@@ -775,9 +613,12 @@ impl<S: SegmentStore> Collector<S> {
         {
             return Ok(c.app_id);
         }
-        let app_id =
-            self.store
-                .app_id(&w.exe_name, &w.exe_path, w.description.as_deref(), now_ms)?;
+        let app_id = self.journal.store.app_id(
+            &w.exe_name,
+            &w.exe_path,
+            w.description.as_deref(),
+            now_ms,
+        )?;
         self.window = Some(CachedWindow {
             exe_name: w.exe_name.clone(),
             exe_path: w.exe_path.clone(),
@@ -797,7 +638,7 @@ impl<S: SegmentStore> Collector<S> {
         let id = if w.title.is_empty() {
             None
         } else {
-            Some(self.store.title_id(&w.title)?)
+            Some(self.journal.store.title_id(&w.title)?)
         };
         if let Some(c) = &mut self.window {
             c.title_id = Some(id);
@@ -818,13 +659,13 @@ impl<S: SegmentStore> Collector<S> {
         let title_id = if stored_title.is_empty() {
             None
         } else {
-            Some(self.store.title_id(stored_title)?)
+            Some(self.journal.store.title_id(stored_title)?)
         };
         let Some(Normalized { site, url: norm }) = normalize(url, &self.allowlist) else {
             self.tab = None;
             return Ok((None, None, title_id));
         };
-        let (site_id, url_id) = self.store.url_ids(&site, norm.as_deref())?;
+        let (site_id, url_id) = self.journal.store.url_ids(&site, norm.as_deref())?;
         self.tab = Some(CachedTab {
             url: url.to_owned(),
             title: title.to_owned(),
