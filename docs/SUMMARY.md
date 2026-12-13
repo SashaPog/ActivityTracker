@@ -47,11 +47,31 @@
 
 # Modules
 
-- [One page per crate]()
+- [tracker-base: the shared words](guide/modules/base.md)
+- [tracker-win: questions to Windows](guide/modules/win.md)
+- [tracker-signals: what they mean](guide/modules/signals.md)
+- [tracker-engine: the heart](guide/modules/engine.md)
+- [The collector's ten parts](guide/modules/collector.md)
+- [tracker-store: the database](guide/modules/store.md)
+- [tracker-stats: adding it up](guide/modules/stats.md)
+- [tracker-browser: the extension's partner](guide/modules/browser.md)
+- [tracker-overlay: what floats on top](guide/modules/overlay.md)
+- [native-host: the messenger](guide/modules/native-host.md)
+- [The shell: app/src-tauri](guide/modules/shell.md)
+- [The user interface: app/src](guide/modules/ui.md)
+- [The browser extension](guide/modules/extension.md)
+- [Tools and checks](guide/modules/tools.md)
 
 # How-to
 
-- [Recipes with code]()
+- [Add an app to a built-in list](guide/how-to/add-to-list.md)
+- [Add a setting](guide/how-to/add-setting.md)
+- [Add a signal](guide/how-to/add-signal.md)
+- [Add a statistics query](guide/how-to/add-statistic.md)
+- [Change the database tables](guide/how-to/change-tables.md)
+- [Find out why a time is wrong](guide/how-to/wrong-time.md)
+- [Cut a release](guide/how-to/release.md)
+- [Write a page of this guide](guide/how-to/guide-page.md)
 
 # Decisions
 
