@@ -277,7 +277,7 @@ pub fn tooltip_in<Tz: TimeZone>(
     now_ms: i64,
     pause: Option<Pause>,
 ) -> Result<String, CommandError> {
-    let hour = tracker_store::settings::day_start_hour(conn)?;
+    let hour = tracker_store::settings::DAY_START_HOUR.read(conn)?;
     let day = stats::day_of(tz, now_ms, hour)?;
     let range = stats::day_range(tz, day, hour)?;
     let settled = snap.map_or(now_ms, |s| s.settled_ms);

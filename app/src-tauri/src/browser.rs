@@ -53,7 +53,9 @@ fn popup_seconds(app: &AppHandle) -> bool {
     let Ok(conn) = tracker.reader.lock() else {
         return true;
     };
-    tracker_store::settings::popup_show_seconds(&conn).unwrap_or(true)
+    tracker_store::settings::POPUP_SHOW_SECONDS
+        .read(&conn)
+        .unwrap_or(true)
 }
 
 /// The tracking status the extension sees (§7.3); `popup_url` is the
@@ -259,7 +261,7 @@ pub fn browser_set_popup_seconds(
     let tracker = app.state::<crate::Tracker>();
     // The reader is read-only; a short-lived writer is fine for a rare edit.
     let conn = tracker_store::open(&tracker.db_path)?;
-    tracker_store::settings::set_popup_show_seconds(&conn, on)?;
+    tracker_store::settings::POPUP_SHOW_SECONDS.write(&conn, on)?;
     broadcast_status(&app);
     Ok(())
 }

@@ -359,7 +359,7 @@ Added in R.9 (2026-12-12). Every finding is fixed, has a task in [`TASKS.md`](TA
 | C3, C7, C15 | R.14.2 |
 | C4 | R.16.2 |
 | C5 | Fixed in R.11.1 |
-| C6 | R.13.1 |
+| C6 | Fixed in R.13.1 |
 | C8 | R.14.1 |
 | C9 | **Won't fix.** The tray, the app and the extension run in three places that can't share code. Each formatter is small and tested |
 | C10 | R.17.5 |

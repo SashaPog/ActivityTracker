@@ -13,7 +13,7 @@ use tauri::State;
 use tracker_base::model::{AppId, PassivePolicy};
 use tracker_stats::range::DayKey;
 use tracker_stats::{self as stats, TimeRange};
-use tracker_store::settings::{AfkThresholds, MAX_AFK_S, MIN_AFK_S};
+use tracker_store::settings::AfkThresholds;
 
 use crate::Tracker;
 
@@ -115,7 +115,11 @@ fn summary_in<Tz: TimeZone>(
     range: &RangeArg,
     until: Option<i64>,
 ) -> CmdResult<SummaryDto> {
-    let r = resolve_range(range, tz, tracker_store::settings::day_start_hour(conn)?)?;
+    let r = resolve_range(
+        range,
+        tz,
+        tracker_store::settings::DAY_START_HOUR.read(conn)?,
+    )?;
     Ok(SummaryDto::new(
         r,
         stats::stats_summary(conn, clip_until(r, until))?,
@@ -128,7 +132,11 @@ fn background_in<Tz: TimeZone>(
     range: &RangeArg,
     until: Option<i64>,
 ) -> CmdResult<BackgroundDto> {
-    let r = resolve_range(range, tz, tracker_store::settings::day_start_hour(conn)?)?;
+    let r = resolve_range(
+        range,
+        tz,
+        tracker_store::settings::DAY_START_HOUR.read(conn)?,
+    )?;
     let b = stats::stats_background(conn, clip_until(r, until))?;
     Ok(BackgroundDto {
         range: r.into(),
@@ -143,7 +151,11 @@ fn blocks_in<Tz: TimeZone>(
     range: &RangeArg,
     until: Option<i64>,
 ) -> CmdResult<BlocksDto> {
-    let r = resolve_range(range, tz, tracker_store::settings::day_start_hour(conn)?)?;
+    let r = resolve_range(
+        range,
+        tz,
+        tracker_store::settings::DAY_START_HOUR.read(conn)?,
+    )?;
     Ok(BlocksDto::new(
         r,
         stats::stats_blocks(conn, clip_until(r, until))?,
@@ -159,7 +171,11 @@ fn top_in<Tz: TimeZone>(
     limit: u32,
 ) -> CmdResult<TopDto> {
     let limit = check_limit(limit)?;
-    let r = resolve_range(range, tz, tracker_store::settings::day_start_hour(conn)?)?;
+    let r = resolve_range(
+        range,
+        tz,
+        tracker_store::settings::DAY_START_HOUR.read(conn)?,
+    )?;
     let top = stats::stats_top(conn, clip_until(r, until), block.into(), limit)?;
     Ok(TopDto {
         range: r.into(),
@@ -178,7 +194,11 @@ fn detail_in<Tz: TimeZone>(
     limit: u32,
 ) -> CmdResult<DetailDto> {
     let limit = check_limit(limit)?;
-    let r = resolve_range(range, tz, tracker_store::settings::day_start_hour(conn)?)?;
+    let r = resolve_range(
+        range,
+        tz,
+        tracker_store::settings::DAY_START_HOUR.read(conn)?,
+    )?;
     let list =
         stats::stats_block_detail(conn, clip_until(r, until), block.into(), &key.into(), limit)?;
     Ok(DetailDto {
@@ -194,7 +214,7 @@ fn strips_in<Tz: TimeZone>(
     range: &RangeArg,
     until: Option<i64>,
 ) -> CmdResult<StripsDto> {
-    let hour = tracker_store::settings::day_start_hour(conn)?;
+    let hour = tracker_store::settings::DAY_START_HOUR.read(conn)?;
     let r = resolve_range(range, tz, hour)?;
     let days = stats::days_in(tz, r, hour, MAX_STRIP_DAYS)?.ok_or_else(|| {
         CommandError::InvalidArgument(format!("range spans more than {MAX_STRIP_DAYS} days"))
@@ -230,32 +250,11 @@ fn set_app_kind_in(conn: &Connection, id: i64, kind: Option<AppKindArg>) -> CmdR
     Ok(())
 }
 
-fn check_passive_cap(hours: u32) -> CmdResult<u32> {
-    let max = tracker_store::settings::MAX_PASSIVE_CAP_H;
-    if (1..=max).contains(&hours) {
-        Ok(hours)
-    } else {
-        Err(CommandError::InvalidArgument(format!(
-            "hours must be 1..={max}"
-        )))
-    }
-}
-
-fn check_afk_s(seconds: u32) -> CmdResult<u32> {
-    if (MIN_AFK_S..=MAX_AFK_S).contains(&seconds) {
-        Ok(seconds)
-    } else {
-        Err(CommandError::InvalidArgument(format!(
-            "seconds must be {MIN_AFK_S}..={MAX_AFK_S}"
-        )))
-    }
-}
-
 fn set_afk_thresholds_in(conn: &Connection, t: AfkThresholdsDto) -> CmdResult<()> {
     let t = AfkThresholds {
-        default_s: check_afk_s(t.default_s)?,
-        browser_s: check_afk_s(t.browser_s)?,
-        game_s: check_afk_s(t.game_s)?,
+        default_s: t.default_s,
+        browser_s: t.browser_s,
+        game_s: t.game_s,
     };
     tracker_store::settings::set_afk_thresholds(conn, t)?;
     Ok(())
@@ -267,7 +266,6 @@ fn update_app_in(
     threshold_s: Option<u32>,
     policy: Option<PolicyArg>,
 ) -> CmdResult<()> {
-    let threshold_s = threshold_s.map(check_afk_s).transpose()?;
     tracker_store::set_app_idle(conn, AppId(id), threshold_s, policy.map(Into::into))?;
     Ok(())
 }
@@ -298,9 +296,9 @@ fn apps_in(conn: &Connection, now_ms: i64) -> CmdResult<Vec<AppDto>> {
 fn settings_in(conn: &Connection) -> CmdResult<SettingsDto> {
     let afk = tracker_store::settings::afk_thresholds(conn)?;
     Ok(SettingsDto {
-        day_start_hour: tracker_store::settings::day_start_hour(conn)?,
-        show_seconds: tracker_store::settings::dashboard_show_seconds(conn)?,
-        passive_cap_h: tracker_store::settings::passive_cap_h(conn)?,
+        day_start_hour: tracker_store::settings::DAY_START_HOUR.read(conn)?,
+        show_seconds: tracker_store::settings::DASHBOARD_SHOW_SECONDS.read(conn)?,
+        passive_cap_h: tracker_store::settings::PASSIVE_CAP_H.read(conn)?,
         afk: AfkThresholdsDto {
             default_s: afk.default_s,
             browser_s: afk.browser_s,
@@ -310,7 +308,7 @@ fn settings_in(conn: &Connection) -> CmdResult<SettingsDto> {
 }
 
 fn current_day_in<Tz: TimeZone>(conn: &Connection, tz: &Tz, now_ms: i64) -> CmdResult<String> {
-    let hour = tracker_store::settings::day_start_hour(conn)?;
+    let hour = tracker_store::settings::DAY_START_HOUR.read(conn)?;
     Ok(format_day(stats::day_of(tz, now_ms, hour)?))
 }
 
@@ -414,16 +412,15 @@ pub fn settings_get(tracker: State<'_, Tracker>) -> CmdResult<SettingsDto> {
 pub fn settings_set_show_seconds(tracker: State<'_, Tracker>, on: bool) -> CmdResult<()> {
     // The reader is read-only; a short-lived writer is fine for a rare edit.
     let conn = tracker_store::open(&tracker.db_path)?;
-    tracker_store::settings::set_dashboard_show_seconds(&conn, on)?;
+    tracker_store::settings::DASHBOARD_SHOW_SECONDS.write(&conn, on)?;
     Ok(())
 }
 
 /// Settings → Tracking → "Passive limit" (SPEC §4.2.1), applied at once.
 #[tauri::command]
 pub fn settings_set_passive_cap(tracker: State<'_, Tracker>, hours: u32) -> CmdResult<()> {
-    let hours = check_passive_cap(hours)?;
     let conn = tracker_store::open(&tracker.db_path)?;
-    tracker_store::settings::set_passive_cap_h(&conn, hours)?;
+    tracker_store::settings::PASSIVE_CAP_H.write(&conn, hours)?;
     let rt = tracker
         .runtime
         .lock()
@@ -773,18 +770,6 @@ mod tests {
                 "audio_ms": 2000
             })
         );
-    }
-
-    #[test]
-    fn the_passive_cap_is_1_to_24_hours() {
-        assert_eq!(check_passive_cap(1).expect("min"), 1);
-        assert_eq!(check_passive_cap(24).expect("max"), 24);
-        for bad in [0, 25] {
-            assert_eq!(
-                check_passive_cap(bad).expect_err("range").code(),
-                "invalid_argument"
-            );
-        }
     }
 
     #[test]

@@ -168,8 +168,8 @@ pub fn idle_rules(conn: &Connection, app: Option<AppId>) -> Result<IdleRules> {
     })
 }
 
-/// Sets an app's own AFK threshold (seconds; the caller checks the range)
-/// and passive policy; `None` inherits from its kind. Fails with
+/// Sets an app's own AFK threshold (seconds, with the limits of the
+/// settings) and passive policy; `None` inherits from its kind. Fails with
 /// [`Error::NotFound`] for an unknown app.
 pub fn set_app_idle(
     conn: &Connection,
@@ -177,6 +177,13 @@ pub fn set_app_idle(
     threshold_s: Option<u32>,
     policy: Option<PassivePolicy>,
 ) -> Result<()> {
+    let threshold_s = threshold_s
+        .map(settings::check_afk_s)
+        .transpose()
+        .map_err(|reason| Error::InvalidSetting {
+            key: "afk_threshold_s",
+            reason,
+        })?;
     let updated = conn
         .prepare_cached("UPDATE apps SET afk_threshold_s = ?1, passive_policy = ?2 WHERE id = ?3")?
         .execute(params![

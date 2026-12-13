@@ -6,18 +6,17 @@
 use std::path::{Path, PathBuf};
 
 use chrono::{DateTime, Utc};
-use rusqlite::{Connection, OpenFlags, OptionalExtension};
+use rusqlite::{Connection, OpenFlags};
 use tracker_base::error::Error;
 
 use super::schema::{SCHEMA_VERSION, schema_version};
+use crate::settings::LAST_VERSION;
 use crate::{Result, StoreError};
 
 /// Folder for backups, next to the database.
 pub const BACKUP_DIR: &str = "backups";
 /// How many backups are kept.
 pub const KEEP_BACKUPS: usize = 5;
-/// Settings key: the app version that last opened the DB.
-pub const LAST_VERSION: &str = "app.last_version";
 
 const PREFIX: &str = "tracker-";
 const SUFFIX: &str = ".db";
@@ -43,13 +42,7 @@ pub fn read_version(path: &Path) -> Result<Option<DbVersion>> {
     let app_version = if schema == 0 {
         None
     } else {
-        conn.query_row(
-            "SELECT value FROM settings WHERE key = ?1",
-            [LAST_VERSION],
-            |r| r.get::<_, String>(0),
-        )
-        .optional()?
-        .map(|v| v.trim().trim_matches('"').to_owned())
+        LAST_VERSION.read(&conn)?
     };
     Ok(Some(DbVersion {
         schema,
@@ -187,11 +180,8 @@ pub fn backup_before_upgrade(
 
 /// Records `app_version` as the last version that opened the DB.
 pub fn record_version(conn: &Connection, app_version: &str) -> Result<()> {
-    conn.execute(
-        "INSERT OR REPLACE INTO settings (key, value) VALUES (?1, ?2)",
-        [LAST_VERSION, &format!("\"{app_version}\"")],
-    )?;
-    Ok(())
+    let version = Some(app_version.to_owned());
+    LAST_VERSION.write(conn, version).map(drop)
 }
 
 #[cfg(test)]

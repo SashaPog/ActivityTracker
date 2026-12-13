@@ -43,8 +43,8 @@ flowchart LR
 
 | Unit | Role | Depends on |
 |---|---|---|
-| `crates/tracker-base` | What all share: model, clock, traits, rules for sites and browsers, errors, log file | `thiserror`, `tracing`, `serde_json` |
-| `crates/tracker-store` | SQLite: schema, migrations, reads and writes of rows, settings, backup | `tracker-base`, `rusqlite`, `chrono` |
+| `crates/tracker-base` | What all share: model, clock, traits, rules for sites and browsers, errors, log file | `thiserror`, `tracing` |
+| `crates/tracker-store` | SQLite: schema, migrations, reads and writes of rows, settings, backup | `tracker-base`, `rusqlite`, `chrono`, `serde` |
 | `crates/tracker-stats` | Queries over the stored segments, live time on top | `tracker-base`, `tracker-store` |
 | `crates/tracker-signals` | The logic behind sound, gamepad, input and covered windows, and the background stage; no Win32 | `tracker-base` |
 | `crates/tracker-win` | All Win32 code; the only crate with `unsafe` (the others forbid it) | `tracker-base`, `tracker-signals`, `windows` |
@@ -76,7 +76,7 @@ Lines, including tests: `crates` 26,700; `app/src` 10,350; `app/src-tauri` 4,550
 | `browser` | `protocol`, `hub` (connections), `tabs` (which tab a window shows), `stage` (the browser and video stages, and `SharedTabs`, the state they read), `pipe_server`, `registration` (manifest and HKCU keys) |
 | `db` | `schema` (3 migrations), `repo/` (writes, one file per table), `segment_store` (the trait the collector writes through, and its SQLite side), `settings`, `backup` |
 | `stats` | `range` (days, weeks), `summary`, `blocks`, `top`, `detail`, `strip`, `today`, `live` (unstored time on top of stored). Tested on a generated year: `tests/large_history.rs` |
-| `overlay` | `settings`, `view` (widget contents), `place` (positions) |
+| `overlay` | `settings` (with `widgets` and `legacy`), `view` (widget contents), `place` (positions) |
 | `signals` | Pure logic: `audio`, `gamepad`, `input`, `idle`, `cover`, and `background`, the stage that chooses what the background layers record |
 | `win` | All Win32 code: the sources the sampler reads, `events`, `pipe`, `registry`, `process` with its `process_cache`, message box |
 | `pause`, `flavour`, `logging`, `error` | Pause switch, prod/dev names, rotated log, shared error type. Everything that uses the database returns `tracker_store::StoreError`, which takes the shared one in |
@@ -163,7 +163,9 @@ Extension → `native-host` → pipe → `browser-conn`. The hub keeps connectio
 
 ### Settings
 
-They are rows in `settings(key, value)` with a hand-written getter and setter per key. They reach the running tracker in three ways:
+They are rows in `settings(key, value)`. One entry per setting (`Setting` in `tracker_store::settings::table`) holds its key, type, default, limits, module and whether the UI may write it; reading, checking, writing and "back to default" come from it. `tracker-store` and `tracker-overlay` each list their own, `settings.rs` of the shell joins the lists and tests every key. A new setting is an entry, a place in the list and a case in that test.
+
+They reach the running tracker in three ways:
 
 | Setting | How it is applied |
 |---|---|

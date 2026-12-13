@@ -1,9 +1,5 @@
 //! The hotkey that shows and hides the overlay (SPEC §9.10).
 
-use tracker_base::error::{Error, Result};
-
-pub const HOTKEY: &str = "overlay.hotkey";
-
 /// A parsed hotkey: modifiers plus one key (`A`–`Z`, `0`–`9`, `F1`–`F24`).
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Hotkey {
@@ -57,12 +53,8 @@ fn valid_key(key: &str) -> Option<String> {
 
 /// Parses `Ctrl+Shift+O` and the like (case and spaces ignored; `Control`,
 /// `Win`, `Super` and `Meta` accepted). It needs Ctrl, Alt or Win, so a
-/// hotkey never swallows plain typing.
-pub fn parse_hotkey(text: &str) -> Result<Hotkey> {
-    let invalid = |reason| Error::InvalidSetting {
-        key: HOTKEY,
-        reason,
-    };
+/// hotkey never swallows plain typing. The error says why `text` is none.
+pub fn parse_hotkey(text: &str) -> Result<Hotkey, &'static str> {
     let mut hk = Hotkey {
         ctrl: false,
         alt: false,
@@ -78,19 +70,19 @@ pub fn parse_hotkey(text: &str) -> Result<Hotkey> {
             "win" | "super" | "meta" => &mut hk.win,
             _ => {
                 if !hk.key.is_empty() {
-                    return Err(invalid("more than one key"));
+                    return Err("more than one key");
                 }
-                hk.key = valid_key(part).ok_or_else(|| invalid("unknown key"))?;
+                hk.key = valid_key(part).ok_or("unknown key")?;
                 continue;
             }
         };
         *flag = true;
     }
     if hk.key.is_empty() {
-        return Err(invalid("no key"));
+        return Err("no key");
     }
     if !(hk.ctrl || hk.alt || hk.win) {
-        return Err(invalid("needs Ctrl, Alt or Win"));
+        return Err("needs Ctrl, Alt or Win");
     }
     Ok(hk)
 }

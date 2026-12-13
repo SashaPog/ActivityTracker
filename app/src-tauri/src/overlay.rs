@@ -524,6 +524,6 @@ fn show_panel(app: &AppHandle, state: &Overlay, p: &Prepared, plan: &PanelPlan) 
 }
 
 fn day_start(conn: &Connection) -> u32 {
-    tracker_store::settings::day_start_hour(conn)
-        .unwrap_or(tracker_store::settings::DEFAULT_DAY_START_HOUR)
+    let hour = tracker_store::settings::DAY_START_HOUR.read(conn);
+    hour.unwrap_or(tracker_store::settings::DEFAULT_DAY_START_HOUR)
 }

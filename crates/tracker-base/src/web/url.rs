@@ -67,20 +67,15 @@ impl Default for QueryAllowlist {
 }
 
 impl QueryAllowlist {
-    /// The defaults with the `url.query_allowlist` setting (a JSON map
-    /// domain → keys) on top: a listed domain gets exactly its listed keys.
-    /// An invalid setting is ignored (the defaults stay).
-    pub fn with_setting(json: Option<&str>) -> Self {
+    /// The defaults with the `url.query_allowlist` setting (domain → keys)
+    /// on top: a listed domain gets exactly its listed keys.
+    pub fn with_setting(setting: BTreeMap<String, Vec<String>>) -> Self {
         let mut list = Self::default();
-        if let Some(json) = json
-            && let Ok(map) = serde_json::from_str::<BTreeMap<String, Vec<String>>>(json)
-        {
-            for (domain, keys) in map {
-                let domain = domain.trim().to_ascii_lowercase();
-                let domain = domain.strip_prefix("www.").unwrap_or(&domain).to_owned();
-                if !domain.is_empty() {
-                    list.by_domain.insert(domain, keys);
-                }
+        for (domain, keys) in setting {
+            let domain = domain.trim().to_ascii_lowercase();
+            let domain = domain.strip_prefix("www.").unwrap_or(&domain).to_owned();
+            if !domain.is_empty() {
+                list.by_domain.insert(domain, keys);
             }
         }
         list
@@ -325,7 +320,8 @@ mod tests {
     #[test]
     fn the_setting_overrides_and_adds_domains() {
         let allow =
-            QueryAllowlist::with_setting(Some(r#"{"example.com": ["id"], "WWW.Google.com": []}"#));
+            serde_json::from_str(r#"{"example.com": ["id"], "WWW.Google.com": []}"#).unwrap();
+        let allow = QueryAllowlist::with_setting(allow);
         let u = |raw: &str| normalize(raw, &allow).unwrap().url.unwrap();
         assert_eq!(
             u("https://example.com/p?id=5&x=1"),
@@ -338,10 +334,6 @@ mod tests {
         assert_eq!(
             u("https://youtube.com/watch?v=a"),
             "https://youtube.com/watch?v=a"
-        );
-        assert_eq!(
-            QueryAllowlist::with_setting(Some("not json")),
-            QueryAllowlist::default()
         );
     }
 

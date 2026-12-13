@@ -36,7 +36,7 @@ pub fn today_status<Tz: TimeZone>(
     snap: Option<&LiveSnapshot>,
     popup_url: Option<&str>,
 ) -> Result<TodayStatus> {
-    let hour = tracker_store::settings::day_start_hour(conn)?;
+    let hour = tracker_store::settings::DAY_START_HOUR.read(conn)?;
     let day = day_of(tz, now_ms, hour)?;
     let range = day_range(tz, day, hour)?;
     let settled = snap.map_or(now_ms, |s| s.settled_ms);
@@ -78,7 +78,7 @@ pub fn today_status<Tz: TimeZone>(
 /// The registrable domain of a tab URL, as tab segments store it (§5.1);
 /// `None` for browser pages and unparsable URLs.
 fn popup_domain(url: &str) -> Option<String> {
-    let n = normalize(url, &QueryAllowlist::with_setting(None))?;
+    let n = normalize(url, &QueryAllowlist::default())?;
     (n.site != BROWSER_SITE).then(|| registrable_domain(&n.site).to_owned())
 }
 

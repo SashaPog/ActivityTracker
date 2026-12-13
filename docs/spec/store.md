@@ -104,7 +104,7 @@ ALTER TABLE urls ADD COLUMN genre_id INTEGER REFERENCES genres(id);       -- lat
 --   match_type IN ('app','domain','url_prefix','genre','title'); genre pattern: genre name, case-insensitive
 ```
 
-Settings keys:
+Settings keys. No row means the default; a value that is damaged or outside its limits reads as the default too, and is never written:
 
 | Key | Value |
 | --- | --- |

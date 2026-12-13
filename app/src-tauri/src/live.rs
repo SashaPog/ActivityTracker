@@ -71,7 +71,7 @@ pub fn live_dto_in<Tz: TimeZone>(
     snap: &LiveSnapshot,
     pages: bool,
 ) -> Result<LiveDto, CommandError> {
-    let hour = tracker_store::settings::day_start_hour(conn)?;
+    let hour = tracker_store::settings::DAY_START_HOUR.read(conn)?;
     Ok(live_overlay_with(conn, tz, hour, snap, pages)?.into())
 }
 

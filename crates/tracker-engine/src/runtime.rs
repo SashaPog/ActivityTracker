@@ -317,10 +317,10 @@ impl Drop for Runtime {
 
 /// The collector with the settings as stored.
 fn new_collector(conn: Connection, stages: Vec<Box<dyn Stage>>) -> Collector<Connection> {
-    let allowlist =
-        tracker_store::settings::get_setting(&conn, "url.query_allowlist").unwrap_or_default();
-    let allowlist = QueryAllowlist::with_setting(allowlist.as_deref());
-    let cap_h = tracker_store::settings::passive_cap_h(&conn)
+    let allowlist = tracker_store::settings::QUERY_ALLOWLIST.read(&conn);
+    let allowlist = QueryAllowlist::with_setting(allowlist.unwrap_or_default());
+    let cap_h = tracker_store::settings::PASSIVE_CAP_H
+        .read(&conn)
         .unwrap_or(tracker_store::settings::DEFAULT_PASSIVE_CAP_H);
     let mut collector = Collector::new(conn, stages, allowlist);
     collector.set_passive_cap_hours(cap_h);

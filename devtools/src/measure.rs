@@ -154,7 +154,7 @@ fn dashboard(conn: &Connection, day: TimeRange) -> Result<()> {
 
 /// Times every query for the newest day, one in the middle and the first.
 pub fn measure(conn: &mut Connection) -> Result<Vec<(String, Duration)>> {
-    let hour = tracker_store::settings::day_start_hour(conn)?;
+    let hour = tracker_store::settings::DAY_START_HOUR.read(conn)?;
     let range_of = |ms: i64| day_range(&Local, day_of(&Local, ms, hour)?, hour);
     let (key, settled) = front(conn)?;
     let today = range_of(settled)?;

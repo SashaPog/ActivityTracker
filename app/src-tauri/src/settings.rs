@@ -1,0 +1,249 @@
+//! All settings of the app: each crate lists its own
+//! (`tracker_store::settings::table`).
+
+use tracker_store::settings::table::AnySetting;
+
+pub fn all() -> impl Iterator<Item = &'static dyn AnySetting> {
+    let core = tracker_store::settings::SETTINGS.iter();
+    core.chain(tracker_overlay::settings::SETTINGS).copied()
+}
+
+#[cfg(test)]
+mod tests {
+    use std::collections::BTreeSet;
+
+    use rusqlite::{Connection, OptionalExtension};
+    use serde_json::{Value, json};
+    use tracker_store::open_in_memory;
+    use tracker_store::settings::table::Writer;
+
+    use super::*;
+
+    /// What every setting has to do, written down a second time by hand.
+    struct Case {
+        key: &'static str,
+        default: Value,
+        /// Rows as 0.5.0 wrote them: read and written back unchanged.
+        stored: &'static [&'static str],
+        /// Rows that are not valid, besides those in [`DAMAGED`].
+        bad: &'static [&'static str],
+    }
+
+    /// Never valid, whatever the key.
+    const DAMAGED: [&str; 4] = ["", "{", "soon", "[[0]]"];
+
+    fn case(
+        key: &'static str,
+        default: Value,
+        stored: &'static [&'static str],
+        bad: &'static [&'static str],
+    ) -> Case {
+        Case {
+            key,
+            default,
+            stored,
+            bad,
+        }
+    }
+
+    const BOOL: &[&str] = &["true", "false"];
+    const NO_BOOL: &[&str] = &["1", "null", "\"true\""];
+    const AFK: &[&str] = &["30", "180", "1800"];
+    const NO_AFK: &[&str] = &["29", "1801", "-1", "60.5", "\"60\"", "null"];
+    const WIDGETS: &str = concat!(
+        r#"{"order":["blocks","pill","card"],"#,
+        r#""pill":{"on":true,"items":{"app":true,"session":false,"afk":true},"#,
+        r#""position":{"type":"custom","monitor":"\\\\.\\DISPLAY2","x":40,"y":-3}},"#,
+        r#""card":{"on":false,"items":{"state":true,"session":true,"bar":false,"today":true,"#,
+        r#""app_today":true},"position":{"type":"corner","corner":"top_right"}},"#,
+        r#""blocks":{"on":true,"items":{"app":true,"browser":true,"games":false,"apps":true,"#,
+        r#""today":true},"position":{"type":"corner","corner":"bottom_left"}}}"#
+    );
+
+    fn core_cases() -> Vec<Case> {
+        let hours = &["24", "-1", "4.5", "\"4\"", "null"];
+        let caps = &["0", "25", "-1", "1.5", "null"];
+        let pauses = &["1765000000000", "null"];
+        let versions = &["\"0.3.0\"", "\"0.5.0\""];
+        let lists = &[r#"{"example.com":["id"]}"#, "{}"];
+        vec![
+            case("day_start_hour", json!(4), &["0", "4", "23"], hours),
+            case("dashboard.show_seconds", json!(true), BOOL, NO_BOOL),
+            case("popup.show_seconds", json!(true), BOOL, NO_BOOL),
+            case("afk.default_s", json!(180), AFK, NO_AFK),
+            case("afk.browser_s", json!(300), AFK, NO_AFK),
+            case("afk.game_s", json!(60), AFK, NO_AFK),
+            case("afk.passive_cap_h", json!(3), &["1", "3", "24"], caps),
+            // The default, not paused, has no JSON of its own: tested below.
+            case("tracking.paused_until_ms", json!(null), pauses, &["\"x\""]),
+            case("app.last_version", json!(null), versions, &["5"]),
+            case("url.query_allowlist", json!({}), lists, &["[1]", "null"]),
+        ]
+    }
+
+    fn overlay_cases() -> Vec<Case> {
+        let item = json!({"app": true, "session": true, "afk": true});
+        let card =
+            json!({"state": true, "session": true, "bar": true, "today": true, "app_today": true});
+        let blocks =
+            json!({"app": true, "browser": true, "games": true, "apps": true, "today": true});
+        let corner = json!({"type": "corner", "corner": "top_right"});
+        let widgets = json!({
+            "order": ["pill", "card", "blocks"],
+            "pill": {"on": false, "items": item, "position": corner},
+            "card": {"on": true, "items": card, "position": corner},
+            "blocks": {"on": false, "items": blocks, "position": corner},
+        });
+        let positions = &[
+            r#"{"type":"corner","corner":"bottom_left"}"#,
+            r#"{"type":"custom","monitor":"\\\\.\\DISPLAY1","x":-8,"y":0}"#,
+        ];
+        let hotkeys = &["\"Ctrl+Shift+F9\"", "\"Alt+Win+5\""];
+        let no_hotkeys = &["\"Shift+O\"", "\"nonsense\"", "7"];
+        let no_opacity = &["29", "101", "300", "-1"];
+        let items = &[r#"{"app":true,"used":false,"active":false,"afk":true,"game":false}"#];
+        vec![
+            case("overlay.enabled", json!(false), BOOL, NO_BOOL),
+            case("overlay.visible", json!(true), BOOL, NO_BOOL),
+            case("overlay.hotkey", json!("Ctrl+Shift+O"), hotkeys, no_hotkeys),
+            case(
+                "overlay.layout",
+                json!("combined"),
+                &["\"separate\""],
+                &["\"grid\""],
+            ),
+            case(
+                "overlay.position",
+                corner,
+                positions,
+                &[r#"{"type":"middle"}"#],
+            ),
+            case("overlay.widgets", widgets, &[WIDGETS], &["[1,2]"]),
+            case(
+                "overlay.opacity",
+                json!(85),
+                &["30", "85", "100"],
+                no_opacity,
+            ),
+            case("overlay.auto_hide", json!("off"), &["\"games\""], &["true"]),
+            case(
+                "overlay.session_rule",
+                json!("keep"),
+                &["\"restart\""],
+                &["\"x\""],
+            ),
+            case(
+                "overlay.session_keep_min",
+                json!(5),
+                &["1", "30"],
+                &["0", "31", "256"],
+            ),
+            case("overlay.show_seconds", json!(true), BOOL, NO_BOOL),
+            case("overlay.items", json!(null), items, &["3"]),
+        ]
+    }
+
+    fn cases() -> Vec<Case> {
+        core_cases().into_iter().chain(overlay_cases()).collect()
+    }
+
+    fn setting(key: &str) -> &'static dyn AnySetting {
+        all().find(|s| s.key() == key).expect("in the table")
+    }
+
+    fn put(conn: &Connection, key: &str, raw: &str) {
+        let sql = "INSERT OR REPLACE INTO settings (key, value) VALUES (?1, ?2)";
+        conn.execute(sql, [key, raw]).expect("insert");
+    }
+
+    fn raw(conn: &Connection, key: &str) -> Option<String> {
+        let sql = "SELECT value FROM settings WHERE key = ?1";
+        conn.query_row(sql, [key], |r| r.get(0))
+            .optional()
+            .expect("query")
+    }
+
+    #[test]
+    fn every_setting_has_a_case_and_its_own_key() {
+        let keys: Vec<_> = all().map(AnySetting::key).collect();
+        let unique: BTreeSet<_> = keys.iter().copied().collect();
+        assert_eq!(unique.len(), keys.len(), "a key is there twice");
+        let tested: BTreeSet<_> = cases().iter().map(|c| c.key).collect();
+        assert_eq!(unique, tested);
+    }
+
+    #[test]
+    fn unset_or_not_valid_gives_the_default() {
+        let conn = open_in_memory().expect("db");
+        for c in cases() {
+            let s = setting(c.key);
+            assert_eq!(s.read_json(&conn).expect("read"), c.default, "{}", c.key);
+            for bad in DAMAGED.iter().chain(c.bad) {
+                put(&conn, c.key, bad);
+                let got = s.read_json(&conn).expect("read");
+                assert_eq!(got, c.default, "{} = {bad}", c.key);
+            }
+            s.reset(&conn).expect("reset");
+            assert_eq!(raw(&conn, c.key), None, "{}", c.key);
+        }
+    }
+
+    #[test]
+    fn what_0_5_0_stored_is_read_and_written_unchanged() {
+        let conn = open_in_memory().expect("db");
+        for c in cases() {
+            let s = setting(c.key);
+            for &old in c.stored {
+                put(&conn, c.key, old);
+                let value = s.read_json(&conn).expect("read");
+                let expected: Value = serde_json::from_str(old).expect("json");
+                assert_eq!(value, expected, "{} = {old}", c.key);
+                s.write_json(&conn, value).expect("write");
+                assert_eq!(raw(&conn, c.key).as_deref(), Some(old), "{}", c.key);
+            }
+        }
+    }
+
+    #[test]
+    fn a_value_outside_the_limits_is_not_stored() {
+        let conn = open_in_memory().expect("db");
+        for c in cases() {
+            for bad in c.bad {
+                let value = serde_json::from_str(bad).expect("json");
+                let done = setting(c.key).write_json(&conn, value);
+                assert!(done.is_err(), "{} = {bad}", c.key);
+                assert_eq!(raw(&conn, c.key), None, "{}", c.key);
+            }
+        }
+    }
+
+    /// The write command goes by this.
+    #[test]
+    fn the_ui_may_not_write_what_only_the_app_knows() {
+        let own: Vec<_> = all()
+            .filter(|s| s.writer() == Writer::App)
+            .map(AnySetting::key)
+            .collect();
+        assert_eq!(
+            own,
+            [
+                "tracking.paused_until_ms",
+                "app.last_version",
+                "url.query_allowlist",
+                "overlay.items"
+            ]
+        );
+    }
+
+    #[test]
+    fn every_setting_names_its_module() {
+        for s in all() {
+            let module = match s.key().split('.').next() {
+                Some("overlay") => "overlay",
+                Some("popup" | "url") => "browser",
+                _ => "core",
+            };
+            assert_eq!(s.module(), module, "{}", s.key());
+        }
+    }
+}

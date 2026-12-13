@@ -651,7 +651,7 @@ mod tests {
             Some("devtools://devtools")
         );
         // Both are browser pages, not a site.
-        let allow = tracker_base::web::url::QueryAllowlist::with_setting(None);
+        let allow = tracker_base::web::url::QueryAllowlist::default();
         for u in ["chrome://extensions/", "devtools://devtools"] {
             let n = tracker_base::web::url::normalize(u, &allow).expect("url");
             assert_eq!(n.site, tracker_base::web::url::BROWSER_SITE, "{u}");

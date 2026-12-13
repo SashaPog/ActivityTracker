@@ -1,327 +1,88 @@
 //! Overlay settings (SPEC §9.10): one `settings` row per key, JSON values.
 //! Reading never fails on a bad value (it is logged and the default used);
-//! writing validates first and stores nothing on an invalid value.
+//! writing checks first and stores nothing on an invalid value.
 
 use rusqlite::Connection;
 use serde::{Deserialize, Serialize};
-use tracker_base::error::Error;
-use tracker_store::{Result, StoreError, settings::get_setting};
+use tracker_store::Result;
+use tracker_store::settings::table::{AnySetting, Setting, Writer, any, within};
 
-use super::hotkey::{HOTKEY, parse_hotkey};
+use super::hotkey::parse_hotkey;
 
-pub const ENABLED: &str = "overlay.enabled";
-pub const VISIBLE: &str = "overlay.visible";
-pub const LAYOUT: &str = "overlay.layout";
-pub const POSITION: &str = "overlay.position";
-pub const WIDGETS: &str = "overlay.widgets";
-pub const OPACITY: &str = "overlay.opacity";
-pub const AUTO_HIDE: &str = "overlay.auto_hide";
-pub const SESSION_RULE: &str = "overlay.session_rule";
-pub const SESSION_KEEP_MIN: &str = "overlay.session_keep_min";
-/// Durations with seconds (task 4.7.2; default on).
-pub const SHOW_SECONDS: &str = "overlay.show_seconds";
+mod legacy;
+mod widgets;
+
+use legacy::LegacyItems;
+use widgets::yes;
+pub use widgets::{BlocksItems, CardItems, Corner, PillItems, Position, Widget, WidgetId, Widgets};
+
+/// The settings of the overlay. [`OverlaySettings`] holds them together.
+pub static SETTINGS: &[&dyn AnySetting] = &[
+    &ENABLED,
+    &VISIBLE,
+    &HOTKEY,
+    &LAYOUT,
+    &POSITION,
+    &WIDGETS,
+    &OPACITY,
+    &AUTO_HIDE,
+    &SESSION_RULE,
+    &SESSION_KEEP_MIN,
+    &SHOW_SECONDS,
+    &LEGACY_ITEMS,
+];
+
+static ENABLED: Setting<bool> = entry("overlay.enabled", || false, any);
+static VISIBLE: Setting<bool> = entry("overlay.visible", || true, any);
+/// Stored in canonical form, e.g. `Ctrl+Shift+O` (see [`parse_hotkey`]).
+static HOTKEY: Setting<String> = entry(
+    "overlay.hotkey",
+    || DEFAULT_HOTKEY.to_owned(),
+    |text| parse_hotkey(&text).map(|h| h.canonical()),
+);
+const DEFAULT_HOTKEY: &str = "Ctrl+Shift+O";
+static LAYOUT: Setting<Layout> = entry("overlay.layout", Layout::default, any);
+/// The Combined panel's position.
+static POSITION: Setting<Position> = entry("overlay.position", Position::default, any);
+static WIDGETS: Setting<Widgets> =
+    entry("overlay.widgets", Widgets::default, |w| Ok(w.normalize()));
+/// In %.
+static OPACITY: Setting<u8> = entry(
+    "overlay.opacity",
+    || 85,
+    |v| within(v, 30..=100, "must be 30-100"),
+);
+static AUTO_HIDE: Setting<AutoHide> = entry("overlay.auto_hide", AutoHide::default, any);
+static SESSION_RULE: Setting<SessionRule> =
+    entry("overlay.session_rule", SessionRule::default, any);
+/// In minutes, for [`SessionRule::Keep`].
+static SESSION_KEEP_MIN: Setting<u8> = entry(
+    "overlay.session_keep_min",
+    || 5,
+    |v| within(v, 1..=30, "must be 1-30"),
+);
+/// Durations with seconds (task 4.7.2).
+static SHOW_SECONDS: Setting<bool> = entry("overlay.show_seconds", || true, any);
 /// The 3.11 item toggles, read only to migrate them into widget B.
-pub const LEGACY_ITEMS: &str = "overlay.items";
+static LEGACY_ITEMS: Setting<Option<LegacyItems>> = Setting {
+    key: "overlay.items",
+    module: "overlay",
+    writer: Writer::App,
+    default: || None,
+    check: any,
+};
 
-pub const DEFAULT_HOTKEY: &str = "Ctrl+Shift+O";
-pub const MIN_OPACITY: u8 = 30;
-pub const MAX_OPACITY: u8 = 100;
-pub const DEFAULT_OPACITY: u8 = 85;
-pub const MIN_SESSION_KEEP_MIN: u8 = 1;
-pub const MAX_SESSION_KEEP_MIN: u8 = 30;
-pub const DEFAULT_SESSION_KEEP_MIN: u8 = 5;
-
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
-#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
-#[serde(rename_all = "snake_case")]
-pub enum Corner {
-    TopLeft,
-    TopRight,
-    BottomLeft,
-    BottomRight,
-}
-
-impl Corner {
-    pub fn is_bottom(self) -> bool {
-        matches!(self, Corner::BottomLeft | Corner::BottomRight)
-    }
-
-    pub fn is_left(self) -> bool {
-        matches!(self, Corner::TopLeft | Corner::BottomLeft)
-    }
-}
-
-/// A corner preset or a position saved by Move mode: the top-left offset in
-/// physical px from the work area of the monitor named `monitor`.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
-#[cfg_attr(feature = "ts", derive(ts_rs::TS), ts(rename = "OverlayPosition"))]
-#[serde(tag = "type", rename_all = "snake_case")]
-pub enum Position {
-    Corner { corner: Corner },
-    Custom { monitor: String, x: i32, y: i32 },
-}
-
-impl Default for Position {
-    fn default() -> Self {
-        Position::Corner {
-            corner: Corner::TopRight,
-        }
-    }
-}
-
-const fn yes() -> bool {
-    true
-}
-
-/// The overlay widgets (SPEC §9.10).
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
-#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
-#[serde(rename_all = "snake_case")]
-pub enum WidgetId {
-    Pill,
-    Card,
-    Blocks,
-}
-
-impl WidgetId {
-    pub const ALL: [WidgetId; 3] = [WidgetId::Pill, WidgetId::Card, WidgetId::Blocks];
-
-    pub fn as_str(self) -> &'static str {
-        match self {
-            WidgetId::Pill => "pill",
-            WidgetId::Card => "card",
-            WidgetId::Blocks => "blocks",
-        }
-    }
-}
-
-/// A: one line.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
-#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
-pub struct PillItems {
-    #[serde(default = "yes")]
-    pub app: bool,
-    #[serde(default = "yes")]
-    pub session: bool,
-    #[serde(default = "yes")]
-    pub afk: bool,
-}
-
-/// B: the card.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
-#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
-pub struct CardItems {
-    #[serde(default = "yes")]
-    pub state: bool,
-    #[serde(default = "yes")]
-    pub session: bool,
-    #[serde(default = "yes")]
-    pub bar: bool,
-    #[serde(default = "yes")]
-    pub today: bool,
-    /// The "app today" line (3.12.1; stored as `game` before).
-    #[serde(default = "yes", alias = "game")]
-    pub app_today: bool,
-}
-
-/// C: Browser / Games / Apps today.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
-#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
-pub struct BlocksItems {
-    #[serde(default = "yes")]
-    pub app: bool,
-    #[serde(default = "yes")]
-    pub browser: bool,
-    #[serde(default = "yes")]
-    pub games: bool,
-    #[serde(default = "yes")]
-    pub apps: bool,
-    #[serde(default = "yes")]
-    pub today: bool,
-}
-
-macro_rules! all_on {
-    ($t:ident { $($f:ident),* }) => {
-        impl Default for $t {
-            fn default() -> Self {
-                Self { $($f: true),* }
-            }
-        }
-    };
-}
-all_on!(PillItems { app, session, afk });
-all_on!(CardItems {
-    state,
-    session,
-    bar,
-    today,
-    app_today
-});
-all_on!(BlocksItems {
-    app,
-    browser,
-    games,
-    apps,
-    today
-});
-
-/// One widget: whether it is on, its items and (Separate layout) its own
-/// position.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
-#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
-pub struct Widget<I> {
-    #[serde(default)]
-    pub on: bool,
-    #[serde(default)]
-    pub items: I,
-    #[serde(default)]
-    pub position: Position,
-}
-
-impl<I: Default> Widget<I> {
-    fn new(on: bool) -> Self {
-        Self {
-            on,
-            items: I::default(),
-            position: Position::default(),
-        }
-    }
-}
-
-/// The widgets and their order (stacking order in Combined, and at a shared
-/// corner in Separate).
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
-#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
-pub struct Widgets {
-    #[serde(default = "default_order")]
-    pub order: Vec<WidgetId>,
-    #[serde(default = "off")]
-    pub pill: Widget<PillItems>,
-    #[serde(default = "on")]
-    pub card: Widget<CardItems>,
-    #[serde(default = "off")]
-    pub blocks: Widget<BlocksItems>,
-}
-
-fn default_order() -> Vec<WidgetId> {
-    WidgetId::ALL.to_vec()
-}
-
-fn off<I: Default>() -> Widget<I> {
-    Widget::new(false)
-}
-
-fn on<I: Default>() -> Widget<I> {
-    Widget::new(true)
-}
-
-impl Default for Widgets {
-    /// Only B, the card, is on.
-    fn default() -> Self {
-        Self {
-            order: default_order(),
-            pill: off(),
-            card: on(),
-            blocks: off(),
-        }
-    }
-}
-
-impl Widgets {
-    pub fn is_on(&self, id: WidgetId) -> bool {
-        match id {
-            WidgetId::Pill => self.pill.on,
-            WidgetId::Card => self.card.on,
-            WidgetId::Blocks => self.blocks.on,
-        }
-    }
-
-    pub fn position(&self, id: WidgetId) -> &Position {
-        match id {
-            WidgetId::Pill => &self.pill.position,
-            WidgetId::Card => &self.card.position,
-            WidgetId::Blocks => &self.blocks.position,
-        }
-    }
-
-    pub fn set_position(&mut self, id: WidgetId, p: Position) {
-        match id {
-            WidgetId::Pill => self.pill.position = p,
-            WidgetId::Card => self.card.position = p,
-            WidgetId::Blocks => self.blocks.position = p,
-        }
-    }
-
-    /// The widgets that are on, in order.
-    pub fn on_in_order(&self) -> Vec<WidgetId> {
-        self.order
-            .iter()
-            .copied()
-            .filter(|&id| self.is_on(id))
-            .collect()
-    }
-
-    /// What each widget shows in the Combined layout (task 4.7.2): the
-    /// header (app, site, session) and today's total appear once, in the
-    /// first widget in `order` that has them on; later widgets drop those
-    /// rows. A widget left with nothing on is dropped. Separate keeps every
-    /// widget complete (it does not call this).
-    pub fn combined(&self) -> Widgets {
-        let mut w = self.clone();
-        let mut header = false;
-        let mut total = false;
-        for id in self.on_in_order() {
-            match id {
-                WidgetId::Pill => {
-                    let i = &mut w.pill.items;
-                    if header {
-                        i.app = false;
-                        i.session = false;
-                        i.afk = false;
-                    }
-                    header |= i.app || i.session;
-                    w.pill.on = i.app || i.session || i.afk;
-                }
-                WidgetId::Card => {
-                    let i = &mut w.card.items;
-                    if header {
-                        i.state = false;
-                        i.session = false;
-                    }
-                    if total {
-                        i.today = false;
-                    }
-                    header |= i.state || i.session;
-                    total |= i.today;
-                    w.card.on = i.state || i.session || i.bar || i.today || i.app_today;
-                }
-                WidgetId::Blocks => {
-                    let i = &mut w.blocks.items;
-                    if header {
-                        i.app = false;
-                    }
-                    if total {
-                        i.today = false;
-                    }
-                    header |= i.app;
-                    total |= i.today;
-                    w.blocks.on = i.app || i.browser || i.games || i.apps || i.today;
-                }
-            }
-        }
-        w
-    }
-
-    /// `order` with duplicates dropped and missing widgets appended, so it
-    /// always names each widget once.
-    fn normalize(&mut self) {
-        let mut seen = Vec::with_capacity(WidgetId::ALL.len());
-        for id in self.order.iter().copied().chain(WidgetId::ALL) {
-            if !seen.contains(&id) {
-                seen.push(id);
-            }
-        }
-        self.order = seen;
+const fn entry<T>(
+    key: &'static str,
+    default: fn() -> T,
+    check: fn(T) -> Result<T, &'static str>,
+) -> Setting<T> {
+    Setting {
+        key,
+        module: "overlay",
+        writer: Writer::Ui,
+        default,
+        check,
     }
 }
 
@@ -397,166 +158,74 @@ impl OverlaySettings {
 impl Default for OverlaySettings {
     fn default() -> Self {
         Self {
-            enabled: false,
-            visible: true,
-            hotkey: DEFAULT_HOTKEY.to_owned(),
-            layout: Layout::Combined,
-            position: Position::default(),
-            widgets: Widgets::default(),
-            opacity: DEFAULT_OPACITY,
-            auto_hide: AutoHide::Off,
-            session_rule: SessionRule::Keep,
-            session_keep_min: DEFAULT_SESSION_KEEP_MIN,
-            show_seconds: true,
+            enabled: (ENABLED.default)(),
+            visible: (VISIBLE.default)(),
+            hotkey: (HOTKEY.default)(),
+            layout: (LAYOUT.default)(),
+            position: (POSITION.default)(),
+            widgets: (WIDGETS.default)(),
+            opacity: (OPACITY.default)(),
+            auto_hide: (AUTO_HIDE.default)(),
+            session_rule: (SESSION_RULE.default)(),
+            session_keep_min: (SESSION_KEEP_MIN.default)(),
+            show_seconds: (SHOW_SECONDS.default)(),
         }
     }
-}
-
-fn invalid(key: &'static str, reason: &'static str) -> StoreError {
-    Error::InvalidSetting { key, reason }.into()
-}
-
-/// Checks `s` and returns it with the hotkey in canonical form and the
-/// widget order naming each widget once.
-pub fn validate(mut s: OverlaySettings) -> Result<OverlaySettings> {
-    s.hotkey = parse_hotkey(&s.hotkey)?.canonical();
-    if !(MIN_OPACITY..=MAX_OPACITY).contains(&s.opacity) {
-        return Err(invalid(OPACITY, "must be 30-100"));
-    }
-    if !(MIN_SESSION_KEEP_MIN..=MAX_SESSION_KEEP_MIN).contains(&s.session_keep_min) {
-        return Err(invalid(SESSION_KEEP_MIN, "must be 1-30"));
-    }
-    s.widgets.normalize();
-    Ok(s)
-}
-
-/// One key's value, `None` when unset or invalid (logged by length).
-fn read_opt<T: for<'de> Deserialize<'de>>(conn: &Connection, key: &str) -> Result<Option<T>> {
-    let Some(raw) = get_setting(conn, key)? else {
-        return Ok(None);
-    };
-    match serde_json::from_str(&raw) {
-        Ok(v) => Ok(Some(v)),
-        Err(_) => {
-            tracing::warn!(
-                key,
-                len = raw.len(),
-                "invalid setting value; using the default"
-            );
-            Ok(None)
-        }
-    }
-}
-
-fn read<T: for<'de> Deserialize<'de>>(conn: &Connection, key: &str, default: T) -> Result<T> {
-    Ok(read_opt(conn, key)?.unwrap_or(default))
-}
-
-/// The 3.11 item toggles (all on by default).
-#[derive(Debug, Clone, Copy, Deserialize)]
-struct LegacyItems {
-    #[serde(default = "yes")]
-    app: bool,
-    #[serde(default = "yes")]
-    used: bool,
-    #[serde(default = "yes")]
-    active: bool,
-    #[serde(default = "yes")]
-    afk: bool,
-    #[serde(default = "yes")]
-    game: bool,
-}
-
-/// Widget B from the 3.11 items (SPEC §9.10 migration).
-fn migrate(items: LegacyItems) -> Widgets {
-    let mut w = Widgets::default();
-    w.card.items = CardItems {
-        state: items.app,
-        session: items.app,
-        bar: items.active,
-        today: items.used || items.afk,
-        app_today: items.game,
-    };
-    w
 }
 
 /// The stored settings; unset or invalid keys give their defaults.
 pub fn load(conn: &Connection) -> Result<OverlaySettings> {
-    let d = OverlaySettings::default();
-    let hotkey: String = read(conn, HOTKEY, d.hotkey.clone())?;
-    let hotkey = match parse_hotkey(&hotkey) {
-        Ok(hk) => hk.canonical(),
-        Err(_) => {
-            tracing::warn!(key = HOTKEY, "invalid setting value; using the default");
-            d.hotkey.clone()
-        }
-    };
-    let opacity: u8 = read(conn, OPACITY, d.opacity)?;
-    let keep: u8 = read(conn, SESSION_KEEP_MIN, d.session_keep_min)?;
-    let keep = if (MIN_SESSION_KEEP_MIN..=MAX_SESSION_KEEP_MIN).contains(&keep) {
-        keep
-    } else {
-        tracing::warn!(
-            key = SESSION_KEEP_MIN,
-            "invalid setting value; using the default"
-        );
-        d.session_keep_min
-    };
-    let mut widgets = match read_opt::<Widgets>(conn, WIDGETS)? {
-        Some(w) => w,
-        None => read_opt::<LegacyItems>(conn, LEGACY_ITEMS)?
-            .map(migrate)
-            .unwrap_or_default(),
-    };
-    widgets.normalize();
     Ok(OverlaySettings {
-        enabled: read(conn, ENABLED, d.enabled)?,
-        visible: read(conn, VISIBLE, d.visible)?,
-        hotkey,
-        layout: read(conn, LAYOUT, d.layout)?,
-        position: read(conn, POSITION, d.position)?,
-        widgets,
-        opacity: opacity.clamp(MIN_OPACITY, MAX_OPACITY),
-        auto_hide: read(conn, AUTO_HIDE, d.auto_hide)?,
-        session_rule: read(conn, SESSION_RULE, d.session_rule)?,
-        session_keep_min: keep,
-        show_seconds: read(conn, SHOW_SECONDS, d.show_seconds)?,
+        enabled: ENABLED.read(conn)?,
+        visible: VISIBLE.read(conn)?,
+        hotkey: HOTKEY.read(conn)?,
+        layout: LAYOUT.read(conn)?,
+        position: POSITION.read(conn)?,
+        widgets: load_widgets(conn)?,
+        opacity: OPACITY.read(conn)?,
+        auto_hide: AUTO_HIDE.read(conn)?,
+        session_rule: SESSION_RULE.read(conn)?,
+        session_keep_min: SESSION_KEEP_MIN.read(conn)?,
+        show_seconds: SHOW_SECONDS.read(conn)?,
     })
 }
 
-fn write<T: Serialize>(conn: &Connection, key: &str, value: &T) -> Result<()> {
-    let json = serde_json::to_string(value).map_err(|e| Error::Invariant(e.to_string()))?;
-    conn.execute(
-        "INSERT OR REPLACE INTO settings (key, value) VALUES (?1, ?2)",
-        [key, json.as_str()],
-    )?;
-    Ok(())
+/// Without stored widgets: those the items of 0.3.11 become.
+fn load_widgets(conn: &Connection) -> Result<Widgets> {
+    if let Some(widgets) = WIDGETS.read_stored(conn)? {
+        return Ok(widgets);
+    }
+    let items = LEGACY_ITEMS.read(conn)?;
+    Ok(items.map(legacy::migrate).unwrap_or_default())
 }
 
-/// Validates and stores all overlay settings in one transaction; returns
-/// what was stored. The 3.11 items key is removed once widgets are stored.
+/// Checks and stores all overlay settings in one transaction, or none;
+/// returns what was stored. The 3.11 items are removed once widgets are
+/// stored.
 pub fn save(conn: &mut Connection, s: OverlaySettings) -> Result<OverlaySettings> {
-    let s = validate(s)?;
     let tx = conn.transaction()?;
-    write(&tx, ENABLED, &s.enabled)?;
-    write(&tx, VISIBLE, &s.visible)?;
-    write(&tx, HOTKEY, &s.hotkey)?;
-    write(&tx, LAYOUT, &s.layout)?;
-    write(&tx, POSITION, &s.position)?;
-    write(&tx, WIDGETS, &s.widgets)?;
-    write(&tx, OPACITY, &s.opacity)?;
-    write(&tx, AUTO_HIDE, &s.auto_hide)?;
-    write(&tx, SESSION_RULE, &s.session_rule)?;
-    write(&tx, SESSION_KEEP_MIN, &s.session_keep_min)?;
-    write(&tx, SHOW_SECONDS, &s.show_seconds)?;
-    tx.execute("DELETE FROM settings WHERE key = ?1", [LEGACY_ITEMS])?;
+    let stored = OverlaySettings {
+        enabled: ENABLED.write(&tx, s.enabled)?,
+        visible: VISIBLE.write(&tx, s.visible)?,
+        hotkey: HOTKEY.write(&tx, s.hotkey)?,
+        layout: LAYOUT.write(&tx, s.layout)?,
+        position: POSITION.write(&tx, s.position)?,
+        widgets: WIDGETS.write(&tx, s.widgets)?,
+        opacity: OPACITY.write(&tx, s.opacity)?,
+        auto_hide: AUTO_HIDE.write(&tx, s.auto_hide)?,
+        session_rule: SESSION_RULE.write(&tx, s.session_rule)?,
+        session_keep_min: SESSION_KEEP_MIN.write(&tx, s.session_keep_min)?,
+        show_seconds: SHOW_SECONDS.write(&tx, s.show_seconds)?,
+    };
+    LEGACY_ITEMS.reset(&tx)?;
     tx.commit()?;
-    Ok(s)
+    Ok(stored)
 }
 
 #[cfg(test)]
 mod tests {
-    use tracker_store::open_in_memory;
+    use tracker_base::error::Error;
+    use tracker_store::{StoreError, open_in_memory};
 
     use super::*;
 
@@ -566,6 +235,13 @@ mod tests {
             [key, value],
         )
         .expect("insert");
+    }
+
+    fn raw(conn: &Connection, key: &str) -> Option<String> {
+        conn.query_row("SELECT value FROM settings WHERE key = ?1", [key], |r| {
+            r.get(0)
+        })
+        .ok()
     }
 
     #[test]
@@ -600,10 +276,7 @@ mod tests {
         let back = load(&conn).expect("load");
         assert_eq!(back, s);
         assert_eq!(back.session_keep_ms(), None);
-        assert_eq!(
-            get_setting(&conn, SESSION_RULE).expect("get").as_deref(),
-            Some("\"restart\"")
-        );
+        assert_eq!(raw(&conn, SESSION_RULE.key).as_deref(), Some("\"restart\""));
     }
 
     #[test]
@@ -611,7 +284,7 @@ mod tests {
         let conn = open_in_memory().expect("db");
         set(
             &conn,
-            WIDGETS,
+            WIDGETS.key,
             r#"{"order":["card","pill","blocks"],"card":{"on":true,"items":{"game":false}}}"#,
         );
         let s = load(&conn).expect("load");
@@ -676,7 +349,7 @@ mod tests {
             stored.widgets.order,
             [WidgetId::Card, WidgetId::Blocks, WidgetId::Pill]
         );
-        set(&conn, WIDGETS, r#"{"order":[],"pill":{"on":true}}"#);
+        set(&conn, WIDGETS.key, r#"{"order":[],"pill":{"on":true}}"#);
         let w = load(&conn).expect("load").widgets;
         assert_eq!(w.order, WidgetId::ALL);
         assert_eq!(w.on_in_order(), [WidgetId::Pill, WidgetId::Card]);
@@ -686,10 +359,10 @@ mod tests {
     #[test]
     fn the_3_11_items_become_widget_b() {
         let mut conn = open_in_memory().expect("db");
-        set(&conn, ENABLED, "true");
+        set(&conn, ENABLED.key, "true");
         set(
             &conn,
-            LEGACY_ITEMS,
+            LEGACY_ITEMS.key,
             r#"{"app":true,"used":false,"active":false,"afk":true,"game":false}"#,
         );
         let s = load(&conn).expect("load");
@@ -706,7 +379,7 @@ mod tests {
             }
         );
         save(&mut conn, s.clone()).expect("save");
-        assert_eq!(get_setting(&conn, LEGACY_ITEMS).expect("get"), None);
+        assert_eq!(raw(&conn, LEGACY_ITEMS.key), None);
         assert_eq!(load(&conn).expect("load"), s);
     }
 
@@ -721,7 +394,10 @@ mod tests {
             };
             assert!(matches!(
                 save(&mut conn, s),
-                Err(StoreError::Base(Error::InvalidSetting { key: OPACITY, .. }))
+                Err(StoreError::Base(Error::InvalidSetting {
+                    key: "overlay.opacity",
+                    ..
+                }))
             ));
         }
         let s = OverlaySettings {
@@ -738,33 +414,33 @@ mod tests {
             assert!(matches!(
                 save(&mut conn, s),
                 Err(StoreError::Base(Error::InvalidSetting {
-                    key: SESSION_KEEP_MIN,
+                    key: "overlay.session_keep_min",
                     ..
                 }))
             ));
         }
+        assert_eq!(raw(&conn, ENABLED.key), None);
         for keep in [1, 30] {
             let s = OverlaySettings {
                 session_keep_min: keep,
                 ..OverlaySettings::default()
             };
-            assert!(validate(s).is_ok());
+            assert!(save(&mut conn, s).is_ok());
         }
-        assert_eq!(get_setting(&conn, ENABLED).expect("get"), None);
     }
 
     #[test]
     fn bad_stored_values_fall_back_per_key() {
         let conn = open_in_memory().expect("db");
         for (k, v) in [
-            (ENABLED, "true"),
-            (HOTKEY, "\"nonsense\""),
-            (OPACITY, "300"),
-            (POSITION, "{\"type\":\"middle\"}"),
-            (LAYOUT, "\"grid\""),
-            (WIDGETS, "[1,2]"),
-            (SESSION_RULE, "\"sometimes\""),
-            (SESSION_KEEP_MIN, "45"),
+            (ENABLED.key, "true"),
+            (HOTKEY.key, "\"nonsense\""),
+            (OPACITY.key, "300"),
+            (POSITION.key, "{\"type\":\"middle\"}"),
+            (LAYOUT.key, "\"grid\""),
+            (WIDGETS.key, "[1,2]"),
+            (SESSION_RULE.key, "\"sometimes\""),
+            (SESSION_KEEP_MIN.key, "45"),
         ] {
             set(&conn, k, v);
         }
@@ -777,57 +453,6 @@ mod tests {
         assert_eq!(s.widgets, Widgets::default());
         assert_eq!(s.session_rule, SessionRule::Keep);
         assert_eq!(s.session_keep_min, 5, "45 is out of range: default");
-    }
-
-    fn all_on() -> Widgets {
-        let mut w = Widgets::default();
-        w.pill.on = true;
-        w.card.on = true;
-        w.blocks.on = true;
-        w
-    }
-
-    #[test]
-    fn combined_shows_the_header_and_total_once() {
-        // Pill, card, blocks: the pill has the header; the card has the
-        // total; blocks keep only their bars.
-        let w = all_on().combined();
-        assert!(w.pill.items.app && w.pill.items.session && w.pill.items.afk);
-        let c = &w.card.items;
-        assert!(!c.state && !c.session, "header already in the pill");
-        assert!(c.bar && c.today && c.app_today);
-        let b = &w.blocks.items;
-        assert!(!b.app && !b.today, "header and total already shown");
-        assert!(b.browser && b.games && b.apps);
-        assert_eq!(w.on_in_order(), WidgetId::ALL.to_vec());
-
-        // Blocks first: they keep header and total; the card drops both.
-        let mut o = all_on();
-        o.pill.on = false;
-        o.order = vec![WidgetId::Blocks, WidgetId::Card, WidgetId::Pill];
-        let w = o.combined();
-        assert!(w.blocks.items.app && w.blocks.items.today);
-        let c = &w.card.items;
-        assert!(!c.state && !c.session && !c.today);
-        assert!(c.bar && c.app_today);
-    }
-
-    #[test]
-    fn combined_drops_a_widget_left_empty_and_ignores_off_ones() {
-        // Card first, then a pill that would only repeat the header.
-        let mut o = all_on();
-        o.blocks.on = false;
-        o.order = vec![WidgetId::Card, WidgetId::Pill, WidgetId::Blocks];
-        let w = o.combined();
-        assert!(!w.pill.on, "nothing left to show");
-        assert_eq!(w.on_in_order(), vec![WidgetId::Card]);
-        // A widget that is off never takes the header.
-        let mut o = all_on();
-        o.pill.on = false;
-        let w = o.combined();
-        assert!(w.card.items.state && w.card.items.session);
-        // Only one widget: unchanged.
-        assert_eq!(Widgets::default().combined(), Widgets::default());
     }
 
     #[test]

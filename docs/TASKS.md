@@ -384,7 +384,7 @@ The recorded days (R.10.2) give the same rows after each task.
 
 ### Step 4a: settings
 
-- [ ] **R.13.1 The settings table (A5, C6).** M. One entry per setting: key, type, default, limits, module. Reading, checking, writing and "back to default" come from it. Each crate lists its own settings, the shell joins the lists. Entries also say whether the UI may write them: the one write command must never reach keys such as the app version, and later the PIN.
+- [x] **R.13.1 The settings table (A5, C6).** M. One entry per setting: key, type, default, limits, module. Reading, checking, writing and "back to default" come from it. Each crate lists its own settings, the shell joins the lists. Entries also say whether the UI may write them: the one write command must never reach keys such as the app version, and later the PIN.
   *Baseline:* −1: `max-file-lines` of `overlay/settings.rs` (S11).
   *Done when:* for every key a test covers the default, the limits and a damaged value; values written by 0.5.0 are read unchanged; all tests green, `check:all` passes.
 - [ ] **R.13.2 One way to apply a setting (A5, P4, O4).** M. `settings_get` and `settings_set`, both async, replace the single commands. Any change, also to an app's kind, threshold or passive rule, reaches the collector as a new `Config`. One write connection stays open. *Changes:* a setting works at once, not after up to 10 s or a restart.

@@ -6,6 +6,8 @@ mod browser;
 mod commands;
 mod live;
 mod overlay;
+#[cfg(test)]
+mod settings;
 #[cfg(windows)]
 mod sources;
 mod startup;
