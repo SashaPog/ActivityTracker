@@ -24,6 +24,7 @@ For someone who can read a little code in any language and wants to understand, 
 - **In short**, the box at the top, is the whole page in a few lines. If you know it all, skip the page.
 - **Why** boxes give the reason for a choice.
 - **Watch out** boxes name a mistake that is easy to make.
+- **If you know Java** boxes compare with Java. Skip them if you don't: nothing depends on them.
 - **Planned** boxes name something that will change soon. They give no detail on purpose.
 - Folded blocks hold details you can skip. Click to open:
 

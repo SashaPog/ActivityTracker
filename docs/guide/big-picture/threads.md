@@ -57,6 +57,12 @@ This is what the thread does, all day:
 - `handle` does what it says. Only then comes the next one.
 - The loop ends when nobody is left who could send. Then what is still in memory is written, once more.
 
+```admonish tip title="If you know Java"
+The queue (`mpsc`, a *channel*) is a `BlockingQueue` with one consumer, so the collector thread is a single-thread executor. Two differences: a sent message is **moved**, so the sender can't change it afterwards. And when all senders are gone, the loop ends by itself; no "poison pill" is needed.
+
+For shared state there is `Mutex<T>`, which works like a lock that **contains** the data. You can't reach the data without locking.
+```
+
 ## Why the browser goes another way
 
 Tabs don't go through the queue. The browser threads write the **latest** state into a small shared place, and the collector looks there at each heartbeat.

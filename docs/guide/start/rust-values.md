@@ -26,9 +26,17 @@ pub struct Segment {
 - `start_ms: i64` is a field with its type. `i64` is a whole number with a sign.
 - `///` starts a comment that also goes into the [API docs](../../api/tracker_base/model/index.html).
 
+```admonish tip title="If you know Java"
+A `struct` is like a `record`: named fields, no class hierarchy. Its methods stand outside, in an `impl Segment { … }` block. `i64` is `long`, `u32` is an `int` that can't be negative.
+```
+
 ## Maybe nothing: `Option`
 
 `Option<SegmentId>` is either `Some(id)` or `None`. There is no `null` in Rust. If a value can be missing, its type says so, and the code has to handle it.
+
+```admonish tip title="If you know Java"
+`Option<T>` is `Optional<T>`, but used everywhere, also for fields. And since there is no `null`, a plain `SegmentId` is always there: no `NullPointerException`.
+```
 
 ## A choice: `enum`
 
@@ -58,6 +66,10 @@ pub enum Pause {
 }
 ```
 
+```admonish tip title="If you know Java"
+`State` is like a Java enum. `Pause` is more: a `sealed interface` with one record per case, `record Until(long ms)` and `record UntilResumed()`. In Rust both are just `enum`.
+```
+
 ## Handling each case: `match`
 
 `crates/tracker-base/src/pause.rs`:
@@ -79,6 +91,10 @@ Line by line:
 4. The other kind is never over by itself.
 
 There is no `return`: the last expression of a function is its result.
+
+```admonish tip title="If you know Java"
+`match` is a `switch` expression with patterns. `Pause::Until(until) =>` is `case Until(long until) ->`. Leaving out a case is a compile error, as with a sealed interface.
+```
 
 ## Numbers that can't be mixed up
 

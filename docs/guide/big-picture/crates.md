@@ -59,6 +59,10 @@ The plugging together happens in one file, and it is short:
 
 This is the list of *stages*, in the order in which they add to a heartbeat. The engine gets the list and runs it, without knowing what is on it.
 
+```admonish tip title="If you know Java"
+Think of a Maven build with eight modules, where the engine module holds the interfaces and the app module wires in the implementations. It is dependency injection by hand: no Spring, just a list passed to a constructor.
+```
+
 ```admonish question title="Why not one big crate?"
 That is how it was before. Over time every part had learned to use every other part, and a change in one place broke another. A rule on paper didn't stop that, the compiler does.
 ```

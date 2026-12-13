@@ -52,6 +52,29 @@
 | **WAL** | "Write-ahead log". A way SQLite works, in which reading and writing don't block each other. |
 | **WebView** | A browser engine inside a program's window. It shows the dashboard. |
 
+## If you know Java
+
+The nearest Java word for each Rust word. They are close, not equal; the pages on [values](../start/rust-values.md) and [behavior](../start/rust-behavior.md) name the differences.
+
+| Rust | Java |
+| --- | --- |
+| `struct` | class or `record` |
+| `enum` without values | `enum` |
+| `enum` with values | `sealed interface` with records |
+| `Option<T>` | `Optional<T>` |
+| `Result<T, E>` and `?` | checked exception, as a return value |
+| `match` | `switch` with patterns |
+| `trait` | `interface` |
+| `Box<dyn Stage>` | a variable of the interface type |
+| `impl Segment { … }` | the methods of a class |
+| crate, `Cargo.toml` | Maven module or JAR, `pom.xml` |
+| module (`mod`) | package |
+| owner, borrow (`&`) | nothing like it: Java shares references, the garbage collector cleans up |
+| `Arc<T>` | an object shared by several threads, with a count of its users |
+| `Mutex<T>` | a lock that holds the data it protects |
+| channel (`mpsc`) | `BlockingQueue` with one consumer |
+| `Vec<T>`, `HashMap<K, V>` | `ArrayList<T>`, `HashMap<K, V>` |
+
 ## Read next
 
 - [Words of tracking](tracking.md)

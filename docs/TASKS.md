@@ -422,6 +422,7 @@ The recorded days (R.10.2) give the same rows after each task.
   - **Format:** mdBook with Mermaid and callouts, `pnpm docs:serve` and `pnpm docs:build` (`docs/QUALITY.md`). Works offline, light and dark, readable on a phone, links the Rust API docs.
   - **Structure:** many short pages. Sidebar (`docs/SUMMARY.md`): Start here · Big picture · Features (one page each) · Modules (one page per crate) · How-to · Decisions · Glossary.
   - **Every page:** an "In short" box (3–5 lines) at the top; short sections, diagrams, "Why" and "Watch out" boxes; deep details folded; "Read next" at the end. One or two screens; longer pages are split.
+  - **The reader knows Java well** (owner, Dec 13): a short "If you know Java" box where a comparison makes something click. The guide never depends on it.
 
   In four parts, one commit each; stop after each with a short report:
   - [x] **D.1.1** Site, Start here, Big picture, Glossary.
