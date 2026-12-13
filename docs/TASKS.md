@@ -360,7 +360,7 @@ Only moves. The new crates are in `crates/`. Until R.12.5 the engine still depen
 
 The recorded days (R.10.2) give the same rows after each task.
 
-- [ ] **R.12.1 `TimeGuard` and `Presence` (D1).** S. Late samples, gaps and clock changes; away and paused.
+- [x] **R.12.1 `TimeGuard` and `Presence` (D1).** S. Late samples, gaps and clock changes; away and paused.
   *Baseline:* −1: `unnecessary_wraps` of `on_clock_jump` (C16).
   *Done when:* both have their own tests without a database; recorded days equal; all tests green, `check:all` passes.
 - [ ] **R.12.2 `MainTrack`, `SideTracks`, `Journal` (D1).** M. Open segments on one side, batches and transactions on the other. Only the `Journal` knows what is settled.

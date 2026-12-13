@@ -40,13 +40,15 @@ pub mod background;
 pub mod live;
 pub mod merger;
 pub mod pending;
+pub mod presence;
 pub mod state;
+pub mod time_guard;
 
 use background::{BgLayer, BgRef};
 use tracker_base::browsers::names_of;
 use tracker_base::model::{
-    AppId, AwayReason, HEARTBEAT_MS, Heartbeat, IdleRules, Layer, PassiveReason, SampleKey,
-    Segment, SiteId, State, SystemEvent, SystemEventKind, TitleId, UrlId, WindowInfo,
+    AppId, AwayReason, Heartbeat, IdleRules, Layer, PassiveReason, SampleKey, Segment, SiteId,
+    State, SystemEvent, TitleId, UrlId, WindowInfo,
 };
 use tracker_base::web::url::{Normalized, QueryAllowlist, normalize};
 use tracker_browser::tabs::{Attribution, BrowserTabs};
@@ -60,7 +62,10 @@ pub use away::AwayFlags;
 pub use live::PENDING_SHOW_MS;
 pub use merger::{MERGE_GAP_MS, Merge, Merger};
 pub use pending::{Pending, PendingRun};
+use presence::{AwayChange, Presence};
 pub use state::{Eval, Phase, StateMachine};
+pub use time_guard::{CLOCK_JUMP_MS, UNKNOWN_AWAY_GAP_MS};
+use time_guard::{Moment, Since, TimeGuard};
 
 /// Default passive cap (SPEC §4.2.1): idle time is `afk` once the last input
 /// is longer ago than this.
@@ -70,14 +75,6 @@ pub const DEFAULT_PASSIVE_CAP_MS: i64 =
 /// Batched segment writes are flushed at most this often, in monotonic
 /// heartbeat time (SPEC §3.2).
 pub const FLUSH_INTERVAL_MS: u64 = 10_000;
-
-/// A hole between heartbeats longer than this with no system event becomes
-/// `away/unknown` (SPEC §2.3): missed sleep, hung process.
-pub const UNKNOWN_AWAY_GAP_MS: i64 = 60_000;
-
-/// Wall and monotonic deltas differing by more than this are a clock change
-/// (SPEC §2.3).
-pub const CLOCK_JUMP_MS: u64 = 5000;
 
 /// Dictionary ids of the last focused window, so a steady window costs three
 /// string compares per tick instead of DB lookups.
@@ -123,16 +120,8 @@ pub struct Collector<S> {
     /// State of the current idle time, for the log; `None` while active.
     idle_logged: Option<State>,
     pending: Pending,
-    away: AwayFlags,
-    /// Leaving away counts as input at that moment (SPEC §4.3).
-    input_floor_ms: i64,
-    /// `(ts_ms, mono_ms)` of the latest system event. Heartbeats sampled
-    /// before it arrive late and are dropped; the clock check also measures
-    /// against it (SPEC §2.3).
-    last_event: Option<(i64, u64)>,
-    /// `(ts_ms, mono_ms)` of the last suspend, for the resume log line that
-    /// shows whether the monotonic clock counted the sleep (SPEC §2.3).
-    suspended_at: Option<(i64, u64)>,
+    time: TimeGuard,
+    presence: Presence,
     /// Closed segments not yet written (new, or with a changed end).
     unwritten: Vec<Segment>,
     /// `end_ms` of the open segment as last written; meaningful while the
@@ -140,9 +129,6 @@ pub struct Collector<S> {
     written_end_ms: i64,
     /// Monotonic time of the last periodic flush.
     last_flush_mono: Option<u64>,
-    /// `(ts_ms, mono_ms)` of the previous heartbeat, for gap and clock
-    /// checks (SPEC §2.3).
-    prev_hb: Option<(i64, u64)>,
     /// No segment starts before this wall time: the end of the last segment
     /// closed outside the merger (gap, clock jump). With the merger's own
     /// clamp to the open segment's end, `main` segments never overlap, even
@@ -157,9 +143,6 @@ pub struct Collector<S> {
     focus: Option<live::Focus>,
     /// Session chains per app for the overlay's session rule (task 3.12.1).
     sessions: live::Sessions,
-    /// Tracking is paused (SPEC §6.6): heartbeats are dropped and system
-    /// events only update the away flags.
-    paused: bool,
     /// What the browser extensions last reported (SPEC §7.4).
     browsers: BrowserTabs,
     /// Query keys kept per domain (SPEC §5.1).
@@ -182,19 +165,15 @@ impl<S: SegmentStore> Collector<S> {
             passive_cap_ms: DEFAULT_PASSIVE_CAP_MS,
             idle_logged: None,
             pending: Pending::new(),
-            away: AwayFlags::new(),
-            input_floor_ms: i64::MIN,
-            last_event: None,
-            suspended_at: None,
+            time: TimeGuard::default(),
+            presence: Presence::default(),
             unwritten: Vec::new(),
             written_end_ms: i64::MIN,
             last_flush_mono: None,
-            prev_hb: None,
             floor_ms: i64::MIN,
             stored_until_ms: i64::MIN,
             focus: None,
             sessions: live::Sessions::default(),
-            paused: false,
             browsers: BrowserTabs::default(),
             allowlist: QueryAllowlist::default(),
             tab: None,
@@ -262,24 +241,24 @@ impl<S: SegmentStore> Collector<S> {
     }
 
     fn process_heartbeat(&mut self, hb: &Heartbeat) -> Result<()> {
-        if self.last_event.is_some_and(|(_, m)| hb.mono_ms < m) {
+        if self.time.is_late(hb) {
             tracing::debug!("heartbeat sampled before the last system event dropped");
             return Ok(());
         }
-        if self.paused {
+        if self.presence.is_paused() {
             return Ok(());
         }
-        self.check_gap(hb)?;
+        self.close_gap(hb)?;
         if hb.ts_ms < self.floor_ms {
             tracing::debug!("heartbeat before the end of stored time dropped");
             return Ok(());
         }
-        if let Some(reason) = self.away.reason() {
+        if let Some(reason) = self.presence.away_reason() {
             return self.merge(self.sample_start(hb.ts_ms), SampleKey::away(reason));
         }
         let (mut key, window_signals) = self.sample_key(hb)?;
         let rules = self.idle_rules(key.app_id)?;
-        let input_ms = hb.input_ms().max(self.input_floor_ms);
+        let input_ms = self.presence.input_ms(hb);
         let idle_ms = hb.ts_ms.saturating_sub(input_ms);
         let eval = self.state.tick(hb.ts_ms, input_ms, rules.threshold_ms);
         if eval.input_advanced {
@@ -468,40 +447,25 @@ impl<S: SegmentStore> Collector<S> {
     /// the event time. Coming back: the `away` segment ends at the event
     /// time, and the event counts as input. A change is flushed at once.
     pub fn on_system_event(&mut self, ev: &SystemEvent) -> Result<()> {
-        self.note_event(ev.ts_ms, ev.mono_ms);
-        self.log_sleep(ev);
-        let before = self.away.reason();
-        self.away.apply(ev.kind);
-        let after = self.away.reason();
-        // While paused nothing is stored; the flags still follow, so resume
-        // knows whether the user is away.
-        if before == after || self.paused {
+        self.time.note_system_event(ev);
+        let Some(AwayChange { before, after }) = self.presence.on_event(ev.kind, ev.ts_ms) else {
             return Ok(());
-        }
+        };
         tracing::info!(event = ?ev.kind, ?before, ?after, "away state changed");
         if before.is_none() {
             self.pending.clear();
             self.end_background(ev.ts_ms);
         }
         let cut_end = self.cut_open_at(ev.ts_ms);
-        match after {
-            Some(reason) => self.start_away(ev.ts_ms, cut_end, reason)?,
-            None => self.input_floor_ms = self.input_floor_ms.max(ev.ts_ms),
+        if let Some(reason) = after {
+            self.start_away(ev.ts_ms, cut_end, reason)?;
         }
         self.flush()
     }
 
-    /// Remembers the latest event time: heartbeats sampled before it are
-    /// dropped, and a heartbeat gap containing it is not `away/unknown`.
-    fn note_event(&mut self, ts_ms: i64, mono_ms: u64) {
-        if self.last_event.is_none_or(|(_, m)| mono_ms >= m) {
-            self.last_event = Some((ts_ms, mono_ms));
-        }
-    }
-
     /// True while tracking is paused.
     pub fn is_paused(&self) -> bool {
-        self.paused
+        self.presence.is_paused()
     }
 
     /// Pauses tracking at `ts_ms` (SPEC §6.6). As when going away, pending
@@ -509,11 +473,10 @@ impl<S: SegmentStore> Collector<S> {
     /// written at once. Until [`Self::on_resume`] nothing is stored: the
     /// paused time has no segments ("No data"). Pausing again is a no-op.
     pub fn on_pause(&mut self, ts_ms: i64, mono_ms: u64) -> Result<()> {
-        if self.paused {
+        if !self.presence.pause() {
             return Ok(());
         }
-        self.note_event(ts_ms, mono_ms);
-        self.paused = true;
+        self.time.note_event(Moment { ts_ms, mono_ms });
         tracing::info!("tracking paused");
         self.pending.clear();
         self.end_background(ts_ms);
@@ -527,76 +490,33 @@ impl<S: SegmentStore> Collector<S> {
     /// away; if the user is away (locked while paused), an `away` segment
     /// starts here instead. Resuming while not paused is a no-op.
     pub fn on_resume(&mut self, ts_ms: i64, mono_ms: u64) -> Result<()> {
-        if !self.paused {
+        if !self.presence.resume(ts_ms) {
             return Ok(());
         }
-        self.note_event(ts_ms, mono_ms);
-        self.paused = false;
+        self.time.note_event(Moment { ts_ms, mono_ms });
         tracing::info!("tracking resumed");
-        match self.away.reason() {
-            Some(reason) => self.start_away(ts_ms, None, reason)?,
-            None => self.input_floor_ms = self.input_floor_ms.max(ts_ms),
+        if let Some(reason) = self.presence.away_reason() {
+            self.start_away(ts_ms, None, reason)?;
         }
         self.flush()
     }
 
-    /// On resume, logs how long the sleep was on each clock: equal values
-    /// confirm that the monotonic clock counts sleep (SPEC §2.3).
-    fn log_sleep(&mut self, ev: &SystemEvent) {
-        match ev.kind {
-            SystemEventKind::Suspend => self.suspended_at = Some((ev.ts_ms, ev.mono_ms)),
-            SystemEventKind::Resume => {
-                if let Some((ts_ms, mono_ms)) = self.suspended_at.take() {
-                    tracing::info!(
-                        wall_ms = ev.ts_ms.saturating_sub(ts_ms),
-                        mono_ms = ev.mono_ms.saturating_sub(mono_ms),
-                        "resumed from sleep"
-                    );
-                }
+    /// Handles what happened since the previous heartbeat (SPEC §2.3): a clock
+    /// change starts a fresh segment; a hole is covered by the `away` segment
+    /// while away, becomes `away/unknown` if it is long, and otherwise closes
+    /// the open segment.
+    fn close_gap(&mut self, hb: &Heartbeat) -> Result<()> {
+        let is_away = self.presence.away_reason().is_some();
+        match self.time.check(hb) {
+            Since::Steady => {}
+            Since::ClockJump { skew_ms } => self.on_clock_jump(hb.ts_ms, skew_ms),
+            Since::Gap | Since::LongGap { .. } if is_away => {
+                self.cut_open_at(hb.ts_ms);
             }
-            _ => {}
-        }
-    }
-
-    /// Gap and clock handling (SPEC §2.3), against the previous heartbeat.
-    ///
-    /// - Wall and monotonic deltas differ by > [`CLOCK_JUMP_MS`]: close the
-    ///   open segment and start fresh (see [`Self::on_clock_jump`]).
-    /// - Otherwise the hole is `mono delta - HEARTBEAT_MS`, the same measure
-    ///   as the merge rule. A system event inside it already set the
-    ///   boundaries. Without one, while away the `away` segment covers it;
-    ///   else a hole > [`UNKNOWN_AWAY_GAP_MS`] becomes `away/unknown` and one
-    ///   > [`MERGE_GAP_MS`] closes the open segment.
-    fn check_gap(&mut self, hb: &Heartbeat) -> Result<()> {
-        let Some((prev_ts, prev_mono)) = self.prev_hb.replace((hb.ts_ms, hb.mono_ms)) else {
-            return Ok(());
-        };
-        let mono_delta = i64::try_from(hb.mono_ms.saturating_sub(prev_mono)).unwrap_or(i64::MAX);
-        let event_in_gap = self.last_event.is_some_and(|(_, m)| m > prev_mono);
-        // Against the previous heartbeat, and against an event since then:
-        // a jump right after the event is caught even if the monotonic clock
-        // did not count a sleep before it.
-        let mut skew = clock_skew(prev_ts, prev_mono, hb);
-        if let Some((ev_ts, ev_mono)) = self.last_event.filter(|_| event_in_gap) {
-            let since_event = clock_skew(ev_ts, ev_mono, hb);
-            if since_event.unsigned_abs() > skew.unsigned_abs() {
-                skew = since_event;
+            Since::LongGap { start_ms } => self.insert_unknown_away(start_ms, hb.ts_ms)?,
+            Since::Gap => {
+                self.close_open();
             }
-        }
-        if skew.unsigned_abs() > CLOCK_JUMP_MS {
-            return self.on_clock_jump(hb.ts_ms, skew);
-        }
-        let hole = mono_delta.saturating_sub(HEARTBEAT_MS);
-        if hole <= MERGE_GAP_MS || event_in_gap {
-            return Ok(());
-        }
-        if self.away.reason().is_some() {
-            self.cut_open_at(hb.ts_ms);
-        } else if hole > UNKNOWN_AWAY_GAP_MS {
-            let start = prev_ts.saturating_add(HEARTBEAT_MS);
-            self.insert_unknown_away(start, hb.ts_ms)?;
-        } else {
-            self.close_open();
         }
         Ok(())
     }
@@ -606,14 +526,12 @@ impl<S: SegmentStore> Collector<S> {
     /// its times are on the old clock). After a backward jump, time up to
     /// the closed segment's end is already stored, so nothing new starts
     /// before it ([`Self::floor_ms`]).
-    fn on_clock_jump(&mut self, now_ms: i64, skew_ms: i64) -> Result<()> {
+    fn on_clock_jump(&mut self, now_ms: i64, skew_ms: i64) {
         tracing::info!(skew_ms, "wall clock jumped: starting a fresh segment");
         self.pending.clear();
         self.end_background(i64::MAX);
         self.close_open();
-        // An unlock time on the old clock may lie in the future now.
-        self.input_floor_ms = self.input_floor_ms.min(now_ms);
-        Ok(())
+        self.presence.on_clock_jump(now_ms);
     }
 
     /// A hole with no heartbeats and no event: the open segment ends where
@@ -916,14 +834,6 @@ impl<S: SegmentStore> Collector<S> {
         });
         Ok((Some(site_id), url_id, title_id))
     }
-}
-
-/// How far the wall clock moved beyond the monotonic clock between a
-/// reference point `(ts_ms, mono_ms)` and `hb`. Positive: the wall clock
-/// moved forward.
-fn clock_skew(ts_ms: i64, mono_ms: u64, hb: &Heartbeat) -> i64 {
-    let mono_delta = i64::try_from(hb.mono_ms.saturating_sub(mono_ms)).unwrap_or(i64::MAX);
-    hb.ts_ms.saturating_sub(ts_ms).saturating_sub(mono_delta)
 }
 
 #[cfg(test)]
