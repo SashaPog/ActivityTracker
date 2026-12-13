@@ -11,12 +11,12 @@ use std::time::Duration;
 
 use chrono::{Local, TimeZone};
 use rusqlite::Connection;
-use tauri::{AppHandle, Emitter, Manager, State as TauriState};
+use tauri::{AppHandle, Emitter, Manager};
 use tracker_base::live::LiveSnapshot;
 use tracker_stats::live_overlay_with;
 
 use crate::Tracker;
-use crate::commands::CommandError;
+use crate::commands::{CmdResult, CommandError, blocking};
 use crate::tray::MAIN_WINDOW;
 
 mod dto;
@@ -27,8 +27,6 @@ pub use dto::{LiveDto, NowLabelDto, StateDto};
 pub const LIVE_EVENT: &str = "live";
 /// How often the event is sent while a window is open.
 const PERIOD: Duration = Duration::from_secs(1);
-/// How long to wait for the collector (busy only during a slow write).
-const SNAPSHOT_TIMEOUT: Duration = Duration::from_millis(500);
 
 /// Whether the dashboard shows Detailed, so the `live` event carries live
 /// time per page (task 4.10). Reset when the window goes away.
@@ -46,21 +44,23 @@ impl LiveDetail {
 
 /// The dashboard shows Detailed (`on`) or not: page URLs are in the `live`
 /// event only while it does.
-#[tauri::command]
-pub fn live_set_detail(detail: TauriState<'_, LiveDetail>, on: bool) {
-    detail.set(on);
+#[tauri::command(async)]
+pub fn live_set_detail(app: AppHandle, on: bool) {
+    app.state::<LiveDetail>().set(on);
 }
 
 /// The `live` payload right now (task 4.10.1): the dashboard asks for it
 /// when its window opens or gets the focus, so it shows the time not yet
 /// saved at once instead of at the next event. `None` without a tracker.
 #[tauri::command]
-pub fn live_now(app: AppHandle) -> Option<LiveDto> {
-    let tracker = app.try_state::<Tracker>()?;
-    let snap = snapshot(&tracker);
-    let pages = app.state::<LiveDetail>().get();
-    let conn = tracker.reader.lock().ok()?;
-    live_payload(&conn, snap.as_ref(), pages)
+pub async fn live_now(app: AppHandle) -> CmdResult<Option<LiveDto>> {
+    blocking(app, |app| {
+        let tracker = app.state::<Tracker>();
+        let snap = tracker.snapshot();
+        let pages = app.state::<LiveDetail>().get();
+        Ok(live_payload(&*tracker.live_reader()?, snap.as_ref(), pages))
+    })
+    .await
 }
 
 /// The payload for `snap`, with days in `tz` and the stored
@@ -73,12 +73,6 @@ pub fn live_dto_in<Tz: TimeZone>(
 ) -> Result<LiveDto, CommandError> {
     let hour = tracker_store::settings::DAY_START_HOUR.read(conn)?;
     Ok(live_overlay_with(conn, tz, hour, snap, pages)?.into())
-}
-
-/// The collector's snapshot, or `None` if it did not answer in time.
-fn snapshot(tracker: &Tracker) -> Option<LiveSnapshot> {
-    let rt = tracker.runtime.lock().ok()?;
-    rt.as_ref()?.live_snapshot(SNAPSHOT_TIMEOUT)
 }
 
 /// One dashboard tick: the payload, or `None` when there is nothing to send.
@@ -129,9 +123,9 @@ pub fn spawn_emitter(app: AppHandle) {
                 let Some(tracker) = app.try_state::<Tracker>() else {
                     continue;
                 };
-                let snap = snapshot(&tracker);
+                let snap = tracker.snapshot();
                 let (payload, prepared) = {
-                    let Ok(conn) = tracker.reader.lock() else {
+                    let Ok(conn) = tracker.live_reader() else {
                         continue;
                     };
                     (
@@ -143,8 +137,7 @@ pub fn spawn_emitter(app: AppHandle) {
                         overlay.then(|| crate::overlay::prepare(&app, snap.as_ref(), &conn)),
                     )
                 };
-                // The reader is released: window calls wait for the event
-                // loop, which may be running a command that needs it.
+                // The reader is released: window calls wait for the event loop.
                 if let Some(dto) = payload
                     && app.emit_to(MAIN_WINDOW, LIVE_EVENT, dto).is_ok()
                 {

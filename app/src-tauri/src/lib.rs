@@ -10,66 +10,22 @@ mod settings;
 #[cfg(windows)]
 mod sources;
 mod startup;
+mod tracker;
 mod tracking;
 mod tray;
 #[cfg(test)]
 mod ts_types;
 
-use std::path::{Path, PathBuf};
-use std::sync::{Mutex, MutexGuard};
+use std::path::Path;
+use std::sync::Mutex;
 
-use rusqlite::Connection;
 use tauri::{Manager, RunEvent};
 use tracker_base::flavour::Flavour;
-use tracker_browser::stage::SharedTabs;
-use tracker_engine::collector::Config;
-use tracker_engine::runtime::Runtime;
 
-use commands::{CmdResult, CommandError};
+use tracker::Tracker;
 
 /// Log folder inside `app_local_data_dir` (SPEC §10).
 const LOG_DIR: &str = "logs";
-
-/// Tracker state shared with commands.
-pub(crate) struct Tracker {
-    /// The running sampler/collector threads; taken on exit to flush.
-    runtime: Mutex<Option<Runtime>>,
-    /// Read-only connection for UI queries (the collector owns the writer).
-    pub(crate) reader: Mutex<Connection>,
-    /// The one connection of the commands that write. The collector has its
-    /// own for the segments.
-    writer: Mutex<Connection>,
-    /// The database file, for the Data page.
-    pub(crate) db_path: PathBuf,
-    /// What the browser extensions say, on its way to the tracker.
-    pub(crate) tabs: SharedTabs,
-}
-
-impl Tracker {
-    pub(crate) fn writer(&self) -> CmdResult<MutexGuard<'_, Connection>> {
-        self.writer
-            .lock()
-            .map_err(|_| CommandError::Internal("writer lock poisoned".into()))
-    }
-
-    /// Changes a setting or a rule the tracker goes by, and tells it at once.
-    /// The writer stays locked until then, so that the last change wins.
-    pub(crate) fn change<T>(
-        &self,
-        change: impl FnOnce(&mut Connection) -> CmdResult<T>,
-    ) -> CmdResult<T> {
-        let mut conn = self.writer()?;
-        let done = change(&mut conn)?;
-        let config = Config::read(&conn)?;
-        let runtime = self.runtime.lock();
-        let runtime =
-            runtime.map_err(|_| CommandError::Internal("tracker lock poisoned".into()))?;
-        if let Some(rt) = runtime.as_ref() {
-            rt.configure(config);
-        }
-        Ok(done)
-    }
-}
 
 /// Logs at info level to the size-rotated `logs/tracker.log` in `dir`, and
 /// to stderr in debug builds (SPEC §10). Without a log file the app runs on.
@@ -102,28 +58,6 @@ fn init_logging(dir: &Path) {
         tracker_base::logging::log_panics();
         tracing::info!(version = env!("CARGO_PKG_VERSION"), "app starting");
     }
-}
-
-/// Starts tracking into `db_path`. The writer opens (and migrates) the file
-/// first, so the reader can open it afterwards.
-fn start_tracker(db_path: &Path) -> tracker_store::Result<Tracker> {
-    let tabs = SharedTabs::default();
-    #[cfg(windows)]
-    let runtime = Some(sources::start(db_path, &tabs)?);
-    #[cfg(not(windows))]
-    let runtime: Option<Runtime> = {
-        tracing::warn!("tracking is only supported on Windows");
-        None
-    };
-    let writer = tracker_store::open(db_path)?;
-    let reader = tracker_store::open_read_only(db_path)?;
-    Ok(Tracker {
-        runtime: Mutex::new(runtime),
-        reader: Mutex::new(reader),
-        writer: Mutex::new(writer),
-        db_path: db_path.to_path_buf(),
-        tabs,
-    })
 }
 
 /// Shown when a debug build has the prod identifier (SPEC §0).
@@ -195,7 +129,7 @@ pub fn run() {
             let had_database = db_path.exists();
             let version = app.package_info().version.to_string();
             backup_or_exit(&dir, &db_path, &version);
-            let tracker = start_tracker(&db_path)
+            let tracker = Tracker::start(&db_path)
                 .unwrap_or_else(|e| startup::fail(startup::Step::Open, &e, &dir));
             record_version(&tracker, &version);
             app.manage(tracker);
@@ -205,7 +139,7 @@ pub fn run() {
             browser::init(app.handle(), flavour, &dir);
             app.manage(overlay::Overlay::default());
             if let Some(tracker) = app.try_state::<Tracker>()
-                && let Ok(conn) = tracker.reader.lock()
+                && let Ok(conn) = tracker.live_reader()
             {
                 overlay::init(app.handle(), &conn);
             }
@@ -236,10 +170,10 @@ pub fn run() {
             commands::stats_current_day,
             settings::settings_get,
             settings::settings_set,
-            commands::app_set_kind,
-            commands::app_update,
-            commands::apps_list,
-            commands::data_info,
+            commands::apps::app_set_kind,
+            commands::apps::app_update,
+            commands::apps::apps_list,
+            commands::data::data_info,
             tracking::tracking_status,
             tracking::tracking_pause,
             tracking::tracking_resume,
@@ -247,10 +181,10 @@ pub fn run() {
             autostart::autostart_set,
             browser::browser_reregister,
             browser::browser_status,
-            overlay::overlay_get,
-            overlay::overlay_set,
-            overlay::overlay_move_start,
-            overlay::overlay_move_end,
+            overlay::change::overlay_get,
+            overlay::change::overlay_set,
+            overlay::change::overlay_move_start,
+            overlay::change::overlay_move_end,
         ])
         .build(context)
         .expect("error while building tauri application");
@@ -265,16 +199,9 @@ pub fn run() {
             tracing::info!("dashboard closed; running in the tray");
         }
         RunEvent::Exit => {
-            let Some(tracker) = handle.try_state::<Tracker>() else {
-                return;
-            };
-            // Stop the threads so the open segment is flushed before exit.
-            let runtime = match tracker.runtime.lock() {
-                Ok(mut guard) => guard.take(),
-                Err(poisoned) => poisoned.into_inner().take(),
-            };
-            if let Some(rt) = runtime {
-                rt.stop();
+            // So that the open segment is written before the exit.
+            if let Some(tracker) = handle.try_state::<Tracker>() {
+                tracker.stop();
             }
         }
         _ => {}

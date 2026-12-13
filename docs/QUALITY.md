@@ -96,7 +96,7 @@ The same step checks one more rule:
 |---|---|---|
 | `rust/async-command` | none | Every `#[tauri::command]` is an `async fn` or `#[tauri::command(async)]`. Tauri runs any other on the main thread, where a slow one freezes the tray and all windows (P2) |
 
-It sees only the signature: an async command that waits for a lock or the database still blocks one of Tauri's worker threads.
+It sees only the signature: work with the database, the registry or files also has to go through `commands::blocking`, or it blocks one of Tauri's few async threads.
 
 ### Types shared by Rust and the UI
 

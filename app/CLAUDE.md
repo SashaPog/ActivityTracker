@@ -14,7 +14,7 @@
 ## Shell (`src-tauri/`)
 
 - Commands are thin: check the arguments, call the crates, return a DTO. No statistics or rules here.
-- New commands are `async` (checked); the old sync ones run on the main thread (AUDIT P2). An async command that borrows a `State<'_, T>` has to return a `Result`.
+- Commands are `async` (checked). Database, registry and file work goes through `commands::blocking`. `Tracker::stats_reader` is for statistics, `live_reader` for what has to answer at once; never take `writer` on the main thread. In the UI, a command that changes something is sent with `change` (`src/api/error.ts`), which keeps the order.
 - `pnpm tauri dev` is the dev flavour. Never open or change the prod data folder.
 
 ## Scripts (`scripts/`)

@@ -3,9 +3,8 @@
 
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex};
-use std::time::Duration;
 
-use tauri::{AppHandle, Manager};
+use tauri::{AppHandle, Manager, State};
 use tracker_base::flavour::Flavour;
 use tracker_base::pause::Pause;
 use tracker_browser::hub::{BrowserEvent, BrowserHub};
@@ -13,6 +12,8 @@ use tracker_browser::hub::{BrowserLink, browser_links};
 use tracker_browser::protocol::{SiteStatus, TrackingStatus};
 use tracker_browser::registration::{self, HOST_EXE};
 use tracker_stats::{self as stats, TodayStatus};
+
+use crate::commands::{CmdResult, CommandError, blocking};
 
 /// Browser link state shared with commands.
 pub struct Browser {
@@ -23,19 +24,12 @@ pub struct Browser {
     pub registered: Mutex<Result<(), String>>,
 }
 
-/// How long the status waits for the collector's snapshot.
-const SNAPSHOT_TIMEOUT: Duration = Duration::from_millis(500);
-
 /// Today's used time and the site in front with its time (popup, task 4.7).
 fn today(app: &AppHandle, popup_url: Option<&str>) -> Option<TodayStatus> {
     let tracker = app.try_state::<crate::Tracker>()?;
-    let snap = tracker
-        .runtime
-        .lock()
-        .ok()
-        .and_then(|rt| rt.as_ref()?.live_snapshot(SNAPSHOT_TIMEOUT));
+    let snap = tracker.snapshot();
     let now_ms = chrono::Utc::now().timestamp_millis();
-    let conn = tracker.reader.lock().ok()?;
+    let conn = tracker.live_reader().ok()?;
     match stats::today_status(&conn, &chrono::Local, now_ms, snap.as_ref(), popup_url) {
         Ok(t) => Some(t),
         Err(e) => {
@@ -47,14 +41,13 @@ fn today(app: &AppHandle, popup_url: Option<&str>) -> Option<TodayStatus> {
 
 /// Settings → Tracking: whether the popup shows seconds (task 4.7.2).
 fn popup_seconds(app: &AppHandle) -> bool {
-    let Some(tracker) = app.try_state::<crate::Tracker>() else {
-        return true;
+    let read = |tracker: &crate::Tracker| {
+        let conn = tracker.live_reader().ok()?;
+        let setting = &tracker_store::settings::POPUP_SHOW_SECONDS;
+        setting.read(&conn).ok()
     };
-    let Ok(conn) = tracker.reader.lock() else {
-        return true;
-    };
-    tracker_store::settings::POPUP_SHOW_SECONDS
-        .read(&conn)
+    app.try_state::<crate::Tracker>()
+        .and_then(|t| read(&t))
         .unwrap_or(true)
 }
 
@@ -177,19 +170,25 @@ pub fn broadcast_status(app: &AppHandle) {
     }
 }
 
+fn link(app: &AppHandle) -> CmdResult<State<'_, Browser>> {
+    app.try_state::<Browser>()
+        .ok_or_else(|| CommandError::Internal("browser link not started".into()))
+}
+
 /// Writes the host manifest and registry keys again (Settings →
 /// "Re-register native host", task 4.7).
 #[tauri::command]
-pub fn browser_reregister(app: AppHandle) -> Result<(), crate::commands::CommandError> {
-    let browser = app.try_state::<Browser>().ok_or_else(|| {
-        crate::commands::CommandError::Internal("browser link not started".into())
-    })?;
-    let flavour = *app.state::<Flavour>();
-    let result = register(flavour, &browser.data_dir, &browser.host_src);
-    if let Ok(mut last) = browser.registered.lock() {
-        *last = result.clone();
-    }
-    result.map_err(crate::commands::CommandError::Internal)
+pub async fn browser_reregister(app: AppHandle) -> CmdResult<()> {
+    blocking(app, |app| {
+        let browser = link(app)?;
+        let flavour = *app.state::<Flavour>();
+        let result = register(flavour, &browser.data_dir, &browser.host_src);
+        if let Ok(mut last) = browser.registered.lock() {
+            *last = result.clone();
+        }
+        result.map_err(CommandError::Internal)
+    })
+    .await
 }
 
 /// Settings → Tracking → Browser extension (task 4.7).
@@ -211,10 +210,13 @@ pub struct BrowserStatusDto {
 }
 
 #[tauri::command]
-pub fn browser_status(app: AppHandle) -> Result<BrowserStatusDto, crate::commands::CommandError> {
-    let browser = app.try_state::<Browser>().ok_or_else(|| {
-        crate::commands::CommandError::Internal("browser link not started".into())
-    })?;
+pub async fn browser_status(app: AppHandle) -> CmdResult<BrowserStatusDto> {
+    blocking(app, link_status).await
+}
+
+/// Reads the registry of every browser.
+fn link_status(app: &AppHandle) -> CmdResult<BrowserStatusDto> {
+    let browser = link(app)?;
     let flavour = *app.state::<Flavour>();
     let now_ms = chrono::Utc::now().timestamp_millis();
     let data_dir = browser.data_dir.clone();
@@ -247,6 +249,6 @@ pub fn browser_status(app: AppHandle) -> Result<BrowserStatusDto, crate::command
         browsers,
         register_error,
         extension_dir,
-        popup_show_seconds: popup_seconds(&app),
+        popup_show_seconds: popup_seconds(app),
     })
 }

@@ -1,4 +1,4 @@
-import { call } from "./error";
+import { call, change } from "./error";
 import type { Autostart } from "./generated";
 
 export function autostartGet(): Promise<Autostart> {
@@ -6,5 +6,5 @@ export function autostartGet(): Promise<Autostart> {
 }
 
 export function autostartSet(on: boolean): Promise<void> {
-  return call<undefined>("autostart_set", { on });
+  return change("autostart_set", { on });
 }

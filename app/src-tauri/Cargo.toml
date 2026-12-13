@@ -41,6 +41,7 @@ tauri-plugin-autostart = "2"
 tauri-plugin-global-shortcut = "2"
 
 [dev-dependencies]
+tracker-base = { workspace = true, features = ["test-support"] }
 tracker-browser = { workspace = true, features = ["ts"] }
 tracker-overlay = { workspace = true, features = ["ts"] }
 ts-rs.workspace = true

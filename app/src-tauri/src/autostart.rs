@@ -8,7 +8,7 @@ use tauri::{AppHandle, Manager};
 use tauri_plugin_autostart::ManagerExt;
 use tracker_base::flavour::Flavour;
 
-use crate::commands::CommandError;
+use crate::commands::{CmdResult, CommandError, blocking};
 
 /// The argument autostart passes; the app then opens no window.
 pub const MINIMIZED_ARG: &str = "--minimized";
@@ -96,15 +96,21 @@ fn flavour(app: &AppHandle) -> Flavour {
 }
 
 #[tauri::command]
-pub fn autostart_get(app: AppHandle) -> Result<AutostartDto, CommandError> {
-    status_in(flavour(&app), || {
-        app.autolaunch().is_enabled().map_err(|e| e.to_string())
+pub async fn autostart_get(app: AppHandle) -> CmdResult<AutostartDto> {
+    blocking(app, |app| {
+        status_in(flavour(app), || {
+            app.autolaunch().is_enabled().map_err(|e| e.to_string())
+        })
     })
+    .await
 }
 
 #[tauri::command]
-pub fn autostart_set(app: AppHandle, on: bool) -> Result<(), CommandError> {
-    set_in(flavour(&app), on, |on| apply(&app, on))
+pub async fn autostart_set(app: AppHandle, on: bool) -> CmdResult<()> {
+    blocking(app, move |app| {
+        set_in(flavour(app), on, |on| apply(app, on))
+    })
+    .await
 }
 
 #[cfg(test)]

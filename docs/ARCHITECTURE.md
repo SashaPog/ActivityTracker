@@ -1,6 +1,6 @@
 # Architecture (as built)
 
-How the code works today, after step 4a of the refactor (R.13). It describes; it does not judge or propose. Problems are in [`AUDIT.md`](AUDIT.md), intended behavior in [`SPEC.md`](SPEC.md) and [`spec/`](spec/).
+How the code works today, after R.14.1 of the refactor. It describes; it does not judge or propose. Problems are in [`AUDIT.md`](AUDIT.md), intended behavior in [`SPEC.md`](SPEC.md) and [`spec/`](spec/).
 
 ## 1. Overview
 
@@ -27,8 +27,8 @@ flowchart LR
     PS -- "latest state (SharedTabs)" --> C
     Q --> C[tracker-collector<br/>Collector]
     C -- "segments, pause" --> DB[(SQLite WAL)]
-    DB -- "one read-only connection<br/>(reader mutex)" --> L[live-ui<br/>1 s emitter]
-    DB --> M[main thread<br/>Tauri loop, commands, tray]
+    DB -- "live reader" --> L[live-ui<br/>1 s emitter]
+    DB -- "stats reader,<br/>live reader" --> M[blocking threads<br/>commands]
     M -- "settings: one write connection" --> DB
     C -. "Snapshot reply" .-> L
     C -. "Snapshot reply" .-> M
@@ -122,13 +122,14 @@ Seams that are traits: `HeartbeatSource` and `SystemEventSink` (`source.rs`), `S
 
 | Thread | Started in | Does | Ends |
 |---|---|---|---|
-| main | `app/src-tauri/src/lib.rs:122` | Tauri event loop, tray, window calls, and **all commands** (they are sync) | Exit |
+| main | `app/src-tauri/src/lib.rs` | Tauri event loop, tray, window calls. No database work once the app runs | Exit |
+| Tauri's blocking threads | `commands::blocking` | The commands that use the database, the registry or files. A command that only reads memory runs on one of Tauri's async threads | When done |
 | `tracker-sampler` | `Runtime::start` | Once a second builds a `Heartbeat` from all Win32 sources; ends timed pauses | Stop channel |
 | `tracker-collector` | `Runtime::start_collector` | Owns the `Collector` and its write connection; the only writer of `segments` | When every sender is dropped |
 | `tracker-system-events` | `tracker-win`, `events.rs` | Hidden window: lock, sleep, shutdown, clock change, Raw Input | Close message |
 | `browser-pipe` | `tracker-browser`, `pipe_server.rs` | Accepts pipe connections | Lives as long as the process |
 | `browser-conn` (one per host) | `tracker-browser`, `pipe_server.rs` | Reads messages, updates the hub and `SharedTabs`, answers | Disconnect |
-| `live-ui` | `app/src-tauri/src/live.rs:329` | Once a second, if a window or the overlay needs it: snapshot, queries, emits `live` and `overlay` | Lives as long as the process |
+| `live-ui` | `app/src-tauri/src/live.rs` | Once a second, if a window or the overlay needs it: snapshot, queries, emits `live` and `overlay` | Lives as long as the process |
 | `browser-status`, `tray-tooltip` | `browser.rs`, `tray.rs` in `app/src-tauri` | Short-lived jobs | When done |
 
 `native-host` has two threads, one per direction.
@@ -137,7 +138,12 @@ Seams that are traits: `HeartbeatSource` and `SystemEventSink` (`source.rs`), `S
 
 - **Collector channel:** one unbounded `mpsc<CollectorMsg>`: `Heartbeat`, `Event`, `Flush(ack)`, `PassiveCap`, `Snapshot(reply)`, `Pause`, `Resume`. Handling them on one thread is what keeps the collector free of locks.
 - **Sampler stop channel** and the **emitter's wake channel**, which overlay changes use.
-- **`Tracker`** (`lib.rs:24`): `runtime: Mutex<Option<Runtime>>`, `reader: Mutex<Connection>` (the only read connection) and `db_path`.
+- **`Tracker`** (`tracker.rs` of the shell), each part behind its own mutex:
+  - `runtime`: never held while waiting. `snapshot()` takes a sender from it and waits without the lock, so a pause never waits for a snapshot.
+  - `stats_reader`: the statistics of the dashboard, which may take long.
+  - `live_reader`: what has to answer at once (emitter, `live_now`, tray, popup, settings).
+  - `writer`: whoever holds it is the only one that changes settings, from reading them to putting them in use. Never taken on the main thread, because a holder may wait for that thread (hotkey, window positions).
+- **Order of changes:** the UI sends a change only after the one before has answered (`change` in `api/error.ts`). What the tray and the UI show of a pause is set on the main thread only (`tracking::sync`).
 - **Other shared state:** `Overlay` (two mutexes), `BrowserHub` (one mutex), `SharedTabs` (one mutex: what the extensions last reported, of fixed size; written by the pipe's threads, read by the stages), `PauseSwitch` and `PhysicalInput` (atomics), `LiveDetail` (a flag for per-page live time).
 
 ## 6. Data flow
@@ -154,7 +160,7 @@ Seams that are traits: `HeartbeatSource` and `SystemEventSink` (`source.rs`), `S
 
 ### From the database to the screen
 
-- **Stored time:** React calls a `stats_*` command; Rust queries with the shared reader and returns a DTO.
+- **Stored time:** React calls a `stats_*` command; Rust queries with the stats reader and returns a DTO.
 - **Live time:** time since the last settled write comes from a `LiveSnapshot`. Queries stop at the settled point (`untilMs`) and the live part is added on top: in TypeScript for the dashboard (`dashboard/live.ts`), in Rust for the tray, popup and overlay.
 - **Refresh:** the `live` event arrives every second. Stored stats are re-queried when the settled point moves, about every 10 s.
 
@@ -174,7 +180,7 @@ The overlay and stats read their own settings from the database when needed. The
 
 ## 7. Start and stop
 
-**Start** (`lib.rs:122`): single-instance check → data folder → log → backup if the version changed → migrate and start the tracker → store the version → autostart for a new install → browser registration and pipe → overlay → emitter → tray → dashboard, unless started minimized.
+**Start** (`run` in `lib.rs`): single-instance check → data folder → log → backup if the version changed → migrate and start the tracker → store the version → autostart for a new install → browser registration and pipe → overlay → emitter → tray → dashboard, unless started minimized.
 
 **Stop:** `RunEvent::Exit` takes the runtime out of its mutex and stops it: events window, sampler, then a final flush by the collector.
 
@@ -194,8 +200,8 @@ Features are wired by direct calls, not registered anywhere. These are the place
 | What | Where |
 |---|---|
 | Signal sources | Fields of `Win32HeartbeatSource` (`tracker-win`, `sampler.rs`) and of `Heartbeat` (`model/heartbeat.rs`) |
-| Services | Setup in `lib.rs:122` |
-| Commands | `generate_handler!` (`lib.rs:189`) |
+| Services | Setup in `run` (`lib.rs`) |
+| Commands | `generate_handler!` (`lib.rs`) |
 | Kinds, states, layers | Enums in `model/` and `CHECK` constraints in migration 001 |
 | Overlay widgets | `WidgetId` and a `match` in each overlay module, in Rust and TypeScript |
 | Dashboard cards, settings sections, navigation | JSX |

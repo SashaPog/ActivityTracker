@@ -8,7 +8,7 @@ use tauri::{AppHandle, Manager};
 use tracker_store::settings::table::{AnySetting, Writer};
 
 use crate::Tracker;
-use crate::commands::{CmdResult, CommandError, blocking, lock_reader};
+use crate::commands::{CmdResult, CommandError, blocking};
 
 pub fn all() -> impl Iterator<Item = &'static dyn AnySetting> {
     let core = tracker_store::settings::SETTINGS.iter();
@@ -25,7 +25,7 @@ pub fn for_ui() -> impl Iterator<Item = &'static dyn AnySetting> {
 /// Every setting of [`for_ui`] by key.
 #[tauri::command]
 pub async fn settings_get(app: AppHandle) -> CmdResult<Map<String, Value>> {
-    blocking(app, |app| read(&*lock_reader(&app.state::<Tracker>())?)).await
+    blocking(app, |app| read(&*app.state::<Tracker>().live_reader()?)).await
 }
 
 /// Stores the given settings, all or none. They count at once.

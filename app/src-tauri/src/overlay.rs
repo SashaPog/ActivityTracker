@@ -18,20 +18,17 @@ use chrono::Local;
 use rusqlite::Connection;
 use serde::Serialize;
 use tauri::{
-    AppHandle, Emitter, Manager, PhysicalPosition, PhysicalSize, State, WebviewUrl, WebviewWindow,
+    AppHandle, Emitter, Manager, PhysicalPosition, PhysicalSize, WebviewUrl, WebviewWindow,
     WebviewWindowBuilder,
 };
-use tauri_plugin_global_shortcut::{GlobalShortcutExt, ShortcutState};
+use tauri_plugin_global_shortcut::ShortcutState;
 use tracker_base::live::LiveSnapshot;
 use tracker_base::model::Rect;
 use tracker_overlay::{
-    self as core, Layout, Monitor, OverlayData, OverlaySettings, Panel, PanelPlan, Placement,
+    self as core, Monitor, OverlayData, OverlaySettings, Panel, PanelPlan, Placement,
 };
 
-use crate::Tracker;
-use crate::commands::CommandError;
-use crate::tray::MAIN_WINDOW;
-
+pub mod change;
 mod dto;
 
 #[cfg(test)]
@@ -40,8 +37,6 @@ use dto::overlay_dto;
 
 /// The overlay content, sent to each overlay window with its own widgets.
 const OVERLAY_EVENT: &str = "overlay";
-/// Sent to the dashboard when the settings or status change (hotkey).
-const CHANGED_EVENT: &str = "overlay-changed";
 
 #[derive(Default)]
 struct Inner {
@@ -115,49 +110,8 @@ pub fn init(app: &AppHandle, conn: &Connection) {
     });
     tracing::info!(enabled = settings.enabled, "overlay settings loaded");
     let state = app.state::<Overlay>();
-    let mut i = lock(&state.inner);
-    i.settings = settings;
-    apply_hotkey(app, &mut i);
-}
-
-/// Registers the hotkey the settings ask for, if it is not registered yet.
-/// A failure is kept for Settings and not retried until the hotkey or the
-/// switch changes.
-fn apply_hotkey(app: &AppHandle, i: &mut Inner) {
-    let want = if i.settings.enabled {
-        core::parse_hotkey(&i.settings.hotkey)
-            .ok()
-            .map(|h| h.shortcut())
-    } else {
-        None
-    };
-    if want == i.registered {
-        return;
-    }
-    let gs = app.global_shortcut();
-    if let Some(old) = i.registered.take()
-        && let Err(e) = gs.unregister(old.as_str())
-    {
-        tracing::warn!(error = %e, "overlay hotkey unregister failed");
-    }
-    i.hotkey_error = None;
-    let Some(want) = want else {
-        tracing::info!("overlay hotkey off");
-        return;
-    };
-    match gs.register(want.as_str()) {
-        Ok(()) => {
-            tracing::info!(hotkey = %i.settings.hotkey, "overlay hotkey registered");
-            i.registered = Some(want);
-        }
-        Err(e) => {
-            tracing::warn!(hotkey = %i.settings.hotkey, error = %e, "overlay hotkey unavailable");
-            i.hotkey_error = Some(format!(
-                "{} is in use by another app. Pick another shortcut.",
-                i.settings.hotkey
-            ));
-        }
-    }
+    lock(&state.inner).settings = settings;
+    change::apply_hotkey(app, &state);
 }
 
 /// The global shortcut plugin with the overlay's handler: the only shortcut
@@ -166,152 +120,12 @@ pub fn shortcut_plugin() -> tauri::plugin::TauriPlugin<tauri::Wry> {
     tauri_plugin_global_shortcut::Builder::new()
         .with_handler(|app, _shortcut, event| {
             if event.state == ShortcutState::Pressed {
-                toggle(app);
+                // Off the main thread: it stores the change.
+                let app = app.clone();
+                tauri::async_runtime::spawn_blocking(move || change::toggle(&app));
             }
         })
         .build()
-}
-
-/// Stores `s` and returns what was stored.
-fn store(tracker: &Tracker, s: OverlaySettings) -> Result<OverlaySettings, CommandError> {
-    Ok(core::settings::save(&mut *tracker.writer()?, s)?)
-}
-
-/// The hotkey: shows or hides the overlay and remembers it.
-fn toggle(app: &AppHandle) {
-    let state = app.state::<Overlay>();
-    let tracker = app.state::<Tracker>();
-    let next = {
-        let i = lock(&state.inner);
-        if !i.settings.enabled || i.move_mode {
-            return;
-        }
-        OverlaySettings {
-            visible: !i.settings.visible,
-            ..i.settings.clone()
-        }
-    };
-    match store(&tracker, next) {
-        Ok(stored) => {
-            tracing::info!(visible = stored.visible, "overlay toggled");
-            lock(&state.inner).settings = stored;
-        }
-        Err(e) => tracing::warn!(error = %e, "overlay toggle not stored"),
-    }
-    let _ = app.emit_to(MAIN_WINDOW, CHANGED_EVENT, ());
-    state.wake();
-}
-
-#[tauri::command]
-pub fn overlay_get(state: State<'_, Overlay>) -> OverlayStatusDto {
-    status(&lock(&state.inner))
-}
-
-/// Validates, stores and applies the settings (hotkey at once).
-#[tauri::command]
-pub fn overlay_set(
-    app: AppHandle,
-    state: State<'_, Overlay>,
-    tracker: State<'_, Tracker>,
-    settings: OverlaySettings,
-) -> Result<OverlayStatusDto, CommandError> {
-    let stored = store(&tracker, settings)?;
-    let mut i = lock(&state.inner);
-    let hotkey_changed = stored.hotkey != i.settings.hotkey || stored.enabled != i.settings.enabled;
-    i.settings = stored;
-    if !i.settings.enabled {
-        i.move_mode = false;
-    }
-    // A hotkey that failed is retried only when it or the switch changes.
-    if hotkey_changed || i.hotkey_error.is_none() {
-        apply_hotkey(&app, &mut i);
-    }
-    let out = status(&i);
-    drop(i);
-    state.wake();
-    Ok(out)
-}
-
-/// Starts Move mode (Settings): every panel shows and can be dragged.
-#[tauri::command]
-pub fn overlay_move_start(state: State<'_, Overlay>) -> OverlayStatusDto {
-    let mut i = lock(&state.inner);
-    if i.settings.enabled {
-        i.move_mode = true;
-    }
-    let out = status(&i);
-    drop(i);
-    state.wake();
-    out
-}
-
-fn window_rect(w: &WebviewWindow) -> Option<Rect> {
-    let pos = w.outer_position().ok()?;
-    let size = w.outer_size().ok()?;
-    Some(Rect {
-        left: pos.x,
-        top: pos.y,
-        right: pos.x + i32::try_from(size.width).unwrap_or(0),
-        bottom: pos.y + i32::try_from(size.height).unwrap_or(0),
-    })
-}
-
-/// Ends Move mode (Done / Esc on any panel, or Cancel with `save: false`).
-/// Saving stores every shown panel's position as a custom position: the
-/// Combined panel's, or each widget's in Separate.
-#[tauri::command]
-pub fn overlay_move_end(
-    app: AppHandle,
-    state: State<'_, Overlay>,
-    tracker: State<'_, Tracker>,
-    save: bool,
-) -> Result<(), CommandError> {
-    let mut next = {
-        let i = lock(&state.inner);
-        if !i.move_mode {
-            return Ok(());
-        }
-        i.settings.clone()
-    };
-    if save {
-        let mons = monitors(&app);
-        let panels: Vec<Panel> = match next.layout {
-            Layout::Combined => vec![Panel::Combined],
-            Layout::Separate => next
-                .widgets
-                .on_in_order()
-                .into_iter()
-                .map(Panel::Widget)
-                .collect(),
-        };
-        for panel in panels {
-            let Some(rect) = app
-                .get_webview_window(panel.label())
-                .and_then(|w| window_rect(&w))
-            else {
-                continue;
-            };
-            let Some(position) = core::custom_position(&mons, &rect) else {
-                continue;
-            };
-            match panel {
-                Panel::Combined => next.position = position,
-                Panel::Widget(id) => next.widgets.set_position(id, position),
-            }
-        }
-        let stored = store(&tracker, next)?;
-        tracing::info!("overlay positions saved");
-        lock(&state.inner).settings = stored;
-    }
-    {
-        let mut i = lock(&state.inner);
-        i.move_mode = false;
-        // Re-place them from the settings on the next tick.
-        i.placed.clear();
-    }
-    let _ = app.emit_to(MAIN_WINDOW, CHANGED_EVENT, ());
-    state.wake();
-    Ok(())
 }
 
 /// The monitors as plain rects (physical px).
@@ -524,32 +338,4 @@ fn show_panel(app: &AppHandle, state: &Overlay, p: &Prepared, plan: &PanelPlan) 
 fn day_start(conn: &Connection) -> u32 {
     let hour = tracker_store::settings::DAY_START_HOUR.read(conn);
     hour.unwrap_or(tracker_store::settings::DEFAULT_DAY_START_HOUR)
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    /// Dragging the opacity slider stores every step (AUDIT P4).
-    #[test]
-    fn storing_settings_opens_no_database() {
-        let db = || Mutex::new(tracker_store::open_in_memory().expect("db"));
-        let tracker = Tracker {
-            runtime: Mutex::default(),
-            reader: db(),
-            writer: db(),
-            db_path: "no-such-folder/tracker.db".into(),
-            tabs: tracker_browser::stage::SharedTabs::default(),
-        };
-        for opacity in 30..=100 {
-            let s = OverlaySettings {
-                opacity,
-                ..OverlaySettings::default()
-            };
-            assert_eq!(store(&tracker, s).expect("stored").opacity, opacity);
-        }
-        let stored = core::settings::load(&tracker.writer().expect("writer"));
-        assert_eq!(stored.expect("load").opacity, 100);
-        assert!(!tracker.db_path.exists());
-    }
 }

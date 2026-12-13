@@ -38,3 +38,18 @@ export async function call<T>(command: string, args?: InvokeArgs): Promise<T> {
     throw toApiError(e);
   }
 }
+
+let last: Promise<unknown> = Promise.resolve();
+
+/**
+ * Calls a command that changes something. The commands run on several
+ * threads, so each change waits for the one before: the last one wins.
+ */
+export function change<T = undefined>(
+  command: string,
+  args?: InvokeArgs,
+): Promise<T> {
+  const done = last.then(() => call<T>(command, args));
+  last = done.catch(() => undefined);
+  return done;
+}

@@ -11,9 +11,10 @@ use ts_rs::{Config, TS, TypeVisitor};
 
 use crate::autostart::AutostartDto;
 use crate::browser::BrowserStatusDto;
+use crate::commands::data::DataInfoDto;
 use crate::commands::{
-    AppDto, BackgroundDto, BlockArg, BlocksDto, DataInfoDto, DetailDto, RangeArg, StripsDto,
-    SummaryDto, TopDto, TopKeyDto,
+    AppDto, BackgroundDto, BlockArg, BlocksDto, DetailDto, RangeArg, StripsDto, SummaryDto, TopDto,
+    TopKeyDto,
 };
 use crate::live::LiveDto;
 use crate::overlay::{OverlayDto, OverlayStatusDto};

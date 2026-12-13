@@ -1,6 +1,6 @@
 import { listen, type UnlistenFn } from "@tauri-apps/api/event";
 import { getCurrentWebviewWindow } from "@tauri-apps/api/webviewWindow";
-import { call } from "./error";
+import { call, change } from "./error";
 import type {
   OverlayPayload,
   OverlaySettings,
@@ -13,16 +13,16 @@ export function overlayGet(): Promise<OverlayStatus> {
 
 /** Validates, stores and applies; rejects with `invalid_argument`. */
 export function overlaySet(settings: OverlaySettings): Promise<OverlayStatus> {
-  return call<OverlayStatus>("overlay_set", { settings });
+  return change<OverlayStatus>("overlay_set", { settings });
 }
 
 export function overlayMoveStart(): Promise<OverlayStatus> {
-  return call<OverlayStatus>("overlay_move_start");
+  return change<OverlayStatus>("overlay_move_start");
 }
 
 /** Ends Move mode; `save` keeps the dragged position. */
 export function overlayMoveEnd(save: boolean): Promise<void> {
-  return call<undefined>("overlay_move_end", { save });
+  return change("overlay_move_end", { save });
 }
 
 /** Sent to the dashboard when the hotkey or Move mode changed the status. */

@@ -1,5 +1,5 @@
 import { listen, type UnlistenFn } from "@tauri-apps/api/event";
-import { call } from "./error";
+import { call, change } from "./error";
 import type { Live } from "./generated";
 
 /** The event Rust sends every second while a window is open (task 3.5.1). */
@@ -25,5 +25,5 @@ export function liveNow(): Promise<Live | null> {
  * `live` event carry live time per page (task 4.10).
  */
 export function liveSetDetail(on: boolean): Promise<undefined> {
-  return call<undefined>("live_set_detail", { on });
+  return change("live_set_detail", { on });
 }

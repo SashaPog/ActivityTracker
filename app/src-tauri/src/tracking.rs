@@ -43,9 +43,7 @@ pub struct Shown(Mutex<Option<Option<Pause>>>);
 
 /// The runtime's current pause; `None` also when tracking is not running.
 pub fn current(app: &AppHandle) -> Option<Pause> {
-    let tracker = app.try_state::<Tracker>()?;
-    let rt = tracker.runtime.lock().ok()?;
-    rt.as_ref()?.pause_state()
+    app.try_state::<Tracker>()?.pause_state()
 }
 
 /// Checks `minutes` (`None` = until resumed).
@@ -61,20 +59,10 @@ pub fn check_minutes(minutes: Option<u32>) -> Result<Option<u32>, CommandError> 
 /// Pauses for `minutes` (or until resumed) from now, or changes how long.
 pub fn pause(app: &AppHandle, minutes: Option<u32>) -> Result<(), CommandError> {
     let minutes = check_minutes(minutes)?;
-    {
-        let tracker = app
-            .try_state::<Tracker>()
-            .ok_or_else(|| CommandError::Internal("tracker not started".into()))?;
-        let rt = tracker
-            .runtime
-            .lock()
-            .map_err(|_| CommandError::Internal("tracker lock poisoned".into()))?;
-        let rt = rt
-            .as_ref()
-            .ok_or_else(|| CommandError::Internal("tracking is not running".into()))?;
-        let now_ms = chrono::Utc::now().timestamp_millis();
-        rt.pause(Pause::for_minutes(now_ms, minutes));
-    }
+    let now_ms = chrono::Utc::now().timestamp_millis();
+    app.try_state::<Tracker>()
+        .ok_or_else(|| CommandError::Internal("tracker not started".into()))?
+        .pause(Pause::for_minutes(now_ms, minutes))?;
     tracing::info!(minutes = ?minutes, "pause requested");
     sync(app);
     Ok(())
@@ -82,52 +70,56 @@ pub fn pause(app: &AppHandle, minutes: Option<u32>) -> Result<(), CommandError> 
 
 /// Resumes now; no-op when not paused.
 pub fn resume(app: &AppHandle) {
-    let resumed = app.try_state::<Tracker>().is_some_and(|tracker| {
-        tracker
-            .runtime
-            .lock()
-            .ok()
-            .and_then(|rt| rt.as_ref().map(tracker_engine::runtime::Runtime::resume))
-            .unwrap_or(false)
-    });
-    if resumed {
+    if app.try_state::<Tracker>().is_some_and(|t| t.resume()) {
         tracing::info!("resume requested");
     }
     sync(app);
 }
 
-/// Tells the tray and the UI if the pause changed since the last call.
+/// Tells the tray and the UI if the pause changed since the last call. Only
+/// the main thread does that, so that the last change is also shown last.
 pub fn sync(app: &AppHandle) {
-    let now = current(app);
-    let Some(shown) = app.try_state::<Shown>() else {
+    let changed = app.try_state::<Shown>().is_some_and(|s| s.is_old(app));
+    if !changed {
         return;
-    };
-    {
-        let Ok(mut last) = shown.0.lock() else {
-            return;
-        };
-        if *last == Some(now) {
-            return;
-        }
-        *last = Some(now);
+    }
+    let main = app.clone();
+    if let Err(e) = app.run_on_main_thread(move || show(&main)) {
+        tracing::warn!(error = %e, "pause not shown");
+    }
+}
+
+impl Shown {
+    fn is_old(&self, app: &AppHandle) -> bool {
+        self.0.lock().is_ok_and(|last| *last != Some(current(app)))
+    }
+}
+
+fn show(app: &AppHandle) {
+    let now = current(app);
+    let before = app
+        .try_state::<Shown>()
+        .and_then(|s| Some(s.0.lock().ok()?.replace(now)));
+    if before.is_none_or(|b| b == Some(now)) {
+        return;
     }
     crate::tray::show_pause(app, now);
     let _ = app.emit(TRACKING_EVENT, TrackingStatusDto::from(now));
     crate::browser::broadcast_status(app);
 }
 
-#[tauri::command]
+#[tauri::command(async)]
 pub fn tracking_status(app: AppHandle) -> TrackingStatusDto {
     current(&app).into()
 }
 
 /// Pauses for `minutes` (1 to 1440), or until resumed when `null`.
-#[tauri::command]
+#[tauri::command(async)]
 pub fn tracking_pause(app: AppHandle, minutes: Option<u32>) -> Result<(), CommandError> {
     pause(&app, minutes)
 }
 
-#[tauri::command]
+#[tauri::command(async)]
 pub fn tracking_resume(app: AppHandle) {
     resume(&app);
 }

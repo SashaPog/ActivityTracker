@@ -9,7 +9,6 @@
 
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::thread;
-use std::time::Duration;
 
 use chrono::{Local, TimeZone};
 use rusqlite::Connection;
@@ -32,8 +31,6 @@ const TRAY_ID: &str = "tray";
 const APP_NAME: &str = "Activity Tracker";
 /// Windows truncates tray tooltips to 127 UTF-16 units.
 const TOOLTIP_MAX_CHARS: usize = 120;
-/// How long to wait for the collector (busy only during a slow write).
-const SNAPSHOT_TIMEOUT: Duration = Duration::from_millis(500);
 
 mod id {
     pub const OPEN: &str = "open";
@@ -246,14 +243,10 @@ fn tooltip_now(app: &AppHandle) -> String {
     let Some(tracker) = app.try_state::<Tracker>() else {
         return APP_NAME.to_owned();
     };
-    let snap = tracker
-        .runtime
-        .lock()
-        .ok()
-        .and_then(|rt| rt.as_ref()?.live_snapshot(SNAPSHOT_TIMEOUT));
+    let snap = tracker.snapshot();
     let now_ms = chrono::Utc::now().timestamp_millis();
     let pause = crate::tracking::current(app);
-    let result = match tracker.reader.lock() {
+    let result = match tracker.live_reader() {
         Ok(conn) => tooltip_in(&conn, &Local, snap.as_ref(), now_ms, pause),
         Err(_) => return APP_NAME.to_owned(),
     };

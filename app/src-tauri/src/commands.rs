@@ -4,19 +4,17 @@
 //! The pure parts (argument resolution and result mapping) take plain values
 //! so they can be tested without a running app.
 
-use std::sync::MutexGuard;
-
 use chrono::{Local, NaiveDate, TimeZone};
 use rusqlite::Connection;
-use serde::Serialize;
-use tauri::{AppHandle, State};
-use tracker_base::model::{AppId, PassivePolicy};
+use tauri::{AppHandle, Manager};
 use tracker_stats::range::DayKey;
 use tracker_stats::{self as stats, TimeRange};
 
 use crate::Tracker;
 
+pub mod apps;
 mod args;
+pub mod data;
 mod error;
 mod results;
 
@@ -36,15 +34,8 @@ pub const MAX_STRIP_DAYS: usize = 31;
 
 pub type CmdResult<T> = Result<T, CommandError>;
 
-pub fn lock_reader(tracker: &Tracker) -> CmdResult<MutexGuard<'_, Connection>> {
-    tracker
-        .reader
-        .lock()
-        .map_err(|_| CommandError::Internal("reader lock poisoned".into()))
-}
-
-/// Runs database work on a thread of its own, so that the windows and the
-/// tray go on meanwhile.
+/// Runs work with the database, the registry or files on a thread of its
+/// own, so that the windows and the tray go on meanwhile.
 pub async fn blocking<T: Send + 'static>(
     app: AppHandle,
     work: impl FnOnce(&AppHandle) -> CmdResult<T> + Send + 'static,
@@ -52,6 +43,14 @@ pub async fn blocking<T: Send + 'static>(
     tauri::async_runtime::spawn_blocking(move || work(&app))
         .await
         .map_err(|e| CommandError::Internal(e.to_string()))?
+}
+
+/// A query for the dashboard, in the local time zone.
+async fn query<T: Send + 'static>(
+    app: AppHandle,
+    run: impl FnOnce(&Connection) -> CmdResult<T> + Send + 'static,
+) -> CmdResult<T> {
+    blocking(app, |app| run(&*app.state::<Tracker>().stats_reader()?)).await
 }
 
 // ---------------------------------------------------------------------------
@@ -255,44 +254,6 @@ fn strips_in<Tz: TimeZone>(
     })
 }
 
-fn set_app_kind_in(conn: &Connection, id: i64, kind: Option<AppKindArg>) -> CmdResult<()> {
-    tracker_store::set_app_kind(conn, AppId(id), kind.map(Into::into))?;
-    Ok(())
-}
-
-fn update_app_in(
-    conn: &Connection,
-    id: i64,
-    threshold_s: Option<u32>,
-    policy: Option<PolicyArg>,
-) -> CmdResult<()> {
-    tracker_store::set_app_idle(conn, AppId(id), threshold_s, policy.map(Into::into))?;
-    Ok(())
-}
-
-/// The app list is sorted by use over this long.
-const APPS_USED_OVER_MS: i64 = 30 * 24 * 3_600_000;
-
-fn apps_in(conn: &Connection, now_ms: i64) -> CmdResult<Vec<AppDto>> {
-    let afk = tracker_store::settings::afk_thresholds(conn)?;
-    let apps = tracker_store::list_apps(conn, now_ms.saturating_sub(APPS_USED_OVER_MS))?;
-    Ok(apps
-        .into_iter()
-        .map(|a| AppDto {
-            id: a.id.0,
-            name: a.display_name.unwrap_or_else(|| a.exe_name.clone()),
-            exe_name: a.exe_name,
-            kind: a.kind.into(),
-            kind_manual: a.kind_manual,
-            auto_kind: a.auto_kind.into(),
-            threshold_s: a.threshold_s,
-            policy: a.policy.map(Into::into),
-            default_threshold_s: afk.for_kind(a.kind),
-            default_policy: PassivePolicy::for_kind(a.kind).into(),
-        })
-        .collect())
-}
-
 fn current_day_in<Tz: TimeZone>(conn: &Connection, tz: &Tz, now_ms: i64) -> CmdResult<String> {
     let hour = tracker_store::settings::DAY_START_HOUR.read(conn)?;
     Ok(format_day(stats::day_of(tz, now_ms, hour)?))
@@ -305,144 +266,89 @@ fn current_day_in<Tz: TimeZone>(conn: &Connection, tz: &Tz, now_ms: i64) -> CmdR
 /// `main`-layer totals per state in `range`, up to `until_ms` if given
 /// (the live snapshot's settled point; the result's `range` stays whole).
 #[tauri::command]
-pub fn stats_summary(
-    tracker: State<'_, Tracker>,
+pub async fn stats_summary(
+    app: AppHandle,
     range: RangeArg,
     until_ms: Option<i64>,
 ) -> CmdResult<SummaryDto> {
-    let conn = lock_reader(&tracker)?;
-    summary_in(&conn, &Local, &range, until_ms)
+    query(app, move |conn| summary_in(conn, &Local, &range, until_ms)).await
 }
 
 /// Background totals in `range` (SPEC §8).
 #[tauri::command]
-pub fn stats_background(
-    tracker: State<'_, Tracker>,
+pub async fn stats_background(
+    app: AppHandle,
     range: RangeArg,
     until_ms: Option<i64>,
 ) -> CmdResult<BackgroundDto> {
-    let conn = lock_reader(&tracker)?;
-    background_in(&conn, &Local, &range, until_ms)
+    query(app, move |conn| {
+        background_in(conn, &Local, &range, until_ms)
+    })
+    .await
 }
 
 /// Totals per dashboard block (Browser, Games, Apps) in `range`.
 #[tauri::command]
-pub fn stats_blocks(
-    tracker: State<'_, Tracker>,
+pub async fn stats_blocks(
+    app: AppHandle,
     range: RangeArg,
     until_ms: Option<i64>,
 ) -> CmdResult<BlocksDto> {
-    let conn = lock_reader(&tracker)?;
-    blocks_in(&conn, &Local, &range, until_ms)
+    query(app, move |conn| blocks_in(conn, &Local, &range, until_ms)).await
 }
 
 /// The top `limit` (at most [`MAX_TOP_LIMIT`]) entries of `block` in `range`.
 #[tauri::command]
-pub fn stats_top(
-    tracker: State<'_, Tracker>,
+pub async fn stats_top(
+    app: AppHandle,
     range: RangeArg,
     until_ms: Option<i64>,
     block: BlockArg,
     limit: u32,
 ) -> CmdResult<TopDto> {
-    let conn = lock_reader(&tracker)?;
-    top_in(&conn, &Local, &range, until_ms, block, limit)
+    query(app, move |conn| {
+        top_in(conn, &Local, &range, until_ms, block, limit)
+    })
+    .await
 }
 
 /// What the top entry `key` of `block` holds in `range` (Detailed, task
 /// 4.9): a site's pages/videos or an app's window titles, at most `limit`
 /// (≤ [`MAX_TOP_LIMIT`]). Alias and private entries have none.
 #[tauri::command]
-pub fn stats_block_detail(
-    tracker: State<'_, Tracker>,
+pub async fn stats_block_detail(
+    app: AppHandle,
     range: RangeArg,
     until_ms: Option<i64>,
     block: BlockArg,
     key: TopKeyDto,
     limit: u32,
 ) -> CmdResult<DetailDto> {
-    let conn = lock_reader(&tracker)?;
-    detail_in(&conn, &Local, &range, until_ms, block, key, limit)
+    query(app, move |conn| {
+        detail_in(conn, &Local, &range, until_ms, block, key, limit)
+    })
+    .await
 }
 
 /// One day strip per day overlapping `range` (at most [`MAX_STRIP_DAYS`]):
 /// `main`-layer time as bars colored by state.
 #[tauri::command]
-pub fn stats_strips(
-    tracker: State<'_, Tracker>,
+pub async fn stats_strips(
+    app: AppHandle,
     range: RangeArg,
     until_ms: Option<i64>,
 ) -> CmdResult<StripsDto> {
-    let conn = lock_reader(&tracker)?;
-    strips_in(&conn, &Local, &range, until_ms)
+    query(app, move |conn| strips_in(conn, &Local, &range, until_ms)).await
 }
 
 /// The `DayKey` (`"YYYY-MM-DD"`) the current moment belongs to, honouring
 /// `day_start_hour`: the starting point for day navigation.
 #[tauri::command]
-pub fn stats_current_day(tracker: State<'_, Tracker>) -> CmdResult<String> {
-    let conn = lock_reader(&tracker)?;
-    current_day_in(&conn, &Local, Local::now().timestamp_millis())
-}
-
-/// Every seen app with its kind, threshold and policy, most used first.
-#[tauri::command]
-pub fn apps_list(tracker: State<'_, Tracker>) -> CmdResult<Vec<AppDto>> {
-    let conn = lock_reader(&tracker)?;
-    apps_in(&conn, Local::now().timestamp_millis())
-}
-
-/// Sets an app's own AFK threshold and passive policy; `null` uses its
-/// kind's. It counts at once.
-#[tauri::command]
-pub fn app_update(
-    tracker: State<'_, Tracker>,
-    id: i64,
-    threshold_s: Option<u32>,
-    policy: Option<PolicyArg>,
-) -> CmdResult<()> {
-    tracker.change(|conn| update_app_in(conn, id, threshold_s, policy))
-}
-
-/// Sets an app's kind by hand, or with `kind: null` hands it back to
-/// automatic detection (SPEC §4.2).
-#[tauri::command]
-pub fn app_set_kind(
-    tracker: State<'_, Tracker>,
-    id: i64,
-    kind: Option<AppKindArg>,
-) -> CmdResult<()> {
-    tracker.change(|conn| set_app_kind_in(conn, id, kind))
-}
-
-/// The Data page of Settings (SPEC §9.7): where the database is, how big
-/// it is (with its WAL file) and the app version.
-#[derive(Debug, Clone, Serialize)]
-#[cfg_attr(test, derive(ts_rs::TS), ts(rename = "DataInfo"))]
-pub struct DataInfoDto {
-    pub db_path: String,
-    pub db_bytes: u64,
-    pub version: String,
-}
-
-/// The database file plus its `-wal` file, in bytes (missing files count 0).
-fn db_bytes(path: &std::path::Path) -> u64 {
-    let mut wal = path.as_os_str().to_owned();
-    wal.push("-wal");
-    [path.to_path_buf(), std::path::PathBuf::from(wal)]
-        .iter()
-        .filter_map(|p| std::fs::metadata(p).ok())
-        .map(|m| m.len())
-        .sum()
-}
-
-#[tauri::command]
-pub fn data_info(app: AppHandle, tracker: State<'_, Tracker>) -> DataInfoDto {
-    DataInfoDto {
-        db_path: tracker.db_path.display().to_string(),
-        db_bytes: db_bytes(&tracker.db_path),
-        version: app.package_info().version.to_string(),
-    }
+pub async fn stats_current_day(app: AppHandle) -> CmdResult<String> {
+    query(app, move |conn| {
+        current_day_in(conn, &Local, Local::now().timestamp_millis())
+    })
+    .await
 }
 
 #[cfg(test)]
@@ -450,6 +356,7 @@ mod tests {
     use chrono::FixedOffset;
     use serde_json::json;
 
+    use super::apps::{apps_in, set_app_kind_in, update_app_in};
     use super::*;
 
     const MIN: i64 = 60_000;
