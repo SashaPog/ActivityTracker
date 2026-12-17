@@ -28,7 +28,7 @@ Seed categories:
 
 Seed rules: `code.exe`, `devenv.exe`, `idea64.exe` → Programming; `youtube.com`, `twitch.tv` → Video; `reddit.com`, `x.com` → Social; `discord.exe`, `slack.exe`, `teams.exe` → Communication; `steam.exe` → Games; genre `Music` → Music. Users can edit or remove all of them.
 
-**Open:** categories must be deeply customizable: the user's own categories and sub-categories, dragging apps, sites and pages into a category (which creates a rule), possibly tags alongside the one category, and custom groups. A design session decides the options before categories are built. Until then this section describes the planned baseline only.
+**Open:** categories must be deeply customizable: the user's own categories and sub-categories, dragging apps, sites and pages into a category (which creates a rule), possibly tags alongside the one category, and custom groups. A design session decides the options before categories are built. Until then this section describes the planned baseline only. The owner's decisions so far (Dec 17), which change this baseline (a category per activity instead of per segment, productivity apart from the category), and the redrafted tasks are under task 7.0 in `docs/TASKS.md`.
 
 ### 7.6 Page genre (YouTube, planned)
 
