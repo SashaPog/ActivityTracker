@@ -21,7 +21,7 @@ An **activity** is one distinct combination of what a segment names: app, site, 
 
 - A category and productivity are resolved **once per activity** and stored in `activity_categories`, never in each segment.
 - A changed rule recomputes `activity_categories`, not the segments.
-- **History follows the current rules:** a changed rule changes old days too. Only manual fixes (5.3.4) keep the past as it was. Categories mean the same on every day.
+- **History follows the current rules:** a changed rule changes old days too. Categories mean the same on every day; there are no manual fixes (5.3.4).
 
 The title is part of the key, because rules can test it ("title contains") and Hidden rules (§6.3) use the same key. An IDE with many file names makes many activities; that is still far fewer rows than segments. The page genre (§7.6) belongs to the URL and is not part of the key: a genre that arrives or changes recomputes the activities of that URL.
 
@@ -66,23 +66,20 @@ The result names the winning rule and all other rules that matched; the rule tes
 
 **Time budget** (owner PC, written into `docs/PERF.md` by 7.1.3): recomputing 50,000 activities against 200 rules takes under 1 s; the preview the same; each write transaction under 50 ms, so the collector is never blocked longer. The segments are not touched.
 
-#### 5.3.4 Manual fixes
+#### 5.3.4 No manual fixes
 
-A **manual fix** sets the category of chosen segments (`segments.manual_category_id`). It beats every rule and the alias's category, and rule changes never touch it.
-
-- A fix always covers **whole segments**: selecting a range on the timeline snaps to the edges of the segments in it. Segments are never split; only the collector writes them.
-- A fixed segment's productivity is the **default of its new category**; a rule's productivity no longer applies to it.
+There is no way to set the category of single segments by hand (owner, Dec 19: not needed for now; an idea in `docs/IDEAS.md`). Categories come only from rules and aliases, so the same activity has the same category on every day. To change one thing, the user makes a narrower rule (§5.3.2), for example from the timeline (§9.3).
 
 #### 5.3.5 Deleting a category
 
 There is no archive (owner, Dec 19: categories stay light). To rework the tree, the user makes new categories and moves time into them, or deletes old ones.
 
-- **Delete** asks one thing, where the time goes: **to another category** (its rules and manual fixes are pointed there) or **without category** (its rules are deleted, its manual fixes are removed, so the remaining rules decide those segments again). The preview of §5.3.3 shows the change in hours first. Deleting cannot be undone.
+- **Delete** asks one thing, where the time goes: **to another category** (its rules are pointed there) or **without category** (its rules are deleted, so the remaining rules decide that time again). The preview of §5.3.3 shows the change in hours first. Deleting cannot be undone.
 - Its children move one level up, to its parent (or become roots).
 
 #### 5.3.6 Uncategorized
 
-Activities with no category are listed by their time, most first (§9.5). There is no "leave without category" mark: an item stays in the list until a rule or a manual fix gives it a category.
+Activities with no category are listed by their time, most first (§9.5). There is no "leave without category" mark: an item stays in the list until a rule gives it a category.
 
 #### 5.3.7 What is counted
 

@@ -173,9 +173,8 @@ CREATE TABLE activity_categories (                        -- the categories' res
   productivity INTEGER NOT NULL CHECK (productivity BETWEEN 0 AND 4),
   rule_id      INTEGER                                    -- the winning rule, for the test box
 );
--- Segments keep only the manual fix (§5.3.4); every row is NULL / 0 before this migration.
-ALTER TABLE segments RENAME COLUMN category_id TO manual_category_id;
-ALTER TABLE segments DROP COLUMN category_manual;
+-- segments.category_id and segments.category_manual stay unused (NULL / 0): there are no manual fixes (§5.3.4).
+-- They are kept, not dropped: SQLite cannot drop a column with a foreign key without rebuilding segments.
 -- Then the seed categories and rules of §5.3.8.
 ```
 

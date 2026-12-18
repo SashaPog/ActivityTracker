@@ -20,12 +20,11 @@ Nothing on this page is built yet. It records the categories design session (tas
 | Custom groups? | Not built. Saved filters may cover them later |
 | What does dragging make? | An app → a rule for the app; a site → for the domain with its subdomains; a page → for exactly that address. A short dialog lets you change it |
 | Time while the module was off? | Sorted when it is on again: the app decides per activity, so that is cheap |
-| A changed rule and old days? | The old days change too. Only corrections by hand keep the past |
-| Correcting part of a row? | Not possible: a correction covers whole rows |
-| A corrected row's productivity? | The new category's default |
+| A changed rule and old days? | The old days change too |
+| Correcting a stretch of time by hand? | Not for now (Dec 19): make a narrower rule instead. An idea for later |
 | Background music in the ring? | No: the ring counts what you were in front of, always 100 % |
-| "Leave without category"? | Not needed: an item stays in Uncategorized until a rule or a correction moves it |
-| Deleting with "no category"? | Your corrections to it are removed; the rules decide again |
+| "Leave without category"? | Not needed: an item stays in Uncategorized until a rule moves it |
+| Deleting with "no category"? | Its rules are deleted; the other rules decide again |
 | Games: productive or not? | Personal |
 | Archive old categories? | No (Dec 19). Delete asks where the time goes; what is below moves up |
 
@@ -40,5 +39,5 @@ Nothing. The session ended on December 19.
 ## Read next
 
 - [Categories](categories.md)
-- [Timeline and manual fixes](timeline.md)
+- [Timeline](timeline.md)
 - [Privacy: rules and levels](privacy.md): the other design session

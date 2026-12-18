@@ -38,11 +38,10 @@ Blocks: **Browser**, **Games**, **Apps**, plus summary cards (Active/Passive/AFK
 - Day view: one horizontal strip per layer.
   - **Main strip:** colored by category, with AFK hatched grey, passive in a lighter tint and away as a gap with a label.
   - **Background strip:** thinner, below the main strip.
-- Zoom from the whole day to 5 min (wheel / pinch, around the cursor); a minute grid at high zoom. Also: drag-select a range to zoom into it, presets (whole day / active hours / 6 h / 1 h) and panning (open: how drag-to-zoom and drag-to-select are told apart). Display smoothing scales with the zoom: zoomed in, bars get finer down to the exact segments.
+- Zoom from the whole day to 5 min (wheel / pinch, around the cursor); a minute grid at high zoom. Also: drag-select a range to zoom into it, presets (whole day / active hours / 6 h / 1 h) and panning (open: how drag-to-zoom and panning are told apart; drag-to-select is not needed). Display smoothing scales with the zoom: zoomed in, bars get finer down to the exact segments.
 - Hovering a segment shows a tooltip: app/alias, title, URL, state, duration.
-- **Selecting a segment or drag-selecting a range** opens a side panel:
-  - change the category: a manual fix of the selected segments (`manual_category_id`, §5.3.4); a range snaps to whole segments;
-  - "create a rule from this": prefills the category rule dialog;
+- **Clicking a segment** opens a side panel (there are no manual category fixes, §5.3.4, so ranges are not selected):
+  - "create a rule from this": prefills the category rule dialog (§9.5), with the category that rule would change in hours;
   - "hide this": opens the privacy rule dialog.
 
 ### 9.7 Settings screen

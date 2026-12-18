@@ -109,7 +109,7 @@
 - [Privacy: incognito, Firefox and private mode](guide/planned/privacy-more.md)
 - [Categories](guide/planned/categories.md)
 - [Categories: decisions](guide/planned/categories-options.md)
-- [Timeline and manual fixes](guide/planned/timeline.md)
+- [Timeline](guide/planned/timeline.md)
 - [Intermediate and full Detailed](guide/planned/detailed.md)
 - [Weekly report](guide/planned/weekly-report.md)
 - [Overlay widget D and the tray widget](guide/planned/overlay-widgets.md)

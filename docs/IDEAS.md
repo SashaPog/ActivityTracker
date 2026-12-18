@@ -21,3 +21,9 @@ Decided for now: the order is fixed, `url` > `domain` > `title` > `app` (6.0), a
 ### Reset the PIN with an authenticator app (from 6.0, Dec 18)
 
 Decided for now: a forgotten PIN is reset together with all privacy rules (6.0). Idea: keep the rules by confirming the reset with a code from Google or Microsoft Authenticator (TOTP). TOTP needs no network: the app and the phone share a secret once (a QR code when the PIN is set), and each computes the same 6-digit code from that secret and the clock. Open: the secret lies on the disk, so while rules are unencrypted, anyone with a copy of the database could compute the codes too; it fits best together with encrypted rules (above).
+
+## Categories
+
+### Manual category fixes (from 7.0, Dec 19)
+
+Decided for now: no category is set on single segments by hand; categories come only from rules and aliases, and the timeline makes rules (7.0, §5.3.4). Idea: select a stretch on the timeline and give it another category, which beats the rules and keeps the past as it was. Worked out in the session (Dec 18) before it was dropped: a fix covers whole segments (the selection snaps to their edges, segments are never split, only the collector writes them) and takes its new category's default productivity; deleting a category moves its fixes with its time, or removes them. The unused columns `segments.category_id` and `category_manual` are still there for it.

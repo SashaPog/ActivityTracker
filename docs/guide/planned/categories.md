@@ -6,7 +6,7 @@ Nothing on this page is built yet. It repeats what the spec and the task list sa
 
 ```admonish abstract title="In short"
 - Each piece of time gets two labels: a **category** (*what* was it: Work, Video, Games…) and a **productivity** (how useful was it *to you*: five levels).
-- Rules decide, for example "youtube.com → Video". You can always correct by hand.
+- Rules decide, for example "youtube.com → Video". To change one thing, you make a narrower rule.
 - The app decides once per *activity* (app + site + address + title), not per row. So a changed rule sorts the whole past anew in a moment.
 - How the session got there: [Categories: decisions](categories-options.md).
 ```
@@ -62,18 +62,16 @@ Instead of a `category` field in every row object, there is a `Map<Long, Result>
 So:
 
 - **A changed rule changes the past too.** Categories mean the same on every day.
-- Only **corrections by hand** keep the past as it was.
 - Before a rule is saved you see a **preview**: what moves where, in hours. After it, **Undo**.
 
 ## Which rule wins?
 
-1. A correction by hand.
-2. The category of an [alias](privacy.md).
-3. Rules, in this order:
+1. The category of an [alias](privacy.md).
+2. Rules, in this order:
    1. a rule you **moved up** (in a conflict, "Move this rule up");
    2. the narrower one: beginning of an address, then genre, then domain, then a word in the title, then app, then app kind; a rule with an extra "title contains" beats the same rule without;
    3. the older rule.
-4. Nothing fits: "Uncategorized".
+3. Nothing fits: "Uncategorized".
 
 **Example.** Rules: `youtube.com` → Video, genre `Music` → Music, title contains `Jira` → Work, `chrome.exe` → System.
 
@@ -87,9 +85,11 @@ So:
 
 A rule's productivity counts only if the rule is at least as narrow as the one that gave the category. A broad "`chrome.exe` → Distracting" does not make GitHub (domain rule → Programming) distracting.
 
-## Correcting by hand
+## No corrections by hand
 
-On the [timeline](timeline.md) you select a stretch and choose a category. The correction covers **whole rows**: the selection snaps to their edges. Its productivity is the new category's default.
+You cannot set the category of a single stretch of time by hand. That keeps it simple: the same thing has the same category on every day. To change one thing, make a narrower rule. On the [timeline](timeline.md) you click a bar and choose *Make a rule of this*.
+
+Example: one lecture on YouTube should be *Learning*, not *Video*. A rule for its address (or its channel) does it, and you see in hours what moves before you save.
 
 ## Uncategorized
 
@@ -99,7 +99,7 @@ What no rule fits lands in a list, most time first. You assign items one by one 
 
 Categories are kept light: there is no archive. To rework the tree, make new categories and move the time into them.
 
-**Delete** asks one thing: where its time goes, to another category or to none. You see in hours what moves before you confirm. With none, your corrections to it are removed and the rules decide again. The categories below it move one level up.
+**Delete** asks one thing: where its time goes, to another category or to none. You see in hours what moves before you confirm. With none, its rules are deleted and the other rules decide again. The categories below it move one level up.
 
 ## What is counted
 
@@ -134,4 +134,4 @@ A small one is for later: should a *visible* music video count as "listened" ins
 ## Read next
 
 - [Categories: decisions](categories-options.md)
-- [Timeline and manual fixes](timeline.md)
+- [Timeline](timeline.md)

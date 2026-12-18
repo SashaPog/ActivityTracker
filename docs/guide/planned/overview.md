@@ -33,7 +33,7 @@ flowchart TD
 | [Privacy: incognito, Firefox and private mode](privacy-more.md) | 6.3, 6.6 | none (decided in 6.0) |
 | [Categories](categories.md) | 7.1, 7.2, 7.10 | see the next page |
 | [Categories: decisions](categories-options.md) | 7.0 | none (decided in 7.0) |
-| [Timeline and manual fixes](timeline.md) | 7.3 | one gesture |
+| [Timeline](timeline.md) | 7.3 | one gesture |
 | [Intermediate and full Detailed](detailed.md) | 7.4–7.6 | small ones |
 | [Weekly report](weekly-report.md) | 7.7 | small ones |
 | [Overlay widget D and the tray widget](overlay-widgets.md) | 7.12, 7.8 | none |
