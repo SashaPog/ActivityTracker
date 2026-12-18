@@ -57,6 +57,7 @@
 | | Decision | In one sentence |
 | --- | --- | --- |
 | 22 | [Modules that can be switched off](modules.md) | Browser, sound, overlay and others can be switched off while the app runs. |
+| 23 | [A category per activity](activities.md) | A category is decided once for each distinct thing you did, not for every stored row. |
 
 ## How to read them
 

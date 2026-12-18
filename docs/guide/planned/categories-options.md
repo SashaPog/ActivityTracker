@@ -39,5 +39,6 @@ Nothing. The session ended on December 19.
 ## Read next
 
 - [Categories](categories.md)
+- [Why a category per activity](../../decisions/activities.md)
 - [Timeline](timeline.md)
 - [Privacy: rules and levels](privacy.md): the other design session

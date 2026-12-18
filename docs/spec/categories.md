@@ -1,6 +1,6 @@
 # Categories
 
-Planned; nothing of this is built. Decided in the categories design session (task 7.0, Dec 17–18). Part of the [specification](../SPEC.md).
+Planned; nothing of this is built. Decided in the categories design session (task 7.0, Dec 17–19). Part of the [specification](../SPEC.md).
 
 ### 5.3 Categories and productivity (planned)
 
@@ -25,7 +25,7 @@ An **activity** is one distinct combination of what a segment names: app, site, 
 
 The title is part of the key, because rules can test it ("title contains") and Hidden rules (§6.3) use the same key. An IDE with many file names makes many activities; that is still far fewer rows than segments. The page genre (§7.6) belongs to the URL and is not part of the key: a genre that arrives or changes recomputes the activities of that URL.
 
-Segments without names have no activity: alias segments take their **alias's category** (§6.3), private segments ("Private time") have no category and form a row of their own in the share.
+Segments without names have no activity: alias segments take their **alias's category** (§6.3) and its default productivity (no alias category → Uncategorized, Neutral); private segments ("Private time") have neither and form a row of their own in the share and in the productivity block.
 
 #### 5.3.2 Rules
 
@@ -74,12 +74,12 @@ There is no way to set the category of single segments by hand (owner, Dec 19: n
 
 There is no archive (owner, Dec 19: categories stay light). To rework the tree, the user makes new categories and moves time into them, or deletes old ones.
 
-- **Delete** asks one thing, where the time goes: **to another category** (its rules are pointed there) or **without category** (its rules are deleted, so the remaining rules decide that time again). The preview of §5.3.3 shows the change in hours first. Deleting cannot be undone.
+- **Delete** asks one thing, where the time goes: **to another category** (its rules and the aliases that use it are pointed there) or **without category** (its rules lose their category: a rule that also sets a productivity keeps it, the others are deleted; aliases that use it get none; the remaining rules decide that time again). The preview of §5.3.3 shows the change in hours first. Deleting cannot be undone.
 - Its children move one level up, to its parent (or become roots).
 
 #### 5.3.6 Uncategorized
 
-Activities with no category are listed by their time, most first (§9.5). There is no "leave without category" mark: an item stays in the list until a rule gives it a category.
+Activities with no category are listed by their time, most first (§9.5), grouped as the user thinks of them: by app, and for browsers by site, each opening to its pages or titles. Assigning an entry makes the rule that dragging it would make (§9.5). There is no "leave without category" mark: an item stays in the list until a rule gives it a category.
 
 #### 5.3.7 What is counted
 

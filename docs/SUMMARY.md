@@ -98,6 +98,7 @@
 - [20. Types are generated, rights are per window](decisions/types.md)
 - [21. The list that only gets shorter](decisions/ratchet.md)
 - [22. Modules that can be switched off](decisions/modules.md)
+- [23. A category per activity](decisions/activities.md)
 
 # Planned
 

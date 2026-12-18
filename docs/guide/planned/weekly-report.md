@@ -1,7 +1,7 @@
 # Weekly report
 
 ```admonish info title="Planned"
-Nothing on this page is built yet. It repeats what the spec and the task list say on December 13, 2026, and may change.
+Nothing on this page is built yet. It repeats what the spec and the task list say on December 19, 2026, and may change.
 ```
 
 ```admonish abstract title="In short"
@@ -27,6 +27,9 @@ Work            14 h    +2 h    (+17 %)
 Entertainment    9 h    −3 h    (−25 %)
 Games            5 h    ±0
 
+Focus work      12 h    +1 h
+Distracting      6 h    −2 h
+
 Longest focus   1 h 35 min
 Most used day   Wednesday
 ```
@@ -38,11 +41,11 @@ The **detailed** version adds:
 - the top 10 of each block, and the game sessions,
 - the [heatmap](detailed.md),
 - context switches per day,
-- the change of **all** categories.
+- the change of **all** categories, and the [productivity](categories.md#two-labels) per day.
 
 ## Without categories
 
-The report works, but leaves out what it can't know: shares and changes of categories. A focus session then goes by app.
+The report works, but leaves out what it can't know: shares and changes of categories, and the productivity. A focus session then goes by app.
 
 ## What is decided
 
@@ -52,7 +55,7 @@ The report works, but leaves out what it can't know: shares and changes of categ
 
 ## What is open
 
-How the page looks is for the design session (DS.1). What you want to know at the end of a week also depends on the [categories](categories-options.md).
+How the page looks is for the design session (DS.1). What it says about categories follows the [decisions of session 7.0](categories-options.md).
 
 ```admonish question title="Noticed while writing"
 - Can you look at **older** weeks, too? The spec only speaks of the previous one.
