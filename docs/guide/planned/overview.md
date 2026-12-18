@@ -28,9 +28,9 @@ flowchart TD
 | --- | --- | --- |
 | [Module switches](modules.md) | R.15 | none |
 | [UI modules and the grid](dashboard-grid.md) | R.16–R.18 | the grid itself |
-| [Privacy: rules and levels](privacy.md) | 6.0–6.3 | **the level Hidden** |
-| [Privacy: PIN and quick hiding](privacy-pin.md) | 6.4–6.6 | small ones |
-| [Privacy: incognito and other questions](privacy-more.md) | 6.0 | **four** |
+| [Privacy: rules and levels](privacy.md) | 6.1–6.3 | none (decided in 6.0) |
+| [Privacy: PIN and quick hiding](privacy-pin.md) | 6.4–6.6 | none (decided in 6.0) |
+| [Privacy: incognito, Firefox and private mode](privacy-more.md) | 6.3, 6.6 | none (decided in 6.0) |
 | [Categories](categories.md) | 7.1, 7.2, 7.10 | see the next page |
 | [Categories: what is open](categories-options.md) | 7.0 | **six** |
 | [Timeline and manual fixes](timeline.md) | 7.3 | one gesture |
@@ -51,4 +51,4 @@ flowchart TD
 ## Read next
 
 - [Module switches](modules.md): what comes first
-- [Categories: what is open](categories-options.md) and [Privacy: rules and levels](privacy.md): what the design sessions need from you
+- [Categories: what is open](categories-options.md): what the categories design session needs from you

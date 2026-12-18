@@ -7,6 +7,7 @@ A personal Windows desktop app (10/11) that tracks focused attention (apps, brow
 ## Where things are
 - `docs/SPEC.md`: what the app does, the source of truth: the core, and a table of which file in `docs/spec/` holds which section (§). Read only the part you need. `docs/TASKS.md`: tasks and the handoff note. `docs/ARCHITECTURE.md`: how the code is built today; `docs/TARGET-ARCHITECTURE.md`: where it is going.
 - `docs/QUALITY.md`: code rules, limits, checks, hooks. `docs/AUDIT.md`: known problems by ID.
+- `docs/IDEAS.md`: the owner's ideas for later, not tasks; never build from it.
 - `docs/DESIGN.md`: design system. `docs/RELEASE.md`: release steps. `docs/PERF.md`: measurements.
 - `docs/guide/`: the guide for beginners, a site (`docs/SUMMARY.md` is its sidebar).
 - Rules per area: `crates/CLAUDE.md`, `app/CLAUDE.md`, `.claude/rules/browser-extension.md` (not in the extension's folder: that folder ships).

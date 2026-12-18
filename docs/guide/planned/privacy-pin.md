@@ -1,7 +1,7 @@
 # Privacy: PIN and quick hiding
 
 ```admonish info title="Planned"
-Nothing on this page is built yet. It repeats what the spec and the task list say on December 13, 2026, and may change.
+Nothing on this page is built yet. It repeats what the spec and the task list say on December 18, 2026, after the privacy design session (6.0), and may change.
 ```
 
 ```admonish abstract title="In short"
@@ -16,10 +16,10 @@ Nothing on this page is built yet. It repeats what the spec and the task list sa
 | Without PIN | With PIN |
 | --- | --- |
 | Add a rule | See, change or delete rules |
+| Apply a new rule to past data | See the real names of *Hidden* time |
 | Pause | Change or remove the PIN |
 | Start private mode | End private mode early |
 | | Open *Detailed*, if you want it so |
-| | Remove old data of a rule |
 | | Export (later) |
 
 Without a PIN set, everything is open, and the app suggests setting one.
@@ -52,13 +52,13 @@ You click on the extension's icon and then *Hide this site*.
   ( ) Alias…   [ Reading       v ]
 ```
 
-A rule for this domain is made. From the next second on it counts. What was recorded before stays, until you choose "Also remove past data for this rule" in the rules. That deletes rows and needs the PIN.
+A rule for this domain is made. From the next second on it counts. What was recorded before stays, until you choose "Also apply to past data" on the rules page. That clears the names and keeps the time; it needs no PIN, because it only hides more.
 
 In the tray, *Hide current app* does the same for the app that was in front before you clicked: it is ignored from then on.
 
 ## Example: private mode
 
-On at 21:00, off at 22:00. In between you play and write mails.
+On at 21:00, off at 22:00. In between you play and write mails. Music in the background becomes "Private time" too.
 
 | start | end | app | title | private | state |
 | --- | --- | --- | --- | --- | --- |
@@ -69,10 +69,11 @@ The day still has its full length, but nobody can see with what. It differs from
 
 ## The Privacy screen
 
-- The rules: type, pattern, level, alias.
+- The rules: type, pattern, level, alias, and a test box that shows which rule wins.
 - The aliases, with their [category](categories.md).
-- A list of apps that are never recorded (*blacklist*).
-- The PIN, and the switch "Detailed needs the PIN".
+- The apps that are never recorded: the *Ignore* rules for apps, shown apart.
+- Incognito: time only, or not tracked.
+- The PIN (set, change, remove, reset), and the switch "Detailed needs the PIN".
 - A text that says honestly what all this protects against, and what not.
 
 When you type an alias, the app suggests neutral names like "Project B". If the name contains "secret" or "private", it warns: such a name attracts attention.
@@ -81,21 +82,18 @@ When you type an alias, the app suggests neutral names like "Project B". If the 
 
 All of the above is in the spec. The PIN is stored only as a fingerprint (Argon2id), and the overlay's window can't call any of these functions.
 
-## What is open
+## Forgotten PIN
 
-- **Private mode while the privacy module is off.** Proposed: it goes on, and its switch in the tray stays visible until it ends.
+There is no recovery by email or online: the app never connects (see [No network](../../decisions/no-network.md)). Instead, *Reset PIN* removes the PIN **and all rules**:
 
-```admonish question title="Noticed while writing"
-The documents don't answer these yet:
+- What was recorded before keeps its time and shows no real names: alias time stays "Reading", Hidden time becomes its alias or "Private time".
+- From then on, everything is recorded as usual, because no rules are left.
 
-- What if you **forget the PIN**?
-- Private mode is described for what is in front. What happens to music and videos **in the background** meanwhile?
-- The blacklist does the same as an *Ignore* rule for an app. Are two lists needed?
-```
+Resetting with an authenticator app on the phone, so that the rules could stay, is an idea for later.
 
 **Tasks:** 6.4 (PIN), 6.5 (screen), 6.6 (quick hiding and private mode).
 
 ## Read next
 
-- [Privacy: incognito and other questions](privacy-more.md)
+- [Privacy: incognito, Firefox and private mode](privacy-more.md)
 - [Intermediate and full Detailed](detailed.md): where the PIN can stand in front

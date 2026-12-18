@@ -37,7 +37,7 @@ Overlay            [off]
 | Background | Sound | "Watching" and "Listening" aren't recorded |
 | Overlay | – | No panels, no shortcut |
 
-Privacy, categories and reports get a switch when they exist.
+Categories and reports get a switch when they exist. Privacy gets none: it is part of the core (session 6.0).
 
 ## Example: you switch the microphone off
 
@@ -67,7 +67,7 @@ You switch *Browser* off and later on again. *Video* needs the browser, so it go
 
 Nothing is named in the documents.
 
-**Tasks:** R.15.1 (measure first), R.15.2 (table and page), R.15.3 (sound, microphone, fullscreen, gamepad), R.15.4 (a connection that can be stopped), R.15.5 (browser, video), R.15.6 (background, overlay), R.15.7 (privacy, in phase 6).
+**Tasks:** R.15.1 (measure first), R.15.2 (table and page), R.15.3 (sound, microphone, fullscreen, gamepad), R.15.4 (a connection that can be stopped), R.15.5 (browser, video), R.15.6 (background, overlay). R.15.7 (privacy) was dropped in 6.0.
 
 ## Read next
 

@@ -41,7 +41,6 @@ Four rules also belong to the core, because **switching a module off must never 
 | **Gamepad** | – | – | Polling | – | Nothing of its own |
 | **Background layers** | Sound | Browser (tabs) | Listing other windows; both layers | Background card, for ranges without such data | Shown for past days |
 | **Overlay** | – | Browser (site line) | Hotkey, windows, session tracking | Its settings, apart from the switch | Nothing stored |
-| *Privacy (phase 6)* | – | Browser (hide this site) | Only making new rules. **Existing rules keep working** ([decision 2](#9-decisions)) | Rules page, "Hide…" entries | Hidden names stay hidden |
 | *Categories (phase 7)* | – | – | Assigning categories | Its page, the category card | Kept, not shown |
 | *Reports (phase 7)* | – | Categories | – (only reads) | Its page | Nothing stored |
 
@@ -275,7 +274,7 @@ Each step is a group of small tasks with their own commits; the app works and `c
 
 R.19 collects the loose ends and ends with release 0.5.2. Permissions per window were planned for step 6; they stay in step 4b.
 
-Phase 6 needs steps 1–4, because the gate and the single definition of counted time are what it builds on. It comes after all eight steps ([decision 3](#9-decisions)), so privacy starts as a module with its own switch (R.15.7, done in phase 6).
+Phase 6 needs steps 1–4, because the gate and the single definition of counted time are what it builds on. It comes after all eight steps ([decision 3](#9-decisions)), so privacy is built on the finished module system. It has no switch of its own: session 6.0 made it part of the core.
 
 **Option A** drops most of step 2 and adds the import check. **Option B** makes steps 2 and 5 about twice as large.
 
@@ -337,7 +336,7 @@ Phase 6 needs steps 1–4, because the gate and the single definition of counted
 Made by the owner on 2026-12-12.
 
 1. **Option C,** the mix of eight crates.
-2. **Privacy off: existing rules keep working.** Off only removes the rules page, the "Hide…" entries and new rules. A rule stops only when it is deleted, with the PIN. So switching the module off never makes anything visible, and no rule can be paused.
+2. **Privacy off: existing rules keep working.** *Superseded by session 6.0 (Dec 18): privacy is part of the core and has no switch (SPEC §6.7).* Before: Off only removes the rules page, the "Hide…" entries and new rules. A rule stops only when it is deleted, with the PIN. So switching the module off never makes anything visible, and no rule can be paused.
 3. **Order** (changed by the owner twice on 2026-12-13; before, phase 6 came between steps 4 and 5, then the guide after 0.5.2):
    1. Steps 1–4, release 0.5.1, then the developer guide (D.1).
    2. Steps 5–8, the guide checked against the final code (D.2), release 0.5.2. The owner reads the guide.

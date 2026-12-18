@@ -375,7 +375,7 @@ Added in R.9 (2026-12-12). Every finding is fixed, has a task in [`TASKS.md`](TA
 | D4 | Fixed in R.11.2 |
 | D5 | R.14.2 |
 | D6 | The parts get their use: aliases and quick add in 6.2–6.6, genre in 7.10, categories in 7.1 |
-| A1 | R.15.2, R.15.3, R.15.5–R.15.7, R.17.2 |
+| A1 | R.15.2, R.15.3, R.15.5, R.15.6, R.17.2 (R.15.7 dropped in 6.0: privacy is always on) |
 | A2, A3 | Fixed in R.11.1–R.11.4, the last of it (engine → browser, signals) in R.12.5 |
 | A4 | R.18.1, R.18.2 |
 | A5 | Fixed in R.13.1, R.13.2 |

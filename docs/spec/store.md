@@ -59,7 +59,7 @@ CREATE TABLE aliases (
 CREATE TABLE privacy_rules (
   id              INTEGER PRIMARY KEY,
   match_type      TEXT NOT NULL CHECK (match_type IN ('app','domain','url','title')),
-  pattern_enc     BLOB NOT NULL,               -- DPAPI-encrypted UTF-8 pattern (see 6.4)
+  pattern_enc     BLOB NOT NULL,               -- unused: the privacy migration below replaces this table
   level           TEXT NOT NULL CHECK (level IN ('alias','ignore')),
   alias_id        INTEGER REFERENCES aliases(id) ON DELETE RESTRICT,
   record_duration INTEGER NOT NULL DEFAULT 0,  -- ignore only: keep a 'Private time' segment
@@ -104,6 +104,33 @@ ALTER TABLE urls ADD COLUMN genre_id INTEGER REFERENCES genres(id);       -- lat
 --   match_type IN ('app','domain','url_prefix','genre','title'); genre pattern: genre name, case-insensitive
 ```
 
+Planned migration (privacy, §6, decided in 6.0). `privacy_rules` has no rows before it, so it is simply rebuilt:
+
+```sql
+DROP TABLE privacy_rules;
+CREATE TABLE privacy_rules (
+  id              INTEGER PRIMARY KEY,
+  match_type      TEXT NOT NULL CHECK (match_type IN ('app','domain','url','title')),
+  pattern         TEXT NOT NULL,               -- plain text (§6.4); never logged
+  level           TEXT NOT NULL CHECK (level IN ('alias','ignore','hidden')),
+  alias_id        INTEGER REFERENCES aliases(id) ON DELETE RESTRICT,  -- hidden: optional cover name
+  record_duration INTEGER NOT NULL DEFAULT 0,  -- ignore only: keep a 'Private time' segment
+  created_ms      INTEGER NOT NULL,
+  CHECK (level <> 'alias'  OR alias_id IS NOT NULL),
+  CHECK (level <> 'ignore' OR alias_id IS NULL),
+  CHECK (level = 'ignore'  OR record_duration = 0)
+);
+-- Hidden is resolved per distinct activity, not written into segments (§6.3).
+-- The activity key is decided in session 7.0; 7.1.1 may merge this table with the categories' activity table.
+CREATE TABLE hidden_activities (
+  app_id   INTEGER NOT NULL REFERENCES apps(id),
+  site_id  INTEGER REFERENCES sites(id),
+  url_id   INTEGER REFERENCES urls(id),
+  title_id INTEGER REFERENCES titles(id),
+  rule_id  INTEGER NOT NULL REFERENCES privacy_rules(id) ON DELETE CASCADE
+);
+```
+
 Settings keys. No row means the default; a value that is damaged or outside its limits reads as the default too, and is never written:
 
 | Key | Value |
@@ -122,7 +149,8 @@ Settings keys. No row means the default; a value that is damaged or outside its 
 | `overlay.items` | Old; read once to move it to `overlay.widgets` (§9.10) |
 | Planned: `ui.default_level`, `ui.block_levels` | Detail level (JSON map for the blocks, §9.2) |
 | Planned: `pin.hash`, `pin.detailed_requires_pin`, `pin.failures`, `pin.locked_until_ms` | §6.5; the hash is an Argon2id PHC string |
-| Planned: `tracking.private_mode`, `blacklist.apps` | §6.6; the blacklist is a JSON array, with the same effect as an ignore app rule without `record_duration` |
+| Planned: `tracking.private_mode` | §6.6 |
+| Planned: `privacy.incognito` | `time_only` (default) or `not_tracked` (§6.6) |
 
 ### 5.4 Backups
 

@@ -455,7 +455,7 @@ With every module on, nothing changes.
 - [ ] **R.15.6 Background layers and overlay as modules (A1).** M. Background needs Sound: without it, it is off too.
   *Baseline:* none.
   *Done when:* the property test switches all modules at random moments: no overlaps, no rows of a module that is off, no time rewritten that was recorded before; all tests green, `check:all` passes.
-R.15.7 (privacy as a module) is in phase 6: it needs the privacy feature.
+R.15.7 (privacy as a module) was dropped in 6.0: privacy is always on (§6.7).
 
 ### Step 6: shell
 
@@ -565,13 +565,36 @@ Docs only, no code. In this order.
     8. A manual fix of a range that starts or ends inside a segment: split the segment or fix the whole segment?
     9. "Leave without category" marks an activity: what happens when a later rule matches it?
   - **Tasks (owner, Dec 18).** 7.1 and 7.2 are redrafted from these decisions as steps 7.1.1–7.1.4 and 7.2.1–7.2.3; 7.3, 7.4, 7.7, 7.10 and 7.12 are adjusted. They are drafts: the session confirms or adjusts them once §5.3 / §9.5 hold the technical details.
-- [ ] **6.0 Privacy design session** (owner request after R.1; like 7.0: docs only, no code; before 6.1). Levels per rule: **Normal** / **Hidden** (stored, shown only with the PIN) / **Alias** / **Ignore**. An incognito setting: not tracked / time only / full. More decisions:
+- [x] **6.0 Privacy design session** (owner request after R.1; like 7.0: docs only, no code; before 6.1). Levels per rule: **Normal** / **Hidden** (stored, shown only with the PIN) / **Alias** / **Ignore**. An incognito setting: not tracked / time only / full. More decisions:
   - **Browser titles without the extension** (owner, after R.0). Since R.0.2 a Chromium window's title is never stored unless the extension confirms its tab. Keep it so, or let the owner allow titles?
   - **Firefox private windows** (owner, after R.0). To the app Firefox is an ordinary app until 8.11, so its window titles are stored, those of private windows too. Store no Firefox titles, recognize private windows, or leave it?
   - **Private mode while the privacy module is off** (R.9). Already decided: with the module off, existing rules keep working, and a rule stops only when it is deleted, with the PIN. So there is no "rule off" switch. Proposed for private mode: it keeps running, and its switch in the tray stays visible until it ends.
   - **Who sees Hidden names after the PIN** (R.9): only the dashboard, or also the overlay and tray?
 
-  Write the options into SPEC §6 first (data model, what is stored, what each screen shows, effect on the PIN and on existing data), each with pros and cons. The table `privacy_rules` allows only `alias` and `ignore` today, and segments have no mark for Hidden, so that level needs a migration.
+  **Owner decisions (Dec 18)**, from a review of phase 6. §6 (`docs/spec/privacy.md`) and the store spec now say this:
+  - **Rule patterns are not encrypted** for now: no DPAPI. A copied database shows what stands behind an alias; the PIN guards the rules in the app only. 6.1 shrinks to the salt and the hash (where the salt lives is for the session). The question of an unreadable rule (6.2) falls away. Encrypted rules are an idea for later in `docs/IDEAS.md`, not planned.
+  - **Privacy is always on**: no module switch. R.15.7 is dropped and §6.7 rewritten, and so does the question of private mode while the module is off.
+  - **The PIN stays optional**: without one, everything is open and the app suggests setting one (§6.5 as written).
+  - **Forgotten PIN:** "Reset PIN" removes the PIN together with all privacy rules; Hidden data loses its real names and keeps its time, as its alias or "Private time"; from then on everything is recorded as usual, since no rules are left. Alias segments stay as they are: they hold no real names. No email or other online recovery (no network). Resetting through an authenticator app is an idea for later in `docs/IDEAS.md`.
+  - **Hidden level: yes.** Stored in full, shown without the PIN under the rule's alias name if it has one, else as "Private time"; the real names only after the PIN. A new Hidden rule also hides past matching data (it is there). After the PIN, real names show **only in the dashboard**; overlay and tray always show the alias or "Private time".
+  - **Incognito setting:** "not tracked" or "time only" (the default, as today). No "full" choice.
+  - **Browser titles without the extension:** never stored, as since R.0.2.
+  - **Firefox:** no Firefox window titles are stored until 8.11 (the owner does not use Firefox, so no early fix).
+  - **Precedence of rule types stays fixed:** `url` > `domain` > `title` > `app`, and at equal rank the more private level wins (`ignore` > `alias` > `hidden`). Instead of a setting, the rule form gets a test box, as in 7.2.2: type an address or a window title and see which rule wins and which others match. A configurable order is an idea for later in `docs/IDEAS.md`.
+  - **Past data of a new Alias or Ignore rule is converted, not deleted:** names are cleared, the time stays (as the alias, or as "Private time" when the rule records duration).
+  - **Blacklist** is not a thing of its own: it is the list of `app` → Ignore rules, shown apart on the privacy screen.
+  - **Quick add** in the extension shows the existing alias names without the PIN.
+
+
+  **Technical choices of the session** (Dec 18; the owner may revisit them):
+  - Hidden is not a mark on segments: it is resolved per distinct activity into a small table `hidden_activities`, recomputed when a Hidden rule changes. That is what lets a new rule hide past data and a deleted one show it again. Session 7.0 decides the shared activity key; 7.1.1 may merge the two tables.
+  - `privacy_rules` is rebuilt (it has no rows yet): plain `pattern`, level `hidden`, an optional alias as the cover name of a Hidden rule.
+  - `salt.bin` stays outside the database, unencrypted. A lost salt is replaced; old hashes still group among themselves.
+  - Past data of an Ignore rule becomes "Private time" even without `record_duration`, so past totals do not change. Quick add converts no past data; the rules page does.
+  - Private mode covers the background layers too ("everything now = Private time").
+  - The settings key `blacklist.apps` is dropped; `privacy.incognito` is added.
+
+  Options considered, in short: encrypted rules (DPAPI, key under the PIN, recovery code) → `docs/IDEAS.md`; a privacy module switch → dropped; email recovery of the PIN → impossible without network; a configurable precedence → `docs/IDEAS.md`; tracking incognito in full → dropped.
   *Done when:* §6 lists the options, the owner's decision is recorded here, and 6.1–6.7 are updated to match.
 - [ ] **DS.1 Page design session** (owner request, Dec 13): the design of the pages, after 7.0 and 6.0 have decided what they show. Scope to be agreed with the owner at the start.
   *Done when:* the decisions are in `docs/DESIGN.md` and SPEC §9, and the UI tasks of phases 6 and 7 are updated to match.
@@ -580,20 +603,18 @@ Docs only, no code. In this order.
 
 Checked against the new architecture in R.9. It starts after the design sessions. For all its tasks: rules live in the privacy gate of `tracker-engine`, Win32 calls in `tracker-win`. Commands are async, in a file of their own, and allowed only for the dashboard window (R.14.4).
 
-- [ ] **6.1 DPAPI + salt.** DPAPI calls (protect/unprotect) in `tracker-win`; the engine gets them through a small trait, which is also its test seam. `salt.bin` creation; hash `sha256(salt ‖ addr)` as hex.
-  *Done when:* tests: round-trip DPAPI, a stable hash for the same salt/input, different hashes for different salts.
-- [ ] **6.2 Rule engine.** Matching (`url`/`domain` with wildcard/`title`/`app`), precedence, ignore-beats-alias, as a pure function in the privacy gate: `Draft` → `Cleared`, implementing the §6.3 table. If a rule can't be decrypted, nobody knows what it hides: 6.0 defines which time then becomes "Private time".
-  *Done when:* a table-driven test covers every row of §6.3 and every precedence case, and an unreadable rule.
-- [ ] **6.3 Rules in use.** The gate already stands before storage (R.12.4), so this connects it: rules arrive with the `Config` (R.13.2) and work from the next sample; blacklist; the incognito setting. Hidden time, if 6.0 chooses it, is filtered in the one definition of counted time (R.14.2). **Logs (O7, T6):** the sampler logs exe names before any rule is applied; it logs them no more, or only after the gate.
-  *Done when:* tests assert that no title, URL or app of an ignored/aliased target reaches the writer, in all layers; live snapshot, tray, popup and overlay show the alias or "Private time"; a scripted run finds no test title, URL or hidden app in the log output.
-- [ ] **6.4 PIN.** Argon2id set/verify, unlock session (5 min / window close), throttling with persisted lockout, 🔒 checks on commands. The general `settings_set` must refuse the PIN keys (R.13.1).
-  *Done when:* tests cover the lockout doubling, that locked commands return `PinRequired`, that no other command can change or remove the PIN, and that the overlay window can't call any of them.
-- [ ] **6.5 Privacy screen.** Rules/aliases/blacklist/PIN UI per §9.6, the neutral-alias hint, threat-model text, "remove past data" (🔒). A UI module with a manifest (R.17.2).
-  *Done when:* **manual check:** alias `reddit.com` → "Reading"; browse Reddit; the dashboard shows "Reading" only; `sqlite3` shows no reddit title/URL rows created after the rule. (Categories for aliases come with 7.2.)
-- [ ] **6.6 Quick add + private mode.** Extension "Hide this site" (Ignore/Alias…, alias list via `get_aliases`; the messages exist already, D6), tray "Hide current app", private mode toggle (🔒 to turn off early). The button's fixed text "coming in 0.6" goes away (U5).
-  *Done when:* **manual check:** hide a site from the popup, and the next visit to it records nothing; private mode records only "Private time".
-- [ ] **R.15.7 Privacy as a module (A1).** S. Owner decision: off removes the rules page, the "Hide…" entries and new rules. Existing rules keep working. A rule stops only when it is deleted, with the PIN; for that, privacy is switched on again. Private mode follows the decision in 6.0.
-  *Done when:* a test with privacy off shows that a hidden site stays hidden in new rows, the live view, the overlay and the tray; all tests green, `check:all` passes.
+- [ ] **6.1 Salt, hash and the privacy tables.** `salt.bin` creation (32 random bytes, outside the DB, not encrypted, §6.4); hash `sha256(salt ‖ addr)` as hex. The migration that rebuilds `privacy_rules` (plain pattern, level `hidden`) and adds `hidden_activities` (§5).
+  *Done when:* tests: a stable hash for the same salt/input, different hashes for different salts, the salt is created once and then reused, a missing salt is replaced; migration tests from the oldest supported database and from the last release.
+- [ ] **6.2 Rule engine.** Matching (`url`/`domain` with wildcard/`title`/`app`), fixed precedence, and at equal rank `ignore` > `alias` > `hidden`, as a pure function in the privacy gate: `Draft` → `Cleared`, implementing the §6.3 table. The result also names the winning rule and the other rules that matched, for the test box (§6.2).
+  *Done when:* a table-driven test covers every row of §6.3, every precedence case, and the list of other matches.
+- [ ] **6.3 Rules in use.** The gate already stands before storage (R.12.4), so this connects it: rules arrive with the `Config` (R.13.2) and work from the next sample, in all layers; the `privacy.incognito` setting; no Firefox window titles (§6.6). Hidden: `hidden_activities` is recomputed when a Hidden rule changes, and the one definition of counted time (R.14.2) gives Hidden activities their cover name (alias or "Private time") unless the dashboard is unlocked. "Also apply to past data" converts past segments of a new Alias or Ignore rule (§6.3). **Logs (O7, T6):** the sampler logs exe names before any rule is applied; it logs them no more, or only after the gate.
+  *Done when:* tests assert that no title, URL or app of an ignored/aliased target reaches the writer, in all layers; Hidden time shows its cover name in the live snapshot, tray, popup, overlay and the locked dashboard, and the real names only in the unlocked dashboard; a new Hidden rule hides past data and deleting it shows it again; converting past data keeps the totals of each day; `not_tracked` stores no incognito segment; no Firefox title is stored; a scripted run finds no test title, URL or hidden app in the log output.
+- [ ] **6.4 PIN.** Argon2id set/verify, unlock session (5 min / window close), throttling with persisted lockout, 🔒 checks on commands, "Reset PIN" (§6.5: removes the PIN and all rules, Hidden time keeps its time under its cover name). The general `settings_set` must refuse the PIN keys (R.13.1).
+  *Done when:* tests cover the lockout doubling, that locked commands return `PinRequired`, that no other command can change or remove the PIN, that the overlay window can't call any of them, and that a reset removes every rule and real name of Hidden time while each day's totals stay the same.
+- [ ] **6.5 Privacy screen.** Rules (with the test box)/aliases/apps never recorded/incognito/PIN UI per §9.6, "Also apply to past data", the neutral-alias hint, threat-model text. A UI module with a manifest (R.17.2).
+  *Done when:* **manual check:** alias `reddit.com` → "Reading"; browse Reddit; the dashboard shows "Reading" only; `sqlite3` shows no reddit title/URL rows created after the rule. A Hidden rule for a site shows its cover name until the PIN is entered. (Categories for aliases come with 7.2.)
+- [ ] **6.6 Quick add + private mode.** Extension "Hide this site" (Ignore/Alias…, alias list via `get_aliases`; the messages exist already, D6), tray "Hide current app", private mode toggle (🔒 to turn off early), main and background layers. The button's fixed text "coming in 0.6" goes away (U5).
+  *Done when:* **manual check:** hide a site from the popup, and the next visit to it records nothing; private mode records only "Private time", also for music in the background.
 - [ ] **6.7 Release 0.6.0** (added in R.9: phases 3–5 ended with one). Per `docs/RELEASE.md`.
   *Done when:* the checklist is reported point by point; the totals of past days are the same before and after the upgrade.
 

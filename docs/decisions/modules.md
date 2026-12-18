@@ -27,7 +27,7 @@ The records name the choice and its reason, but no full list of alternatives. Th
 Switches at run time, with a table that says which module needs which. Decided by the owner:
 
 - A module that is off writes nothing new. Old data is kept and shown.
-- Switching **privacy** off never reveals a hidden name. Existing rules go on working.
+- **Privacy** has no switch (session 6.0): it is part of the core, so nothing can reveal a hidden name by switching it off.
 - **Sound** and **Microphone** are two switches.
 
 ## Consequences

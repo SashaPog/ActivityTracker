@@ -1,0 +1,23 @@
+# Ideas for later
+
+Improvements the owner wants to think about some day. **Not tasks and not planned for implementation:** nothing here is built or scheduled. An idea becomes work only when the owner moves it into `docs/TASKS.md`.
+
+## Privacy
+
+### Encrypted privacy rules (from 6.0, Dec 18)
+
+Decided for now: rule patterns are stored **unencrypted** (6.0). A copied database file shows which address stands behind an alias; only the PIN guards the rules in the app. Options for later:
+
+- **DPAPI only.** The patterns and the salt are encrypted with a key of the Windows account. Nothing to type. Lost after reinstalling Windows or moving the database to another PC.
+- **DPAPI plus a copy of the key under the PIN.** One privacy key encrypts patterns and salt; it is stored twice, under DPAPI for daily use and under the PIN for moving to another PC (enter the PIN once there). A short PIN can be guessed from a copied database in hours or days.
+- **DPAPI plus a recovery code.** As above, but a long code shown once replaces the PIN. Cannot be guessed; can be lost.
+
+Whichever is chosen, rules must work from Windows start without typing anything, so a key that exists only under the PIN is not enough. And it needs an answer for rules that cannot be decrypted: the proposal was that all main time becomes "Private time" with a banner until the rules are restored or deleted.
+
+### Configurable precedence of rule types (from 6.0, Dec 18)
+
+Decided for now: the order is fixed, `url` > `domain` > `title` > `app` (6.0), and the rule form's test box shows which rule wins. Idea: let the user change the order, for example so that a `title` → Ignore rule beats a `domain` → Alias rule. Against it: one more setting few people would understand, and a changed order can loosen privacy, so it would need the PIN.
+
+### Reset the PIN with an authenticator app (from 6.0, Dec 18)
+
+Decided for now: a forgotten PIN is reset together with all privacy rules (6.0). Idea: keep the rules by confirming the reset with a code from Google or Microsoft Authenticator (TOTP). TOTP needs no network: the app and the phone share a secret once (a QR code when the PIN is set), and each computes the same 6-digit code from that secret and the clock. Open: the secret lies on the disk, so while rules are unencrypted, anyone with a copy of the database could compute the codes too; it fits best together with encrypted rules (above).

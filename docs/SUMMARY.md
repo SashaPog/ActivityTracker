@@ -106,7 +106,7 @@
 - [UI modules and the dashboard as a grid](guide/planned/dashboard-grid.md)
 - [Privacy: rules and levels](guide/planned/privacy.md)
 - [Privacy: PIN and quick hiding](guide/planned/privacy-pin.md)
-- [Privacy: incognito and other questions](guide/planned/privacy-more.md)
+- [Privacy: incognito, Firefox and private mode](guide/planned/privacy-more.md)
 - [Categories](guide/planned/categories.md)
 - [Categories: what is open](guide/planned/categories-options.md)
 - [Timeline and manual fixes](guide/planned/timeline.md)
