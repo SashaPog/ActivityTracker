@@ -36,7 +36,7 @@ The order is fixed; there is no setting for it. To make the result clear, the ru
 | `title_id`, `url_id`, `site_id` | yes | yes | NULL | NULL |
 | `alias_id` | NULL | NULL | yes | NULL |
 | `addr_hash` | NULL | NULL | `sha256(salt ‖ matched_address)`: host for domain rules, URL for url rules, exe for app rules, NULL for title rules | NULL |
-| `category_id` | rules | rules | alias's category | NULL |
+| category | rules, per activity (§5.3) | rules, per activity | alias's category | none |
 | segment exists | yes | yes | yes | only if `record_duration = 1` (`private = 1`); otherwise nothing |
 | shown without the PIN | names | the rule's alias name if it has one, else "Private time" | alias name | "Private time" |
 
@@ -45,7 +45,7 @@ The order is fixed; there is no setting for it. To make the result clear, the ru
 - Live state in memory (tray tooltip "now: …") uses the same filtered sample, never the raw heartbeat.
 - A page genre (§7.6) is stored only on a stored URL, so at Normal and Hidden level. Alias and ignore segments have no `url_id`, and the filter drops the genre with the URL.
 
-**Hidden** is not written into segments. It is resolved per distinct activity (app, site, URL, title) and kept in a small table (`hidden_activities`, §5), recomputed when a Hidden rule is added, changed or deleted. So a new Hidden rule also hides past data, and deleting one (with the PIN) shows it again. The one definition of counted time replaces the names of a Hidden activity by its cover name (alias or "Private time") unless the dashboard is unlocked; overlay, tray, popup and reports always get the cover name. Session 7.0 decides the shared activity key, and 7.1.1 may merge this table with the categories' activity table.
+**Hidden** is not written into segments. It is resolved per distinct activity (app, site, URL, title; §5.3.1) and kept in a small table (`hidden_activities`: activity → rule, §5), recomputed when a Hidden rule is added, changed or deleted. So a new Hidden rule also hides past data, and deleting one (with the PIN) shows it again. The one definition of counted time replaces the names of a Hidden activity by its cover name (alias or "Private time") unless the dashboard is unlocked; overlay, tray, popup and reports always get the cover name. The activity key (`activities`) is shared with categories, which keep their results in a table of their own (decided in 7.0).
 
 **Past data.** A new Alias or Ignore rule offers "Also apply to past data" (on by default; no PIN, since it only makes data more private). Matching past segments are **converted, not deleted**: their names are cleared as in the table above, an Alias gets its `alias_id` and `addr_hash`, an Ignore becomes `private = 1` (even without `record_duration`), so the totals of past days stay the same. A Hidden rule needs no conversion.
 

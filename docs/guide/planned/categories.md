@@ -1,38 +1,78 @@
 # Categories
 
 ```admonish info title="Planned"
-Nothing on this page is built yet. It repeats what the spec and the task list say on December 13, 2026, and may change.
+Nothing on this page is built yet. It repeats what the spec and the task list say on December 18, 2026, after the categories design session (7.0, December 17–19).
 ```
 
 ```admonish abstract title="In short"
-- Each time gets a category: Work, Learning, Entertainment, Games…
+- Each piece of time gets two labels: a **category** (*what* was it: Work, Video, Games…) and a **productivity** (how useful was it *to you*: five levels).
 - Rules decide, for example "youtube.com → Video". You can always correct by hand.
-- If you change a rule, the past is sorted anew.
-- This page shows the base plan. How far you can change categories is [still open](categories-options.md).
+- The app decides once per *activity* (app + site + address + title), not per row. So a changed rule sorts the whole past anew in a moment.
+- How the session got there: [Categories: decisions](categories-options.md).
 ```
 
-## A tree of categories
+## Two labels
 
-The app would start with these. You can change or delete all of them.
-
-| Category | Below it | Rating |
+| | Answers | Example |
 | --- | --- | --- |
-| Work | Programming, Office, Project X | productive |
-| Communication | | neutral |
-| Learning | | productive |
-| Entertainment | Video, Social, Music | wasting |
-| Games | | wasting |
-| System | | neutral |
+| **Category** | *What* was it? | Programming, Video, Music |
+| **Productivity** | How useful was it *to me*? | Focus work, Other work, Neutral, Personal, Distracting |
 
-A category has a color. The dashboard shows the shares as a ring: "Work 52 %, Entertainment 30 %…". What is below counts for the one above: Programming is part of Work.
+There are always these five productivity levels, in this order. You can rename them, not add or remove any.
+
+Each category has a default productivity. A rule can override it. Example day:
+
+| Time | What | Category | Productivity | From |
+| --- | --- | --- | --- | --- |
+| 09:00–11:00 | VS Code | Programming | Focus work | the category |
+| 11:00–11:30 | YouTube, cats | Video | Distracting | the category |
+| 11:30–12:30 | YouTube, an MIT lecture | Video | **Focus work** | a rule for that channel |
+
+The dashboard then shows *Programming 2 h, Video 1.5 h* in the category ring, and *Focus work 3 h, Distracting 0.5 h* in the productivity block. The lecture stays "video", but useful video.
+
+## The tree the app starts with
+
+You can change or delete all of it.
+
+| Category | Below it | Default productivity |
+| --- | --- | --- |
+| Work | Programming, Office | Other work (Programming: Focus work) |
+| Communication | | Neutral |
+| Learning | | Other work |
+| Entertainment | Video, Social, Music | Distracting (Music: Personal) |
+| Games | | Personal |
+| System | | Neutral |
+
+What is below counts for the one above: Programming is part of Work. Every game lands in Games by itself, through a built-in rule "app kind = game → Games" that any rule of yours beats.
+
+## One activity, one decision
+
+The tracker writes many rows a day. Most repeat the same thing: the same app, site, address and title. That combination is an **activity**. The app decides an activity's category once and keeps it in a small table. Each row only points to its activity.
+
+```text
+ row 10:00–10:12  ─┐
+ row 10:40–10:55  ─┼─►  activity #57: chrome, youtube.com, /watch?v=abc, "Lo-fi beats"  ─►  Music, Personal
+ row 14:02–14:30  ─┘
+```
+
+```admonish tip title="If you know Java"
+Instead of a `category` field in every row object, there is a `Map<Long, Result>` by activity id. Privacy keeps a map of its own with the same keys. A new rule rebuilds the map; the rows stay as they are.
+```
+
+So:
+
+- **A changed rule changes the past too.** Categories mean the same on every day.
+- Only **corrections by hand** keep the past as it was.
+- Before a rule is saved you see a **preview**: what moves where, in hours. After it, **Undo**.
 
 ## Which rule wins?
 
-From strong to weak:
-
-1. What you set by hand.
-2. The category of the [alias](privacy.md).
-3. Rules: beginning of an address, then genre, then domain, then word in the title, then app.
+1. A correction by hand.
+2. The category of an [alias](privacy.md).
+3. Rules, in this order:
+   1. a rule you **moved up** (in a conflict, "Move this rule up");
+   2. the narrower one: beginning of an address, then genre, then domain, then a word in the title, then app, then app kind; a rule with an extra "title contains" beats the same rule without;
+   3. the older rule.
 4. Nothing fits: "Uncategorized".
 
 **Example.** Rules: `youtube.com` → Video, genre `Music` → Music, title contains `Jira` → Work, `chrome.exe` → System.
@@ -45,23 +85,31 @@ From strong to weak:
 | `code.exe`, "JIRA-12 fix.rs" | Work | Title, upper and lower case don't matter |
 | some.page in Chrome | System | Only the app fits |
 
-## Example: a new rule changes the past
+A rule's productivity counts only if the rule is at least as narrow as the one that gave the category. A broad "`chrome.exe` → Distracting" does not make GitHub (domain rule → Programming) distracting.
 
-At noon you add "title contains Jira → Work". This morning's rows:
+## Correcting by hand
 
-| start | end | title | before | after |
-| --- | --- | --- | --- | --- |
-| 09:00 | 09:40 | Jira - Board | – | **Work** |
-| 09:40 | 10:00 | Pull requests | Programming | Programming |
-| 10:00 | 10:15 | Jira - Login bug | *Learning, by hand* | *Learning, by hand* |
+On the [timeline](timeline.md) you select a stretch and choose a category. The correction covers **whole rows**: the selection snaps to their edges. Its productivity is the new category's default.
 
-This runs in the background, in portions of 5,000 rows, and shows its progress. Times set by hand and alias times are left alone.
+## Uncategorized
+
+What no rule fits lands in a list, most time first. You assign items one by one or several at once, or drag them onto a category: each makes a rule. An item stays in the list until something gives it a category.
+
+## Deleting
+
+Categories are kept light: there is no archive. To rework the tree, make new categories and move the time into them.
+
+**Delete** asks one thing: where its time goes, to another category or to none. You see in hours what moves before you confirm. With none, your corrections to it are removed and the rules decide again. The categories below it move one level up.
+
+## What is counted
+
+The ring and the productivity block count the time you spent *in front of* something, as the totals on the dashboard do: always 100 %. Music in a background tab has a category, but it is shown in the background block, not added to the ring.
 
 ## The genre from YouTube
 
 Music and a lecture are on the same site. YouTube itself knows the difference: each video has a genre like "Music", "Gaming" or "Education".
 
-The extension would read it on the page and send it along. The app stores it with the **address**, not with the time. So if it comes a second late, the row isn't split.
+The extension would read it on the page and send it along. The app stores it with the **address**, not with the time. So if it comes a second late, the row isn't split; the activities of that address are just sorted again.
 
 ```admonish warning title="Watch out"
 The genre comes from the inner workings of YouTube, which can change at any time. So it has to be tried on the real site first. If it is missing, the domain rule counts, and nothing breaks.
@@ -69,27 +117,21 @@ The genre comes from the inner workings of YouTube, which can change at any time
 
 ## The Categories screen
 
-- The tree: add, rename, move, color, rating.
-- The rules of each category.
-- A box for trying out: type an address, and it says which rule wins.
+- The tree: add, rename, move, color, default productivity, delete.
+- The rules, with a box for trying out: type an address, and it says which rule wins and which others fit.
+- Preview and Undo, the Uncategorized list, drag and drop.
 
 ## What is decided
 
-- The order in which rules win, and that corrections by hand stay.
-- Categories are a [module](modules.md) with a switch. Off: the data is kept but not shown.
-- An alias has a category of its own. Ignored time has none.
+All of the above (sessions of Dec 17 and 18). Categories are a [module](modules.md) with a switch: off, nothing is sorted and nothing shown; on again, what was recorded meanwhile is sorted too.
 
 ## What is open
 
-The large questions have [a page of their own](categories-options.md). One small one is for later: should a *visible* music video count as "listened" instead of "watched"? It is marked as optional.
+A small one is for later: should a *visible* music video count as "listened" instead of "watched"? It is marked as optional.
 
-```admonish question title="Noticed while writing"
-The rules at the start contain `steam.exe` → Games, but none for the games themselves. As written, a game like Aion 2 would be in the **block** Games but in the **category** "Uncategorized". Shouldn't apps of the kind *game* go there by themselves?
-```
-
-**Tasks:** 7.0 (design session), 7.1 (rules), 7.2 (screen), 7.10 (YouTube genre).
+**Tasks:** 7.1 (core), 7.2 (screen), 7.3 (timeline), 7.10 (YouTube genre).
 
 ## Read next
 
-- [Categories: what is open](categories-options.md)
+- [Categories: decisions](categories-options.md)
 - [Timeline and manual fixes](timeline.md)

@@ -32,7 +32,7 @@ flowchart TD
 | [Privacy: PIN and quick hiding](privacy-pin.md) | 6.4–6.6 | none (decided in 6.0) |
 | [Privacy: incognito, Firefox and private mode](privacy-more.md) | 6.3, 6.6 | none (decided in 6.0) |
 | [Categories](categories.md) | 7.1, 7.2, 7.10 | see the next page |
-| [Categories: what is open](categories-options.md) | 7.0 | **six** |
+| [Categories: decisions](categories-options.md) | 7.0 | none (decided in 7.0) |
 | [Timeline and manual fixes](timeline.md) | 7.3 | one gesture |
 | [Intermediate and full Detailed](detailed.md) | 7.4–7.6 | small ones |
 | [Weekly report](weekly-report.md) | 7.7 | small ones |
@@ -51,4 +51,4 @@ flowchart TD
 ## Read next
 
 - [Module switches](modules.md): what comes first
-- [Categories: what is open](categories-options.md): what the categories design session needs from you
+- [Categories: decisions](categories-options.md): what the categories design session decided

@@ -108,7 +108,7 @@
 - [Privacy: PIN and quick hiding](guide/planned/privacy-pin.md)
 - [Privacy: incognito, Firefox and private mode](guide/planned/privacy-more.md)
 - [Categories](guide/planned/categories.md)
-- [Categories: what is open](guide/planned/categories-options.md)
+- [Categories: decisions](guide/planned/categories-options.md)
 - [Timeline and manual fixes](guide/planned/timeline.md)
 - [Intermediate and full Detailed](guide/planned/detailed.md)
 - [Weekly report](guide/planned/weekly-report.md)

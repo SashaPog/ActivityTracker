@@ -22,7 +22,8 @@ Days, definitions and live time. Crate `tracker-stats`. Part of the [specificati
 | Top apps / sites / games | group by `app_id` / `site_id` (eTLD+1) / app with kind `game`; alias segments grouped by `alias_id` and shown under the alias name |
 | Top entries (`stats_top`) | `main` layer, away excluded; ranked by used time, then active time, then name. Each entry reports its active, passive and AFK time and their sum, used time. Private segments form one "Private time" entry; desktop time is not listed. The **Apps** block covers apps of kind `app` or `system`; alias and private segments fall in the block of their app's kind (no app → Apps). |
 | Block totals (`stats_blocks`) | `main` layer, away excluded: active, passive and AFK time and their sum (used time) per dashboard block, by the focused app's kind: **Browser** = `browser`, **Games** = `game`, **Apps** = everything else. Alias and private segments count in their app's block (no app → Apps); desktop time is in no block. Backs the Compact big numbers (§9.2). |
-| Category share (planned) | used time per root category (children roll up) / total used time |
+| Category share (planned) | used time per root category (children roll up, counted once) / total used time; a segment's manual category beats its activity's; Uncategorized and Private time are rows of their own (§5.3.7) |
+| Productivity (planned) | used time per productivity level (§5.3) / total used time |
 | Focus session (planned) | maximal run of consecutive active/passive `main` segments in the same category (NULL category → same app), ignoring interruptions ≤ 30 s and AFK gaps ≤ 2 min. Reported: longest, count ≥ 25 min, average. |
 | Context switch (planned) | change of app (browsers: of site) between consecutive used segments, where the new one lasts ≥ 5 s. Reported per hour of used time. |
 | Heatmap (planned) | 7 × 24 grid: average used minutes per weekday-hour over the range |

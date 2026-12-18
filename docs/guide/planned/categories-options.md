@@ -1,88 +1,44 @@
-# Categories: what is open
+# Categories: decisions
 
 ```admonish info title="Planned"
-Nothing on this page is built yet. It repeats what the spec and the task list say on December 13, 2026, and may change.
+Nothing on this page is built yet. It records the categories design session (task 7.0, December 17–19, 2026).
 ```
 
 ```admonish abstract title="In short"
-- The wish: categories you can shape deeply, the way you think about your time.
-- Six questions must be answered in design session 7.0, before anything is built.
-- The pros and cons of each option are written down in that session. Here is what each question means.
+- The wish was categories you can shape deeply. The session turned it into a small first version that does not block more later.
+- Decided: one category plus a productivity per piece of time, decided once per activity, history follows the rules.
+- Not built for now: tags, groups, projects, saved filters.
+- Categories stay light: no archive; to rework the tree, make new ones and move the time.
 ```
 
-## 1. Your own categories and sub-categories
+## The questions and the answers
 
-In the [base plan](categories.md) there is a tree, and you can add to it. Open is how far that goes, for example:
-
-```text
-Work
- ├─ Programming
- │   ├─ Activity Tracker
- │   └─ Customer A
- └─ Office
-```
-
-## 2. Drag and drop makes a rule
-
-You drag `figma.com` from a list onto *Work*. The app makes a rule of it: domain `figma.com` → Work.
-
-Apps, sites and single pages could be dragged. What exactly comes out of it has to be decided, since one thing can mean several:
-
-| Dragged | Could mean |
+| Question | Answer |
 | --- | --- |
-| A site | The domain, or also everything below it |
-| A page | Exactly this page, or all that begin like it |
-| An app | The whole app |
+| Own categories and sub-categories? | Yes, a tree, as deep as you like |
+| One category, or also tags? | One category, plus a **productivity** of five levels. Tags and projects later; the tables leave room for them |
+| Custom groups? | Not built. Saved filters may cover them later |
+| What does dragging make? | An app → a rule for the app; a site → for the domain with its subdomains; a page → for exactly that address. A short dialog lets you change it |
+| Time while the module was off? | Sorted when it is on again: the app decides per activity, so that is cheap |
+| A changed rule and old days? | The old days change too. Only corrections by hand keep the past |
+| Correcting part of a row? | Not possible: a correction covers whole rows |
+| A corrected row's productivity? | The new category's default |
+| Background music in the ring? | No: the ring counts what you were in front of, always 100 % |
+| "Leave without category"? | Not needed: an item stays in Uncategorized until a rule or a correction moves it |
+| Deleting with "no category"? | Your corrections to it are removed; the rules decide again |
+| Games: productive or not? | Personal |
+| Archive old categories? | No (Dec 19). Delete asks where the time goes; what is below moves up |
 
-## 3. One category, or also tags?
-
-| | 1 h on a bug for customer A |
-| --- | --- |
-| **One category** | Programming |
-| **Category and tags** | Programming, plus *customer A*, *urgent* |
-
-With one category, all shares add up to 100 %. With tags, an hour can count in several places: "customer A 5 h, urgent 3 h" may be the same hours.
-
-The database has room for one category per row today. Tags would need new tables.
-
-## 4. Custom groups
-
-Groups that go across the tree, like "everything for the new flat": some sites, an app, a document. What a group is, and how it differs from a tag, isn't described yet.
-
-## 5. What does it mean for everything else?
-
-The session has to say how the answers show up in:
-
-- the statistics: shares, [focus sessions](detailed.md), trends,
-- the [overlay widget D](overlay-widgets.md),
-- the [weekly report](weekly-report.md).
-
-## 6. Time while categories are off
-
-You switch the module off for a week and on again. That week's rows have no category.
-
-| Possible | Then |
-| --- | --- |
-| Leave them | "Uncategorized" for a week |
-| Sort them later | As with a changed rule |
-
-The documents only name the question. The two answers follow from what is possible in the base plan.
-
-## What is decided
-
-- The owner wants categories to be deeply customizable.
-- Until the session, the base plan counts as a starting point, nothing more.
+The details are on [Categories](categories.md) and in spec §5.3.
 
 ## What is open
 
-All six. It helps to have thought about two things beforehand:
+Nothing. The session ended on December 19.
 
-1. Would you rather sort your time into **one** drawer, or put several labels on it?
-2. Which three questions should your categories answer at the end of a week?
-
-**Tasks:** 7.0. After it, 7.1–7.4 and 7.12 are adapted.
+**Tasks:** 7.0.
 
 ## Read next
 
+- [Categories](categories.md)
 - [Timeline and manual fixes](timeline.md)
 - [Privacy: rules and levels](privacy.md): the other design session

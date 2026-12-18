@@ -1,34 +1,111 @@
 # Categories
 
-Planned; nothing of this is built. The tables exist since migration 001. Part of the [specification](../SPEC.md).
+Planned; nothing of this is built. Decided in the categories design session (task 7.0, Dec 17–18). Part of the [specification](../SPEC.md).
 
-### 5.3 Category resolution (planned)
+### 5.3 Categories and productivity (planned)
 
-Resolution happens at write time; precedence:
+Two labels on every piece of used time, independent of each other:
 
-1. `category_manual` (user fix).
-2. Alias's category (alias segments).
-3. Rules by specificity: `url_prefix` > `genre` (the URL's genre, §7.6) > `domain` (longest suffix wins) > `title` > `app`.
-4. NULL (shown as "Uncategorized").
+| | Answers | Values | Shown in |
+| --- | --- | --- | --- |
+| **Category** | *What* was it? | A tree the user shapes: Work › Programming, Video… | The category share, overlay widget D, the weekly report |
+| **Productivity** | How useful was it *to me*? | Five fixed levels | A block of its own |
 
-Ties are broken by `priority` desc, then lower id.
+The five levels, in this fixed order: **Focus work**, **Other work**, **Neutral**, **Personal**, **Distracting** (stored as 0–4). The user can rename them (settings key `categories.productivity_labels`); there are always five, in this order. Their colors are design tokens; whether the user may change them is for DS.1.
 
-When rules change, a background job recomputes `category_id` for all segments with `category_manual = 0 AND alias_id IS NULL`, in batches of 5,000 rows per transaction.
+Projects, tags and saved filters are not built. Nothing here blocks them: a project would be one more column of `activity_categories` and one more action of a rule.
 
-Seed categories:
+#### 5.3.1 Activities: a category is resolved once per activity
 
-| Root | Children | Rating |
+An **activity** is one distinct combination of what a segment names: app, site, URL and title (`activities`, §5). That table is only the key, shared with Hidden (§6.3); each module keeps its results in a table of its own. Every segment that names something points to its activity (`segments.activity_id`). Segments are many (hundreds of thousands), activities few (thousands), so:
+
+- A category and productivity are resolved **once per activity** and stored in `activity_categories`, never in each segment.
+- A changed rule recomputes `activity_categories`, not the segments.
+- **History follows the current rules:** a changed rule changes old days too. Only manual fixes (5.3.4) keep the past as it was. Categories mean the same on every day.
+
+The title is part of the key, because rules can test it ("title contains") and Hidden rules (§6.3) use the same key. An IDE with many file names makes many activities; that is still far fewer rows than segments. The page genre (§7.6) belongs to the URL and is not part of the key: a genre that arrives or changes recomputes the activities of that URL.
+
+Segments without names have no activity: alias segments take their **alias's category** (§6.3), private segments ("Private time") have no category and form a row of their own in the share.
+
+#### 5.3.2 Rules
+
+A rule has **one condition** and an optional **"title contains"** (case-insensitive) that narrows it:
+
+| Condition | Pattern | Matches |
 | --- | --- | --- |
-| Work | Programming, Office, Project X | productive |
-| Communication | | neutral |
-| Learning | | productive |
-| Entertainment | Video, Social, Music | wasting |
-| Games | | wasting |
-| System | | neutral |
+| `url_prefix` | normalized URL start | URLs that begin with it |
+| `genre` | genre name (§7.6) | URLs with that genre, case-insensitive exact |
+| `domain` | `youtube.com` | the domain and its subdomains; longest suffix wins |
+| `title` | a word | titles that contain it, case-insensitive |
+| `app` | exe name | that app |
+| `app_kind` | `game` | apps of that kind (§3.1) |
 
-Seed rules: `code.exe`, `devenv.exe`, `idea64.exe` → Programming; `youtube.com`, `twitch.tv` → Video; `reddit.com`, `x.com` → Social; `discord.exe`, `slack.exe`, `teams.exe` → Communication; `steam.exe` → Games; genre `Music` → Music. Users can edit or remove all of them.
+Its **action** sets a category, a productivity, or both. No time or weekday conditions; ALL / ANY / NONE groups of conditions are for later.
 
-**Open:** categories must be deeply customizable: the user's own categories and sub-categories, dragging apps, sites and pages into a category (which creates a rule), possibly tags alongside the one category, and custom groups. A design session decides the options before categories are built. Until then this section describes the planned baseline only. The owner's decisions so far (Dec 17), which change this baseline (a category per activity instead of per segment, productivity apart from the category), and the redrafted tasks are under task 7.0 in `docs/TASKS.md`.
+**Which rule wins.** The matching rules are put in this order, and the first wins:
+
+1. Higher `rank` first. Every rule has rank 0; **"Move this rule up"** in a conflict sets the rule's rank to one above the highest rank among the rules it conflicts with. There is no number to type.
+2. The narrower condition: `url_prefix` > `genre` > `domain` (longer suffix first) > `title` > `app` > `app_kind`. At the same condition, a rule with "title contains" beats one without.
+3. The lower id.
+
+**Category** = the category of the first rule in that order that sets one; none → **Uncategorized**.
+**Productivity** = the productivity of the first rule that sets one, **if it comes before or is the category's rule**; otherwise the category's default; Uncategorized → Neutral. So a broad rule ("`chrome.exe` → Distracting") does not override a narrower category rule ("`github.com` → Programming", default Focus work), and a narrow one does ("`youtube.com/@mitocw` → Focus work" on top of "`youtube.com` → Video").
+
+The result names the winning rule and all other rules that matched; the rule test box (§9.5) shows them.
+
+**The system rule** "app kind = game → Games" is a seed rule like the others (condition `app_kind`, the weakest). The user can change its target or turn it off; any rule of theirs that matches beats it.
+
+#### 5.3.3 When it runs
+
+| Moment | What happens |
+| --- | --- |
+| A new activity is written | The collector resolves it with the rules it got in its `Config` (as app rules, R.13.2), where the names are known. The privacy gate stores the result only with what it stores. |
+| A rule is saved, changed, moved or deleted | **Preview first:** computed in memory, nothing written: which activities move, old → new, in hours, over all history. On save, `activity_categories` is recomputed in the background, in batches. **Undo** restores the rule set before the change and recomputes; the last 20 rule sets are kept (`category_rule_undo`). |
+| A genre arrives or changes | The activities of that URL are recomputed. |
+| The categories module is off | Nothing is resolved; new activities get no row in `activity_categories`. Switched on again, every activity without a row is resolved. |
+
+**Time budget** (owner PC, written into `docs/PERF.md` by 7.1.3): recomputing 50,000 activities against 200 rules takes under 1 s; the preview the same; each write transaction under 50 ms, so the collector is never blocked longer. The segments are not touched.
+
+#### 5.3.4 Manual fixes
+
+A **manual fix** sets the category of chosen segments (`segments.manual_category_id`). It beats every rule and the alias's category, and rule changes never touch it.
+
+- A fix always covers **whole segments**: selecting a range on the timeline snaps to the edges of the segments in it. Segments are never split; only the collector writes them.
+- A fixed segment's productivity is the **default of its new category**; a rule's productivity no longer applies to it.
+
+#### 5.3.5 Deleting a category
+
+There is no archive (owner, Dec 19: categories stay light). To rework the tree, the user makes new categories and moves time into them, or deletes old ones.
+
+- **Delete** asks one thing, where the time goes: **to another category** (its rules and manual fixes are pointed there) or **without category** (its rules are deleted, its manual fixes are removed, so the remaining rules decide those segments again). The preview of §5.3.3 shows the change in hours first. Deleting cannot be undone.
+- Its children move one level up, to its parent (or become roots).
+
+#### 5.3.6 Uncategorized
+
+Activities with no category are listed by their time, most first (§9.5). There is no "leave without category" mark: an item stays in the list until a rule or a manual fix gives it a category.
+
+#### 5.3.7 What is counted
+
+The category share and the productivity block count **used time** of the `main` layer (§8), from the one definition of counted time, as the dashboard totals do: they always add up to 100 %. Background layers have categories too (same activities), but they are shown in their own blocks, never added to the share. Hidden activities keep their category; without the PIN their names show as the cover name (§6.3).
+
+#### 5.3.8 Seed data
+
+Every database gets these on the migration of 7.1.1 (the tables are empty in every release before it). The user can change or remove all of them.
+
+| Category | Children | Default productivity |
+| --- | --- | --- |
+| Work | | Other work |
+| ↳ | Programming | Focus work |
+| ↳ | Office | Other work |
+| Communication | | Neutral |
+| Learning | | Other work |
+| Entertainment | | Distracting |
+| ↳ | Video, Social | Distracting |
+| ↳ | Music | Personal |
+| Games | | Personal |
+| System | | Neutral |
+
+Seed rules: `code.exe`, `devenv.exe`, `idea64.exe` → Programming; `youtube.com`, `twitch.tv` → Video; `reddit.com`, `x.com` → Social; `discord.exe`, `slack.exe`, `teams.exe` → Communication; `steam.exe` → Games; app kind `game` → Games; with 7.10: genre `Music` → Music.
 
 ### 7.6 Page genre (YouTube, planned)
 
@@ -37,12 +114,14 @@ The genre YouTube gives a video (its category: "Music", "Gaming", "Education", �
 - **Source.** A content script on `https://www.youtube.com/*` and `https://m.youtube.com/*`. The isolated-world script cannot see page variables, so a small `"world": "MAIN"` script reads the player data (`microformat.playerMicroformatRenderer.category`, from the player's current response) and passes `{video_id, genre}` to it with `window.postMessage`. It re-reads after YouTube's in-page navigation (`yt-navigate-finish`). The genre is accepted only when `video_id` equals the tab URL's `v`, so a genre from the previous video is never sent. *These are YouTube internals: they have to be checked on the live site first, and a missing value simply means no genre.*
 - **Flow.** The content script sends `{video_id, genre}` to the service worker (`runtime.sendMessage`), which keeps it per tab and adds `genre` to `tab` and `audible` messages for that tab while its URL's `v` matches. A genre that arrives after the `tab` message triggers a fresh `tab` (or `audible`) message.
 - **Validation.** In the app, the genre is trimmed and dropped if empty or longer than 64 characters.
-- **Storage.** The genre belongs to the video, not to the visit: it is stored on the normalized URL (`urls.genre_id`, latest value wins), not in the segment key. A genre that arrives a moment late does not split the segment. The open segment's category is resolved again when it is flushed, so it picks the genre up.
-- **Category rules.** Match type `genre`, pattern = genre name, case-insensitive exact match, applied only when the URL has a genre. The precedence is in §5.3.
+- **Storage.** The genre belongs to the video, not to the visit: it is stored on the normalized URL (`urls.genre_id`, latest value wins), not in the segment or activity key. A genre that arrives a moment late does not split the segment; it recomputes the category of that URL's activities (§5.3.3).
+- **Category rules.** Condition `genre`, pattern = genre name, case-insensitive exact match, applied only when the URL has a genre. The order is in §5.3.2.
 - **Language.** If YouTube reports localized category names, rules match whatever text is stored. The rule test box (§9.5) shows a URL's stored genre, so users can see the exact text.
 
 ### 9.5 Categories screen (planned)
 
-- Tree editor: add, rename, move (drag), color, rating.
-- Rule list per category with match type and pattern, a test box ("youtube.com/watch?v=…" → which rule wins, with the URL's stored genre if any) and a "re-apply to history" progress indicator.
-- **Open:** drag and drop of apps / sites / pages from lists onto a category (creates a rule), own sub-categories, tags and custom groups; see §5.3.
+- **Tree:** add, rename, move (drag), color, default productivity; delete, with the dialog of §5.3.5. The five productivity levels can be renamed here.
+- **Rules:** a list with condition, pattern, "title contains", action and rank; an editor; "Move this rule up" where rules conflict. A **test box**: type an app, an address or a title, and it shows the winning rule, the other matches and the URL's stored genre. Hidden titles and URLs (§6.3) are not shown in it without the PIN.
+- **Preview before saving** (old → new, in hours) and **Undo** after it (§5.3.3), with a progress indicator while the table is recomputed.
+- **Uncategorized:** activities without a category, most time first; assign one or several at once (each assignment makes a rule, as dragging does).
+- **Drag and drop** of an app, a site or a page from a list onto a category makes a rule: an app → `app`; a site → `domain` (with its subdomains); a page → `url_prefix` of the exact URL. A short dialog after the drop shows the rule and lets the user change it before saving.

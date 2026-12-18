@@ -41,8 +41,8 @@ Point at a bar, and it says: app, title, address, state, duration.
 
 From 14:00 to 15:00 you watched a lecture on YouTube. The rule says *Video*. For you it was *Learning*.
 
-1. You select 14:00 to 15:00.
-2. At the side a panel opens. You choose *Learning*.
+1. You select 14:00 to 15:00. The selection snaps to the edges of the rows in it: a correction always covers whole rows.
+2. At the side a panel opens. You choose *Learning*. The productivity becomes Learning's default.
 
 | start | end | site | category | by hand |
 | --- | --- | --- | --- | --- |

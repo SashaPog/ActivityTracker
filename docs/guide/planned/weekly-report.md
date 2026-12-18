@@ -65,4 +65,4 @@ How the page looks is for the design session (DS.1). What you want to know at th
 ## Read next
 
 - [Overlay widget D and the tray widget](overlay-widgets.md)
-- [Categories: what is open](categories-options.md)
+- [Categories: decisions](categories-options.md)

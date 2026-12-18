@@ -100,8 +100,7 @@ Planned migration (page genre, §7.6):
 ```sql
 CREATE TABLE genres (id INTEGER PRIMARY KEY, name TEXT NOT NULL UNIQUE);  -- as the site reports it, e.g. 'Music'
 ALTER TABLE urls ADD COLUMN genre_id INTEGER REFERENCES genres(id);       -- latest genre seen for this URL
--- category_rules is rebuilt (SQLite cannot change a CHECK) with:
---   match_type IN ('app','domain','url_prefix','genre','title'); genre pattern: genre name, case-insensitive
+-- category_rules already allows 'genre' since the categories migration below (7.1.1 comes first).
 ```
 
 Planned migration (privacy, §6, decided in 6.0). `privacy_rules` has no rows before it, so it is simply rebuilt:
@@ -120,15 +119,64 @@ CREATE TABLE privacy_rules (
   CHECK (level <> 'ignore' OR alias_id IS NULL),
   CHECK (level = 'ignore'  OR record_duration = 0)
 );
--- Hidden is resolved per distinct activity, not written into segments (§6.3).
--- The activity key is decided in session 7.0; 7.1.1 may merge this table with the categories' activity table.
-CREATE TABLE hidden_activities (
-  app_id   INTEGER NOT NULL REFERENCES apps(id),
+-- One row per distinct activity (decided in 7.0, §5.3.1): only the key, like titles or urls.
+-- Hidden (§6.3) and categories (§5.3) are resolved per activity, each into a table of its own.
+CREATE TABLE activities (
+  id       INTEGER PRIMARY KEY,
+  app_id   INTEGER REFERENCES apps(id),
   site_id  INTEGER REFERENCES sites(id),
   url_id   INTEGER REFERENCES urls(id),
-  title_id INTEGER REFERENCES titles(id),
-  rule_id  INTEGER NOT NULL REFERENCES privacy_rules(id) ON DELETE CASCADE
+  title_id INTEGER REFERENCES titles(id)
 );
+CREATE UNIQUE INDEX activity_key ON activities(ifnull(app_id,0), ifnull(site_id,0), ifnull(url_id,0), ifnull(title_id,0));
+ALTER TABLE segments ADD COLUMN activity_id INTEGER REFERENCES activities(id);  -- NULL for alias, private and desktop segments
+-- Existing segments get their activity_id in the same migration (batched); see the migration tests of 6.1.
+CREATE INDEX seg_activity ON segments(activity_id, start_ms);
+CREATE TABLE hidden_activities (                          -- privacy's result: no row = not Hidden
+  activity_id INTEGER PRIMARY KEY REFERENCES activities(id),
+  rule_id     INTEGER NOT NULL REFERENCES privacy_rules(id) ON DELETE CASCADE
+);
+```
+
+Planned migration (categories, §5.3, decided in 7.0; task 7.1.1). `categories` and `category_rules` have no rows in any release before it, so both are rebuilt:
+
+```sql
+DROP TABLE category_rules;
+DROP TABLE categories;      -- aliases.category_id keeps pointing at the new table (same name)
+CREATE TABLE categories (
+  id                   INTEGER PRIMARY KEY,
+  parent_id            INTEGER REFERENCES categories(id) ON DELETE RESTRICT,  -- deleting asks first (§5.3.5)
+  name                 TEXT NOT NULL,
+  color                TEXT NOT NULL,                     -- '#rrggbb'
+  default_productivity INTEGER NOT NULL DEFAULT 2 CHECK (default_productivity BETWEEN 0 AND 4),
+  sort                 INTEGER NOT NULL DEFAULT 0
+);
+CREATE TABLE category_rules (
+  id             INTEGER PRIMARY KEY,
+  match_type     TEXT NOT NULL CHECK (match_type IN ('app','app_kind','domain','url_prefix','genre','title')),
+  pattern        TEXT NOT NULL,
+  title_contains TEXT,                                    -- optional narrowing, case-insensitive
+  category_id    INTEGER REFERENCES categories(id) ON DELETE RESTRICT,
+  productivity   INTEGER CHECK (productivity BETWEEN 0 AND 4),
+  rank           INTEGER NOT NULL DEFAULT 0,              -- "Move this rule up" (§5.3.2)
+  enabled        INTEGER NOT NULL DEFAULT 1,
+  CHECK (category_id IS NOT NULL OR productivity IS NOT NULL)
+);
+CREATE TABLE category_rule_undo (                         -- the last 20 rule sets (§5.3.3)
+  id         INTEGER PRIMARY KEY,
+  created_ms INTEGER NOT NULL,
+  rules_json TEXT NOT NULL
+);
+CREATE TABLE activity_categories (                        -- the categories' result; no row = not resolved yet (module off)
+  activity_id  INTEGER PRIMARY KEY REFERENCES activities(id),
+  category_id  INTEGER REFERENCES categories(id) ON DELETE SET NULL,   -- NULL = Uncategorized
+  productivity INTEGER NOT NULL CHECK (productivity BETWEEN 0 AND 4),
+  rule_id      INTEGER                                    -- the winning rule, for the test box
+);
+-- Segments keep only the manual fix (§5.3.4); every row is NULL / 0 before this migration.
+ALTER TABLE segments RENAME COLUMN category_id TO manual_category_id;
+ALTER TABLE segments DROP COLUMN category_manual;
+-- Then the seed categories and rules of §5.3.8.
 ```
 
 Settings keys. No row means the default; a value that is damaged or outside its limits reads as the default too, and is never written:
@@ -151,6 +199,7 @@ Settings keys. No row means the default; a value that is damaged or outside its 
 | Planned: `pin.hash`, `pin.detailed_requires_pin`, `pin.failures`, `pin.locked_until_ms` | §6.5; the hash is an Argon2id PHC string |
 | Planned: `tracking.private_mode` | §6.6 |
 | Planned: `privacy.incognito` | `time_only` (default) or `not_tracked` (§6.6) |
+| Planned: `categories.productivity_labels` | JSON array of the five level names, in their fixed order (§5.3); no row = the defaults |
 
 ### 5.4 Backups
 
