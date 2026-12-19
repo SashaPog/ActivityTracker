@@ -22,6 +22,16 @@ Decided for now: the order is fixed, `url` > `domain` > `title` > `app` (6.0), a
 
 Decided for now: a forgotten PIN is reset together with all privacy rules (6.0). Idea: keep the rules by confirming the reset with a code from Google or Microsoft Authenticator (TOTP). TOTP needs no network: the app and the phone share a secret once (a QR code when the PIN is set), and each computes the same 6-digit code from that secret and the clock. Open: the secret lies on the disk, so while rules are unencrypted, anyone with a copy of the database could compute the codes too; it fits best together with encrypted rules (above).
 
+## Dashboard
+
+### Explain foreground and background time (owner, Dec 19)
+
+Seen in testing: active in ChatGPT while music plays in a YouTube tab. The music counts as Listening on the background layer, and passive time does not grow. That is as specified: passive is something playing **in front** without input, and background time is not added to used time, so one minute is never counted twice. Idea: say this in the interface (a hint at the Listening row or the summary), so it does not look like lost time. For the page design (DS.1).
+
+### The day as a list in order (owner, Dec 19)
+
+What did I do yesterday at 15:30? A list from morning to night: "15:30–15:40 video X", "15:50–16:20 AFK", and so on. The timeline (7.3) shows the same as a strip with tooltips; if that is enough, this is not needed. Decide when the timeline can be tried.
+
 ## Categories
 
 ### Manual category fixes (from 7.0, Dec 19)

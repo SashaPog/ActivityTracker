@@ -535,7 +535,13 @@ Then the owner reads the guide (no task).
   - Edge cases: sleep, clock change, a damaged or full database, hundreds of tabs, many profiles, module switches at random moments.
 
   *Done when:* each edge case has a test or a recorded manual run; the numbers are compared with the budgets in SPEC §0; every problem found is listed for F.1.
-- [ ] **F.1 Fixes from the tests.** Split into tasks once the results of T.1 and of the owner's checklist are there.
+- [ ] **F.1 Fixes from the tests.** Split into tasks once the results of T.1 and of the owner's checklist are there. Found by the owner before T.1 (0.5.1, Dec 19):
+  - [ ] **F.1.1 Live seconds in every row of Detailed.** Today only browser pages with a URL tick each second (§9.9 `pages`). The row in front of an incognito tab (time only, no URL) and an app's window title (e.g. Notepad) move only with the 10 s flush, by 10–11 s. Every row of Detailed that is in front ticks each second, as the totals do: pages without a URL and window titles get live time too, privacy-filtered as `now` is (no title of alias or private time). Update §9.2 and §9.9.
+    *Done when:* tests that the live lists hold the incognito row and the title in front; **manual check:** an incognito tab and Notepad in Detailed tick each second.
+  - [ ] **F.1.2 Start with Windows is lost on upgrade.** The owner had it on; after installing a newer release it was off. Find the cause first (suspected: the old version's uninstaller, which the NSIS installer runs on an upgrade, removes the HKCU Run value) and write it into §9.11. Then keep the choice across upgrades, e.g. by remembering it in a setting and restoring the Run value on the first start after an upgrade, as long as the user did not switch it off. A new install still turns it on (4.14).
+    *Done when:* a test of the decision (new install / upgrade with it on / upgrade with it off); **manual check:** with it on, install the next release over it, and it is still on after a sign-out.
+  - [ ] **F.1.3 Dev database left at a schema that no code has.** On Dec 13 a guide recipe (D.1.3) ran a migration 004 against the dev database and was undone, so dev refuses to start ("schema version 4 is newer than supported version 3"). Restore the dev database (backup or `pnpm db:copy-prod`, the owner chooses), and make the recipes that add a migration end with putting the dev database back.
+    *Done when:* `pnpm tauri dev` starts; the recipe says how to undo its migration.
 
 ## Design sessions (before phase 6)
 
@@ -655,7 +661,7 @@ Checked against the new architecture in R.9. It starts after phase 6; its design
   *Done when:* **manual check:** a rule made from a segment on the timeline shows its preview and, once saved, recolors that day's strip and updates the dashboard totals.
 - [ ] **7.4 Intermediate mode.** Top 5 per block; category share donut and a productivity block, both cards of the categories module (queries of 7.1.4).
   *Done when:* switching the level shows the top 5 lists matching the `stats_top` tests; with categories off the donut and the productivity block are gone.
-- [ ] **7.5 Detailed mode + stats.** Extends the 4.9 Detailed lite view (does not replace it): games → sessions, heatmap, focus sessions, context switches (§8) with SQL/logic tests in `tracker-stats`, each a card with its own query; PIN gate when enabled. Focus sessions go by app while categories are off; any AFK segment ends one (§8, owner Dec 19).
+- [ ] **7.5 Detailed mode + stats.** Extends the 4.9 Detailed lite view (does not replace it): games → sessions, heatmap, focus sessions, context switches (§8) with SQL/logic tests in `tracker-stats`, each a card with its own query; PIN gate when enabled. Focus sessions go by app while categories are off; any AFK segment ends one (§8, owner Dec 19). A state filter (owner, Dec 19): choose Active, Passive or AFK and the lists of Detailed show only the time in that state, so you see what the AFK hours were spent on.
   *Done when:* tests for focus sessions, context switches, game sessions and the heatmap pass on fixtures; **manual check:** the Detailed view shows today's game session with played vs AFK.
 - [ ] **7.6 Per-block levels + click-to-expand.** `ui.block_levels` in the settings table, the "Always show as …" menu, Compact click expands only that block.
   *Done when:* **manual check:** set Games = Detailed, Browser = Compact; this persists across restarts.
@@ -686,6 +692,8 @@ Checked against the new architecture in R.9. It starts after phase 6; its design
 - [ ] **P.4 Distribution to other people (O8, X5)** (owner request after 3.6; §10.1). NSIS installer (WebView2 bootstrapper embedded) and a portable ZIP; first run needs no setup; no admin rights anywhere (HKCU only); Windows 10 1903+ / 11. Uninstaller offers to delete user data. Manual updates with the 3.9 DB backup. User README (what is collected, nothing leaves the PC, Raw Input reads event headers only, SmartScreen "More info → Run anyway" while unsigned). Antivirus false-positive check before the first share. Chrome Web Store publishing planned; the app works without the extension.
   *Done when:* **manual check:** on a clean Windows 10 and 11 user account without admin rights, the installer and the ZIP both run with no setup; uninstall with "delete data" leaves no data dir or HKCU keys; the AV scan result is recorded in `docs/RELEASE.md`.
 
+- [ ] **P.5 Date picker** (owner, Dec 19). The range picker gets a calendar: a click on the date opens a month view to pick a day, a week or a month at once, besides ◀ ▶ (§9.1). Days without data are dimmed; days after today can't be picked.
+  *Done when:* component tests (pick a day, a week, a month; no future day); **manual check:** jump to a day three weeks back in two clicks.
 ## Phase 8: Post-MVP (to be detailed before starting)
 
 Checked against the new architecture in R.9. Each item says where it plugs in. A *module* gets a row in the module table and a switch. A *stage* adds names before the privacy gate, so rules apply to them too.
