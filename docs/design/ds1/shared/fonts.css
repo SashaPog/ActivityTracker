@@ -1,0 +1,21 @@
+/* The app's bundled fonts, read from app/node_modules (after `pnpm install`);
+   without them the stacks fall back to Segoe UI. No network. */
+@font-face {
+  font-family: "Inter Variable";
+  font-weight: 100 900;
+  font-display: swap;
+  src: url("../../../../app/node_modules/@fontsource-variable/inter/files/inter-latin-wght-normal.woff2") format("woff2");
+}
+@font-face {
+  font-family: "Inter Variable";
+  font-weight: 100 900;
+  font-display: swap;
+  src: url("../../../../app/node_modules/@fontsource-variable/inter/files/inter-cyrillic-wght-normal.woff2") format("woff2");
+  unicode-range: U+0400-045F, U+0490-0491, U+04B0-04B1, U+2116;
+}
+@font-face {
+  font-family: "Space Grotesk Variable";
+  font-weight: 300 700;
+  font-display: swap;
+  src: url("../../../../app/node_modules/@fontsource-variable/space-grotesk/files/space-grotesk-latin-wght-normal.woff2") format("woff2");
+}

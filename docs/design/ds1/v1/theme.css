@@ -1,0 +1,90 @@
+/* Version 1 "Classic": the app's tokens.css is loaded first (dark). This file
+   adds the proposed new tokens and the light theme (P.2) as a second set of
+   values for the same names, so no component changes. */
+
+:root {
+  /* Productivity levels (§5.3): Focus work … Distracting. */
+  --level-0: #34d399;
+  --level-1: #a3e635;
+  --level-2: #94a3b8;
+  --level-3: #fb923c;
+  --level-4: #f87171;
+
+  /* Category colors (the user picks one per category, §9.5). */
+  --cat-1: #6f7cf6;
+  --cat-2: #8f9bff;
+  --cat-3: #b4bcff;
+  --cat-4: #22d3ee;
+  --cat-5: #34d399;
+  --cat-6: #f472b6;
+  --cat-7: #fb7185;
+  --cat-8: #e879f9;
+  --cat-9: #f9a8d4;
+  --cat-10: #facc15;
+  --cat-11: #94a3b8;
+  --track-strong: #3a404d; /* Uncategorized */
+
+  --shadow-pop: 0 12px 32px rgb(0 0 0 / 45%);
+  --scrim: rgb(5 7 10 / 60%);
+  --success: #34d399;
+}
+
+:root[data-theme="light"] {
+  color-scheme: light;
+  --bg: #f5f6f8;
+  --sidebar: #eceef2;
+  --card: #ffffff;
+  --border: #dfe2e8;
+  --raised: #e5e9f1;
+  --nav-current: #dfe6f6;
+  --track: #eaecf1;
+  --no-data-hatch: #d3d7df;
+
+  --text: #161a22;
+  --text-strong: #07090d;
+  --text-secondary: #333a47;
+  --muted: #5b6371;
+  --muted-control: #525a68;
+  --faint: #616977;
+  --disabled: #b2b8c2;
+
+  --accent: #3366dd;
+  --accent-soft: rgb(51 102 221 / 14%);
+  --link: #2a58c4;
+
+  --state-active: #3366dd;
+  --state-passive: #0d9488;
+  --state-afk: #d08700;
+  --state-away: #c9ced8;
+  --state-desktop: #98a0ad;
+  --state-pending: rgb(51 102 221 / 35%);
+
+  --now: #7656dd;
+  --now-tint: rgb(118 86 221 / 9%);
+  --now-glow: rgb(118 86 221 / 45%);
+  --now-ink: #ffffff;
+  --now-text: #5132b8;
+  --danger: #cf3434;
+
+  --level-0: #16a34a;
+  --level-1: #65a30d;
+  --level-2: #64748b;
+  --level-3: #ea580c;
+  --level-4: #dc2626;
+  --cat-1: #4f5bd5;
+  --cat-2: #6672e8;
+  --cat-3: #8c96f0;
+  --cat-4: #0891b2;
+  --cat-5: #059669;
+  --cat-6: #db2777;
+  --cat-7: #e11d48;
+  --cat-8: #c026d3;
+  --cat-9: #ec4899;
+  --cat-10: #ca8a04;
+  --cat-11: #64748b;
+  --track-strong: #c3c8d1;
+
+  --shadow-pop: 0 12px 32px rgb(20 26 40 / 16%);
+  --scrim: rgb(20 24 32 / 35%);
+  --success: #16a34a;
+}

@@ -1,0 +1,42 @@
+<!doctype html>
+<html lang="en" data-theme="dark">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>DS.1 · Version 1 · Classic</title>
+    <link rel="stylesheet" href="../shared/fonts.css" />
+    <link rel="stylesheet" href="../../../../app/src/styles/tokens.css" />
+    <link rel="stylesheet" href="theme.css" />
+    <link rel="stylesheet" href="app.css" />
+    <link rel="stylesheet" href="screens.css" />
+  </head>
+  <body>
+    <div class="proto" id="proto"></div>
+    <div class="shell" id="app">
+      <nav class="nav" id="nav" aria-label="Main"></nav>
+      <main class="main" id="main"></main>
+    </div>
+    <div class="outside" id="outside" hidden></div>
+    <!-- shared data and logic (all versions) -->
+    <script src="../shared/data.js"></script>
+    <script src="../shared/gen.js"></script>
+    <script src="../shared/days.js"></script>
+    <script src="../shared/stats.js"></script>
+    <script src="../shared/analysis.js"></script>
+    <script src="../shared/ui.js"></script>
+    <!-- version 1 -->
+    <script src="shell.js"></script>
+    <script src="widgets.js"></script>
+    <script src="charts.js"></script>
+    <script src="header.js"></script>
+    <script src="dash.js"></script>
+    <script src="detail.js"></script>
+    <script src="rules.js"></script>
+    <script src="timeline.js"></script>
+    <script src="cats.js"></script>
+    <script src="privacy.js"></script>
+    <script src="report.js"></script>
+    <script src="settings.js"></script>
+    <script src="outside.js"></script>
+  </body>
+</html>

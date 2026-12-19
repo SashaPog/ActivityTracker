@@ -2,6 +2,8 @@
 
 The UI's visual rules. **Every UI task uses these tokens**: the CSS variables in `app/src/styles/tokens.css`. Do not put raw colors, radii or font stacks anywhere else. When a new value is needed, add a token here and in `tokens.css` in the same change.
 
+DS.1 (the new page design): three complete clickable designs in `docs/design/ds1/` (`index.html` links them; `README.md` says what each shows and what is open). Version 1 proposes the light theme and the tokens `--level-0…4` and `--cat-1…11` in `v1/theme.css`. Until a design is chosen, the rules below stay as they are.
+
 Mockups (`docs/design/`): `design-compact.html` and `design-detailed.html` (dashboard, phase 3 / 7), `design-overlay.html` (overlay widgets, §9.10), `design-p4-dashboard.html`, `design-p4-popup.html` and `design-p4-settings.html` (phase 4: Browser block with top sites, Now bar site, popup, Settings → Tracking; only the parts marked "NEW" changed, numbers and IDs are placeholders), `design-now-highlight.html` (task 4.10.4: the "Now" highlight of the row in front). They come from another design tool. Read them for the visual design only; ignore `<x-dc>`, `<sc-for>`, `{{...}}` and the script block. They load Google Fonts; the app must not (no network, CLAUDE.md), so the fonts are bundled (see Type).
 
 ## Theme
