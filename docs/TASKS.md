@@ -3,10 +3,10 @@
 
 > **Handoff (2026-12-19).**
 > - **Where we are:** phases 1–5 are done; 0.5.0 is released (tag `v0.5.0`). The refactor is running: R.0–R.3 and the plan (R.9) are done and approved. Nothing after 0.4.1 is pushed.
-> - **Next:** step 5 (R.15.1), when the owner says so. The guide (D.1) is done. The design sessions 7.0 (categories) and 6.0 (privacy) were held early, and D.3 closed the open questions of the Planned pages (Dec 19); DS.1 (page design) is postponed by the owner.
+> - **Next:** F.1.3, then DS.1, when the owner says so. The guide (D.1) is done. The design sessions 7.0 (categories) and 6.0 (privacy) were held early, and D.3 closed the open questions of the Planned pages (Dec 19); DS.1 (page design) is postponed by the owner.
 > - **Dev does not start** (Dec 19): its database is at schema 4 from an undone guide recipe. Do **F.1.3** before step 5, which needs dev; the owner picks the backup `tracker-0.5.1-20261213-193349.db` or `pnpm db:copy-prod`. The owner's other findings from testing 0.5.1 are F.1.1–F.1.2, the state filter in 7.5, P.5 and two ideas in `docs/IDEAS.md`.
 > - **Refactor:** steps 1–4 are done (R.10–R.14: crates, the Collector in parts, one settings table, reading) and 0.5.1 is cut (R.14.5), not pushed. **Open for the owner, before installing 0.5.1:** dev next to prod for a few hours (manual check of R.12.6, `docs/RELEASE.md`); then 0.5.1 runs on prod for a while.
-> - **Order (owner, Dec 13):** steps 1–4 and release 0.5.1 (done) → the guide (D.1) → steps 5–8 and loose ends (R.15–R.19) → guide against the final code (D.2) → release 0.5.2, and the owner reads the guide → testing (T.1) → fixes (F.1) → design sessions (7.0, 6.0, DS.1) → phase 6 → phase 7 → MVP. This file is in that order.
+> - **Order (owner, Dec 19; replaces Dec 13):** F.1.3 (dev starts again) → DS.1 (clickable prototype, in parts) → steps 5–8 and loose ends (R.15–R.19; the refactor keeps the looks, the new design is not mixed in), with F.1.2 any time before 0.5.2 and F.1.1 after R.17.5 → guide against the final code (D.2) → release 0.5.2 → testing (T.1) → the other fixes (F.1) → phase 6 → phase 7 → polish → MVP. Phases 6 and 7 build their screens from the DS.1 mockups. The sections of this file keep their old places.
 > - **Owner decisions after R.3:** option C (eight crates); privacy off leaves existing rules working; Sound and Microphone are two switches. Details: section 9 of `docs/TARGET-ARCHITECTURE.md`.
 > - **Owner decisions after R.1:** O1 (incognito title) was high. Old data of a switched-off feature is kept and shown, the feature writes nothing new, and switching privacy off never reveals hidden names.
 > - **Since 0.5.1** the database has migration 003 (an index): 0.5.0 can't open it any more.
@@ -616,8 +616,12 @@ Docs only, no code. In this order.
   - **Music video (7.10):** a visible one stays Watching.
   - **Later, on purpose:** the grid and plugins (after R.16–R.18), which after-MVP items and in what order, the encryption key (phase 8), Projects (7.0), the looks (DS.1).
   *Done when:* the spec, the tasks and the Planned pages say this, and no Planned page lists an open question without a home.
-- [ ] **DS.1 Page design session** (owner request, Dec 13): the design of the pages, after 7.0 and 6.0 have decided what they show. Scope to be agreed with the owner at the start.
-  *Done when:* the decisions are in `docs/DESIGN.md` and SPEC §9, and the UI tasks of phases 6 and 7 are updated to match.
+- [ ] **DS.1 Page design session** (owner request, Dec 13; format and order owner, Dec 19): the design of the pages, after 7.0 and 6.0 have decided what they show. Docs only, no app code. The owner wants to **see and click** every screen before it is coded:
+  - **A clickable prototype** in `docs/design/` (plain HTML/CSS/JS, opens offline in a browser, uses the app's `tokens.css`, no network, no CDN): a working left menu across all screens, invented but realistic data (a day with an editor, YouTube, a game, AFK and background music), and an empty-database state.
+  - **Several variants:** for each screen 2–3 really different directions side by side, with an A / B / C switch. The owner picks one or combines parts, then it is refined.
+  - **Less generic look:** with the owner's design plugins (frontend-design for the direction, Design for critique and accessibility) if they are installed; each round is critiqued before the owner sees it.
+  - **In parts**, one or two screens per round: dashboard (Compact / Intermediate / Detailed, the state filter of 7.5) → timeline (7.3; and the idea "the day as a list") → categories (7.2) → privacy and PIN (6.4–6.6) → weekly report (7.7) → settings and the date picker (P.3, P.5) → overlay widget D and the tray widget (7.12, 7.8); light and dark theme (P.2) for each.
+  *Done when:* each screen has a chosen variant the owner clicked through and approved; the rules are in `docs/DESIGN.md` and SPEC §9; the UI tasks of phases 6, 7 and P.* point at their mockup.
 
 ## Phase 6: Privacy: ignore, aliases with hashes, PIN
 
