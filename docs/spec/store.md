@@ -197,6 +197,7 @@ Settings keys. No row means the default; a value that is damaged or outside its 
 | Planned: `ui.default_level`, `ui.block_levels` | Detail level (JSON map for the blocks, §9.2) |
 | Planned: `pin.hash`, `pin.detailed_requires_pin`, `pin.failures`, `pin.locked_until_ms` | §6.5; the hash is an Argon2id PHC string |
 | Planned: `tracking.private_mode` | §6.6 |
+| Planned: `report.notify` | Default true: the "Weekly report ready" notification (§9.4) |
 | Planned: `privacy.incognito` | `time_only` (default) or `not_tracked` (§6.6) |
 | Planned: `categories.productivity_labels` | JSON array of the five level names, in their fixed order (§5.3); no row = the defaults |
 

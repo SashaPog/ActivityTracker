@@ -1,7 +1,7 @@
 # Intermediate and full Detailed
 
 ```admonish info title="Planned"
-Nothing on this page is built yet. It repeats what the spec and the task list say on December 13, 2026, and may change.
+Nothing on this page is built yet. It repeats what the spec and the task list say on December 19, 2026, and may change.
 ```
 
 ```admonish abstract title="In short"
@@ -46,7 +46,7 @@ A grid of 7 days and 24 hours. Each field: how many minutes on average you used 
 
 ## Focus sessions
 
-How long did you stay with one thing? "One thing" is one category, or one app if there are no categories. Interruptions of up to 30 seconds don't count.
+How long did you stay with one thing? "One thing" is one category, or one app if there are no categories. Interruptions of up to 30 seconds don't count. Any AFK ends the session: a pause short enough not to become AFK doesn't.
 
 | Time | App | Category |
 | --- | --- | --- |
@@ -63,6 +63,7 @@ How often did you change to something else? Only changes to something that lasts
 ## What is decided
 
 - The definitions above.
+- A focus session ends at any AFK (owner, December 19). Shorter pauses are not AFK anyway: AFK starts after 1 to 5 minutes without input.
 - The existing *Detailed* is extended, not replaced. Each new part is a card with its own query.
 - The ring of category shares belongs to categories and disappears with them.
 - Entries with an alias can't be opened. There is nothing below them.
@@ -70,10 +71,6 @@ How often did you change to something else? Only changes to something that lasts
 ## What is open
 
 How the cards look and in which order is for the page design session (DS.1).
-
-```admonish question title="Noticed while writing"
-A focus session should also survive **AFK of up to 2 minutes**. But AFK always lasts at least as long as its limit: 3 minutes for apps, 5 for browsers. So this would only ever happen in games (1 minute) or with lower limits. Is that meant, or should it be a larger number?
-```
 
 **Tasks:** 7.4 (Intermediate), 7.5 (Detailed), 7.6 (level per block).
 

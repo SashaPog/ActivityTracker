@@ -5,7 +5,7 @@ Nothing on this page is built yet. It repeats what the spec and the task list sa
 ```
 
 ```admonish abstract title="In short"
-- A look back at last week, Monday to Sunday.
+- A look back at last week, Monday to Sunday. Older weeks are one click back.
 - Two versions: a short one to glance at, a long one to study.
 - It compares with the week before.
 - It is made on your PC and stays there. A small message says that it is ready.
@@ -50,18 +50,15 @@ The report works, but leaves out what it can't know: shares and changes of categ
 ## What is decided
 
 - Content and both versions, as above.
+- It opens on last week; ◀ ▶ go to older weeks.
+- The week starts on Monday at the hour your day starts (04:00 unless changed), as on the dashboard. That hour gets a field in *Settings → General*.
+- The message "Weekly report ready" can be switched off there, too. The report stays in the app.
 - It is a [module](modules.md) with its own page. It only reads and stores nothing.
 - Hidden time stays hidden: the report uses the same numbers as everything else. Aliases appear with their alias.
 
 ## What is open
 
 How the page looks is for the design session (DS.1). What it says about categories follows the [decisions of session 7.0](categories-options.md).
-
-```admonish question title="Noticed while writing"
-- Can you look at **older** weeks, too? The spec only speaks of the previous one.
-- Can the message be switched off without switching off the report?
-- Your day starts at 04:00. Does the week also start on Monday at 04:00, as in the dashboard? Probably, but it isn't written down.
-```
 
 **Tasks:** 7.7.
 

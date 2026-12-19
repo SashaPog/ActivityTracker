@@ -35,7 +35,7 @@ Each setting is a `Setting<T>` with key, default and limits. In the database the
 
 **The price**
 
-- The name on the screen and the help text are not in the table. Whether pages should one day be made from it is [still open](../guide/planned/polish.md).
+- The name on the screen and the help text are not in the table. The settings page will be written by hand and take limits and defaults from the table ([Polish](../guide/planned/polish.md), December 19).
 
 **Recorded in:** `docs/spec/store.md`, `docs/AUDIT.md` A5, task R.13.
 

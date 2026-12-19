@@ -1,7 +1,7 @@
 # What is planned
 
 ```admonish info title="Planned"
-Nothing on this page is built yet. It repeats what the spec and the task list say on December 13, 2026, and may change.
+Nothing on this page is built yet. It repeats what the spec and the task list say on December 19, 2026, and may change.
 ```
 
 ```admonish abstract title="In short"
@@ -27,18 +27,18 @@ flowchart TD
 | Page | Tasks | Open questions |
 | --- | --- | --- |
 | [Module switches](modules.md) | R.15 | none |
-| [UI modules and the grid](dashboard-grid.md) | R.16–R.18 | the grid itself |
+| [UI modules and the grid](dashboard-grid.md) | R.16–R.18 | the grid and plugins, later |
 | [Privacy: rules and levels](privacy.md) | 6.1–6.3 | none (decided in 6.0) |
 | [Privacy: PIN and quick hiding](privacy-pin.md) | 6.4–6.6 | none (decided in 6.0) |
 | [Privacy: incognito, Firefox and private mode](privacy-more.md) | 6.3, 6.6 | none (decided in 6.0) |
-| [Categories](categories.md) | 7.1, 7.2, 7.10 | see the next page |
+| [Categories](categories.md) | 7.1, 7.2, 7.10 | none |
 | [Categories: decisions](categories-options.md) | 7.0 | none (decided in 7.0) |
-| [Timeline](timeline.md) | 7.3 | one gesture |
-| [Intermediate and full Detailed](detailed.md) | 7.4–7.6 | small ones |
-| [Weekly report](weekly-report.md) | 7.7 | small ones |
+| [Timeline](timeline.md) | 7.3 | none (decided Dec 19) |
+| [Intermediate and full Detailed](detailed.md) | 7.4–7.6 | the looks (DS.1) |
+| [Weekly report](weekly-report.md) | 7.7 | the looks (DS.1) |
 | [Overlay widget D and the tray widget](overlay-widgets.md) | 7.12, 7.8 | none |
-| [Trust synthetic input](trust-input.md) | 7.11 | none |
-| [Polish](polish.md) | P.1–P.4 | one |
+| [Trust synthetic input](trust-input.md) | 7.11 | found out first, in the task |
+| [Polish](polish.md) | P.1–P.4 | the list of settings |
 | [After the MVP](after-mvp.md) | 8.1–8.12 | each item, later |
 
 ## How to read a page

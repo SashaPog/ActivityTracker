@@ -127,7 +127,7 @@ All of the above (sessions of Dec 17 and 18). Categories are a [module](modules.
 
 ## What is open
 
-A small one is for later: should a *visible* music video count as "listened" instead of "watched"? It is marked as optional.
+Nothing. A visible music video counts as "watched" (December 19); its genre only gives it the category Music.
 
 **Tasks:** 7.1 (core), 7.2 (screen), 7.3 (timeline), 7.10 (YouTube genre).
 

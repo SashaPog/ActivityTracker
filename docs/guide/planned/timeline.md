@@ -8,7 +8,7 @@ Nothing on this page is built yet. It repeats what the spec and the task list sa
 - A screen of its own for one day: what was when, down to the minute.
 - Zoom from the whole day to 5 minutes.
 - Click a bar to make a rule of it, or to hide it.
-- One thing must be decided first: does dragging the mouse **zoom** or **move** the view?
+- Dragging the mouse moves the view, as on a map. <kbd>Shift</kbd> + drag zooms into a range.
 ```
 
 ## How it is meant to work
@@ -51,11 +51,12 @@ There is no correction by hand of a single stretch: the categories come only fro
 
 - One strip per layer, zoom, tooltip, the panel on a click.
 - Nothing is corrected by hand: not the category, the times or the apps (7.0).
+- **Dragging** moves the visible part, and so does <kbd>Shift</kbd> + wheel. <kbd>Shift</kbd> + drag marks a range and zooms into it (owner, December 19).
 - For this view, the interface gets the single rows of **one** day. Otherwise it only gets sums.
 
 ## What is open
 
-**Dragging with the mouse.** Selecting a range is no longer needed (no corrections by hand), so dragging has two possible meanings left: zoom into the dragged range, or move the visible part. Named for moving is also <kbd>Shift</kbd> + wheel. The decision has to be in the spec before it is built.
+Nothing. The gesture was decided on December 19.
 
 **Tasks:** 7.3.
 

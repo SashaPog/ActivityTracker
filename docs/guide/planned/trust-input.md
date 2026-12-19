@@ -1,7 +1,7 @@
 # Trust synthetic input
 
 ```admonish info title="Planned"
-Nothing on this page is built yet. It repeats what the spec and the task list say on December 13, 2026, and may change.
+Nothing on this page is built yet. It repeats what the spec and the task list say on December 19, 2026, and may change.
 ```
 
 ```admonish abstract title="In short"
@@ -52,11 +52,9 @@ The switch for everything brings the old problem back: an idle player in Aion 2 
 
 ## What is open
 
-The documents name no question.
+How the list recognizes a program. Windows says **that** input is synthetic, but not **which program** made it, and while you type with the on-screen keyboard another window is in front, not `osk.exe`. Remote control has the same problem.
 
-```admonish question title="Noticed while writing"
-Windows says **that** input is synthetic, but not **which program** made it. The app only knows what is in front. While you type with the on-screen keyboard, another window is in front, not `osk.exe`. How the list recognizes the program has to be found out first. Remote control has the same problem.
-```
+Decided on December 19: the task starts by finding that out. If there is no reliable way, only the switch is built, and the owner is asked about the list.
 
 **Tasks:** 7.11.
 

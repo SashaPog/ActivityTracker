@@ -1,7 +1,7 @@
 # Polish
 
 ```admonish info title="Planned"
-Nothing on this page is built yet. It repeats what the spec and the task list say on December 13, 2026, and may change.
+Nothing on this page is built yet. It repeats what the spec and the task list say on December 19, 2026, and may change.
 ```
 
 ```admonish abstract title="In short"
@@ -58,11 +58,11 @@ New versions are fetched by hand. The app never asks the network.
 
 - Dark stays the default in the design. Windows decides which one is shown.
 - All points above as goals.
+- The settings page is written by hand. Its limits and defaults come from the [settings table](../../decisions/settings-table.md), so they are written once (a technical choice of December 19; the owner may change it).
 
 ## What is open
 
-- **Are the controls of the settings page generated** from the [settings table](../../decisions/settings-table.md), or written by hand? The table knows type, limits and default. Names and help texts are missing.
-- The exact list of settings. It is refined before the work starts.
+- The exact list of settings. It is agreed with the owner before the work starts.
 
 **Tasks:** P.1 (animations, empty pages), P.2 (light theme), P.3 (settings), P.4 (distribution).
 
