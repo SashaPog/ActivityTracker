@@ -58,6 +58,8 @@ const MIGRATIONS: &[&str] = &[
    pnpm tauri dev
    ```
 
+   The dev database is now at version 4. If you then drop the step (it was only a try), no code knows version 4 any more, and dev refuses to start: "schema version 4 is newer than supported version 3". **Put dev back** by quitting the dev app and running `pnpm db:copy-prod` again: it replaces the dev database with a fresh copy of the real one (the old dev file is kept in `backups\`).
+
 6. Update the tables in `docs/spec/store.md`, and write into `CHANGELOG.md` that the way back is the backup.
 
 ## If it is for speed
