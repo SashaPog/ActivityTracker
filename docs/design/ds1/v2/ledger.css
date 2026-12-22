@@ -2,9 +2,7 @@
    right. Loaded before panes.css; components are in v1/look.css. */
 .lg-wrap { display: grid; grid-template-columns: 330px minmax(0, 1fr); align-items: start; }
 .lg-body { display: flex; flex-direction: column; min-width: 0; }
-.lg-body > .grid, .lg-body .g2, .lg-body .g3 { grid-template-columns: minmax(0, 1fr); }
 .main .set-row[data-search^="fit the day strip"] { display: none; } /* the rail always fits */
-.main .rep-hero { grid-template-columns: minmax(0, 1fr); gap: 24px; }
 .main .screen:has(.guide) .rail-box .link-btn { display: none; }
 
 /* the rail of a day */
@@ -39,6 +37,9 @@
 .cats-wrap .co-time { font: 600 16px var(--font-body); }
 .cats-wrap .co-bar, .cats-wrap .co-top { grid-column: 1 / -1; }
 
+@media (max-width: 1599px) {
+  .lg-body > .grid, .lg-body .g2, .lg-body .g3, .main .lg-body .rep-hero { grid-template-columns: minmax(0, 1fr); }
+}
 @media (max-width: 1120px) {
   .lg-wrap { grid-template-columns: 250px minmax(0, 1fr); }
   .rail-box .link-btn { display: none; }

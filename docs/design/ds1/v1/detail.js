@@ -40,7 +40,7 @@
     const more = rows.length > shown ? `<button class="link-btn tl-more" data-act="more" data-b="${b}">Show 20 more <span class="muted">(${rows.length - shown} left)</span></button>` : "";
     const empty = rows.length ? "" : `<p class="sub">${S.filter ? "No time in this state." : "Nothing in this range."}</p>`;
     const used = b === "games" ? tot.games.reduce((s, r) => s + r.a, 0) : tot.blockUsed[b];
-    return `<section class="card block wide"><div class="card-head"><h2 class="card-title">${DS.icon(b)}${NAMES[b]}</h2><span class="grow"></span>
+    return `<section class="card block wide" data-b="${b}"><div class="card-head"><h2 class="card-title">${DS.icon(b)}${NAMES[b]}</h2><span class="grow"></span>
       <span class="big small-big" data-live>${DS.fmt(used, S.seconds)}</span><span class="muted">${b === "games" ? "played" : S.filter ? V.STATE_NAME[S.filter].toLowerCase() : "used"}</span>
       <button class="btn icon-btn" data-act="block-menu" data-b="${b}" aria-label="${NAMES[b]} options">${DS.icon("more", 16)}</button></div>
       <ul class="tl">${list}</ul>${more}${empty}</section>`;
@@ -59,7 +59,7 @@
     const strip = !V.hasStrip() ? "" : `<section class="card"><div class="card-head"><h2 class="card-title">${S.range === "day" ? "Day timeline" : "Day by day"}</h2><span class="grow"></span><button class="link-btn" data-go="timeline">Minute by minute →</button></div>${S.range === "day" ? V.dayStrip(S.iso) : V.weekStrips(isos)}</section>`;
     const all = DS.totals(isos);
     return `${filterBar()}<div class="grid ${S.catsOn ? "g-sum" : ""}">${V.summaryCard(all)}${V.shareCard(tot)}</div>${strip}
-      ${["browser", "games", "apps"].map((b) => V.detailedBlock(b, tot)).join("")}
+      <div class="grid lists">${["browser", "games", "apps"].map((b) => V.detailedBlock(b, tot)).join("")}</div>
       ${V.productivity(tot)}${V.statsCards(isos, all.t.used)}${V.background(all)}`;
   };
 

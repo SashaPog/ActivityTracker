@@ -23,6 +23,11 @@
     return `${DS.shortDate(days[0])} – ${DS.shortDate(days[days.length - 1])}, ${days[0].slice(0, 4)}${count}`;
   }
 
+  /* Wide windows (wide.css) show what happens now in the header, others in a band. */
+  V.wide = matchMedia("(min-width: 1600px)");
+  V.wide.addEventListener("change", () => V.render());
+  V.nowBand = () => (V.wide.matches ? "" : V.nowBar());
+
   V.header = function (opts) {
     const seg = (key, vals) =>
       `<div class="seg" role="group">${vals.map(([v, l]) => `<button data-act="set" data-key="${key}" data-val="${v}" aria-pressed="${S[key] === v}">${l}</button>`).join("")}</div>`;
@@ -31,10 +36,10 @@
     const note = DS.dayStartHour ? `<span>· day starts at ${DS.hhmm(DS.dayStartHour * 3600)}</span>` : "";
     return `<header class="topbar"><div><h1 class="title">${opts.title || title()}</h1>
       <div class="subtitle"><button class="date-btn" data-act="cal" title="Pick a day, week or month">${DS.icon("calendar", 14)}${dateLine()}</button>${note}</div></div>
-      <div class="controls">${opts.ranges === false ? "" : ranges}
+      <div class="controls period">${opts.ranges === false ? "" : ranges}
       <button class="btn icon-btn" data-act="step" data-d="-1" aria-label="Earlier">${DS.icon("prev", 16)}</button>
       <button class="btn icon-btn" data-act="step" data-d="1" aria-label="Later" ${containsToday() ? "disabled" : ""}>${DS.icon("next", 16)}</button>
-      <button class="btn" data-act="today" ${containsToday() ? "disabled" : ""}>Today</button>${levels}</div></header>`;
+      <button class="btn" data-act="today" ${containsToday() ? "disabled" : ""}>Today</button></div>${opts.now && V.wide.matches ? V.nowBar() : ""}${levels && `<div class="controls">${levels}</div>`}</header>`;
   };
 
   /* Moves the custom period by its own length; it never ends after today. */

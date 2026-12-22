@@ -1,7 +1,6 @@
 /* Design "Classic": one flow of sections, some of them side by side. Colors,
    lines and hover come from panes.css and voice.css, as in "Ledger". */
 .main .topbar { position: sticky; top: 0; z-index: 5; }
-.main > .screen > .card, .main .tl-layout > .card, .main .nowbar { padding-right: var(--side); }
 .main .grid { border-bottom: 1px solid var(--border); }
 .main .grid > .card { border-bottom: 0; }
 .main .grid > .card:not(:last-child) { border-right: 1px solid var(--border); }

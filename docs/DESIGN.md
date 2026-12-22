@@ -14,7 +14,7 @@ The sections above and below describe the app **as it is built today**. This one
 
 **Two layouts, one look.** *Ledger* (default) and *Classic* differ only in where things stand (SPEC §9.1). Colors, type, rows, words and settings are the same, so a component is written once. *Calm mode* (default on) only hides extras; it never changes a style.
 
-**Panes and lines, not cards.** The menu, the header, the left pane and the sections touch. A 1px `--border` line and a different background part them; no shadows, no gaps, no radius. Inside a section there are no lines. Section padding 26/28px and 24px at the sides; text stays within about 940px in Ledger.
+**Panes and lines, not cards.** The menu, the header, the left pane and the sections touch. A 1px `--border` line and a different background part them; no shadows, no gaps, no radius. Inside a section there are no lines. Section padding 26/28px and 24px at the sides.
 
 **Surfaces and greys** (all other tokens keep their names; light values and `--level-0…4`, `--cat-1…11` are in `docs/design/ds1/v1/theme.css`):
 
@@ -45,6 +45,16 @@ The sections above and below describe the app **as it is built today**. This one
 **What happens now.** The Now bar: dot, "Now", the app, the state as a plain word, the time; on the right what plays in the background, with an icon. The row in front: name and time in `--now-text`, bar in `--now`, the word NOW; no tint, stripe or glow.
 
 **States in plain words.** "you typed or used the mouse", "a video or a call, hands off", "left open, nobody there". AFK is hatched on Ledger's rail and on the timeline, so color is not the only sign.
+
+**Window sizes** (owner, Dec 22: no unused space in a wide window). Width of the window, not of the screen; the smallest is 800, a new window is 1100.
+
+| Width | Ledger | Classic |
+| --- | --- | --- |
+| under 900 | one column, the numbers first, the day below; the page scrolls | one column |
+| 900–1599 | the day stands still on the left, sections one under the other on the right | summary beside categories and three blocks side by side from 1080 on, else one column |
+| 1600 and more | the right side in columns: summary beside categories, then Browser, Apps, Games side by side | as before, over the full width |
+
+From 1600px on, both also: what happens now moves from its band into the header; the period controls stand next to the date and the level switch at the right edge; Detailed shows Browser and Apps side by side; Settings has two columns. In Ledger, Reports and Privacy get two columns too. A section never keeps an empty margin: it is as wide as its pane or shares the row. A line parts columns.
 
 **Floor.** Text at least 4.5:1 on its background in both themes; targets at least 24px; nothing wider than the window from 800px on.
 

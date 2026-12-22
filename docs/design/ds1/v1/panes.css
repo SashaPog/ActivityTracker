@@ -27,11 +27,11 @@
 .main :is(.lg-body, .set-body, .book-parts, .stack, .grid) { gap: 0; }
 .main > .screen > :is(.lg-wrap, .set-layout, .book-layout) { flex: 1; }
 
-/* a section: as wide as its pane, its text stays readable */
-.main .card { padding: 22px max(var(--side), 100% - 942px) 24px var(--side); border: 0; border-radius: 0; border-bottom: 1px solid var(--border); }
+/* a section */
+.main .card { padding: 22px var(--side) 24px; border: 0; border-radius: 0; border-bottom: 1px solid var(--border); }
 .main :is(.lg-body, .set-body, .book-parts, .stack, .lg-body > .grid) > .card:nth-child(even) { background: var(--bg); }
 .lg-body > .note, .set-body > .note { border-radius: 0; padding: 14px var(--side); border-bottom: 1px solid var(--border); }
-.main .nowbar { padding-right: max(var(--side), 100% - 942px); background: var(--bg); }
+.main .nowbar { background: var(--bg); }
 .main .filterbar { padding: 12px var(--side); border-bottom: 1px solid var(--border); border-radius: 0; }
 .set-group { margin: 0; padding: 22px var(--side) 8px; }
 

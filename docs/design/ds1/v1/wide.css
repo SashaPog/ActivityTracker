@@ -1,0 +1,39 @@
+/* Room for more: from 1600 px on, sections stand side by side in both designs
+   and what happens now moves into the header (V.wide in header.js uses the
+   same width). Below that a section is as wide as its pane. */
+.controls.period { margin-left: auto; }
+.main .lists { grid-template-columns: minmax(0, 1fr); border-bottom: 0; }
+.main .grid.lists > .card:nth-child(n) { border-right: 0; border-bottom: 1px solid var(--border); }
+
+@media (min-width: 1600px) {
+  .main .topbar { flex-wrap: nowrap; gap: 24px; }
+  .main .topbar > * { flex: none; }
+  .main .controls.period { margin-left: 8px; }
+  .main .controls:last-child { margin-left: auto; }
+
+  /* now, in the header: the app over what plays behind it */
+  .main .topbar .nowbar { flex: 0 1 auto; min-width: 0; padding: 0 0 0 28px; border: 0; border-left: 1px solid var(--border); background: none; row-gap: 2px; }
+  .main .topbar .nowbar > .what { max-width: 170px; overflow: hidden; text-overflow: ellipsis; }
+  .main .topbar .nowbar .right { flex-basis: 100%; margin: 0; overflow: hidden; }
+
+  /* sections in columns, a line between them */
+  .main :is(.dash, .grid.lists, .set-body, .lg-body:has(.pm)) { display: grid; align-content: start; }
+  .main :is(.dash, .set-body, .lg-body:has(.pm), .lg-body > .grid, .lists) > .card { box-shadow: -1px 0 0 var(--border); }
+  .main .dash { grid-template-columns: repeat(6, minmax(0, 1fr)); }
+  .dash > * { grid-column: 1 / -1; order: 3; }
+  .dash > .guide, .dash > .stretch { order: 0; }
+  .dash > .lead { grid-column: span 4; order: 1; }
+  .dash > .share { grid-column: span 2; order: 1; }
+  .dash:not(:has(> .share)) > .lead { grid-column: 1 / -1; }
+  .dash > .block { grid-column: span 2; order: 2; align-content: start; }
+  .dash > .block.wide { grid-column: 1 / -1; }
+  .main .lists { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .lists > [data-b="games"] { grid-column: 1 / -1; order: 1; }
+  .main .set-body { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .main .lg-body:has(.pm) { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .main .set-body > .card:has(.looks) { grid-row: span 2; }
+  .main .set-body > :is(:not(.card), .card:last-child:nth-child(odd):not(:has(.looks) ~ *)) { grid-column: 1 / -1; }
+  .main .lg-body:has(.pm) > :is(:not(.card), .pm, .locked, .threat, :has(.table)) { grid-column: 1 / -1; }
+}
+/* three blocks side by side in a small window: the number needs the room */
+@media (max-width: 1280px) { .main .g3 .tl-row .time small { display: none; } }

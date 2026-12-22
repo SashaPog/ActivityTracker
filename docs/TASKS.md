@@ -640,7 +640,7 @@ DS.1 designed the whole app, but phases 6, 7 and P.* build only what is new. Thi
   - [ ] **DS.2.2 Dashboard parts** (`#dashboard`). The summary as a table with "Most of it", the top 3 in every block, the background in the Now bar, "How to read this page", seconds off by default for a new install (§9.1, §9.2).
     *Done when:* component tests for each part; a test that a saved `dashboard.show_seconds` survives the upgrade; the sums still add up.
   - [ ] **DS.2.3 Ledger beside Classic** (`#dashboard`). `ui.layout` in the settings table; the rail of a day from a query of its own (stretches, tested) and the list of days for longer ranges; header and left column stand still. Both layouts place the same components.
-    *Done when:* tests for the stretches (joining under 30 min, breaks, Private time) and that both layouts show the same totals; **manual check:** both at 800, 1100 and 1840 px, and on an empty database.
+    *Done when:* tests for the stretches (joining under 30 min, breaks, Private time) and that both layouts show the same totals; **manual check:** both at 800, 1100, 1600 and 2560 px ("Window sizes" in `docs/DESIGN.md`), and on an empty database.
   - [ ] **DS.2.4 Look in Settings** (`#settings`). The choice of design and the calm mode (`ui.calm`); the theme row comes with P.2.
     *Done when:* store tests for both keys and their defaults; the choice holds over a restart; the calm mode removes no time that is not shown elsewhere.
 

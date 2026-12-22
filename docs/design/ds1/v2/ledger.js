@@ -4,7 +4,7 @@
   const DS = window.DS;
   const V = window.V1;
   const S = V.S;
-  const wrap = (rail, body) => `<div class="lg-wrap">${rail}<div class="lg-body">${body}</div></div>`;
+  const wrap = (rail, body, kind = "") => `<div class="lg-wrap">${rail}<div class="lg-body ${kind}">${body}</div></div>`;
   /* Splits a version 1 screen into its header and the rest. */
   function parts(html) {
     const i = html.indexOf("</header>") + 9;
@@ -22,10 +22,10 @@
     const tot = DS.totals(isos, S.level === "detailed" ? { state: S.filter } : null);
     if (DS.empty || (!tot.t.used && !tot.t.w)) return classicDashboard();
     const stretch = S.range === "day" ? V.stretchCard(S.iso) : "";
-    if (S.level === "detailed") return V.header({ levels: true }) + wrap(V.rail(isos), V.guide() + stretch + V.nowBar() + V.detailed(tot, isos));
+    if (S.level === "detailed") return V.header({ levels: true, now: true }) + wrap(V.rail(isos), V.guide() + stretch + V.nowBand() + V.detailed(tot, isos));
     const blocks = ["browser", "apps", "games"].map((b) => V.block(b, tot)).join("");
     const extras = S.level === "intermediate" ? V.productivity(tot) : "";
-    return V.header({ levels: true }) + wrap(V.rail(isos), V.guide() + stretch + V.summaryCard(tot) + V.nowBar() + blocks + V.shareCard(tot) + extras + V.background(tot));
+    return V.header({ levels: true, now: true }) + wrap(V.rail(isos), V.guide() + stretch + V.summaryCard(tot) + V.nowBand() + blocks + V.shareCard(tot) + extras + V.background(tot), "dash");
   }
   V.screens.dashboard.render = dashboard;
 

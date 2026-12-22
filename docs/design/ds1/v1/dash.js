@@ -123,11 +123,11 @@
     if (DS.empty) return V.header({ levels: true }) + V.welcome();
     const tot = DS.totals(isos, S.level === "detailed" ? { state: S.filter } : null);
     if (!tot.t.used && !tot.t.w) return V.header({ levels: true }) + `<section class="card empty"><h3>No data for this ${S.range === "custom" ? "period" : S.range}</h3><p>The tracker was not running then, or it is in the future.</p><button class="btn" data-act="today">Go to today</button></section>`;
-    if (S.level === "detailed") return V.header({ levels: true }) + V.guide() + V.nowBar() + V.detailed(tot, isos);
+    if (S.level === "detailed") return V.header({ levels: true, now: true }) + V.guide() + V.nowBand() + V.detailed(tot, isos);
     const blocks = ["browser", "games", "apps"];
     const wide = blocks.filter((b) => V.blockLevel(b) === "detailed");
     const narrow = blocks.filter((b) => !wide.includes(b));
-    return `${V.header({ levels: true })}${V.guide()}${V.nowBar()}
+    return `${V.header({ levels: true, now: true })}${V.guide()}${V.nowBand()}
       <div class="grid ${S.catsOn ? "g-sum" : ""}">${V.summaryCard(tot)}${V.shareCard(tot)}</div>
       ${timelineCard()}
       <div class="grid g3">${narrow.map((b) => V.block(b, tot)).join("")}</div>
