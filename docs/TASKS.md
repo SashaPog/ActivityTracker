@@ -482,7 +482,7 @@ R.15.7 (privacy as a module) was dropped in 6.0: privacy is always on (§6.7).
 - [x] **R.17.3 Settings pages (A8, S1, S2, P4).** M. One hook for loading, saving and errors; one row component. *Changes:* a slider saves when it is released.
   *Baseline:* −9: `OverlayPage` five times (S1, C16), `BrowserExtensionCard` (S2; `PassiveCard` went in R.13.2), `linkRows` twice (S9), a copy in `AboutPage` (C17).
   *Done when:* no page has its own code for saving or errors; all tests green, `check:all` passes.
-- [ ] **R.17.4 Day strip (S2, S3, P6).** M. `smoothBars` in parts and linear.
+- [x] **R.17.4 Day strip (S2, S3, P6).** M. `smoothBars` in parts and linear.
   *Baseline:* −11: `smoothBars` twice (S3), `DayStrip` (S2), `hoverAt` (S8), nested conditions in three places (C16), four exports of `strip.ts` (C14).
   *Done when:* 4,000 bars take under 5 ms with the same result as before; all tests green, `check:all` passes.
 - [ ] **R.17.5 Cards and lists (S9, S11, P7, C10, C12).** M. Each card has its own query. Only what changes is drawn again each second.

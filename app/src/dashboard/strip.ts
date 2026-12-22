@@ -48,97 +48,17 @@ export function stripRects(strip: DayStrip): StripRect[] {
   return rects;
 }
 
-/**
- * Display smoothing (task 3.5.2): gaps shorter than this between bars are
- * closed, so same-state bars join and sampler hiccups do not show as dark
- * slivers. A future Settings task makes it configurable (P.3).
- */
-export const DISPLAY_MERGE_GAP_MS = 60_000;
-/** Bars shorter than this are absorbed into a touching neighbour. */
-export const DISPLAY_MIN_BAR_MS = 60_000;
-
-/** `a[i]`, typed as possibly missing (the tsconfig does not do that). */
-const at = <T>(a: readonly T[], i: number): T | undefined => a[i];
-
-/** Joins touching bars of the same state (input in time order). */
-function mergeSame(bars: StripBar[]): StripBar[] {
-  const out: StripBar[] = [];
-  for (const b of bars) {
-    const last = at(out, out.length - 1);
-    if (last && last.state === b.state && b.start_ms <= last.end_ms) {
-      last.end_ms = Math.max(last.end_ms, b.end_ms);
-    } else {
-      out.push({ ...b });
-    }
-  }
-  return out;
-}
-
-const length = (b: StripBar) => b.end_ms - b.start_ms;
-
-/**
- * The bars to draw: a coarser copy of the exact bars (which stay as they are
- * for the tooltip). Gaps under `gapMs` are closed by stretching the earlier
- * bar; then, shortest first, each bar under `minMs` that touches a neighbour
- * is absorbed by its longer touching neighbour. A short bar with no
- * neighbour (alone between no-data stretches) is kept. Live pending bars
- * are never absorbed and absorb nothing, so a short pending tail shows.
- */
-export function smoothBars(
-  bars: readonly StripBar[],
-  gapMs = DISPLAY_MERGE_GAP_MS,
-  minMs = DISPLAY_MIN_BAR_MS,
-): StripBar[] {
-  const closed = [...bars]
-    .filter((b) => b.end_ms > b.start_ms)
-    .sort((a, b) => a.start_ms - b.start_ms)
-    .map((b) => ({ ...b }));
-  closed.forEach((cur, i) => {
-    const next = at(closed, i + 1);
-    if (
-      next &&
-      next.start_ms > cur.end_ms &&
-      next.start_ms - cur.end_ms < gapMs
-    ) {
-      cur.end_ms = next.start_ms;
-    }
-  });
-  let out = mergeSame(closed);
-  for (;;) {
-    // The shortest bar under `minMs` with a touching neighbour.
-    let pick: { i: number; prev?: StripBar; next?: StripBar } | undefined;
-    let pickLen = Infinity;
-    for (const [i, b] of out.entries()) {
-      if (length(b) >= minMs || length(b) >= pickLen) continue;
-      if (b.state === "pending") continue;
-      const p = at(out, i - 1);
-      const n = at(out, i + 1);
-      const touches = (x: StripBar | undefined, edge: number, other: number) =>
-        x !== undefined && x.state !== "pending" && edge === other;
-      const prev = p && touches(p, p.end_ms, b.start_ms) ? p : undefined;
-      const next = n && touches(n, n.start_ms, b.end_ms) ? n : undefined;
-      if (!prev && !next) continue;
-      pick = { i, prev, next };
-      pickLen = length(b);
-    }
-    if (!pick) return out;
-    const { i, prev, next } = pick;
-    const b = at(out.splice(i, 1), 0);
-    if (!b) return out;
-    if (prev && (!next || length(prev) >= length(next))) prev.end_ms = b.end_ms;
-    else if (next) next.start_ms = b.start_ms;
-    out = mergeSame(out);
-  }
-}
-
 /** What the cursor points at on a strip. */
 export type StripHover =
   | { kind: "bar"; bar: StripBar }
   | { kind: "no_data"; start_ms: number; end_ms: number };
 
 /** Distance from `t` to the bar (0 inside it). */
-const distance = (b: StripBar, t: number) =>
-  t < b.start_ms ? b.start_ms - t : t >= b.end_ms ? t - b.end_ms + 1 : 0;
+function distance(b: StripBar, t: number): number {
+  if (t < b.start_ms) return b.start_ms - t;
+  if (t >= b.end_ms) return t - b.end_ms + 1;
+  return 0;
+}
 
 /** The exact bar nearest to `t`, or `undefined` if there are none. */
 function nearest(bars: readonly StripBar[], t: number): StripBar | undefined {
@@ -149,19 +69,28 @@ function nearest(bars: readonly StripBar[], t: number): StripBar | undefined {
   return best;
 }
 
+/** Where the cursor is on a strip. */
+export interface HoverPoint {
+  /** The instant under the cursor (ms). */
+  t: number;
+  /** How far from a drawn bar a cursor still shows that bar (ms). */
+  snapMs: number;
+  /** Now (ms): nothing is shown after it. */
+  nowMs: number;
+}
+
 /**
- * What the tooltip shows for instant `t` on a strip: the exact bar under it
- * or, when `t` falls on a drawn (smoothed) bar or within `snapMs` of one,
- * the nearest exact bar; otherwise the no-data stretch around `t`. `null`
- * after `nowMs` (the future of today) or outside the day.
+ * What the tooltip shows for the instant `t` of `at` on a strip: the exact
+ * bar under it or, when `t` falls on a drawn (smoothed) bar or within
+ * `snapMs` of one, the nearest exact bar; otherwise the no-data stretch
+ * around `t`. `null` after `nowMs` (the future of today) or outside the day.
  */
 export function hoverAt(
   strip: DayStrip,
   shown: readonly StripBar[],
-  t: number,
-  snapMs: number,
-  nowMs: number,
+  at: HoverPoint,
 ): StripHover | null {
+  const { t, snapMs, nowMs } = at;
   const { from_ms, to_ms } = strip.range;
   if (t < from_ms || t >= to_ms || t >= nowMs) return null;
   const drawn = nearest(shown, t);
@@ -232,7 +161,7 @@ const FIT_STATES: ReadonlySet<StripState> = new Set([
 ]);
 
 /** Padding around the tracked time before rounding out to the hour. */
-export const FIT_PAD_MS = 15 * 60_000;
+const FIT_PAD_MS = 15 * 60_000;
 
 /**
  * "Active hours" (task 4.8): the span from the first to the last tracked
@@ -301,7 +230,7 @@ export function dayLabel(day: DayKey, locale?: string): string {
 }
 
 /** Space between a strip and its tooltip, in px (`.strip-tooltip`). */
-export const TOOLTIP_GAP_PX = 6;
+const TOOLTIP_GAP_PX = 6;
 
 /**
  * Whether a strip's tooltip goes below it: when the space above the strip
@@ -315,4 +244,36 @@ export function tooltipBelow(
 ): boolean {
   const ceiling = Math.max(avoidBottom ?? 0, 0);
   return stripTop - ceiling < tipHeight + TOOLTIP_GAP_PX;
+}
+
+/**
+ * The rects of a strip for the chart: the smoothed `shown` bars, and after
+ * them, while `strip` is the current day, one plain rect over the future (the
+ * hatch of "no data" must not run on after now). `futureIndex` is its place,
+ * or -1.
+ */
+export function chartRects(
+  strip: DayStrip,
+  shown: readonly StripBar[],
+  nowMs: number,
+): { rects: StripRect[]; futureIndex: number } {
+  const { from_ms, to_ms } = strip.range;
+  const rects = stripRects({ ...strip, bars: [...shown] });
+  if (nowMs >= to_ms) return { rects, futureIndex: -1 };
+  const start = Math.max(nowMs, from_ms);
+  rects.push({
+    x0: (start - from_ms) / (to_ms - from_ms),
+    x1: 1,
+    state: "active", // unused: drawn with the track colour
+    start_ms: start,
+    end_ms: to_ms,
+  });
+  return { rects, futureIndex: rects.length - 1 };
+}
+
+/** Which way a tooltip at `x` of a strip `width` wide grows from its point. */
+export function tipAlign(x: number, width: number): "start" | "middle" | "end" {
+  if (x < width * 0.15) return "start";
+  if (x > width * 0.85) return "end";
+  return "middle";
 }

@@ -1,16 +1,18 @@
 import { describe, expect, it } from "vitest";
 import type { DayStrip, StripBar, StripState } from "../api";
 import {
+  chartRects,
   dayLabel,
   fitDay,
   fitSpan,
   hourTicks,
   hoverAt,
-  smoothBars,
   stripRects,
   tickStepHours,
+  tipAlign,
   tooltipBelow,
 } from "./strip";
+import { smoothBars } from "./smooth";
 
 const MIN = 60_000;
 const HOUR = 60 * MIN;
@@ -122,82 +124,7 @@ const bar = (start: number, end: number, state: StripState): StripBar => ({
   state,
 });
 
-describe("smoothBars", () => {
-  it("joins same-state bars across gaps under a minute only", () => {
-    expect(
-      smoothBars([
-        bar(0, 10 * MIN, "active"),
-        bar(10 * MIN + 30 * SEC, 20 * MIN, "active"),
-        bar(22 * MIN, 30 * MIN, "active"),
-      ]),
-    ).toEqual([bar(0, 20 * MIN, "active"), bar(22 * MIN, 30 * MIN, "active")]);
-  });
-
-  it("closes short gaps between different states", () => {
-    expect(
-      smoothBars([
-        bar(0, 10 * MIN, "active"),
-        bar(10 * MIN + 30 * SEC, 20 * MIN, "afk"),
-      ]),
-    ).toEqual([
-      bar(0, 10 * MIN + 30 * SEC, "active"),
-      bar(10 * MIN + 30 * SEC, 20 * MIN, "afk"),
-    ]);
-  });
-
-  it("absorbs a sliver, and its two same-state neighbours join", () => {
-    expect(
-      smoothBars([
-        bar(0, 10 * MIN, "active"),
-        bar(10 * MIN, 10 * MIN + 40 * SEC, "afk"),
-        bar(10 * MIN + 40 * SEC, 20 * MIN, "active"),
-      ]),
-    ).toEqual([bar(0, 20 * MIN, "active")]);
-  });
-
-  it("gives a sliver to its longer neighbour", () => {
-    expect(
-      smoothBars([
-        bar(0, 10 * MIN, "active"),
-        bar(10 * MIN, 10 * MIN + 30 * SEC, "desktop"),
-        bar(10 * MIN + 30 * SEC, 12 * MIN, "afk"),
-      ]),
-    ).toEqual([
-      bar(0, 10 * MIN + 30 * SEC, "active"),
-      bar(10 * MIN + 30 * SEC, 12 * MIN, "afk"),
-    ]);
-  });
-
-  it("keeps a short bar with no neighbour", () => {
-    const alone = [bar(0, 30 * SEC, "active"), bar(HOUR, 2 * HOUR, "active")];
-    expect(smoothBars(alone)).toEqual(alone);
-  });
-
-  it("turns a run of slivers into one bar over the same span", () => {
-    const slivers: StripBar[] = [];
-    for (let t = 0; t < 10 * MIN; t += 20 * SEC) {
-      slivers.push(
-        bar(t, t + 20 * SEC, slivers.length % 2 ? "desktop" : "active"),
-      );
-    }
-    const out = smoothBars(slivers);
-    expect(out).toHaveLength(1);
-    expect(out[0]).toMatchObject({ start_ms: 0, end_ms: 10 * MIN });
-    expect(slivers[0]).toEqual(bar(0, 20 * SEC, "active")); // input untouched
-  });
-
-  it("keeps a short live pending tail, and gives it nothing", () => {
-    const bars = [
-      bar(0, 10 * MIN, "active"),
-      bar(10 * MIN, 10 * MIN + 20 * SEC, "desktop"),
-      bar(10 * MIN + 20 * SEC, 10 * MIN + 50 * SEC, "pending"),
-    ];
-    expect(smoothBars(bars)).toEqual([
-      bar(0, 10 * MIN + 20 * SEC, "active"),
-      bar(10 * MIN + 20 * SEC, 10 * MIN + 50 * SEC, "pending"),
-    ]);
-  });
-
+describe("smoothBars on a fixture day", () => {
   it("keeps the fixture day as it is (nothing short, no small gaps)", () => {
     expect(smoothBars(FIXTURE.bars)).toEqual(FIXTURE.bars);
   });
@@ -216,7 +143,8 @@ describe("hoverAt", () => {
   const shown = smoothBars(strip.bars);
   const now = at(20);
   const snap = 2 * MIN;
-  const hover = (t: number) => hoverAt(strip, shown, t, snap, now);
+  const hover = (t: number) =>
+    hoverAt(strip, shown, { t, snapMs: snap, nowMs: now });
 
   it("shows the exact bar under the cursor, even a smoothed-away sliver", () => {
     expect(shown).toHaveLength(2);
@@ -347,5 +275,35 @@ describe("Active hours (task 4.8)", () => {
     expect(tickStepHours({ from_ms: 0, to_ms: 5 * HOUR })).toBe(1);
     expect(tickStepHours({ from_ms: 0, to_ms: 16 * HOUR })).toBe(3);
     expect(tickStepHours({ from_ms: 0, to_ms: 24 * HOUR })).toBe(4);
+  });
+});
+
+describe("chartRects", () => {
+  const day = (bars: StripBar[]): DayStrip => ({ ...FIXTURE, bars });
+  const bars = [bar(at(1), at(2), "active")];
+
+  it("draws only the bars for a day that is over", () => {
+    const { rects, futureIndex } = chartRects(day(bars), bars, at(30));
+    expect(rects).toHaveLength(1);
+    expect(futureIndex).toBe(-1);
+  });
+
+  it("covers the future of today with one more rect, after the bars", () => {
+    const { rects, futureIndex } = chartRects(day(bars), bars, at(12));
+    expect(futureIndex).toBe(1);
+    expect(rects[1]).toMatchObject({ x0: 0.5, x1: 1, end_ms: at(24) });
+  });
+
+  it("starts the future at the day start when now is before it", () => {
+    const { rects } = chartRects(day([]), [], at(-5));
+    expect(rects[0]).toMatchObject({ x0: 0, x1: 1 });
+  });
+});
+
+describe("tipAlign", () => {
+  it("grows right near the left edge, left near the right one", () => {
+    expect(tipAlign(10, 1000)).toBe("start");
+    expect(tipAlign(500, 1000)).toBe("middle");
+    expect(tipAlign(900, 1000)).toBe("end");
   });
 });

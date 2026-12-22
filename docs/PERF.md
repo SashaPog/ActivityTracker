@@ -372,3 +372,15 @@ each build in turns:
 So with a year of history the overlay's queries take 0.14 ms per second on
 average instead of 136 ms. The overlay keeps its stored totals and queries
 them again when the settled point moves (SPEC §9.10).
+
+## Day strip smoothing (task R.17.4, S3, P6, 2026-12-23)
+
+`smoothBars` (`app/src/dashboard/smooth.ts`) makes the coarser bars that the strip draws. The first version looked at every bar again for each short bar it absorbed, so a busy day was slow (a square of the number of bars). Now the bars are in a linked list and the short ones in a queue, which costs about n log n.
+
+Same input as the test: 4,000 bars, a mix of slivers and long bars, run in Vitest (Node, release of the machine at that time, 30 runs after 5 warm-up runs):
+
+| | Median | Slowest |
+|---|---|---|
+| `smoothBars`, 4,000 bars | 1.4 ms | 4.0 ms |
+
+The bars are the same as the first version's on 700 random days (`smooth.test.ts` keeps that version as the reference). The test of the work counts queue steps, not time: four times the bars take under five times the steps.

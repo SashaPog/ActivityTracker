@@ -31,6 +31,12 @@ function saveFit(on: boolean) {
   }
 }
 
+/** `first` and `last` label stay inside the strip; the others are centred. */
+function tickClass(i: number, count: number): string {
+  if (i === 0) return "first";
+  return i === count - 1 ? "last" : "";
+}
+
 /**
  * The day timeline card (SPEC §9.2): one strip for a day, seven mini
  * strips for a week, with a state legend and hour labels. "Active hours"
@@ -107,9 +113,7 @@ export function TimelineCard({ days }: { days: DayStripData[] }) {
             {ticks.map((t, i) => (
               <span
                 key={i}
-                className={
-                  i === 0 ? "first" : i === ticks.length - 1 ? "last" : ""
-                }
+                className={tickClass(i, ticks.length)}
                 style={{ left: `${String(t.x * 100)}%` }}
               >
                 {t.label}
