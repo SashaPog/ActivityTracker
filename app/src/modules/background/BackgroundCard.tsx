@@ -5,6 +5,7 @@ import {
   useDashboardView,
 } from "../../dashboard/DashboardView";
 import { formatDuration } from "../../format";
+import "./background.css";
 
 /**
  * What played beside the window in front (SPEC §3.3, task 5.7). Not part of

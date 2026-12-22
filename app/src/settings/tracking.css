@@ -1,0 +1,64 @@
+/* Settings → Tracking: thresholds and apps (task 5.5) */
+
+.control.seconds {
+  width: 84px;
+}
+
+.settings-chip .control.seconds {
+  padding: 0 var(--space-3);
+}
+
+.control.app-search {
+  justify-content: flex-start;
+  max-width: 320px;
+}
+
+/* Two lines per app: name and Reset, then the controls (they wrap). */
+.app-rules {
+  display: flex;
+  flex-direction: column;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.app-rules li {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  padding: var(--space-3) 0;
+  border-top: 1px solid var(--border);
+}
+
+.app-rules-head {
+  display: flex;
+  justify-content: space-between;
+  gap: var(--space-3);
+}
+
+.app-rules-name {
+  min-width: 0;
+  overflow: hidden;
+  font-weight: 600;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.app-rules-controls {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2) var(--space-4);
+}
+
+.app-rules-controls label {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  max-width: 100%;
+  font-size: var(--font-size-fine);
+  color: var(--muted);
+}
+
+.app-rules-controls select {
+  max-width: 100%;
+}

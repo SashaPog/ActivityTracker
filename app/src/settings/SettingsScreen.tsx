@@ -3,6 +3,8 @@ import { MANIFESTS } from "../modules";
 import { useModules } from "../shell/ModulesContext";
 import { settingsCards, settingsPages } from "../shell/modules";
 import { SettingsProvider } from "./SettingsStore";
+import "./settings.css";
+import "./tracking.css";
 
 /**
  * The Settings screen (SPEC §9.7): the pages of the modules' manifests in a

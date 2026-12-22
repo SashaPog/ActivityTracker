@@ -1,0 +1,250 @@
+/* Shell (SPEC §9.1) */
+
+/* The sidebar stays put; only the main column scrolls (task 4.10.1). */
+.shell {
+  display: flex;
+  height: 100vh;
+  overflow: hidden;
+}
+
+.nav {
+  width: 220px;
+  flex-shrink: 0;
+  height: 100vh;
+  overflow-y: auto;
+  box-sizing: border-box;
+  padding: var(--space-6) 14px;
+  background: var(--sidebar);
+  border-right: 1px solid var(--border);
+  display: flex;
+  flex-direction: column;
+}
+
+.nav-brand {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 0 10px var(--space-5);
+  font-family: var(--font-display);
+  font-weight: 700;
+  font-size: var(--font-size-heading);
+}
+
+.nav ul {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+}
+
+.nav-item {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  width: 100%;
+  min-height: 44px;
+  padding: 0 var(--space-3);
+  border: 0;
+  border-radius: var(--radius-control);
+  background: none;
+  color: var(--muted-control);
+  text-align: left;
+}
+
+.nav-item.current {
+  background: var(--nav-current);
+  color: var(--text-strong);
+  font-weight: 600;
+}
+
+.nav-item:disabled {
+  color: var(--disabled);
+}
+
+/* Tracking status box (sidebar bottom) */
+.status-box {
+  margin-top: auto;
+  padding: 14px var(--space-3);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-control);
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.status-line {
+  color: var(--text-secondary);
+  font-size: var(--font-size-label);
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.status-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: var(--radius-pill);
+  background: var(--state-active);
+}
+
+.status-dot.paused {
+  background: var(--muted);
+}
+
+.status-dot.afk {
+  background: var(--state-afk);
+}
+
+.split-button {
+  position: relative;
+  display: flex;
+}
+
+.split-main {
+  flex: 1;
+  border-top-right-radius: 0;
+  border-bottom-right-radius: 0;
+}
+
+.split-more {
+  border-left: 0;
+  border-top-left-radius: 0;
+  border-bottom-left-radius: 0;
+}
+
+/* Opens upwards: the box sits at the bottom of the sidebar. */
+.split-menu {
+  position: absolute;
+  bottom: calc(100% + var(--space-1));
+  left: 0;
+  right: 0;
+  z-index: 2;
+  margin: 0;
+  padding: var(--space-1);
+  list-style: none;
+  background: var(--card);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-control);
+}
+
+.split-menu button {
+  width: 100%;
+  min-height: 36px;
+  padding: 0 var(--space-3);
+  border: 0;
+  border-radius: var(--radius-control-inner);
+  background: none;
+  color: var(--text);
+  font-size: var(--font-size-label);
+  text-align: left;
+}
+
+.split-menu button:hover,
+.split-menu button:focus-visible {
+  background: var(--raised);
+}
+
+.status-error {
+  font-size: var(--font-size-fine);
+  color: var(--danger);
+}
+
+.main {
+  flex: 1;
+  min-width: 0;
+  height: 100vh;
+  overflow-y: auto;
+  box-sizing: border-box;
+  padding: var(--space-7) var(--space-8) 40px;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-5);
+}
+
+/* Header */
+
+.topbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: var(--space-4);
+}
+
+.topbar-title {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+}
+
+.topbar-title h1 {
+  margin: 0;
+  font-family: var(--font-display);
+  font-size: var(--font-size-title);
+  font-weight: 700;
+  letter-spacing: -0.01em;
+}
+
+.topbar-sub {
+  font-size: var(--font-size-label);
+  color: var(--muted);
+}
+
+.topbar-controls {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+}
+
+.segmented {
+  display: flex;
+  padding: 3px;
+  background: var(--card);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-control);
+}
+
+.segmented button {
+  min-height: 34px;
+  padding: 0 14px;
+  border: 0;
+  border-radius: var(--radius-control-inner);
+  background: transparent;
+  color: var(--muted-control);
+  font-size: var(--font-size-label);
+}
+
+.segmented button[aria-pressed="true"] {
+  background: var(--raised);
+  color: var(--text-strong);
+  font-weight: 600;
+}
+
+.segmented button:disabled {
+  color: var(--disabled);
+}
+
+.control {
+  min-height: 40px;
+  min-width: 40px;
+  padding: 0 var(--space-3);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-control);
+  background: var(--card);
+  color: var(--text);
+  font-size: var(--font-size-label);
+}
+
+.control.icon {
+  padding: 0;
+}
+
+.control:disabled {
+  color: var(--disabled);
+}

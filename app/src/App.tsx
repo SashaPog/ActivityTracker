@@ -1,3 +1,5 @@
+import "./styles/base.css";
+import "./shell/shell.css";
 import { useEffect, useState } from "react";
 import { settingsGet, statsCurrentDay, toApiError, type DayKey } from "./api";
 import { Dashboard } from "./dashboard/Dashboard";
@@ -7,7 +9,6 @@ import type { Screen } from "./shell/manifest";
 import { ModulesProvider } from "./shell/ModulesContext";
 import { Nav } from "./shell/Nav";
 import { TopBar, type DetailLevel } from "./shell/TopBar";
-import "./App.css";
 
 const TODAY_REFRESH_MS = 60_000;
 

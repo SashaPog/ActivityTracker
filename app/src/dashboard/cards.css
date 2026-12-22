@@ -1,0 +1,139 @@
+/* Dashboard: cards and the summary. */
+
+/* Cards */
+
+.card {
+  background: var(--card);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-card);
+}
+
+.label {
+  font-size: var(--font-size-label);
+  color: var(--muted);
+}
+
+.big {
+  font-family: var(--font-display);
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
+/* Summary card */
+
+.summary {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-7);
+  padding: var(--space-6);
+}
+
+.summary-total {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  min-width: 180px;
+}
+
+/* Shrinks with the card so a long live time never wraps (task 3.10.1). */
+.summary {
+  container-type: inline-size;
+}
+
+.summary-total .big {
+  font-size: min(var(--font-size-summary), 11cqi);
+  letter-spacing: -0.02em;
+}
+
+.summary-states {
+  flex: 1 1 360px;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.state-bar {
+  display: flex;
+  gap: 2px;
+  height: 14px;
+  border-radius: var(--radius-control-inner);
+  overflow: hidden;
+  background: var(--track);
+}
+
+.state-bar.thin {
+  height: 6px;
+  border-radius: var(--radius-swatch);
+}
+
+.state-bar .seg {
+  flex-basis: 0;
+}
+
+/* Time and % never split; when narrow, whole entries wrap alike. */
+.legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-3) var(--space-6);
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.legend li {
+  flex: 1 1 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.legend-name {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  font-size: var(--font-size-label);
+  color: var(--text-secondary);
+}
+
+.legend-value {
+  white-space: nowrap;
+  font-size: var(--font-size-heading);
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+.legend-value .pct {
+  color: var(--muted);
+  font-weight: 400;
+}
+
+.swatch {
+  width: 10px;
+  height: 10px;
+  border-radius: var(--radius-swatch);
+}
+
+.active {
+  background: var(--state-active);
+}
+
+.passive {
+  background: var(--state-passive);
+}
+
+.afk {
+  background: var(--state-afk);
+}
+
+.away {
+  background: var(--state-away);
+}
+
+.desktop {
+  background: var(--state-desktop);
+}
+
+.pending {
+  background: var(--state-pending);
+}

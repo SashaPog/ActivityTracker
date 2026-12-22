@@ -488,7 +488,7 @@ R.15.7 (privacy as a module) was dropped in 6.0: privacy is always on (§6.7).
 - [x] **R.17.5 Cards and lists (S9, S11, P7, C10, C12).** M. Each card has its own query. Only what changes is drawn again each second.
   *Baseline:* −17: `Dashboard`, `BlockCard` twice, `withLive`, `useDashboardStats` (S9, S11), file sizes of `Dashboard.tsx` and `DetailedList.tsx`, `DetailedRow` (S11), two copies (C10), seven unused exports and types (C14).
   *Done when:* a test counts drawings: a resting card isn't drawn on a tick; all tests green, `check:all` passes.
-- [ ] **R.17.6 CSS by module, sizes from tokens (U6, U7, U8).** M. *Changes:* a few sizes move to the nearest token, by a pixel or so.
+- [x] **R.17.6 CSS by module, sizes from tokens (U6, U7, U8).** M. *Changes:* a few sizes move to the nearest token, by a pixel or so.
   *Baseline:* −50: size of `App.css` (U8), 43 font sizes (U6) and six radii (U7) in the app.
   *Done when:* no shared file has styles of a single module; all tests green, `check:all` passes. **Manual check:** screenshots before and after.
 - [ ] **R.17.7 Extension (S9, S11, U1, U6, C12, C13).** M. `lib.js` and `background.js` split by job; popup with tokens and visible focus.

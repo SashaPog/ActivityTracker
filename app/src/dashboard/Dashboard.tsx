@@ -9,6 +9,10 @@ import type { DetailLevel } from "../shell/TopBar";
 import { DashboardViewProvider } from "./DashboardView";
 import { NowBar } from "./NowBar";
 import { LiveProvider } from "./useLive";
+import "./cards.css";
+import "./blocks.css";
+import "./timeline.css";
+import "./nowbar.css";
 
 /** The areas in order; in Detailed the timeline comes before the blocks. */
 function areasOf(detailed: boolean): DashboardArea[] {

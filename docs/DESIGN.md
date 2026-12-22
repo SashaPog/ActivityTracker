@@ -122,7 +122,9 @@ The state colors are the same everywhere: summary bar, block bars, legends and t
 | `--radius-strip` | 8px (day strip) |
 | `--radius-panel` | 12px (overlay panels) |
 | `--radius-badge` | 5px (overlay state badge) |
-| `--radius-pill` | 999px (overlay mini pill, state dots) |
+| `--radius-pill` | 999px (overlay mini pill, state dots, round dots) |
+
+Font sizes are tokens too: `--font-size-fine` 12px, `--font-size-label` 13px, `--font-size-body` 14px, `--font-size-heading` 17px (card and section titles), `--font-size-title` 30px, `--font-size-summary` 44px. The sizes in the paragraph above are the mockups; the tokens are what the app uses.
 
 Bars are pill-shaped (radius = half their height): 14px for the summary bar, 6px for the thin bars in block cards. Segments sit 2px apart.
 

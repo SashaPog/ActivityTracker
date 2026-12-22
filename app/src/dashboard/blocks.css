@@ -1,0 +1,248 @@
+/* Block cards */
+
+.blocks {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+  gap: var(--space-4);
+}
+
+.block {
+  container-type: inline-size;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: var(--space-5);
+}
+
+.block h2 {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin: 0;
+  font-size: var(--font-size-body);
+  font-weight: 400;
+  color: var(--text-secondary);
+}
+
+.block .big {
+  /* Shrinks in narrow cards: "10 h 59 min 59 s" stays on one line. */
+  font-size: min(var(--font-size-title), 12cqi);
+}
+
+/* A block's top entries (task 4.6, mockup design-p4-dashboard.html) */
+
+.top-list {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  font-size: var(--font-size-label);
+}
+
+.top-list li {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+
+.top-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+}
+
+.top-name {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.top-time {
+  flex: none;
+  color: var(--text-secondary);
+  white-space: nowrap;
+}
+
+.top-bar {
+  height: 4px;
+  margin-left: 30px;
+  border-radius: var(--radius-pill);
+  background: var(--track);
+}
+
+.top-bar span {
+  display: block;
+  height: 100%;
+  border-radius: var(--radius-pill);
+  background: var(--accent);
+}
+
+.top-more {
+  font-size: var(--font-size-label);
+  color: var(--link);
+}
+
+/* "Now" highlight (task 4.10.4, mockup design-now-highlight.html): the
+   row in front, Today only. The padding is taken back by a negative
+   margin, so the row does not move when it gets or loses the highlight. */
+
+/* A Detailed parent's row and bar, without its open children. */
+.row-box {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+
+.top-list .now {
+  margin: -6px -8px;
+  padding: 6px 8px;
+  border-radius: var(--radius-swatch);
+  background: var(--now-tint);
+  box-shadow: inset 3px 0 0 var(--now);
+}
+
+.top-list .now > .top-row .top-name {
+  font-weight: 700;
+  color: var(--text-strong);
+}
+
+.top-list .now > .top-row .top-time {
+  font-weight: 700;
+  color: var(--now-text);
+}
+
+.top-list .now > .top-bar span {
+  background: var(--now);
+  box-shadow: 0 0 8px var(--now-glow);
+}
+
+.now-pill {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: 5px;
+  padding: 2px 7px;
+  border-radius: var(--radius-pill);
+  background: var(--now);
+  color: var(--now-ink);
+  font-size: var(--font-size-fine);
+  font-weight: 700;
+  letter-spacing: 0.06em;
+}
+
+.now-pulse {
+  width: 6px;
+  height: 6px;
+  border-radius: var(--radius-pill);
+  background: var(--now-ink);
+  animation: now-pulse 1.4s ease-in-out infinite;
+}
+
+@keyframes now-pulse {
+  0%,
+  100% {
+    opacity: 1;
+    transform: scale(1);
+  }
+  50% {
+    opacity: 0.35;
+    transform: scale(0.7);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .now-pulse {
+    animation: none;
+  }
+}
+
+/* Detailed lite (task 4.9): one block per row, expandable lists */
+
+.blocks.detailed {
+  grid-template-columns: 1fr;
+}
+
+.detailed-list .top-bar {
+  margin-left: 60px;
+}
+
+.expand,
+.expand-space {
+  flex: none;
+  width: 20px;
+  height: 20px;
+}
+
+.expand {
+  display: grid;
+  place-items: center;
+  padding: 0;
+  border: none;
+  border-radius: var(--radius-swatch);
+  background: none;
+  color: var(--muted);
+  cursor: pointer;
+}
+
+.expand:hover {
+  background: var(--raised);
+  color: var(--text-secondary);
+}
+
+.expand svg {
+  transition: transform 0.15s;
+}
+
+.expand[aria-expanded="true"] svg {
+  transform: rotate(90deg);
+}
+
+.detail-afk {
+  color: var(--muted);
+}
+
+.detail-children {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin: 4px 0 6px 60px;
+  padding-left: var(--space-3);
+  border-left: 1px solid var(--border);
+}
+
+.detail-children .top-list {
+  gap: 8px;
+}
+
+.detail-children .top-bar {
+  margin-left: 0;
+}
+
+.top-name.untitled {
+  color: var(--muted);
+  font-style: italic;
+}
+
+.show-more {
+  align-self: flex-start;
+  padding: 0;
+  border: none;
+  background: none;
+  font: inherit;
+  font-size: var(--font-size-label);
+  color: var(--link);
+  cursor: pointer;
+}
+
+.show-more:hover {
+  text-decoration: underline;
+}
+
+.show-more-left {
+  color: var(--muted);
+}

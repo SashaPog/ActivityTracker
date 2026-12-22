@@ -8,6 +8,7 @@ import {
 import { SwitchRow } from "../../settings/SwitchRow";
 import { usePage, useSave } from "../../settings/pageState";
 import { linkRows, outdatedExtensions } from "./browserLinks";
+import "./browser.css";
 
 /** How often the extension status refreshes while the page is open. */
 const REFRESH_MS = 2_000;

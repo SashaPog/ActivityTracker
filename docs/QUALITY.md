@@ -214,3 +214,5 @@ The second one compares a hash of all files with the last state that passed, so 
 ### Git (optional)
 
 `.githooks/pre-commit` runs `check:fast`. It is off until `pnpm hooks:install`. `git commit --no-verify` skips it once.
+
+**Styles by owner (R.17.6).** There is no global `App.css`. Each CSS file sits next to what it styles and is imported by that code: `styles/base.css` and `shell/shell.css` by `App.tsx`; `dashboard/{cards,blocks,timeline,nowbar}.css` by `Dashboard.tsx`; `modules/background/background.css` and `modules/browser/browser.css` by their cards; `settings/{settings,tracking}.css` by `SettingsScreen.tsx`. Sizes and radii come from tokens; the check allows no raw value outside `tokens.css`.

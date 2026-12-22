@@ -1,0 +1,214 @@
+/* Settings */
+
+.settings-card {
+  padding: var(--space-6);
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+}
+
+.settings-card h2 {
+  margin: 0;
+  font-family: var(--font-display);
+  font-size: var(--font-size-heading);
+}
+
+.settings-row {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-3);
+  cursor: pointer;
+}
+
+.settings-row input {
+  margin: 3px 0 0;
+  accent-color: var(--accent);
+}
+
+.settings-label {
+  display: block;
+  font-size: var(--font-size-body);
+  color: var(--text);
+}
+
+.settings-hint,
+.settings-note {
+  display: block;
+  margin: 0;
+  font-size: var(--font-size-label);
+  color: var(--muted);
+}
+
+/* Settings: fields with a control under the label (overlay, task 3.11) */
+
+.settings-field {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+
+.settings-inline {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-3);
+}
+
+.settings-hint.inline {
+  display: inline;
+}
+
+.settings-warning {
+  margin: 0;
+  font-size: var(--font-size-label);
+  color: var(--state-afk);
+}
+
+.settings-field input[type="range"] {
+  max-width: 320px;
+  accent-color: var(--accent);
+}
+
+.control.session-keep {
+  width: 64px;
+  margin: 0 var(--space-1);
+}
+
+.control.hotkey {
+  min-width: 140px;
+  font-family: var(--font-display);
+}
+
+.control[aria-pressed="true"] {
+  border-color: var(--accent);
+}
+
+/* Settings sub-sections (task 3.12) */
+
+.settings-layout {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-6);
+}
+
+.settings-sections {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  width: 180px;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+}
+
+.settings-section {
+  width: 100%;
+  min-height: 40px;
+  padding: 0 var(--space-3);
+  border: 0;
+  border-radius: var(--radius-control);
+  background: transparent;
+  color: var(--muted-control);
+  text-align: left;
+}
+
+.settings-section.current {
+  background: var(--nav-current);
+  color: var(--text-strong);
+  font-weight: 600;
+}
+
+.settings-page {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-5);
+}
+
+.segmented.fit {
+  align-self: flex-start;
+}
+
+.settings-widget {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  padding-top: var(--space-4);
+  border-top: 1px solid var(--border);
+}
+
+.settings-widget-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: var(--space-4);
+}
+
+.settings-order {
+  display: flex;
+  gap: var(--space-1);
+}
+
+.settings-widget-body {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  padding-left: 28px;
+}
+
+.settings-items {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2) var(--space-4);
+}
+
+.settings-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  font-size: var(--font-size-label);
+  color: var(--text-secondary);
+  cursor: pointer;
+}
+
+.settings-chip input {
+  margin: 0;
+  accent-color: var(--accent);
+}
+
+.settings-facts {
+  display: grid;
+  grid-template-columns: max-content 1fr;
+  gap: var(--space-2) var(--space-5);
+  margin: 0;
+  font-size: var(--font-size-body);
+}
+
+.settings-facts dt {
+  color: var(--muted);
+}
+
+.settings-facts dd {
+  margin: 0;
+}
+
+.settings-path {
+  overflow-wrap: anywhere;
+}
+
+/* Settings → About: the licenses (task R.0.8) */
+
+.license-text {
+  max-height: 60vh;
+  margin: 0;
+  padding: var(--space-3);
+  overflow: auto;
+  font-family: var(--font-body);
+  font-size: var(--font-size-fine);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  color: var(--muted);
+  background: var(--bg);
+  border-radius: var(--radius-control);
+}

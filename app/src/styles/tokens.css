@@ -84,6 +84,7 @@
   --font-size-fine: 12px;
   --font-size-label: 13px; /* labels and controls */
   --font-size-body: 14px;
+  --font-size-heading: 17px; /* card and section titles */
   --font-size-title: 30px; /* page title, number of a block */
   --font-size-summary: 44px; /* the summary number */
 
