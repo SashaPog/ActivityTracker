@@ -2,6 +2,7 @@
 #![forbid(unsafe_code)]
 
 mod autostart;
+mod boot;
 mod browser;
 #[cfg(test)]
 mod command_table;
@@ -20,77 +21,15 @@ mod tray;
 #[cfg(test)]
 mod ts_types;
 
-use std::path::Path;
-use std::sync::Mutex;
-
 use tauri::{Manager, RunEvent};
 use tracker_base::flavour::Flavour;
 
 use tracker::Tracker;
 
-/// Log folder inside `app_local_data_dir` (SPEC §10).
-const LOG_DIR: &str = "logs";
-
-/// Logs at info level to the size-rotated `logs/tracker.log` in `dir`, and
-/// to stderr in debug builds (SPEC §10). Without a log file the app runs on.
-fn init_logging(dir: &Path) {
-    use tracing_subscriber::fmt::writer::MakeWriterExt;
-    use tracker_base::logging::{LOG_KEEP_FILES, LOG_MAX_BYTES, RollingFile};
-
-    let builder = tracing_subscriber::fmt()
-        .with_max_level(tracing::Level::INFO)
-        .with_ansi(false)
-        .with_target(false)
-        // Local time with the UTC offset, e.g. 2026-12-09T01:03:39.435+02:00.
-        .with_timer(tracing_subscriber::fmt::time::ChronoLocal::new(
-            "%Y-%m-%dT%H:%M:%S%.3f%:z".to_owned(),
-        ));
-    let file = RollingFile::open(&dir.join(LOG_DIR), "tracker", LOG_MAX_BYTES, LOG_KEEP_FILES);
-    // `try_init`: a subscriber set earlier (tests, embedding) wins.
-    let result = match file {
-        Ok(file) if cfg!(debug_assertions) => builder
-            .with_writer(Mutex::new(file).and(std::io::stderr))
-            .try_init(),
-        Ok(file) => builder.with_writer(Mutex::new(file)).try_init(),
-        Err(e) => {
-            let result = builder.with_writer(std::io::stderr).try_init();
-            tracing::warn!(error = %e, "log file unavailable");
-            result
-        }
-    };
-    if result.is_ok() {
-        tracker_base::logging::log_panics();
-        tracing::info!(version = env!("CARGO_PKG_VERSION"), "app starting");
-    }
-}
-
 /// Shown when a debug build has the prod identifier (SPEC §0).
 const REFUSED_START: &str = "This debug build has the prod identifier, so it would write to the \
 data you use daily. Start development builds with `pnpm tauri dev`, which uses \
 tauri.dev.conf.json (the dev flavour).";
-
-/// Backs the DB up if this build is new to it (SPEC §10.1). On failure the
-/// app stops before anything opens the DB.
-fn backup_or_exit(dir: &Path, db_path: &Path, version: &str) {
-    match tracker_store::backup::backup_before_upgrade(db_path, version, chrono::Utc::now()) {
-        Ok(Some(path)) => tracing::info!(
-            file = %path.file_name().map(|n| n.to_string_lossy()).unwrap_or_default(),
-            "backup made"
-        ),
-        Ok(None) => {}
-        Err(e) => startup::fail(startup::Step::Backup, &e, dir),
-    }
-}
-
-/// Stores the version that opened the DB, for the next start's backup check.
-fn record_version(tracker: &Tracker, version: &str) {
-    let result = tracker
-        .writer()
-        .and_then(|c| Ok(tracker_store::backup::record_version(&c, version)?));
-    if let Err(e) = result {
-        tracing::warn!(error = %e, "app version not recorded");
-    }
-}
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
@@ -122,46 +61,7 @@ pub fn run() {
         // The tracker owns this process's keyboard/mouse Raw Input
         // registration (SPEC §2.2.1); tao must not register its own.
         .device_event_filter(tauri::DeviceEventFilter::Always)
-        .setup(move |app| {
-            let dir = app.path().app_local_data_dir()?;
-            std::fs::create_dir_all(&dir)?;
-            init_logging(&dir);
-            tracing::info!(flavour = ?flavour, "flavour");
-            app.manage(flavour);
-            let db_path = dir.join(tracker_store::DB_FILE);
-            // Before anything creates it.
-            let had_database = db_path.exists();
-            let version = app.package_info().version.to_string();
-            backup_or_exit(&dir, &db_path, &version);
-            let tracker = Tracker::start(&db_path)
-                .unwrap_or_else(|e| startup::fail(startup::Step::Open, &e, &dir));
-            record_version(&tracker, &version);
-            app.manage(tracker);
-            autostart::enable_for_new_install(flavour, had_database, |on| {
-                autostart::apply(app.handle(), on)
-            });
-            browser::init(app.handle(), flavour, &dir);
-            app.manage(overlay::Overlay::default());
-            if let Some(tracker) = app.try_state::<Tracker>()
-                && let Ok(conn) = tracker.live_reader()
-            {
-                overlay::init(app.handle(), &conn);
-            }
-            app.manage(live::LiveDetail::default());
-            live::spawn_emitter(app.handle().clone());
-            app.manage(tracking::Shown::default());
-            tray::create(app.handle())?;
-            // Shows a pause restored from the DB in the tray.
-            tracking::sync(app.handle());
-            // The window is not created from the config (`create: false`):
-            // an autostart launch stays in the tray.
-            if autostart::starts_minimized(std::env::args()) {
-                tracing::info!("started minimized");
-            } else {
-                tray::open_dashboard(app.handle());
-            }
-            Ok(())
-        })
+        .setup(move |app| boot::start(app, flavour))
         .invoke_handler(handler::commands())
         .build(context)
         .expect("error while building tauri application");

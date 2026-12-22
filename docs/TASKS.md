@@ -3,7 +3,7 @@
 
 > **Handoff (2026-12-22).**
 > - **Where we are:** phases 1–5 are done; 0.5.0 is released (tag `v0.5.0`). The refactor is running: R.0–R.3 and the plan (R.9) are done and approved. Nothing after 0.4.1 is pushed.
-> - **Next:** step 5 is done (R.15.1–R.15.6: measurements, module table and host, signal bits, a pipe that can stop, Browser and Video, Background layers). Step 6 (R.16) follows when the owner says so. The Overlay is a module in the table but keeps its own switch (`overlay.enabled`): it is not on the Modules page.
+> - **Next:** step 5 is done (R.15.1–R.15.6: measurements, module table and host, signal bits, a pipe that can stop, Browser and Video, Background layers). Step 6 (R.16.1–R.16.3) is done; step 7 (R.17) follows when the owner says so. The Overlay is a module in the table but keeps its own switch (`overlay.enabled`): it is not on the Modules page.
 > - **Dev** (Dec 19): its database was restored with `pnpm db:copy-prod` (F.1.3); dev starts. Step 5 of the refactor can use it. The owner's other findings from testing 0.5.1 are F.1.1–F.1.2, the state filter in 7.5, P.5 and two ideas in `docs/IDEAS.md`.
 > - **Refactor:** steps 1–4 are done (R.10–R.14: crates, the Collector in parts, one settings table, reading) and 0.5.1 is cut (R.14.5), not pushed. The owner has used it on prod for about a week (Dec 22). Dev next to prod for a few hours was not done for 0.5.1 and moves to the end of the refactor, before 0.5.2 is installed (owner, Dec 22; R.19.4).
 > - **Order (owner, Dec 19; replaces Dec 13):** F.1.3 (dev starts again) → DS.1 (done) → steps 5–8 and loose ends (R.15–R.19; the refactor keeps the looks, the new design is not mixed in), with F.1.2 any time before 0.5.2 and F.1.1 after R.17.5 → guide against the final code (D.2) → release 0.5.2 → testing (T.1) → the other fixes (F.1) → the new look (DS.2; place confirmed by the owner, Dec 22) → phase 6 → phase 7 → polish → MVP. Phases 6 and 7 build their screens from the DS.1 mockups. The sections of this file keep their old places.
@@ -467,7 +467,7 @@ R.15.7 (privacy as a module) was dropped in 6.0: privacy is always on (§6.7).
   *Baseline:* −6: `LIVE_EVENT`, `TRACKING_EVENT`, `MAX_STRIP_DAYS`, `MAX_TOP_LIMIT`, `ErrorCode` (C14), `statsBlockDetail` (S8).
   *Done when:* a renamed command or argument makes `check:all` fail; all tests green, `check:all` passes.
   *Left out:* "core types are sent as they are" (the DTO copies `RangeDto`, `BlockTotalsDto`, `StripBarDto`, `TopEntryDto`, …): they need serde and `ts-rs` in `tracker-stats` and `tracker-base`, which touches the crate walls; owner to decide.
-- [ ] **R.16.3 Startup steps and tray (S4, T2, S9, S11, R9).** M. Startup is a list of named steps.
+- [x] **R.16.3 Startup steps and tray (S4, T2, S9, S11, R9).** M. Startup is a list of named steps.
   *Baseline:* −8: `run` (S4); `create`, `dev_icon`, `open_dashboard` and the file size of `tray.rs` (S9, R9, C16, S11); three small ones in `browser.rs`, `build.rs`, `main.rs` (C16).
   *Done when:* tests cover the order and each failing step; all tests green, `check:all` passes.
 

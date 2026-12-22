@@ -180,7 +180,7 @@ The overlay and stats read their own settings from the database when needed. The
 
 ## 7. Start and stop
 
-**Start** (`run` in `lib.rs`): single-instance check → data folder → log → backup if the version changed → migrate and start the tracker → store the version → autostart for a new install → browser registration and pipe → overlay → emitter → tray → dashboard, unless started minimized.
+**Start** (a list of named steps in `boot/steps.rs`, run by `boot.rs`; the first step that fails ends the start and is logged by name): single-instance check → data folder → log → backup if the version changed → migrate and start the tracker → store the version → autostart for a new install → browser registration and pipe → overlay → emitter → tray → dashboard, unless started minimized.
 
 **Stop:** `RunEvent::Exit` takes the runtime out of its mutex and stops it: events window, sampler, then a final flush by the collector.
 
@@ -200,7 +200,7 @@ Features are wired by direct calls, not registered anywhere. These are the place
 | What | Where |
 |---|---|
 | Signal sources | Fields of `Win32HeartbeatSource` (`tracker-win`, `sampler.rs`) and of `Heartbeat` (`model/heartbeat.rs`) |
-| Services | Setup in `run` (`lib.rs`) |
+| Services | Setup in a step of `boot/steps.rs` |
 | Commands | `generate_handler!` (`handler.rs`); each also in `command_names.rs`, from which the build makes its permission, and in the capability of the window that uses it. Tests compare the three |
 | Kinds, states, layers | Enums in `model/` and `CHECK` constraints in migration 001 |
 | Overlay widgets | `WidgetId` and a `match` in each overlay module, in Rust and TypeScript |

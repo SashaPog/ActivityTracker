@@ -11,10 +11,10 @@
 
 | File | Job |
 | --- | --- |
-| `lib.rs` | Start and end, in order |
+| `lib.rs`, `boot.rs`, `boot/steps.rs` | Start and end; the start is a list of named steps |
 | `sources.rs` | Plugs sources and stages into the engine |
 | `tracker.rs` | The running tracker and its database connections |
-| `handler.rs`, `commands/` | What the user interface may ask |
+| `handler.rs`, `command_table.rs` (tests), `commands/` | What the user interface may ask |
 | `live.rs` | Sends the live time to the open windows, every second |
 | `overlay.rs`, `overlay/` | Opens and places the panels |
 | `tray.rs`, `tracking.rs` | Icon, menu, pause |

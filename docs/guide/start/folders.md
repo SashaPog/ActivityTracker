@@ -33,7 +33,7 @@
 | which tab a browser window shows | `crates/tracker-browser/src/tabs.rs` |
 | the database tables | `crates/tracker-store/src/migrations/` |
 | what counts as used time | `crates/tracker-stats/src/counted.rs` |
-| what happens at program start | `app/src-tauri/src/lib.rs`, function `run` |
+| what happens at program start | `app/src-tauri/src/boot/steps.rs`, the list `steps` |
 | the dashboard page | `app/src/dashboard/Dashboard.tsx` |
 | colors and sizes | `app/src/styles/tokens.css` |
 

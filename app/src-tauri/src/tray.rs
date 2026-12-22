@@ -10,27 +10,27 @@
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::thread;
 
-use chrono::{Local, TimeZone};
-use rusqlite::Connection;
+use chrono::Local;
 use tauri::image::Image;
 use tauri::menu::{Menu, MenuEvent, MenuItem, PredefinedMenuItem, Submenu};
 use tauri::tray::{MouseButton, MouseButtonState, TrayIcon, TrayIconBuilder, TrayIconEvent};
 use tauri::{AppHandle, Manager, WebviewWindowBuilder, Wry};
 use tracker_base::flavour::Flavour;
-use tracker_base::live::LiveSnapshot;
 use tracker_base::pause::Pause;
-use tracker_stats::{NowLabel, TodayParts, stats_summary};
 
 use crate::Tracker;
-use crate::commands::CommandError;
 
 /// The dashboard window's label (the first window in `tauri.conf.json`).
 pub const MAIN_WINDOW: &str = "main";
 const TRAY_ID: &str = "tray";
 /// Tooltip shown before the first refresh, or when stats are unavailable.
 const APP_NAME: &str = "Activity Tracker";
-/// Windows truncates tray tooltips to 127 UTF-16 units.
-const TOOLTIP_MAX_CHARS: usize = 120;
+
+mod icons;
+mod tooltip;
+
+use icons::{dev_icon, paused_icon};
+use tooltip::{tooltip_in, with_label};
 
 mod id {
     pub const OPEN: &str = "open";
@@ -49,41 +49,41 @@ struct TrayState {
     paused_icon: Option<Image<'static>>,
 }
 
-/// Creates the tray icon with its menu. Resume is enabled while paused.
-pub fn create(app: &AppHandle) -> tauri::Result<TrayIcon> {
-    let open = MenuItem::with_id(app, id::OPEN, "Open dashboard", true, None::<&str>)?;
+/// The tray menu. Resume is enabled while paused.
+fn menu(app: &AppHandle) -> tauri::Result<(Menu<Wry>, MenuItem<Wry>)> {
+    let item = |id: &str, text: &str, enabled: bool| {
+        MenuItem::with_id(app, id, text, enabled, None::<&str>)
+    };
     let pause = Submenu::with_id_and_items(
         app,
         "pause",
         "Pause",
         true,
         &[
-            &MenuItem::with_id(app, id::PAUSE_15, "15 min", true, None::<&str>)?,
-            &MenuItem::with_id(app, id::PAUSE_30, "30 min", true, None::<&str>)?,
-            &MenuItem::with_id(app, id::PAUSE_60, "1 h", true, None::<&str>)?,
-            &MenuItem::with_id(
-                app,
-                id::PAUSE_UNTIL_RESUMED,
-                "Until resumed",
-                true,
-                None::<&str>,
-            )?,
+            &item(id::PAUSE_15, "15 min", true)?,
+            &item(id::PAUSE_30, "30 min", true)?,
+            &item(id::PAUSE_60, "1 h", true)?,
+            &item(id::PAUSE_UNTIL_RESUMED, "Until resumed", true)?,
         ],
     )?;
-    let resume = MenuItem::with_id(app, id::RESUME, "Resume", false, None::<&str>)?;
-    let quit = MenuItem::with_id(app, id::QUIT, "Quit", true, None::<&str>)?;
+    let resume = item(id::RESUME, "Resume", false)?;
+    let separator = PredefinedMenuItem::separator(app)?;
     let menu = Menu::with_items(
         app,
         &[
-            &open,
-            &PredefinedMenuItem::separator(app)?,
+            &item(id::OPEN, "Open dashboard", true)?,
+            &separator,
             &pause,
             &resume,
-            &PredefinedMenuItem::separator(app)?,
-            &quit,
+            &separator,
+            &item(id::QUIT, "Quit", true)?,
         ],
     )?;
+    Ok((menu, resume))
+}
 
+/// The tray icon of the running flavour, and the paused one made from it.
+fn icons(app: &AppHandle) -> (Option<Image<'static>>, Option<Image<'static>>) {
     let dev = flavour(app) == Flavour::Dev;
     let icon = app.default_window_icon().map(|i| {
         if dev {
@@ -92,13 +92,17 @@ pub fn create(app: &AppHandle) -> tauri::Result<TrayIcon> {
             i.clone().to_owned()
         }
     });
-    let paused_icon = icon.as_ref().map(|i| {
-        Image::new_owned(
-            paused_icon(i.rgba(), i.width(), i.height()),
-            i.width(),
-            i.height(),
-        )
+    let paused = icon.as_ref().map(|i| {
+        let rgba = paused_icon(i.rgba(), i.width(), i.height());
+        Image::new_owned(rgba, i.width(), i.height())
     });
+    (icon, paused)
+}
+
+/// Creates the tray icon with its menu.
+pub fn create(app: &AppHandle) -> tauri::Result<TrayIcon> {
+    let (menu, resume) = menu(app)?;
+    let (icon, paused_icon) = icons(app);
     let mut builder = TrayIconBuilder::with_id(TRAY_ID)
         .tooltip(with_label(flavour(app), APP_NAME))
         .menu(&menu)
@@ -192,7 +196,7 @@ pub fn open_dashboard(app: &AppHandle) {
         tracing::error!("no dashboard window in the config");
         return;
     };
-    match WebviewWindowBuilder::from_config(app, config).and_then(|b| b.build()) {
+    match WebviewWindowBuilder::from_config(app, config).and_then(WebviewWindowBuilder::build) {
         Ok(window) => {
             let _ = window.set_focus();
             tracing::info!("dashboard opened");
@@ -231,14 +235,6 @@ fn flavour(app: &AppHandle) -> Flavour {
     app.try_state::<Flavour>().map_or(Flavour::Prod, |f| *f)
 }
 
-/// `text` with the flavour's marker in front: "DEV · Today: …".
-pub fn with_label(flavour: Flavour, text: &str) -> String {
-    match flavour.label() {
-        Some(label) => format!("{label} · {text}"),
-        None => text.to_owned(),
-    }
-}
-
 fn tooltip_now(app: &AppHandle) -> String {
     let Some(tracker) = app.try_state::<Tracker>() else {
         return APP_NAME.to_owned();
@@ -256,356 +252,5 @@ fn tooltip_now(app: &AppHandle) -> String {
             tracing::warn!(error = %e, "tray tooltip failed");
             APP_NAME.to_owned()
         }
-    }
-}
-
-/// The tooltip for "today" (at `now_ms`) in `tz`: stored used time up to
-/// the snapshot's settled point plus the live (incl. pending) used time
-/// after it. Without a snapshot (tracker not running) only stored time
-/// counts. While paused it names the pause instead of what is in front.
-pub fn tooltip_in<Tz: TimeZone>(
-    conn: &Connection,
-    tz: &Tz,
-    snap: Option<&LiveSnapshot>,
-    now_ms: i64,
-    pause: Option<Pause>,
-) -> Result<String, CommandError> {
-    let today = TodayParts::at(conn, tz, now_ms, snap)?;
-    let used = today.totals(&stats_summary(conn, today.stored)?).used_ms();
-    if let Some(p) = pause {
-        return Ok(paused_text(used, p, now_ms));
-    }
-    let now = today.live.and_then(|l| l.now).map(|n| n.label);
-    Ok(tooltip_text(used, now.as_ref()))
-}
-
-/// "Today: 5 h 12 min used · paused, 12 min left" (or "until resumed").
-pub fn paused_text(used_ms: i64, pause: Pause, now_ms: i64) -> String {
-    let rest = match pause {
-        // Rounded up: "1 min left" until the very end.
-        Pause::Until(t) => {
-            let left_ms = t.saturating_sub(now_ms).max(0);
-            let minutes = (left_ms + 59_999) / 60_000;
-            format!("paused, {} left", format_duration(minutes * 60_000))
-        }
-        Pause::UntilResumed => "paused until resumed".to_owned(),
-    };
-    format!("Today: {} used · {rest}", format_duration(used_ms))
-}
-
-/// "Today: 5 h 12 min used · now: Chrome". Names only, never titles.
-pub fn tooltip_text(used_ms: i64, now: Option<&NowLabel>) -> String {
-    let mut text = format!("Today: {} used", format_duration(used_ms));
-    if let Some(label) = now {
-        let name = match label {
-            NowLabel::App(name) | NowLabel::Alias(name) => name.as_str(),
-            NowLabel::Private => "Private time",
-            NowLabel::Desktop => "Desktop",
-            NowLabel::Away(_) => "Away",
-        };
-        text.push_str(" · now: ");
-        text.push_str(name);
-    }
-    if text.chars().count() > TOOLTIP_MAX_CHARS {
-        text = text.chars().take(TOOLTIP_MAX_CHARS - 1).collect();
-        text.push('…');
-    }
-    text
-}
-
-/// The paused tray icon: `rgba` (`width` × `height`) greyed and dimmed,
-/// with a white pause sign on a dark badge in the lower right corner.
-pub fn paused_icon(rgba: &[u8], width: u32, height: u32) -> Vec<u8> {
-    let (w, h) = (width as usize, height as usize);
-    let mut out = rgba.to_vec();
-    for px in out.as_chunks_mut::<4>().0 {
-        let lum = (u32::from(px[0]) * 30 + u32::from(px[1]) * 59 + u32::from(px[2]) * 11) / 100;
-        // Dimmed to 60 %; fits in u8 since lum <= 255.
-        let grey = u8::try_from(lum * 3 / 5).unwrap_or(u8::MAX);
-        px[0] = grey;
-        px[1] = grey;
-        px[2] = grey;
-    }
-    // Badge: the lower right 55 % square; bars inside it.
-    let side = w.min(h) * 55 / 100;
-    let (bx, by) = (w - side, h - side);
-    let bar_w = (side * 22 / 100).max(1);
-    let gap = (side * 16 / 100).max(1);
-    let bar_h = side * 60 / 100;
-    let bars_x = bx + (side - 2 * bar_w - gap) / 2;
-    let bars_y = by + (side - bar_h) / 2;
-    for y in by..h {
-        for x in bx..w {
-            let in_bar = (bars_y..bars_y + bar_h).contains(&y)
-                && ((bars_x..bars_x + bar_w).contains(&x)
-                    || (bars_x + bar_w + gap..bars_x + 2 * bar_w + gap).contains(&x));
-            let color = if in_bar {
-                [255, 255, 255]
-            } else {
-                [24, 27, 34]
-            };
-            let i = (y * w + x) * 4;
-            if let Some(px) = out.get_mut(i..i + 4) {
-                px.copy_from_slice(&[color[0], color[1], color[2], 255]);
-            }
-        }
-    }
-    out
-}
-
-/// The dev tray icon: `rgba` recoloured orange by brightness (alpha kept),
-/// so a dev build is told apart from prod at a glance.
-pub fn dev_icon(rgba: &[u8]) -> Vec<u8> {
-    const DARK: [u32; 3] = [70, 38, 6];
-    const LIGHT: [u32; 3] = [255, 176, 48];
-    let mut out = rgba.to_vec();
-    for px in out.as_chunks_mut::<4>().0 {
-        let lum = (u32::from(px[0]) * 30 + u32::from(px[1]) * 59 + u32::from(px[2]) * 11) / 100;
-        for c in 0..3 {
-            let v = (DARK[c] * (255 - lum) + LIGHT[c] * lum) / 255;
-            px[c] = u8::try_from(v).unwrap_or(u8::MAX);
-        }
-    }
-    out
-}
-
-/// Same format as the UI's `formatDuration`: "42 s", "12 min", "5 h 12 min".
-fn format_duration(ms: i64) -> String {
-    let total_s = ms.max(0) / 1000;
-    if total_s < 60 {
-        return format!("{total_s} s");
-    }
-    let (h, min) = (total_s / 3600, (total_s % 3600) / 60);
-    if h > 0 {
-        format!("{h} h {min} min")
-    } else {
-        format!("{min} min")
-    }
-}
-
-#[cfg(test)]
-mod tests {
-    use chrono::{FixedOffset, NaiveDate};
-    use tracker_base::live::{CurrentFocus, LivePiece};
-    use tracker_base::model::{AppId, AwayReason, Layer, SampleKey, State};
-
-    use super::*;
-
-    #[test]
-    fn duration_matches_ui_format() {
-        assert_eq!(format_duration(-5), "0 s");
-        assert_eq!(format_duration(42_999), "42 s");
-        assert_eq!(format_duration(60_000), "1 min");
-        assert_eq!(format_duration(12 * 60_000 + 59_000), "12 min");
-        assert_eq!(format_duration((5 * 60 + 12) * 60_000), "5 h 12 min");
-        assert_eq!(format_duration(3_600_000), "1 h 0 min");
-    }
-
-    #[test]
-    fn text_names_the_current_label() {
-        let used = (5 * 60 + 12) * 60_000;
-        assert_eq!(tooltip_text(used, None), "Today: 5 h 12 min used");
-        let cases = [
-            (NowLabel::App("Chrome".into()), "Chrome"),
-            (NowLabel::Alias("Work".into()), "Work"),
-            (NowLabel::Private, "Private time"),
-            (NowLabel::Desktop, "Desktop"),
-            (NowLabel::Away(AwayReason::Lock), "Away"),
-        ];
-        for (label, name) in cases {
-            assert_eq!(
-                tooltip_text(used, Some(&label)),
-                format!("Today: 5 h 12 min used · now: {name}")
-            );
-        }
-    }
-
-    #[test]
-    fn long_names_are_cut_to_the_tooltip_limit() {
-        let text = tooltip_text(0, Some(&NowLabel::Alias("x".repeat(300))));
-        assert_eq!(text.chars().count(), TOOLTIP_MAX_CHARS);
-        assert!(text.ends_with('…'));
-    }
-
-    fn key(state: State, app: Option<AppId>, private: bool) -> SampleKey {
-        SampleKey {
-            layer: Layer::Main,
-            state,
-            app_id: app,
-            title_id: None,
-            url_id: None,
-            site_id: None,
-            alias_id: None,
-            private,
-            away_reason: None,
-        }
-    }
-
-    #[test]
-    fn today_is_stored_plus_live_time_without_double_counting() {
-        let conn = tracker_store::open_in_memory().expect("db");
-        let code = tracker_store::upsert_app(&conn, "code.exe", None, 0).expect("app");
-        conn.execute(
-            "UPDATE apps SET display_name = 'VS Code' WHERE id = ?1",
-            [code.0],
-        )
-        .expect("name");
-        let tz = FixedOffset::east_opt(2 * 3600).expect("offset");
-        let day = NaiveDate::from_ymd_opt(2026, 12, 9).expect("date");
-        let d = tracker_stats::day_range(&tz, day, 4).expect("day");
-        let t = d.from_ms + 3_600_000;
-        let insert = |start: i64, end: i64, state: &str| {
-            conn.execute(
-                "INSERT INTO segments (start_ms, end_ms, state, app_id) VALUES (?1, ?2, ?3, ?4)",
-                rusqlite::params![start, end, state, code.0],
-            )
-            .expect("segment");
-        };
-        // Yesterday (not today), 1 h active, 10 min away, then a stored
-        // segment reaching past the settled point (clipped).
-        insert(d.from_ms - 600_000, d.from_ms, "active");
-        insert(t - 3_600_000, t - 600_000, "active");
-        insert(t - 600_000, t, "away");
-        insert(t, t + 120_000, "active");
-        let settled = t + 60_000;
-        let snap = LiveSnapshot {
-            settled_ms: settled,
-            now_ms: settled + 90_000,
-            pieces: vec![
-                LivePiece {
-                    start_ms: settled,
-                    end_ms: settled + 60_000,
-                    key: key(State::Active, Some(code), false),
-                    pending: false,
-                },
-                LivePiece {
-                    start_ms: settled + 60_000,
-                    end_ms: settled + 90_000,
-                    key: key(State::Active, Some(code), false),
-                    pending: true,
-                },
-            ],
-            current: Some(CurrentFocus {
-                key: key(State::Active, Some(code), false),
-                since_ms: settled,
-            }),
-            pending_since_ms: Some(settled + 60_000),
-            session: None,
-            bg_watch: Vec::new(),
-            bg_audio: Vec::new(),
-        };
-        // 50 min + 1 min stored, 1 min live, 30 s pending.
-        assert_eq!(
-            tooltip_in(&conn, &tz, Some(&snap), snap.now_ms, None).expect("tooltip"),
-            "Today: 52 min used · now: VS Code"
-        );
-        // No tracker: stored time up to now, no "now".
-        assert_eq!(
-            tooltip_in(&conn, &tz, None, t + 120_000, None).expect("tooltip"),
-            "Today: 52 min used"
-        );
-    }
-
-    #[test]
-    fn private_time_names_no_app() {
-        let conn = tracker_store::open_in_memory().expect("db");
-        let code = tracker_store::upsert_app(&conn, "code.exe", None, 0).expect("app");
-        let tz = FixedOffset::east_opt(0).expect("offset");
-        let d = tracker_stats::day_range(&tz, NaiveDate::from_ymd_opt(2026, 12, 9).expect("d"), 4)
-            .expect("day");
-        let t = d.from_ms + 60_000;
-        let k = key(State::Active, Some(code), true);
-        let snap = LiveSnapshot {
-            settled_ms: t,
-            now_ms: t + 5000,
-            pieces: vec![LivePiece {
-                start_ms: t,
-                end_ms: t + 5000,
-                key: k,
-                pending: false,
-            }],
-            current: Some(CurrentFocus {
-                key: k,
-                since_ms: t,
-            }),
-            pending_since_ms: None,
-            session: None,
-            bg_watch: Vec::new(),
-            bg_audio: Vec::new(),
-        };
-        let text = tooltip_in(&conn, &tz, Some(&snap), t + 5000, None).expect("tooltip");
-        assert_eq!(text, "Today: 5 s used · now: Private time");
-    }
-
-    #[test]
-    fn paused_tooltip_names_the_pause() {
-        let used = (5 * 60 + 12) * 60_000;
-        assert_eq!(
-            paused_text(used, Pause::Until(1_000_000), 1_000_000 - 12 * 60_000),
-            "Today: 5 h 12 min used · paused, 12 min left"
-        );
-        assert_eq!(
-            paused_text(used, Pause::Until(1_000_000), 1_000_000 - 1000),
-            "Today: 5 h 12 min used · paused, 1 min left"
-        );
-        assert_eq!(
-            paused_text(used, Pause::UntilResumed, 0),
-            "Today: 5 h 12 min used · paused until resumed"
-        );
-    }
-
-    #[test]
-    fn paused_tooltip_uses_stored_time_without_now() {
-        let conn = tracker_store::open_in_memory().expect("db");
-        let tz = FixedOffset::east_opt(0).expect("offset");
-        let d = tracker_stats::day_range(&tz, NaiveDate::from_ymd_opt(2026, 12, 9).expect("d"), 4)
-            .expect("day");
-        let text = tooltip_in(
-            &conn,
-            &tz,
-            None,
-            d.from_ms + 1000,
-            Some(Pause::UntilResumed),
-        )
-        .expect("tooltip");
-        assert_eq!(text, "Today: 0 s used · paused until resumed");
-    }
-
-    #[test]
-    fn paused_icon_is_grey_with_a_white_pause_sign() {
-        let (w, h) = (32u32, 32u32);
-        let rgba: Vec<u8> = [91u8, 140, 255, 255].repeat((w * h) as usize);
-        let out = paused_icon(&rgba, w, h);
-        assert_eq!(out.len(), rgba.len());
-        let px = |x: usize, y: usize| &out[(y * 32 + x) * 4..(y * 32 + x) * 4 + 4];
-        let top_left = px(2, 2);
-        assert!(
-            top_left[0] == top_left[1] && top_left[1] == top_left[2],
-            "grey"
-        );
-        assert!(top_left[0] < 140, "dimmed");
-        // Badge: x, y in 15..32; bars 3 px wide at x 19..22 and 24..27,
-        // y 18..28.
-        assert_eq!(px(20, 24), &[255, 255, 255, 255], "left bar");
-        assert_eq!(px(25, 24), &[255, 255, 255, 255], "right bar");
-        assert_eq!(px(23, 24), &[24, 27, 34, 255], "gap between bars");
-        assert_eq!(px(20, 16), &[24, 27, 34, 255], "above the bars");
-        assert_eq!(px(16, 16), &[24, 27, 34, 255], "badge corner");
-    }
-
-    #[test]
-    fn dev_builds_are_marked() {
-        assert_eq!(
-            with_label(Flavour::Prod, "Today: 1 min used"),
-            "Today: 1 min used"
-        );
-        assert_eq!(
-            with_label(Flavour::Dev, "Today: 1 min used"),
-            "DEV · Today: 1 min used"
-        );
-        let blue = [91u8, 140, 255, 200];
-        let out = dev_icon(&blue);
-        assert!(out[0] > out[2], "orange, not blue: {out:?}");
-        assert_eq!(out[3], 200, "alpha kept");
     }
 }

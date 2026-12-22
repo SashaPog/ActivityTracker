@@ -8,7 +8,7 @@
 
 ## Start, in order
 
-All of this is in the function `run` in `app/src-tauri/src/lib.rs`.
+The flavour check and the single-instance check are in the function `run` in `app/src-tauri/src/lib.rs`. The rest is a list of named steps in `app/src-tauri/src/boot/steps.rs`; `boot.rs` runs them one after the other. If a step fails, the ones after it never run, and the log says which one failed.
 
 1. **Which flavour am I?** Prod or dev. A debug build with the prod identity stops here.
 2. **Am I the only one?** If the app already runs, that one shows its dashboard and this one ends.
@@ -26,17 +26,16 @@ Step 5 can change the database. A backup made after that would be useless.
 
 ## When the database can't be opened
 
-`app/src-tauri/src/lib.rs`:
+`app/src-tauri/src/boot/steps.rs`:
 
 ```rust
-            backup_or_exit(&dir, &db_path, &version);
-            let tracker = Tracker::start(&db_path)
-                .unwrap_or_else(|e| startup::fail(startup::Step::Open, &e, &dir));
+    let tracker =
+        Tracker::start(&b.db_path()).map_err(|e| Failure::Database(startup::Step::Open, e))?;
 ```
 
-- `backup_or_exit` makes the copy, or ends the app with a message.
 - `Tracker::start` opens the file and starts the threads.
-- `unwrap_or_else(…)`: if that failed, call `fail`. It shows a window that says what happened, that nothing was changed, and what to do. Then the app ends.
+- `map_err(…)`: if that failed, the step returns a `Failure::Database`, and `?` ends the step there. The backup step before it does the same.
+- `start` in the same file sees that failure and calls `startup::fail`. It shows a window that says what happened, that nothing was changed, and what to do. Then the app ends.
 
 ## Closing the dashboard is not the end
 

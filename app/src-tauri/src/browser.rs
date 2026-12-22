@@ -189,8 +189,7 @@ pub fn init(app: &AppHandle, flavour: Flavour, data_dir: &Path) {
     let host_src = app
         .path()
         .resource_dir()
-        .map(|d| d.join(HOST_EXE))
-        .unwrap_or_else(|_| PathBuf::from(HOST_EXE));
+        .map_or_else(|_| PathBuf::from(HOST_EXE), |d| d.join(HOST_EXE));
     let on = module_on(app);
     // Off: no registry key, no manifest, no pipe, no thread.
     let registered = if on {
