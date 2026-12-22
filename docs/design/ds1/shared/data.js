@@ -122,6 +122,15 @@
     "youtube.com": "youtube.com/watch?v=Z0sW4b3k5vE",
     "mail.google.com": "mail.google.com/mail/u/0/#inbox",
   };
+  /* Single pages, where the site has more than one. */
+  DS.pageUrls = {
+    "Issues · ActivityTracker": "github.com/owner/ActivityTracker/issues",
+    "Pull requests · ActivityTracker": "github.com/owner/ActivityTracker/pulls",
+    "tauri::Window — Rust": "docs.rs/tauri/latest/tauri/window/struct.Window.html",
+    "Aion 2 — new class guide": "youtube.com/watch?v=a2ClassGuide",
+    "Video essay": "youtube.com/watch?v=v1deoEssay0",
+  };
+  DS.urlOf = (site, title) => DS.pageUrls[title] || DS.urls[site] || site;
   DS.genres = { "youtube.com": "Science & Technology" };
 
   /* Browsers known to the app (Settings → Tracking). */

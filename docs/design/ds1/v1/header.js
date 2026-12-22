@@ -12,26 +12,41 @@
     const days = DS.rangeDays(S.range, S.iso);
     if (S.range === "day") return S.iso === DS.todayIso ? "Today" : S.iso === DS.addDays(DS.todayIso, -1) ? "Yesterday" : DS.longDate(S.iso).replace(/, \d{4}$/, "");
     if (S.range === "week") return containsToday() ? "This week" : `${DS.shortDate(days[0])} – ${DS.shortDate(days[6])}`;
+    if (S.range === "custom") return `${DS.shortDate(days[0])} – ${DS.shortDate(days[days.length - 1])}`;
     return containsToday() ? "This month" : `${DS.MONTHS[DS.date(S.iso).getUTCMonth()]} ${S.iso.slice(0, 4)}`;
   }
   function dateLine() {
     const days = DS.rangeDays(S.range, S.iso);
     if (S.range === "day") return DS.longDate(S.iso);
     if (S.range === "week") return `${DS.longDate(days[0]).replace(/, \d{4}$/, "")} – ${DS.longDate(days[6])}`;
-    return `${DS.shortDate(days[0])} – ${DS.shortDate(days[days.length - 1])}, ${S.iso.slice(0, 4)}`;
+    const count = S.range === "custom" ? ` · ${days.length} ${days.length === 1 ? "day" : "days"}` : "";
+    return `${DS.shortDate(days[0])} – ${DS.shortDate(days[days.length - 1])}, ${days[0].slice(0, 4)}${count}`;
   }
 
   V.header = function (opts) {
     const seg = (key, vals) =>
       `<div class="seg" role="group">${vals.map(([v, l]) => `<button data-act="set" data-key="${key}" data-val="${v}" aria-pressed="${S[key] === v}">${l}</button>`).join("")}</div>`;
+    const ranges = seg("range", [["day", "Day"], ["week", "Week"], ["month", "Month"]]).replace("</div>", `<button data-act="custom" aria-pressed="${S.range === "custom"}" title="Pick the first and the last day">Custom</button></div>`);
     const levels = opts.levels ? seg("level", [["compact", "Compact"], ["intermediate", "Intermediate"], ["detailed", "Detailed"]]) : "";
     const note = DS.dayStartHour ? `<span>· day starts at ${DS.hhmm(DS.dayStartHour * 3600)}</span>` : "";
     return `<header class="topbar"><div><h1 class="title">${opts.title || title()}</h1>
       <div class="subtitle"><button class="date-btn" data-act="cal" title="Pick a day, week or month">${DS.icon("calendar", 14)}${dateLine()}</button>${note}</div></div>
-      <div class="controls">${opts.ranges === false ? "" : seg("range", [["day", "Day"], ["week", "Week"], ["month", "Month"]])}
+      <div class="controls">${opts.ranges === false ? "" : ranges}
       <button class="btn icon-btn" data-act="step" data-d="-1" aria-label="Earlier">${DS.icon("prev", 16)}</button>
       <button class="btn icon-btn" data-act="step" data-d="1" aria-label="Later" ${containsToday() ? "disabled" : ""}>${DS.icon("next", 16)}</button>
       <button class="btn" data-act="today" ${containsToday() ? "disabled" : ""}>Today</button>${levels}</div></header>`;
+  };
+
+  /* Moves the custom period by its own length; it never ends after today. */
+  function shiftCustom(n) {
+    const { from, to } = DS.custom;
+    const len = DS.daysBetween(from, to).length;
+    const end = n === Infinity || DS.addDays(to, n) > DS.todayIso ? DS.todayIso : DS.addDays(to, n);
+    V.setCustom(DS.addDays(end, 1 - len), end);
+  }
+  V.setCustom = function (from, to) {
+    Object.assign(S, { range: "custom", custom: { from, to }, iso: to });
+    V.render();
   };
 
   Object.assign(V.actions, {
@@ -45,6 +60,7 @@
       const d = Number(el.dataset.d);
       if (S.range === "day") S.iso = DS.addDays(S.iso, d);
       else if (S.range === "week") S.iso = DS.addDays(S.iso, d * 7);
+      else if (S.range === "custom") return shiftCustom(d * DS.daysBetween(DS.custom.from, DS.custom.to).length);
       else {
         const x = DS.date(S.iso.slice(0, 8) + "01");
         x.setUTCMonth(x.getUTCMonth() + d);
@@ -55,10 +71,14 @@
     },
     today() {
       S.iso = DS.todayIso;
+      if (S.range === "custom") return shiftCustom(Infinity);
       V.render();
     },
     cal(el) {
-      V.datePicker(el);
+      V.datePicker(el, S.range === "custom");
+    },
+    custom(el) {
+      V.datePicker(el, true);
     },
   });
 

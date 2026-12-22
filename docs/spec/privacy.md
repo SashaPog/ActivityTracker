@@ -92,6 +92,7 @@ Privacy is part of the core, not a module: there is no switch (decided in 6.0). 
 Needs the PIN when one is set.
 
 - Rules table (type, pattern, level, alias, record duration), add/edit/delete, and the test box (§6.2).
+- The add-rule form has the same search in the recorded history as the category rules (§9.5): a pick fills in type and pattern (app, `domain`, or `url` for one page), and the form shows what it covers now. Without the PIN it finds no Hidden names.
 - "Also apply to past data" for a new Alias or Ignore rule (§6.3).
 - Aliases list (name, category).
 - Apps never recorded (the `app` → Ignore rules).

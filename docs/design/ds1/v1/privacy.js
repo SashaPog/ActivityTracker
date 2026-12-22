@@ -11,18 +11,13 @@
   function testBox() {
     return `<div class="row"><input type="search" class="grow" data-ptest placeholder="Test: type an address, a window title or an app (reddit.com/r/rust, Obsidian.exe)"></div><div class="test-out" data-ptest-out></div>`;
   }
-  function matchRule(r, q) {
-    const host = q.split("/")[0].toLowerCase();
-    if (r.type === "app") return q.toLowerCase() === r.pat.toLowerCase();
-    if (r.type === "title") return q.toLowerCase().includes(r.pat.toLowerCase());
-    if (r.type === "url") return q === r.pat;
-    return r.pat.startsWith("*.") ? host === r.pat.slice(2) || host.endsWith(r.pat.slice(1)) : host === r.pat;
-  }
+  /* The typed text may be any of these. */
+  const typedAs = (q) => ({ exe: q, title: q, url: q, site: q.split("/")[0] });
   function testOut(q) {
     if (!q) return "";
     const rank = { url: 0, domain: 1, title: 2, app: 3 };
     const prio = { ignore: 0, alias: 1, hidden: 2 };
-    const hits = DS.privacyRules.filter((r) => matchRule(r, q)).sort((a, b) => rank[a.type] - rank[b.type] || (a.type === "domain" ? b.pat.length - a.pat.length : 0) || prio[a.level] - prio[b.level]);
+    const hits = DS.privacyRules.filter((r) => V.privacyMatches(r, typedAs(q))).sort((a, b) => rank[a.type] - rank[b.type] || (a.type === "domain" ? b.pat.length - a.pat.length : 0) || prio[a.level] - prio[b.level]);
     if (!hits.length) return `<div class="test-win">No rule matches: recorded as usual.</div>`;
     const [w, ...rest] = hits;
     return `<div class="test-win">Wins: <span class="chip ${w.level}">${LV[w.level]}</span> ${TYPE[w.type]} <span class="mono">${DS.esc(w.pat)}</span>${w.alias ? ` → “${DS.esc(w.alias)}”` : ""}</div>${rest.length ? `<div class="faint">Also matches: ${rest.map((r) => `${LV[r.level]} <span class="mono">${DS.esc(r.pat)}</span>`).join(", ")}</div>` : ""}`;

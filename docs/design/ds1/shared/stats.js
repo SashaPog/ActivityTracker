@@ -52,6 +52,8 @@
     }
   }
 
+  DS.ruleMatches = matches;
+
   /* An activity from free input (the test box) or a segment. */
   DS.activityOf = (seg) => {
     const app = seg.app ? DS.apps[seg.app] : null;
@@ -59,7 +61,7 @@
       exe: app && app.exe,
       kind: app && app.kind,
       site: seg.site,
-      url: DS.urls[seg.site] || seg.site,
+      url: DS.urlOf(seg.site, seg.title),
       title: seg.title,
       genre: DS.genres[seg.site],
     };

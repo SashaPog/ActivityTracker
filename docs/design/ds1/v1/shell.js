@@ -24,6 +24,7 @@
   function apply() {
     document.documentElement.dataset.theme = S.theme;
     DS.empty = S.empty;
+    if (S.custom) DS.custom = S.custom;
     DS.view.catsOn = S.catsOn;
   }
 
@@ -61,25 +62,33 @@
   };
 
   /* ---- render ---- */
+  /* A new wrapper each time, so listeners of the last render go with it. */
+  function paint(host, scr) {
+    host.innerHTML = `<div class="screen">${scr.render()}</div>`;
+    scr.mount && scr.mount(host.firstChild);
+  }
   V.render = function () {
     apply();
+    V.hideTip();
     document.getElementById("proto").innerHTML = protoBar();
     const outside = OUTSIDE.some(([k]) => k === S.screen);
     document.getElementById("app").hidden = outside;
     document.getElementById("outside").hidden = !outside;
     const scr = V.screens[S.screen] || V.screens.dashboard;
     if (outside) {
-      document.getElementById("outside").innerHTML = scr.render();
-      scr.mount && scr.mount(document.getElementById("outside"));
-      return;
+      return paint(document.getElementById("outside"), scr);
     }
     document.getElementById("nav").innerHTML = nav();
-    const main = document.getElementById("main");
-    main.innerHTML = scr.render();
-    scr.mount && scr.mount(main);
+    paint(document.getElementById("main"), scr);
     V.save();
   };
+  /* The timeline shows single days; leaving it brings the period back. */
+  function keepRange(screen) {
+    if (screen === "timeline" && S.screen !== "timeline") S.rangeBefore = S.range;
+    if (screen !== "timeline" && S.screen === "timeline" && S.rangeBefore) S.range = S.rangeBefore;
+  }
   V.go = function (screen) {
+    keepRange(screen);
     S.screen = screen;
     location.hash = screen;
     document.getElementById("main").scrollTop = 0;

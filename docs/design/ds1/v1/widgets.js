@@ -1,4 +1,4 @@
-/* Version 1 "Classic": menus, dialogs, toasts, the PIN dialog, the date picker. */
+/* Version 1 "Classic": menus, dialogs, toasts, the PIN dialog. */
 (function () {
   const DS = window.DS;
   const V = window.V1;
@@ -88,58 +88,4 @@
       [["Cancel"], ["Reset PIN and rules", () => ((S.pinSet = false), V.render(), V.toast("PIN and privacy rules removed")), "primary danger"]],
     );
   };
-
-  /* Date picker (P.5): pick a day, a week or a month at once. */
-  V.datePicker = function (anchor) {
-    let month = S.iso.slice(0, 7);
-    const pop = document.createElement("div");
-    pop.className = "pop cal";
-    document.body.appendChild(pop);
-    const r = anchor.getBoundingClientRect();
-    pop.style.left = r.left + "px";
-    pop.style.top = r.bottom + 6 + "px";
-    const done = DS.onOutside(pop, () => pop.remove());
-    function draw() {
-      const first = month + "-01";
-      const start = DS.monday(first);
-      let html = `<div class="cal-head"><button class="btn icon-btn" data-m="-1" aria-label="Previous month">${DS.icon("prev", 16)}</button>
-        <button class="link-btn cal-title" data-pick-month>${DS.MONTHS[Number(month.slice(5)) - 1]} ${month.slice(0, 4)}</button>
-        <button class="btn icon-btn" data-m="1" aria-label="Next month" ${month >= DS.todayIso.slice(0, 7) ? "disabled" : ""}>${DS.icon("next", 16)}</button></div>
-        <div class="cal-grid"><span></span>${DS.DAYS.map((d) => `<span class="cal-dow">${d.slice(0, 2)}</span>`).join("")}`;
-      for (let w = 0; w < 6; w++) {
-        const mon = DS.addDays(start, w * 7);
-        if (w > 3 && mon.slice(0, 7) !== month) break;
-        html += `<button class="cal-wk" data-week="${mon}" title="Pick this week" ${mon > DS.todayIso ? "disabled" : ""}>W${weekNo(mon)}</button>`;
-        for (let i = 0; i < 7; i++) {
-          const d = DS.addDays(mon, i);
-          const cls = [d.slice(0, 7) !== month ? "out" : "", !DS.hasData(d) || DS.empty ? "nodata" : "", d === DS.todayIso ? "today" : "", d === S.iso ? "sel" : ""].join(" ");
-          html += `<button class="cal-d ${cls}" data-day="${d}" ${d > DS.todayIso ? "disabled" : ""}>${Number(d.slice(8))}</button>`;
-        }
-      }
-      pop.innerHTML = html + `</div><p class="faint cal-foot">Dimmed days have no data. Click a week number or the month name to pick it whole.</p>`;
-    }
-    pop.addEventListener("click", (e) => {
-      const b = e.target.closest("button");
-      if (!b || b.disabled) return;
-      if (b.dataset.m) {
-        const d = DS.date(month + "-01");
-        d.setUTCMonth(d.getUTCMonth() + Number(b.dataset.m));
-        month = DS.iso(d).slice(0, 7);
-        return draw();
-      }
-      if (b.dataset.day) Object.assign(S, { range: "day", iso: b.dataset.day });
-      else if (b.dataset.week) Object.assign(S, { range: "week", iso: b.dataset.week });
-      else if (b.hasAttribute("data-pick-month")) Object.assign(S, { range: "month", iso: month + "-01" });
-      else return;
-      done();
-      V.render();
-    });
-    draw();
-  };
-  function weekNo(iso) {
-    const d = DS.date(iso);
-    const thu = new Date(d.getTime() + (3 - DS.weekday(iso)) * 86400000);
-    const jan1 = new Date(Date.UTC(thu.getUTCFullYear(), 0, 1));
-    return Math.ceil(((thu - jan1) / 86400000 + 1) / 7);
-  }
 })();

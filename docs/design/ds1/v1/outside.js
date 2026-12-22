@@ -117,7 +117,7 @@
     const icon = S.pause ? "paused" : S.privateMode ? "private" : "";
     return `<div class="scene desk"><div class="desk-note"><h2>Tray (§9.8) and widget (7.8)</h2><p>Hover the icon for the tooltip, right-click it for the menu, click it for the widget. The widget closes when it loses focus.</p>
       <div class="row">${["", "paused", "private"].map((k) => `<span class="chip"><span class="tray-ico ${k}"></span>${k || "tracking"}</span>`).join("")}</div>
-      <div class="toast-win"><b>Activity Tracker</b><span>Weekly report ready: 62 h 57 min used, 4 % more than the week before.</span></div></div>
+      <div class="toast-win"><b>Activity Tracker</b><span>Weekly report ready: ${DS.fmt(DS.weekReport(DS.addDays(DS.monday(DS.todayIso), -7)).cur.t.used)} used last week.</span></div></div>
       ${widget}${menu}<div class="taskbar"><span class="tb-start">${DS.icon("windows", 18)}</span><span class="grow"></span>
       <div class="tray"><span class="tray-other"></span><span class="tray-other"></span><button class="tray-ico ${icon}" data-act="tray-click" aria-label="Activity Tracker"></button><span class="tray-tip" data-live hidden>${tip}</span><span class="tb-clock">21:47<br>19.12.2026</span></div></div></div>`;
   }

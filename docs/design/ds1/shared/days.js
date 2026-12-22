@@ -72,9 +72,18 @@
     return { segs, bg, live: true };
   };
 
-  /* Days of a range: day | week | month, around iso. */
+  DS.daysBetween = function (from, to) {
+    const out = [];
+    for (let d = from; d <= to; d = DS.addDays(d, 1)) out.push(d);
+    return out;
+  };
+  /* The user's own period (range "custom"). */
+  DS.custom = { from: DS.addDays(DS.todayIso, -6), to: DS.todayIso };
+
+  /* Days of a range: day | week | month, around iso; or the custom period. */
   DS.rangeDays = function (range, iso) {
     if (range === "day") return [iso];
+    if (range === "custom") return DS.daysBetween(DS.custom.from, DS.custom.to);
     if (range === "week") return [0, 1, 2, 3, 4, 5, 6].map((i) => DS.addDays(DS.monday(iso), i));
     const d = DS.date(iso);
     const first = DS.iso(new Date(Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), 1)));

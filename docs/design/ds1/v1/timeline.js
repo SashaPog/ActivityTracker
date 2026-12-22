@@ -70,7 +70,7 @@
     const lab = DS.label(seg);
     const c = DS.catOf(seg);
     const cat = c.cat === "private" ? "Private time" : DS.cat(c.cat) ? DS.cat(c.cat).name : "Uncategorized";
-    const url = seg.site && DS.urls[seg.site] && lab.kind === "site" ? `<dt>Address</dt><dd class="mono">${DS.esc(DS.urls[seg.site])}</dd>` : "";
+    const url = seg.site && DS.urls[seg.site] && lab.kind === "site" ? `<dt>Address</dt><dd class="mono">${DS.esc(DS.urlOf(seg.site, seg.title))}</dd>` : "";
     const named = lab.kind !== "alias" && lab.kind !== "private";
     return `<aside class="card tl-panel"><div class="card-head"><h3 class="card-title">${V.tile(lab)}${DS.esc(lab.name)}</h3><span class="grow"></span><button class="btn icon-btn" data-act="tl-close" aria-label="Close">${DS.icon("x", 16)}</button></div>
       <dl class="facts"><dt>Time</dt><dd>${DS.hhmm(seg.s)}–${DS.hhmm(seg.e)} · ${DS.fmt(seg.e - seg.s)}</dd><dt>State</dt><dd>${V.STATE_NAME[seg.st]}</dd>
@@ -143,12 +143,13 @@
       if (!el) return V.hideTip();
       const seg = segs[el.dataset.i].seg;
       const lab = DS.label(seg);
-      tipAt(e, `<b>${DS.esc(lab.name)}</b>${lab.kind === "site" || lab.kind === "app" || lab.kind === "browser" ? DS.esc(seg.title) + "<br>" : ""}${lab.kind === "site" && DS.urls[seg.site] ? `<span class="mono">${DS.esc(DS.urls[seg.site])}</span><br>` : ""}${V.STATE_NAME[seg.st]} · ${DS.hhmm(seg.s)}–${DS.hhmm(seg.e)} · ${DS.fmt(seg.e - seg.s)}`);
+      V.showTip(`<b>${DS.esc(lab.name)}</b>${lab.kind === "site" || lab.kind === "app" || lab.kind === "browser" ? DS.esc(seg.title) + "<br>" : ""}${lab.kind === "site" && DS.urls[seg.site] ? `<span class="mono">${DS.esc(DS.urlOf(seg.site, seg.title))}</span><br>` : ""}${V.STATE_NAME[seg.st]} · ${DS.hhmm(seg.s)}–${DS.hhmm(seg.e)} · ${DS.fmt(seg.e - seg.s)}`, () => [e.clientX + 12, e.clientY + 16]);
     });
     lanes.addEventListener("mouseleave", V.hideTip);
   }
 
   function drag(e, lanes, tAt, segs) {
+    V.hideTip();
     const x0 = e.clientX;
     const t0 = tAt(x0);
     const span0 = [tl.lo, tl.hi];
@@ -178,15 +179,6 @@
     };
     document.addEventListener("mousemove", move);
     document.addEventListener("mouseup", up);
-  }
-
-  let tip;
-  function tipAt(e, html) {
-    V.hideTip();
-    tip = document.querySelector(".tip") || document.body.appendChild(Object.assign(document.createElement("div"), { className: "tip" }));
-    tip.innerHTML = html;
-    tip.style.left = Math.min(e.clientX + 12, innerWidth - tip.offsetWidth - 8) + "px";
-    tip.style.top = e.clientY + 16 + "px";
   }
 
   Object.assign(V.actions, {

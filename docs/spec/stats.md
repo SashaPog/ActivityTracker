@@ -24,9 +24,9 @@ Days, definitions and live time. Crate `tracker-stats`. Part of the [specificati
 | Block totals (`stats_blocks`) | `main` layer, away excluded: active, passive and AFK time and their sum (used time) per dashboard block, by the focused app's kind: **Browser** = `browser`, **Games** = `game`, **Apps** = everything else. Alias and private segments count in their app's block (no app → Apps); desktop time is in no block. Backs the Compact big numbers (§9.2). |
 | Category share (planned) | used time per root category (children roll up, counted once) / total used time; Uncategorized and Private time are rows of their own (§5.3.7) |
 | Productivity (planned) | used time per productivity level (§5.3) / total used time |
-| Focus session (planned) | maximal run of consecutive active/passive `main` segments in the same category (NULL category → same app), ignoring interruptions ≤ 30 s; any AFK segment ends it (owner, Dec 19: AFK only exists after its threshold of 1–5 min, so a shorter pause is still active or passive). Reported: longest, count ≥ 25 min, average. |
-| Context switch (planned) | change of app (browsers: of site) between consecutive used segments, where the new one lasts ≥ 5 s. Reported per hour of used time. |
-| Heatmap (planned) | 7 × 24 grid: average used minutes per weekday-hour over the range |
+| Focus session (planned) | maximal run of consecutive active/passive `main` segments in the same category (NULL category → same app), ignoring interruptions ≤ 30 s; any AFK segment ends it (owner, Dec 19: AFK only exists after its threshold of 1–5 min, so a shorter pause is still active or passive). Reported over the range: longest, count ≥ 25 min, average, and the count per day. |
+| Context switch (planned) | change of app (browsers: of site) between consecutive used segments, where the new one lasts ≥ 5 s. Reported per hour of used time, by hour for a day and by day for a longer range. |
+| Heatmap (planned) | 7 × 24 grid: average used minutes per weekday-hour over the range; days without data are left out of the average. Not shown for a single day (§9.2) |
 | Game session (planned) | run of segments of one game with gaps < 5 min; shows open, played (active), passive, afk |
 | Trend (planned) | per root category: this week vs previous week, absolute and % delta |
 | Background | `bg_watch` and `bg_audio` totals are shown separately, never added to used time |

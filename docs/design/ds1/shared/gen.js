@@ -20,6 +20,7 @@
     [1, "chrome", "mail.google.com", "Inbox"],
     [1, "term", "", "cargo test"],
     [1, "tg", "", "Telegram"],
+    [1, "chrome", "web.telegram.org", "Telegram Web"],
     [1, "obsidian", "", "Daily note"],
   ];
   const FUN = [

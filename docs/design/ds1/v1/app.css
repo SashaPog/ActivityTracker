@@ -58,7 +58,9 @@ h1, h2, h3, p { margin: 0; }
 .split .btn:first-child { flex: 1; border-radius: var(--radius-control) 0 0 var(--radius-control); }
 .split .btn:last-child { border-left: 0; border-radius: 0 var(--radius-control) var(--radius-control) 0; padding: 0 8px; }
 
-.main { gap: var(--space-5); flex-direction: column; display: flex; padding: var(--space-7) var(--space-8) 40px; overflow-y: auto; min-width: 0; flex: 1; }
+.main { padding: var(--space-7) var(--space-8) 40px; overflow-y: auto; min-width: 0; flex: 1; }
+.main > .screen { display: flex; flex-direction: column; gap: var(--space-5); }
+.outside > .screen { display: contents; }
 
 /* ---- header ---- */
 .topbar { gap: var(--space-4); justify-content: space-between; align-items: flex-start; flex-wrap: wrap; display: flex; }

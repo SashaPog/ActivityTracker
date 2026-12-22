@@ -55,32 +55,12 @@
       .join("")}</div><span class="faint">${hint}</span></div>`;
   }
 
-  function statsCards(isos) {
-    const day = S.range === "day" ? S.iso : isos.includes(DS.todayIso) ? DS.todayIso : isos[isos.length - 1];
-    const focus = DS.focusSessions(day);
-    const fl = focus.length
-      ? focus
-          .map((f) => {
-            const c = S.catsOn ? DS.cat(f.key) : null;
-            const name = c ? c.name : DS.label(f.seg).name;
-            return `<li class="focus-row"><i class="sw" style="background:${c ? `var(${c.color})` : "var(--state-active)"}"></i><span>${DS.esc(name)}</span><span class="muted">${DS.hhmm(f.s)}–${DS.hhmm(f.e)}</span><b>${DS.fmt(f.e - f.s)}</b></li>`;
-          })
-          .join("")
-      : `<li class="muted">No stretch of 25 min or more yet.</li>`;
-    const sw = DS.switchesPerHour(day);
-    const total = sw.reduce((a, b) => a + b, 0);
-    const week = DS.rangeDays("week", day);
-    return `<div class="grid g2"><section class="card"><div class="card-head"><h2 class="card-title">${DS.icon("focus")}Focus sessions</h2><span class="grow"></span><span class="faint">${DS.shortDate(day)} · 25 min or more, AFK ends one</span></div><ul class="focus-list">${fl}</ul></section>
-      <section class="card"><div class="card-head"><h2 class="card-title">${DS.icon("swap")}Context switches</h2><span class="grow"></span><span class="faint">${DS.shortDate(day)} · ${total} in total</span></div>${V.hourBars(sw, "Context switches per hour")}</section></div>
-      <section class="card"><div class="card-head"><h2 class="card-title">${DS.icon("calendar")}Hours of the week</h2><span class="grow"></span><span class="faint">${DS.shortDate(week[0])} – ${DS.shortDate(week[6])} · used time per hour</span></div>${V.heatmap(week)}</section>`;
-  }
-
   V.detailed = function (tot, isos) {
-    const strip = S.range === "month" ? "" : `<section class="card"><div class="card-head"><h2 class="card-title">${S.range === "day" ? "Day timeline" : "Week"}</h2><span class="grow"></span><button class="link-btn" data-go="timeline">Minute by minute →</button></div>${S.range === "day" ? V.dayStrip(S.iso) : V.weekStrips(isos)}</section>`;
+    const strip = !V.hasStrip() ? "" : `<section class="card"><div class="card-head"><h2 class="card-title">${S.range === "day" ? "Day timeline" : "Day by day"}</h2><span class="grow"></span><button class="link-btn" data-go="timeline">Minute by minute →</button></div>${S.range === "day" ? V.dayStrip(S.iso) : V.weekStrips(isos)}</section>`;
     const all = DS.totals(isos);
     return `${filterBar()}<div class="grid ${S.catsOn ? "g-sum" : ""}">${V.summaryCard(all)}${V.shareCard(tot)}</div>${strip}
       ${["browser", "games", "apps"].map((b) => V.detailedBlock(b, tot)).join("")}
-      ${V.productivity(tot)}${statsCards(isos)}${V.background(all)}`;
+      ${V.productivity(tot)}${V.statsCards(isos, all.t.used)}${V.background(all)}`;
   };
 
   V.actions.more = (el) => {

@@ -1,12 +1,14 @@
-/* Version 1 "Classic": the categories screen (§9.5): tree, rules with the
-   test box, Uncategorized, drag and drop, delete with preview. */
+/* Version 1 "Classic": the categories screen (§9.5). "Overview" is in
+   cats-overview.js; here "Edit": tree, rules with the test box,
+   Uncategorized, drag and drop, delete with preview. */
 (function () {
   const DS = window.DS;
   const V = window.V1;
   const S = V.S;
   S.catTab = S.catTab || "tree";
   const WEEK = () => DS.rangeDays("week", DS.todayIso);
-  const condName = { app: "App", domain: "Site", url_prefix: "Address", title: "Title", genre: "Genre", app_kind: "App kind" };
+  S.catView = S.catView || "overview";
+  const condName = V.condName = { app: "App", domain: "Site", url_prefix: "Address", title: "Title", genre: "Genre", app_kind: "App kind" };
 
   function catTimes() {
     const m = new Map();
@@ -95,9 +97,7 @@
 
   /* ---- uncategorized ---- */
   function uncatTab() {
-    const days = [];
-    for (let d = DS.FIRST_DAY; d <= DS.todayIso; d = DS.addDays(d, 1)) days.push(d);
-    const tot = DS.totals(days);
+    const tot = DS.totals(DS.allDays());
     const rows = tot.apps.concat(tot.browser, tot.games).filter((r) => r.kind !== "alias" && r.kind !== "private").filter((r) => !DS.catOf(r.kind === "site" ? { app: "chrome", site: r.key } : { app: r.key }).cat).sort((a, b) => b.used - a.used);
     if (!rows.length) return `<section class="card empty"><h3>Everything has a category</h3><p>New apps and sites show up here until a rule covers them.</p></section>`;
     const list = rows.map((r) => `<li class="uc-row"><input type="checkbox" data-uc="${DS.esc(r.key)}" data-kind="${r.kind}" aria-label="Select ${DS.esc(r.name)}">${V.tile(r)}<span class="grow">${DS.esc(r.name)}</span><span class="muted">${DS.fmt(r.used)}</span></li>`).join("");
@@ -109,11 +109,14 @@
 
   function render() {
     const tabs = [["tree", "Tree"], ["rules", "Rules"], ["uncat", "Uncategorized"]];
-    const head = `<header class="topbar"><div><h1 class="title">Categories</h1><div class="subtitle">What each piece of time was, and how useful it was to you</div></div>
-      <div class="seg">${tabs.map(([k, l]) => `<button data-act="cat-tab" data-v="${k}" aria-pressed="${S.catTab === k}">${l}</button>`).join("")}</div></header>`;
+    const part = (k, l) => `<button role="tab" data-act="cat-view" data-v="${k}" aria-selected="${S.catView === k}">${l}</button>`;
+    const parts = `<div class="tabs" role="tablist" aria-label="Categories">${part("overview", "Overview")}${part("edit", "Edit categories and rules")}</div>`;
+    const plain = `<header class="topbar"><div><h1 class="title">Categories</h1><div class="subtitle">What each piece of time was, and how useful it was to you</div></div></header>`;
+    const emptyNote = DS.empty ? `<p class="note">${DS.icon("info", 16)}<span>The seed categories and rules are ready. Time fills in as you use the PC.</span></p>` : "";
+    if (S.catsOn && S.catView === "overview") return V.header({ title: "Categories" }) + parts + emptyNote + V.catsOverview();
+    const head = !S.catsOn ? plain : plain + parts + `<div><div class="seg">${tabs.map(([k, l]) => `<button data-act="cat-tab" data-v="${k}" aria-pressed="${S.catTab === k}">${l}</button>`).join("")}</div></div>`;
     if (!S.catsOn) return head + `<section class="card empty"><h3>The Categories module is off</h3><p>Its data is kept and hidden. Turn it on in Settings → Modules.</p></section>`;
     const body = S.catTab === "rules" ? rulesTab() : S.catTab === "uncat" ? uncatTab() : treeTab();
-    const emptyNote = DS.empty ? `<p class="note">${DS.icon("info", 16)}<span>The seed categories and rules are ready. Time fills in as you use the PC.</span></p>` : "";
     return head + emptyNote + body;
   }
 
@@ -171,6 +174,10 @@
   }
 
   Object.assign(V.actions, {
+    "cat-view"(el) {
+      S.catView = el.dataset.v;
+      V.render();
+    },
     "cat-tab"(el) {
       S.catTab = el.dataset.v;
       V.render();

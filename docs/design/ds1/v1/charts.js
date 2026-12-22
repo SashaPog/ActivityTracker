@@ -43,7 +43,7 @@
   V.weekStrips = function (isos) {
     const [lo, hi] = span(isos);
     const rows = isos
-      .map((iso) => `<span>${DS.DAYS[DS.weekday(iso)]}</span><div class="strip mini" data-strip="${iso}">${bars(iso, lo, hi)}</div>`)
+      .map((iso) => `<span title="${DS.shortDate(iso)}">${DS.DAYS[DS.weekday(iso)]}</span><div class="strip mini" data-strip="${iso}">${bars(iso, lo, hi)}</div>`)
       .join("");
     return `<div class="week-strips">${rows}<span></span>${ticks(lo, hi)}</div>`;
   };
@@ -67,12 +67,17 @@
     const iso = strip.closest("[data-strip]").dataset.strip;
     const seg = DS.stripBars(iso).bars.find((x) => String(x.s) === b.s);
     const what = seg && seg.seg ? DS.label(seg.seg).name : b.st === "nodata" ? "The tracker was not running" : "";
-    tip = tip || document.body.appendChild(Object.assign(document.createElement("div"), { className: "tip" }));
-    tip.innerHTML = `<b>${STATE_NAME[b.st]}${what ? " · " + DS.esc(what) : ""}</b>${DS.hhmm(+b.s)}–${DS.hhmm(+b.e)} · ${DS.fmt(b.e - b.s)}`;
-    const r = strip.getBoundingClientRect();
-    tip.style.left = Math.min(e.clientX - 20, innerWidth - tip.offsetWidth - 8) + "px";
-    tip.style.top = r.top - tip.offsetHeight - 8 + scrollY + "px";
+    const text = `<b>${STATE_NAME[b.st]}${what ? " · " + DS.esc(what) : ""}</b>${DS.hhmm(+b.s)}–${DS.hhmm(+b.e)} · ${DS.fmt(b.e - b.s)}`;
+    V.showTip(text, (w, h) => [e.clientX - 20, strip.getBoundingClientRect().top - h - 8]);
   }
+  /* The one tooltip of the page: place(width, height) → [left, top]. */
+  V.showTip = function (html, place) {
+    tip = tip || document.body.appendChild(Object.assign(document.createElement("div"), { className: "tip" }));
+    tip.innerHTML = html;
+    const [left, top] = place(tip.offsetWidth, tip.offsetHeight);
+    tip.style.left = Math.max(8, Math.min(left, innerWidth - tip.offsetWidth - 8)) + "px";
+    tip.style.top = top + "px";
+  };
   function hideTip() {
     tip && tip.remove();
     tip = null;
@@ -96,16 +101,28 @@
     return `<svg class="donut" viewBox="0 0 128 128" role="img" aria-label="Category share"><circle r="${R}" cx="64" cy="64" fill="none" stroke="var(--track)" stroke-width="16"/>${arcs}<text x="64" y="60" text-anchor="middle" class="donut-n">${centre[0]}</text><text x="64" y="78" text-anchor="middle" class="donut-l">${centre[1]}</text></svg>`;
   };
 
-  /* Hour × weekday heatmap. */
+  /* Hour × weekday heatmap: the average over the period. */
   V.heatmap = function (isos) {
-    const data = DS.heatmap(isos);
-    const max = Math.max(1, ...data.flat());
     const order = [...Array(24).keys()].map((i) => (i + DS.dayStartHour) % 24);
     const head = order.map((h, i) => `<span class="hm-h">${i % 3 === 0 ? String(h).padStart(2, "0") : ""}</span>`).join("");
-    const rows = data
-      .map((hours, d) => `<span class="hm-d">${DS.DAYS[d]}</span>${order.map((h) => `<i style="opacity:${hours[h] ? 0.15 + (hours[h] / max) * 0.85 : 0}" title="${DS.DAYS[d]} ${String(h).padStart(2, "0")}:00 · ${DS.fmt(hours[h])}"></i>`).join("")}`)
+    const cell = (r, d, h) => {
+      const v = r.hours[h];
+      return `<i style="opacity:${v ? 0.15 + Math.min(1, v / 3600) * 0.85 : 0}" title="${DS.DAYS[d]} ${String(h).padStart(2, "0")}:00 · ${DS.fmt(v)}${r.days > 1 ? ` on average, ${r.days} days` : ""}"></i>`;
+    };
+    const rows = DS.heatmapAverage(isos)
+      .map((r, d) => `<span class="hm-d">${DS.DAYS[d]}</span>${order.map((h) => cell(r, d, h)).join("")}`)
       .join("");
-    return `<div class="heatmap"><span></span>${head}${rows}</div>`;
+    const key = [0.15, 0.4, 0.7, 1].map((o) => `<i style="opacity:${o}"></i>`).join("");
+    return `<div class="heatmap"><span></span>${head}${rows}</div><div class="hm-key">a few minutes ${key} the whole hour</div>`;
+  };
+
+  /* One bar per day of a period. */
+  V.periodBars = function (isos, values, show, label) {
+    const max = Math.max(1, ...values);
+    const bars = isos.map((iso, i) => `<i style="height:${(values[i] / max) * 100}%" title="${DS.DAYS[DS.weekday(iso)]}, ${DS.shortDate(iso)} · ${show(values[i])}"></i>`).join("");
+    const mid = isos[Math.floor((isos.length - 1) / 2)];
+    const names = isos.length <= 7 ? isos.map((iso) => DS.DAYS[DS.weekday(iso)]) : [isos[0], mid, isos[isos.length - 1]].map(DS.shortDate);
+    return `<div class="hbars" role="img" aria-label="${label}">${bars}</div><div class="hbars-x ${isos.length <= 7 ? "each" : ""}">${names.map((n) => `<span>${n}</span>`).join("")}</div>`;
   };
 
   /* 24 small bars, from the day start. */

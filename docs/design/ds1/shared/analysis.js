@@ -60,7 +60,7 @@
   DS.focusSessions = function (iso) {
     const out = [];
     let cur = null;
-    const keyOf = (seg) => (DS.view.catsOn ? DS.catOf(seg).cat : DS.label(seg).key);
+    const keyOf = (seg) => (DS.view.catsOn && DS.catOf(seg).cat) || DS.label(seg).key;
     for (const seg of DS.day(iso).segs) {
       const ok = seg.st === "a" || seg.st === "p";
       const key = ok ? keyOf(seg) : null;
@@ -96,6 +96,19 @@
       }
       return hours;
     });
+  };
+
+  /* Average used seconds per weekday and hour over a period (§8). Days the
+     tracker did not run do not count. Rows: Mon … Sun. */
+  DS.heatmapAverage = function (isos) {
+    const tracked = isos.filter((iso) => DS.day(iso).segs.length);
+    const sum = DS.DAYS.map(() => ({ days: 0, hours: new Array(24).fill(0) }));
+    DS.heatmap(tracked).forEach((hours, i) => {
+      const row = sum[DS.weekday(tracked[i])];
+      row.days++;
+      hours.forEach((s, h) => (row.hours[h] += s));
+    });
+    return sum.map((r) => ({ days: r.days, hours: r.hours.map((s) => (r.days ? s / r.days : 0)) }));
   };
 
   /* The weekly report of the week starting on monday (§9.4). */

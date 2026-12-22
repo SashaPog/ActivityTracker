@@ -31,7 +31,7 @@
     const legend = parts
       .map(([k, c, n]) => `<div><div class="lg-name"><i class="sw ${c}"></i>${n}<small class="faint" data-live>${DS.pct(t[k], used)} %</small></div><div class="lg-val" data-live>${DS.fmt(t[k], S.seconds)}</div></div>`)
       .join("");
-    const label = S.range === "day" ? (S.iso === DS.todayIso ? "Used today" : "Used this day") : S.range === "week" ? "Used this week" : "Used this month";
+    const label = S.range === "day" ? (S.iso === DS.todayIso ? "Used today" : "Used this day") : { week: "Used this week", month: "Used this month", custom: "Used in this period" }[S.range];
     return `<section class="card"><div class="muted">${label}</div><div class="big summary" data-live>${DS.fmt(used, S.seconds)}</div>
       <div class="sub">Not counted: away ${DS.fmt(t.w)} · desktop ${DS.fmt(t.d)}</div><div class="sbar">${bar}</div><div class="legend">${legend}</div></section>`;
   };
@@ -43,14 +43,16 @@
     const rows = top
       .map((c) => `<li class="share-row"><i class="sw" style="background:var(${c.color})"></i><span>${DS.esc(c.name)}</span><b>${DS.pct(c.used, tot.t.used)} %</b></li>`)
       .join("");
-    return `<section class="card share"><div class="card-head"><h2 class="card-title">Categories</h2><span class="grow"></span><button class="link-btn" data-go="categories">Edit</button></div>
+    return `<section class="card share"><div class="card-head"><h2 class="card-title">Categories</h2><span class="grow"></span><button class="link-btn" data-go="categories">What is inside</button></div>
       <div class="share-body">${V.donut(share, tot.t.used, [DS.pct(share[0].used, tot.t.used) + " %", share[0].name])}<ul class="share-list">${rows}</ul></div></section>`;
   };
 
+  /* Strips for a day, or one per day for up to a week. */
+  V.hasStrip = () => S.range === "day" || DS.rangeDays(S.range, S.iso).length <= 7;
   function timelineCard() {
-    if (S.range === "month") return "";
-    const body = S.range === "day" ? V.dayStrip(S.iso) : V.weekStrips(DS.rangeDays("week", S.iso));
-    return `<section class="card"><div class="card-head"><h2 class="card-title">${S.range === "day" ? "Day timeline" : "Week"}</h2><span class="grow"></span>
+    if (!V.hasStrip()) return "";
+    const body = S.range === "day" ? V.dayStrip(S.iso) : V.weekStrips(DS.rangeDays(S.range, S.iso));
+    return `<section class="card"><div class="card-head"><h2 class="card-title">${S.range === "day" ? "Day timeline" : "Day by day"}</h2><span class="grow"></span>
       <div class="seg small">${[["whole", "Whole day"], ["active", "Active hours"]].map(([v, l]) => `<button data-act="set" data-key="fit" data-val="${v}" aria-pressed="${S.fit === v}">${l}</button>`).join("")}</div>
       ${S.range === "day" ? `<button class="link-btn" data-go="timeline">Open timeline</button>` : ""}</div>${body}</section>`;
   }
@@ -115,7 +117,7 @@
     const isos = DS.rangeDays(S.range, S.iso);
     if (DS.empty) return V.header({ levels: true }) + V.welcome();
     const tot = DS.totals(isos, S.level === "detailed" ? { state: S.filter } : null);
-    if (!tot.t.used && !tot.t.w) return V.header({ levels: true }) + `<section class="card empty"><h3>No data for this ${S.range}</h3><p>The tracker was not running then, or it is in the future.</p><button class="btn" data-act="today">Go to today</button></section>`;
+    if (!tot.t.used && !tot.t.w) return V.header({ levels: true }) + `<section class="card empty"><h3>No data for this ${S.range === "custom" ? "period" : S.range}</h3><p>The tracker was not running then, or it is in the future.</p><button class="btn" data-act="today">Go to today</button></section>`;
     if (S.level === "detailed") return V.header({ levels: true }) + V.detailed(tot, isos);
     const blocks = ["browser", "games", "apps"];
     const wide = blocks.filter((b) => V.blockLevel(b) === "detailed");

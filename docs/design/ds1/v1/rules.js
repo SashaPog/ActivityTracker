@@ -7,18 +7,12 @@
   const CONDS = [["app", "App (exe)"], ["domain", "Site (with subdomains)"], ["url_prefix", "Address starts with"], ["title", "Title contains"], ["genre", "Page genre"], ["app_kind", "App kind"]];
   const catName = (id) => (id === "private" ? "Private time" : DS.cat(id) ? DS.cat(id).name : "Uncategorized");
 
-  function allDays() {
-    const out = [];
-    for (let d = DS.FIRST_DAY; d <= DS.todayIso; d = DS.addDays(d, 1)) out.push(d);
-    return out;
-  }
-
   /* Which time moves, old → new, over all history (nothing is written). */
   V.previewRules = function (change) {
     const moves = new Map();
     const before = DS.catRules.slice();
     const after = change(before.slice());
-    for (const iso of allDays())
+    for (const iso of DS.allDays())
       for (const seg of DS.day(iso).segs) {
         if (!DS.isUsed(seg)) continue;
         DS.catRules = before;
@@ -56,7 +50,8 @@
     const opt = (list, cur) => list.map(([v, l]) => `<option value="${v}" ${v === cur ? "selected" : ""}>${l}</option>`).join("");
     const cats = [["", "— no category —"]].concat(DS.categories.map((c) => [c.id, (c.parent ? "  ↳ " : "") + c.name]));
     const levs = [["", "— category default —"]].concat(DS.levels.map((n, i) => [String(i), n]));
-    const body = `<div class="row"><label class="field grow">When<select name="cond">${opt(CONDS, pre.cond)}</select></label><label class="field grow">is<input type="text" name="pat" value="${DS.esc(pre.pat)}"></label></div>
+    const body = `${V.suggestHtml}<div class="row"><label class="field grow">When<select name="cond">${opt(CONDS, pre.cond)}</select></label><label class="field grow">is<input type="text" name="pat" value="${DS.esc(pre.pat)}"></label></div>
+      <div class="field">Covers now<div data-covers></div></div>
       <label class="field">and the title contains <span class="hint">optional, narrows the rule</span><input type="text" name="title" value="${DS.esc(pre.title || "")}" placeholder="e.g. lecture"></label>
       <div class="row"><label class="field grow">set the category<select name="cat">${opt(cats, pre.cat || "")}</select></label><label class="field grow">and productivity<select name="level">${opt(levs, pre.level === undefined ? "" : String(pre.level))}</select></label></div>
       <div class="field">Preview<div data-preview></div></div>`;
@@ -68,7 +63,9 @@
       if (f("title")) r.title = f("title");
       return r;
     };
-    const change = (r) => (rules) => (existing ? rules.map((x) => (x.id === existing.id ? r : x)) : rules.concat([r]));
+    /* One pattern has one rule: a new one replaces the old one with the same condition. */
+    const same = (r) => (x) => x.cond === r.cond && x.pat.toLowerCase() === r.pat.toLowerCase() && (x.title || "") === (r.title || "");
+    const change = (r) => (rules) => (existing ? rules.map((x) => (x.id === existing.id ? r : x)) : rules.filter((x) => !same(r)(x)).concat([r]));
     V.dialog(existing ? "Edit rule" : "New category rule", body, [["Cancel"], [existing ? "Save" : "Save rule", (d) => {
       const r = read(d);
       if (!r.pat || (!r.cat && r.level === undefined)) return false;
@@ -76,9 +73,16 @@
     }, "primary"]], (d) => {
       const upd = () => {
         const r = read(d);
-        d.querySelector("[data-preview]").innerHTML = r.pat && (r.cat || r.level !== undefined) ? V.previewHtml(V.previewRules(change(r))) : `<p class="faint">Pick a pattern and a category or a productivity.</p>`;
+        d.querySelector("[data-covers]").innerHTML = r.pat ? V.coversHtml(DS.coveredBy((act) => DS.ruleMatches(r, act))) : `<p class="faint">Find something above, or write a pattern yourself.</p>`;
+        d.querySelector("[data-preview]").innerHTML = r.pat && (r.cat || r.level !== undefined) ? V.previewHtml(V.previewRules(change(r))) : `<p class="faint">Shows how much time changes category once the rule has a pattern and a category.</p>`;
       };
       d.addEventListener("input", upd);
+      V.mountSuggest(d, (p) => {
+        d.querySelector("[name=cond]").value = { app: "app", site: "domain", page: "url_prefix", title: "title" }[p.kind];
+        d.querySelector("[name=pat]").value = p.value;
+        upd();
+        d.querySelector("[name=cat]").focus();
+      });
       upd();
     });
   };
@@ -93,12 +97,23 @@
 
   V.prefillPrivacy = (seg) => (seg.site ? { type: "domain", pat: seg.site } : { type: "app", pat: seg.app ? DS.apps[seg.app].exe : "" });
 
+  /* An activity against a privacy rule: *.site takes the subdomains too. */
+  V.privacyMatches = function (r, act) {
+    const pat = r.pat.toLowerCase();
+    const site = (act.site || "").toLowerCase();
+    if (r.type === "app") return (act.exe || "").toLowerCase() === pat;
+    if (r.type === "title") return (act.title || "").toLowerCase().includes(pat);
+    if (r.type === "url") return !!act.url && act.url.toLowerCase() === pat;
+    return pat.startsWith("*.") ? site === pat.slice(2) || site.endsWith(pat.slice(1)) : site === pat;
+  };
+
   V.privacyDialog = function (pre) {
     pre = pre || { type: "domain", pat: "", level: "alias" };
     const lv = Object.entries(LEVELS).map(([k, [n, d]]) => `<label class="radio-card"><input type="radio" name="level" value="${k}" ${k === (pre.level || "alias") ? "checked" : ""}><b>${n}</b><span class="faint">${d}</span></label>`).join("");
     const types = [["domain", "Site"], ["url", "One address"], ["title", "Title contains"], ["app", "App (exe)"]];
-    const body = `<div class="row"><label class="field">Match<select name="type">${types.map(([v, l]) => `<option value="${v}" ${v === pre.type ? "selected" : ""}>${l}</option>`).join("")}</select></label>
+    const body = `${V.suggestHtml}<div class="row"><label class="field">Match<select name="type">${types.map(([v, l]) => `<option value="${v}" ${v === pre.type ? "selected" : ""}>${l}</option>`).join("")}</select></label>
       <label class="field grow">Pattern<input type="text" name="pat" value="${DS.esc(pre.pat)}" placeholder="reddit.com or *.reddit.com"></label></div>
+      <div class="field">Covers now<div data-covers></div></div>
       <div class="radio-cards">${lv}</div>
       <label class="field" data-alias>Alias name<input type="text" name="alias" placeholder="Project B, Reading…"><span class="warn" data-warn hidden>A neutral name gives less away: this one says what it hides.</span></label>
       <label class="row" data-rec><span class="switch"><input type="checkbox" name="rec" checked><span></span></span>Keep its time as "Private time"</label>
@@ -114,6 +129,8 @@
     }, "primary"]], (d) => {
       const upd = () => {
         const level = d.querySelector("[name=level]:checked").value;
+        const rule = { type: d.querySelector("[name=type]").value, pat: d.querySelector("[name=pat]").value.trim() };
+        d.querySelector("[data-covers]").innerHTML = rule.pat ? V.coversHtml(DS.coveredBy((act) => V.privacyMatches(rule, act))) : `<p class="faint">Find something above, or write a pattern yourself.</p>`;
         d.querySelector("[data-alias]").hidden = level === "ignore";
         d.querySelector("[data-rec]").hidden = level !== "ignore";
         d.querySelector("[data-past]").hidden = level === "hidden";
@@ -121,6 +138,12 @@
       };
       d.addEventListener("input", upd);
       d.addEventListener("change", upd);
+      V.mountSuggest(d, (p) => {
+        d.querySelector("[name=type]").value = { app: "app", site: "domain", page: "url", title: "title" }[p.kind];
+        d.querySelector("[name=pat]").value = p.value;
+        upd();
+        d.querySelector("[name=level]:checked").focus();
+      });
       upd();
     });
   };
