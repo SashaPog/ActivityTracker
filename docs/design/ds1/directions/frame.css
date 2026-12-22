@@ -1,0 +1,16 @@
+/* The switcher around the sketches; not part of any design. */
+* { box-sizing: border-box; }
+html, body { height: 100%; margin: 0; }
+body { display: flex; flex-direction: column; font-family: "Segoe UI Variable Text", "Segoe UI", sans-serif; }
+button { font: inherit; color: inherit; background: none; border: 0; padding: 0; text-align: inherit; cursor: pointer; }
+ul { list-style: none; margin: 0; padding: 0; }
+h1, h2, h3, p, dl, dd { margin: 0; }
+:focus-visible { outline: 3px solid #0a84ff; outline-offset: 2px; }
+.frame { flex: none; padding: 8px 16px; background: #000; color: #fff; font-size: 14px; }
+.frame .tabs { display: flex; flex-wrap: wrap; gap: 6px; }
+.frame .tabs button { padding: 5px 12px; border: 1px solid #666; border-radius: 4px; }
+.frame .tabs button[aria-pressed="true"] { background: #fff; color: #000; }
+.frame p { margin-top: 6px; line-height: 1.4; color: #d0d0d0; }
+.frame p b { color: #fff; }
+#stage { flex: 1; min-height: 0; }
+.look { height: 100%; overflow: hidden; }

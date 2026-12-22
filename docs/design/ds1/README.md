@@ -36,4 +36,4 @@ Open points:
 
 ## Versions 2 and 3
 
-Different directions, made after the owner has looked at version 1.
+Version 1 was accepted on Dec 22. For version 2 the owner turned down "the day as a timetable" (a vertical column of named blocks) and asked for more directions: `directions/` shows six, each as one full-screen sketch of the main screen with the same data (Map, Dial, Worktable, Story, Library, Metro). The menus in them do nothing; the chosen one becomes version 2 with every screen.

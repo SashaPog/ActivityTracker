@@ -1,0 +1,159 @@
+/* One look per direction; category colors are named once per look. */
+.c-work, .b-work { background: var(--work); } .s-work { stroke: var(--work); }
+.c-games, .b-games { background: var(--games); } .s-games { stroke: var(--games); }
+.c-ent, .b-ent { background: var(--ent); } .s-ent { stroke: var(--ent); }
+.c-learn, .b-learn { background: var(--learn); } .s-learn { stroke: var(--learn); }
+.c-comm, .b-comm { background: var(--comm); } .s-comm { stroke: var(--comm); }
+.c-none, .b-none { background: var(--none); } .s-none { stroke: var(--none); }
+.c-system, .b-system { background: var(--system); } .s-system { stroke: var(--system); }
+.c-private, .b-private { background: var(--private); } .s-private { stroke: var(--private); }
+
+/* A. Map: Candara, deep violet ground, full-color land */
+.look-map { --work: #4a68e8; --games: #f5ab35; --ent: #e0527f; --learn: #69c07a; --comm: #2bb3a3; --none: #8d88b5; --system: #a7a3c4; --private: #56517f; background: #1f1c40; color: #fff; font-family: Candara, sans-serif; }
+.look-map .look { display: flex; flex-direction: column; padding: 18px 22px; gap: 14px; }
+.look-map .bar { display: flex; justify-content: space-between; align-items: baseline; gap: 20px; flex-wrap: wrap; }
+.look-map .crumbs { font-size: 26px; font-weight: 700; }
+.look-map .crumbs i { margin: 0 10px; font-style: normal; color: #8d88b5; }
+.look-map .crumbs strong { margin-left: 18px; font-weight: 400; color: #cbc7ee; }
+.look-map nav { display: flex; gap: 22px; font-size: 17px; color: #cbc7ee; }
+.look-map nav .on { color: #fff; font-weight: 700; }
+.look-map .area { position: relative; flex: 1; min-height: 0; }
+.look-map .tile { position: absolute; display: flex; flex-direction: column; align-items: flex-start; overflow: hidden; padding: 8px 12px; border-radius: 3px; color: #14112e; line-height: 1.1; }
+.look-map .tile b { max-width: 100%; overflow-wrap: anywhere; }
+.look-map .tile span { margin-top: 5px; font-size: 16px; }
+.look-map .tile.c-work, .look-map .tile.c-private { color: #fff; }
+.look-map .tile:hover { filter: brightness(1.1); }
+.look-map .when { display: flex; gap: 12px; align-items: center; font-size: 15px; color: #cbc7ee; }
+.look-map .when div { position: relative; flex: 1; height: 26px; background: #2c2857; }
+.look-map .when i { position: absolute; top: 0; bottom: 0; }
+.look-map .when .dim { opacity: .2; }
+
+/* B. Dial: Bahnschrift on cool porcelain */
+.look-dial { --work: #2c49c4; --games: #e88b00; --ent: #cf3a6c; --learn: #3f9142; --comm: #0d8a86; --none: #8a93a8; --system: #6c7387; --private: #454c61; background: #e9edf4; color: #18203c; font-family: Bahnschrift, sans-serif; }
+.look-dial .look { display: grid; grid-template: auto minmax(0, 1fr) auto / minmax(0, 1.3fr) minmax(280px, 1fr); gap: 8px 40px; padding: 18px 40px 16px; }
+.look-dial nav { grid-column: 1 / -1; display: flex; gap: 26px; font-size: 16px; color: #56607c; }
+.look-dial nav .on { color: #18203c; text-decoration: underline 3px #e88b00; text-underline-offset: 7px; }
+.look-dial .face { min-height: 0; }
+.look-dial .face svg { display: block; width: 100%; height: 100%; }
+.look-dial .track { stroke: #d3dae6; }
+.look-dial [data-run] { cursor: pointer; }
+.look-dial [data-run]:hover, .look-dial [data-run].on { stroke-width: 78; }
+.look-dial text { text-anchor: middle; font-size: 15px; fill: #56607c; }
+.look-dial text.big { font-size: 23px; fill: #18203c; }
+.look-dial .mid text { font-size: 21px; }
+.look-dial .mid .num { font-size: 52px; fill: #18203c; }
+.look-dial .hand path { stroke: #18203c; stroke-width: 4; }
+.look-dial aside { align-self: center; font-size: 17px; }
+.look-dial aside h2 { margin-bottom: 14px; font-size: 24px; font-weight: 400; }
+.look-dial aside li { display: grid; grid-template-columns: 1fr auto; gap: 6px 12px; margin-bottom: 13px; }
+.look-dial aside li b { font-weight: 400; }
+.look-dial aside li span i { display: inline-block; width: 12px; height: 12px; margin-right: 10px; border-radius: 50%; }
+.look-dial aside em { grid-column: 1 / -1; height: 5px; }
+.look-dial .week { grid-column: 1 / -1; display: flex; gap: 14px; }
+.look-dial .week button { flex: 1; display: grid; justify-items: center; padding: 8px 4px; border-radius: 12px; font-size: 15px; }
+.look-dial .week b { font-weight: 400; color: #56607c; }
+.look-dial .week svg { width: 74px; }
+.look-dial .week [aria-pressed="true"] { background: #fff; }
+
+/* C. Worktable: Segoe UI, white sheet, green ink */
+.look-table { --work: #2f55c8; --games: #c77700; --ent: #bb2f62; --learn: #2f7d4a; --comm: #0b7f86; --none: #99a39c; --system: #6d7872; --private: #47524b; background: #fff; color: #14231a; font-size: 14px; }
+.look-table .look { display: flex; flex-direction: column; }
+.look-table .cmd { display: flex; align-items: center; gap: 20px; flex-wrap: wrap; padding: 12px 18px; background: #0f5132; color: #fff; }
+.look-table input { flex: 1; min-width: 260px; padding: 9px 12px; border: 0; border-radius: 3px; font: 16px "Segoe UI Variable Text", "Segoe UI", sans-serif; background: #fff; color: #14231a; }
+.look-table .by button { margin-left: 4px; padding: 5px 9px; border-radius: 3px; }
+.look-table .by [aria-pressed="true"] { background: #fff; color: #0f5132; }
+.look-table nav { display: flex; gap: 18px; color: #c4dccf; }
+.look-table nav .on { color: #fff; font-weight: 600; }
+.look-table .split { flex: 1; min-height: 0; display: grid; grid-template-columns: minmax(0, 1fr) 300px; }
+.look-table .scroll { overflow: auto; }
+.look-table table { width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums; }
+.look-table thead th { position: sticky; top: 0; z-index: 1; background: #fff; color: #55665b; border-bottom: 2px solid #14231a; }
+.look-table th, .look-table td { position: relative; padding: 5px 10px; text-align: left; font-weight: 400; white-space: nowrap; border-bottom: 1px solid #e3e9e5; }
+.look-table .n { text-align: right; }
+.look-table td.n i { position: absolute; inset: 0; background: #23a065; }
+.look-table td.n span { position: relative; }
+.look-table .group th { padding-top: 14px; font-weight: 700; font-size: 15px; }
+.look-table tr[data-n] td:first-child { padding-left: 24px; }
+.look-table tr.at td { box-shadow: inset 0 2px #0f5132, inset 0 -2px #0f5132; }
+.look-table .dot { display: inline-block; width: 9px; height: 9px; margin-right: 7px; }
+.look-table aside { padding: 18px; background: #eef3f0; overflow: auto; }
+.look-table aside h2 { font-size: 20px; }
+.look-table aside h3 { margin: 18px 0 6px; font-size: 14px; }
+.look-table aside li { display: flex; justify-content: space-between; gap: 10px; padding: 4px 0; }
+.look-table .acts { display: grid; gap: 6px; margin-top: 14px; }
+.look-table .acts button { padding: 7px 10px; background: #fff; border-radius: 3px; }
+.look-table kbd { margin-right: 6px; padding: 1px 6px; border: 1px solid #9db0a4; border-radius: 3px; font: inherit; }
+
+/* D. Story: Sitka on pale sky, one ink */
+.look-story { --work: #3355d1; --games: #d97c00; --ent: #cc3368; --learn: #2f8f4e; --comm: #0b8c93; --none: #8b8fa8; --system: #6f7389; --private: #4c4f66; background: #dbe8f7; color: #1c2750; font-family: "Sitka Text", Constantia, serif; }
+.look-story .look { display: grid; grid-template-columns: 280px minmax(0, 1fr); }
+.look-story aside { display: flex; flex-direction: column; padding: 34px 28px; background: #2a3c86; color: #fff; }
+.look-story h1 { font: 400 32px/1.15 "Sitka Display", Constantia, serif; margin-bottom: 30px; }
+.look-story nav { display: grid; gap: 11px; font-size: 17px; color: #c3cef5; }
+.look-story nav .on { color: #fff; font-weight: 700; }
+.look-story nav.low { margin-top: auto; }
+.look-story article { overflow: auto; padding: 34px 48px 60px; }
+.look-story .intro { max-width: 34em; font-size: 25px; line-height: 1.5; }
+.look-story mark { background: #ffe27a; color: inherit; padding: 0 4px; }
+.look-story h2 { margin: 34px 0 10px 84px; font-size: 21px; }
+.look-story .line { display: grid; grid-template-columns: 60px minmax(0, 34em); gap: 24px; padding: 6px 0; font-size: 18px; line-height: 1.5; }
+.look-story time { color: #56659a; text-align: right; }
+.look-story .t { font-weight: 700; border-bottom: 3px solid var(--u); }
+.look-story .u-work { --u: var(--work); } .look-story .u-games { --u: var(--games); } .look-story .u-ent { --u: var(--ent); } .look-story .u-learn { --u: var(--learn); }
+.look-story .u-comm { --u: var(--comm); } .look-story .u-none { --u: var(--none); } .look-story .u-system { --u: var(--system); } .look-story .u-private { --u: var(--private); }
+.look-story .more { margin: 8px 0; padding: 10px 16px; background: #fff; font-size: 15px; }
+.look-story .more li { display: grid; grid-template-columns: 52px 1fr auto; gap: 10px; padding: 4px 0; }
+.look-story small { display: block; font-size: 13px; color: #56659a; }
+
+/* E. Library: Trebuchet, bottle green shelves, colored covers */
+.look-library { background: #17342f; color: #eaf4ef; font-family: "Trebuchet MS", sans-serif; }
+.look-library .look { overflow: auto; }
+.look-library header { display: flex; justify-content: space-between; padding: 16px 30px; background: #102722; }
+.look-library nav { display: flex; gap: 24px; color: #a9c6bc; }
+.look-library nav .on { color: #fff; font-weight: 700; }
+.look-library .hero { padding: 30px; color: #fff; background: color-mix(in srgb, var(--c) 78%, #000); }
+.look-library .big { font-size: 58px; font-weight: 700; line-height: 1.05; overflow-wrap: anywhere; }
+.look-library .hero p { margin: 8px 0 22px; font-size: 18px; }
+.look-library dl { display: flex; flex-wrap: wrap; gap: 14px 44px; }
+.look-library dt { font-size: 15px; }
+.look-library dd { font-size: 26px; }
+.look-library .days { display: flex; align-items: flex-end; gap: 5px; height: 84px; margin-top: 20px; border-bottom: 2px solid #fff; }
+.look-library .days i { flex: 1; background: #fff; }
+.look-library .ends { display: flex; justify-content: space-between; margin-top: 5px; font-size: 14px; }
+.look-library .filter { display: flex; gap: 8px; padding: 22px 30px 14px; }
+.look-library .filter button { padding: 7px 15px; border-radius: 20px; background: #24483f; }
+.look-library .filter [aria-pressed="true"] { background: #eaf4ef; color: #17342f; }
+.look-library .shelf { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 22px 16px; padding: 0 30px 40px; }
+.look-library .box { display: grid; gap: 4px; }
+.look-library .art { display: grid; place-items: center; height: 104px; margin-bottom: 4px; background: var(--c); color: #fff; font-size: 44px; font-weight: 700; border-radius: 4px; }
+.look-library .box[aria-pressed="true"] .art { outline: 4px solid #eaf4ef; }
+.look-library .box b { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+/* F. Metro: Franklin Gothic, white plan, thick lines */
+.look-metro { --work: #1c4fd6; --games: #ee8a00; --ent: #d42a63; --learn: #2e9a48; --comm: #0099a8; --none: #8f96a3; --system: #7b5bb5; --private: #30343d; background: #fff; color: #10131a; font-family: "Franklin Gothic Medium", "Arial Narrow", sans-serif; }
+.look-metro .look { display: flex; flex-direction: column; }
+.look-metro header { display: flex; align-items: baseline; flex-wrap: wrap; gap: 6px 22px; padding: 18px 30px 6px; }
+.look-metro h1 { font-size: 30px; font-weight: 400; }
+.look-metro header p { font-size: 18px; color: #555c6b; }
+.look-metro nav { margin-left: auto; display: flex; gap: 20px; font-size: 17px; color: #555c6b; }
+.look-metro nav .on { color: #fff; background: #10131a; padding: 1px 10px; border-radius: 12px; }
+.look-metro .plan { flex: 1; min-height: 0; margin: 6px 30px; overflow: hidden; }
+.look-metro path { fill: none; }
+.look-metro .lane { stroke-width: 10; opacity: .16; stroke-linecap: round; }
+.look-metro .line { stroke-width: 12; }
+.look-metro .link { stroke: #10131a; stroke-width: 3; }
+.look-metro .link.gap { stroke-dasharray: 2 6; stroke: #7a8190; }
+.look-metro .hit { stroke: transparent; stroke-width: 44; }
+.look-metro .ride { cursor: pointer; outline: none; }
+.look-metro circle { fill: #fff; stroke: #10131a; stroke-width: 3; }
+.look-metro .ride.on .line, .look-metro .ride:hover .line, .look-metro .ride:focus-visible .line { stroke-width: 22; }
+.look-metro text { fill: #10131a; font-size: 15px; }
+.look-metro .hour { text-anchor: middle; fill: #555c6b; }
+.look-metro .lname { font-size: 19px; }
+.look-metro .ltime { fill: #555c6b; }
+.look-metro .stop { text-anchor: middle; }
+.look-metro footer { display: grid; grid-template-columns: 260px minmax(0, 1fr); gap: 30px; min-height: 168px; padding: 18px 30px; background: #eef1f6; font-family: "Segoe UI", sans-serif; font-size: 15px; }
+.look-metro footer h2 { font: 400 23px "Franklin Gothic Medium", sans-serif; }
+.look-metro footer h2 i { display: inline-block; width: 15px; height: 15px; margin-right: 9px; border-radius: 50%; }
+.look-metro footer li { display: grid; grid-template-columns: 56px 190px minmax(0, 1fr) auto; gap: 10px; padding: 3px 0; }
+.look-metro footer li span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }

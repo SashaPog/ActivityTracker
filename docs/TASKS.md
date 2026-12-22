@@ -623,7 +623,7 @@ Docs only, no code. In this order.
   *Done when:* the owner clicked through and approved a chosen design for every screen; the rules are in `docs/DESIGN.md` and SPEC §9; the UI tasks of phases 6, 7 and P.* point at their mockup.
   - [x] **Version 1 · Classic** (Dec 19): `docs/design/ds1/v1/` (hub `docs/design/ds1/index.html`, notes `docs/design/ds1/README.md`), all screens with shared invented data in `docs/design/ds1/shared/`, light theme and the new level and category color tokens proposed in `v1/theme.css`. Checked by hand in the browser; the plugin critique is still open. The round-1 dashboard variants (A Strip, B Ledger, C Dial) were dropped (owner).
   - [x] **Version 1, owner's changes** (Dec 22): the timeline tooltip no longer stays behind; focus, switching and the heatmap follow the range and say what they show; the range Custom; Categories in Overview and Edit; the search in the history in both rule dialogs. Spec §6, §8, §9.1, §9.2, §9.5, §9.6 and tasks 6.5, 7.2, 7.5, P.5 follow.
-  - [ ] **Version 2**, after the owner has looked at version 1.
+  - [ ] **Version 2.** Version 1 is accepted (owner, Dec 22). The owner picks the direction from the six sketches in `docs/design/ds1/directions/`, then every screen is built in it.
   - [ ] **Version 3.**
 
 ## Phase 6: Privacy: ignore, aliases with hashes, PIN
