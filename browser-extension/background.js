@@ -210,9 +210,10 @@ function onAppMessage(msg) {
       sendVideo();
       break;
     case "bye":
-      // The Browser module is off; the pipe closes right after this.
+      // The Browser module is off: let go of the host, so it ends too.
       switchedOff = true;
-      lastStatus = null;
+      port?.disconnect();
+      onPortGone();
       break;
     case "hello_ack":
     case "status":
@@ -230,6 +231,17 @@ function onAppMessage(msg) {
   }
 }
 
+function onPortGone() {
+  // Reading lastError marks it handled (host missing, not registered).
+  void chrome.runtime.lastError;
+  port = null;
+  clearInterval(keepaliveTimer);
+  clearInterval(focusTimer);
+  lastReport = lastAudible = lastVideo = lastStatus = null;
+  lastAppMessageMs = 0;
+  scheduleReconnect();
+}
+
 function connect() {
   reconnectTimer = undefined;
   lastAppMessageMs = 0;
@@ -241,19 +253,7 @@ function connect() {
     return;
   }
   port.onMessage.addListener(onAppMessage);
-  port.onDisconnect.addListener(() => {
-    // Reading lastError marks it handled (host missing, not registered).
-    void chrome.runtime.lastError;
-    port = null;
-    clearInterval(keepaliveTimer);
-    clearInterval(focusTimer);
-    lastReport = null;
-    lastAudible = null;
-    lastVideo = null;
-    lastStatus = null;
-    lastAppMessageMs = 0;
-    scheduleReconnect();
-  });
+  port.onDisconnect.addListener(onPortGone);
   // Dropped by the host until the app is there; the app's `resync` asks
   // again.
   sendHello();

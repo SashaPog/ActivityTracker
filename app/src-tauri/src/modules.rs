@@ -96,12 +96,14 @@ fn choose(conn: &Connection, id: ModuleId, on: bool) -> CmdResult<(ModuleSet, Mo
 /// pipe and registration) and Video (the status) have their steps here, the
 /// overlay adds its own with its task.
 fn apply(app: &AppHandle, steps: &[Step]) {
+    // A status sent after `bye` would tell the extension it is back.
+    let browser_off = steps.iter().any(|s| s.id == ModuleId::Browser && !s.on);
     for step in steps {
         tracing::info!(module = %step.id, on = step.on, "module switched");
         match step.id {
             ModuleId::Browser => crate::browser::switch(app, step.on),
             // The extension learns it from the status and stops watching.
-            ModuleId::Video => crate::browser::broadcast_status(app),
+            ModuleId::Video if !browser_off => crate::browser::broadcast_status(app),
             _ => {}
         }
     }
