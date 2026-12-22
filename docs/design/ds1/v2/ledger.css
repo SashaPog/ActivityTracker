@@ -1,27 +1,28 @@
-/* Version 2 "Ledger": numbers under rules instead of cards, a rail on the
-   left. Loaded after version 1's styles; the colors are the same tokens. */
+/* Version 2 "Ledger": a rail on the left, sections with a clear edge on the
+   right, one strong number in each. Loaded after version 1's styles; the colors are the same tokens. */
 :root {
   --font-size-fine: 13px;
   --font-size-label: 15px;
   --font-size-body: 16px;
   --font-size-title: 34px;
-  --rule: #7d8593;
 }
-:root:not([data-theme="light"]) { --muted: #adb4bf; --muted-control: #b3bac5; --faint: #a0a7b3; --text-secondary: #d6dae2; }
-:root[data-theme="light"] { --bg: #fcfcfd; --card: #fcfcfd; --rule: #58606e; --faint: #565e6c; }
+:root:not([data-theme="light"]) { --bg: #0d0f13; --card: #181c24; --border: #2b313d; --track: #262b36; --muted: #adb4bf; --muted-control: #b3bac5; --faint: #a0a7b3; --text-secondary: #d6dae2; }
+:root[data-theme="light"] { --bg: #eff1f5; --border: #d9dde5; --faint: #565e6c; }
 :root:not([data-theme="light"]) .btn.primary { color: #0b1020; }
 
 .main > .screen { max-width: 1240px; }
-.lg-wrap { display: grid; grid-template-columns: 330px minmax(0, 1fr); gap: 40px; align-items: start; }
-.lg-body { display: flex; flex-direction: column; gap: 34px; min-width: 0; }
-.lg-body > .grid, .lg-body .g2, .lg-body .g3 { grid-template-columns: minmax(0, 1fr); gap: 34px; }
+.lg-wrap { display: grid; grid-template-columns: 330px minmax(0, 1fr); gap: 20px; align-items: start; }
+.lg-body { display: flex; flex-direction: column; gap: 20px; min-width: 0; }
+.lg-body > .grid, .lg-body .g2, .lg-body .g3 { grid-template-columns: minmax(0, 1fr); gap: 20px; }
 
-/* A card is a section under a rule. Dialogs and menus stay raised. */
-.main .card { background: none; border: 0; border-top: 2px solid var(--rule); border-radius: 0; padding: 14px 0 0; }
+/* A section is one surface: its edge says where it begins and ends. */
+.main .card { border-radius: 12px; padding: 20px 24px 22px; }
+.subtitle > span { display: none; } /* the day start is in Settings */
 .main .card-title { font-size: 20px; }
 .main .card-title .faint, .main .card-head > .faint { font-family: var(--font-body); font-weight: 400; }
 .main .filterbar { border: 0; padding: 0; }
-.main .nowbar { background: none; border-width: 1px 0; border-radius: 0; padding: 12px 0; margin-top: -12px; }
+.main .nowbar { border-radius: 12px; padding: 14px 24px; }
+.main .nowbar .right { display: none; }
 .main .nowbar .what { font-size: 17px; }
 .main .badge { font-size: 13px; }
 .main .bg-card { align-items: baseline; }
@@ -31,15 +32,18 @@
 .lead-num { margin: 2px 0 18px; font: 700 60px/1.1 var(--font-display); color: var(--text-strong); letter-spacing: -.02em; }
 .lead-num small { font-size: 26px; font-weight: 400; letter-spacing: 0; color: var(--muted); }
 .sum { width: 100%; border-collapse: collapse; }
-.sum th, .sum td { padding: 10px 0; border-top: 1px solid var(--border); font-weight: 400; text-align: right; white-space: nowrap; }
-.sum th { width: 130px; text-align: left; }
+.sum th, .sum td { padding: 8px 0; font-weight: 400; text-align: right; white-space: nowrap; }
+.sum th { text-align: left; }
+.sum small { display: block; padding-left: 20px; font-size: 14px; color: var(--muted); }
+.sum td:nth-child(3) { font-weight: 600; }
+.lead p { margin-top: 12px; }
+.lead .most { margin: -8px 0 16px; font-size: 17px; color: var(--text-secondary); }
+.lead .most b { color: var(--text-strong); }
 .sum th .sw { display: inline-block; margin-right: 10px; }
 .sum td + td { width: 110px; }
-.sum td:last-child { width: 96px; }
-.sum .sum-bar { width: 100%; padding: 0 20px 0 0; }
+.sum td:last-child { padding-left: 18px; }
+.sum .sum-bar { width: 100%; padding: 0 0 0 24px; }
 .sum-bar i { display: block; height: 10px; border-radius: 3px; min-width: 2px; }
-.sum .rest td, .sum .rest th { color: var(--muted); }
-.sum .rest th { white-space: nowrap; width: auto; }
 
 /* a block: name and options on the left, its number on the right */
 .main .block:not(.wide) { display: grid; grid-template-columns: minmax(0, 1fr) auto; column-gap: 16px; align-items: baseline; }
@@ -47,7 +51,7 @@
 .main .block:not(.wide) > .card-head { grid-column: 1; margin: 0; justify-content: flex-start; }
 .main .block:not(.wide) > .card-head .grow { flex: 0; }
 .main .block:not(.wide) > .big { grid-area: 1 / 2; }
-.main .block > .big ~ .sub { margin: 0; text-align: right; }
+.main .block > .big ~ .sub { margin: 0; }
 .main .block > .tl-more { justify-self: start; }
 .main .block .big, .main .block.wide .card-head .big { font-size: 28px; }
 .main .block.clickable:hover { border-color: var(--accent); }
@@ -56,6 +60,8 @@
 .main .tl { gap: 14px; }
 .main .tl-row { font-size: 16px; row-gap: 6px; }
 .main .tl-row .name { color: var(--text); }
+.main .tl-row .time { color: var(--text-strong); font-weight: 600; }
+.main .tl-row .time small { font-weight: 400; }
 .main .tl-row .bar { height: 5px; }
 .main .tl-row .bar i { background: var(--muted); }
 .main .tl-row.now .bar i { background: var(--now); box-shadow: none; }
@@ -66,11 +72,13 @@
 .now-pill { font-size: 11px; }
 .main .share-row { font-size: 16px; }
 .main .share-list { max-width: 420px; gap: 9px; }
-.main .stretch { border-top-color: var(--accent); }
+.main .stretch { border-color: var(--accent); }
 .main .nav-item { font-size: 16px; }
 
 /* the rail of a day */
-.rail { position: sticky; top: 0; display: grid; grid-template-columns: 44px 20px 5px 18px minmax(0, 1fr); gap: 0 6px; }
+.main .rail-box { position: sticky; top: 0; padding: 18px 14px 20px 16px; }
+.rail-box .link-btn { font-size: 13px; }
+.rail { display: grid; grid-template-columns: 44px 20px 5px 18px minmax(0, 1fr); gap: 0 6px; }
 .rail > * { position: relative; }
 .rail-hours span { position: absolute; right: 2px; transform: translateY(-50%); font-size: 13px; color: var(--faint); }
 .rail-col { background: var(--track); border-radius: 4px; }
@@ -83,10 +91,13 @@
 .rail-note { position: absolute; left: 0; right: 0; height: 44px; padding: 3px 8px; display: flex; flex-direction: column; justify-content: center; border: 0; border-radius: 6px; background: none; text-align: left; }
 .rail-note b { font-size: 15px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .rail-note span { font-size: 13px; color: var(--muted); white-space: nowrap; }
-.rail-note:hover { background: var(--card); }
+.rail-note:hover { background: var(--raised); }
 .rail-note[aria-pressed="true"] { background: var(--accent-soft); }
 
 /* the rail as a list: days, weeks, categories, the index of a page */
+.main .rail-list { padding: 18px 8px 8px; }
+.rail-list .card-title { margin: 0 10px 8px; }
+.rail-list button:last-child, .main .cats-wrap .co-card:last-child { border-bottom: 0; }
 .rail-list { position: sticky; top: 0; display: flex; flex-direction: column; }
 .rail-list button { display: grid; grid-template-columns: 1fr auto; gap: 6px 10px; padding: 9px 10px; border: 0; border-bottom: 1px solid var(--border); background: none; text-align: left; font-size: 15px; }
 .rail-list button:hover:not(:disabled) { background: var(--track); }
@@ -96,9 +107,8 @@
 .rail-list .sbar { grid-column: 1 / -1; margin: 0; height: 5px; }
 .rail-list .sbar i { border-radius: 1px; min-width: 0; }
 .rail-list { max-height: calc(100vh - 80px); overflow-y: auto; }
-.rail-list p { margin: 10px; }
-.cats-wrap .co-cards { position: sticky; top: 0; grid-template-columns: minmax(0, 1fr); gap: 0; }
-.main .cats-wrap .co-card { grid-template-columns: 1fr auto; gap: 5px 10px; padding: 11px 10px; border-top: 0; border-bottom: 1px solid var(--border); }
+.cats-wrap .co-cards { position: sticky; top: 0; grid-template-columns: minmax(0, 1fr); gap: 0; padding: 8px; background: var(--card); border: 1px solid var(--border); border-radius: 12px; }
+.main .cats-wrap .co-card { grid-template-columns: 1fr auto; gap: 5px 10px; padding: 11px 10px; background: none; border: 0; border-bottom: 1px solid var(--border); border-radius: 0; }
 .main .cats-wrap .co-card[aria-pressed="true"] { background: var(--accent-soft); box-shadow: none; }
 .cats-wrap .co-name { font-size: 16px; }
 .cats-wrap .co-time { font: 600 16px var(--font-body); }
@@ -110,8 +120,8 @@
 .main .table td:first-child, .main .table th:first-child { padding-left: 0; }
 .main .co-table .btn { min-height: 30px; }
 .mono { font-size: 14px; }
-.set-layout { grid-template-columns: 200px minmax(0, 1fr); gap: 44px; }
-.set-body { gap: 34px; }
+.set-layout { grid-template-columns: 200px minmax(0, 1fr); gap: 20px; }
+.set-body { gap: 20px; }
 .set-group { text-transform: none; letter-spacing: 0; font-size: 15px; }
 .menu .head { text-transform: none; letter-spacing: 0; font-size: 13px; }
 .main .set-row[data-search^="fit the day strip"] { display: none; } /* the rail always fits */
@@ -125,7 +135,8 @@
 .main .co-detail { min-width: 0; }
 
 @media (max-width: 1120px) {
-  .lg-wrap { grid-template-columns: 250px minmax(0, 1fr); gap: 28px; }
+  .lg-wrap { grid-template-columns: 250px minmax(0, 1fr); gap: 16px; }
+  .rail-box .link-btn { display: none; }
   .rail-note span { overflow: hidden; text-overflow: ellipsis; }
 }
 @media (max-width: 1080px) {
@@ -136,15 +147,20 @@
 }
 @media (max-width: 900px) {
   .lg-wrap { grid-template-columns: minmax(0, 1fr); }
-  .rail, .rail-list, .cats-wrap .co-cards { position: static; }
+  .main .rail-box, .rail-list, .cats-wrap .co-cards { position: static; }
 }
 
 /* spacing that cards gave in version 1 */
-.main .sum .rest td:last-child { padding-left: 20px; }
 .main .card-title + .table, .main .card-title + .daybars { margin-top: 16px; }
-.main .cats-layout { gap: 40px; }
-.main .stack { gap: 34px; }
-.main .tl-layout { gap: 40px; }
+.main .stack { gap: 20px; }
 .main .cat-row { grid-template-columns: 16px 18px 1fr auto 100px 34px; }
 .main .cat-time { white-space: nowrap; }
 .main .step .link-btn { justify-self: start; align-self: flex-start; text-align: left; }
+
+/* the first look */
+.main .guide { border-color: var(--accent); }
+.guide-parts { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 24px; line-height: 1.45; }
+.guide-parts p { margin-top: 4px; color: var(--muted); font-size: 15px; }
+@media (max-width: 900px) { .guide-parts { grid-template-columns: minmax(0, 1fr); } }
+.main .screen:has(.guide) .rail-box .link-btn { display: none; }
+.main .src > :last-child { white-space: nowrap; }

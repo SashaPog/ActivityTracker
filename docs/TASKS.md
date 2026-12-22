@@ -623,8 +623,9 @@ Docs only, no code. In this order.
   *Done when:* the owner clicked through and approved a chosen design for every screen; the rules are in `docs/DESIGN.md` and SPEC §9; the UI tasks of phases 6, 7 and P.* point at their mockup.
   - [x] **Version 1 · Classic** (Dec 19): `docs/design/ds1/v1/` (hub `docs/design/ds1/index.html`, notes `docs/design/ds1/README.md`), all screens with shared invented data in `docs/design/ds1/shared/`, light theme and the new level and category color tokens proposed in `v1/theme.css`. Checked by hand in the browser; the plugin critique is still open. The round-1 dashboard variants (A Strip, B Ledger, C Dial) were dropped (owner).
   - [x] **Version 1, owner's changes** (Dec 22): the timeline tooltip no longer stays behind; focus, switching and the heatmap follow the range and say what they show; the range Custom; Categories in Overview and Edit; the search in the history in both rule dialogs. Spec §6, §8, §9.1, §9.2, §9.5, §9.6 and tasks 6.5, 7.2, 7.5, P.5 follow.
-  - [x] **Version 2: Ledger** (`docs/design/ds1/v2/`). Version 1 is accepted (owner, Dec 22). The owner chose the first round's "Ledger" over six new sketches (`directions/`), as a full site and easier to read: a named day rail, tables under rules instead of cards, the timeline as a day book.
-  - [ ] The owner looks at version 2.
+  - [x] **Version 2: Ledger** (`docs/design/ds1/v2/`). Version 1 is accepted (owner, Dec 22). The owner chose the first round's "Ledger" over six new sketches (`directions/`), as a full site and easier to read: a named day rail, one strong number per section, the timeline as a day book.
+  - [x] Owner's first look at version 2 (Dec 22): lighter, the main thing at once, clear edges of sections, a short guide for newcomers.
+  - [ ] The owner looks at version 2 again.
   - [ ] **Version 3.** A candidate: "A. Map" of the six sketches (the owner called the first one the best of them).
 
 ## Phase 6: Privacy: ignore, aliases with hashes, PIN

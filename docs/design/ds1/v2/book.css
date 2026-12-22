@@ -1,8 +1,10 @@
 /* Version 2 "Ledger": the day book of the timeline screen. */
-.book-layout { display: grid; grid-template-columns: minmax(0, 1fr) 300px; gap: 40px; align-items: start; }
+.book-layout { display: grid; grid-template-columns: minmax(0, 1fr) 300px; gap: 20px; align-items: start; }
+.book-parts { display: flex; flex-direction: column; gap: 20px; min-width: 0; }
 .book-layout .tl-panel { position: sticky; top: 0; }
-.book { list-style: none; margin: 0; padding: 0; border-top: 2px solid var(--rule); }
-.book li { border-bottom: 1px solid var(--border); }
+.main .book-parts .big { font-size: 28px; }
+.book { list-style: none; margin: 0; padding: 0; }
+.book li + li { border-top: 1px solid var(--border); }
 .book-row { display: grid; grid-template-columns: 52px 14px minmax(0, 1fr) 150px 92px; gap: 0 14px; width: 100%; padding: 6px 8px 6px 0; border: 0; background: none; text-align: left; align-items: start; }
 .book-row > * { padding-top: 4px; }
 .book-row:hover { background: var(--track); }

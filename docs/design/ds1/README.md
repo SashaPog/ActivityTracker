@@ -39,14 +39,17 @@ Open points:
 The owner's choice (Dec 22): the variant "B · Ledger" of the first round, as a full site and easier to read. It has every screen of version 1 with the same data and behaviour: it loads version 1's scripts and styles and changes the layout on top (`ledger.css`, `book.css`, `rail.js`, `book.js`, `ledger.js`).
 
 - **The rail** is the left column of the screens about time. A day: its hours from top to bottom with states, background sound, and a note per stretch (names, start and end, length); a click opens what the stretch held. A week, month or Custom: its days, a click opens the day. Reports: the weeks. Categories: the categories. Privacy: the parts of the page.
-- **No cards.** A section is a rule, a name on the left and its number on the right; the summary is a table of states. Dialogs, menus, the overlay and the tray stay panels.
-- **The timeline opens as a day book:** a row per stretch, longer ones taller, grouped by category, app and site, or every window. "Strips" (zoom and pan) and "As a list" stay.
+- **Sections with a clear edge.** One surface per section, its name on the left and one strong number on the right; the summary is a table of states with what each state means in plain words.
+- **The timeline opens as a day book:** a row per stretch, longer ones taller, in the parts Morning, Afternoon and Evening with their totals (a stretch counts where it starts), grouped by category, app and site, or every window. "Strips" (zoom and pan) and "As a list" stay.
 - **Easier to read than round 1:** text 16 px instead of 14, the smallest 13 instead of 11; stronger grey text; the main number is the only one with seconds by default; AFK is hatched on the rail; buttons are at least 24 px.
 
-Checked in headless Chrome at 1280 and 1000 px: every screen, range and level, both themes, the empty database, categories on and off, without errors; text contrast on plain backgrounds is at least 4.5:1. This also found three faults of version 1, fixed in it: the day bars of the report were cut to nearly one height, the overlay and tray failed on an empty database, and the green and red text of the light theme was too pale.
+Checked in headless Chrome at 1280 and 1000 px: every screen, range and level, both themes, the empty database, categories on and off, without errors; text contrast on plain backgrounds is at least 4.5:1. **Owner's round (Dec 22):** the design and the theme are "super"; asked for lighter, the needed information at once, clear edges of sections, and a page that does not overwhelm a newcomer. So: sections got surfaces instead of rules; the summary says "Most of it: …"; the rail names fewer stretches, with the length only (the times are in the tooltip and after a click); every block shows its top three in Compact; "How to read this page" shows until "Got it" and opens again from the rail; the day start, the pending note and, in Compact, the background section are hidden.
+
+The checks also found three faults of version 1, fixed in it: the day bars of the report were cut to nearly one height, the overlay and tray failed on an empty database, and the green and red text of the light theme was too pale.
 
 Open points:
-- Between two breaks a day can have many short stretches; those under 20 minutes join the one before them on the rail (the day book shows all).
+- Compact shows no background time; SPEC §9.2 (`docs/spec/app.md`) has it at every level. If version 2 wins, the spec changes, also for the top three in each block.
+- Between two breaks a day can have many short stretches; those under 30 minutes join the one before them on the rail (the day book shows all).
 - The setting "Fit the day strip to active hours" is not shown: the rail always fits them.
 - At 1000 px the rail's notes are cut; the names stay whole from about 1120 px.
 - The empty database still uses version 1's strip, not an empty rail.

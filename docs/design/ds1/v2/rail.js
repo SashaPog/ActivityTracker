@@ -8,7 +8,7 @@
   const clamp = (lo, v, hi) => Math.max(lo, Math.min(v, hi));
 
   /* Stretches of the day: by category, or by app while categories are off. */
-  V.railStretches = (iso) => DS.stretches(iso, 1200, (seg) => (S.catsOn ? DS.catOf(seg).cat || "none" : DS.label(seg).key)).filter((r) => r.id !== "away");
+  V.railStretches = (iso) => DS.stretches(iso, 1800, (seg) => (S.catsOn ? DS.catOf(seg).cat || "none" : DS.label(seg).key)).filter((r) => r.id !== "away");
   /* The two main names, or one when two do not fit the rail. */
   function noteName(r) {
     const two = V.namesOf(r, 2);
@@ -33,7 +33,7 @@
     const day = DS.day(iso);
     const [from, to] = DS.activeSpan([iso]);
     const runs = V.railStretches(iso);
-    const height = Math.max(clamp(480, innerHeight - 250, 760), runs.length * NOTE + 10);
+    const height = Math.max(clamp(480, innerHeight - 330, 700), runs.length * NOTE + 10);
     const y = (t) => ((t - from) / (to - from)) * height;
     const box = (s, e) => `top:${y(s).toFixed(1)}px;height:${Math.max(1, y(e) - y(s)).toFixed(1)}px`;
     const hours = [];
@@ -48,17 +48,17 @@
       })
       .join("");
     const notes = runs
-      .map((r, i) => `<button class="rail-note" style="top:${tops[i]}px" data-act="stretch" data-i="${iso} ${i}" aria-pressed="${S.stretch === `${iso} ${i}`}"><b>${DS.esc(noteName(r))}</b><span>${DS.hhmm(r.s)} to ${DS.hhmm(r.e)}, ${DS.fmt(r.e - r.s)}</span></button>`)
+      .map((r, i) => `<button class="rail-note" style="top:${tops[i]}px" title="${DS.hhmm(r.s)} to ${DS.hhmm(r.e)}" data-act="stretch" data-i="${iso} ${i}" aria-pressed="${S.stretch === `${iso} ${i}`}"><b>${DS.esc(noteName(r))}</b><span>${DS.fmt(r.e - r.s)}</span></button>`)
       .join("");
     const now = iso === DS.todayIso ? `<div class="rail-now" style="top:${y(DS.nowSec())}px"></div>` : "";
-    return `<aside class="rail" aria-label="The day from top to bottom" style="height:${height}px"><div class="rail-hours">${hours.join("")}</div><div class="rail-col">${bars}${now}</div><div class="rail-bg">${bg}</div><svg class="rail-lines" aria-hidden="true">${lines}</svg><div class="rail-notes">${notes}</div></aside>`;
+    return `<aside class="card rail-box"><div class="card-head"><h2 class="card-title">Your day</h2><span class="grow"></span><button class="link-btn" data-act="guide" data-on="1">How to read this</button></div><div class="rail" style="height:${height}px"><div class="rail-hours">${hours.join("")}</div><div class="rail-col">${bars}${now}</div><div class="rail-bg">${bg}</div><svg class="rail-lines" aria-hidden="true">${lines}</svg><div class="rail-notes">${notes}</div></div></aside>`;
   }
 
   function daysRail(isos) {
     const days = isos.filter((iso) => iso <= DS.todayIso).map((iso) => ({ iso, t: DS.totals([iso]).t }));
     const max = Math.max(1, ...days.map((d) => d.t.used));
     const row = ({ iso, t }) => `<button data-act="open-day" data-iso="${iso}" ${t.used ? "" : "disabled"}><b>${DS.DAYS[DS.weekday(iso)]} <span>${DS.shortDate(iso)}</span></b><span>${t.used ? DS.fmt(t.used) : "no data"}</span><i class="sbar thin" style="width:${(t.used / max) * 100}%"><i class="active" style="flex:${t.a + t.pending}"></i><i class="passive" style="flex:${t.p}"></i><i class="afk" style="flex:${t.k}"></i></i></button>`;
-    return `<aside class="rail-list" aria-label="Days of this period">${days.map(row).join("")}<p class="faint">Click a day to open it.</p></aside>`;
+    return `<aside class="card rail-list"><h2 class="card-title">Days</h2>${days.map(row).join("")}</aside>`;
   }
 
   V.rail = (isos) => (isos.length === 1 ? dayRail(isos[0]) : daysRail(isos));
@@ -68,7 +68,7 @@
     const weeks = [];
     for (let w = DS.addDays(DS.monday(DS.todayIso), -7); w >= DS.monday(DS.FIRST_DAY); w = DS.addDays(w, -7)) weeks.push(w);
     const row = (w) => `<button data-act="open-week" data-iso="${w}" aria-pressed="${S.repWeek === w}"><b>${DS.shortDate(w)} to ${DS.shortDate(DS.addDays(w, 6))}</b><span>${DS.fmt(DS.totals(DS.rangeDays("week", w)).t.used)}</span></button>`;
-    return `<aside class="rail-list" aria-label="Weeks">${weeks.map(row).join("")}</aside>`;
+    return `<aside class="card rail-list"><h2 class="card-title">Weeks</h2>${weeks.map(row).join("")}</aside>`;
   };
 
   /* What one stretch of the day held. */

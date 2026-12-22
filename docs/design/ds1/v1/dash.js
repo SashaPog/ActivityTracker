@@ -6,6 +6,7 @@
   const NAMES = { browser: "Browser", games: "Games", apps: "Apps" };
   const LEVELS = ["compact", "intermediate", "detailed"];
 
+  V.compactRows = { browser: 4, games: 0, apps: 0 };
   V.blockLevel = (b) => S.blockLevels[b] || S.expanded[b] || S.level;
 
   V.nowBar = function () {
@@ -87,7 +88,7 @@
     const lvl = V.blockLevel(b);
     if (lvl === "detailed") return V.detailedBlock(b, tot);
     const rows = tot[b];
-    const n = lvl === "intermediate" ? 5 : b === "browser" ? 4 : 0;
+    const n = lvl === "intermediate" ? 5 : V.compactRows[b];
     let list = n ? `<ul class="tl">${V.topRows(b, rows, n)}</ul>` : "";
     if (n && rows.length > n) list += `<button class="link-btn tl-more" data-act="expand" data-b="${b}">+ ${rows.length - n} more ${b === "browser" ? "sites" : b}</button>`;
     if (!rows.length) list = `<p class="sub">${b === "browser" ? "No sites yet: they come from the browser extension." : "Nothing yet."}</p>`;
