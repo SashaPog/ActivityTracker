@@ -38,30 +38,31 @@ and others already run older ones. So step 6 below is part of every release.
    `%LOCALAPPDATA%\com.activitytracker.app\backups\` before migrating.
 
 **Only for 0.5.2**, before step 9 (owner, Dec 13, moved here from 0.5.1 on
-Dec 22): run dev (`pnpm tauri dev`) next to prod for a few hours, then compare
-the totals of those hours in both dashboards. For this test prod goes back to
-0.5.0 (owner, Dec 22), so it compares the code from before the refactor with the
-code after all of it. Browser time can differ: each flavour needs its own
-extension. The live totals may differ for a few seconds (R.12.7).
+Dec 22): 0.5.0 and the new code run next to each other for some hours, then
+their totals are compared. That is the code from before the refactor against the
+code after all of it. Neither is the installed app: prod and its database stay
+as they are (owner, Dec 22), and dev can run too.
 
-0.5.0 can't open the DB of 0.5.1 (migration 003), so the real DB is put aside:
+Both are test copies in `target/compare/` (not in git; `cargo clean` deletes it):
 
-1. Quit the app and dev. Move `tracker.db`, `tracker.db-wal` and
-   `tracker.db-shm` together to a folder **outside** the data folder. This is
-   the real history; nothing below touches it.
-2. Copy `backups\tracker-0.5.0-20261213-210504.db` to `tracker.db`. Not an empty
-   DB: this one has the settings and privacy rules of that day. Rules added
-   later are missing, so add them again before browsing.
-3. Install `releases/0.5.0/`; if the setup offers to delete the app data, leave
-   that off. Start it.
-4. `pnpm db:copy-prod`, so dev starts with the same history, settings and rules.
-   Then `pnpm tauri dev`, and use the PC for a few hours.
-5. Compare the totals of those hours.
-6. Quit both. Move the three test files aside, put the three files of step 1
-   back, and install the new release. Check that the days up to step 1 are
-   there and "Start with Windows" is on (F.1.2).
+- `old/` is a worktree of `v0.5.0`, `new/` one of the commit to test. In each,
+  only `flavour.rs` differs: own identifier (`….test1`, `….test2`), so own data
+  folder, native host, pipe and label, and no autostart. **0.5.0 without this
+  change takes any identifier but dev's for prod** and would change prod's
+  autostart and browser link.
+- `ext-test1/` and `ext-test2/` are their extensions: own key, name, badge (T1,
+  T2) and icon (orange 1, green 2). Load both unpacked.
+- `start.ps1` starts both on the same data (`seed.db`, a copy of prod's backup
+  of 0.5.0, overlay off). It has to run in a normal terminal, not in the Claude
+  app: that hides new folders and registry keys from the browser.
+- `python compare.py` adds up what both stored since both ran, by state, app
+  and site. The live totals may differ for a few seconds (R.12.7).
 
-The hours of the test are only in the test DB, not in the real history.
+First run: Dec 22, with the code after step 4. **To repeat before 0.5.2**: move
+`new/` to the new commit, make the same change, build, delete the data folders
+`com.activitytracker.app.test1` and `….test2`, start. Afterwards remove both
+worktrees, the data folders, the two extensions and the registry keys
+`com.activitytracker.host.test1` and `….test2`.
 
 ## Shareable release (every release)
 
