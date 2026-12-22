@@ -2,18 +2,21 @@
 (function () {
   const DS = window.DS;
   const V = (window.V1 = { screens: {} });
-  const saved = JSON.parse(localStorage.getItem("ds1-v1") || "{}");
+  /* Version 2 reuses these scripts and names itself before they load. */
+  const PROTO = window.DS_PROTO || { key: "ds1-v1", title: "Version 1 · Classic", defaults: {} };
+  const saved = JSON.parse(localStorage.getItem(PROTO.key) || "{}");
   V.S = Object.assign(
     {
       screen: "dashboard", range: "day", iso: DS.todayIso, level: "compact", filter: null, fit: "whole",
       blockLevels: {}, expanded: {}, open: {}, theme: "dark", seconds: true, empty: false, catsOn: true,
       pinSet: true, detailedPin: false, pause: null, privateMode: false,
     },
+    PROTO.defaults,
     saved,
     { open: {}, expanded: {} },
   );
   const S = V.S;
-  V.save = () => localStorage.setItem("ds1-v1", JSON.stringify({ ...S, open: {}, expanded: {} }));
+  V.save = () => localStorage.setItem(PROTO.key, JSON.stringify({ ...S, open: {}, expanded: {} }));
 
   const NAV = [
     ["dashboard", "Dashboard"], ["timeline", "Timeline"], ["reports", "Reports"],
@@ -32,7 +35,7 @@
   function protoBar() {
     const t = (key, label) => `<label><input type="checkbox" data-proto="${key}" ${S[key] ? "checked" : ""}> ${label}</label>`;
     const out = OUTSIDE.map(([k, l]) => `<button data-go="${k}" aria-pressed="${S.screen === k}">${l}</button>`).join("");
-    return `<a href="../index.html">← DS.1</a><b>Version 1 · Classic</b><span class="sep"></span>
+    return `<a href="../index.html">← DS.1</a><b>${PROTO.title}</b><span class="sep"></span>
       <button data-theme-toggle>${S.theme === "dark" ? "Dark" : "Light"} theme</button>
       ${t("empty", "Empty database")} ${t("catsOn", "Categories module")} ${t("pinSet", "PIN set (1234)")} ${t("seconds", "Seconds")}
       <span class="grow"></span><span>Outside the window:</span>${out}`;

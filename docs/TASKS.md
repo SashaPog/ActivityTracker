@@ -3,7 +3,7 @@
 
 > **Handoff (2026-12-19).**
 > - **Where we are:** phases 1–5 are done; 0.5.0 is released (tag `v0.5.0`). The refactor is running: R.0–R.3 and the plan (R.9) are done and approved. Nothing after 0.4.1 is pushed.
-> - **Next:** DS.1, when the owner says so (F.1.3 is done). The guide (D.1) is done. The design sessions 7.0 (categories) and 6.0 (privacy) were held early, and D.3 closed the open questions of the Planned pages (Dec 19); DS.1 is running: three complete designs, version 1 is done and waits for the owner's look (`docs/design/ds1/`); earlier: clickable prototype; the design plugins are enabled in `.claude/settings.json`).
+> - **Next:** DS.1, when the owner says so (F.1.3 is done). The guide (D.1) is done. The design sessions 7.0 (categories) and 6.0 (privacy) were held early, and D.3 closed the open questions of the Planned pages (Dec 19); DS.1 is running: three complete designs, version 1 is accepted, version 2 (Ledger) waits for the owner's look (`docs/design/ds1/`); earlier: clickable prototype; the design plugins are enabled in `.claude/settings.json`).
 > - **Dev** (Dec 19): its database was restored with `pnpm db:copy-prod` (F.1.3); dev starts. Step 5 of the refactor can use it. The owner's other findings from testing 0.5.1 are F.1.1–F.1.2, the state filter in 7.5, P.5 and two ideas in `docs/IDEAS.md`.
 > - **Refactor:** steps 1–4 are done (R.10–R.14: crates, the Collector in parts, one settings table, reading) and 0.5.1 is cut (R.14.5), not pushed. **Open for the owner, before installing 0.5.1:** dev next to prod for a few hours (manual check of R.12.6, `docs/RELEASE.md`); then 0.5.1 runs on prod for a while.
 > - **Order (owner, Dec 19; replaces Dec 13):** F.1.3 (dev starts again) → DS.1 (clickable prototype, in parts) → steps 5–8 and loose ends (R.15–R.19; the refactor keeps the looks, the new design is not mixed in), with F.1.2 any time before 0.5.2 and F.1.1 after R.17.5 → guide against the final code (D.2) → release 0.5.2 → testing (T.1) → the other fixes (F.1) → phase 6 → phase 7 → polish → MVP. Phases 6 and 7 build their screens from the DS.1 mockups. The sections of this file keep their old places.
@@ -623,8 +623,9 @@ Docs only, no code. In this order.
   *Done when:* the owner clicked through and approved a chosen design for every screen; the rules are in `docs/DESIGN.md` and SPEC §9; the UI tasks of phases 6, 7 and P.* point at their mockup.
   - [x] **Version 1 · Classic** (Dec 19): `docs/design/ds1/v1/` (hub `docs/design/ds1/index.html`, notes `docs/design/ds1/README.md`), all screens with shared invented data in `docs/design/ds1/shared/`, light theme and the new level and category color tokens proposed in `v1/theme.css`. Checked by hand in the browser; the plugin critique is still open. The round-1 dashboard variants (A Strip, B Ledger, C Dial) were dropped (owner).
   - [x] **Version 1, owner's changes** (Dec 22): the timeline tooltip no longer stays behind; focus, switching and the heatmap follow the range and say what they show; the range Custom; Categories in Overview and Edit; the search in the history in both rule dialogs. Spec §6, §8, §9.1, §9.2, §9.5, §9.6 and tasks 6.5, 7.2, 7.5, P.5 follow.
-  - [ ] **Version 2.** Version 1 is accepted (owner, Dec 22). The owner picks the direction from the six sketches in `docs/design/ds1/directions/`, then every screen is built in it.
-  - [ ] **Version 3.**
+  - [x] **Version 2: Ledger** (`docs/design/ds1/v2/`). Version 1 is accepted (owner, Dec 22). The owner chose the first round's "Ledger" over six new sketches (`directions/`), as a full site and easier to read: a named day rail, tables under rules instead of cards, the timeline as a day book.
+  - [ ] The owner looks at version 2.
+  - [ ] **Version 3.** A candidate: "A. Map" of the six sketches (the owner called the first one the best of them).
 
 ## Phase 6: Privacy: ignore, aliases with hashes, PIN
 

@@ -1,0 +1,23 @@
+/* Version 2 "Ledger": the day book of the timeline screen. */
+.book-layout { display: grid; grid-template-columns: minmax(0, 1fr) 300px; gap: 40px; align-items: start; }
+.book-layout .tl-panel { position: sticky; top: 0; }
+.book { list-style: none; margin: 0; padding: 0; border-top: 2px solid var(--rule); }
+.book li { border-bottom: 1px solid var(--border); }
+.book-row { display: grid; grid-template-columns: 52px 14px minmax(0, 1fr) 150px 92px; gap: 0 14px; width: 100%; padding: 6px 8px 6px 0; border: 0; background: none; text-align: left; align-items: start; }
+.book-row > * { padding-top: 4px; }
+.book-row:hover { background: var(--track); }
+.book-row[aria-pressed="true"] { background: var(--accent-soft); }
+.book time { color: var(--muted); }
+.book-row .book-bar { align-self: stretch; display: flex; flex-direction: column; padding: 0; border-radius: 3px; overflow: hidden; }
+.book-bar i { background: var(--c); min-height: 2px; }
+.book-bar .st-p { background: color-mix(in srgb, var(--c) 55%, var(--track)); }
+.book-bar .st-k { background: repeating-linear-gradient(135deg, var(--state-desktop) 0 3px, var(--track) 3px 6px); }
+.book-what { display: grid; gap: 2px; min-width: 0; }
+.book-what b { font-size: 17px; font-weight: 600; }
+.book-what span, .book-what small { color: var(--muted); font-size: 14px; overflow-wrap: anywhere; }
+.book-what svg { vertical-align: -2px; }
+.book-state { display: grid; gap: 2px; font-size: 14px; color: var(--text-secondary); }
+.book-state span + span { color: var(--muted); }
+.book strong { text-align: right; font-weight: 600; white-space: nowrap; }
+.book-away { display: grid; grid-template-columns: 52px 14px 1fr; gap: 14px; padding: 10px 0; color: var(--muted); background: repeating-linear-gradient(135deg, var(--track) 0 2px, transparent 2px 9px); }
+@media (max-width: 1120px) { .book-layout { grid-template-columns: minmax(0, 1fr); } .book-layout .tl-panel { position: static; } }

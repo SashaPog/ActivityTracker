@@ -73,6 +73,28 @@
     return out;
   };
 
+  /* Stretches of one kind of activity (`keyOf` names it); what is shorter than
+     `min` seconds joins the stretch before it. Away stands alone. */
+  DS.stretches = function (iso, min, keyOf) {
+    const out = [];
+    for (const seg of DS.day(iso).segs) {
+      if (seg.st === "d") continue;
+      const id = seg.st === "w" ? "away" : keyOf(seg);
+      const last = out[out.length - 1];
+      const joins = last && last.id !== "away" && id !== "away" && (last.id === id || seg.e - seg.s < min);
+      if (joins) Object.assign(last, { e: seg.e, segs: last.segs.concat(seg) });
+      else out.push({ id, s: seg.s, e: seg.e, segs: [seg] });
+    }
+    return out;
+  };
+
+  /* What was in front during some segments: name and time, most first. */
+  DS.namesIn = function (segs) {
+    const m = new Map();
+    segs.forEach((s) => m.set(DS.label(s).name, (m.get(DS.label(s).name) || 0) + s.e - s.s));
+    return [...m.entries()].map(([name, used]) => ({ name, used })).sort((a, b) => b.used - a.used);
+  };
+
   /* Context switches per hour: changes of what is in front. */
   DS.switchesPerHour = function (iso) {
     const hours = new Array(24).fill(0);

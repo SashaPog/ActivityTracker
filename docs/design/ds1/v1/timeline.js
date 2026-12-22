@@ -101,13 +101,18 @@
       .join("")}</ol>`;
   }
 
+  V.tlPanel = panel;
+  V.tlColor = colorOf;
+  V.TL_VIEWS = [["strips", "Strips"], ["list", "As a list"]];
+  V.tlViews = () => `<div class="seg">${V.TL_VIEWS.map(([v, l]) => `<button data-act="tl-view" data-v="${v}" aria-pressed="${tl.view === v}">${l}</button>`).join("")}</div>`;
+
   function render() {
     S.range = "day";
     const head = V.header({ ranges: false, title: S.iso === DS.todayIso ? "Timeline · Today" : "Timeline" });
     if (DS.empty) return head + `<section class="card empty"><h3>Nothing on the timeline yet</h3><p>Each minute you use the PC shows here as a bar, with background music and videos on a thinner lane below.</p></section>`;
     const preset = (k, l) => `<button data-act="tl-preset" data-p="${k}">${l}</button>`;
     const by = S.catsOn ? `<div class="seg small">${[["cat", "By category"], ["state", "By state"]].map(([v, l]) => `<button data-act="tl-by" data-v="${v}" aria-pressed="${tl.by === v}">${l}</button>`).join("")}</div>` : "";
-    const views = `<div class="seg">${[["strips", "Strips"], ["list", "As a list"]].map(([v, l]) => `<button data-act="tl-view" data-v="${v}" aria-pressed="${tl.view === v}">${l}</button>`).join("")}</div>`;
+    const views = V.tlViews();
     if (tl.view === "list") return `${head}<div class="row">${views}</div><section class="card">${dayList(S.iso)}</section>`;
     return `${head}<div class="row">${views}<div class="seg small">${preset("whole", "Whole day")}${preset("active", "Active hours")}${preset("6", "6 h")}${preset("1", "1 h")}</div>
       <button class="btn icon-btn" data-act="tl-zoom" data-z="1.6" aria-label="Zoom out">−</button><button class="btn icon-btn" data-act="tl-zoom" data-z="0.6" aria-label="Zoom in">+</button>

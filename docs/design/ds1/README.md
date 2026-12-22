@@ -34,6 +34,23 @@ Open points:
 - **Hidden time unlocked:** with the PIN entered, Obsidian shows its real name, so the alias "Notes" reads 0 s this week on the privacy page.
 - **The tray widget** is drawn open; in the app it opens on a click and closes on blur.
 
-## Versions 2 and 3
+## Version 2 · Ledger (`v2/`)
 
-Version 1 was accepted on Dec 22. For version 2 the owner turned down "the day as a timetable" (a vertical column of named blocks) and asked for more directions: `directions/` shows six, each as one full-screen sketch of the main screen with the same data (Map, Dial, Worktable, Story, Library, Metro). The menus in them do nothing; the chosen one becomes version 2 with every screen.
+The owner's choice (Dec 22): the variant "B · Ledger" of the first round, as a full site and easier to read. It has every screen of version 1 with the same data and behaviour: it loads version 1's scripts and styles and changes the layout on top (`ledger.css`, `book.css`, `rail.js`, `book.js`, `ledger.js`).
+
+- **The rail** is the left column of the screens about time. A day: its hours from top to bottom with states, background sound, and a note per stretch (names, start and end, length); a click opens what the stretch held. A week, month or Custom: its days, a click opens the day. Reports: the weeks. Categories: the categories. Privacy: the parts of the page.
+- **No cards.** A section is a rule, a name on the left and its number on the right; the summary is a table of states. Dialogs, menus, the overlay and the tray stay panels.
+- **The timeline opens as a day book:** a row per stretch, longer ones taller, grouped by category, app and site, or every window. "Strips" (zoom and pan) and "As a list" stay.
+- **Easier to read than round 1:** text 16 px instead of 14, the smallest 13 instead of 11; stronger grey text; the main number is the only one with seconds by default; AFK is hatched on the rail; buttons are at least 24 px.
+
+Checked in headless Chrome at 1280 and 1000 px: every screen, range and level, both themes, the empty database, categories on and off, without errors; text contrast on plain backgrounds is at least 4.5:1. This also found three faults of version 1, fixed in it: the day bars of the report were cut to nearly one height, the overlay and tray failed on an empty database, and the green and red text of the light theme was too pale.
+
+Open points:
+- Between two breaks a day can have many short stretches; those under 20 minutes join the one before them on the rail (the day book shows all).
+- The setting "Fit the day strip to active hours" is not shown: the rail always fits them.
+- At 1000 px the rail's notes are cut; the names stay whole from about 1120 px.
+- The empty database still uses version 1's strip, not an empty rail.
+
+## Version 3
+
+Before Ledger, the owner turned down "the day as a timetable" and looked at six directions in `directions/` (one full-screen sketch each; the menus in them do nothing). None was liked much; the first one was the best and is kept in mind, read as "A. Map".

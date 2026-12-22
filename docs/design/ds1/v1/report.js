@@ -19,7 +19,7 @@
   function dayBars(rep) {
     const max = Math.max(...rep.perDay.map((d) => d.used), 1);
     return `<div class="daybars">${rep.perDay
-      .map((d) => `<div class="db ${d.iso === rep.best.iso ? "best" : ""}"><span class="db-v">${DS.fmt(d.used).replace(/ \d+\u00a0min$/, "")}</span><i style="height:${(d.used / max) * 100}%"></i><span class="db-d">${DS.DAYS[DS.weekday(d.iso)]}</span></div>`)
+      .map((d) => `<div class="db ${d.iso === rep.best.iso ? "best" : ""}"><span class="db-v">${DS.fmt(d.used).replace(/ \d+\u00a0min$/, "")}</span><i style="--h:${d.used / max}"></i><span class="db-d">${DS.DAYS[DS.weekday(d.iso)]}</span></div>`)
       .join("")}</div>`;
   }
 
@@ -78,13 +78,13 @@
     const lvMax = Math.max(...perDayLevels.map((l) => l.reduce((a, b) => a + b, 0)), 1);
     const cats = S.catsOn
       ? `<div class="grid g2"><section class="card"><h2 class="card-title">All categories</h2><ul class="rep-list">${catRows(rep, 20)}</ul></section>
-         <section class="card"><h2 class="card-title">Productivity per day</h2><div class="stackbars">${perDayLevels.map((l, d) => `<div class="sb"><div class="sb-col" style="height:${(l.reduce((a, b) => a + b, 0) / lvMax) * 100}%">${l.map((v, i) => `<i style="flex:${v};background:var(--level-${i})"></i>`).reverse().join("")}</div><span>${DS.DAYS[d]}</span></div>`).join("")}</div>
+         <section class="card"><h2 class="card-title">Productivity per day</h2><div class="stackbars">${perDayLevels.map((l, d) => `<div class="sb"><div class="sb-col" style="--h:${l.reduce((a, b) => a + b, 0) / lvMax}">${l.map((v, i) => `<i style="flex:${v};background:var(--level-${i})"></i>`).reverse().join("")}</div><span>${DS.DAYS[d]}</span></div>`).join("")}</div>
          <div class="legend inline">${DS.levels.map((n, i) => `<span class="lg-name"><i class="sw" style="background:var(--level-${i})"></i>${n}</span>`).join("")}</div></section></div>`
       : "";
     return `${short(rep)}<div class="grid g3">${blockTop(rep, "browser", "Browser")}${blockTop(rep, "apps", "Apps")}${blockTop(rep, "games", "Games")}</div>
       <section class="card"><h2 class="card-title">${DS.icon("games")}Game sessions</h2><table class="table"><thead><tr><th>When</th><th>Game</th><th>Open</th><th>Played</th><th>Passive</th><th>AFK</th></tr></thead><tbody>${sessions || '<tr><td colspan="6" class="muted">No games this week.</td></tr>'}</tbody></table></section>
       ${cats}<div class="grid g2"><section class="card"><h2 class="card-title">${DS.icon("calendar")}Hours of the week</h2>${V.heatmap(rep.days)}</section>
-      <section class="card"><h2 class="card-title">${DS.icon("swap")}Context switches per day</h2><div class="daybars small">${sw.map((n, d) => `<div class="db"><span class="db-v">${n}</span><i style="height:${(n / swMax) * 100}%"></i><span class="db-d">${DS.DAYS[d]}</span></div>`).join("")}</div></section></div>`;
+      <section class="card"><h2 class="card-title">${DS.icon("swap")}Context switches per day</h2><div class="daybars small">${sw.map((n, d) => `<div class="db"><span class="db-v">${n}</span><i style="--h:${n / swMax}"></i><span class="db-d">${DS.DAYS[d]}</span></div>`).join("")}</div></section></div>`;
   }
 
   function render() {

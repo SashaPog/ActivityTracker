@@ -64,7 +64,7 @@
   --now-glow: rgb(118 86 221 / 45%);
   --now-ink: #ffffff;
   --now-text: #5132b8;
-  --danger: #cf3434;
+  --danger: #bd2525;
 
   --level-0: #16a34a;
   --level-1: #65a30d;
@@ -86,5 +86,5 @@
 
   --shadow-pop: 0 12px 32px rgb(20 26 40 / 16%);
   --scrim: rgb(20 24 32 / 35%);
-  --success: #16a34a;
+  --success: #12793a;
 }

@@ -11,7 +11,7 @@
     const segs = DS.day(DS.todayIso).segs;
     const last = segs[segs.length - 1];
     const ses = segs.filter((s) => s.app === "aion" && s.s >= 19 * 3600);
-    const game = tot.games.find((g) => g.key === "aion");
+    const game = tot.games.find((g) => g.key === "aion") || { a: 0, p: 0, k: 0 };
     return { tot, last, session: ses.reduce((n, s) => n + s.e - s.s, 0), sesAfk: ses.filter((s) => s.st === "k").reduce((n, s) => n + s.e - s.s, 0), game };
   }
   const f = (s) => DS.fmt(s, S.set.ovSec);

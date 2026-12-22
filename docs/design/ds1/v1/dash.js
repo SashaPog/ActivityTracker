@@ -8,7 +8,7 @@
 
   V.blockLevel = (b) => S.blockLevels[b] || S.expanded[b] || S.level;
 
-  function nowBar() {
+  V.nowBar = function () {
     const seg = V.nowSeg();
     if (!seg) return "";
     const lab = DS.label(seg);
@@ -20,7 +20,7 @@
     const what = app && app.kind === "game" ? `${DS.esc(lab.name)} <span class="muted">· game</span>` : DS.esc(lab.name);
     return `<div class="nowbar"><span class="dot live"></span><span class="lbl">Now</span><span class="what">${what}</span><span class="badge">${state}</span>
       <span data-live>${DS.fmt(seg.e - start, S.seconds)}</span><span class="right">last ${DS.PENDING_S} s pending · no input</span></div>`;
-  }
+  };
 
   V.summaryCard = function (tot) {
     const t = tot.t;
@@ -83,7 +83,7 @@
       .join("");
   };
 
-  function block(b, tot) {
+  V.block = function (b, tot) {
     const lvl = V.blockLevel(b);
     if (lvl === "detailed") return V.detailedBlock(b, tot);
     const rows = tot[b];
@@ -93,7 +93,7 @@
     if (!rows.length) list = `<p class="sub">${b === "browser" ? "No sites yet: they come from the browser extension." : "Nothing yet."}</p>`;
     const clickable = S.level === "compact" && !S.blockLevels[b] ? `data-act="expand" data-b="${b}" title="Click to show more of this block"` : "";
     return `<section class="card block ${clickable ? "clickable" : ""}" ${clickable}>${blockHead(b, tot)}${bigLine(b, tot)}${list}</section>`;
-  }
+  };
 
   V.productivity = function (tot) {
     if (!S.catsOn) return "";
@@ -122,11 +122,11 @@
     const blocks = ["browser", "games", "apps"];
     const wide = blocks.filter((b) => V.blockLevel(b) === "detailed");
     const narrow = blocks.filter((b) => !wide.includes(b));
-    return `${V.header({ levels: true })}${nowBar()}
+    return `${V.header({ levels: true })}${V.nowBar()}
       <div class="grid ${S.catsOn ? "g-sum" : ""}">${V.summaryCard(tot)}${V.shareCard(tot)}</div>
       ${timelineCard()}
-      <div class="grid g3">${narrow.map((b) => block(b, tot)).join("")}</div>
-      ${wide.map((b) => block(b, tot)).join("")}
+      <div class="grid g3">${narrow.map((b) => V.block(b, tot)).join("")}</div>
+      ${wide.map((b) => V.block(b, tot)).join("")}
       ${S.level === "intermediate" ? V.productivity(tot) : ""}${V.background(tot)}`;
   }
 
