@@ -123,9 +123,16 @@
       typeof msg !== "object" ||
       msg === null ||
       !("t" in msg) ||
-      msg.t !== "video_ping"
+      (msg.t !== "video_ping" && msg.t !== "video_stop")
     )
       return;
+    if (msg.t === "video_stop") {
+      // The Video module is off: nothing is watched until the service
+      // worker runs a new copy.
+      leave();
+      stop();
+      return;
+    }
     reply(true);
     update();
   }

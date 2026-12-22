@@ -107,7 +107,8 @@ body {
   font-size: 13px;
 }
 
-.down .hide {
+.down .hide,
+.off .hide {
   display: none;
 }
 

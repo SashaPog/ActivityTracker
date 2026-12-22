@@ -94,6 +94,36 @@ pub struct Registration {
     pub host: PathBuf,
 }
 
+/// The registry keys of the host manifest: `HKCU` in the app, a made-up one
+/// in tests (they must not touch the keys of the PC they run on).
+pub trait KeyStore {
+    /// The default value of the key, if it is there.
+    fn get(&self, key: &str) -> Option<String>;
+    fn set(&mut self, key: &str, value: &str) -> std::io::Result<()>;
+    /// Deletes the key; a missing one is fine.
+    fn delete(&mut self, key: &str) -> std::io::Result<()>;
+}
+
+/// `HKCU`.
+#[cfg(windows)]
+#[derive(Debug, Default)]
+pub struct Hkcu;
+
+#[cfg(windows)]
+impl KeyStore for Hkcu {
+    fn get(&self, key: &str) -> Option<String> {
+        tracker_win::registry::get_default_value(key)
+    }
+
+    fn set(&mut self, key: &str, value: &str) -> std::io::Result<()> {
+        tracker_win::registry::set_default_value(key, value)
+    }
+
+    fn delete(&mut self, key: &str) -> std::io::Result<()> {
+        tracker_win::registry::delete_key(key)
+    }
+}
+
 /// Copies the host (if this build is new), writes the manifest and the
 /// registry keys. `host_src` is the `native-host.exe` shipped with the app.
 #[cfg(windows)]
@@ -102,7 +132,24 @@ pub fn register(
     data_dir: &Path,
     host_src: &Path,
 ) -> Result<Registration, RegisterError> {
-    use tracker_win::registry;
+    register_with(&mut Hkcu, flavour, data_dir, host_src)
+}
+
+/// Takes the registration away again (the Browser module is off): the
+/// registry keys, the manifest and the copies of the host. Nothing is left
+/// for a browser to start; what is not there is fine.
+#[cfg(windows)]
+pub fn unregister(flavour: Flavour, data_dir: &Path) -> Result<(), RegisterError> {
+    unregister_with(&mut Hkcu, flavour, data_dir)
+}
+
+/// [`register`] over any [`KeyStore`].
+pub fn register_with(
+    keys: &mut impl KeyStore,
+    flavour: Flavour,
+    data_dir: &Path,
+    host_src: &Path,
+) -> Result<Registration, RegisterError> {
     let io = |what| move |source| RegisterError::Io { what, source };
 
     let bytes = std::fs::read(host_src).map_err(|e| {
@@ -124,16 +171,7 @@ pub fn register(
         std::fs::write(&tmp, &bytes).map_err(io("copying the host"))?;
         std::fs::rename(&tmp, &host).map_err(io("copying the host"))?;
     }
-    // Older copies: removed unless a browser still runs them.
-    if let Ok(entries) = std::fs::read_dir(&dir) {
-        for entry in entries.flatten() {
-            let file = entry.file_name();
-            let file = file.to_string_lossy();
-            if file != name && file.starts_with("native-host-") {
-                let _ = std::fs::remove_file(entry.path());
-            }
-        }
-    }
+    remove_old_copies(&dir, &name);
 
     let manifest = data_dir.join(MANIFEST_FILE);
     let json = manifest_json(flavour, &host);
@@ -142,11 +180,48 @@ pub fn register(
     }
     let value = manifest.to_string_lossy();
     for key in registry_keys(flavour) {
-        if registry::get_default_value(&key).as_deref() != Some(&*value) {
-            registry::set_default_value(&key, &value).map_err(io("writing the registry"))?;
+        if keys.get(&key).as_deref() != Some(&*value) {
+            keys.set(&key, &value).map_err(io("writing the registry"))?;
         }
     }
     Ok(Registration { manifest, host })
+}
+
+/// Older copies of the host: removed unless a browser still runs them.
+fn remove_old_copies(dir: &Path, keep: &str) {
+    let Ok(entries) = std::fs::read_dir(dir) else {
+        return;
+    };
+    for entry in entries.flatten() {
+        let file = entry.file_name();
+        let file = file.to_string_lossy();
+        if file != keep && file.starts_with("native-host-") {
+            let _ = std::fs::remove_file(entry.path());
+        }
+    }
+}
+
+/// [`unregister`] over any [`KeyStore`].
+pub fn unregister_with(
+    keys: &mut impl KeyStore,
+    flavour: Flavour,
+    data_dir: &Path,
+) -> Result<(), RegisterError> {
+    let io = |what| move |source| RegisterError::Io { what, source };
+    for key in registry_keys(flavour) {
+        keys.delete(&key).map_err(io("removing the registry key"))?;
+    }
+    let gone = |r: std::io::Result<()>| match r {
+        Err(e) if e.kind() != std::io::ErrorKind::NotFound => Err(e),
+        _ => Ok(()),
+    };
+    gone(std::fs::remove_file(data_dir.join(MANIFEST_FILE)))
+        .map_err(io("removing the manifest"))?;
+    // A host that a browser still runs can't be deleted: the next
+    // registration clears it.
+    remove_old_copies(&data_dir.join(HOST_DIR), "");
+    let _ = std::fs::remove_dir(data_dir.join(HOST_DIR));
+    Ok(())
 }
 
 /// Whether `target`'s registry key points to this flavour's manifest.
@@ -200,16 +275,94 @@ mod tests {
         assert!(host_copy_name(b"").ends_with(".exe"));
     }
 
-    #[cfg(windows)]
-    #[test]
-    fn register_copies_the_host_and_reports_missing_ones() {
-        let dir = std::env::temp_dir().join(format!("at-reg-test-{}", std::process::id()));
+    use std::collections::BTreeMap;
+
+    /// Keys in memory; `fail_set` makes every write fail.
+    #[derive(Default)]
+    struct Fake {
+        keys: BTreeMap<String, String>,
+        fail_set: bool,
+    }
+
+    impl KeyStore for Fake {
+        fn get(&self, key: &str) -> Option<String> {
+            self.keys.get(key).cloned()
+        }
+
+        fn set(&mut self, key: &str, value: &str) -> std::io::Result<()> {
+            if self.fail_set {
+                return Err(std::io::ErrorKind::PermissionDenied.into());
+            }
+            self.keys.insert(key.into(), value.into());
+            Ok(())
+        }
+
+        fn delete(&mut self, key: &str) -> std::io::Result<()> {
+            self.keys.remove(key);
+            Ok(())
+        }
+    }
+
+    /// A data folder with a host exe to register.
+    fn folder(tag: &str) -> (PathBuf, PathBuf) {
+        let dir = std::env::temp_dir().join(format!("at-reg-{tag}-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&dir);
         std::fs::create_dir_all(&dir).unwrap();
-        let missing = register(Flavour::Dev, &dir, &dir.join("nope.exe"));
+        let src = dir.join("native-host.exe");
+        std::fs::write(&src, b"host build one").unwrap();
+        (dir, src)
+    }
+
+    #[test]
+    fn registering_writes_the_copy_the_manifest_and_every_key() {
+        let (dir, src) = folder("write");
+        let mut keys = Fake::default();
+        let done = register_with(&mut keys, Flavour::Dev, &dir, &src).unwrap();
+        assert!(done.host.exists() && done.manifest.exists());
+        assert_eq!(keys.keys.len(), registry_keys(Flavour::Dev).len());
+        let manifest = done.manifest.to_string_lossy().into_owned();
+        assert!(keys.keys.values().all(|v| *v == manifest));
+        // Again: nothing changes.
+        let again = register_with(&mut keys, Flavour::Dev, &dir, &src).unwrap();
+        assert_eq!(again, done);
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn a_missing_host_and_a_failing_registry_are_errors() {
+        let (dir, src) = folder("fail");
+        let mut keys = Fake::default();
+        let missing = register_with(&mut keys, Flavour::Dev, &dir, &dir.join("nope.exe"));
         assert!(matches!(missing, Err(RegisterError::HostMissing(_))));
-        // The registry part writes real HKCU keys: covered by the manual
-        // check (`reg query`) and the registry round-trip test instead.
+        keys.fail_set = true;
+        let denied = register_with(&mut keys, Flavour::Dev, &dir, &src);
+        assert!(matches!(
+            denied,
+            Err(RegisterError::Io {
+                what: "writing the registry",
+                ..
+            })
+        ));
+        assert!(keys.keys.is_empty());
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn unregistering_leaves_no_key_manifest_or_host_and_may_be_repeated() {
+        let (dir, src) = folder("remove");
+        let mut keys = Fake::default();
+        // A key of the other flavour is not ours to remove.
+        let other = registry_keys(Flavour::Prod).remove(0);
+        keys.keys.insert(other.clone(), "prod".into());
+        register_with(&mut keys, Flavour::Dev, &dir, &src).unwrap();
+        unregister_with(&mut keys, Flavour::Dev, &dir).unwrap();
+        assert_eq!(keys.keys.keys().collect::<Vec<_>>(), [&other]);
+        assert!(!dir.join(MANIFEST_FILE).exists());
+        assert!(!dir.join(HOST_DIR).exists());
+        unregister_with(&mut keys, Flavour::Dev, &dir).unwrap();
+        // And on again: the same as the first time.
+        register_with(&mut keys, Flavour::Dev, &dir, &src).unwrap();
+        assert!(dir.join(MANIFEST_FILE).exists());
         let _ = std::fs::remove_dir_all(&dir);
     }
 }

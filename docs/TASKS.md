@@ -450,7 +450,7 @@ With every module on, nothing changes.
 - [x] **R.15.4 A pipe that can stop (R7, R9, S6, S10, Z2, Z3).** M. Waits can be cancelled. *Changes:* limits for the number of connections and the length of titles and URLs.
   *Baseline:* −8: `serve` three times (S6, S9), `pipe_side` (S10), indexing in `protocol.rs`, `psl.rs`, `pipe.rs` and `registry.rs` (R9).
   *Done when:* 100 starts and stops leave no thread behind, also with a host that doesn't read; all tests green, `check:all` passes.
-- [ ] **R.15.5 Browser and video as modules (A1, C14, T2, Z5).** M. Browser off: no pipe, no thread, no registry keys. The extension learns "switched off" before the pipe closes, and is told to stop watching for videos. An older extension shows "not running".
+- [x] **R.15.5 Browser and video as modules (A1, C14, T2, Z5).** M. Browser off: no pipe, no thread, no registry keys. The extension learns "switched off" before the pipe closes, and is told to stop watching for videos. An older extension shows "not running".
   *Baseline:* none.
   *Done when:* tests cover registration, its failure and its removal; browser off also stops video, and on again brings it back; all tests green, `check:all` passes. **Manual check:** switch it off and on with Chrome open.
 - [ ] **R.15.6 Background layers and overlay as modules (A1).** M. Background needs Sound: without it, it is off too.

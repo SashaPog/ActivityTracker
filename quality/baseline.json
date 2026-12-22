@@ -55,7 +55,6 @@
     {"rule":"complexity","file":"app/src/settings/OverlayPage.tsx","name":"OverlayPage","value":16,"audit":"S1"},
     {"rule":"complexity","file":"browser-extension/background.js","name":"chrome.runtime.onMessage.addListener()","value":13,"audit":"S9"},
     {"rule":"complexity","file":"browser-extension/lib.js","name":"popupView","value":12,"audit":"S9"},
-    {"rule":"complexity","file":"browser-extension/popup.js","name":"render","value":12,"audit":"S9"},
     {"rule":"jscpd","file":"app/src/dashboard/DetailedList.tsx","name":"Children = app/src/dashboard/DetailedList.tsx#DetailedList","value":6,"audit":"C10"},
     {"rule":"jscpd","file":"app/src/format.ts","name":"percentShares/exact.map() = app/src/format.ts#splitUnits/exact.map()","value":6,"audit":"C10"},
     {"rule":"jscpd","file":"app/src/settings/AboutPage.tsx","name":"AboutPage/useEffect() = app/src/settings/DataPage.tsx#DataPage/useEffect()","value":8,"audit":"C17"},

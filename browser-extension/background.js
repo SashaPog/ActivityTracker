@@ -10,7 +10,6 @@ import {
   FOCUS_CHECK_MS,
   KEEPALIVE_MS,
   POPUP_PORT,
-  VIDEO_PING,
   VideoPages,
   WINDOW_TYPES,
   audibleMessage,
@@ -24,9 +23,10 @@ import {
   nextBackoff,
   onFocusAction,
   reportKey,
-  tabsToInject,
   videoMessage,
 } from "./lib.js";
+import { ensureVideoScript, injectVideoScript } from "./inject.js";
+import { VIDEO_STOP, isVideoOff } from "./switch.js";
 
 /** @type {chrome.runtime.Port | null} */
 let port = null;
@@ -125,7 +125,7 @@ async function sendActiveTab(onlyChanges = false) {
   }
 }
 
-const videoPages = new VideoPages();
+let videoPages = new VideoPages();
 
 /** The tabs of the last `audible` sent on this port, as JSON. */
 /** @type {string | null} */
@@ -139,7 +139,7 @@ let lastAudible = null;
 async function sendAudible() {
   try {
     const tabs = await chrome.tabs.query({ audible: true });
-    const videoTabs = videoPages.tabs(Date.now());
+    const videoTabs = videoOff ? new Set() : videoPages.tabs(Date.now());
     for (const id of videoTabs) {
       if (tabs.some((t) => t.id === id)) continue;
       // Gone since: the tab's removal is an event of its own.
@@ -156,51 +156,43 @@ async function sendAudible() {
   }
 }
 
+/** The app switched the Video module off (R.15.5). */
+let videoOff = false;
+/** The app said it is switched off (the Browser module), until it is back. */
+let switchedOff = false;
+
+/**
+ * Follows the Video module of the app: off, the pages stop watching and
+ * nothing is reported; on again, they get a new copy of the script.
+ * @param {boolean} off
+ */
+async function setVideoOff(off) {
+  if (off === videoOff) return;
+  videoOff = off;
+  if (off) {
+    for (const t of await chrome.tabs.query({})) {
+      if (t.id !== undefined) {
+        chrome.tabs.sendMessage(t.id, { t: VIDEO_STOP }).catch(() => {});
+      }
+    }
+    videoPages = new VideoPages();
+    sendVideo();
+    void sendAudible();
+  } else {
+    void injectVideoScript();
+  }
+}
+
 /** The last `video` sent on this port. */
 /** @type {boolean | null} */
 let lastVideo = null;
 
 /** Tells the app when a video starts or stops playing (SPEC §4.2.1). */
 function sendVideo() {
-  const playing = videoPages.playing(Date.now());
+  const playing = !videoOff && videoPages.playing(Date.now());
   if (playing === lastVideo) return;
   lastVideo = playing;
   send(videoMessage(playing));
-}
-
-/** @param {number} tabId */
-function injectInto(tabId) {
-  chrome.scripting
-    .executeScript({ target: { tabId, allFrames: true }, files: ["video.js"] })
-    .catch(() => {
-      // A page no extension may touch (the web store), or a closed tab.
-    });
-}
-
-/**
- * Makes sure `video.js` runs in a tab that is shown or plays (task 5.6.1):
- * tabs open for long were found without a working copy, so their videos
- * were never reported.
- * @param {{id?: number | undefined, url?: string | undefined, discarded?: boolean}} tab
- */
-async function ensureVideoScript(tab) {
-  for (const tabId of tabsToInject([tab])) {
-    try {
-      await chrome.tabs.sendMessage(tabId, { t: VIDEO_PING });
-    } catch {
-      injectInto(tabId);
-    }
-  }
-}
-
-/**
- * Runs `video.js` in the pages already open (SPEC §4.2.1). On every start of
- * the service worker: a copy that still works there is replaced.
- */
-async function injectVideoScript() {
-  for (const tabId of tabsToInject(await chrome.tabs.query({}))) {
-    injectInto(tabId);
-  }
 }
 
 /** @param {unknown} msg */
@@ -217,9 +209,16 @@ function onAppMessage(msg) {
       lastVideo = null;
       sendVideo();
       break;
+    case "bye":
+      // The Browser module is off; the pipe closes right after this.
+      switchedOff = true;
+      lastStatus = null;
+      break;
     case "hello_ack":
     case "status":
+      switchedOff = false;
       lastStatus = msg;
+      void setVideoOff(isVideoOff(msg));
       void chrome.runtime
         .sendMessage({ t: "status", status: msg })
         .catch(() => {
@@ -362,6 +361,7 @@ chrome.runtime.onMessage.addListener(
         connected: port !== null,
         appSeenMs: lastAppMessageMs,
         status: lastStatus,
+        off: switchedOff,
       });
     }
     return false;

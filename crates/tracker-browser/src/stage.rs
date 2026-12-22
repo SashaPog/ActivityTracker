@@ -41,6 +41,10 @@ impl BrowserStage {
 
 impl Stage for BrowserStage {
     fn run<'a>(&mut self, hb: &'a Heartbeat, draft: &mut Draft<'a>) {
+        // Browser off: the browser is an ordinary app, whatever was reported.
+        if !hb.modules.contains(ModuleId::Browser) {
+            return;
+        }
         let mut tabs = self.0.lock();
         if let Some(w) = &hb.window {
             tabs.note_app(&w.exe_name, &w.exe_path, w.description.as_ref());
@@ -72,7 +76,7 @@ impl VideoStage {
 
 impl Stage for VideoStage {
     fn run<'a>(&mut self, hb: &'a Heartbeat, draft: &mut Draft<'a>) {
-        if self.0.lock().video_playing(hb.ts_ms) {
+        if hb.modules.contains(ModuleId::Video) && self.0.lock().video_playing(hb.ts_ms) {
             draft.signals |= PassiveReason::VIDEO;
         }
     }
@@ -125,7 +129,8 @@ fn add_playing(
     for playing in tabs.playing_tabs(hb.ts_ms) {
         let (app, tab) = (playing.app, playing.tab);
         let audible = tab.audible && sound;
-        if !audible && !playing.video {
+        let video = playing.video && hb.modules.contains(ModuleId::Video);
+        if !audible && !video {
             continue;
         }
         let in_front = hb.window.as_ref().is_some_and(|f| {
@@ -146,7 +151,7 @@ fn add_playing(
                 incognito: false,
             },
             audible,
-            video: playing.video,
+            video,
         });
     }
 }

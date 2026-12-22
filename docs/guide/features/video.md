@@ -52,7 +52,7 @@ In a browser it isn't. The extension knows better: nothing plays. After 5 minute
 ```rust
             let window = PassiveReason::AUDIO | PassiveReason::FULLSCREEN;
             draft.signals = draft.signals.without(window);
-            if tab.audible {
+            if tab.audible && sound {
                 draft.signals |= PassiveReason::AUDIO;
             }
 ```

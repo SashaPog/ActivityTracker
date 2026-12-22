@@ -6,6 +6,7 @@ use std::sync::{Arc, Mutex};
 
 use tauri::{AppHandle, Manager, State};
 use tracker_base::flavour::Flavour;
+use tracker_base::modules::ModuleId;
 use tracker_base::pause::Pause;
 use tracker_browser::hub::{BrowserEvent, BrowserHub};
 use tracker_browser::hub::{BrowserLink, browser_links};
@@ -22,11 +23,11 @@ pub struct Browser {
     pub host_src: PathBuf,
     /// The last registration's outcome (error text has app paths only).
     pub registered: Mutex<Result<(), String>>,
-    /// The pipe server, which ends its threads when this is dropped (the
-    /// Browser module's switch will stop it, R.15.5); `None` when it did not
+    /// The pipe server, which ends its threads when this is dropped: the
+    /// Browser module's switch stops it. `None` when it is off or did not
     /// start.
     #[cfg(windows)]
-    _server: Option<tracker_browser::pipe_server::PipeServer>,
+    server: Mutex<Option<tracker_browser::pipe_server::PipeServer>>,
 }
 
 /// Today's used time and the site in front with its time (popup, task 4.7).
@@ -81,6 +82,7 @@ fn status(app: &AppHandle, popup_url: Option<&str>) -> TrackingStatus {
         site: if pause.is_none() { site } else { None },
         app_version: Some(app.package_info().version.to_string()),
         show_seconds: popup_seconds(app),
+        video_off: !module_effective(app, ModuleId::Video),
     }
 }
 
@@ -106,6 +108,81 @@ pub fn register(flavour: Flavour, data_dir: &Path, host_src: &Path) -> Result<()
     }
 }
 
+/// Whether the module is in effect (before the tracker exists: everything is).
+fn module_effective(app: &AppHandle, id: ModuleId) -> bool {
+    app.try_state::<crate::Tracker>()
+        .is_none_or(|t| t.modules.get().contains(id))
+}
+
+fn module_on(app: &AppHandle) -> bool {
+    module_effective(app, ModuleId::Browser)
+}
+
+/// Takes the registration away (the Browser module is off). Logged.
+pub fn unregister(flavour: Flavour, data_dir: &Path) -> Result<(), String> {
+    #[cfg(windows)]
+    {
+        match registration::unregister(flavour, data_dir) {
+            Ok(()) => {
+                tracing::info!("native host unregistered");
+                Ok(())
+            }
+            Err(e) => {
+                tracing::warn!(error = %e, "native host not unregistered");
+                Err(e.to_string())
+            }
+        }
+    }
+    #[cfg(not(windows))]
+    {
+        let _ = (flavour, data_dir);
+        Ok(())
+    }
+}
+
+/// The Browser module's switch. On: registers and starts the pipe. Off:
+/// tells the extensions first, then closes the pipe, joins its threads and
+/// removes the registration.
+pub fn switch(app: &AppHandle, on: bool) {
+    let Some(browser) = app.try_state::<Browser>() else {
+        return;
+    };
+    let flavour = *app.state::<Flavour>();
+    let result = if on {
+        let result = register(flavour, &browser.data_dir, &browser.host_src);
+        #[cfg(windows)]
+        start_into(app, flavour, &browser);
+        result
+    } else {
+        #[cfg(windows)]
+        stop_server(&browser);
+        unregister(flavour, &browser.data_dir)
+    };
+    if let Ok(mut last) = browser.registered.lock() {
+        *last = result;
+    }
+}
+
+#[cfg(windows)]
+fn start_into(app: &AppHandle, flavour: Flavour, browser: &Browser) {
+    let Ok(mut slot) = browser.server.lock() else {
+        return;
+    };
+    if slot.is_none() {
+        *slot = start_server(app, flavour, &browser.hub);
+    }
+}
+
+#[cfg(windows)]
+fn stop_server(browser: &Browser) {
+    // Written before the pipe closes; the host relays it to the extension.
+    browser.hub.broadcast_bye();
+    std::thread::sleep(std::time::Duration::from_millis(150));
+    let server = browser.server.lock().ok().and_then(|mut slot| slot.take());
+    // Dropping stops and joins the threads.
+    drop(server);
+}
+
 /// Registers the host and starts the pipe server. Without a pipe the app
 /// runs on; browser segments then have no site data.
 pub fn init(app: &AppHandle, flavour: Flavour, data_dir: &Path) {
@@ -114,19 +191,29 @@ pub fn init(app: &AppHandle, flavour: Flavour, data_dir: &Path) {
         .resource_dir()
         .map(|d| d.join(HOST_EXE))
         .unwrap_or_else(|_| PathBuf::from(HOST_EXE));
-    let registered = register(flavour, data_dir, &host_src);
+    let on = module_on(app);
+    // Off: no registry key, no manifest, no pipe, no thread.
+    let registered = if on {
+        register(flavour, data_dir, &host_src)
+    } else {
+        unregister(flavour, data_dir)
+    };
 
     let status_app = app.clone();
     let hub = Arc::new(BrowserHub::new(move |url| status(&status_app, url)));
     #[cfg(windows)]
-    let server = start_server(app, flavour, &hub);
+    let server = if on {
+        start_server(app, flavour, &hub)
+    } else {
+        None
+    };
     app.manage(Browser {
         hub,
         data_dir: data_dir.to_path_buf(),
         host_src,
         registered: Mutex::new(registered),
         #[cfg(windows)]
-        _server: server,
+        server: Mutex::new(server),
     });
 }
 
@@ -194,6 +281,11 @@ fn link(app: &AppHandle) -> CmdResult<State<'_, Browser>> {
 pub async fn browser_reregister(app: AppHandle) -> CmdResult<()> {
     blocking(app, |app| {
         let browser = link(app)?;
+        if !module_on(app) {
+            return Err(CommandError::InvalidArgument(
+                "the Browser module is off".into(),
+            ));
+        }
         let flavour = *app.state::<Flavour>();
         let result = register(flavour, &browser.data_dir, &browser.host_src);
         if let Ok(mut last) = browser.registered.lock() {

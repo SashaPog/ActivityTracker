@@ -2,6 +2,7 @@
 // The toolbar popup (task 4.7): asks the background for the app's status
 // every second and renders `popupView`. It sends nothing anywhere else.
 import { POPUP_POLL_MS, POPUP_PORT, popupView, siteColor } from "./lib.js";
+import { viewOrOff } from "./switch.js";
 
 const openedMs = Date.now();
 const version = chrome.runtime.getManifest().version;
@@ -32,8 +33,53 @@ function renderTile(domain) {
   tile.style.background = `var(--site-${String(siteColor(domain))})`;
 }
 
+/**
+ * A message box without a label: badge, title, text and the foot.
+ * @param {[string, string, string, string]} texts
+ */
+function fill([badge, title, text, foot]) {
+  el("badge-text").textContent = badge;
+  el("box-label").textContent = "";
+  el("box-title").textContent = title;
+  el("box-text").textContent = text;
+  el("foot-left").textContent = foot;
+}
+
+/**
+ * The views without a site: paused, not running, switched off.
+ * @param {{state: "paused", title: string} | {state: "down"} | {state: "off"}} v
+ */
+function renderIdle(v) {
+  switch (v.state) {
+    case "paused":
+      fill([
+        "Paused",
+        v.title,
+        "Nothing is recorded. Resume from the app or its tray icon.",
+        "Updates within 2 s",
+      ]);
+      break;
+    case "down":
+      fill([
+        "Not connected",
+        "Tracker not running",
+        "Start Activity Tracker to record sites. The extension sends nothing anywhere else.",
+        "Reconnects on its own",
+      ]);
+      break;
+    case "off":
+      fill([
+        "Switched off",
+        "Browser module is off",
+        "Switch it on in Activity Tracker, Settings, Modules. Nothing is sent meanwhile.",
+        "Reconnects when it is on",
+      ]);
+      break;
+  }
+}
+
 function render() {
-  const v = popupView(last, Date.now(), openedMs);
+  const v = viewOrOff(last, () => popupView(last, Date.now(), openedMs));
   renderTile(v.state === "tracking" ? (v.site?.domain ?? null) : null);
   const root = document.querySelector(".popup");
   if (root) root.className = `popup ${v.state}`;
@@ -49,22 +95,8 @@ function render() {
       el("foot-left").textContent =
         v.usedToday === null ? "" : `Today ${v.usedToday} used`;
       break;
-    case "paused":
-      el("badge-text").textContent = "Paused";
-      el("box-label").textContent = "";
-      el("box-title").textContent = v.title;
-      el("box-text").textContent =
-        "Nothing is recorded. Resume from the app or its tray icon.";
-      el("foot-left").textContent = "Updates within 2 s";
-      break;
-    case "down":
-      el("badge-text").textContent = "Not connected";
-      el("box-label").textContent = "";
-      el("box-title").textContent = "Tracker not running";
-      el("box-text").textContent =
-        "Start Activity Tracker to record sites. The extension sends nothing anywhere else.";
-      el("foot-left").textContent = "Reconnects on its own";
-      break;
+    default:
+      renderIdle(v);
   }
 }
 

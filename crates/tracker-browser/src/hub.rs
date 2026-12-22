@@ -265,6 +265,20 @@ impl BrowserHub {
         }
     }
 
+    /// Tells every connection that the Browser module is off and the pipe is
+    /// about to close (R.15.5).
+    pub fn broadcast_bye(&self) {
+        let outs: Vec<_> = self
+            .lock()
+            .conns
+            .values()
+            .map(|c| Arc::clone(&c.out))
+            .collect();
+        for out in outs {
+            out.send(&AppMessage::Bye);
+        }
+    }
+
     /// The connected instances, oldest first.
     pub fn connections(&self) -> Vec<ConnInfo> {
         self.lock().conns.values().map(|c| c.info.clone()).collect()

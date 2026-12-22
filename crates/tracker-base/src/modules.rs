@@ -39,8 +39,8 @@ use ModuleId::{Background, Browser, Fullscreen, Gamepad, Microphone, Overlay, So
 
 /// The table. A module comes after everything it needs.
 pub const TABLE: [ModuleDef; 8] = [
-    def(Browser, "browser", "Browser", &[], &[]),
-    def(Video, "video", "Video", &[Browser], &[]),
+    switchable(def(Browser, "browser", "Browser", &[], &[])),
+    switchable(def(Video, "video", "Video", &[Browser], &[])),
     switchable(def(Sound, "sound", "Sound", &[], &[Browser])),
     switchable(def(Microphone, "microphone", "Microphone", &[], &[])),
     switchable(def(Fullscreen, "fullscreen", "Fullscreen", &[], &[])),

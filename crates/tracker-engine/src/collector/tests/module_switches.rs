@@ -2,6 +2,8 @@
 //! counts (task R.15.3): a source that is off sets no bit, so what it alone
 //! kept alive turns AFK, and what another module keeps alive stays.
 
+use tracker_base::modules::in_effect;
+
 use super::*;
 
 /// The modules with Sound and Microphone as given, the rest on.
@@ -93,4 +95,48 @@ fn switching_sound_off_does_not_rewrite_what_was_recorded() {
         states.iter().any(|s| s.2 == "passive" && s.0 == 19),
         "{states:?}"
     );
+}
+
+/// A video plays in the tab in front, nothing else is going on.
+fn silent_video(modules: ModuleSet) -> (Vec<(i64, i64, String, u8)>, usize) {
+    let mut h = Harness::with_modules();
+    h.modules = modules;
+    h.hello();
+    h.tab("https://film.example/", "Film");
+    h.browser(BrowserEventKind::Message(ExtMessage::Video {
+        playing: true,
+    }));
+    let w = chrome("Film");
+    h.ticks(20, Some(&w), true);
+    h.ticks(400, Some(&w), false);
+    let sites = h.web_rows().iter().filter(|r| r.2.is_some()).count();
+    (h.states(), sites)
+}
+
+fn last_state(states: &[(i64, i64, String, u8)]) -> &str {
+    states.last().map_or("", |s| s.2.as_str())
+}
+
+#[test]
+fn a_video_keeps_time_passive_only_while_video_is_on() {
+    let (on, _) = silent_video(ModuleSet::all());
+    assert_eq!(last_state(&on), "passive", "{on:?}");
+    let (off, _) = silent_video(ModuleSet::all().with(ModuleId::Video, false));
+    assert_eq!(last_state(&off), "afk", "{off:?}");
+}
+
+#[test]
+fn browser_off_stops_video_too_and_the_site_is_not_recorded() {
+    let (on, sites_on) = silent_video(ModuleSet::all());
+    assert_eq!(last_state(&on), "passive");
+    assert!(sites_on > 0, "the site is recorded with the browser module");
+    // The set in effect: Video needs the Browser.
+    let modules = in_effect(ModuleSet::all().with(ModuleId::Browser, false));
+    let (off, sites_off) = silent_video(modules);
+    assert_eq!(last_state(&off), "afk", "{off:?}");
+    assert_eq!(sites_off, 0, "no site, no title, no url");
+    // On again: both are back.
+    let (back, sites_back) = silent_video(in_effect(ModuleSet::all()));
+    assert_eq!(last_state(&back), "passive");
+    assert!(sites_back > 0);
 }

@@ -49,7 +49,7 @@ The shorter of the two says: "a video plays in a tab that can be seen".
 ```rust
 impl Stage for VideoStage {
     fn run<'a>(&mut self, hb: &'a Heartbeat, draft: &mut Draft<'a>) {
-        if self.0.lock().video_playing(hb.ts_ms) {
+        if hb.modules.contains(ModuleId::Video) && self.0.lock().video_playing(hb.ts_ms) {
             draft.signals |= PassiveReason::VIDEO;
         }
     }

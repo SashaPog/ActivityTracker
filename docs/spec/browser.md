@@ -75,6 +75,8 @@ extension (service worker) ⇄ stdio ⇄ native-host.exe ⇄ named pipe ⇄ app 
   - An unknown caller origin exits with code 2 before touching the pipe.
 - Both pipe ends use overlapped I/O, so a read waiting on the peer never blocks a write on the same handle (Windows serializes I/O on synchronous handles).
 - **The app's pipe server can stop** (R.15.4): one stop signal ends the wait for a host, every read and every write, and the server joins all its threads. A write to a host that does not read gives up after 5 s and ends that connection.
+- **The Browser module** (R.15.5, `modules.browser`): off, the app has no pipe, no thread and no registry key, manifest or host copy (`registration::unregister`); the browser is an ordinary app and no tab, title or URL is used. Before the pipe closes the app sends `bye`: a new extension shows "Switched off" (an older one just sees the pipe close and shows "Tracker not running"). On again, the app registers and listens; the extension reconnects on its own.
+- **The Video module** (`modules.video`, needs Browser): off, the status carries `video_off: true`; the extension tells its pages to stop (`video_stop`) and reports nothing; the app ignores a video that is reported anyway. On again, the status has no `video_off` and the extension runs `video.js` in the pages again.
 - **Limits** (the data comes from outside): at most **16 hosts** at once, a further one is closed at once; a **title** is cut to 512 characters, a **URL** to 2048, a list of tabs to 256 (`ExtMessage::limited`, applied to every message before it is used).
 
 ### 7.3 Messages

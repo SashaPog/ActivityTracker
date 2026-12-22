@@ -92,11 +92,18 @@ fn choose(conn: &Connection, id: ModuleId, on: bool) -> CmdResult<(ModuleSet, Mo
 }
 
 /// Does each step, in order. The sources of Sound, Microphone, Fullscreen and
-/// Gamepad need nothing but the set that the sampler reads; the modules with
-/// a service (the browser, the overlay) add theirs here with their tasks.
-fn apply(steps: &[Step]) {
+/// Gamepad need nothing but the set that the sampler reads; the Browser (its
+/// pipe and registration) and Video (the status) have their steps here, the
+/// overlay adds its own with its task.
+fn apply(app: &AppHandle, steps: &[Step]) {
     for step in steps {
         tracing::info!(module = %step.id, on = step.on, "module switched");
+        match step.id {
+            ModuleId::Browser => crate::browser::switch(app, step.on),
+            // The extension learns it from the status and stops watching.
+            ModuleId::Video => crate::browser::broadcast_status(app),
+            _ => {}
+        }
     }
 }
 
@@ -121,7 +128,7 @@ pub async fn modules_set(app: AppHandle, key: String, on: bool) -> CmdResult<Vec
         // The sampler reads this at its next tick; a sample already taken is
         // never rewritten.
         tracker.modules.set(after);
-        apply(&switch_steps(before, after));
+        apply(app, &switch_steps(before, after));
         let conn = tracker.live_reader()?;
         Ok(rows(chosen(&conn)?))
     })
