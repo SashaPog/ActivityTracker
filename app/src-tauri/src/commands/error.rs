@@ -13,6 +13,9 @@ pub enum CommandError {
     /// The UI passed a value the command does not accept.
     #[error("{0}")]
     InvalidArgument(String),
+    /// The command belongs to a module that is switched off.
+    #[error("{0}")]
+    ModuleOff(String),
     /// A database call failed.
     #[error("{0}")]
     Db(String),
@@ -26,6 +29,7 @@ impl CommandError {
     pub const fn code(&self) -> &'static str {
         match self {
             CommandError::InvalidArgument(_) => "invalid_argument",
+            CommandError::ModuleOff(_) => "module_off",
             CommandError::Db(_) => "db",
             CommandError::Internal(_) => "internal",
         }
@@ -59,5 +63,31 @@ impl From<StoreError> for CommandError {
             StoreError::File { .. } => CommandError::Internal(e.to_string()),
             StoreError::Base(e) => e.into(),
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use serde_json::json;
+
+    use super::*;
+
+    #[test]
+    fn errors_serialize_as_code_and_message() {
+        let e = CommandError::InvalidArgument("limit must be at most 100".into());
+        assert_eq!(
+            serde_json::to_value(&e).expect("json"),
+            json!({"code": "invalid_argument", "message": "limit must be at most 100"})
+        );
+        let db: CommandError = tracker_store::StoreError::Db(rusqlite::Error::InvalidQuery).into();
+        assert_eq!(db.code(), "db");
+        let internal: CommandError = tracker_base::Error::Invariant("x".into()).into();
+        assert_eq!(internal.code(), "internal");
+    }
+
+    #[test]
+    fn a_module_that_is_off_has_its_own_code() {
+        let e = CommandError::ModuleOff("the Browser module is off".into());
+        assert_eq!(e.code(), "module_off");
     }
 }

@@ -109,6 +109,26 @@ fn apply(app: &AppHandle, steps: &[Step]) {
     }
 }
 
+/// Fails with `module_off` if `id` is not among the modules `in_effect`.
+fn require_in(in_effect: ModuleSet, id: ModuleId) -> CmdResult<()> {
+    if in_effect.contains(id) {
+        return Ok(());
+    }
+    Err(CommandError::ModuleOff(format!(
+        "the {} module is off",
+        id.def().name
+    )))
+}
+
+/// A command of a module calls this first: if the module is off (chosen off,
+/// or a need of it is), the command answers `module_off` and does nothing.
+pub fn require(app: &AppHandle, id: ModuleId) -> CmdResult<()> {
+    let set = app
+        .try_state::<Tracker>()
+        .map_or_else(ModuleSet::all, |t| t.modules.get());
+    require_in(set, id)
+}
+
 /// The modules with a switch, with what is chosen and what is in effect.
 #[tauri::command]
 pub async fn modules_get(app: AppHandle) -> CmdResult<Vec<ModuleDto>> {
@@ -199,6 +219,30 @@ mod tests {
             assert!(switchable(def.key).is_err(), "{}", def.key);
         }
         assert!(switchable("no_such_module").is_err());
+    }
+
+    #[test]
+    fn a_command_of_each_module_answers_module_off_when_it_is_off() {
+        let all = ModuleSet::all();
+        for def in &TABLE {
+            assert!(require_in(all, def.id).is_ok(), "{} on", def.key);
+            let off = require_in(in_effect(all.with(def.id, false)), def.id);
+            let e = off.expect_err(def.key);
+            assert_eq!(e.code(), "module_off", "{}", def.key);
+        }
+    }
+
+    #[test]
+    fn a_module_whose_need_is_off_answers_module_off_too() {
+        let set = in_effect(ModuleSet::all().with(ModuleId::Browser, false));
+        assert_eq!(
+            require_in(set, ModuleId::Video).expect_err("video").code(),
+            "module_off"
+        );
+        assert!(
+            require_in(set, ModuleId::Sound).is_ok(),
+            "Sound only uses the browser"
+        );
     }
 
     #[test]

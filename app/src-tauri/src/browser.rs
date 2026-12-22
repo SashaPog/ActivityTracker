@@ -281,11 +281,7 @@ fn link(app: &AppHandle) -> CmdResult<State<'_, Browser>> {
 pub async fn browser_reregister(app: AppHandle) -> CmdResult<()> {
     blocking(app, |app| {
         let browser = link(app)?;
-        if !module_on(app) {
-            return Err(CommandError::InvalidArgument(
-                "the Browser module is off".into(),
-            ));
-        }
+        crate::modules::require(app, ModuleId::Browser)?;
         let flavour = *app.state::<Flavour>();
         let result = register(flavour, &browser.data_dir, &browser.host_src);
         if let Ok(mut last) = browser.registered.lock() {

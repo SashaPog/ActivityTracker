@@ -62,9 +62,11 @@ describe("stats wrappers", () => {
       [
         "stats_top",
         {
-          range: { kind: "ms", from_ms: 0, to_ms: 10 },
-          block: "apps",
-          limit: 5,
+          query: {
+            range: { kind: "ms", from_ms: 0, to_ms: 10 },
+            block: "apps",
+            limit: 5,
+          },
         },
       ],
       ["stats_blocks", { range: { kind: "week", day: "2026-12-09" } }],
@@ -85,7 +87,10 @@ describe("stats wrappers", () => {
     expect(invokeMock.mock.calls).toEqual([
       ["stats_summary", { range: day, untilMs: 1234 }],
       ["stats_strips", { range: day }],
-      ["stats_top", { range: day, untilMs: 99, block: "apps", limit: 3 }],
+      [
+        "stats_top",
+        { query: { range: day, until_ms: 99, block: "apps", limit: 3 } },
+      ],
     ]);
   });
 

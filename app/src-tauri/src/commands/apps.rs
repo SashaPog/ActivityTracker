@@ -88,3 +88,63 @@ pub async fn app_update(
 pub async fn app_set_kind(app: AppHandle, id: i64, kind: Option<AppKindArg>) -> CmdResult<()> {
     change(app, move |conn| set_app_kind_in(conn, id, kind)).await
 }
+
+#[cfg(test)]
+mod tests {
+    use serde_json::json;
+
+    use super::*;
+
+    #[test]
+    fn app_kind_can_be_set_by_hand_and_reset() {
+        let conn = tracker_store::open_in_memory().expect("db");
+        let aion = tracker_store::upsert_app(&conn, "aion2.exe", None, 0).expect("app");
+        let kind: Option<AppKindArg> = serde_json::from_value(json!("browser")).expect("kind");
+        set_app_kind_in(&conn, aion.0, kind).expect("set");
+        let row = || -> (String, bool) {
+            conn.query_row(
+                "SELECT kind, kind_manual FROM apps WHERE id = ?1",
+                [aion.0],
+                |r| Ok((r.get(0)?, r.get(1)?)),
+            )
+            .expect("row")
+        };
+        assert_eq!(row(), ("browser".into(), true));
+        let none: Option<AppKindArg> = serde_json::from_value(json!(null)).expect("null");
+        set_app_kind_in(&conn, aion.0, none).expect("reset");
+        assert_eq!(row(), ("game".into(), false));
+        assert_eq!(
+            set_app_kind_in(&conn, 999, None)
+                .expect_err("missing")
+                .code(),
+            "invalid_argument"
+        );
+    }
+
+    #[test]
+    fn apps_are_listed_with_their_own_and_inherited_rules() {
+        let conn = tracker_store::open_in_memory().expect("db");
+        let aion = tracker_store::upsert_app(&conn, "aion2.exe", None, 0).expect("app");
+        tracker_store::settings::AFK_GAME_S
+            .write(&conn, 90)
+            .expect("threshold");
+        let policy: PolicyArg = serde_json::from_value(json!("none")).expect("policy");
+        update_app_in(&conn, aion.0, Some(30), Some(policy)).expect("update");
+        assert_eq!(
+            serde_json::to_value(apps_in(&conn, 0).expect("apps")).expect("json"),
+            json!([{
+                "id": aion.0, "name": "aion2.exe", "exe_name": "aion2.exe",
+                "kind": "game", "kind_manual": false, "auto_kind": "game",
+                "threshold_s": 30, "policy": "none",
+                "default_threshold_s": 90, "default_policy": "mic_only"
+            }])
+        );
+        update_app_in(&conn, aion.0, None, None).expect("inherit");
+        let app = apps_in(&conn, 0).expect("apps").remove(0);
+        assert_eq!((app.threshold_s, app.policy), (None, None));
+        for bad in [0, 29, 1801] {
+            let e = update_app_in(&conn, aion.0, Some(bad), None).expect_err("range");
+            assert_eq!(e.code(), "invalid_argument");
+        }
+    }
+}

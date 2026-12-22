@@ -1,9 +1,15 @@
 import { invoke, type InvokeArgs } from "@tauri-apps/api/core";
 
 /** `code` of a command error (SPEC §9.9); `unknown` for anything unexpected. */
-export type ErrorCode = "invalid_argument" | "db" | "internal" | "unknown";
+export type ErrorCode =
+  "invalid_argument" | "module_off" | "db" | "internal" | "unknown";
 
-const KNOWN_CODES: readonly string[] = ["invalid_argument", "db", "internal"];
+const KNOWN_CODES: readonly string[] = [
+  "invalid_argument",
+  "module_off",
+  "db",
+  "internal",
+];
 
 /** The error every wrapper in `api/` rejects with. */
 export class ApiError extends Error {

@@ -53,6 +53,14 @@ export function statsBlocks(
   return call<Blocks>("stats_blocks", rangeArgs(range, untilMs));
 }
 
+/**
+ * The same for a command that takes a query object: its fields are not
+ * renamed by Tauri, so they are written as Rust has them.
+ */
+function queryOf(range: RangeArg, untilMs: number | null | undefined) {
+  return untilMs == null ? { range } : { range, until_ms: untilMs };
+}
+
 /** Top entries of `block`, most used first; `limit` ≤ {@link MAX_TOP_LIMIT}. */
 export function statsTop(
   range: RangeArg,
@@ -61,9 +69,7 @@ export function statsTop(
   untilMs?: number | null,
 ): Promise<Top> {
   return call<Top>("stats_top", {
-    ...rangeArgs(range, untilMs),
-    block,
-    limit,
+    query: { ...queryOf(range, untilMs), block, limit },
   });
 }
 
@@ -79,10 +85,7 @@ export function statsBlockDetail(
   untilMs?: number | null,
 ): Promise<Detail> {
   return call<Detail>("stats_block_detail", {
-    ...rangeArgs(range, untilMs),
-    block,
-    key,
-    limit,
+    query: { ...queryOf(range, untilMs), block, key, limit },
   });
 }
 

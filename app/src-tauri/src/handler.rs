@@ -10,15 +10,15 @@ use crate::{autostart, browser, commands, live, modules, overlay, settings, trac
 
 pub fn commands() -> impl Fn(Invoke<Wry>) -> bool + Send + Sync + 'static {
     tauri::generate_handler![
-        commands::stats_summary,
-        commands::stats_background,
-        commands::stats_blocks,
-        commands::stats_top,
-        commands::stats_block_detail,
+        commands::stats::stats_summary,
+        commands::stats::stats_background,
+        commands::stats::stats_blocks,
+        commands::stats::stats_top,
+        commands::stats::stats_block_detail,
         live::live_set_detail,
         live::live_now,
-        commands::stats_strips,
-        commands::stats_current_day,
+        commands::stats::stats_strips,
+        commands::stats::stats_current_day,
         modules::modules_get,
         modules::modules_set,
         settings::settings_get,

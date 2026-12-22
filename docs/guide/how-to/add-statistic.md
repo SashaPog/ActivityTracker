@@ -82,7 +82,7 @@ pub struct VarietyDto {
 }
 ```
 
-The second line makes the TypeScript type from it. In `commands.rs`:
+The second line makes the TypeScript type from it. In `commands/stats.rs`:
 
 ```rust
 #[tauri::command]
@@ -106,7 +106,7 @@ pub async fn stats_variety(app: AppHandle, range: RangeArg) -> CmdResult<Variety
 
 Then the name goes into four lists. If you miss one, a test or the compiler complains:
 
-1. `app/src-tauri/src/handler.rs`: `commands::stats_variety,`
+1. `app/src-tauri/src/handler.rs`: `commands::stats::stats_variety,`
 2. `app/src-tauri/command_names.rs`: `"stats_variety",`
 3. `app/src-tauri/capabilities/default.json`: `"allow-stats-variety",` (with `-`)
 4. `app/src-tauri/src/ts_types.rs`: `VarietyDto`
