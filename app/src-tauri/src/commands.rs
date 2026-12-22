@@ -18,13 +18,13 @@ mod results;
 mod same_totals;
 pub mod stats;
 
-pub use args::{AppDto, AppKindArg, BlockArg, PolicyArg, RangeArg};
+pub use args::{AppDto, AppKindArg, PolicyArg, RangeArg};
 #[cfg(test)]
 pub use error::CODES as ERROR_CODES;
 pub use error::CommandError;
 pub use results::{
-    BackgroundDto, BlocksDto, DayStripDto, DetailDto, RangeDto, StripBarDto, StripStateDto,
-    StripsDto, SummaryDto, TopDto, TopKeyDto,
+    BackgroundDto, BlocksDto, DayStripDto, DetailDto, StripBarDto, StripStateDto, StripsDto,
+    SummaryDto, TopDto, TopKeyDto,
 };
 
 pub type CmdResult<T> = Result<T, CommandError>;

@@ -7,28 +7,11 @@ use tracker_stats::{
     Blocks, DetailEntry, StripBar, StripState, Summary, TimeRange, Times, TopEntry, TopKey,
 };
 
-/// A resolved range, `[from_ms, to_ms)` in UTC epoch ms.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
-#[cfg_attr(test, derive(ts_rs::TS), ts(rename = "TimeRange"))]
-pub struct RangeDto {
-    pub from_ms: i64,
-    pub to_ms: i64,
-}
-
-impl From<TimeRange> for RangeDto {
-    fn from(r: TimeRange) -> Self {
-        Self {
-            from_ms: r.from_ms,
-            to_ms: r.to_ms,
-        }
-    }
-}
-
 /// `stats_summary` result: `main`-layer totals per state in ms.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 #[cfg_attr(test, derive(ts_rs::TS), ts(rename = "Summary"))]
 pub struct SummaryDto {
-    pub range: RangeDto,
+    pub range: TimeRange,
     pub active_ms: i64,
     pub passive_ms: i64,
     pub afk_ms: i64,
@@ -43,7 +26,7 @@ pub struct SummaryDto {
 impl SummaryDto {
     pub(super) fn new(range: TimeRange, s: Summary) -> Self {
         Self {
-            range: range.into(),
+            range,
             active_ms: s.active_ms,
             passive_ms: s.passive_ms,
             afk_ms: s.afk_ms,
@@ -59,7 +42,7 @@ impl SummaryDto {
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 #[cfg_attr(test, derive(ts_rs::TS), ts(rename = "Background"))]
 pub struct BackgroundDto {
-    pub range: RangeDto,
+    pub range: TimeRange,
     pub watch_ms: i64,
     pub audio_ms: i64,
 }
@@ -91,7 +74,7 @@ impl From<Times> for BlockTotalsDto {
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
 #[cfg_attr(test, derive(ts_rs::TS), ts(rename = "Blocks"))]
 pub struct BlocksDto {
-    pub range: RangeDto,
+    pub range: TimeRange,
     pub browser: BlockTotalsDto,
     pub games: BlockTotalsDto,
     pub apps: BlockTotalsDto,
@@ -100,7 +83,7 @@ pub struct BlocksDto {
 impl BlocksDto {
     pub(super) fn new(range: TimeRange, b: Blocks) -> Self {
         Self {
-            range: range.into(),
+            range,
             browser: b.browser.into(),
             games: b.games.into(),
             apps: b.apps.into(),
@@ -184,7 +167,7 @@ impl From<DetailEntry> for DetailEntryDto {
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 #[cfg_attr(test, derive(ts_rs::TS), ts(rename = "Detail"))]
 pub struct DetailDto {
-    pub range: RangeDto,
+    pub range: TimeRange,
     pub entries: Vec<DetailEntryDto>,
     /// Entries before the limit ("show more").
     pub total: usize,
@@ -275,7 +258,7 @@ impl From<StripBar> for StripBarDto {
 #[cfg_attr(test, derive(ts_rs::TS), ts(rename = "DayStrip"))]
 pub struct DayStripDto {
     pub day: String,
-    pub range: RangeDto,
+    pub range: TimeRange,
     pub bars: Vec<StripBarDto>,
 }
 
@@ -283,7 +266,7 @@ pub struct DayStripDto {
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 #[cfg_attr(test, derive(ts_rs::TS), ts(rename = "Strips"))]
 pub struct StripsDto {
-    pub range: RangeDto,
+    pub range: TimeRange,
     pub days: Vec<DayStripDto>,
 }
 
@@ -291,7 +274,7 @@ pub struct StripsDto {
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 #[cfg_attr(test, derive(ts_rs::TS), ts(rename = "Top"))]
 pub struct TopDto {
-    pub range: RangeDto,
+    pub range: TimeRange,
     pub entries: Vec<TopEntryDto>,
     /// Entries before the limit ("+ N more" = `total - entries.length`).
     pub total: usize,

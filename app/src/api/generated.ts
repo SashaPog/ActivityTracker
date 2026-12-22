@@ -42,7 +42,7 @@ export type AutoHide = "off" | "games";
 export type Autostart = { available: boolean, enabled: boolean, };
 
 /**
- * Why the owner is away.
+ * Why the user is away (`segments.away_reason`).
  */
 export type AwayReason = "lock" | "sleep" | "shutdown" | "disconnect" | "unknown";
 
@@ -205,7 +205,7 @@ export const OVERLAY_EVENT = "overlay";
 export const OVERLAY_CHANGED_EVENT = "overlay-changed";
 
 /**
- * What the time in front counts as (SPEC §4).
+ * Activity state (SPEC §4.1).
  */
 export type FocusState = "active" | "passive" | "afk" | "away";
 
@@ -232,8 +232,23 @@ settled_ms: number, now_ms: number,
  */
 days: Array<LiveDay>, now: LiveNow | null, };
 
-export type LiveBackground = { watch_ms: number, audio_ms: number, };
+/**
+ * Time in the background layers in a range, in ms (SPEC §8): shown apart,
+ * never part of used time. The two may cover the same time.
+ */
+export type LiveBackground = { 
+/**
+ * `bg_watch`: a window playing beside the one in front.
+ */
+watch_ms: number, 
+/**
+ * `bg_audio`: sound without such a window.
+ */
+audio_ms: number, };
 
+/**
+ * Live block totals (away and desktop time are in no block).
+ */
 export type LiveBlocks = { browser: LiveTotals, games: LiveTotals, apps: LiveTotals, };
 
 export type LiveDay = { day: string, range: TimeRange, summary: LiveTotals, blocks: LiveBlocks, 
@@ -269,13 +284,22 @@ row: NowRow | null,
 page: string | null, };
 
 /**
- * Live used time of a site (`key`: registrable domain) or page (`key`:
- * normalized URL); `current` is the one in front, whose row ticks.
+ * Live used time (incl. pending) of one site or page (task 4.10).
  */
-export type LiveRow = { key: string, used_ms: number, current: boolean, };
+export type LiveRow = { 
+/**
+ * A registrable domain (or `(browser)`, as the Browser block lists
+ * it), or a page's normalized URL.
+ */
+key: string, used_ms: number, 
+/**
+ * The site or page in front now: its row ticks.
+ */
+current: boolean, };
 
 /**
- * Live time per state in ms; `pending_ms` is tentative used time.
+ * Live time per state in ms. `pending_ms` is tentative time (it becomes
+ * active, or AFK on the crossing tick); it is used time but in no state.
  */
 export type LiveTotals = { active_ms: number, passive_ms: number, afk_ms: number, pending_ms: number, away_ms: number, desktop_ms: number, };
 
@@ -298,7 +322,8 @@ in_effect: boolean,
 blocked_by: string | null, };
 
 /**
- * What is in front, tagged by `type`; only names, never titles.
+ * What is in front, tagged by `type`; only names, never titles. A copy of
+ * `NowLabel`, because its tuple variants cannot carry a `type` tag.
  */
 export type NowLabel = { "type": "app", name: string, } | { "type": "alias", name: string, } | { "type": "private" } | { "type": "desktop" } | { "type": "away", reason: AwayReason, };
 
@@ -424,7 +449,7 @@ desktop_ms: number,
 used_ms: number, };
 
 /**
- * A resolved range, `[from_ms, to_ms)` in UTC epoch ms.
+ * A half-open UTC range `[from_ms, to_ms)` in epoch ms.
  */
 export type TimeRange = { from_ms: number, to_ms: number, };
 

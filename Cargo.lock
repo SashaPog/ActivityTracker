@@ -4173,9 +4173,11 @@ dependencies = [
 name = "tracker-base"
 version = "0.5.1"
 dependencies = [
+ "serde",
  "serde_json",
  "thiserror 2.0.21",
  "tracing",
+ "ts-rs",
 ]
 
 [[package]]
@@ -4234,8 +4236,10 @@ version = "0.5.1"
 dependencies = [
  "chrono",
  "rusqlite",
+ "serde",
  "tracker-base",
  "tracker-store",
+ "ts-rs",
 ]
 
 [[package]]

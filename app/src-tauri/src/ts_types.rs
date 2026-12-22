@@ -11,11 +11,12 @@ use ts_rs::{Config, TS, TypeVisitor};
 
 use crate::autostart::AutostartDto;
 use crate::browser::BrowserStatusDto;
+use tracker_stats::Block;
+
 use crate::commands::data::DataInfoDto;
 use crate::commands::stats::{DetailQuery, TopQuery};
 use crate::commands::{
-    AppDto, BackgroundDto, BlockArg, BlocksDto, DetailDto, RangeArg, StripsDto, SummaryDto, TopDto,
-    TopKeyDto,
+    AppDto, BackgroundDto, BlocksDto, DetailDto, RangeArg, StripsDto, SummaryDto, TopDto, TopKeyDto,
 };
 use crate::live::LiveDto;
 use crate::modules::ModuleDto;
@@ -135,7 +136,7 @@ fn generate() -> String {
     // What a command takes or returns, or an event carries. The types these
     // hold follow by themselves.
     visit!(types:
-        AppDto, AutostartDto, BackgroundDto, BlockArg, BlocksDto,
+        AppDto, AutostartDto, BackgroundDto, Block, BlocksDto,
         BrowserStatusDto, DataInfoDto, DetailDto, LiveDto, ModuleDto, OverlayDto, OverlayStatusDto,
         DetailQuery, RangeArg, StripsDto, SummaryDto, TopDto, TopKeyDto, TopQuery,
         TrackingStatusDto,

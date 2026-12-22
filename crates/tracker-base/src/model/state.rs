@@ -3,7 +3,9 @@
 use super::text_enum::db_text_enum;
 
 /// Activity state (SPEC §4.1).
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, serde::Serialize)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS), ts(rename = "FocusState"))]
+#[serde(rename_all = "snake_case")]
 pub enum State {
     Active,
     Passive,
@@ -20,7 +22,9 @@ pub enum Layer {
 }
 
 /// Why the user is away (`segments.away_reason`).
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, serde::Serialize)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
+#[serde(rename_all = "snake_case")]
 pub enum AwayReason {
     Lock,
     Sleep,

@@ -19,7 +19,8 @@ use tracker_base::error::{Error, Result};
 pub type DayKey = NaiveDate;
 
 /// A half-open UTC range `[from_ms, to_ms)` in epoch ms.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, serde::Serialize)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
 pub struct TimeRange {
     pub from_ms: i64,
     pub to_ms: i64,

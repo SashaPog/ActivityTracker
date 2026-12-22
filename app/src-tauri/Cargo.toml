@@ -43,9 +43,10 @@ tauri-plugin-global-shortcut = "2"
 [dev-dependencies]
 # `test`: which window may call which command.
 tauri = { version = "2", features = ["test"] }
-tracker-base = { workspace = true, features = ["test-support"] }
+tracker-base = { workspace = true, features = ["test-support", "ts"] }
 tracker-browser = { workspace = true, features = ["ts"] }
 tracker-overlay = { workspace = true, features = ["ts"] }
+tracker-stats = { workspace = true, features = ["ts"] }
 ts-rs.workspace = true
 
 [lints]

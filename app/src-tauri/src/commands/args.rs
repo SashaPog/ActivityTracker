@@ -3,7 +3,6 @@
 
 use serde::{Deserialize, Serialize};
 use tracker_base::model::{AppKind, PassivePolicy};
-use tracker_stats::Block;
 
 /// A stats range (SPEC §9.9): explicit `{from_ms, to_ms}`, or the day, week
 /// or month containing a `DayKey` (`"YYYY-MM-DD"`), resolved in the local
@@ -16,36 +15,6 @@ pub enum RangeArg {
     Day { day: String },
     Week { day: String },
     Month { day: String },
-}
-
-/// A dashboard block (SPEC §9.2).
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
-#[cfg_attr(test, derive(ts_rs::TS), ts(rename = "Block"))]
-#[serde(rename_all = "snake_case")]
-pub enum BlockArg {
-    Browser,
-    Games,
-    Apps,
-}
-
-impl From<BlockArg> for Block {
-    fn from(b: BlockArg) -> Self {
-        match b {
-            BlockArg::Browser => Block::Browser,
-            BlockArg::Games => Block::Games,
-            BlockArg::Apps => Block::Apps,
-        }
-    }
-}
-
-impl From<Block> for BlockArg {
-    fn from(b: Block) -> Self {
-        match b {
-            Block::Browser => BlockArg::Browser,
-            Block::Games => BlockArg::Games,
-            Block::Apps => BlockArg::Apps,
-        }
-    }
 }
 
 /// An app kind (`apps.kind`, SPEC §4.2) as the UI sends and gets it.

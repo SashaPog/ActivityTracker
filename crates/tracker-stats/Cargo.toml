@@ -6,11 +6,17 @@ edition.workspace = true
 rust-version.workspace = true
 license.workspace = true
 
+[features]
+# TypeScript types of what the UI gets. Only the tests of the app turn it on.
+ts = ["dep:ts-rs", "tracker-base/ts"]
+
 [dependencies]
 chrono.workspace = true
 rusqlite.workspace = true
+serde.workspace = true
 tracker-base.workspace = true
 tracker-store.workspace = true
+ts-rs = { workspace = true, optional = true }
 
 [dev-dependencies]
 # `hooks`: the tests count the steps of a query.

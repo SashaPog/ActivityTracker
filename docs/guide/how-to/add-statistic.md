@@ -76,7 +76,7 @@ The answer for TypeScript, in `app/src-tauri/src/commands/results.rs`:
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 #[cfg_attr(test, derive(ts_rs::TS), ts(rename = "Variety"))]
 pub struct VarietyDto {
-    pub range: RangeDto,
+    pub range: TimeRange,
     pub apps: i64,
     pub sites: i64,
 }

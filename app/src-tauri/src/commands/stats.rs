@@ -7,11 +7,11 @@ use rusqlite::Connection;
 use serde::Deserialize;
 use tauri::AppHandle;
 use tracker_stats::range::DayKey;
-use tracker_stats::{self as stats, TimeRange};
+use tracker_stats::{self as stats, Block, TimeRange};
 
 use super::{
-    BackgroundDto, BlockArg, BlocksDto, CmdResult, CommandError, DayStripDto, DetailDto, RangeArg,
-    StripsDto, SummaryDto, TopDto, TopKeyDto,
+    BackgroundDto, BlocksDto, CmdResult, CommandError, DayStripDto, DetailDto, RangeArg, StripsDto,
+    SummaryDto, TopDto, TopKeyDto,
 };
 
 /// Most entries `stats_top` and `stats_block_detail` return in one call
@@ -28,7 +28,7 @@ pub const MAX_STRIP_DAYS: usize = 31;
 pub struct TopQuery {
     pub range: RangeArg,
     pub until_ms: Option<i64>,
-    pub block: BlockArg,
+    pub block: Block,
     pub limit: u32,
 }
 
@@ -38,7 +38,7 @@ pub struct TopQuery {
 pub struct DetailQuery {
     pub range: RangeArg,
     pub until_ms: Option<i64>,
-    pub block: BlockArg,
+    pub block: Block,
     pub key: TopKeyDto,
     pub limit: u32,
 }
@@ -138,7 +138,7 @@ pub(super) fn background_in<Tz: TimeZone>(
     )?;
     let b = stats::stats_background(conn, clip_until(r, until))?;
     Ok(BackgroundDto {
-        range: r.into(),
+        range: r,
         watch_ms: b.watch_ms,
         audio_ms: b.audio_ms,
     })
@@ -168,9 +168,9 @@ pub(super) fn top_in<Tz: TimeZone>(conn: &Connection, tz: &Tz, q: &TopQuery) -> 
         tz,
         tracker_store::settings::DAY_START_HOUR.read(conn)?,
     )?;
-    let top = stats::stats_top(conn, clip_until(r, q.until_ms), q.block.into(), limit)?;
+    let top = stats::stats_top(conn, clip_until(r, q.until_ms), q.block, limit)?;
     Ok(TopDto {
-        range: r.into(),
+        range: r,
         entries: top.entries.into_iter().map(Into::into).collect(),
         total: top.total,
     })
@@ -188,10 +188,9 @@ pub(super) fn detail_in<Tz: TimeZone>(
         tracker_store::settings::DAY_START_HOUR.read(conn)?,
     )?;
     let clipped = clip_until(r, q.until_ms);
-    let list =
-        stats::stats_block_detail(conn, clipped, q.block.into(), &q.key.clone().into(), limit)?;
+    let list = stats::stats_block_detail(conn, clipped, q.block, &q.key.clone().into(), limit)?;
     Ok(DetailDto {
-        range: r.into(),
+        range: r,
         entries: list.entries.into_iter().map(Into::into).collect(),
         total: list.total,
     })
@@ -220,7 +219,7 @@ pub(super) fn strips_in<Tz: TimeZone>(
             );
             Ok(DayStripDto {
                 day: format_day(day),
-                range: day_r.into(),
+                range: day_r,
                 bars: stats::day_strip(conn, clipped)?
                     .into_iter()
                     .map(Into::into)
@@ -228,10 +227,7 @@ pub(super) fn strips_in<Tz: TimeZone>(
             })
         })
         .collect::<CmdResult<Vec<_>>>()?;
-    Ok(StripsDto {
-        range: r.into(),
-        days,
-    })
+    Ok(StripsDto { range: r, days })
 }
 
 pub(super) fn current_day_in<Tz: TimeZone>(

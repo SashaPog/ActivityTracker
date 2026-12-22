@@ -1,7 +1,6 @@
 use chrono::FixedOffset;
 use serde_json::json;
 
-use super::super::RangeDto;
 use super::*;
 
 const MIN: i64 = 60_000;
@@ -15,7 +14,7 @@ fn top_query(d: &str, until_ms: Option<i64>, limit: u32) -> TopQuery {
     TopQuery {
         range: day(d),
         until_ms,
-        block: BlockArg::Apps,
+        block: Block::Apps,
         limit,
     }
 }
@@ -55,8 +54,8 @@ fn range_args_deserialize_from_tagged_json() {
         }
     );
     assert!(serde_json::from_value::<RangeArg>(json!({"kind": "year", "day": "x"})).is_err());
-    let b: BlockArg = serde_json::from_value(json!("apps")).expect("block");
-    assert_eq!(b, BlockArg::Apps);
+    let b: Block = serde_json::from_value(json!("apps")).expect("block");
+    assert_eq!(b, Block::Apps);
 }
 
 #[test]
@@ -133,7 +132,7 @@ fn summary_and_top_return_typed_rows_for_the_day() {
     assert_eq!(
         summary,
         SummaryDto {
-            range: RangeDto {
+            range: TimeRange {
                 from_ms: start,
                 to_ms: start + 24 * HOUR
             },
@@ -344,7 +343,7 @@ fn until_ms_cuts_the_queried_time_but_not_the_range() {
     let detail_query = DetailQuery {
         range: day("2026-12-09"),
         until_ms: until,
-        block: BlockArg::Apps,
+        block: Block::Apps,
         key: serde_json::from_value(json!({"type": "app", "id": code.0})).expect("key"),
         limit: 20,
     };

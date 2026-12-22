@@ -2,12 +2,13 @@
 //! from these (`ts_types.rs`).
 
 use serde::Serialize;
+use tracker_base::model::State;
 use tracker_overlay::{
     self as core, AppLine, OverlayData, OverlaySettings, Panel, PanelPlan, WidgetId, Widgets,
 };
 use tracker_stats::Today;
 
-use crate::live::{NowLabelDto, StateDto};
+use crate::live::NowLabelDto;
 
 /// Today's time per state (all apps).
 #[derive(Debug, Clone, Copy, Serialize)]
@@ -72,14 +73,14 @@ pub(crate) enum WidgetDto {
     Pill {
         label: Option<NowLabelDto>,
         site: Option<String>,
-        state: Option<StateDto>,
+        state: Option<State>,
         session_ms: Option<i64>,
         afk_ms: Option<i64>,
     },
     Card {
         label: Option<NowLabelDto>,
         site: Option<String>,
-        state: Option<StateDto>,
+        state: Option<State>,
         session_ms: Option<i64>,
         bar: Option<TodayDto>,
         /// Today's used and AFK time.
@@ -92,7 +93,7 @@ pub(crate) enum WidgetDto {
     Blocks {
         label: Option<NowLabelDto>,
         site: Option<String>,
-        state: Option<StateDto>,
+        state: Option<State>,
         session_ms: Option<i64>,
         browser_ms: Option<i64>,
         games_ms: Option<i64>,
@@ -108,7 +109,7 @@ fn widget_dto(id: WidgetId, w: &Widgets, d: &OverlayData) -> WidgetDto {
             WidgetDto::Pill {
                 label: v.label.map(Into::into),
                 site: v.site,
-                state: v.state.map(Into::into),
+                state: v.state,
                 session_ms: v.session_ms,
                 afk_ms: v.afk_ms,
             }
@@ -118,7 +119,7 @@ fn widget_dto(id: WidgetId, w: &Widgets, d: &OverlayData) -> WidgetDto {
             WidgetDto::Card {
                 label: v.label.map(Into::into),
                 site: v.site,
-                state: v.state.map(Into::into),
+                state: v.state,
                 session_ms: v.session_ms,
                 bar: v.bar.map(Into::into),
                 used_ms: v.today.map(|t| t.0),
@@ -132,7 +133,7 @@ fn widget_dto(id: WidgetId, w: &Widgets, d: &OverlayData) -> WidgetDto {
             WidgetDto::Blocks {
                 label: v.label.map(Into::into),
                 site: v.site,
-                state: v.state.map(Into::into),
+                state: v.state,
                 session_ms: v.session_ms,
                 browser_ms: v.browser_ms,
                 games_ms: v.games_ms,

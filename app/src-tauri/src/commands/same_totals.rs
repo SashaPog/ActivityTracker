@@ -11,10 +11,10 @@ use tracker_base::model::{AliasId, AppId, AwayReason, Layer, SampleKey, SiteId, 
 use tracker_stats::{LiveSplit, TodayParts};
 
 use rusqlite::Connection;
-use tracker_stats as stats;
+use tracker_stats::{self as stats, Block};
 
+use super::RangeArg;
 use super::stats::{TopQuery, blocks_in, current_day_in, summary_in, top_in};
-use super::{BlockArg, RangeArg};
 
 const FILE: &str = "../src/dashboard/live.totals.json";
 const SEC: i64 = 1000;
@@ -158,7 +158,7 @@ fn case(conn: &Connection, name: &str, now: i64, snap: Option<&LiveSnapshot>) ->
                 &TopQuery {
                     range,
                     until_ms: until,
-                    block: BlockArg::Browser,
+                    block: Block::Browser,
                     limit: 5,
                 },
             ).expect("sites"),

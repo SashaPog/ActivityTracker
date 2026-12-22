@@ -21,7 +21,7 @@ use crate::tray::MAIN_WINDOW;
 
 mod dto;
 
-pub use dto::{LiveDto, NowLabelDto, StateDto};
+pub use dto::{LiveDto, NowLabelDto};
 
 /// The event name the UI listens to.
 pub const LIVE_EVENT: &str = "live";

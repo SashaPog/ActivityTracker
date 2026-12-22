@@ -9,10 +9,14 @@ license.workspace = true
 [features]
 # Helpers for the tests of the other crates.
 test-support = []
+# TypeScript types of what the UI gets. Only the tests of the app turn it on.
+ts = ["dep:ts-rs"]
 
 [dependencies]
+serde.workspace = true
 thiserror.workspace = true
 tracing.workspace = true
+ts-rs = { workspace = true, optional = true }
 
 [dev-dependencies]
 serde_json.workspace = true

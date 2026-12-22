@@ -11,7 +11,9 @@ use tracker_base::model::{AppId, Layer, SampleKey, State};
 use tracker_store::Result;
 
 /// A dashboard block (SPEC §9.2).
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, serde::Serialize, serde::Deserialize)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
+#[serde(rename_all = "snake_case")]
 pub enum Block {
     /// Focused apps of kind `browser`, by site (task 4.6).
     Browser,

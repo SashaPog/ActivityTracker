@@ -57,7 +57,8 @@ pub fn stats_summary(conn: &Connection, range: TimeRange) -> Result<Summary> {
 
 /// Time in the background layers in a range, in ms (SPEC §8): shown apart,
 /// never part of used time. The two may cover the same time.
-#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, serde::Serialize)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS), ts(rename = "LiveBackground"))]
 pub struct Background {
     /// `bg_watch`: a window playing beside the one in front.
     pub watch_ms: i64,

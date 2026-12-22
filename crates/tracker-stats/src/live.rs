@@ -35,7 +35,8 @@ const MAX_LIVE_DAYS: usize = 3;
 
 /// Live time per state in ms. `pending_ms` is tentative time (it becomes
 /// active, or AFK on the crossing tick); it is used time but in no state.
-#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, serde::Serialize)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
 pub struct LiveTotals {
     pub active_ms: i64,
     pub passive_ms: i64,
@@ -46,7 +47,8 @@ pub struct LiveTotals {
 }
 
 /// Live block totals (away and desktop time are in no block).
-#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, serde::Serialize)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
 pub struct LiveBlocks {
     pub browser: LiveTotals,
     pub games: LiveTotals,
@@ -63,7 +65,8 @@ pub struct LiveBar {
 }
 
 /// Live used time (incl. pending) of one site or page (task 4.10).
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq, serde::Serialize)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
 pub struct LiveRow {
     /// A registrable domain (or `(browser)`, as the Browser block lists
     /// it), or a page's normalized URL.
