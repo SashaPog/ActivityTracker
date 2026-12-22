@@ -8,6 +8,7 @@ use tracker_base::browsers::names_of;
 use tracker_base::draft::{Beside, Draft, Names, PlayingTab};
 use tracker_base::model::is_music_url;
 use tracker_base::model::{AudioSource, Heartbeat, MUSIC_EXES, PassiveReason, WindowInfo};
+use tracker_base::modules::ModuleId;
 use tracker_base::stage::Stage;
 
 /// Remembers what each layer recorded last.
@@ -31,6 +32,11 @@ impl Stage for Background {
     fn run<'a>(&mut self, hb: &'a Heartbeat, draft: &mut Draft<'a>) {
         let tabs = std::mem::take(&mut draft.playing_tabs).into_iter();
         let apps = std::mem::take(&mut draft.heard).into_iter();
+        // Off: nothing is recorded beside the window in front. What plays
+        // still counts for the time of `main` (the Sound module's bit).
+        if !hb.modules.contains(ModuleId::Background) {
+            return;
+        }
         let candidates = tabs
             .filter_map(of_tab)
             .chain(apps.map(|s| of_app(s, hb.window.as_ref())));

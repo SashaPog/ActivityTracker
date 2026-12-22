@@ -45,13 +45,13 @@ pub const TABLE: [ModuleDef; 8] = [
     switchable(def(Microphone, "microphone", "Microphone", &[], &[])),
     switchable(def(Fullscreen, "fullscreen", "Fullscreen", &[], &[])),
     switchable(def(Gamepad, "gamepad", "Gamepad", &[], &[])),
-    def(
+    switchable(def(
         Background,
         "background",
         "Background layers",
         &[Sound],
         &[Browser],
-    ),
+    )),
     def(Overlay, "overlay", "Overlay", &[], &[Browser]),
 ];
 

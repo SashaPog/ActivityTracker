@@ -3,7 +3,7 @@
 
 > **Handoff (2026-12-22).**
 > - **Where we are:** phases 1–5 are done; 0.5.0 is released (tag `v0.5.0`). The refactor is running: R.0–R.3 and the plan (R.9) are done and approved. Nothing after 0.4.1 is pushed.
-> - **Next:** R.15.2 (module table and host), when the owner says so: step 5 of the refactor; R.15.1 is done (the audio listing is almost the whole Win32 sample; a Microphone switch saves nothing until its read is split from the render listing, see `docs/PERF.md` and R.15.3). All design sessions are done: 7.0, 6.0, D.3, and DS.1, approved on Dec 22 (`docs/design/ds1/`: two designs to choose from, Ledger with the calm mode is the default).
+> - **Next:** step 5 is done (R.15.1–R.15.6: measurements, module table and host, signal bits, a pipe that can stop, Browser and Video, Background layers). Step 6 (R.16) follows when the owner says so. The Overlay is a module in the table but keeps its own switch (`overlay.enabled`): it is not on the Modules page.
 > - **Dev** (Dec 19): its database was restored with `pnpm db:copy-prod` (F.1.3); dev starts. Step 5 of the refactor can use it. The owner's other findings from testing 0.5.1 are F.1.1–F.1.2, the state filter in 7.5, P.5 and two ideas in `docs/IDEAS.md`.
 > - **Refactor:** steps 1–4 are done (R.10–R.14: crates, the Collector in parts, one settings table, reading) and 0.5.1 is cut (R.14.5), not pushed. The owner has used it on prod for about a week (Dec 22). Dev next to prod for a few hours was not done for 0.5.1 and moves to the end of the refactor, before 0.5.2 is installed (owner, Dec 22; R.19.4).
 > - **Order (owner, Dec 19; replaces Dec 13):** F.1.3 (dev starts again) → DS.1 (done) → steps 5–8 and loose ends (R.15–R.19; the refactor keeps the looks, the new design is not mixed in), with F.1.2 any time before 0.5.2 and F.1.1 after R.17.5 → guide against the final code (D.2) → release 0.5.2 → testing (T.1) → the other fixes (F.1) → the new look (DS.2; place confirmed by the owner, Dec 22) → phase 6 → phase 7 → polish → MVP. Phases 6 and 7 build their screens from the DS.1 mockups. The sections of this file keep their old places.
@@ -453,7 +453,7 @@ With every module on, nothing changes.
 - [x] **R.15.5 Browser and video as modules (A1, C14, T2, Z5).** M. Browser off: no pipe, no thread, no registry keys. The extension learns "switched off" before the pipe closes, and is told to stop watching for videos. An older extension shows "not running".
   *Baseline:* none.
   *Done when:* tests cover registration, its failure and its removal; browser off also stops video, and on again brings it back; all tests green, `check:all` passes. **Manual check:** switch it off and on with Chrome open.
-- [ ] **R.15.6 Background layers and overlay as modules (A1).** M. Background needs Sound: without it, it is off too.
+- [x] **R.15.6 Background layers and overlay as modules (A1).** M. Background needs Sound: without it, it is off too.
   *Baseline:* none.
   *Done when:* the property test switches all modules at random moments: no overlaps, no rows of a module that is off, no time rewritten that was recorded before; all tests green, `check:all` passes.
 R.15.7 (privacy as a module) was dropped in 6.0: privacy is always on (§6.7).

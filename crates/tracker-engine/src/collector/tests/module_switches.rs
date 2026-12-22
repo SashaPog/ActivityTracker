@@ -140,3 +140,164 @@ fn browser_off_stops_video_too_and_the_site_is_not_recorded() {
     assert_eq!(last_state(&back), "passive");
     assert!(sites_back > 0);
 }
+
+/// The modules switched at random moments (task R.15.6).
+mod at_random {
+    use proptest::prelude::*;
+    use tracker_base::modules::TABLE;
+
+    use super::*;
+
+    #[derive(Debug, Clone)]
+    enum Op {
+        /// The owner switches module number `module` (an index of `TABLE`).
+        Switch {
+            module: usize,
+            on: bool,
+        },
+        Ticks {
+            n: usize,
+            w: usize,
+            input: bool,
+        },
+        Signals {
+            audio: bool,
+            mic: bool,
+        },
+        Skip {
+            ms: u64,
+        },
+    }
+
+    fn op() -> impl Strategy<Value = Op> {
+        prop_oneof![
+            6 => (0..TABLE.len(), any::<bool>()).prop_map(|(module, on)| Op::Switch { module, on }),
+            10 => (1..15usize, 0..3usize, any::<bool>())
+                .prop_map(|(n, w, input)| Op::Ticks { n, w, input }),
+            3 => (100..260usize, 0..3usize).prop_map(|(n, w)| Op::Ticks { n, w, input: false }),
+            2 => any::<(bool, bool)>().prop_map(|(audio, mic)| Op::Signals { audio, mic }),
+            2 => (0..60_000u64).prop_map(|ms| Op::Skip { ms }),
+        ]
+    }
+
+    /// What a run leaves behind.
+    struct Outcome {
+        /// `(layer, start, end)` of every stored segment.
+        rows: Vec<(String, i64, i64)>,
+        /// Times of the samples taken while Background was in effect.
+        background_on: Vec<i64>,
+        /// The time of the first switch, if any.
+        first_switch: Option<i64>,
+    }
+
+    /// Runs the script. With `switches` off, every `Switch` is ignored: the
+    /// same script with all modules on.
+    fn run(ops: &[Op], switches: bool) -> Outcome {
+        let windows = [
+            None,
+            Some(window("code.exe", "a.rs - Code")),
+            Some(window("aion2.exe", "Game")),
+        ];
+        let mut h = Harness::with_modules();
+        let player = [source("vlc.exe", &[(9, 2, 50, "Film")])];
+        let mut chosen = ModuleSet::all();
+        let (mut background_on, mut first_switch) = (Vec::new(), None);
+        for op in ops {
+            match *op {
+                Op::Switch { module, on } if switches => {
+                    first_switch.get_or_insert(h.clock.now_ms());
+                    chosen = chosen.with(TABLE[module].id, on);
+                    h.modules = in_effect(chosen);
+                }
+                Op::Switch { .. } => {}
+                Op::Ticks { n, w, input } => {
+                    // A source that is off is not heard at all.
+                    h.others = if h.modules.contains(ModuleId::Sound) {
+                        player.clone().into()
+                    } else {
+                        Default::default()
+                    };
+                    if h.modules.contains(ModuleId::Background) {
+                        background_on.push(h.clock.now_ms());
+                    }
+                    h.ticks(n, windows[w].as_ref(), input);
+                }
+                Op::Signals { audio, mic } => (h.audio, h.mic) = (audio, mic),
+                Op::Skip { ms } => h.skip(ms),
+            }
+        }
+        h.collector.flush().expect("flush");
+        let mut stmt = h
+            .collector
+            .store()
+            .prepare("SELECT layer, start_ms, end_ms FROM segments ORDER BY start_ms")
+            .expect("prepare");
+        let rows = stmt
+            .query_map([], |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?)))
+            .expect("query")
+            .collect::<rusqlite::Result<_>>()
+            .expect("rows");
+        Outcome {
+            rows,
+            background_on,
+            first_switch,
+        }
+    }
+
+    fn layer(o: &Outcome, name: &str) -> Vec<(i64, i64)> {
+        let mut spans: Vec<_> = o
+            .rows
+            .iter()
+            .filter(|r| r.0 == name)
+            .map(|r| (r.1, r.2))
+            .collect();
+        spans.sort_unstable();
+        spans
+    }
+
+    proptest! {
+        #![proptest_config(ProptestConfig::with_cases(300))]
+
+        /// Whatever is switched and whenever: no layer overlaps itself, and
+        /// a background row starts only where Background was in effect.
+        #[test]
+        fn no_overlap_and_no_row_of_a_module_that_is_off(
+            ops in prop::collection::vec(op(), 1..40)
+        ) {
+            let out = run(&ops, true);
+            for name in ["main", "bg_watch", "bg_audio"] {
+                let spans = layer(&out, name);
+                for &(start, end) in &spans {
+                    prop_assert!(end >= start, "{name}: {start}..{end}");
+                }
+                for pair in spans.windows(2) {
+                    prop_assert!(pair[0].1 <= pair[1].0, "{name} overlaps: {spans:?}");
+                }
+            }
+            for name in ["bg_watch", "bg_audio"] {
+                for (start, _) in layer(&out, name) {
+                    prop_assert!(
+                        out.background_on.iter().any(|&t| t <= start && start < t + 400_000),
+                        "{name} row at {start} without Background in effect"
+                    );
+                }
+            }
+        }
+
+        /// A switch does not reach back: what ended long before the first
+        /// switch is the same as in a run without switches.
+        #[test]
+        fn a_switch_does_not_rewrite_what_was_recorded(
+            ops in prop::collection::vec(op(), 1..40)
+        ) {
+            let with = run(&ops, true);
+            let without = run(&ops, false);
+            let Some(first) = with.first_switch else { return Ok(()) };
+            // Past the look-back of the AFK rewrite.
+            let settled = |o: &Outcome| -> Vec<_> {
+                o.rows.iter().filter(|r| r.2 < first - 600_000).cloned().collect()
+            };
+            prop_assert_eq!(settled(&with), settled(&without));
+        }
+    }
+}
