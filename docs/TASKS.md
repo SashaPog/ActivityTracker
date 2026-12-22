@@ -479,7 +479,7 @@ R.15.7 (privacy as a module) was dropped in 6.0: privacy is always on (§6.7).
 - [x] **R.17.2 Manifests and shell (A1, S2, S8, S11).** M. Each UI module is a folder with a manifest: navigation, settings page, cards. An ESLint rule stops one module from importing another.
   *Baseline:* −3: `StatusBox` (S2), `headerText` (S8), `TopBar` (S11).
   *Done when:* navigation, settings and dashboard contain no module name; a switched-off module disappears at once, and its old data stays visible; all tests green, `check:all` passes.
-- [ ] **R.17.3 Settings pages (A8, S1, S2, P4).** M. One hook for loading, saving and errors; one row component. *Changes:* a slider saves when it is released.
+- [x] **R.17.3 Settings pages (A8, S1, S2, P4).** M. One hook for loading, saving and errors; one row component. *Changes:* a slider saves when it is released.
   *Baseline:* −9: `OverlayPage` five times (S1, C16), `BrowserExtensionCard` (S2; `PassiveCard` went in R.13.2), `linkRows` twice (S9), a copy in `AboutPage` (C17).
   *Done when:* no page has its own code for saving or errors; all tests green, `check:all` passes.
 - [ ] **R.17.4 Day strip (S2, S3, P6).** M. `smoothBars` in parts and linear.

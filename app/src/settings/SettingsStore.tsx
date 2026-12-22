@@ -1,26 +1,25 @@
 import {
   createContext,
+  useCallback,
   useContext,
-  useEffect,
   useMemo,
-  useState,
-  type Dispatch,
   type ReactNode,
-  type SetStateAction,
 } from "react";
-import { settingsGet, toApiError, type Settings } from "../api";
+import { settingsGet, settingsSet, type Settings } from "../api";
+import { usePage } from "./pageState";
 
 interface Store {
   /** `null` until loaded. */
   settings: Settings | null;
-  setSettings: Dispatch<SetStateAction<Settings | null>>;
+  /** Saves `changes`; the settings the cards see follow once it is stored. */
+  change: (changes: Partial<Settings>) => Promise<void>;
   /** Why the settings did not load. */
   error: string | null;
 }
 
 const SettingsContext = createContext<Store>({
   settings: null,
-  setSettings: () => undefined,
+  change: () => Promise.resolve(),
   error: null,
 });
 
@@ -29,27 +28,19 @@ const SettingsContext = createContext<Store>({
  * share them, so a changed threshold reaches the others at once.
  */
 export function SettingsProvider({ children }: { children: ReactNode }) {
-  const [settings, setSettings] = useState<Settings | null>(null);
-  const [error, setError] = useState<string | null>(null);
-  useEffect(() => {
-    let cancelled = false;
-    settingsGet().then(
-      (s) => {
-        if (!cancelled) setSettings(s);
-      },
-      (e: unknown) => {
-        if (!cancelled) setError(toApiError(e).message);
-      },
-    );
-    return () => {
-      cancelled = true;
-    };
-  }, []);
-  const value = useMemo(
-    () => ({ settings, setSettings, error }),
-    [settings, error],
+  const { value, setValue, error } = usePage(settingsGet);
+  const change = useCallback(
+    (changes: Partial<Settings>) =>
+      settingsSet(changes).then(() => {
+        setValue((s) => s && { ...s, ...changes });
+      }),
+    [setValue],
   );
-  return <SettingsContext value={value}>{children}</SettingsContext>;
+  const store = useMemo(
+    () => ({ settings: value, change, error }),
+    [value, change, error],
+  );
+  return <SettingsContext value={store}>{children}</SettingsContext>;
 }
 
 export function useSettingsStore(): Store {

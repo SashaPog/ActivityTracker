@@ -1,7 +1,8 @@
-import { useState } from "react";
-import { modulesSet, toApiError } from "../api";
+import { modulesSet } from "../api";
 import { useModules } from "../shell/ModulesContext";
 import { moduleNote } from "./moduleNote";
+import { useSave } from "./pageState";
+import { SwitchRow } from "./SwitchRow";
 
 /**
  * Settings → Modules (task R.15.2): one switch for each part of the tracker
@@ -10,35 +11,25 @@ import { moduleNote } from "./moduleNote";
  */
 export function ModulesPage() {
   const { modules, setModules } = useModules();
-  const [error, setError] = useState<string | null>(null);
-
-  const toggle = (key: string, on: boolean) => {
-    setError(null);
-    modulesSet(key, on).then(setModules, (e: unknown) => {
-      setError(toApiError(e).message);
-    });
-  };
+  const { error, save } = useSave();
 
   return (
     <section className="card settings-card" aria-label="Modules">
       <h2>Modules</h2>
       <p className="settings-note">
-        Switch off what you don't use. Time that was already recorded stays.
+        Switch off what you don&apos;t use. Time that was already recorded
+        stays.
       </p>
       {modules.map((m) => (
-        <label className="settings-row" key={m.key}>
-          <input
-            type="checkbox"
-            checked={m.chosen}
-            onChange={(e) => {
-              toggle(m.key, e.target.checked);
-            }}
-          />
-          <span>
-            <span className="settings-label">{m.name}</span>
-            <span className="settings-hint">{moduleNote(m)}</span>
-          </span>
-        </label>
+        <SwitchRow
+          key={m.key}
+          label={m.name}
+          hint={moduleNote(m)}
+          checked={m.chosen}
+          onChange={(on) => {
+            save(modulesSet(m.key, on), setModules);
+          }}
+        />
       ))}
       {error && <p className="error">{error}</p>}
     </section>

@@ -1,26 +1,10 @@
-import { useEffect, useState } from "react";
-import { dataInfo, toApiError, type DataInfo } from "../api";
+import { dataInfo } from "../api";
 import { formatBytes } from "../format";
+import { usePage } from "./pageState";
 
 /** Settings → Data: where the database is and how big (SPEC §9.7). */
 export function DataPage() {
-  const [info, setInfo] = useState<DataInfo | null>(null);
-  const [error, setError] = useState<string | null>(null);
-
-  useEffect(() => {
-    let cancelled = false;
-    dataInfo().then(
-      (d) => {
-        if (!cancelled) setInfo(d);
-      },
-      (e: unknown) => {
-        if (!cancelled) setError(toApiError(e).message);
-      },
-    );
-    return () => {
-      cancelled = true;
-    };
-  }, []);
+  const { value: info, error } = usePage(dataInfo);
 
   return (
     <section className="card settings-card" aria-label="Data">

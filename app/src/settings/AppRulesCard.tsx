@@ -1,9 +1,8 @@
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import {
   appSetKind,
   appsList,
   appUpdate,
-  toApiError,
   type AppInfo,
   type AppKind,
   type PassivePolicy,
@@ -14,6 +13,7 @@ import {
   KIND_LABELS,
   POLICY_LABELS,
 } from "./appRules";
+import { usePage } from "./pageState";
 import { SecondsField } from "./SecondsField";
 import { useSettingsStore } from "./SettingsStore";
 
@@ -27,36 +27,16 @@ const POLICIES: PassivePolicy[] = ["all", "mic_only", "none"];
  */
 export function AppRulesCard() {
   const { settings: afk } = useSettingsStore();
-  const [apps, setApps] = useState<AppInfo[] | null>(null);
+  const {
+    value: apps,
+    error,
+    save,
+    reload,
+  } = usePage(appsList, { reloadOn: afk });
   const [query, setQuery] = useState("");
   const [shown, setShown] = useState(PAGE);
-  const [edits, setEdits] = useState(0);
-  const [error, setError] = useState<string | null>(null);
-
-  useEffect(() => {
-    let cancelled = false;
-    appsList().then(
-      (list) => {
-        if (!cancelled) setApps(list);
-      },
-      (e: unknown) => {
-        if (!cancelled) setError(toApiError(e).message);
-      },
-    );
-    return () => {
-      cancelled = true;
-    };
-  }, [afk, edits]);
-
-  const save = (change: Promise<void>) => {
-    setError(null);
-    change
-      .catch((e: unknown) => {
-        setError(toApiError(e).message);
-      })
-      .finally(() => {
-        setEdits((n) => n + 1);
-      });
+  const saveRule = (change: Promise<void>) => {
+    save(change, reload);
   };
 
   const found = filterApps(apps ?? [], query);
@@ -90,7 +70,7 @@ export function AppRulesCard() {
       {found.length > 0 && (
         <ul className="app-rules">
           {found.slice(0, shown).map((a) => (
-            <AppRow key={a.id} app={a} save={save} />
+            <AppRow key={a.id} app={a} save={saveRule} />
           ))}
         </ul>
       )}

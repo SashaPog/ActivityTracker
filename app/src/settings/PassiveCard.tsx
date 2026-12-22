@@ -1,11 +1,6 @@
-import { useState } from "react";
-import {
-  settingsSet,
-  toApiError,
-  type AfkThresholds,
-  type Settings,
-} from "../api";
+import type { AfkThresholds, Settings } from "../api";
 import { MAX_AFK_S, MIN_AFK_S } from "./appRules";
+import { useSave } from "./pageState";
 import { clampPassiveCap, MAX_PASSIVE_CAP_H } from "./passiveCap";
 import { SecondsField } from "./SecondsField";
 import { useSettingsStore } from "./SettingsStore";
@@ -18,19 +13,10 @@ const THRESHOLDS: { key: keyof AfkThresholds; label: string }[] = [
 
 /** Settings → Tracking → Passive and AFK (tasks 5.4, 5.5). */
 export function PassiveCard() {
-  const { settings, setSettings, error: loadError } = useSettingsStore();
-  const [error, setError] = useState<string | null>(null);
-
-  const save = (changes: Partial<Settings>) => {
-    setError(null);
-    settingsSet(changes).then(
-      () => {
-        setSettings((s) => s && { ...s, ...changes });
-      },
-      (e: unknown) => {
-        setError(toApiError(e).message);
-      },
-    );
+  const { settings, change, error: loadError } = useSettingsStore();
+  const { error, save } = useSave();
+  const saveChanges = (changes: Partial<Settings>) => {
+    save(change(changes));
   };
 
   return (
@@ -53,7 +39,7 @@ export function PassiveCard() {
                   label={`${label}: idle after, seconds`}
                   value={settings[key]}
                   onSave={(s) => {
-                    if (s !== null) save({ [key]: s });
+                    if (s !== null) saveChanges({ [key]: s });
                   }}
                 />
               </span>
@@ -77,7 +63,7 @@ export function PassiveCard() {
               value={settings["afk.passive_cap_h"]}
               onChange={(e) => {
                 const h = clampPassiveCap(Number(e.target.value));
-                if (h !== null) save({ "afk.passive_cap_h": h });
+                if (h !== null) saveChanges({ "afk.passive_cap_h": h });
               }}
             />{" "}
             h

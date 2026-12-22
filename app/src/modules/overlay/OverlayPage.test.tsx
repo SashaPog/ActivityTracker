@@ -1,5 +1,11 @@
 // @vitest-environment jsdom
-import { cleanup, fireEvent, render, screen } from "@testing-library/react";
+import {
+  act,
+  cleanup,
+  fireEvent,
+  render,
+  screen,
+} from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { ApiError, type OverlaySettings, type OverlayStatus } from "../../api";
 import { OverlayPage } from "./OverlayPage";
@@ -91,13 +97,32 @@ describe("OverlayPage", () => {
     });
   });
 
-  it("saves the opacity from the slider", async () => {
+  it("saves the opacity only when the slider is let go", async () => {
     render(<OverlayPage />);
-    const slider = await screen.findByLabelText(/Opacity/);
+    const slider = await screen.findByLabelText<HTMLInputElement>(/Opacity/);
     fireEvent.change(slider, { target: { value: "55" } });
+    fireEvent.change(slider, { target: { value: "60" } });
+    // Dragging only moves the number on the screen.
+    expect(mocks.overlaySet).not.toHaveBeenCalled();
+    expect(screen.getByText("Opacity 60%")).toBeTruthy();
+    fireEvent.pointerUp(slider);
+    expect(mocks.overlaySet).toHaveBeenCalledTimes(1);
     expect(mocks.overlaySet).toHaveBeenLastCalledWith({
       ...settings,
-      opacity: 55,
+      opacity: 60,
+    });
+  });
+
+  it("saves the opacity after a key too, and not when nothing moved", async () => {
+    render(<OverlayPage />);
+    const slider = await screen.findByLabelText<HTMLInputElement>(/Opacity/);
+    fireEvent.keyUp(slider, { key: "ArrowLeft" });
+    expect(mocks.overlaySet).not.toHaveBeenCalled();
+    fireEvent.change(slider, { target: { value: "75" } });
+    fireEvent.keyUp(slider, { key: "ArrowLeft" });
+    expect(mocks.overlaySet).toHaveBeenLastCalledWith({
+      ...settings,
+      opacity: 75,
     });
   });
 
@@ -141,7 +166,11 @@ describe("OverlayPage", () => {
     render(<OverlayPage />);
     await screen.findByLabelText("Overlay");
     const reload = mocks.onOverlayChanged.mock.calls[0]?.[0] as () => void;
-    reload();
-    expect(mocks.overlayGet).toHaveBeenCalledTimes(2);
+    act(() => {
+      reload();
+    });
+    await vi.waitFor(() => {
+      expect(mocks.overlayGet).toHaveBeenCalledTimes(2);
+    });
   });
 });

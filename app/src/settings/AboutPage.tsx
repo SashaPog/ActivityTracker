@@ -1,5 +1,6 @@
-import { useEffect, useState } from "react";
-import { dataInfo, toApiError } from "../api";
+import { useState } from "react";
+import { dataInfo } from "../api";
+import { usePage } from "./pageState";
 
 /**
  * Settings → About (SPEC §9.7, task R.0.8): the version, the app's license
@@ -7,35 +8,16 @@ import { dataInfo, toApiError } from "../api";
  * own, loaded on demand.
  */
 export function AboutPage() {
-  const [version, setVersion] = useState<string | null>(null);
+  const { value: info, error, save } = usePage(dataInfo);
   const [licenses, setLicenses] = useState<string | null>(null);
-  const [error, setError] = useState<string | null>(null);
-
-  useEffect(() => {
-    let cancelled = false;
-    dataInfo().then(
-      (d) => {
-        if (!cancelled) setVersion(d.version);
-      },
-      (e: unknown) => {
-        if (!cancelled) setError(toApiError(e).message);
-      },
-    );
-    return () => {
-      cancelled = true;
-    };
-  }, []);
 
   const show = () => {
-    setError(null);
-    import("../../THIRD-PARTY-NOTICES.txt?raw").then(
-      (m) => {
-        setLicenses(m.default);
-      },
-      () => {
-        setError("The licenses could not be loaded.");
-      },
-    );
+    const loaded = import("../../THIRD-PARTY-NOTICES.txt?raw").catch(() => {
+      throw new Error("The licenses could not be loaded.");
+    });
+    save(loaded, (m) => {
+      setLicenses(m.default);
+    });
   };
 
   return (
@@ -43,7 +25,7 @@ export function AboutPage() {
       <h2>About</h2>
       <dl className="settings-facts">
         <dt>Version</dt>
-        <dd>{version ?? "…"}</dd>
+        <dd>{info?.version ?? "…"}</dd>
         <dt>License</dt>
         <dd>MIT License, © 2026 Pohranychnyi Oleksandr</dd>
       </dl>
