@@ -67,6 +67,7 @@
   position: relative;
   flex: 1;
   min-width: 0;
+  border-radius: var(--radius-strip);
 }
 
 /* The hatch shows where there is no data; bars and the future cover it. */

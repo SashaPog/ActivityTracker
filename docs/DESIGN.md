@@ -86,21 +86,21 @@ Dark only for now (`color-scheme: dark`). A light theme that follows the system 
 | `--text-secondary` | `#c9ced8` | card titles, legend names |
 | `--muted` | `#9aa1ad` | labels, sublines, percentages |
 | `--muted-control` | `#a3aab7` | unselected controls and nav items |
-| `--faint` | `#8a919e` | axis labels, fine print |
-| `--disabled` | `#4a505c` | disabled controls |
+| `--faint` | `#8f96a3` | axis labels, fine print |
+| `--disabled` | `#788090` | disabled controls |
 
 ### Accent and states
 
 | Token | Value | Use |
 | --- | --- | --- |
-| `--accent` | `#5b8cff` | focus ring, logo arc, primary emphasis |
+| `--accent` | `#6091ff` | focus ring, logo arc, primary emphasis |
 | `--accent-soft` | `rgb(91 140 255 / 20%)` | halo around a live dot |
 | `--link` | `#9db8ff` | links |
-| `--state-active` | `#5b8cff` | active time |
+| `--state-active` | `#6091ff` | active time |
 | `--state-passive` | `#2dd4bf` | passive time |
 | `--state-afk` | `#f5a524` | AFK time |
-| `--state-away` | `#3a404d` | away time (timeline gaps) |
-| `--state-desktop` | `#5c6370` | desktop time, no app in front (day strip) |
+| `--state-away` | `#6e7585` | away time (timeline gaps) |
+| `--state-desktop` | `#8a919e` | desktop time, no app in front (day strip) |
 | `--state-pending` | `rgb(91 140 255 / 40%)` | live tentative time (faded active): summary bar, strip |
 | `--now` | `#a78bfa` | the row in front only (task 4.10.4): its bar, left stripe and NOW pill; no state or other element uses this violet |
 | `--now-tint` | `rgb(167 139 250 / 10%)` | that row's background |
@@ -170,3 +170,7 @@ Mockup: `design/design-overlay.html`. Panels are 236px wide and grow with long n
 - **B Card:** header (dot, name, state badge 11px/600 in `--link` on `--accent-soft`, `--radius-badge`); session clock 24px/700 Space Grotesk; today's state bar 5px with 2px gaps; the total "Used today · 5 h 12 min · AFK 42 min" (12px `--text-secondary`); the app-today line "Chrome · 8 min · AFK 0 s" (games "Aion 2 · played 2 h 5 min · AFK 3 min") and, for browsers, the site line "youtube.com · 7 min" with the 14px site badge, 12px `--muted` (task 4.7.2). App names drop a vendor prefix ("Google Chrome" → "Chrome"); only the name, then the site, is cut with "…", never labels or times.
 - **C Blocks:** header (dot, name, session clock right); Browser / Games / Apps rows (12px label, value right) over a 4px bar on `--border`, scaled to the largest; footer "Used today · 5 h 12 min" 12px `--muted`.
 - Session time is a compact clock (task 4.10.5): `0:22`, `12:05`, `1:02:33` (hours only from the first hour on); other durations as elsewhere, with seconds when "Show seconds" is on (default, task 4.7.2). **Combined** (task 4.7.2): the header / session and today's total appear once, in the first widget that has them; later widgets leave those rows out. Stacked panels sit 8px apart, share the widest width and hug their corner's side. Move mode: dashed `--accent` frame and a Done / Cancel bar.
+
+**Contrast (R.17.8).** `app/scripts/contrast.test.ts` reads `tokens.css` and checks: text tokens at least 4.5:1 on every surface, state colors at least 3:1 on the track and the card, disabled text 3:1, white on each site badge 4.5:1. A new color token goes into that list.
+
+**Keyboard.** The pause menu: ArrowDown/ArrowUp/Home/End move between items, Escape closes and returns the focus to the arrow button. A day strip is a focus stop: Left/Right move a cursor from bar to bar, Home/End jump to the first and last, Escape hides the details; the tooltip shows the bar under the cursor.

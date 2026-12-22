@@ -28,7 +28,7 @@ export function siteColor(domain) {
  * The dev extension's toolbar badge (task 4.9.2): "DEV" on the tokens'
  * `--accent` (a service worker cannot read CSS; a test keeps them equal).
  */
-export const DEV_BADGE = { text: "DEV", color: "#5b8cff" };
+export const DEV_BADGE = { text: "DEV", color: "#6091ff" };
 
 /** The popup polls the background this often (task 4.7). */
 export const POPUP_POLL_MS = 1_000;

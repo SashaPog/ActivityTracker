@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { DayStrip, StripBar, StripState } from "../api";
 import {
+  barAfterKey,
   chartRects,
   dayLabel,
   fitDay,
@@ -305,5 +306,34 @@ describe("tipAlign", () => {
     expect(tipAlign(10, 1000)).toBe("start");
     expect(tipAlign(500, 1000)).toBe("middle");
     expect(tipAlign(900, 1000)).toBe("end");
+  });
+});
+
+describe("barAfterKey", () => {
+  const bar = (state: StripState, from: number, to: number): StripBar => ({
+    state,
+    start_ms: at(from),
+    end_ms: at(to),
+  });
+  // Out of order on purpose: the keyboard walks in time.
+  const bars = [bar("afk", 2, 3), bar("active", 0, 2), bar("away", 4, 5)];
+
+  it("starts from the ends when there is no bar yet", () => {
+    expect(barAfterKey(bars, null, "ArrowRight")?.state).toBe("active");
+    expect(barAfterKey(bars, null, "ArrowLeft")?.state).toBe("away");
+  });
+  it("steps in time and stops at the ends", () => {
+    const first = bars[1];
+    const last = bars[2];
+    expect(barAfterKey(bars, first, "ArrowRight")?.state).toBe("afk");
+    expect(barAfterKey(bars, last, "ArrowRight")?.state).toBe("away");
+    expect(barAfterKey(bars, first, "ArrowLeft")?.state).toBe("active");
+    expect(barAfterKey(bars, last, "ArrowLeft")?.state).toBe("afk");
+  });
+  it("jumps with Home and End; other keys and no bars do nothing", () => {
+    expect(barAfterKey(bars, null, "Home")?.state).toBe("active");
+    expect(barAfterKey(bars, null, "End")?.state).toBe("away");
+    expect(barAfterKey(bars, null, "a")).toBeUndefined();
+    expect(barAfterKey([], null, "End")).toBeUndefined();
   });
 });

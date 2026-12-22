@@ -113,6 +113,30 @@ export function hoverAt(
   return { kind: "no_data", start_ms: start, end_ms: end };
 }
 
+/**
+ * The bar a key moves to on a strip, for the keyboard: Left and Right step
+ * from `current` (from the ends when there is none yet), Home and End jump to
+ * the first and last. `undefined` for any other key, or without bars.
+ */
+export function barAfterKey(
+  bars: readonly StripBar[],
+  current: StripBar | null,
+  key: string,
+): StripBar | undefined {
+  const sorted = [...bars].sort((a, b) => a.start_ms - b.start_ms);
+  const last = sorted.length - 1;
+  const at = current
+    ? sorted.findIndex((b) => b.start_ms === current.start_ms)
+    : -1;
+  const target: Record<string, number> = {
+    ArrowRight: at < 0 ? 0 : Math.min(at + 1, last),
+    ArrowLeft: at < 0 ? last : Math.max(at - 1, 0),
+    Home: 0,
+    End: last,
+  };
+  return key in target ? sorted[target[key] ?? 0] : undefined;
+}
+
 /** An hour label under a strip, at `x` (fraction of the day). */
 export interface HourTick {
   x: number;

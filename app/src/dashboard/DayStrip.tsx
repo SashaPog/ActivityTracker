@@ -28,14 +28,23 @@ export function DayStrip({
 }) {
   const shown = useMemo(() => smoothBars(strip.bars), [strip]);
   const el = useStripChart(strip, shown);
-  const { tip, tipEl, align, onMove, onLeave } = useStripTooltip(
+  const { tip, tipEl, align, onMove, onLeave, onKeyDown } = useStripTooltip(
     strip,
     shown,
     avoid,
   );
 
   return (
-    <div className="strip-wrap" onMouseMove={onMove} onMouseLeave={onLeave}>
+    <div
+      className="strip-wrap"
+      role="group"
+      aria-label={`${label}: details by bar (arrow keys)`}
+      tabIndex={0}
+      onMouseMove={onMove}
+      onMouseLeave={onLeave}
+      onKeyDown={onKeyDown}
+      onBlur={onLeave}
+    >
       <div
         ref={el}
         className={mini ? "day-strip mini" : "day-strip"}
@@ -47,6 +56,7 @@ export function DayStrip({
           ref={tipEl}
           className={`strip-tooltip ${align}${tip.below ? " below" : ""}`}
           role="tooltip"
+          aria-live="polite"
           style={{ left: `${String(tip.x)}px` }}
         >
           {tip.text}

@@ -1,7 +1,14 @@
-import { useRef, useState, type MouseEvent, type RefObject } from "react";
+import {
+  useRef,
+  useState,
+  type KeyboardEvent,
+  type MouseEvent,
+  type RefObject,
+} from "react";
 import type { DayStrip, StripBar } from "../api";
 import { STATE_LABELS, formatDuration } from "../format";
 import {
+  barAfterKey,
   hoverAt,
   localTime,
   tipAlign,
@@ -40,6 +47,19 @@ export function useStripTooltip(
 ) {
   const tipEl = useRef<HTMLDivElement>(null);
   const [tip, setTip] = useState<Tip | null>(null);
+  /** The bar the keyboard is on. */
+  const cursor = useRef<StripBar | null>(null);
+
+  /** Shows `h` at `x` px of the strip `box`. */
+  const show = (box: DOMRect, x: number, h: StripHover) => {
+    // Until the tooltip has been measured, assume one line of 12px text.
+    const below = tooltipBelow(
+      box.top,
+      avoid?.current?.getBoundingClientRect().bottom,
+      tipEl.current?.offsetHeight ?? 30,
+    );
+    setTip({ x, w: box.width, text: describe(h), below });
+  };
 
   const onMove = (e: MouseEvent<HTMLDivElement>) => {
     const box = e.currentTarget.getBoundingClientRect();
@@ -52,18 +72,33 @@ export function useStripTooltip(
       snapMs: SNAP_PX * msPerPx,
       nowMs: Date.now(),
     });
-    // Until the tooltip has been measured, assume one line of 12px text.
-    const below = tooltipBelow(
-      box.top,
-      avoid?.current?.getBoundingClientRect().bottom,
-      tipEl.current?.offsetHeight ?? 30,
-    );
-    setTip(h ? { x, w: box.width, text: describe(h), below } : null);
+    if (h) show(box, x, h);
+    else setTip(null);
   };
-  const onLeave = () => {
+  const hide = () => {
+    cursor.current = null;
     setTip(null);
   };
 
+  /** Left/Right/Home/End walk the exact bars; Escape hides the details. */
+  const onKeyDown = (e: KeyboardEvent<HTMLDivElement>) => {
+    if (e.key === "Escape") {
+      hide();
+      return;
+    }
+    const bar = barAfterKey(strip.bars, cursor.current, e.key);
+    if (!bar) return;
+    e.preventDefault();
+    cursor.current = bar;
+    const box = e.currentTarget.getBoundingClientRect();
+    const { from_ms, to_ms } = strip.range;
+    const mid = (bar.start_ms + bar.end_ms) / 2;
+    show(box, ((mid - from_ms) / (to_ms - from_ms)) * box.width, {
+      kind: "bar",
+      bar,
+    });
+  };
+
   const align = tip ? tipAlign(tip.x, tip.w) : "middle";
-  return { tip, tipEl, align, onMove, onLeave };
+  return { tip, tipEl, align, onMove, onLeave: hide, onKeyDown };
 }

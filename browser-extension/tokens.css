@@ -21,20 +21,20 @@
   --text-secondary: #c9ced8;
   --muted: #9aa1ad;
   --muted-control: #a3aab7; /* unselected controls and nav items */
-  --faint: #8a919e; /* axis labels, fine print */
-  --disabled: #4a505c;
+  --faint: #8f96a3; /* axis labels, fine print */
+  --disabled: #788090; /* 3:1 on card and raised (contrast.test.ts) */
 
   /* Accent */
-  --accent: #5b8cff;
+  --accent: #6091ff;
   --accent-soft: rgb(91 140 255 / 20%);
   --link: #9db8ff;
 
   /* States (SPEC §4.1) */
-  --state-active: #5b8cff;
+  --state-active: #6091ff;
   --state-passive: #2dd4bf;
   --state-afk: #f5a524;
-  --state-away: #3a404d;
-  --state-desktop: #5c6370; /* no app in front (day strip) */
+  --state-away: #6e7585; /* 3:1 on the track */
+  --state-desktop: #8a919e; /* no app in front (day strip) */
   --state-pending: rgb(
     91 140 255 / 40%
   ); /* live tentative time: faded active */
