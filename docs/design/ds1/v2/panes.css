@@ -1,0 +1,97 @@
+/* Version 2 "Ledger": panes and hover, after the Claude app. Panes and
+   sections touch: a clear line and a different background part them. Inside a
+   section there are no lines; the row under the mouse lights up instead. */
+:root:not([data-theme="light"]) {
+  --bg: #1f2023; --sidebar: #28292d; --card: #18191b; --border: #45474d; --track: #303237; --raised: #3a3c42; --nav-current: #404249; --track-strong: #666a73;
+  --muted: #b0b3ba; --muted-control: #babdc4; --faint: #aeb1b9; --text-secondary: #d9dbe0;
+  --hover: rgb(255 255 255 / 8%); --picked: rgb(255 255 255 / 14%); --key: #f1f2f4; --key-hover: #ffffff; --key-text: #18191b;
+}
+:root[data-theme="light"] {
+  --bg: #f3f4f6; --sidebar: #e8e9ed; --card: #ffffff; --border: #c6c9d0; --raised: #dfe1e6; --nav-current: #d5d8de; --faint: #565e6c;
+  --hover: rgb(20 26 40 / 7%); --picked: rgb(20 26 40 / 12%); --key: #22242a; --key-hover: #000000; --key-text: #ffffff;
+}
+:root { --side: 24px; --round: 10px; }
+
+/* the frame: menu, header, left pane, sections */
+.nav { border-right: 1px solid var(--border); padding-bottom: 0; }
+.nav-item { min-height: 40px; }
+.status-box { margin: auto -14px 0; padding: 16px 14px; background: none; border: 0; border-top: 1px solid var(--border); border-radius: 0; }
+.main { padding: 0; background: var(--card); }
+.main > .screen { gap: 0; max-width: none; min-height: 100%; }
+.main .topbar { padding: 16px var(--side); background: var(--bg); border-bottom: 1px solid var(--border); }
+.main .tabs { margin: 0; padding: 6px var(--side) 0; gap: 4px; background: var(--bg); }
+.main .tabs button { padding: 8px 12px 10px; border-radius: 8px 8px 0 0; }
+.main > .screen > :not(.topbar, .tabs, .card, .grid, .lg-wrap, .set-layout, .book-layout, .cats-layout, .tl-layout) { padding: 12px var(--side); border-bottom: 1px solid var(--border); border-radius: 0; }
+.main > .screen > .row { background: var(--bg); }
+.main :is(.lg-wrap, .set-layout, .book-layout, .cats-layout, .tl-layout) { gap: 0; align-items: stretch; }
+.main :is(.lg-body, .set-body, .book-parts, .stack, .grid) { gap: 0; }
+.main > .screen > :is(.lg-wrap, .set-layout, .book-layout) { flex: 1; }
+
+/* a section: as wide as its pane, its text stays readable */
+.main .card { padding: 22px max(var(--side), 100% - 942px) 24px var(--side); border: 0; border-radius: 0; border-bottom: 1px solid var(--border); }
+.main :is(.lg-body, .set-body, .book-parts, .stack, .lg-body > .grid) > .card:nth-child(even) { background: var(--bg); }
+.lg-body > .note, .set-body > .note { border-radius: 0; padding: 14px var(--side); border-bottom: 1px solid var(--border); }
+.main .nowbar { padding-right: max(var(--side), 100% - 942px); background: var(--bg); }
+.main .filterbar { padding: 12px var(--side); border-bottom: 1px solid var(--border); border-radius: 0; }
+.set-group { margin: 0; padding: 22px var(--side) 8px; }
+
+/* the left pane */
+.main :is(.rail-box, .rail-list, .set-nav), .cats-wrap .co-cards { background: var(--bg); border: 0; border-right: 1px solid var(--border); border-radius: 0; }
+.main .rail-box { padding: 20px 14px 20px 16px; }
+.main .rail-list { padding: 20px 10px 10px; }
+.cats-wrap .co-cards, .set-nav { padding: 10px; }
+.cats-wrap .co-cards { align-content: start; }
+.main .cats-wrap .co-card { border: 0; box-shadow: none; }
+.main .cats-wrap .co-detail { border-bottom: 0; }
+.cats-layout > :first-child { border-right: 1px solid var(--border); }
+.book-layout > .tl-panel, .tl-layout.with-panel > .tl-panel { align-self: stretch; background: var(--bg); border-left: 1px solid var(--border); border-bottom: 0; }
+
+/* round controls */
+.btn, .seg, .pop { border-radius: var(--round); }
+.btn { background: none; }
+.btn.small { border-radius: 8px; }
+.main .table .icon-btn + .icon-btn { margin-left: 6px; }
+.seg { background: var(--card); }
+.seg button { border-radius: 7px; }
+.btn.primary { color: var(--key-text); background: var(--key); border-color: var(--key); }
+:root:not([data-theme="light"]) .btn.primary { color: var(--key-text); }
+.btn.primary:hover:not(:disabled) { background: var(--key-hover); filter: none; }
+.note, .preview, .src, .radio-card, .sg { border-radius: var(--round); }
+
+/* rows: no lines, room at the sides for the highlight */
+.main :is(.set-row, .widget-row, .uc-row, .app-rule, .daylist li), .main .table td, .book li + li { border-bottom: 0; border-top: 0; }
+.main :is(.set-row, .widget-row, .uc-row, .app-rule, .daylist li, .share-row, .focus-row, .rep-row) { margin-inline: -10px; padding-inline: 10px; border-radius: 8px; }
+.main :is(.share-row, .focus-row, .rep-row) { margin-block: -4px; padding-block: 4px; }
+.main .tl-row { margin: -6px -10px; padding: 6px 10px; border-radius: 8px; }
+.main .tl:has(.tl-row), .main .share-list, .main .focus-list { padding-block: 2px; }
+.main :is(.table, .sum) { width: calc(100% + 20px); margin-inline: -10px; }
+.main :is(.table, .sum) :is(th, td):first-child { padding-left: 10px; border-radius: 8px 0 0 8px; }
+.main :is(.table, .sum) :is(th, td):last-child { padding-right: 10px; border-radius: 0 8px 8px 0; }
+.main .table thead th { border-radius: 0; }
+.main .table .co-group th { border-bottom: 0; }
+.book { margin-inline: -10px; }
+.book-row, .book-away { padding-inline: 10px; border-radius: 8px; }
+
+/* under the mouse */
+.nav-item:hover:not(:disabled), .set-nav .nav-item:hover, .main .cats-wrap .co-card:hover, .rail-list button:hover:not(:disabled), .rail-note:hover, .book-row:hover,
+.btn:hover:not(:disabled, .primary), .seg button:hover, .main .tabs button:hover, .chev:hover, .menu button:hover, .menu button:focus-visible, .sg-pick:hover, .sg-pick:focus-visible, .radio-card:hover,
+.cal-d:hover:not(:disabled, .sel), .cal-wk:hover:not(:disabled),
+.main :is(.tl-row:not(.now), .set-row, .widget-row, .uc-row, .app-rule, .daylist li, .share-row, .focus-row, .rep-row, .cat-row, .src):hover { background: var(--hover); }
+.main :is(.table tbody, .sum) tr:not(.co-group, .co-pages):hover > * { background: var(--hover); }
+.main :is(.table tr.co-group, .table tr.co-pages):hover > * { background: none; }
+.seg button:hover, .main .tabs button:hover, .rail-note:hover span { color: var(--text-strong); }
+.date-btn { padding: 3px 8px; margin: -3px -8px; border: 0; border-radius: 7px; }
+.date-btn:hover { background: var(--hover); }
+
+.link-btn { border-radius: 4px; }
+.link-btn:hover { background: var(--hover); box-shadow: 0 0 0 4px var(--hover); text-decoration: none; }
+
+/* what is chosen stays lit */
+.nav-item.current, .set-nav .nav-item.current { background: var(--nav-current); }
+.seg button[aria-pressed="true"] { background: var(--raised); }
+.main .cats-wrap .co-card[aria-pressed="true"], .rail-list button[aria-pressed="true"], .rail-note[aria-pressed="true"], .book-row[aria-pressed="true"] { background: var(--picked); }
+:is(.btn, .nav-item, .seg button, .rail-note, .rail-list button, .co-card, .book-row) { transition: background .12s, color .12s; }
+
+@media (max-width: 1080px) { .cats-wrap .co-cards { border-right: 0; border-bottom: 1px solid var(--border); } .main .cats-layout > :first-child { border-right: 0; } }
+@media (max-width: 900px) { .main :is(.rail-box, .rail-list) { border-right: 0; border-bottom: 1px solid var(--border); } }
+@media (max-width: 1120px) { .book-layout > .tl-panel { border-left: 0; } }

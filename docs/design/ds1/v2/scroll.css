@@ -1,17 +1,11 @@
 /* Version 2 "Ledger": the header and the left column stand still, only the
    right column scrolls. Narrow windows scroll as one page. */
 @media (min-width: 901px) {
-  .main:has(.lg-wrap, .set-layout, .book-layout) { overflow: hidden; padding: 22px 4px 0 4px; }
-  .main > .screen:has(.lg-wrap, .set-layout, .book-layout) { max-width: none; height: 100%; }
-  .main .topbar, .main .tabs { max-width: 1264px; }
-  .main .topbar { width: 100%; }
+  .main:has(.lg-wrap, .set-layout, .book-layout) { overflow: hidden; }
+  .main > .screen:has(.lg-wrap, .set-layout, .book-layout) { height: 100%; }
   .main :is(.lg-wrap, .set-layout, .book-layout) { flex: 1; min-height: 0; grid-template-rows: minmax(0, 1fr); }
-  .main :is(.lg-wrap, .set-layout, .book-layout) > * { max-height: calc(100% - 12px); overflow-y: auto; }
-  .main .book-layout { max-width: 1280px; }
-  .main :is(.lg-body, .set-body, .book-parts) { max-height: 100%; padding: 0 8px 12px 0; }
-  :is(.lg-body, .set-body, .book-parts) > * { flex-shrink: 0; width: 100%; max-width: 942px; }
-  .set-body > * { max-width: 1060px; }
-  .main .cats-wrap { max-width: 1280px; }
+  .main :is(.lg-wrap, .set-layout, .book-layout) > * { max-height: 100%; overflow-y: auto; }
+  :is(.lg-body, .set-body, .book-parts) > * { flex-shrink: 0; width: 100%; }
   .rail-box, .rail-list, .lg-body, .set-body, .book-parts, .co-cards, .co-detail { scrollbar-width: thin; scrollbar-color: var(--disabled) transparent; }
 }
 /* one column: the page scrolls again */

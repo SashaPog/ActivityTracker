@@ -13,7 +13,8 @@
     const box = main.querySelector(".rail-box");
     if (!box) return false;
     const rail = box.querySelector(".rail");
-    const room = still() ? box.parentNode.clientHeight - 12 - (box.scrollHeight - rail.offsetHeight) : 600;
+    const above = rail.getBoundingClientRect().top - box.getBoundingClientRect().top + box.scrollTop;
+    const room = still() ? box.parentNode.clientHeight - above - 20 : 600;
     const changed = Math.abs(room - V.railRoom) > 1;
     V.railRoom = room;
     return changed;
