@@ -1,5 +1,7 @@
 import { useRef, useState } from "react";
 import type { DayStrip as DayStripData } from "../api";
+import { stripsQuery } from "./cardQueries";
+import { CardError, useCard, useDashboardView } from "./DashboardView";
 import { DayStrip } from "./DayStrip";
 import {
   dayLabel,
@@ -42,7 +44,7 @@ function tickClass(i: number, count: number): string {
  * strips for a week, with a state legend and hour labels. "Active hours"
  * (task 4.8) fits the strips to the tracked span (one span for the week).
  */
-export function TimelineCard({ days }: { days: DayStripData[] }) {
+function TimelineView({ days }: { days: DayStripData[] }) {
   const legend = useRef<HTMLDivElement>(null);
   const [fit, setFit] = useState(loadFit);
   if (days.length === 0) return null;
@@ -124,4 +126,12 @@ export function TimelineCard({ days }: { days: DayStripData[] }) {
       </div>
     </section>
   );
+}
+
+/** The timeline card with its own query: nothing for a month (no strips). */
+export function TimelineCard() {
+  const { kind } = useDashboardView();
+  const { value, error } = useCard(stripsQuery, { enabled: kind !== "month" });
+  if (value === null) return <CardError error={error} />;
+  return <TimelineView days={value} />;
 }

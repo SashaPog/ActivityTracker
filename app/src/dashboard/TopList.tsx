@@ -3,7 +3,7 @@ import { formatDuration } from "../format";
 import { SiteTile } from "../site/SiteTile";
 import { NowPill, nowClass } from "./NowPill";
 import { topRows } from "./top";
-import { TOP_SITES } from "./useDashboardStats";
+import { TOP_SITES } from "./cardQueries";
 
 /**
  * A block's top entries with bars scaled to the largest, and "+ N more"

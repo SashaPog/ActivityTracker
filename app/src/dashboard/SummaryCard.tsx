@@ -1,4 +1,6 @@
 import { formatDuration } from "../format";
+import { summaryQuery } from "./cardQueries";
+import { CardError, useCard, useDashboardView } from "./DashboardView";
 import type { ShownSummary } from "./live";
 import { StateBar } from "./StateBar";
 import { usedParts } from "./summary";
@@ -7,7 +9,7 @@ import { usedParts } from "./summary";
  * Used time (active + passive + AFK), its bar and legend; away and desktop
  * time apart, not counted.
  */
-export function SummaryCard({
+function SummaryView({
   summary,
   label,
   seconds,
@@ -51,5 +53,19 @@ export function SummaryCard({
         </ul>
       </div>
     </section>
+  );
+}
+
+/** The summary card with its own query ("Used today", or "Used" for another range). */
+export function SummaryCard() {
+  const { isToday, seconds } = useDashboardView();
+  const { value, error } = useCard(summaryQuery);
+  if (value === null) return <CardError error={error} />;
+  return (
+    <SummaryView
+      summary={value}
+      label={isToday ? "Used today" : "Used"}
+      seconds={seconds}
+    />
   );
 }

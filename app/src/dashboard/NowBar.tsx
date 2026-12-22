@@ -1,14 +1,15 @@
-import type { Live } from "../api";
+import { useCallback } from "react";
 import { formatDuration } from "../format";
 import { nowText } from "./live";
+import { useLiveSelect } from "./useLive";
 
 /**
  * The live "Now" bar (task 3.5.1): what is in front, its state and for how
  * long, and the tentative tail while there is no input ("last 40 s
  * pending · no input"), which turns into AFK at the threshold.
  */
-export function NowBar({ live }: { live: Live | null }) {
-  const t = nowText(live);
+export function NowBar() {
+  const t = useLiveSelect(useCallback((s) => nowText(s.live), []));
   if (!t) return null;
   return (
     <section className="now-bar" aria-label="Now" aria-live="off">

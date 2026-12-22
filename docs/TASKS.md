@@ -485,7 +485,7 @@ R.15.7 (privacy as a module) was dropped in 6.0: privacy is always on (§6.7).
 - [x] **R.17.4 Day strip (S2, S3, P6).** M. `smoothBars` in parts and linear.
   *Baseline:* −11: `smoothBars` twice (S3), `DayStrip` (S2), `hoverAt` (S8), nested conditions in three places (C16), four exports of `strip.ts` (C14).
   *Done when:* 4,000 bars take under 5 ms with the same result as before; all tests green, `check:all` passes.
-- [ ] **R.17.5 Cards and lists (S9, S11, P7, C10, C12).** M. Each card has its own query. Only what changes is drawn again each second.
+- [x] **R.17.5 Cards and lists (S9, S11, P7, C10, C12).** M. Each card has its own query. Only what changes is drawn again each second.
   *Baseline:* −17: `Dashboard`, `BlockCard` twice, `withLive`, `useDashboardStats` (S9, S11), file sizes of `Dashboard.tsx` and `DetailedList.tsx`, `DetailedRow` (S11), two copies (C10), seven unused exports and types (C14).
   *Done when:* a test counts drawings: a resting card isn't drawn on a tick; all tests green, `check:all` passes.
 - [ ] **R.17.6 CSS by module, sizes from tokens (U6, U7, U8).** M. *Changes:* a few sizes move to the nearest token, by a pixel or so.

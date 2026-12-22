@@ -1,18 +1,12 @@
 import { BlockCard } from "../../dashboard/BlockCard";
 import { icons } from "../../shell/icons";
-import type { CardContext } from "../../shell/manifest";
+import { SiteList } from "./SiteList";
 
 /** The Browser block: used time and the top sites (task 4.6). */
-export function BrowserBlock({ ctx }: { ctx: CardContext }) {
+export function BrowserBlock({ off }: { off: boolean }) {
   return (
-    <BlockCard
-      ctx={ctx}
-      block="browser"
-      title="Browser"
-      icon={icons.browser}
-      totals={ctx.stats.blocks.browser}
-      top={ctx.stats.sites}
-      moreNoun="sites"
-    />
+    <BlockCard block="browser" title="Browser" icon={icons.browser} off={off}>
+      <SiteList />
+    </BlockCard>
   );
 }

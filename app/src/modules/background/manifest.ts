@@ -10,8 +10,6 @@ export const background: Manifest = {
       area: "after",
       order: 10,
       Card: BackgroundCard,
-      hasData: ({ background: b }) =>
-        b !== undefined && b.watch_ms + b.audio_ms > 0,
     },
   ],
 };

@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { Live } from "../api";
-import { withLive, type DashboardStats } from "./live";
+import type { DashboardStats } from "./live";
+import { withLive } from "./withLive";
 import file from "./live.totals.json";
 
 /** Written by the Rust tests (`commands/same_totals.rs`). */

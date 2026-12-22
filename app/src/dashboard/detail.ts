@@ -35,7 +35,7 @@ export interface DetailRow {
 }
 
 /** What a page or window title row is called. */
-export function detailLabel(e: DetailEntry): string {
+function detailLabel(e: DetailEntry): string {
   return e.title ?? e.url ?? "No title";
 }
 
@@ -57,7 +57,7 @@ export function detailRows(detail: Detail | null): DetailRow[] {
 }
 
 /** A bar's length in % of `max`, at least 2 when not empty. */
-export function barPct(ms: number, max: number): number {
+function barPct(ms: number, max: number): number {
   return max > 0 && ms > 0 ? Math.max(2, Math.round((ms / max) * 100)) : 0;
 }
 

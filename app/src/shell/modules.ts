@@ -1,5 +1,4 @@
 import type { ModuleInfo } from "../api";
-import type { ShownStats } from "../dashboard/live";
 import type {
   DashboardArea,
   DashboardCardEntry,
@@ -62,21 +61,20 @@ export function settingsCards(
 }
 
 /**
- * The cards of `area` for `stats`: those of a module that runs, and those of
- * one that is off while the range still holds its time.
+ * The cards of `area` in order, each with whether its module is off: a card
+ * of a module that is off is still there, to show the time it recorded.
  */
 export function dashboardCards(
   all: readonly Manifest[],
   modules: ModuleInfo[],
-  stats: ShownStats,
   area: DashboardArea,
-): DashboardCardEntry[] {
+): (DashboardCardEntry & { off: boolean })[] {
   return all
     .flatMap((m) => {
-      const on = isOn(modules, m.module);
-      return (m.cards ?? []).filter(
-        (c) => c.area === area && (on || c.hasData?.(stats) === true),
-      );
+      const off = !isOn(modules, m.module);
+      return (m.cards ?? [])
+        .filter((c) => c.area === area)
+        .map((c) => ({ ...c, off }));
     })
     .sort(byOrder);
 }

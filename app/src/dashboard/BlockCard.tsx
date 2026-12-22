@@ -1,72 +1,40 @@
 import type { ReactNode } from "react";
-import type { Block, Top } from "../api";
-import { formatDuration } from "../format";
-import type { CardContext } from "../shell/manifest";
+import type { Block } from "../api";
+import { BlockView } from "./BlockView";
+import { blockQuery } from "./cardQueries";
+import { CardError, useCard, useDashboardView } from "./DashboardView";
 import { DetailedList } from "./DetailedList";
-import type { ShownBlockTotals } from "./live";
-import { StateBar } from "./StateBar";
-import { usedParts } from "./summary";
-import { hasSites } from "./top";
-import { TopList } from "./TopList";
+import { useMemo } from "react";
 
 /**
- * A block's big number: used time, or for Games played (active) time with
- * the open (used) time beside it (owner's choice, task 3.5.2).
+ * A block's card with its own query. In compact view `children` are the
+ * list under the number (the Browser block's top sites); in Detailed it is
+ * the block's full list. `off`: the block's module is off, so the card is
+ * there only while the range still holds its time.
  */
 export function BlockCard(props: {
-  ctx: CardContext;
   block: Block;
   title: string;
   icon: ReactNode;
-  totals: ShownBlockTotals;
   games?: boolean;
-  /** Top entries listed under the number (Browser: sites, task 4.6). */
-  top?: Top | null;
-  /** "+ N more <noun>". */
-  moreNoun?: string;
+  off?: boolean;
+  children?: ReactNode;
 }) {
-  const { ctx, block, title, icon, totals, games = false, top } = props;
-  const { seconds, live, now, detailed } = ctx;
-  const fmt = (ms: number) => formatDuration(ms, { seconds });
+  const { block, title, icon, games = false, off = false, children } = props;
+  const { seconds, detailed } = useDashboardView();
+  const query = useMemo(() => blockQuery(block), [block]);
+  const { value, error } = useCard(query);
+  if (value === null) return <CardError error={error} />;
+  if (off && value.used_ms === 0) return null;
   return (
-    <article className="card block">
-      <h2>
-        {icon}
-        {title}
-      </h2>
-      <div className="big">
-        {fmt(games ? totals.active_ms : totals.used_ms)}
-      </div>
-      {games && totals.used_ms > 0 && (
-        <StateBar thin parts={usedParts(totals, { active: "Played" })} />
-      )}
-      <div className="label">
-        {games ? `played · open ${fmt(totals.used_ms)}` : "used"}
-      </div>
-      {detailed ? (
-        <DetailedList
-          key={detailed.key}
-          query={detailed}
-          block={block}
-          live={live}
-          seconds={seconds}
-          now={now}
-        />
-      ) : (
-        top !== undefined && (
-          <TopList
-            top={top}
-            noun={props.moreNoun ?? "more"}
-            seconds={seconds}
-            nowKey={now?.block === block ? now.key : null}
-          />
-        )
-      )}
-      {!detailed && top && !hasSites(top) && (
-        <p className="settings-hint">
-          Sites show here with the browser extension: Settings → Tracking.
-        </p>
-      )}
-    </article>
+    <BlockView
+      title={title}
+      icon={icon}
+      totals={value}
+      games={games}
+      seconds={seconds}
+    >
+      {detailed ? <DetailedList block={block} /> : children}
+    </BlockView>
   );
 }

@@ -1,14 +1,14 @@
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { liveSetDetail, settingsGet, type DayKey } from "../api";
 import { MANIFESTS } from "../modules";
 import type { RangeKind } from "../range";
-import type { CardContext, DashboardArea } from "../shell/manifest";
+import type { DashboardArea } from "../shell/manifest";
 import { useModules } from "../shell/ModulesContext";
 import { dashboardCards } from "../shell/modules";
 import type { DetailLevel } from "../shell/TopBar";
-import { nowRow, type ShownStats } from "./live";
+import { DashboardViewProvider } from "./DashboardView";
 import { NowBar } from "./NowBar";
-import { useDashboardStats } from "./useDashboardStats";
+import { LiveProvider } from "./useLive";
 
 /** The areas in order; in Detailed the timeline comes before the blocks. */
 function areasOf(detailed: boolean): DashboardArea[] {
@@ -46,10 +46,10 @@ function useDetailFlag(wantPages: boolean) {
 }
 
 /**
- * The dashboard (SPEC §9.2): the cards the modules' manifests bring, by area.
- * A card of a module that is off stays while the range holds its time. In
- * Detailed (lite, task 4.9) the blocks come last, one per row, each with its
- * full list.
+ * The dashboard (SPEC §9.2): the cards the modules' manifests bring, by area,
+ * each with its own query. A card of a module that is off stays while the
+ * range holds its time. In Detailed (lite, task 4.9) the blocks come last,
+ * one per row, each with its full list.
  */
 export function Dashboard(props: {
   kind: RangeKind;
@@ -59,39 +59,30 @@ export function Dashboard(props: {
   level: DetailLevel;
 }) {
   const { kind, day, isCurrent, level } = props;
-  const { stats, live, error, query } = useDashboardStats(kind, day);
-  const isToday = isCurrent && kind === "day";
-  const detailedQuery = level === "detailed" ? query : null;
-  useDetailFlag(level === "detailed");
+  const detailed = level === "detailed";
+  useDetailFlag(detailed);
   const seconds = useShowSeconds();
+  const isToday = isCurrent && kind === "day";
+  const view = useMemo(
+    () => ({ kind, day, isToday, seconds, detailed }),
+    [kind, day, isToday, seconds, detailed],
+  );
   return (
-    <>
-      {error && <p className="error">{error}</p>}
-      {isCurrent && <NowBar live={live} />}
-      {stats && (
-        <Areas
-          stats={stats}
-          ctx={{
-            stats,
-            live,
-            seconds,
-            isToday,
-            detailed: detailedQuery,
-            now: nowRow(live, isToday),
-          }}
-        />
-      )}
-    </>
+    <LiveProvider>
+      <DashboardViewProvider value={view}>
+        {isCurrent && <NowBar />}
+        <Areas detailed={detailed} />
+      </DashboardViewProvider>
+    </LiveProvider>
   );
 }
 
-function Areas({ stats, ctx }: { stats: ShownStats; ctx: CardContext }) {
+function Areas({ detailed }: { detailed: boolean }) {
   const { modules } = useModules();
-  const detailed = ctx.detailed !== null;
   return areasOf(detailed).map((area) => {
-    const cards = dashboardCards(MANIFESTS, modules, stats, area);
+    const cards = dashboardCards(MANIFESTS, modules, area);
     if (cards.length === 0) return null;
-    const items = cards.map(({ id, Card }) => <Card key={id} ctx={ctx} />);
+    const items = cards.map(({ id, Card, off }) => <Card key={id} off={off} />);
     if (area !== "blocks") return items;
     return (
       <section

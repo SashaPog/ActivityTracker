@@ -1,16 +1,22 @@
+import { backgroundQuery } from "../../dashboard/cardQueries";
+import {
+  CardError,
+  useCard,
+  useDashboardView,
+} from "../../dashboard/DashboardView";
 import { formatDuration } from "../../format";
-import type { CardContext } from "../../shell/manifest";
 
 /**
  * What played beside the window in front (SPEC §3.3, task 5.7). Not part of
  * used time, so it stands apart; nothing is shown without any.
  */
-export function BackgroundCard({ ctx }: { ctx: CardContext }) {
-  const { background } = ctx.stats;
-  if (!background) return null;
-  const { watch_ms, audio_ms } = background;
+export function BackgroundCard() {
+  const { seconds } = useDashboardView();
+  const { value, error } = useCard(backgroundQuery);
+  if (value === null) return <CardError error={error} />;
+  const { watch_ms, audio_ms } = value;
   if (watch_ms === 0 && audio_ms === 0) return null;
-  const fmt = (ms: number) => formatDuration(ms, { seconds: ctx.seconds });
+  const fmt = (ms: number) => formatDuration(ms, { seconds });
   return (
     <section className="card background" aria-label="Background">
       <div className="background-head">

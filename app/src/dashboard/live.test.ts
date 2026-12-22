@@ -13,16 +13,23 @@ import type {
 } from "../api";
 import {
   detailWithLive,
-  fits,
   fitsUntil,
   nowRow,
   topWithLive,
   nowText,
   queryUntil,
-  withLive,
   type DashboardStats,
-  type Queried,
 } from "./live";
+import { withLive } from "./withLive";
+
+/** A stored result and the `untilMs` it was cut at (`null`: not cut). */
+interface Queried {
+  stats: DashboardStats;
+  untilMs: number | null;
+}
+
+const fits = (q: Queried, live: Live | null) =>
+  fitsUntil(q.untilMs, q.stats.summary.range.to_ms, live);
 
 const SEC = 1000;
 const MIN = 60 * SEC;
@@ -192,9 +199,9 @@ describe("queryUntil and fits", () => {
 
   it("cuts ranges that reach the settled point, not past ones", () => {
     expect(queryUntil(null, null)).toBeNull();
-    expect(queryUntil(l, null)).toBe(D + HOUR);
-    expect(queryUntil(l, D + 24 * HOUR)).toBe(D + HOUR);
-    expect(queryUntil(l, D)).toBeNull(); // yesterday: not re-queried
+    expect(queryUntil(l.settled_ms, null)).toBe(D + HOUR);
+    expect(queryUntil(l.settled_ms, D + 24 * HOUR)).toBe(D + HOUR);
+    expect(queryUntil(l.settled_ms, D)).toBeNull(); // yesterday: not re-queried
   });
 
   it("an uncut query fits only without live data or for a past range", () => {

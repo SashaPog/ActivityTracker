@@ -32,14 +32,11 @@ export function formatDuration(
 }
 
 /**
- * `parts` (ms) rounded down to whole `unitMs` so that they add up to their
- * sum rounded down to whole units (largest remainder). Shown next to that
- * sum, the rounded parts always add up to it. Negative parts count as 0.
+ * `exact` rounded down, with what is missing from `total` given one by one
+ * to the values with the largest remainders (the earlier first): the result
+ * adds up to `total`.
  */
-export function splitUnits(parts: readonly number[], unitMs: number): number[] {
-  const clamped = parts.map((p) => Math.max(0, p));
-  const total = Math.floor(clamped.reduce((a, b) => a + b, 0) / unitMs);
-  const exact = clamped.map((p) => p / unitMs);
+function largestRemainder(exact: readonly number[], total: number): number[] {
   const units = exact.map(Math.floor);
   let left = total - units.reduce((a, b) => a + b, 0);
   const order = exact
@@ -50,7 +47,21 @@ export function splitUnits(parts: readonly number[], unitMs: number): number[] {
     units[i] = (units[i] ?? 0) + 1;
     left--;
   }
-  return units.map((u) => u * unitMs);
+  return units;
+}
+
+/**
+ * `parts` (ms) rounded down to whole `unitMs` so that they add up to their
+ * sum rounded down to whole units (largest remainder). Shown next to that
+ * sum, the rounded parts always add up to it. Negative parts count as 0.
+ */
+export function splitUnits(parts: readonly number[], unitMs: number): number[] {
+  const clamped = parts.map((p) => Math.max(0, p));
+  const total = Math.floor(clamped.reduce((a, b) => a + b, 0) / unitMs);
+  return largestRemainder(
+    clamped.map((p) => p / unitMs),
+    total,
+  ).map((u) => u * unitMs);
 }
 
 /**
@@ -61,18 +72,10 @@ export function percentShares(parts: readonly number[]): number[] {
   const clamped = parts.map((p) => Math.max(0, p));
   const total = clamped.reduce((a, b) => a + b, 0);
   if (total === 0) return clamped.map(() => 0);
-  const exact = clamped.map((p) => (p * 100) / total);
-  const shares = exact.map(Math.floor);
-  let left = 100 - shares.reduce((a, b) => a + b, 0);
-  const order = exact
-    .map((e, i) => ({ i, rem: e - Math.floor(e) }))
-    .sort((a, b) => b.rem - a.rem || a.i - b.i);
-  for (const { i } of order) {
-    if (left === 0) break;
-    shares[i] = (shares[i] ?? 0) + 1;
-    left--;
-  }
-  return shares;
+  return largestRemainder(
+    clamped.map((p) => (p * 100) / total),
+    100,
+  );
 }
 
 /**

@@ -1,7 +1,4 @@
 import type { ComponentType, ReactNode } from "react";
-import type { Live } from "../api";
-import type { NowRow, ShownStats } from "../dashboard/live";
-import type { StatsQuery } from "../dashboard/useDashboardStats";
 
 /** The left nav's screens (SPEC §9.1). */
 export type Screen =
@@ -34,20 +31,6 @@ export interface SettingsCardEntry {
   Card: ComponentType;
 }
 
-/** What the dashboard hands every card. */
-export interface CardContext {
-  stats: ShownStats;
-  live: Live | null;
-  /** The range is the current day: "Used today", and a row in front. */
-  isToday: boolean;
-  /** The row in front (Today only). */
-  now: NowRow | null;
-  /** Show seconds (dashboard setting), else minutes. */
-  seconds: boolean;
-  /** Detailed: the query its full lists follow. */
-  detailed: StatsQuery | null;
-}
-
 /** Where a dashboard card goes; the dashboard knows the areas, not the cards. */
 export type DashboardArea = "summary" | "blocks" | "timeline" | "after";
 
@@ -55,12 +38,11 @@ export interface DashboardCardEntry {
   id: string;
   area: DashboardArea;
   order: number;
-  Card: ComponentType<{ ctx: CardContext }>;
   /**
-   * Whether the range holds data of this card. A card of a module that is
-   * off stays while it does, so old time does not vanish.
+   * The card asks for its own data. `off` says its module is off: it is
+   * there only while the range still holds its time, so old time stays.
    */
-  hasData?: (stats: ShownStats) => boolean;
+  Card: ComponentType<{ off: boolean }>;
 }
 
 /** What one UI module adds to the app (TARGET-ARCHITECTURE §4). */

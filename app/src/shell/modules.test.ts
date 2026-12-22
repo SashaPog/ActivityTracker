@@ -1,6 +1,5 @@
 import { describe, expect, it } from "vitest";
 import type { ModuleInfo } from "../api";
-import type { ShownStats } from "../dashboard/live";
 import type { Manifest } from "./manifest";
 import {
   dashboardCards,
@@ -18,8 +17,6 @@ const row = (key: string, in_effect: boolean): ModuleInfo => ({
   in_effect,
   blocked_by: null,
 });
-const stats = (usedMs: number) =>
-  ({ blocks: { browser: { used_ms: usedMs } } }) as unknown as ShownStats;
 
 const core: Manifest = {
   nav: [
@@ -36,15 +33,7 @@ const browser: Manifest = {
   module: "browser",
   nav: [{ screen: "reports", label: "R", icon: null, order: 15, ready: true }],
   settingsCards: [{ id: "ext", page: "tracking", order: 1, Card: Nothing }],
-  cards: [
-    {
-      id: "browser",
-      area: "blocks",
-      order: 10,
-      Card: Nothing,
-      hasData: (s) => s.blocks.browser.used_ms > 0,
-    },
-  ],
+  cards: [{ id: "browser", area: "blocks", order: 10, Card: Nothing }],
 };
 const all = [core, browser];
 
@@ -84,19 +73,22 @@ describe("what the manifests bring", () => {
     expect(settingsCards(all, on, "other")).toHaveLength(0);
   });
 
-  it("shows the cards of a module that runs", () => {
-    const ids = dashboardCards(all, on, stats(0), "blocks").map((c) => c.id);
-    expect(ids).toEqual(["browser", "apps"]);
-  });
-
-  it("hides the card of a module that is off, unless the range holds its time", () => {
-    const empty = dashboardCards(all, off, stats(0), "blocks");
-    expect(empty.map((c) => c.id)).toEqual(["apps"]);
-    const old = dashboardCards(all, off, stats(5000), "blocks");
-    expect(old.map((c) => c.id)).toEqual(["browser", "apps"]);
+  it("gives the cards in order, each told whether its module is off", () => {
+    expect(dashboardCards(all, on, "blocks").map((c) => [c.id, c.off])).toEqual(
+      [
+        ["browser", false],
+        ["apps", false],
+      ],
+    );
+    expect(
+      dashboardCards(all, off, "blocks").map((c) => [c.id, c.off]),
+    ).toEqual([
+      ["browser", true],
+      ["apps", false],
+    ]);
   });
 
   it("asks only for the cards of the area", () => {
-    expect(dashboardCards(all, on, stats(0), "summary")).toEqual([]);
+    expect(dashboardCards(all, on, "summary")).toEqual([]);
   });
 });

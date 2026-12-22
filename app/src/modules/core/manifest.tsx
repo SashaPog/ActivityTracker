@@ -8,45 +8,14 @@ import { GeneralPage } from "../../settings/GeneralPage";
 import { ModulesPage } from "../../settings/ModulesPage";
 import { PassiveCard } from "../../settings/PassiveCard";
 import { icons } from "../../shell/icons";
-import type { CardContext, Manifest } from "../../shell/manifest";
+import type { Manifest } from "../../shell/manifest";
 
-function Summary({ ctx }: { ctx: CardContext }) {
-  return (
-    <SummaryCard
-      summary={ctx.stats.summary}
-      label={ctx.isToday ? "Used today" : "Used"}
-      seconds={ctx.seconds}
-    />
-  );
+function Games() {
+  return <BlockCard block="games" title="Games" icon={icons.games} games />;
 }
 
-function Games({ ctx }: { ctx: CardContext }) {
-  return (
-    <BlockCard
-      ctx={ctx}
-      block="games"
-      title="Games"
-      icon={icons.games}
-      totals={ctx.stats.blocks.games}
-      games
-    />
-  );
-}
-
-function Apps({ ctx }: { ctx: CardContext }) {
-  return (
-    <BlockCard
-      ctx={ctx}
-      block="apps"
-      title="Apps"
-      icon={icons.apps}
-      totals={ctx.stats.blocks.apps}
-    />
-  );
-}
-
-function Timeline({ ctx }: { ctx: CardContext }) {
-  return <TimelineCard days={ctx.stats.strips} />;
+function Apps() {
+  return <BlockCard block="apps" title="Apps" icon={icons.apps} />;
 }
 
 /** What is always there: the core (window, input, privacy) and its screens. */
@@ -113,9 +82,9 @@ export const core: Manifest = {
     { id: "app-rules", page: "tracking", order: 30, Card: AppRulesCard },
   ],
   cards: [
-    { id: "summary", area: "summary", order: 10, Card: Summary },
+    { id: "summary", area: "summary", order: 10, Card: SummaryCard },
     { id: "games", area: "blocks", order: 20, Card: Games },
     { id: "apps", area: "blocks", order: 30, Card: Apps },
-    { id: "timeline", area: "timeline", order: 10, Card: Timeline },
+    { id: "timeline", area: "timeline", order: 10, Card: TimelineCard },
   ],
 };

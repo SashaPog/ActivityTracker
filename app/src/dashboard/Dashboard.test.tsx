@@ -1,76 +1,98 @@
 // @vitest-environment jsdom
-import { cleanup, render, screen, waitFor } from "@testing-library/react";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import type { Live, ModuleInfo } from "../api";
+import { act, cleanup, render, screen, waitFor } from "@testing-library/react";
+import {
+  afterEach,
+  beforeEach,
+  describe,
+  expect,
+  it,
+  vi,
+  type Mock,
+} from "vitest";
+import type { Live, LiveTotals, ModuleInfo, TopEntry } from "../api";
+import { ApiError } from "../api";
 import { Dashboard } from "./Dashboard";
-import type { ShownStats } from "./live";
-
-const mocks = vi.hoisted(() => ({
-  modules: { current: [] as ModuleInfo[] },
-  hook: vi.fn(),
-  settingsGet: vi.fn(),
-  liveSetDetail: vi.fn(),
-}));
-
-vi.mock("../shell/ModulesContext", () => ({
-  useModules: () => ({ modules: mocks.modules.current, setModules: vi.fn() }),
-}));
-vi.mock("./useDashboardStats", () => ({
-  TOP_SITES: 4,
-  useDashboardStats: mocks.hook,
-}));
-vi.mock("../api", async (importActual) => ({
-  ...(await importActual<typeof import("../api")>()),
-  settingsGet: mocks.settingsGet,
-  liveSetDetail: mocks.liveSetDetail,
-  statsDetail: () => new Promise(() => undefined),
-}));
 
 const MIN = 60_000;
-const range = { from_ms: 0, to_ms: 24 * 60 * MIN };
+const DAY_MS = 24 * 60 * MIN;
+const range = { from_ms: 0, to_ms: DAY_MS };
 const times = (ms: number) => ({
   active_ms: ms,
   passive_ms: 0,
   afk_ms: 0,
   used_ms: ms,
-  pending_ms: 0,
 });
 
-function shown(overrides: Partial<ShownStats> = {}): ShownStats {
-  return {
-    summary: {
-      range,
-      active_ms: 90 * MIN,
-      passive_ms: 0,
-      afk_ms: 0,
-      away_ms: 30 * MIN,
-      desktop_ms: 0,
-      used_ms: 90 * MIN,
-      pending_ms: 0,
-    },
-    blocks: {
-      browser: times(60 * MIN),
-      games: times(0),
-      apps: times(30 * MIN),
-    },
-    strips: [],
-    sites: { range, entries: [], total: 0 },
-    background: { range, watch_ms: 0, audio_ms: 0 },
-    ...overrides,
+/** What the database answers; a test changes it before it renders. */
+interface Db {
+  summary: unknown;
+  blocks: unknown;
+  top: unknown;
+  background: unknown;
+  fail: Error | null;
+  settings: Record<string, boolean>;
+  modules: ModuleInfo[];
+  sendLive: null | ((l: unknown) => void);
+  detailFlag: Mock<(on: boolean) => void>;
+  blockRenders: string[];
+  /** An api function that answers with what `value` gives, or fails. */
+  answer: <T>(value: () => T) => Mock<() => Promise<T>>;
+}
+const db = vi.hoisted((): Db => {
+  const state: Db = {
+    summary: null,
+    blocks: null,
+    top: null,
+    background: null,
+    fail: null,
+    settings: { "dashboard.show_seconds": true },
+    modules: [],
+    sendLive: null,
+    detailFlag: vi.fn(),
+    blockRenders: [],
+    answer: (value) =>
+      vi.fn(() =>
+        state.fail ? Promise.reject(state.fail) : Promise.resolve(value()),
+      ),
   };
-}
+  return state;
+});
 
-function hookReturns(
-  stats: ShownStats | null,
-  extra: { live?: Live | null; error?: string | null } = {},
-) {
-  mocks.hook.mockReturnValue({
-    stats,
-    live: extra.live ?? null,
-    error: extra.error ?? null,
-    query: null,
-  });
-}
+vi.mock("../api", async (importActual) => ({
+  ...(await importActual<typeof import("../api")>()),
+  statsSummary: db.answer(() => db.summary),
+  statsBlocks: db.answer(() => db.blocks),
+  statsTop: db.answer(() => db.top),
+  statsStrips: db.answer(() => ({ range, days: [] })),
+  statsBackground: db.answer(() => db.background),
+  statsBlockDetail: () => new Promise(() => undefined),
+  settingsGet: () => Promise.resolve(db.settings),
+  liveSetDetail: (on: boolean) => {
+    db.detailFlag(on);
+    return Promise.resolve();
+  },
+  liveNow: () => Promise.resolve(null),
+  onLive: (cb: (l: unknown) => void) => {
+    db.sendLive = cb;
+    return Promise.resolve(() => undefined);
+  },
+}));
+vi.mock("../shell/ModulesContext", () => ({
+  useModules: () => ({ modules: db.modules, setModules: vi.fn() }),
+}));
+/** Counts how often each block card is drawn. */
+vi.mock("./BlockView", async (importActual) => {
+  const real = await importActual<typeof import("./BlockView")>();
+  return {
+    BlockView: (p: Parameters<typeof real.BlockView>[0]) => {
+      db.blockRenders.push(p.title);
+      return real.BlockView(p);
+    },
+  };
+});
+
+const drawn = (title: string) =>
+  db.blockRenders.filter((t) => t === title).length;
 
 /** Text without the no-break spaces of the durations. */
 const text = (e: HTMLElement) => e.textContent.replace(/[\u00a0\u202f]/g, " ");
@@ -86,10 +108,31 @@ const show = (props: Partial<Parameters<typeof Dashboard>[0]> = {}) =>
     />,
   );
 
+const noSites: TopEntry[] = [];
+
 beforeEach(() => {
-  mocks.modules.current = [];
-  mocks.settingsGet.mockResolvedValue({ "dashboard.show_seconds": true });
-  mocks.liveSetDetail.mockResolvedValue(undefined);
+  db.summary = {
+    range,
+    active_ms: 90 * MIN,
+    passive_ms: 0,
+    afk_ms: 0,
+    away_ms: 30 * MIN,
+    desktop_ms: 0,
+    used_ms: 90 * MIN,
+  };
+  db.blocks = {
+    range,
+    browser: times(60 * MIN),
+    games: times(0),
+    apps: times(30 * MIN),
+  };
+  db.top = { range, entries: noSites, total: 0 };
+  db.background = { range, watch_ms: 0, audio_ms: 0 };
+  db.fail = null;
+  db.settings = { "dashboard.show_seconds": true };
+  db.modules = [];
+  db.sendLive = null;
+  db.blockRenders = [];
 });
 afterEach(() => {
   cleanup();
@@ -97,144 +140,246 @@ afterEach(() => {
 });
 
 describe("Dashboard", () => {
-  it("shows nothing but the bar while there are no stats", () => {
-    hookReturns(null);
-    show();
-    expect(screen.queryByLabelText("Summary")).toBeNull();
-  });
-
   it("shows the summary, the three blocks and the away time", async () => {
-    hookReturns(shown());
     show();
     const summary = await screen.findByLabelText("Summary");
     expect(text(summary)).toContain("Used today");
     expect(text(summary)).toContain("1 h 30 min 0 s");
     expect(text(summary)).toContain("Away 30 min 0 s, not counted");
-    const blocks = screen.getByLabelText("Blocks");
-    for (const name of ["Browser", "Games", "Apps"]) {
-      expect(text(blocks)).toContain(name);
-    }
+    const blocks = await screen.findByLabelText("Blocks");
+    await waitFor(() => {
+      for (const name of ["Browser", "Games", "Apps"]) {
+        expect(text(blocks)).toContain(name);
+      }
+    });
   });
 
-  it('says "Used", not "Used today", for another day', () => {
-    hookReturns(shown());
+  it('says "Used", not "Used today", for another day', async () => {
     show({ isCurrent: false });
-    expect(text(screen.getByLabelText("Summary"))).toContain("Used");
-    expect(text(screen.getByLabelText("Summary"))).not.toContain("today");
+    const summary = await screen.findByLabelText("Summary");
+    expect(text(summary)).toContain("Used");
+    expect(text(summary)).not.toContain("today");
   });
 
-  it("shows the error the hook reports", () => {
-    hookReturns(shown(), { error: "db is busy" });
+  it("shows the error of a query that failed", async () => {
+    db.fail = new ApiError("unknown", "db is busy");
     show();
-    expect(screen.getByText("db is busy")).toBeTruthy();
+    expect((await screen.findAllByText("db is busy")).length).toBeGreaterThan(
+      0,
+    );
   });
 
-  it("hints at the extension while the Browser block has no sites", () => {
-    hookReturns(shown());
+  it("hints at the extension while the Browser block has no sites", async () => {
     show();
     expect(
-      screen.getByText(/Sites show here with the browser extension/),
+      await screen.findByText(/Sites show here with the browser extension/),
     ).toBeTruthy();
   });
 
-  it("shows the background card only when something played", () => {
-    hookReturns(shown());
+  it("shows the background card only when something played", async () => {
     const { unmount } = show();
+    await screen.findByLabelText("Summary");
     expect(screen.queryByLabelText("Background")).toBeNull();
     unmount();
-    hookReturns(
-      shown({ background: { range, watch_ms: 5 * MIN, audio_ms: 0 } }),
-    );
+    db.background = { range, watch_ms: 5 * MIN, audio_ms: 0 };
     show();
-    expect(text(screen.getByLabelText("Background"))).toContain("5 min 0 s");
+    expect(text(await screen.findByLabelText("Background"))).toContain(
+      "5 min 0 s",
+    );
   });
 
   it("drops the seconds when the setting says so", async () => {
-    mocks.settingsGet.mockResolvedValue({ "dashboard.show_seconds": false });
-    const stats = shown();
-    stats.summary.used_ms = 90 * MIN + 20_000;
-    hookReturns(stats);
+    db.settings = { "dashboard.show_seconds": false };
+    (db.summary as { used_ms: number }).used_ms = 90 * MIN + 20_000;
     show();
     await waitFor(() => {
-      expect(text(screen.getByLabelText("Summary"))).not.toContain("20 s");
+      const summary = screen.getByLabelText("Summary");
+      expect(text(summary)).toContain("1 h 30 min");
+      expect(text(summary)).not.toContain("20 s");
     });
   });
 
   it("tells Rust to count pages only while Detailed is shown", async () => {
-    hookReturns(shown());
     const { rerender, unmount } = show();
     await waitFor(() => {
-      expect(mocks.liveSetDetail).toHaveBeenLastCalledWith(false);
+      expect(db.detailFlag).toHaveBeenLastCalledWith(false);
     });
     rerender(
       <Dashboard kind="day" day="2026-12-09" isCurrent level="detailed" />,
     );
     await waitFor(() => {
-      expect(mocks.liveSetDetail).toHaveBeenLastCalledWith(true);
+      expect(db.detailFlag).toHaveBeenLastCalledWith(true);
     });
     unmount();
-    expect(mocks.liveSetDetail).toHaveBeenLastCalledWith(false);
+    expect(db.detailFlag).toHaveBeenLastCalledWith(false);
   });
 
-  it("shows the Now bar only for a range that holds today", () => {
-    const live: Live = {
-      settled_ms: 0,
-      now_ms: 5000,
-      days: [],
-      now: {
-        label: { type: "app", name: "Code" },
-        state: "active",
-        since_ms: 0,
-        pending_ms: null,
-        site: null,
-      } as unknown as Live["now"],
-    };
-    hookReturns(shown(), { live });
+  it("asks for no day strips in a month", async () => {
+    const { statsStrips } = await import("../api");
+    show({ kind: "month" });
+    await screen.findByLabelText("Summary");
+    expect(statsStrips).not.toHaveBeenCalled();
+  });
+});
+
+const liveWith = (apps: Partial<LiveTotals>): Live => {
+  const zero: LiveTotals = {
+    active_ms: 0,
+    passive_ms: 0,
+    afk_ms: 0,
+    pending_ms: 0,
+    away_ms: 0,
+    desktop_ms: 0,
+  };
+  const totals = { ...zero, ...apps };
+  return {
+    settled_ms: 10 * MIN,
+    now_ms: 10 * MIN + 5000,
+    days: [
+      {
+        day: "2026-12-09",
+        range,
+        summary: totals,
+        blocks: { browser: zero, games: zero, apps: totals },
+        background: { watch_ms: 0, audio_ms: 0 },
+        bars: [],
+        sites: [],
+        pages: [],
+      },
+    ],
+    now: {
+      label: { type: "app", name: "Code" },
+      state: "active",
+      since_ms: 0,
+      pending_since_ms: null,
+      site: null,
+    } as unknown as Live["now"],
+  };
+};
+
+describe("Dashboard and the live time", () => {
+  const tick = async (apps: Partial<LiveTotals>) => {
+    await act(async () => {
+      db.sendLive?.(liveWith(apps));
+      await Promise.resolve();
+    });
+  };
+
+  it("shows the Now bar only for a range that holds today", async () => {
     const { unmount } = show();
-    expect(text(screen.getByLabelText("Now"))).toContain("Code");
+    await tick({ active_ms: 1000 });
+    expect(text(await screen.findByLabelText("Now"))).toContain("Code");
     unmount();
     show({ isCurrent: false });
+    await tick({ active_ms: 1000 });
     expect(screen.queryByLabelText("Now")).toBeNull();
   });
 
-  describe("with a module switched off", () => {
-    const off = (key: string): ModuleInfo => ({
-      key,
-      name: key,
-      chosen: false,
-      in_effect: false,
-      blocked_by: null,
+  it("adds the live time to the summary and the block it belongs to", async () => {
+    show();
+    await screen.findByLabelText("Summary");
+    await tick({ active_ms: 4000 });
+    await waitFor(() => {
+      expect(text(screen.getByLabelText("Summary"))).toContain(
+        "1 h 30 min 4 s",
+      );
     });
+  });
 
-    it("drops the card of a module that is off while it holds no time", () => {
-      mocks.modules.current = [off("browser"), off("background")];
-      const stats = shown();
-      stats.blocks.browser = times(0);
-      hookReturns(stats);
-      show();
-      const blocks = text(screen.getByLabelText("Blocks"));
-      expect(blocks).not.toContain("Browser");
-      expect(blocks).toContain("Apps");
+  it("draws only the cards whose time changed on a tick", async () => {
+    show();
+    await screen.findByLabelText("Summary");
+    await tick({ active_ms: 1000 });
+    await waitFor(() => {
+      expect(text(screen.getByLabelText("Summary"))).toContain(
+        "1 h 30 min 1 s",
+      );
     });
+    const before = {
+      Apps: drawn("Apps"),
+      Games: drawn("Games"),
+      Browser: drawn("Browser"),
+    };
+    await tick({ active_ms: 2000 });
+    await tick({ active_ms: 3000 });
+    await waitFor(() => {
+      expect(text(screen.getByLabelText("Summary"))).toContain(
+        "1 h 30 min 3 s",
+      );
+    });
+    // Apps ticked twice; Games and Browser rest.
+    expect(drawn("Apps")).toBe(before.Apps + 2);
+    expect(drawn("Games")).toBe(before.Games);
+    expect(drawn("Browser")).toBe(before.Browser);
+  });
 
-    it("keeps its card while the range still holds its old time", () => {
-      mocks.modules.current = [off("browser"), off("background")];
-      hookReturns(shown({ background: { range, watch_ms: MIN, audio_ms: 0 } }));
-      show();
+  it("does not draw anything again for an event that changes nothing", async () => {
+    show();
+    await screen.findByLabelText("Summary");
+    await tick({ active_ms: 1000 });
+    await waitFor(() => {
+      expect(drawn("Apps")).toBeGreaterThan(0);
+    });
+    const before = db.blockRenders.length;
+    await tick({ active_ms: 1000 });
+    await tick({ active_ms: 1000 });
+    expect(db.blockRenders.length).toBe(before);
+  });
+});
+
+describe("Dashboard with a module switched off", () => {
+  const off = (key: string): ModuleInfo => ({
+    key,
+    name: key,
+    chosen: false,
+    in_effect: false,
+    blocked_by: null,
+  });
+
+  it("drops the card of a module that is off while it holds no time", async () => {
+    db.modules = [off("browser"), off("background")];
+    db.blocks = {
+      range,
+      browser: times(0),
+      games: times(0),
+      apps: times(30 * MIN),
+    };
+    show();
+    const blocks = await screen.findByLabelText("Blocks");
+    await waitFor(() => {
+      expect(text(blocks)).toContain("Apps");
+    });
+    expect(text(blocks)).not.toContain("Browser");
+  });
+
+  it("keeps its card while the range still holds its old time", async () => {
+    db.modules = [off("browser"), off("background")];
+    db.background = { range, watch_ms: MIN, audio_ms: 0 };
+    show();
+    await waitFor(() => {
       expect(text(screen.getByLabelText("Blocks"))).toContain("Browser");
-      expect(screen.getByLabelText("Background")).toBeTruthy();
     });
+    expect(await screen.findByLabelText("Background")).toBeTruthy();
+  });
 
-    it("brings the card back when the module is on again", () => {
-      mocks.modules.current = [off("browser")];
-      const stats = shown();
-      stats.blocks.browser = times(0);
-      hookReturns(stats);
-      const { unmount } = show();
-      expect(text(screen.getByLabelText("Blocks"))).not.toContain("Browser");
-      unmount();
-      mocks.modules.current = [{ ...off("browser"), in_effect: true }];
-      show();
+  it("brings the card back when the module is on again", async () => {
+    db.modules = [off("browser")];
+    db.blocks = {
+      range,
+      browser: times(0),
+      games: times(0),
+      apps: times(30 * MIN),
+    };
+    const { unmount } = show();
+    await screen.findByLabelText("Blocks");
+    await waitFor(() => {
+      expect(text(screen.getByLabelText("Blocks"))).toContain("Apps");
+    });
+    expect(text(screen.getByLabelText("Blocks"))).not.toContain("Browser");
+    unmount();
+    db.modules = [{ ...off("browser"), in_effect: true }];
+    show();
+    await waitFor(() => {
       expect(text(screen.getByLabelText("Blocks"))).toContain("Browser");
     });
   });

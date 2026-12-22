@@ -17,7 +17,7 @@ export interface TopRow {
 }
 
 /** The badge of a top entry (task 4.6.2). */
-export function topTile(e: TopEntry, letter: string): Tile {
+function topTile(e: TopEntry, letter: string): Tile {
   switch (e.key.type) {
     case "site":
       return siteTile(e.key.domain);
@@ -36,7 +36,7 @@ export function hasSites(top: Top): boolean {
 }
 
 /** What a top entry is called in the UI. */
-export function topLabel(e: TopEntry): string {
+function topLabel(e: TopEntry): string {
   switch (e.key.type) {
     case "site":
       return e.key.domain === "(browser)" ? "Browser pages" : e.key.domain;

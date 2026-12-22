@@ -11,8 +11,6 @@ export const browser: Manifest = {
       area: "blocks",
       order: 10,
       Card: BrowserBlock,
-      hasData: (s) =>
-        s.blocks.browser.used_ms > 0 || (s.sites?.entries.length ?? 0) > 0,
     },
   ],
   settingsCards: [
