@@ -110,6 +110,8 @@
   ];
   /* Background layers (§3.3): not counted in used time. */
   DS.todayBg = [
+    ["08:52", "10:31", "audio", "Spotify", ""],
+    ["14:16", "15:02", "audio", "music.youtube.com", "Deep focus mix"],
     ["15:20", "15:41", "watch", "youtube.com", "Rust in production — talk"],
     ["19:08", "21:47", "audio", "youtube.com", "lofi beats to code to"],
   ];

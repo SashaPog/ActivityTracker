@@ -59,7 +59,8 @@
   const classicNow = V.nowBar;
   V.nowBar = function () {
     const behind = V.nowSeg() && DS.day(DS.todayIso).bg.find((b) => b.e >= DS.nowSec());
-    const text = behind ? `${DS.icon(behind.kind === "watch" ? "eye" : "music", 15)}Background: ${DS.esc(behind.site)} · ${behind.kind === "watch" ? "Watching" : "Listening"}` : "";
+    const [icon, word] = behind ? V.BEHIND[behind.kind] : [];
+    const text = behind ? `${DS.icon(icon, 15)}Background: ${DS.esc(behind.site)} · ${word}` : "";
     return classicNow().replace(/<span class="right">.*?<\/span>/, `<span class="right">${text}</span>`);
   };
 

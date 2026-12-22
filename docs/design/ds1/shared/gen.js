@@ -94,8 +94,11 @@
 
   DS.genBg = function (seed, segs) {
     const r = rng(seed + 7);
+    const out = [];
     const g = segs.find((s) => s[3] === "aion" || s[3] === "cs2");
-    if (!g || r() < 0.3) return [];
-    return [[g[0], g[1], "audio", "youtube.com", "lofi beats to code to"]];
+    if (g && r() >= 0.3) out.push([g[0], g[1], "audio", "youtube.com", "lofi beats to code to"]);
+    const work = segs.find((s) => s[3] === "code");
+    if (work && r() < 0.6) out.unshift([work[0], work[1], "audio", "Spotify", ""]);
+    return out;
   };
 })();

@@ -1,0 +1,18 @@
+/* Version 2 "Ledger": the list of what played in the background. */
+.bh { flex: 1 0 100%; min-width: 0; margin: 0 -10px; padding: 0; list-style: none; }
+.bh-row { display: grid; grid-template-columns: 104px 24px minmax(0, 1fr) 104px 92px; gap: 0 12px; align-items: center; padding: 8px 10px; border-radius: 8px; }
+.bh-range .bh-row { grid-template-columns: 24px minmax(0, 1fr) 104px 92px; }
+.bh-range .bh-when { display: none; }
+.bh-row:hover { background: var(--hover); }
+.bh-when { color: var(--muted); white-space: nowrap; }
+.bh-what { display: grid; gap: 2px; min-width: 0; }
+.bh-what b { font-weight: 600; overflow-wrap: anywhere; }
+.bh-what > span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 14px; color: var(--muted); }
+.bh-kind { display: flex; gap: 6px; align-items: center; font-size: 14px; color: var(--text-secondary); }
+.bh-row strong { text-align: right; font-weight: 600; white-space: nowrap; }
+.main .bg-card { row-gap: 14px; }
+@container (max-width: 560px) {
+  .bh-row { grid-template-columns: 104px 24px minmax(0, 1fr) 16px 84px; }
+  .bh-range .bh-row { grid-template-columns: 24px minmax(0, 1fr) 16px 84px; }
+  .bh-kind span { display: none; }
+}
