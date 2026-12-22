@@ -1,4 +1,5 @@
-/* Version 2 "Ledger": what played in the background. A day lists it in the
+/* Version 2 "Ledger": what played in the background, in Detailed
+   only; the other levels show the totals. A day lists it in the
    order it played; a longer range lists the sources, the longest first. */
 (function () {
   const DS = window.DS;
@@ -7,8 +8,6 @@
   const SHOWN = 6;
   const KIND = (V.BEHIND = { watch: ["eye", "Watching"], audio: ["music", "Listening"] });
 
-  /* Titles wait for the PIN where Detailed does. */
-  const titleOf = (b) => (S.detailedPin && S.level !== "detailed" ? "" : b.title);
   const tile = (b) => V.tile({ kind: b.site.includes(".") ? "site" : "app", name: b.site });
 
   function row(b, when, more, live) {
@@ -22,7 +21,7 @@
     const list = [...DS.day(iso).bg].sort((a, b) => a.s - b.s);
     return list.map((b) => {
       const live = iso === DS.todayIso && b.e >= DS.nowSec();
-      return row(b, `${DS.hhmm(b.s)} – ${live ? "now" : DS.hhmm(b.e)}`, titleOf(b), live);
+      return row(b, `${DS.hhmm(b.s)} – ${live ? "now" : DS.hhmm(b.e)}`, b.title, live);
     });
   }
 
@@ -44,7 +43,7 @@
   const totals = V.background;
   V.background = function (tot) {
     const card = totals(tot);
-    if (!card) return "";
+    if (!card || S.level !== "detailed") return card;
     const day = S.range === "day";
     const rows = day ? dayRows(S.iso) : rangeRows(DS.rangeDays(S.range, S.iso));
     const rest = rows.length - SHOWN;
