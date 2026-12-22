@@ -4,7 +4,7 @@ The owner picks one of three complete designs (or parts of several); the chosen 
 
 ## How to open
 
-Open `index.html` in Chrome or Edge (offline, no server needed). The fonts come from `app/node_modules` after `pnpm install`; where the browser refuses fonts from `file://`, the pages fall back to Segoe UI. With a server they always load, for example `python -m http.server` in the repository root, then `http://localhost:8000/docs/design/ds1/`.
+Open `index.html` in Chrome or Edge (offline, no server needed). The fonts come from `app/node_modules` after `pnpm install`; where the browser refuses fonts from `file://`, the pages fall back to Segoe UI. With a server they always load, for example `python -m http.server` in the repository root, then `http://localhost:8000/docs/design/ds1/` (this simple server sometimes drops a file; if a page looks unstyled, reload it).
 
 The black bar on top is not part of the app. It switches the theme, the empty database, the Categories module, whether a PIN is set (the prototype's PIN is `1234`) and seconds. On the right it opens what lives outside the window: the overlay over a game, and the tray with its menu and widget. Choices are kept in the browser's local storage.
 
@@ -36,9 +36,10 @@ Open points:
 
 ## Version 2 · Ledger (`v2/`)
 
-The owner's choice (Dec 22): the variant "B · Ledger" of the first round, as a full site and easier to read. It has every screen of version 1 with the same data and behaviour: it loads version 1's scripts and styles and changes the layout on top (`ledger.css`, `book.css`, `rail.js`, `book.js`, `ledger.js`).
+The owner's choice (Dec 22): the variant "B · Ledger" of the first round, as a full site and easier to read. It has every screen of version 1 with the same data and behaviour: it loads version 1's scripts and styles and changes the layout on top (`ledger.css`, `book.css`, `rail.js`, `book.js`, `ledger.js`, `scroll.css`, `scroll.js`).
 
 - **The rail** is the left column of the screens about time. A day: its hours from top to bottom with states, background sound, and a note per stretch (names, start and end, length); a click opens what the stretch held. A week, month or Custom: its days, a click opens the day. Reports: the weeks. Categories: the categories. Privacy: the parts of the page.
+- **The header and the left column stand still** (owner, Dec 22); only the right column scrolls, also with the wheel over the left one. The rail takes the height of the window. Windows under about 900 px wide (1080 px for Categories and Privacy, 1120 px for the timeline) scroll as one page.
 - **Sections are islands, as in IntelliJ IDEA** (owner, Dec 22): darker surfaces on a lighter grey frame (white on grey in the light theme), round corners (10 px), 8 px of the frame between them, no lines around them. Each has its name on the left and one strong number on the right; the summary is a table of states with what each state means in plain words.
 - **The timeline opens as a day book:** a row per stretch, longer ones taller, in the parts Morning, Afternoon and Evening with their totals (a stretch counts where it starts), grouped by category, app and site, or every window. "Strips" (zoom and pan) and "As a list" stay.
 - **Easier to read than round 1:** text 16 px instead of 14, the smallest 13 instead of 11; stronger grey text; the main number is the only one with seconds by default; AFK is hatched on the rail; buttons are at least 24 px.

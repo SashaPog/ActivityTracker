@@ -52,7 +52,7 @@
   V.actions.guide = (el) => {
     S.guideOff = !el.dataset.on;
     V.render();
-    if (el.dataset.on) document.querySelector(".guide").scrollIntoView({ block: "end" });
+    if (el.dataset.on) V.toTop();
   };
 
   /* ---- dashboard ---- */
@@ -62,10 +62,10 @@
     const tot = DS.totals(isos, S.level === "detailed" ? { state: S.filter } : null);
     if (DS.empty || (!tot.t.used && !tot.t.w)) return classicDashboard();
     const stretch = S.range === "day" ? V.stretchCard(S.iso) : "";
-    if (S.level === "detailed") return V.header({ levels: true }) + guide() + wrap(V.rail(isos), stretch + V.detailed(tot, isos));
+    if (S.level === "detailed") return V.header({ levels: true }) + wrap(V.rail(isos), guide() + stretch + V.detailed(tot, isos));
     const blocks = ["browser", "apps", "games"].map((b) => V.block(b, tot)).join("");
     const extras = S.level === "intermediate" ? V.productivity(tot) + V.background(tot) : "";
-    return V.header({ levels: true }) + guide() + wrap(V.rail(isos), stretch + V.summaryCard(tot) + V.nowBar() + blocks + V.shareCard(tot) + extras);
+    return V.header({ levels: true }) + wrap(V.rail(isos), guide() + stretch + V.summaryCard(tot) + V.nowBar() + blocks + V.shareCard(tot) + extras);
   }
   V.screens.dashboard.render = dashboard;
 

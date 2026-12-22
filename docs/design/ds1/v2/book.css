@@ -1,7 +1,6 @@
 /* Version 2 "Ledger": the day book of the timeline screen. */
 .book-layout { display: grid; grid-template-columns: minmax(0, 1fr) 300px; gap: var(--gap); align-items: start; }
 .book-parts { display: flex; flex-direction: column; gap: var(--gap); min-width: 0; }
-.book-layout .tl-panel { position: sticky; top: 0; }
 .main .book-parts .big { font-size: 28px; }
 .book { list-style: none; margin: 0; padding: 0; }
 .book li + li { border-top: 1px solid var(--border); }
@@ -22,4 +21,4 @@
 .book-state span + span { color: var(--muted); }
 .book strong { text-align: right; font-weight: 600; white-space: nowrap; }
 .book-away { display: grid; grid-template-columns: 52px 14px 1fr; gap: 14px; padding: 10px 0; color: var(--muted); background: repeating-linear-gradient(135deg, var(--track) 0 2px, transparent 2px 9px); }
-@media (max-width: 1120px) { .book-layout { grid-template-columns: minmax(0, 1fr); } .book-layout .tl-panel { position: static; } }
+@media (max-width: 1120px) { .book-layout { grid-template-columns: minmax(0, 1fr); } }

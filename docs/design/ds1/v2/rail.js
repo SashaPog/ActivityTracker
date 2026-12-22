@@ -4,6 +4,7 @@
   const DS = window.DS;
   const V = window.V1;
   const S = V.S;
+  V.railRoom = 600; /* px, measured in scroll.js */
   const NOTE = 46; /* the least height of a note, so two never overlap */
   const clamp = (lo, v, hi) => Math.max(lo, Math.min(v, hi));
 
@@ -33,7 +34,7 @@
     const day = DS.day(iso);
     const [from, to] = DS.activeSpan([iso]);
     const runs = V.railStretches(iso);
-    const height = Math.max(clamp(480, innerHeight - 330, 700), runs.length * NOTE + 10);
+    const height = Math.max(clamp(360, V.railRoom, 900), runs.length * NOTE + 10);
     const y = (t) => ((t - from) / (to - from)) * height;
     const box = (s, e) => `top:${y(s).toFixed(1)}px;height:${Math.max(1, y(e) - y(s)).toFixed(1)}px`;
     const hours = [];
@@ -84,6 +85,7 @@
     stretch(el) {
       S.stretch = el.dataset.i === S.stretch ? null : el.dataset.i;
       V.render();
+      if (S.stretch) V.toTop();
     },
     "open-day"(el) {
       Object.assign(S, { range: "day", iso: el.dataset.iso });
