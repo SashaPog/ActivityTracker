@@ -3,6 +3,8 @@
 //   pnpm perf save <label>      builds this commit and keeps its programs
 //   pnpm perf run <label>...    measures saved builds in turns, on the same data
 //   pnpm perf app <label>...    only the running app, without queries and ticks
+//   pnpm perf sources           what each Win32 source costs (R.15.1), of the
+//                               last `cargo build --release -p devtools`
 // Saved builds and the data are in `target/measure/`. The measured app has its
 // own identifier, so it runs next to the dev and the installed app, with its
 // own data folder. That folder is deleted afterwards.
@@ -21,7 +23,12 @@ const root = resolve(import.meta.dirname, "..", "..");
 const store = join(root, "target", "measure");
 const source = join(store, "source.db");
 const CONFIG = "src-tauri/tauri.measure.conf.json";
-const TOOLS = ["measure-tick", "measure-queries", "measure-prepare"];
+const TOOLS = [
+  "measure-tick",
+  "measure-queries",
+  "measure-prepare",
+  "measure-sources",
+];
 const APP = "activity-tracker";
 const ROUNDS = 3;
 const WARM_UP_MS = 15_000;
@@ -198,6 +205,70 @@ async function measure(labels, tools) {
   await measureApps(labels);
 }
 
+/** Sets of sources that a process samples once a second (`pnpm perf sources`). */
+const CORE = ["window", "input"];
+const SOURCE_SETS = [
+  { name: "nothing (the process alone)", on: [] },
+  { name: "window and input", on: CORE },
+  { name: "+ fullscreen", on: [...CORE, "fullscreen"] },
+  { name: "+ gamepad", on: [...CORE, "gamepad"] },
+  { name: "+ sound", on: [...CORE, "sound"] },
+  { name: "+ microphone", on: [...CORE, "microphone"] },
+  { name: "+ background", on: [...CORE, "background"] },
+  {
+    name: "all",
+    on: [...CORE, "fullscreen", "gamepad", "sound", "microphone", "background"],
+  },
+];
+
+/**
+ * One process that samples only `on`, for `WARM_UP_MS` + `MEASURE_MS`.
+ * @param {string} tool
+ * @param {string[]} on
+ */
+async function measureSources(tool, on) {
+  const seconds = (WARM_UP_MS + MEASURE_MS) / 1000 + 5;
+  const child = spawn(tool, ["hold", String(seconds), ...on], {
+    stdio: "ignore",
+  });
+  const pid = child.pid;
+  if (!pid) throw new Error("the process did not start");
+  try {
+    await sleep(WARM_UP_MS);
+    const before = usage(pid);
+    await sleep(MEASURE_MS);
+    const after = usage(pid);
+    return {
+      cpu: ((after.ownMs - before.ownMs) * 100) / MEASURE_MS,
+      mb: after.mb,
+    };
+  } finally {
+    spawnSync("taskkill", ["/PID", String(pid), "/F"]);
+  }
+}
+
+async function measureAllSources() {
+  const tool = join(root, "target", "release", "measure-sources.exe");
+  if (!existsSync(tool))
+    throw new Error("build it: cargo build --release -p devtools");
+  console.log("\nOne tick of each source alone (mean and longest, µs)");
+  console.log(run(tool, ["time"]).trimEnd());
+  console.log(
+    "\nA process that samples these once a second (CPU: % of one core)",
+  );
+  for (const set of SOURCE_SETS) {
+    const runs = [];
+    for (let round = 0; round < ROUNDS; round++) {
+      runs.push(await measureSources(tool, set.on));
+    }
+    const cpu = runs.map((r) => r.cpu.toFixed(2)).join(", ");
+    const mb = median(runs.map((r) => r.mb)).toFixed(1);
+    console.log(
+      `  ${set.name} | ${mb} MB | CPU ${median(runs.map((r) => r.cpu)).toFixed(2)} % (${cpu})`,
+    );
+  }
+}
+
 const [command, ...labels] = process.argv.slice(2);
 if (command === "save" && /^[\w.-]+$/.test(labels[0] ?? "")) {
   save(labels[0] ?? "");
@@ -205,7 +276,11 @@ if (command === "save" && /^[\w.-]+$/.test(labels[0] ?? "")) {
   await measure(labels, ["measure-tick", "measure-queries"]);
 } else if (command === "app" && labels.length > 0) {
   await measure(labels, []);
+} else if (command === "sources") {
+  await measureAllSources();
 } else {
-  console.error("Usage: pnpm perf save <label> | pnpm perf run|app <label>...");
+  console.error(
+    "Usage: pnpm perf save <label> | pnpm perf run|app <label>... | pnpm perf sources",
+  );
   process.exitCode = 1;
 }

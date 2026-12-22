@@ -2,6 +2,8 @@
 #![forbid(unsafe_code)]
 
 pub mod measure;
+#[cfg(windows)]
+pub mod sources;
 pub mod tick;
 pub mod url_keys;
 

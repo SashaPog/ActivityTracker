@@ -63,7 +63,7 @@ difference between the columns is chance:
   process alone, which is where our Rust code runs.
 - **One Win32 sample takes 3.6 ms,** not the "about 1 ms" the project rules aim
   for. This was so before the refactor. It is 0.4 % of one core; which source
-  it is gets measured in R.15.1 (P9).
+  it is measured in R.15.1 (P9), below: it is the audio listing.
 
 **After step 2 (R.11.1–R.11.4), 2026-12-13:** nothing measurably slower. Old and
 new build in turns; year-sized data unless noted.
@@ -161,6 +161,66 @@ One refresh of 4.6 ms in the first run didn't come back in four repeats.
 The numbers with a window open (overlay, dashboard) in the tables before 0.5.1 may be
 too low: the owner minimized the app's windows a few times during some of the
 runs.
+
+## What each signal costs (task R.15.1, P9, 2026-12-22)
+
+`pnpm perf sources` (release build, i5-11400F, nothing else started). Two
+parts: one tick of each source alone (600 ticks, one second apart in the
+sampler's own time), and a small process that samples only the chosen sources
+once a second for 30 s (3 runs, median). The audio sessions are listed every
+2 s, so the mean is what the CPU pays; a median would show either the cheap or
+the dear tick.
+
+| Source alone | Mean per tick | Longest tick |
+| --- | --- | --- |
+| Foreground window | 5 µs | 0.9 ms |
+| Keyboard and mouse (`GetLastInputInfo`) | 0.1 µs | 5 µs |
+| Fullscreen | 4 µs | 0.4 ms |
+| Gamepad (XInput, 4 slots) | 18 µs | 0.09 ms |
+| Sound | 2.7 ms | 17 ms |
+| Microphone | 2.0 ms | 8 ms |
+| Background layers | 3.4 ms | 19 ms |
+| All together | 3.0 ms | 17 ms |
+
+| Sampled once a second | Memory | CPU of one core |
+| --- | --- | --- |
+| Nothing (the process alone) | 1.3 MB | 0.00 % |
+| Window and input | 1.3 MB | 0.00 % |
+| + fullscreen | 1.3 MB | 0.00 % |
+| + gamepad | 1.3 MB | 0.00 % |
+| + sound | 1.6 MB | 0.26 % |
+| + microphone | 1.6 MB | 0.10 % |
+| + background | 1.8 MB | 0.36 % |
+| All | 1.8 MB | 0.36 % (0.21, 0.36, 0.47) |
+
+CPU is read in steps of 10 ms over 30 s, so values below 0.1 % are noise.
+
+**What it says**
+- **Almost all of the Win32 sample is the audio listing.** Window, input,
+  fullscreen and gamepad together cost under 30 µs a tick: nothing to save
+  there, and no reason to give them a switch for speed.
+- **The listing is one cost, not three.** `AudioSessions::update` lists the
+  render sessions and reads the capture sessions in the same call
+  (`audio.rs`, every 2 s), so Sound, Microphone and Background all pay for it.
+  Microphone alone costs 2.0 ms of the 2.7 ms Sound costs. **For R.15.3:** a
+  switch for Microphone saves nothing today unless the capture read is split
+  from the render listing; Sound off with Microphone off saves the whole
+  ≈ 3 ms.
+- **The dear tick is every 10 s:** the process snapshot for the parents
+  (`parents()`) is the longest tick, 17–19 ms, once in ten ticks.
+- **The meter read in between** (`GetPeakValue` per session) is cheap.
+- **Memory:** all sources together hold 0.5 MB over the bare process (COM and
+  the session lists). Not worth a switch either.
+- **Budget** (SPEC §0, 50 MB, 0.5 % of one core): the sampling of everything
+  is 0.3–0.4 % of one core, so it alone takes most of the CPU budget. The
+  idle app in the tray stays inside it in the reference above (4.2 MB,
+  0.15–0.25 %; the process in this table is the same sampler without the rest
+  of the app, so the two don't add up). With the dashboard open the app is far
+  over 50 MB (100 MB with WebView2): the budget is for the closed dashboard
+  and overlay (SPEC §0).
+- **Not measured here:** the whole app with a source switched off, because the
+  switches come with R.15.2 and R.15.3. After R.15.3 the same table is run
+  again; the quick run of step 5 is `pnpm perf app` plus this one.
 
 ## Overlay (task 3.11, 2026-12-10)
 
