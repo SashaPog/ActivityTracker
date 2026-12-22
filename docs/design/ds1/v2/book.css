@@ -1,6 +1,6 @@
 /* Version 2 "Ledger": the day book of the timeline screen. */
-.book-layout { display: grid; grid-template-columns: minmax(0, 1fr) 300px; gap: 20px; align-items: start; }
-.book-parts { display: flex; flex-direction: column; gap: 20px; min-width: 0; }
+.book-layout { display: grid; grid-template-columns: minmax(0, 1fr) 300px; gap: var(--gap); align-items: start; }
+.book-parts { display: flex; flex-direction: column; gap: var(--gap); min-width: 0; }
 .book-layout .tl-panel { position: sticky; top: 0; }
 .main .book-parts .big { font-size: 28px; }
 .book { list-style: none; margin: 0; padding: 0; }

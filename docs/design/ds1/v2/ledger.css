@@ -5,23 +5,32 @@
   --font-size-label: 15px;
   --font-size-body: 16px;
   --font-size-title: 34px;
+  --island: 10px; /* corner of a section */
+  --gap: 8px; /* the frame seen between two sections */
 }
-:root:not([data-theme="light"]) { --bg: #0d0f13; --card: #181c24; --border: #2b313d; --track: #262b36; --muted: #adb4bf; --muted-control: #b3bac5; --faint: #a0a7b3; --text-secondary: #d6dae2; }
-:root[data-theme="light"] { --bg: #eff1f5; --border: #d9dde5; --faint: #565e6c; }
+:root:not([data-theme="light"]) { --bg: #2a2c31; --sidebar: #2a2c31; --card: #191a1d; --border: #393c43; --track: #2b2e34; --raised: #33363d; --nav-current: #2f3d5e; --track-strong: #5b616d; --muted: #adb4bf; --muted-control: #b3bac5; --faint: #a0a7b3; --text-secondary: #d6dae2; }
+:root[data-theme="light"] { --bg: #e6e8ee; --sidebar: #e6e8ee; --border: #d3d7e0; --nav-current: #cddaf7; --faint: #565e6c; }
 :root:not([data-theme="light"]) .btn.primary { color: #0b1020; }
 
-.main > .screen { max-width: 1240px; }
-.lg-wrap { display: grid; grid-template-columns: 330px minmax(0, 1fr); gap: 20px; align-items: start; }
-.lg-body { display: flex; flex-direction: column; gap: 20px; min-width: 0; }
-.lg-body > .grid, .lg-body .g2, .lg-body .g3 { grid-template-columns: minmax(0, 1fr); gap: 20px; }
+.nav { border-right: 0; }
+.main { padding: 22px 12px 12px 4px; }
+.main > .screen { max-width: 1280px; gap: 16px; }
+.main .topbar { padding: 0 8px 0 12px; }
+.main .tabs { margin: 0 12px; }
+.lg-wrap { display: grid; grid-template-columns: 330px minmax(0, 1fr); gap: var(--gap); align-items: start; }
+.lg-body { display: flex; flex-direction: column; gap: var(--gap); min-width: 0; }
+.lg-body > .grid, .lg-body .g2, .lg-body .g3 { grid-template-columns: minmax(0, 1fr); }
+.main .grid, .main .cats-layout, .main .tl-layout { gap: var(--gap); }
 
-/* A section is one surface: its edge says where it begins and ends. */
-.main .card { border-radius: 12px; padding: 20px 24px 22px; }
+/* A section is an island, as in IntelliJ IDEA: a darker surface (white in the
+   light theme) on the frame, round corners, no line around it. */
+.main .card, .status-box { background: var(--card); border: 0; border-radius: var(--island); }
+.main .card { padding: 20px 24px 22px; }
 .subtitle > span { display: none; } /* the day start is in Settings */
 .main .card-title { font-size: 20px; }
 .main .card-title .faint, .main .card-head > .faint { font-family: var(--font-body); font-weight: 400; }
 .main .filterbar { border: 0; padding: 0; }
-.main .nowbar { border-radius: 12px; padding: 14px 24px; }
+.main .nowbar { border: 0; border-radius: var(--island); padding: 14px 24px; }
 .main .nowbar .right { display: none; }
 .main .nowbar .what { font-size: 17px; }
 .main .badge { font-size: 13px; }
@@ -72,7 +81,7 @@
 .now-pill { font-size: 11px; }
 .main .share-row { font-size: 16px; }
 .main .share-list { max-width: 420px; gap: 9px; }
-.main .stretch { border-color: var(--accent); }
+.main .stretch, .main .guide { box-shadow: inset 0 0 0 1px var(--accent); }
 .main .nav-item { font-size: 16px; }
 
 /* the rail of a day */
@@ -97,9 +106,8 @@
 /* the rail as a list: days, weeks, categories, the index of a page */
 .main .rail-list { padding: 18px 8px 8px; }
 .rail-list .card-title { margin: 0 10px 8px; }
-.rail-list button:last-child, .main .cats-wrap .co-card:last-child { border-bottom: 0; }
 .rail-list { position: sticky; top: 0; display: flex; flex-direction: column; }
-.rail-list button { display: grid; grid-template-columns: 1fr auto; gap: 6px 10px; padding: 9px 10px; border: 0; border-bottom: 1px solid var(--border); background: none; text-align: left; font-size: 15px; }
+.rail-list button { display: grid; grid-template-columns: 1fr auto; gap: 6px 10px; padding: 9px 10px; border: 0; border-radius: 6px; background: none; text-align: left; font-size: 15px; }
 .rail-list button:hover:not(:disabled) { background: var(--track); }
 .rail-list button[aria-pressed="true"] { background: var(--accent-soft); }
 .rail-list b { font-weight: 600; }
@@ -107,8 +115,9 @@
 .rail-list .sbar { grid-column: 1 / -1; margin: 0; height: 5px; }
 .rail-list .sbar i { border-radius: 1px; min-width: 0; }
 .rail-list { max-height: calc(100vh - 80px); overflow-y: auto; }
-.cats-wrap .co-cards { position: sticky; top: 0; grid-template-columns: minmax(0, 1fr); gap: 0; padding: 8px; background: var(--card); border: 1px solid var(--border); border-radius: 12px; }
-.main .cats-wrap .co-card { grid-template-columns: 1fr auto; gap: 5px 10px; padding: 11px 10px; background: none; border: 0; border-bottom: 1px solid var(--border); border-radius: 0; }
+.cats-wrap .co-cards { position: sticky; top: 0; grid-template-columns: minmax(0, 1fr); gap: 0; padding: 8px; background: var(--card); border-radius: var(--island); }
+.main .cats-wrap .co-card { grid-template-columns: 1fr auto; gap: 5px 10px; padding: 11px 10px; background: none; border-radius: 6px; }
+.main .cats-wrap .co-card:hover { background: var(--track); }
 .main .cats-wrap .co-card[aria-pressed="true"] { background: var(--accent-soft); box-shadow: none; }
 .cats-wrap .co-name { font-size: 16px; }
 .cats-wrap .co-time { font: 600 16px var(--font-body); }
@@ -120,8 +129,12 @@
 .main .table td:first-child, .main .table th:first-child { padding-left: 0; }
 .main .co-table .btn { min-height: 30px; }
 .mono { font-size: 14px; }
-.set-layout { grid-template-columns: 200px minmax(0, 1fr); gap: 20px; }
-.set-body { gap: 20px; }
+.set-layout { grid-template-columns: 200px minmax(0, 1fr); gap: var(--gap); }
+.set-nav { padding: 8px; background: var(--card); border-radius: var(--island); }
+.set-nav .nav-item:hover { background: var(--track); }
+.set-nav .nav-item.current { background: var(--accent-soft); }
+.set-body { gap: var(--gap); max-width: none; }
+.set-group { margin-left: 12px; }
 .set-group { text-transform: none; letter-spacing: 0; font-size: 15px; }
 .menu .head { text-transform: none; letter-spacing: 0; font-size: 13px; }
 .main .set-row[data-search^="fit the day strip"] { display: none; } /* the rail always fits */
@@ -135,7 +148,7 @@
 .main .co-detail { min-width: 0; }
 
 @media (max-width: 1120px) {
-  .lg-wrap { grid-template-columns: 250px minmax(0, 1fr); gap: 16px; }
+  .lg-wrap { grid-template-columns: 250px minmax(0, 1fr); gap: var(--gap); }
   .rail-box .link-btn { display: none; }
   .rail-note span { overflow: hidden; text-overflow: ellipsis; }
 }
@@ -152,15 +165,16 @@
 
 /* spacing that cards gave in version 1 */
 .main .card-title + .table, .main .card-title + .daybars { margin-top: 16px; }
-.main .stack { gap: 20px; }
+.main .stack { gap: var(--gap); }
 .main .cat-row { grid-template-columns: 16px 18px 1fr auto 100px 34px; }
 .main .cat-time { white-space: nowrap; }
 .main .step .link-btn { justify-self: start; align-self: flex-start; text-align: left; }
 
 /* the first look */
-.main .guide { border-color: var(--accent); }
+.main .guide { margin-bottom: calc(var(--gap) - 16px); }
 .guide-parts { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 24px; line-height: 1.45; }
 .guide-parts p { margin-top: 4px; color: var(--muted); font-size: 15px; }
 @media (max-width: 900px) { .guide-parts { grid-template-columns: minmax(0, 1fr); } }
 .main .screen:has(.guide) .rail-box .link-btn { display: none; }
 .main .src > :last-child { white-space: nowrap; }
+.ov-panel::before { background: var(--card); } /* over a game: the island, not the frame */
