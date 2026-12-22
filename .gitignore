@@ -11,3 +11,6 @@ dist/
 
 # Released installers, kept by version (docs/RELEASE.md)
 /releases/
+
+# Screen recordings of bugs (not part of the project)
+*.mp4
