@@ -30,7 +30,7 @@ Seen in testing: active in ChatGPT while music plays in a YouTube tab. The music
 
 ### The day as a list in order (owner, Dec 19)
 
-What did I do yesterday at 15:30? A list from morning to night: "15:30–15:40 video X", "15:50–16:20 AFK", and so on. The timeline (7.3) shows the same as a strip with tooltips; if that is enough, this is not needed. Decide when the timeline can be tried.
+What did I do yesterday at 15:30? A list from morning to night: "15:30–15:40 video X", "15:50–16:20 AFK", and so on. The timeline (7.3) shows the same as a strip with tooltips; if that is enough, this is not needed. **Decided (Dec 22):** part of the approved design, as a view of the timeline (7.3, §9.3).
 
 ## Categories
 

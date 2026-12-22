@@ -16,3 +16,4 @@
 @media (max-width: 1080px) {
   .main .grid:is(.g3, .g-sum) > .card:not(:last-child) { border-right: 0; border-bottom: 1px solid var(--border); }
 }
+@media (max-width: 900px) { .main .grid > .card:not(:last-child) { border-right: 0; border-bottom: 1px solid var(--border); } }

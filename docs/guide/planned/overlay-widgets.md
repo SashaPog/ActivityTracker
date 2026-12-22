@@ -57,7 +57,7 @@ Click anywhere else, and it is gone. It is really gone: like the dashboard, the 
 
 ## What is open
 
-The documents name no question. The looks are for the design session (DS.1).
+The documents name no question. The design session (DS.1) settled the looks on December 22.
 
 **Tasks:** 7.12 (widget D, after 7.1), 7.8 (tray widget).
 

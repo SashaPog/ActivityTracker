@@ -34,8 +34,8 @@ flowchart TD
 | [Categories](categories.md) | 7.1, 7.2, 7.10 | none |
 | [Categories: decisions](categories-options.md) | 7.0 | none (decided in 7.0) |
 | [Timeline](timeline.md) | 7.3 | none (decided Dec 19) |
-| [Intermediate and full Detailed](detailed.md) | 7.4–7.6 | the looks (DS.1) |
-| [Weekly report](weekly-report.md) | 7.7 | the looks (DS.1) |
+| [Intermediate and full Detailed](detailed.md) | 7.4–7.6 | none (decided in DS.1) |
+| [Weekly report](weekly-report.md) | 7.7 | none (decided in DS.1) |
 | [Overlay widget D and the tray widget](overlay-widgets.md) | 7.12, 7.8 | none |
 | [Trust synthetic input](trust-input.md) | 7.11 | found out first, in the task |
 | [Polish](polish.md) | P.1–P.4 | the list of settings |
@@ -46,7 +46,7 @@ flowchart TD
 - **Decided** stands in the spec or was decided by the owner.
 - **Open** lists questions that the documents name, with the options they name.
 - **Noticed while writing** lists gaps that the documents do *not* name. They have no options yet.
-- Pictures of screens are sketches of the content. How it looks is decided in the page design session (DS.1).
+- Pictures of screens are sketches of the content. How it looks was decided in the page design session (DS.1, December 22): a clickable prototype in `docs/design/ds1/`.
 
 ## Read next
 

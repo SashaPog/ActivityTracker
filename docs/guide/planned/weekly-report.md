@@ -58,7 +58,7 @@ The report works, but leaves out what it can't know: shares and changes of categ
 
 ## What is open
 
-How the page looks is for the design session (DS.1). What it says about categories follows the [decisions of session 7.0](categories-options.md).
+How the page looks was settled in the design session (DS.1) on December 22. What it says about categories follows the [decisions of session 7.0](categories-options.md).
 
 **Tasks:** 7.7.
 

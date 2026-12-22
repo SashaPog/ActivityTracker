@@ -1,6 +1,6 @@
-# DS.1: three designs of the whole app
+# DS.1: the design of the whole app
 
-The owner picks one of three complete designs (or parts of several); the chosen one goes into `docs/DESIGN.md` and SPEC §9, and the UI tasks point at it.
+**Approved by the owner on Dec 22, 2026:** both designs stay as they are and the user can choose; **Ledger with the calm mode on is the default**; there is no third version. The rules are in `docs/DESIGN.md` ("The new look") and SPEC §9.1–9.3; tasks DS.2, 6.*, 7.* and P.* build it. Where this prototype and those documents differ, the documents win.
 
 ## How to open
 
@@ -18,12 +18,12 @@ Owner, Dec 22: the calm look becomes the base of both designs, design 1 or 2 can
 
 - **One look:** font, weights, background, lines, hover, buttons and rows are the same in both designs. One strong number per screen, names and times in regular weight, thin grey row bars, frames only under the mouse. Site letters keep their color and sections their icons. The letters stand in for real pictures: site icons are task 8.12, app icons have no task yet.
 - **The design** (Settings → General → Look, or the bar on top): **Classic** is one flow (the day as a strip, then Browser, Games and Apps side by side), **Ledger** keeps the day still on the left. Both have the same data, words, screens and settings. In this prototype each design is a page and a choice opens the other one at the same screen; in the app it is a setting.
-- **The calm mode** (same place, on by default here) only takes information away: the donut of categories (its list stays), what each state means, the explanations under Browser and Apps, and the lines between Ledger's rail and its notes. Off, all of it is back.
+- **The calm mode** (same place, on by default) only takes information away: the donut of categories (its list stays), what each state means, the explanations under Browser and Apps, and the lines between Ledger's rail and its notes. Off, all of it is back.
 - **Files:** `v1/` holds what both share: `look.css` (sizes and components), `panes.css` (colors, lines, hover), `voice.css` (weights), `calm.css` (what the calm mode hides), `design.js` (the choice), `guide.js`, `behind.js`; only `classic.css` is Classic's own. `v2/` holds Ledger's layout. The louder looks from before are only in git (`6bb10d2`).
 
 Classic got what was agreed for Ledger: panes and lines instead of cards, a header that stands still, the summary with "Most of it: …", the background in the Now bar and its list in Detailed, the top three in every block, "How to read this page", seconds only on the main number.
 
-Checked in headless Chrome, both designs with the calm mode on and off, at 1280 and 1000 px: every screen, range and level (152 per run), both themes, the empty database, categories on and off: no errors, nothing wider than the window, text contrast on plain backgrounds at least 4.5:1. The choice of design keeps the screen, level, theme and calm mode.
+Checked in headless Chrome, both designs with the calm mode on and off, at 1280 and 1000 px: every screen, range and level (152 per run), both themes, the empty database, categories on and off: no errors, nothing wider than the window, text contrast on plain backgrounds at least 4.5:1. At 800 px, the smallest window, the same with the calm mode on: Ledger shows the numbers first and the day below them. The choice of design keeps the screen, level, theme and calm mode.
 
 Open point: two designs in the real app mean two dashboard layouts to build and test for every later change of the dashboard; the look, the data and most screens are shared.
 
@@ -65,12 +65,12 @@ Checked in headless Chrome at 1280 and 1000 px, again after the panes, hover wit
 The checks also found three faults of version 1, fixed in it: the day bars of the report were cut to nearly one height, the overlay and tray failed on an empty database, and the green and red text of the light theme was too pale.
 
 Open points:
-- Every block shows its top three in Compact; `docs/spec/app.md` has rows only for Browser (four). The spec changes with the final choice, also for the background in the Now bar.
+- Every block shows its top three in Compact; `docs/spec/app.md` has rows only for Browser (four). The spec now says so too (§9.2).
 - Between two breaks a day can have many short stretches; those under 30 minutes join the one before them on the rail (the day book shows all).
 - The setting "Fit the day strip to active hours" is not shown: the rail always fits them.
 - At 1000 px the rail's notes are cut; the names stay whole from about 1120 px.
 - The empty database still uses version 1's strip, not an empty rail.
 
-## Version 3
+## No version 3
 
-Before Ledger, the owner turned down "the day as a timetable" and looked at six directions in `directions/` (one full-screen sketch each; the menus in them do nothing). None was liked much; the first one was the best and is kept in mind, read as "A. Map".
+The owner dropped it on Dec 22. Before Ledger, the owner turned down "the day as a timetable" and looked at six directions in `directions/` (one full-screen sketch each; the menus in them do nothing). They stay as a record only.

@@ -2,30 +2,28 @@
 <html lang="en">
   <head>
     <meta charset="utf-8" />
-    <title>DS.1 · Three designs</title>
+    <title>DS.1 · The design</title>
     <link rel="stylesheet" href="shared/fonts.css" />
     <style>
       body { margin: 0; min-height: 100vh; background: #0b0c10; color: #e8eaef; font: 15px/1.5 "Inter Variable", "Segoe UI", sans-serif; display: grid; place-items: center; }
       main { width: min(980px, 92vw); padding: 48px 0; }
       h1 { font: 700 34px "Space Grotesk Variable", "Segoe UI", sans-serif; margin: 0 0 8px; }
       p { color: #9aa1ad; margin: 0 0 28px; max-width: 70ch; }
-      .grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 16px; }
+      .grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 16px; }
       a.card, div.card { display: flex; flex-direction: column; gap: 8px; padding: 22px; border-radius: 16px; border: 1px solid #232733; background: #13161c; color: inherit; text-decoration: none; }
       a.card:hover { border-color: #5b8cff; }
       .n { font: 700 13px "Space Grotesk Variable", sans-serif; color: #9db8ff; letter-spacing: .08em; }
       h2 { margin: 0; font: 600 20px "Space Grotesk Variable", "Segoe UI", sans-serif; }
       .card span { color: #9aa1ad; font-size: 14px; }
-      .soon { opacity: .55; }
     </style>
   </head>
   <body>
     <main>
-      <h1>DS.1 · Three designs of the whole app</h1>
-      <p>Each version shows every screen with the same invented data: dashboard (three levels and the state filter), timeline, weekly report, categories, privacy and PIN, settings, the date picker, the overlay, the tray and its widget, an empty database, light and dark. Versions 1 and 2 share one calm look; switch between them, and the calm mode, in Settings → General or in the bar on top. See README.md.</p>
+      <h1>DS.1 · The design of the whole app</h1>
+      <p>Approved on Dec 22, 2026. Each design shows every screen with the same invented data: dashboard (three levels and the state filter), timeline, weekly report, categories, privacy and PIN, settings, the date picker, the overlay, the tray and its widget, an empty database, light and dark. Both share one calm look; switch between them, and the calm mode, in Settings → General or in the bar on top. See README.md.</p>
       <div class="grid">
-        <a class="card" href="v1/index.html"><span class="n">VERSION 1</span><h2>Classic</h2><span>Everything in one flow: the day as a strip, then sites, games and apps side by side. Every planned screen added.</span></a>
-        <a class="card" href="v2/index.html"><span class="n">VERSION 2</span><h2>Ledger</h2><span>The day as a named column that stays on the left, the numbers scroll on the right.</span></a>
-        <div class="card soon"><span class="n">VERSION 3</span><h2>Next</h2><span>A third direction, unlike both.</span></div>
+        <a class="card" href="v2/index.html"><span class="n">THE DEFAULT</span><h2>Ledger</h2><span>The day as a named column that stays on the left, the numbers scroll on the right.</span></a>
+        <a class="card" href="v1/index.html"><span class="n">THE SECOND CHOICE</span><h2>Classic</h2><span>Everything in one flow: the day as a strip, then sites, games and apps side by side. Every planned screen added.</span></a>
       </div>
     </main>
   </body>

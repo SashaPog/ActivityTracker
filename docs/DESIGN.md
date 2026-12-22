@@ -2,9 +2,51 @@
 
 The UI's visual rules. **Every UI task uses these tokens**: the CSS variables in `app/src/styles/tokens.css`. Do not put raw colors, radii or font stacks anywhere else. When a new value is needed, add a token here and in `tokens.css` in the same change.
 
-DS.1 (the new page design): three complete clickable designs in `docs/design/ds1/` (`index.html` links them; `README.md` says what each shows and what is open). Version 1 proposes the light theme and the tokens `--level-0…4` and `--cat-1…11` in `v1/theme.css`. Until a design is chosen, the rules below stay as they are.
+**The look is about to change:** see "The new look" below (approved prototype in `docs/design/ds1/`). Until task DS.2 builds it, the other sections stay valid for the code as it is.
 
 Mockups (`docs/design/`): `design-compact.html` and `design-detailed.html` (dashboard, phase 3 / 7), `design-overlay.html` (overlay widgets, §9.10), `design-p4-dashboard.html`, `design-p4-popup.html` and `design-p4-settings.html` (phase 4: Browser block with top sites, Now bar site, popup, Settings → Tracking; only the parts marked "NEW" changed, numbers and IDs are placeholders), `design-now-highlight.html` (task 4.10.4: the "Now" highlight of the row in front). They come from another design tool. Read them for the visual design only; ignore `<x-dc>`, `<sc-for>`, `{{...}}` and the script block. They load Google Fonts; the app must not (no network, CLAUDE.md), so the fonts are bundled (see Type).
+
+## The new look (approved Dec 22, 2026; built in DS.2)
+
+The sections above and below describe the app **as it is built today**. This one is what it becomes. The owner approved it as a clickable prototype: `docs/design/ds1/` (`index.html`; `README.md` has the reasons). Tasks from DS.2 on follow this section; the prototype shows the details. When DS.2 is done, this section replaces the old rules.
+
+**Principles.** A newcomer finds the needed number at once and is not overwhelmed. One strong number per screen; everything else is quiet. Color means something: a state, a category, a site, a link, the row in front.
+
+**Two layouts, one look.** *Ledger* (default) and *Classic* differ only in where things stand (SPEC §9.1). Colors, type, rows, words and settings are the same, so a component is written once. *Calm mode* (default on) only hides extras; it never changes a style.
+
+**Panes and lines, not cards.** The menu, the header, the left pane and the sections touch. A 1px `--border` line and a different background part them; no shadows, no gaps, no radius. Inside a section there are no lines. Section padding 26/28px and 24px at the sides; text stays within about 940px in Ledger.
+
+**Surfaces and greys** (all other tokens keep their names; light values and `--level-0…4`, `--cat-1…11` are in `docs/design/ds1/v1/theme.css`):
+
+| Token | Dark | Light | Use |
+| --- | --- | --- | --- |
+| `--bg` | `#1f2023` | `#f3f4f6` | header, left pane, Now bar |
+| `--sidebar` | `#28292d` | `#e8e9ed` | menu |
+| `--card` | `#18191b` | `#ffffff` | sections |
+| `--border` | `#45474d` | `#c6c9d0` | lines between panes and sections |
+| `--raised` | `#3a3c42` | `#dfe1e6` | selected part of a segmented control |
+| `--nav-current` | `#404249` | `#d5d8de` | current menu item |
+| `--track` | `#303237` | `#eaecf1` | empty strip |
+| `--track-strong` | `#666a73` | `#c3c8d1` | row bars, Uncategorized |
+| `--text-secondary` | `#d9dbe0` | `#333a47` | section numbers |
+| `--muted` | `#b0b3ba` | `#5b6371` | labels, sublines |
+| `--muted-control` | `#babdc4` | `#525a68` | unselected controls |
+| `--faint` | `#aeb1b9` | `#565e6c` | fine print, axis labels |
+| `--hover` (new) | white 8 % | `rgb(20 26 40 / 7%)` | whatever is under the mouse |
+| `--picked` (new) | white 14 % | `rgb(20 26 40 / 12%)` | what is chosen |
+| `--key`, `--key-hover`, `--key-text` (new) | `#f1f2f4`, `#ffffff`, `#18191b` | `#22242a`, `#000000`, `#ffffff` | the main button |
+
+**Type.** The same two fonts. Main number 60px/600; page title 26px/600; section title 17px/500 display; section number 20px/500 display in `--text-secondary`; rows and labels 15px/400; body 16px; fine print 13px, nothing smaller except the NOW word (11px). Names and times in rows are regular weight.
+
+**Rows.** A 24px tile (sites: white letter on `--site-1..10`; apps: grey letter; private: lock), the name, the time on the right, a 3px `--track-strong` bar below without a track. Section titles keep their icon.
+
+**Under the mouse** everything clickable and every row gets `--hover`; what is chosen stays lit in `--picked`. Buttons and segmented controls have a 10px radius and no frame until the mouse is over them; rows 8px. Keyboard focus keeps the `--accent` ring.
+
+**What happens now.** The Now bar: dot, "Now", the app, the state as a plain word, the time; on the right what plays in the background, with an icon. The row in front: name and time in `--now-text`, bar in `--now`, the word NOW; no tint, stripe or glow.
+
+**States in plain words.** "you typed or used the mouse", "a video or a call, hands off", "left open, nobody there". AFK is hatched on Ledger's rail and on the timeline, so color is not the only sign.
+
+**Floor.** Text at least 4.5:1 on its background in both themes; targets at least 24px; nothing wider than the window from 800px on.
 
 ## Theme
 

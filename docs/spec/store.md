@@ -194,7 +194,7 @@ Settings keys. No row means the default; a value that is damaged or outside its 
 | `overlay.session_rule`, `overlay.session_keep_min` | `keep` (default) or `restart`; 1–30, default 5 (§9.10) |
 | `overlay.show_seconds` | Default true (§9.10) |
 | `overlay.items` | Old; read once to move it to `overlay.widgets` (§9.10) |
-| Planned: `ui.layout`, `ui.calm` | `classic` or `ledger`; calm mode (§9.1). Defaults open (DS.1) |
+| Planned: `ui.layout`, `ui.calm` | `ledger` (default) or `classic`; calm mode, default true (§9.1) |
 | Planned: `ui.default_level`, `ui.block_levels` | Detail level (JSON map for the blocks, §9.2) |
 | Planned: `pin.hash`, `pin.detailed_requires_pin`, `pin.failures`, `pin.locked_until_ms` | §6.5; the hash is an Argon2id PHC string |
 | Planned: `tracking.private_mode` | §6.6 |

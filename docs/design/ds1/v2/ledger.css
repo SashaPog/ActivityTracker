@@ -46,9 +46,10 @@
 }
 @media (max-width: 1080px) {
   /* wide tables need the room */
-  .lg-wrap:has(.index), .cats-wrap, .main .cats-layout { grid-template-columns: minmax(0, 1fr); }
+  .lg-wrap:has(.index), .cats-wrap { grid-template-columns: minmax(0, 1fr); }
   .index { display: none; }
 }
 @media (max-width: 900px) {
   .lg-wrap { grid-template-columns: minmax(0, 1fr); }
+  .lg-wrap > :is(.rail-box, .rail-list) { order: 1; } /* the numbers come first */
 }

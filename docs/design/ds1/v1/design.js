@@ -4,8 +4,8 @@
   const V = window.V1;
   const S = V.S;
   const DESIGNS = [
+    ["ledger", "Ledger", "Your day stays on the left, the numbers scroll on the right. The default.", "../v2/index.html"],
     ["classic", "Classic", "Everything in one flow: the day as a strip, then sites, games and apps side by side.", "../v1/index.html"],
-    ["ledger", "Ledger", "Your day stays on the left, the numbers scroll on the right.", "../v2/index.html"],
   ];
   const current = document.documentElement.dataset.design;
 

@@ -114,3 +114,10 @@
 .main .nowbar > * { flex: none; white-space: nowrap; }
 .main .g-sum .share-list { max-width: none; }
 .tl-lane.main { background: var(--track); }
+
+/* a narrow window, both designs */
+@media (max-width: 1080px) { .main .cats-layout { grid-template-columns: minmax(0, 1fr); } }
+@media (max-width: 900px) {
+  .main .rep-hero, .main .grid { grid-template-columns: minmax(0, 1fr); }
+  .main .co-table :is(td, th) { padding-inline: 6px; overflow-wrap: anywhere; }
+}

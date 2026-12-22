@@ -70,7 +70,7 @@ How often did you change to something else? Only changes to something that lasts
 
 ## What is open
 
-How the cards look and in which order is for the page design session (DS.1).
+Nothing: the page design session (DS.1) settled the looks and the order on December 22.
 
 **Tasks:** 7.4 (Intermediate), 7.5 (Detailed), 7.6 (level per block).
 
