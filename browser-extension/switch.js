@@ -2,6 +2,13 @@
 // What the app's switches mean for the extension (task R.15.5): pure
 // functions, no `chrome.*`.
 
+/**
+ * While the app is switched off the extension looks for it this often: the
+ * host is not registered then, so a try costs nothing, and the owner who
+ * switches it on again should not wait a minute.
+ */
+export const OFF_RETRY_MS = 3000;
+
 /** The app switched the Video module off: the page script stops. */
 export const VIDEO_STOP = "video_stop";
 

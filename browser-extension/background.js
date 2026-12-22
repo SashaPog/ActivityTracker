@@ -26,7 +26,7 @@ import {
   videoMessage,
 } from "./lib.js";
 import { ensureVideoScript, injectVideoScript } from "./inject.js";
-import { VIDEO_STOP, isVideoOff } from "./switch.js";
+import { OFF_RETRY_MS, VIDEO_STOP, isVideoOff } from "./switch.js";
 
 /** @type {chrome.runtime.Port | null} */
 let port = null;
@@ -275,7 +275,7 @@ function connect() {
 
 function scheduleReconnect() {
   if (reconnectTimer !== undefined) return;
-  reconnectTimer = setTimeout(connect, backoff);
+  reconnectTimer = setTimeout(connect, switchedOff ? OFF_RETRY_MS : backoff);
   backoff = nextBackoff(backoff);
 }
 
