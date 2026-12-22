@@ -37,3 +37,9 @@ What did I do yesterday at 15:30? A list from morning to night: "15:30–15:40 v
 ### Manual category fixes (from 7.0, Dec 19)
 
 Decided for now: no category is set on single segments by hand; categories come only from rules and aliases, and the timeline makes rules (7.0, §5.3.4). Idea: select a stretch on the timeline and give it another category, which beats the rules and keeps the past as it was. Worked out in the session (Dec 18) before it was dropped: a fix covers whole segments (the selection snaps to their edges, segments are never split, only the collector writes them) and takes its new category's default productivity; deleting a category moves its fixes with its time, or removes them. The unused columns `segments.category_id` and `category_manual` are still there for it.
+
+## Modules
+
+### A module that is off also leaves the screens (from R.15.6, Dec 22)
+
+Decided for now: a module that is off stops tracking (R.15.x), but the screens still show its parts: the Background layers rows and charts, the passive reasons of a source that is off, the browser pages. Idea: switching a module off also hides what belongs to it in the dashboard, the timeline, the statistics and the settings, so that nobody sees an empty menu for a feature they turned off. Old data of that module stays stored. It needs a list of which screen part belongs to which module, and a rule for old rows (shown, or hidden with a note). To think about with the UI design.
