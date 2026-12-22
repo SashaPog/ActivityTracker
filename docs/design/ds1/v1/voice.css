@@ -1,0 +1,50 @@
+/* The voice of both designs: one strong number per screen, everything else in
+   regular weight and grey. Color is for states, categories and site letters;
+   frames appear under the mouse. The attribute in front of each rule is on
+   <html> in both designs; it only makes these rules win over panes.css. */
+:root[data-design] { --title: 500 17px var(--font-display); --number: 500 20px var(--font-display); }
+
+/* one voice: names and times in the same regular weight */
+[data-design] .title { font-size: 26px; font-weight: 600; }
+[data-design] .main :is(.card-title, .hl-v, .stat-facts b) { font: var(--title); }
+[data-design] .main .card .big:not(.summary) { font: var(--number); color: var(--text-secondary); }
+[data-design] .main .cats-wrap .co-card .co-time { font: 400 15px var(--font-body); color: var(--text); }
+[data-design] .main :is(.tl-row .name, .tl-row .time, .sum td, .share-row b, .focus-row b, .rep-row b, .book strong, .book-what b, .bh-row strong, .bh-what b, .rail-note b, .rail-list b, .co-name, .cat-name, .set-row b, .widget-row b, .lg-val, .bg-vals b, .kv b, .delta, .most b) { font-weight: 400; }
+[data-design] .main :is(.tl-row, .share-row, .rep-row, .book-what b, .bh-row, .co-name) { font-size: 15px; }
+[data-design] .main .tl-row .time { color: var(--text); }
+[data-design] .main .tl-row.now :is(.name, .time) { color: var(--now-text); }
+[data-design] .bg-vals b { font: 400 15px var(--font-body); }
+
+/* the summary */
+[data-design] .lead h2 { font: var(--title); color: var(--muted); }
+[data-design] .lead-num { margin-bottom: 14px; font-weight: 600; }
+[data-design] .lead .most { font-size: 15px; color: var(--muted); }
+[data-design] .sum :is(th, td) { padding-block: 6px; font-size: 15px; }
+[data-design] .sum-bar i { height: 6px; }
+
+/* bars without a rail behind them */
+[data-design] .main .tl-row .bar { height: 3px; background: none; }
+[data-design] .main .tl-row:not(.now) .bar i { background: var(--track-strong); }
+
+/* frames only under the mouse */
+[data-design] .main :is(.lg-body, .set-body, .book-parts, .stack, .lg-body > .grid) > .card:nth-child(n) { padding-block: 26px 28px; background: var(--card); }
+[data-design] .main .seg { border-color: transparent; background: none; }
+[data-design] .main .seg button[aria-pressed="true"] { font-weight: 500; }
+[data-design] .main .btn:not(.primary) { border-color: transparent; }
+[data-design] .main .btn:not(.primary, :disabled) { color: var(--muted-control); }
+[data-design] .main .btn:not(.primary):hover:not(:disabled) { color: var(--text-strong); }
+[data-design] .main :is(.co-table, .rail-box) .link-btn { color: var(--muted); }
+[data-design] .main .src { border-color: transparent; }
+
+/* what happens now: a word, not a band */
+[data-design] .nowbar .what { font-size: 15px; font-weight: 500; }
+[data-design] .nowbar :is(.badge, .right) { padding: 0; background: none; font-size: 15px; font-weight: 400; color: var(--muted); }
+[data-design] .main .tl-row.now { background: none; box-shadow: none; }
+[data-design] .now-pill { background: none; color: var(--now-text); padding: 0; }
+[data-design] .now-pill::before { background: var(--now); }
+
+/* the left column: a quiet scale */
+[data-design] .main .rail-list .sbar { height: 3px; }
+[data-design] .co-bar { height: 3px; background: none; }
+[data-design] .book-row { grid-template-columns: 52px 5px minmax(0, 1fr) 150px 92px; }
+[data-design] .book-state { color: var(--muted); }

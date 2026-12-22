@@ -1,0 +1,116 @@
+/* The components both designs share, after app.css and screens.css: sizes, the
+   summary, blocks, rows, tables and settings. */
+:root {
+  --font-size-fine: 13px;
+  --font-size-label: 15px;
+  --font-size-body: 16px;
+  --font-size-title: 34px;
+}
+
+.subtitle > span { display: none; } /* the day start is in Settings */
+.main .card-title { font-size: 20px; }
+.main .card-title .faint, .main .card-head > .faint { font-family: var(--font-body); font-weight: 400; }
+.main .filterbar { border: 0; padding: 0; }
+.main .nowbar { border: 0; border-bottom: 1px solid var(--border); border-radius: 0; padding: 14px 24px; }
+.main .nowbar .right { display: flex; gap: 6px; align-items: center; font-size: 15px; color: var(--text-secondary); }
+.main .nowbar .what { font-size: 17px; }
+.main .badge { font-size: 13px; }
+.main .bg-card { align-items: baseline; }
+
+/* the summary */
+.lead h2 { font: 400 20px var(--font-display); color: var(--text-secondary); }
+.lead-num { margin: 2px 0 18px; font: 700 60px/1.1 var(--font-display); color: var(--text-strong); letter-spacing: -.02em; }
+.lead-num small { font-size: 26px; font-weight: 400; letter-spacing: 0; color: var(--muted); }
+.sum { width: 100%; border-collapse: collapse; }
+.sum th, .sum td { padding: 8px 0; font-weight: 400; text-align: right; white-space: nowrap; }
+.sum th { text-align: left; }
+.sum small { display: block; padding-left: 20px; font-size: 14px; color: var(--muted); }
+.sum td:nth-child(3) { font-weight: 600; }
+.lead p { margin-top: 12px; }
+.lead .most { margin: -8px 0 16px; font-size: 17px; color: var(--text-secondary); }
+.lead .most b { color: var(--text-strong); }
+.sum th .sw { display: inline-block; margin-right: 10px; }
+.sum td + td { width: 110px; }
+.sum td:last-child { padding-left: 18px; }
+.sum .sum-bar { width: 100%; padding: 0 0 0 24px; }
+.sum-bar i { display: block; height: 10px; border-radius: 3px; min-width: 2px; }
+
+/* a block: name and options on the left, its number on the right */
+.main .block:not(.wide) { display: grid; grid-template-columns: minmax(0, 1fr) auto; column-gap: 16px; align-items: baseline; }
+.main .block:not(.wide) > * { grid-column: 1 / -1; }
+.main .block:not(.wide) > .card-head { grid-column: 1; margin: 0; justify-content: flex-start; }
+.main .block:not(.wide) > .card-head .grow { flex: 0; }
+.main .block:not(.wide) > .big { grid-area: 1 / 2; }
+.main .block > .big ~ .sub { margin: 0; }
+.main .block > .tl-more { justify-self: start; }
+.main .block .big, .main .block.wide .card-head .big { font-size: 28px; }
+
+/* rows */
+.main .tl { gap: 14px; }
+.main .tl-row { font-size: 16px; row-gap: 6px; }
+.main .tl-row .name { color: var(--text); }
+.main .tl-row .time { color: var(--text-strong); font-weight: 600; }
+.main .tl-row .time small { font-weight: 400; }
+.main .tl-row .bar { height: 5px; }
+.main .tl-row .bar i { background: var(--muted); }
+.main .tl-row.now .bar i { background: var(--now); box-shadow: none; }
+.main .tile { width: 24px; height: 24px; font-size: 13px; }
+.main .kids { margin-left: 40px; }
+.main .kids-only .tl-row { grid-template-columns: 1fr auto; }
+.main .kids-only .bar { grid-column: 1 / -1; }
+.now-pill { font-size: 11px; }
+.main .share-row { font-size: 16px; }
+.main .share-list { max-width: 420px; gap: 9px; }
+.main .stretch, .main .guide { box-shadow: inset 0 0 0 1px var(--accent); }
+.main .nav-item { font-size: 16px; }
+
+/* tables and settings */
+.main .table th { font-size: 14px; }
+.main .table td { padding: 12px 10px; }
+.main .co-table .btn { min-height: 30px; }
+.mono { font-size: 14px; }
+.set-layout { grid-template-columns: 200px minmax(0, 1fr); }
+.set-body { max-width: none; }
+.set-group { text-transform: none; letter-spacing: 0; font-size: 15px; }
+.menu .head { text-transform: none; letter-spacing: 0; font-size: 13px; }
+.main .btn { white-space: nowrap; }
+.main .legend:not(.inline) { grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); }
+.main .lg-name small { white-space: nowrap; margin-left: 0; }
+.main .set-row { padding: 14px 0; }
+.main .big.summary { font-size: 52px; }
+.main .rep-row { font-size: 16px; grid-template-columns: auto 1fr auto 170px; }
+.main .co-detail { min-width: 0; }
+
+/* spacing that cards gave in version 1 */
+.main .card-title + .table, .main .card-title + .daybars { margin-top: 16px; }
+.main .cat-row { grid-template-columns: 16px 18px 1fr auto 100px 34px; }
+.main .cat-time { white-space: nowrap; }
+.main .step .link-btn { justify-self: start; align-self: flex-start; text-align: left; }
+
+/* the first look */
+.guide-parts { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 24px; line-height: 1.45; }
+.guide-parts p { margin-top: 4px; color: var(--muted); font-size: 15px; }
+@media (max-width: 900px) { .guide-parts { grid-template-columns: minmax(0, 1fr); } }
+.main .src > :last-child { white-space: nowrap; }
+.ov-panel::before { background: var(--card); } /* over a game: the section, not the frame */
+
+/* Settings: the choice of design */
+.looks { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 12px; margin: 16px 0 10px; }
+.look { display: grid; gap: 6px; align-content: start; padding: 12px; border: 1px solid var(--border); border-radius: var(--round); background: none; text-align: left; line-height: 1.4; }
+.look:hover { background: var(--hover); }
+.look[aria-pressed="true"] { border-color: var(--accent); background: var(--picked); }
+.look b { font-weight: 500; }
+.look-pic { display: grid; gap: 4px; height: 92px; padding: 8px; border-radius: 6px; background: var(--bg); }
+.look-pic i { border-radius: 3px; background: var(--track-strong); }
+.look-pic span { display: grid; gap: 4px; }
+.look-pic.classic { grid-template-rows: 2fr 1fr 2fr; }
+.look-pic.classic span { grid-template-columns: repeat(3, 1fr); }
+.look-pic.ledger { grid-template-columns: 1fr 2.4fr; }
+
+/* strips: the last hour stays inside, the legend keeps its distance */
+.ticks span:last-child, .tl-axis span:last-child { transform: translateX(-100%); }
+.main .strip-wrap + .legend.inline { margin-top: 14px; }
+.main .nowbar { flex-wrap: wrap; row-gap: 4px; }
+.main .nowbar > * { flex: none; white-space: nowrap; }
+.main .g-sum .share-list { max-width: none; }
+.tl-lane.main { background: var(--track); }

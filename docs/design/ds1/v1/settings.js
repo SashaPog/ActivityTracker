@@ -27,10 +27,10 @@
 
   function general() {
     const hours = [...Array(7).keys()].map((h) => [String(h), `${String(h).padStart(2, "0")}:00`]);
-    return `<section class="card"><h2 class="card-title">Start and display</h2>
+    const theme = row("theme", "Theme", "Follows the Windows app mode by default.", sel("theme", [["system", "Follow Windows"], ["dark", "Dark"], ["light", "Light"]]));
+    return `${V.lookCard(theme)}<section class="card"><h2 class="card-title">Start and display</h2>
       ${row("autostart", "Start with Windows", "Starts minimized to the tray.", sw("autostart"))}
       ${row("seconds", "Show seconds", "Every duration on the dashboard shows seconds; live ones tick.", `<span class="switch"><input type="checkbox" data-proto="seconds" ${S.seconds ? "checked" : ""}><span></span></span>`)}
-      ${row("theme", "Theme", "Follows the Windows app mode by default.", sel("theme", [["system", "Follow Windows"], ["dark", "Dark"], ["light", "Light"]]))}
       ${row("openLevel", "Dashboard opens in", "The level the dashboard starts with.", sel("openLevel", [["compact", "Compact"], ["intermediate", "Intermediate"], ["detailed", "Detailed"]]))}
       ${row("fitActive", "Fit the day strip to active hours", "Otherwise it shows the whole day.", sw("fitActive"))}
       ${row("timeFmt", "Time format", "", sel("timeFmt", [["words", "3 h 20 min"], ["clock", "3:20"]]))}</section>

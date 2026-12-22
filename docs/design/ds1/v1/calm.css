@@ -1,0 +1,6 @@
+/* Calm mode (<html data-calm>): the numbers stay, the extras go. The look is
+   the same in both modes (voice.css). */
+[data-calm] :is(.donut, .sum small, .card-help) { display: none; }
+[data-calm] .main .block .sub:not([data-live]) { display: none; }
+[data-calm] .rail { grid-template-columns: 44px 10px 3px 8px minmax(0, 1fr); }
+[data-calm] .rail-lines { visibility: hidden; }

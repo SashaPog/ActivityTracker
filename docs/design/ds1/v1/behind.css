@@ -1,4 +1,4 @@
-/* Version 2 "Ledger": the list of what played in the background. */
+/* The list of what played in the background. */
 .bh { flex: 1 0 100%; min-width: 0; margin: 0 -10px; padding: 0; list-style: none; }
 .bh-row { display: grid; grid-template-columns: 104px 24px minmax(0, 1fr) 104px 92px; gap: 0 12px; align-items: center; padding: 8px 10px; border-radius: 8px; }
 .bh-range .bh-row { grid-template-columns: 24px minmax(0, 1fr) 104px 92px; }

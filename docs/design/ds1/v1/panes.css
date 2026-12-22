@@ -1,4 +1,4 @@
-/* Version 2 "Ledger": panes and hover, after the Claude app. Panes and
+/* Both designs: panes and hover, after the Claude app. Panes and
    sections touch: a clear line and a different background part them. Inside a
    section there are no lines; the row under the mouse lights up instead. */
 :root:not([data-theme="light"]) {

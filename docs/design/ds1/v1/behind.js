@@ -1,4 +1,4 @@
-/* Version 2 "Ledger": what played in the background, in Detailed
+/* What played in the background, in Detailed
    only; the other levels show the totals. A day lists it in the
    order it played; a longer range lists the sources, the longest first. */
 (function () {
@@ -40,7 +40,13 @@
   }
   const rangeRows = (isos) => sources(isos).map((b) => row(b, "", `on ${b.days.size} ${b.days.size === 1 ? "day" : "days"}`, false));
 
-  const totals = V.background;
+  function totals(tot) {
+    if (!tot.t.bgWatch && !tot.t.bgAudio) return "";
+    return `<section class="card bg-card"><div><h2 class="card-title">In the background</h2><div class="sub">Not counted in used time</div></div>
+      <div class="bg-vals"><div><div class="muted">${DS.icon("eye", 14)} Watching</div><b data-live>${DS.fmt(tot.t.bgWatch, S.seconds)}</b></div>
+      <div><div class="muted">${DS.icon("music", 14)} Listening</div><b data-live>${DS.fmt(tot.t.bgAudio, S.seconds)}</b></div></div></section>`;
+  }
+
   V.background = function (tot) {
     const card = totals(tot);
     if (!card || S.level !== "detailed") return card;

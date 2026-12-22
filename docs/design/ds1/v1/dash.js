@@ -6,7 +6,8 @@
   const NAMES = { browser: "Browser", games: "Games", apps: "Apps" };
   const LEVELS = ["compact", "intermediate", "detailed"];
 
-  V.compactRows = { browser: 4, games: 0, apps: 0 };
+  V.compactRows = { browser: 3, games: 3, apps: 3 };
+  const ABOUT = { browser: "Sites you had open in front", apps: "Programs you worked in" };
   V.blockLevel = (b) => S.blockLevels[b] || S.expanded[b] || S.level;
 
   V.nowBar = function () {
@@ -18,23 +19,33 @@
     const segs = DS.day(DS.todayIso).segs;
     let start = seg.s;
     for (let i = segs.length - 2; i >= 0 && segs[i].app === seg.app && segs[i].e === start; i--) start = segs[i].s;
+    const behind = DS.day(DS.todayIso).bg.find((x) => x.e >= DS.nowSec());
+    const [icon, word] = behind ? V.BEHIND[behind.kind] : [];
+    const right = behind ? `${DS.icon(icon, 15)}Background: ${DS.esc(behind.site)} · ${word}` : "";
     const what = app && app.kind === "game" ? `${DS.esc(lab.name)} <span class="muted">· game</span>` : DS.esc(lab.name);
     return `<div class="nowbar"><span class="dot live"></span><span class="lbl">Now</span><span class="what">${what}</span><span class="badge">${state}</span>
-      <span data-live>${DS.fmt(seg.e - start, S.seconds)}</span><span class="right">last ${DS.PENDING_S} s pending · no input</span></div>`;
+      <span data-live>${DS.fmt(seg.e - start, S.seconds)}</span><span class="right">${right}</span></div>`;
   };
 
+  /* the summary as a table */
+  const WHEN = { week: "this week", month: "this month", custom: "in this period" };
+
+  function mainNumber(used) {
+    const live = S.range === "day" && S.iso === DS.todayIso;
+    const [, words, sec] = DS.fmt(used, true).match(/^(.*?)(?: (\d+\u00a0s))?$/);
+    return `<div class="lead-num" data-live>${words}${live && sec ? ` <small>${sec}</small>` : ""}</div>`;
+  }
+  const MEANS = { active: "you typed or used the mouse", passive: "a video or a call, hands off", afk: "left open, nobody there" };
   V.summaryCard = function (tot) {
     const t = tot.t;
-    const used = t.used;
-    const parts = [["a", "active", "Active"], ["p", "passive", "Passive"], ["k", "afk", "AFK"]];
-    if (t.pending) parts.push(["pending", "pending", "Pending"]);
-    const bar = parts.map(([k, c]) => `<i class="${c}" data-live style="flex:${t[k]}"></i>`).join("");
-    const legend = parts
-      .map(([k, c, n]) => `<div><div class="lg-name"><i class="sw ${c}"></i>${n}<small class="faint" data-live>${DS.pct(t[k], used)} %</small></div><div class="lg-val" data-live>${DS.fmt(t[k], S.seconds)}</div></div>`)
+    const when = S.range !== "day" ? WHEN[S.range] : S.iso === DS.todayIso ? "today" : "this day";
+    const rows = [["active", "Active", t.a + t.pending], ["passive", "Passive", t.p], ["afk", "AFK", t.k]]
+      .map(([cls, name, v]) => `<tr><th scope="row" title="${MEANS[cls]}"><i class="sw ${cls}"></i>${name}<small>${MEANS[cls]}</small></th><td class="sum-bar"><i class="${cls}" data-live style="width:${t.used ? (v / t.used) * 100 : 0}%"></i></td><td data-live>${DS.fmt(v)}</td><td class="muted" data-live>${DS.pct(v, t.used)} %</td></tr>`)
       .join("");
-    const label = S.range === "day" ? (S.iso === DS.todayIso ? "Used today" : "Used this day") : { week: "Used this week", month: "Used this month", custom: "Used in this period" }[S.range];
-    return `<section class="card"><div class="muted">${label}</div><div class="big summary" data-live>${DS.fmt(used, S.seconds)}</div>
-      <div class="sub">Not counted: away ${DS.fmt(t.w)} · desktop ${DS.fmt(t.d)}</div><div class="sbar">${bar}</div><div class="legend">${legend}</div></section>`;
+    const top = [...tot.browser, ...tot.apps, ...tot.games].sort((a, b) => b.used - a.used)[0];
+    const most = top ? `<p class="most">Most of it: <b>${DS.esc(top.name)}</b>, ${DS.fmt(top.used)}</p>` : "";
+    return `<section class="card lead"><h2>At the PC ${when}</h2>${mainNumber(t.used)}${most}
+      <table class="sum">${rows}</table><p class="faint">Not counted: ${DS.fmt(t.w + t.d)} with the PC locked, asleep or on the empty desktop.</p></section>`;
   };
 
   V.shareCard = function (tot) {
@@ -68,10 +79,10 @@
 
   function bigLine(b, tot) {
     const used = tot.blockUsed[b];
-    if (b !== "games") return `<div class="big" data-live>${DS.fmt(used, S.seconds)}</div><div class="sub">used</div>`;
+    if (b !== "games") return `<div class="big" data-live>${DS.fmt(used, S.seconds)}</div><div class="sub">${ABOUT[b]}</div>`;
     const g = tot.games.reduce((s, r) => ({ a: s.a + r.a, p: s.p + r.p, k: s.k + r.k }), { a: 0, p: 0, k: 0 });
     return `<div class="big" data-live>${DS.fmt(g.a, S.seconds)}</div><div class="sbar thin"><i class="active" data-live style="flex:${g.a}"></i><i class="passive" data-live style="flex:${g.p}"></i><i class="afk" data-live style="flex:${g.k}"></i></div>
-      <div class="sub" data-live>played · open ${DS.fmt(used, S.seconds)}</div>`;
+      <div class="sub" data-live>Time you really played; the game was open for ${DS.fmt(used, S.seconds)}</div>`;
   }
 
   V.topRows = function (b, rows, n) {
@@ -107,23 +118,16 @@
       <div class="sbar">${bar}</div><div class="legend">${rows}</div></section>`;
   };
 
-  V.background = function (tot) {
-    if (!tot.t.bgWatch && !tot.t.bgAudio) return "";
-    return `<section class="card bg-card"><div><h2 class="card-title">In the background</h2><div class="sub">Not counted in used time</div></div>
-      <div class="bg-vals"><div><div class="muted">${DS.icon("eye", 14)} Watching</div><b data-live>${DS.fmt(tot.t.bgWatch, S.seconds)}</b></div>
-      <div><div class="muted">${DS.icon("music", 14)} Listening</div><b data-live>${DS.fmt(tot.t.bgAudio, S.seconds)}</b></div></div></section>`;
-  };
-
   function dashboard() {
     const isos = DS.rangeDays(S.range, S.iso);
     if (DS.empty) return V.header({ levels: true }) + V.welcome();
     const tot = DS.totals(isos, S.level === "detailed" ? { state: S.filter } : null);
     if (!tot.t.used && !tot.t.w) return V.header({ levels: true }) + `<section class="card empty"><h3>No data for this ${S.range === "custom" ? "period" : S.range}</h3><p>The tracker was not running then, or it is in the future.</p><button class="btn" data-act="today">Go to today</button></section>`;
-    if (S.level === "detailed") return V.header({ levels: true }) + V.detailed(tot, isos);
+    if (S.level === "detailed") return V.header({ levels: true }) + V.guide() + V.nowBar() + V.detailed(tot, isos);
     const blocks = ["browser", "games", "apps"];
     const wide = blocks.filter((b) => V.blockLevel(b) === "detailed");
     const narrow = blocks.filter((b) => !wide.includes(b));
-    return `${V.header({ levels: true })}${V.nowBar()}
+    return `${V.header({ levels: true })}${V.guide()}${V.nowBar()}
       <div class="grid ${S.catsOn ? "g-sum" : ""}">${V.summaryCard(tot)}${V.shareCard(tot)}</div>
       ${timelineCard()}
       <div class="grid g3">${narrow.map((b) => V.block(b, tot)).join("")}</div>

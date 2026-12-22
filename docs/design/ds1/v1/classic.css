@@ -1,0 +1,18 @@
+/* Design "Classic": one flow of sections, some of them side by side. Colors,
+   lines and hover come from panes.css and voice.css, as in "Ledger". */
+.main .topbar { position: sticky; top: 0; z-index: 5; }
+.main > .screen > .card, .main .tl-layout > .card, .main .nowbar { padding-right: var(--side); }
+.main .grid { border-bottom: 1px solid var(--border); }
+.main .grid > .card { border-bottom: 0; }
+.main .grid > .card:not(:last-child) { border-right: 1px solid var(--border); }
+.main .g3 > .block { align-content: start; }
+.main .g3 > .block .card-head { gap: 8px; }
+.co-cards { grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); background: var(--bg); }
+.main .co-cards .co-card { padding: 12px 14px; border: 1px solid var(--border); border-radius: var(--round); background: none; }
+.main .co-cards .co-card:hover { background: var(--hover); }
+.main .co-cards .co-card[aria-pressed="true"] { background: var(--picked); box-shadow: none; }
+.main .co-cards .co-time { font: 400 15px var(--font-body); }
+.set-nav { position: static; }
+@media (max-width: 1080px) {
+  .main .grid:is(.g3, .g-sum) > .card:not(:last-child) { border-right: 0; border-bottom: 1px solid var(--border); }
+}
