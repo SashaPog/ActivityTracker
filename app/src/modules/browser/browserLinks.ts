@@ -1,5 +1,5 @@
-import type { BrowserLink } from "../api";
-import { formatDuration } from "../format";
+import type { BrowserLink } from "../../api";
+import { formatDuration } from "../../format";
 
 /** A browser row in Settings → Tracking (task 4.7). */
 export interface LinkRow {

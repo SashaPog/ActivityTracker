@@ -1,6 +1,5 @@
-import type { DayKey } from "../api";
 import { isAtOrAfter, type RangeKind } from "../range";
-import { headerText } from "./header";
+import { headerText, type HeaderRange } from "./header";
 import { icons } from "./icons";
 
 /** Dashboard detail level (SPEC §9.2). */
@@ -20,13 +19,8 @@ const LEVELS: { level: DetailLevel; label: string; ready: boolean }[] = [
 ];
 
 export interface TopBarProps {
-  kind: RangeKind;
-  day: DayKey;
-  /** `null` until the current day is known. */
-  today: DayKey | null;
+  range: HeaderRange;
   level: DetailLevel;
-  /** `day_start_hour`, `null` until known. */
-  dayStartHour: number | null;
   onKind: (k: RangeKind) => void;
   /** Moves by one range: -1 for ◀, +1 for ▶. */
   onStep: (delta: -1 | 1) => void;
@@ -35,8 +29,9 @@ export interface TopBarProps {
 }
 
 export function TopBar(p: TopBarProps) {
-  const atToday = p.today !== null && isAtOrAfter(p.day, p.kind, p.today);
-  const { title, sub } = headerText(p.day, p.kind, p.today, p.dayStartHour);
+  const { kind, day, today } = p.range;
+  const atToday = today !== null && isAtOrAfter(day, kind, today);
+  const { title, sub } = headerText(p.range);
   return (
     <header className="topbar">
       <div className="topbar-title">
@@ -45,13 +40,13 @@ export function TopBar(p: TopBarProps) {
       </div>
       <div className="topbar-controls">
         <div className="segmented" role="group" aria-label="Range">
-          {KINDS.map(({ kind, label }) => (
+          {KINDS.map(({ kind: k, label }) => (
             <button
-              key={kind}
+              key={k}
               type="button"
-              aria-pressed={kind === p.kind}
+              aria-pressed={k === kind}
               onClick={() => {
-                p.onKind(kind);
+                p.onKind(k);
               }}
             >
               {label}
@@ -61,7 +56,7 @@ export function TopBar(p: TopBarProps) {
         <button
           type="button"
           className="control icon"
-          aria-label={`Previous ${p.kind}`}
+          aria-label={`Previous ${kind}`}
           onClick={() => {
             p.onStep(-1);
           }}
@@ -71,7 +66,7 @@ export function TopBar(p: TopBarProps) {
         <button
           type="button"
           className="control icon"
-          aria-label={`Next ${p.kind}`}
+          aria-label={`Next ${kind}`}
           disabled={atToday}
           onClick={() => {
             p.onStep(1);

@@ -1,0 +1,55 @@
+import type { Top } from "../api";
+import { formatDuration } from "../format";
+import { SiteTile } from "../site/SiteTile";
+import { NowPill, nowClass } from "./NowPill";
+import { topRows } from "./top";
+import { TOP_SITES } from "./useDashboardStats";
+
+/**
+ * A block's top entries with bars scaled to the largest, and "+ N more"
+ * (task 4.6). Stored + live time (task 4.10): the site in front ticks;
+ * the others stay still. Seconds per the dashboard setting (4.10.1).
+ */
+export function TopList({
+  top,
+  noun,
+  seconds,
+  nowKey,
+}: {
+  top: Top | null;
+  noun: string;
+  seconds: boolean;
+  /** The row in front (`TopEntry.id`), highlighted. */
+  nowKey: string | null;
+}) {
+  const { rows, more } = topRows(top, TOP_SITES);
+  if (rows.length === 0) return null;
+  return (
+    <>
+      <ul className="top-list">
+        {rows.map((r) => (
+          <li key={r.id} className={nowClass(r.id === nowKey)}>
+            <div className="top-row">
+              <SiteTile tile={r.tile} />
+              <span className="top-name" title={r.label}>
+                {r.label}
+              </span>
+              {r.id === nowKey && <NowPill />}
+              <span className="top-time">
+                {formatDuration(r.usedMs, { seconds })}
+              </span>
+            </div>
+            <div className="top-bar">
+              <span style={{ width: `${String(r.pct)}%` }} />
+            </div>
+          </li>
+        ))}
+      </ul>
+      {more > 0 && (
+        <div className="top-more">
+          + {more} more {noun}
+        </div>
+      )}
+    </>
+  );
+}

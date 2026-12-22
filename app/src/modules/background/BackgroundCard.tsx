@@ -1,0 +1,32 @@
+import { formatDuration } from "../../format";
+import type { CardContext } from "../../shell/manifest";
+
+/**
+ * What played beside the window in front (SPEC §3.3, task 5.7). Not part of
+ * used time, so it stands apart; nothing is shown without any.
+ */
+export function BackgroundCard({ ctx }: { ctx: CardContext }) {
+  const { background } = ctx.stats;
+  if (!background) return null;
+  const { watch_ms, audio_ms } = background;
+  if (watch_ms === 0 && audio_ms === 0) return null;
+  const fmt = (ms: number) => formatDuration(ms, { seconds: ctx.seconds });
+  return (
+    <section className="card background" aria-label="Background">
+      <div className="background-head">
+        <h2>In the background</h2>
+        <div className="label">Not counted in used time</div>
+      </div>
+      <dl>
+        <div title="A video you can see beside the window in front, also without sound.">
+          <dt className="label">Watching</dt>
+          <dd>{fmt(watch_ms)}</dd>
+        </div>
+        <div title="Sound without a visible video: music apps, background tabs, covered or minimized windows.">
+          <dt className="label">Listening</dt>
+          <dd>{fmt(audio_ms)}</dd>
+        </div>
+      </dl>
+    </section>
+  );
+}

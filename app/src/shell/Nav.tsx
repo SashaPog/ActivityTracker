@@ -1,34 +1,9 @@
-import type { ReactNode } from "react";
-import { icons, Logo } from "./icons";
+import { MANIFESTS } from "../modules";
+import { Logo } from "./icons";
+import type { Screen } from "./manifest";
+import { useModules } from "./ModulesContext";
+import { navEntries } from "./modules";
 import { StatusBox } from "./StatusBox";
-
-/** The left nav's screens (SPEC §9.1). */
-export type Screen =
-  "dashboard" | "timeline" | "reports" | "categories" | "privacy" | "settings";
-
-const ITEMS: {
-  screen: Screen;
-  label: string;
-  icon: ReactNode;
-  ready: boolean;
-}[] = [
-  {
-    screen: "dashboard",
-    label: "Dashboard",
-    icon: icons.dashboard,
-    ready: true,
-  },
-  { screen: "timeline", label: "Timeline", icon: icons.timeline, ready: false },
-  { screen: "reports", label: "Reports", icon: icons.reports, ready: false },
-  {
-    screen: "categories",
-    label: "Categories",
-    icon: icons.categories,
-    ready: false,
-  },
-  { screen: "privacy", label: "Privacy", icon: icons.privacy, ready: false },
-  { screen: "settings", label: "Settings", icon: icons.settings, ready: true },
-];
 
 export function Nav({
   current,
@@ -37,6 +12,7 @@ export function Nav({
   current: Screen;
   onSelect: (s: Screen) => void;
 }) {
+  const { modules } = useModules();
   return (
     <nav className="nav" aria-label="Main">
       <div className="nav-brand">
@@ -44,7 +20,7 @@ export function Nav({
         Activity Tracker
       </div>
       <ul>
-        {ITEMS.map((item) => (
+        {navEntries(MANIFESTS, modules).map((item) => (
           <li key={item.screen}>
             <button
               type="button"

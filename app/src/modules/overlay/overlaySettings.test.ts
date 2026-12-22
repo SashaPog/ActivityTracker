@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import type { Widgets } from "../api";
+import type { Widgets } from "../../api";
 import { clampKeep, moveWidget, widgetItems } from "./overlaySettings";
 
 const corner = { type: "corner", corner: "top_right" } as const;

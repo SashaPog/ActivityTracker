@@ -3,6 +3,14 @@ import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { ApiError } from "../api";
 import { GeneralPage } from "./GeneralPage";
+import { SettingsProvider } from "./SettingsStore";
+
+const page = () =>
+  render(
+    <SettingsProvider>
+      <GeneralPage />
+    </SettingsProvider>,
+  );
 
 const mocks = vi.hoisted(() => ({
   settingsGet: vi.fn(),
@@ -28,7 +36,7 @@ afterEach(() => {
 
 describe("GeneralPage", () => {
   it("shows both switches as stored", async () => {
-    render(<GeneralPage />);
+    page();
     const seconds = await screen.findByLabelText(/Show seconds/);
     const start = await screen.findByLabelText(/Start with Windows/);
     expect((seconds as HTMLInputElement).checked).toBe(true);
@@ -36,7 +44,7 @@ describe("GeneralPage", () => {
   });
 
   it("saves a switch, and shows it only once saved", async () => {
-    render(<GeneralPage />);
+    page();
     const seconds =
       await screen.findByLabelText<HTMLInputElement>(/Show seconds/);
     fireEvent.click(seconds);
@@ -49,14 +57,14 @@ describe("GeneralPage", () => {
   });
 
   it("turns Start with Windows on", async () => {
-    render(<GeneralPage />);
+    page();
     fireEvent.click(await screen.findByLabelText(/Start with Windows/));
     expect(mocks.autostartSet).toHaveBeenCalledWith(true);
   });
 
   it("explains that a dev build has no autostart", async () => {
     mocks.autostartGet.mockResolvedValue({ available: false, enabled: false });
-    render(<GeneralPage />);
+    page();
     expect(
       await screen.findByText(/only available in the installed app/),
     ).toBeTruthy();
@@ -65,7 +73,7 @@ describe("GeneralPage", () => {
 
   it("shows the error when a save fails, and keeps the old value", async () => {
     mocks.settingsSet.mockRejectedValue(new ApiError("unknown", "disk full"));
-    render(<GeneralPage />);
+    page();
     const seconds =
       await screen.findByLabelText<HTMLInputElement>(/Show seconds/);
     fireEvent.click(seconds);
@@ -75,7 +83,7 @@ describe("GeneralPage", () => {
 
   it("shows the error when loading fails", async () => {
     mocks.settingsGet.mockRejectedValue(new ApiError("unknown", "no db"));
-    render(<GeneralPage />);
+    page();
     expect(await screen.findByText("no db")).toBeTruthy();
     expect(screen.queryByLabelText(/Show seconds/)).toBeNull();
   });

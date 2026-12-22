@@ -1,140 +1,18 @@
-import { useEffect, useState, type Dispatch, type SetStateAction } from "react";
+import { useEffect, useState } from "react";
 import {
   browserReregister,
   browserStatus,
-  settingsGet,
   settingsSet,
   toApiError,
-  type AfkThresholds,
   type BrowserStatus,
-  type Settings,
-} from "../api";
-import { AppRulesCard } from "./AppRulesCard";
-import { MAX_AFK_S, MIN_AFK_S } from "./appRules";
+} from "../../api";
 import { linkRows, outdatedExtensions } from "./browserLinks";
-import { clampPassiveCap, MAX_PASSIVE_CAP_H } from "./passiveCap";
-import { SecondsField } from "./SecondsField";
 
 /** How often the extension status refreshes while the page is open. */
 const REFRESH_MS = 2_000;
 
-/**
- * Settings → Tracking (SPEC §9.7): the browser extension's status (task
- * 4.7), the AFK thresholds and the passive limit (tasks 5.4, 5.5) and the
- * per-app overrides.
- */
-export function TrackingPage() {
-  const [settings, setSettings] = useState<Settings | null>(null);
-  return (
-    <>
-      <BrowserExtensionCard />
-      <PassiveCard settings={settings} setSettings={setSettings} />
-      <AppRulesCard afk={settings} />
-    </>
-  );
-}
-
-const THRESHOLDS: { key: keyof AfkThresholds; label: string }[] = [
-  { key: "afk.default_s", label: "Apps" },
-  { key: "afk.browser_s", label: "Browsers" },
-  { key: "afk.game_s", label: "Games" },
-];
-
-function PassiveCard(props: {
-  settings: Settings | null;
-  setSettings: Dispatch<SetStateAction<Settings | null>>;
-}) {
-  const { settings, setSettings } = props;
-  const [error, setError] = useState<string | null>(null);
-
-  useEffect(() => {
-    let cancelled = false;
-    settingsGet().then(
-      (s) => {
-        if (!cancelled) setSettings(s);
-      },
-      (e: unknown) => {
-        if (!cancelled) setError(toApiError(e).message);
-      },
-    );
-    return () => {
-      cancelled = true;
-    };
-  }, [setSettings]);
-
-  const save = (changes: Partial<Settings>) => {
-    setError(null);
-    settingsSet(changes).then(
-      () => {
-        setSettings((s) => s && { ...s, ...changes });
-      },
-      (e: unknown) => {
-        setError(toApiError(e).message);
-      },
-    );
-  };
-
-  return (
-    <section className="card settings-card" aria-label="Tracking">
-      <h2>Passive and AFK</h2>
-      <p className="settings-note">
-        Without input, time counts as Passive while a video plays in a visible
-        browser tab, the app in front plays sound or is fullscreen, or the
-        microphone is in use. In games only a video or the microphone counts.
-        Otherwise it is AFK.
-      </p>
-      {settings !== null && (
-        <div className="settings-field">
-          <span className="settings-label">Idle after, in seconds</span>
-          <div className="settings-inline">
-            {THRESHOLDS.map(({ key, label }) => (
-              <span key={key} className="settings-chip">
-                {label}
-                <SecondsField
-                  label={`${label}: idle after, seconds`}
-                  value={settings[key]}
-                  onSave={(s) => {
-                    if (s !== null) save({ [key]: s });
-                  }}
-                />
-              </span>
-            ))}
-          </div>
-          <span className="settings-hint">
-            Without input for this long ({MIN_AFK_S}–{MAX_AFK_S} s), the time
-            since the last input becomes Passive or AFK.
-          </span>
-        </div>
-      )}
-      {settings !== null && (
-        <label className="settings-field">
-          <span className="settings-label">
-            Passive limit{" "}
-            <input
-              type="number"
-              className="control session-keep"
-              min={1}
-              max={MAX_PASSIVE_CAP_H}
-              value={settings["afk.passive_cap_h"]}
-              onChange={(e) => {
-                const h = clampPassiveCap(Number(e.target.value));
-                if (h !== null) save({ "afk.passive_cap_h": h });
-              }}
-            />{" "}
-            h
-          </span>
-          <span className="settings-hint">
-            Without input for longer than this, time counts as AFK even if a
-            video is still playing.
-          </span>
-        </label>
-      )}
-      {error && <p className="error">{error}</p>}
-    </section>
-  );
-}
-
-function BrowserExtensionCard() {
+/** Settings → Tracking → Browser extension (task 4.7). */
+export function BrowserExtensionCard() {
   const [status, setStatus] = useState<BrowserStatus | null>(null);
   const [now, setNow] = useState(() => Date.now());
   const [error, setError] = useState<string | null>(null);

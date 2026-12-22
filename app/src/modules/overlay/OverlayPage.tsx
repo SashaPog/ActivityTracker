@@ -11,8 +11,8 @@ import {
   type OverlayStatus,
   type WidgetId,
   type Widgets,
-} from "../api";
-import { hotkeyFromEvent } from "../overlay/view";
+} from "../../api";
+import { hotkeyFromEvent } from "../../overlay/view";
 import {
   moveWidget,
   widgetItems,

@@ -3,7 +3,9 @@ import { settingsGet, statsCurrentDay, toApiError, type DayKey } from "./api";
 import { Dashboard } from "./dashboard/Dashboard";
 import { SettingsScreen } from "./settings/SettingsScreen";
 import { containsDay, shiftDay, type RangeKind } from "./range";
-import { Nav, type Screen } from "./shell/Nav";
+import type { Screen } from "./shell/manifest";
+import { ModulesProvider } from "./shell/ModulesContext";
+import { Nav } from "./shell/Nav";
 import { TopBar, type DetailLevel } from "./shell/TopBar";
 import "./App.css";
 
@@ -58,38 +60,37 @@ function App() {
   }, []);
 
   return (
-    <div className="shell">
-      <Nav current={screen} onSelect={setScreen} />
-      <div className="main">
-        {screen === "dashboard" && day && (
-          <TopBar
-            kind={kind}
-            day={day}
-            today={today}
-            level={level}
-            dayStartHour={dayStartHour}
-            onKind={setKind}
-            onStep={(delta) => {
-              setDay(shiftDay(day, kind, delta));
-            }}
-            onToday={() => void loadToday(true, () => false)}
-            onLevel={setLevel}
-          />
-        )}
-        {error && <p className="error">{error}</p>}
-        {screen === "dashboard" && (
-          <Dashboard
-            kind={kind}
-            day={day}
-            isCurrent={
-              day !== null && today !== null && containsDay(day, kind, today)
-            }
-            level={level}
-          />
-        )}
-        {screen === "settings" && <SettingsScreen />}
+    <ModulesProvider>
+      <div className="shell">
+        <Nav current={screen} onSelect={setScreen} />
+        <div className="main">
+          {screen === "dashboard" && day && (
+            <TopBar
+              range={{ kind, day, today, dayStartHour }}
+              level={level}
+              onKind={setKind}
+              onStep={(delta) => {
+                setDay(shiftDay(day, kind, delta));
+              }}
+              onToday={() => void loadToday(true, () => false)}
+              onLevel={setLevel}
+            />
+          )}
+          {error && <p className="error">{error}</p>}
+          {screen === "dashboard" && (
+            <Dashboard
+              kind={kind}
+              day={day}
+              isCurrent={
+                day !== null && today !== null && containsDay(day, kind, today)
+              }
+              level={level}
+            />
+          )}
+          {screen === "settings" && <SettingsScreen />}
+        </div>
       </div>
-    </div>
+    </ModulesProvider>
   );
 }
 

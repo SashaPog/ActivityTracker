@@ -476,7 +476,7 @@ R.15.7 (privacy as a module) was dropped in 6.0: privacy is always on (§6.7).
 - [x] **R.17.1 UI tests first (T1).** M. Tests for `useDashboardStats`, the dashboard and settings pages as they are today. Needs a test library and a simulated page: development packages only, not shipped.
   *Baseline:* none.
   *Done when:* polling, late answers, errors and a day change are covered; all tests green, `check:all` passes.
-- [ ] **R.17.2 Manifests and shell (A1, S2, S8, S11).** M. Each UI module is a folder with a manifest: navigation, settings page, cards. An ESLint rule stops one module from importing another.
+- [x] **R.17.2 Manifests and shell (A1, S2, S8, S11).** M. Each UI module is a folder with a manifest: navigation, settings page, cards. An ESLint rule stops one module from importing another.
   *Baseline:* −3: `StatusBox` (S2), `headerText` (S8), `TopBar` (S11).
   *Done when:* navigation, settings and dashboard contain no module name; a switched-off module disappears at once, and its old data stays visible; all tests green, `check:all` passes.
 - [ ] **R.17.3 Settings pages (A8, S1, S2, P4).** M. One hook for loading, saving and errors; one row component. *Changes:* a slider saves when it is released.

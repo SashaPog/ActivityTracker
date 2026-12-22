@@ -1,5 +1,6 @@
 import { useState } from "react";
-import { modulesSet, toApiError, type ModuleInfo } from "../api";
+import { modulesSet, toApiError } from "../api";
+import { useModules } from "../shell/ModulesContext";
 import { moduleNote } from "./moduleNote";
 
 /**
@@ -7,16 +8,13 @@ import { moduleNote } from "./moduleNote";
  * that can be turned off while the app runs. A switch works at once; time
  * that was recorded stays as it is.
  */
-export function ModulesPage(props: {
-  modules: ModuleInfo[];
-  onChange: (modules: ModuleInfo[]) => void;
-}) {
-  const { modules, onChange } = props;
+export function ModulesPage() {
+  const { modules, setModules } = useModules();
   const [error, setError] = useState<string | null>(null);
 
   const toggle = (key: string, on: boolean) => {
     setError(null);
-    modulesSet(key, on).then(onChange, (e: unknown) => {
+    modulesSet(key, on).then(setModules, (e: unknown) => {
       setError(toApiError(e).message);
     });
   };

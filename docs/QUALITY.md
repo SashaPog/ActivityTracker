@@ -68,6 +68,15 @@ Covers the UI, the scripts and, new in this step, the extension.
 
 Covers the app, the overlay and the extension's popup; `tokens.css` is where the values are. A missing size is added there (and in `docs/DESIGN.md`), after looking for one that fits. `stylelint-disable` comments have no effect.
 
+### UI modules (`app/src/modules/`)
+
+| Rule | Why |
+|---|---|
+| `no-restricted-imports` in `moduleWalls` (`eslint.config.js`): a file in `modules/<a>/` does not import `modules/<b>/` | A module can be switched off or removed without touching another (A1) |
+| The same rule outside `modules/`: only `modules/index.ts` may be imported | Nav, Settings and the dashboard know the list, not a module's files |
+
+What two modules need goes outside `modules/` (`shell/`, `dashboard/`, `settings/`, `api/`). A new module is a folder with a `manifest.ts(x)`, a line in `modules/index.ts` and its name in `UI_MODULES` of the config.
+
 ### Copies (jscpd)
 
 Any copy of **5 lines and 50 tokens** is a finding. Two copies in different crates or files count too. `browser-extension/tokens.css` is an allowed copy; a test keeps it equal (U9).

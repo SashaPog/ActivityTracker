@@ -8,40 +8,18 @@ import {
   trackingStatus,
   type TrackingStatus,
 } from "../api";
-import { icons } from "./icons";
-import { MORE_PAUSES, QUICK_PAUSE_MINUTES, statusView } from "./status";
+import { PauseMenu } from "./PauseMenu";
+import { statusView } from "./status";
+
 /** How often "N min left" is recomputed during a timed pause. */
 const TICK_MS = 10_000;
 
-/**
- * Tracking status and the Pause / Resume button (SPEC §9.1, task 3.7). The
- * pause button is split: a click pauses 15 min, its menu offers the other
- * tray lengths.
- */
-export function StatusBox() {
+/** What the box shows: the tracking status, AFK from `live`, and the clock. */
+function useTrackingStatus() {
   const [status, setStatus] = useState<TrackingStatus | null>(null);
   const [afk, setAfk] = useState(false);
   const [now, setNow] = useState(() => Date.now());
   const [error, setError] = useState<string | null>(null);
-  const [menuOpen, setMenuOpen] = useState(false);
-  const boxRef = useRef<HTMLDivElement>(null);
-
-  // Close the menu on a click outside the box or Escape.
-  useEffect(() => {
-    if (!menuOpen) return;
-    const onDown = (e: PointerEvent) => {
-      if (!boxRef.current?.contains(e.target as Node)) setMenuOpen(false);
-    };
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key === "Escape") setMenuOpen(false);
-    };
-    document.addEventListener("pointerdown", onDown);
-    document.addEventListener("keydown", onKey);
-    return () => {
-      document.removeEventListener("pointerdown", onDown);
-      document.removeEventListener("keydown", onKey);
-    };
-  }, [menuOpen]);
 
   useEffect(() => {
     let cancelled = false;
@@ -82,6 +60,45 @@ export function StatusBox() {
     };
   }, [timed]);
 
+  return { status, afk, now, error, setError };
+}
+
+/** Closes the menu on a click outside `ref` or Escape. */
+function useDismiss(
+  open: boolean,
+  ref: React.RefObject<HTMLElement | null>,
+  close: () => void,
+) {
+  useEffect(() => {
+    if (!open) return;
+    const onDown = (e: PointerEvent) => {
+      if (!ref.current?.contains(e.target as Node)) close();
+    };
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape") close();
+    };
+    document.addEventListener("pointerdown", onDown);
+    document.addEventListener("keydown", onKey);
+    return () => {
+      document.removeEventListener("pointerdown", onDown);
+      document.removeEventListener("keydown", onKey);
+    };
+  }, [open, ref, close]);
+}
+
+/**
+ * Tracking status and the Pause / Resume button (SPEC §9.1, task 3.7). The
+ * pause button is split: a click pauses 15 min, its menu offers the other
+ * tray lengths.
+ */
+export function StatusBox() {
+  const { status, afk, now, error, setError } = useTrackingStatus();
+  const [menuOpen, setMenuOpen] = useState(false);
+  const boxRef = useRef<HTMLDivElement>(null);
+  useDismiss(menuOpen, boxRef, () => {
+    setMenuOpen(false);
+  });
+
   if (status === null) {
     return error ? <div className="status-box error">{error}</div> : null;
   }
@@ -110,46 +127,15 @@ export function StatusBox() {
           Resume
         </button>
       ) : (
-        <div className="split-button">
-          <button
-            type="button"
-            className="control split-main"
-            onClick={() => {
-              run(trackingPause(QUICK_PAUSE_MINUTES));
-            }}
-          >
-            Pause {QUICK_PAUSE_MINUTES} min
-          </button>
-          <button
-            type="button"
-            className="control icon split-more"
-            aria-label="More pause lengths"
-            aria-haspopup="menu"
-            aria-expanded={menuOpen}
-            onClick={() => {
-              setMenuOpen((o) => !o);
-            }}
-          >
-            {icons.more}
-          </button>
-          {menuOpen && (
-            <ul className="menu split-menu" role="menu">
-              {MORE_PAUSES.map(({ label, minutes }) => (
-                <li key={label} role="none">
-                  <button
-                    type="button"
-                    role="menuitem"
-                    onClick={() => {
-                      run(trackingPause(minutes));
-                    }}
-                  >
-                    {label}
-                  </button>
-                </li>
-              ))}
-            </ul>
-          )}
-        </div>
+        <PauseMenu
+          open={menuOpen}
+          onToggle={() => {
+            setMenuOpen((o) => !o);
+          }}
+          onPause={(minutes) => {
+            run(trackingPause(minutes));
+          }}
+        />
       )}
       {error && <div className="status-error">{error}</div>}
     </div>

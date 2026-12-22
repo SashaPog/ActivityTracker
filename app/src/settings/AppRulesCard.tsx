@@ -4,7 +4,6 @@ import {
   appsList,
   appUpdate,
   toApiError,
-  type AfkThresholds,
   type AppInfo,
   type AppKind,
   type PassivePolicy,
@@ -16,6 +15,7 @@ import {
   POLICY_LABELS,
 } from "./appRules";
 import { SecondsField } from "./SecondsField";
+import { useSettingsStore } from "./SettingsStore";
 
 const PAGE = 20;
 const KINDS: AppKind[] = ["app", "browser", "game", "system"];
@@ -25,7 +25,8 @@ const POLICIES: PassivePolicy[] = ["all", "mic_only", "none"];
  * Settings → Tracking → Apps (task 5.5, SPEC §4.2): each seen app's kind,
  * AFK threshold and passive policy. `afk` reloads the inherited values.
  */
-export function AppRulesCard({ afk }: { afk: AfkThresholds | null }) {
+export function AppRulesCard() {
+  const { settings: afk } = useSettingsStore();
   const [apps, setApps] = useState<AppInfo[] | null>(null);
   const [query, setQuery] = useState("");
   const [shown, setShown] = useState(PAGE);

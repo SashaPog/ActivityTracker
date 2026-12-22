@@ -4,11 +4,20 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { ApiError, type ModuleInfo } from "../api";
 import { ModulesPage } from "./ModulesPage";
 
-const modulesSet = vi.hoisted(() => vi.fn());
+const { modulesSet, state } = vi.hoisted(() => ({
+  modulesSet: vi.fn(),
+  state: { modules: [] as ModuleInfo[], setModules: vi.fn() },
+}));
+vi.mock("../shell/ModulesContext", () => ({ useModules: () => state }));
 vi.mock("../api", async (importActual) => ({
   ...(await importActual<typeof import("../api")>()),
   modulesSet,
 }));
+
+const show = (modules: ModuleInfo[]) => {
+  state.modules = modules;
+  return render(<ModulesPage />);
+};
 
 const mod = (key: string, over: Partial<ModuleInfo> = {}): ModuleInfo => ({
   key,
@@ -26,15 +35,10 @@ afterEach(() => {
 
 describe("ModulesPage", () => {
   it("lists a switch per module with the reason of a blocked one", () => {
-    render(
-      <ModulesPage
-        modules={[
-          mod("video"),
-          mod("sound", { in_effect: false, blocked_by: "Video" }),
-        ]}
-        onChange={() => undefined}
-      />,
-    );
+    show([
+      mod("video"),
+      mod("sound", { in_effect: false, blocked_by: "Video" }),
+    ]);
     expect(screen.getAllByRole("checkbox")).toHaveLength(2);
     expect(screen.getByText(/it needs Video/)).toBeTruthy();
   });
@@ -42,18 +46,17 @@ describe("ModulesPage", () => {
   it("sends the switch and hands the new list to the parent", async () => {
     const next = [mod("video", { chosen: false, in_effect: false })];
     modulesSet.mockResolvedValue(next);
-    const onChange = vi.fn();
-    render(<ModulesPage modules={[mod("video")]} onChange={onChange} />);
+    show([mod("video")]);
     fireEvent.click(screen.getByLabelText(/VIDEO/));
     expect(modulesSet).toHaveBeenCalledWith("video", false);
     await vi.waitFor(() => {
-      expect(onChange).toHaveBeenCalledWith(next);
+      expect(state.setModules).toHaveBeenCalledWith(next);
     });
   });
 
   it("shows the error of a failed switch", async () => {
     modulesSet.mockRejectedValue(new ApiError("unknown", "cannot stop"));
-    render(<ModulesPage modules={[mod("video")]} onChange={() => undefined} />);
+    show([mod("video")]);
     fireEvent.click(screen.getByLabelText(/VIDEO/));
     expect(await screen.findByText("cannot stop")).toBeTruthy();
   });

@@ -1,4 +1,4 @@
-import type { WidgetId, Widgets } from "../api";
+import type { WidgetId, Widgets } from "../../api";
 
 /** One item checkbox of a widget, with the widgets it would store. */
 export interface ItemToggle {

@@ -1,0 +1,17 @@
+import type { Manifest } from "../shell/manifest";
+import { background } from "./background/manifest";
+import { browser } from "./browser/manifest";
+import { core } from "./core/manifest";
+import { overlay } from "./overlay/manifest";
+
+/**
+ * Every UI module. Nav, Settings and the dashboard go through this list;
+ * only the modules know their own cards and pages. One module never imports
+ * another (an ESLint rule, `docs/QUALITY.md`).
+ */
+export const MANIFESTS: readonly Manifest[] = [
+  core,
+  browser,
+  background,
+  overlay,
+];

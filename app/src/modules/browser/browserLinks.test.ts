@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import type { BrowserLink } from "../api";
+import type { BrowserLink } from "../../api";
 import { linkRows, outdatedExtensions } from "./browserLinks";
 
 const NOW = 1_000_000;

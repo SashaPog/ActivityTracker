@@ -12,6 +12,58 @@ import tseslint from "typescript-eslint";
 
 const counted = { skipBlankLines: true, skipComments: true };
 
+/** The UI modules: one folder each in `app/src/modules/` (task R.17.2). */
+const UI_MODULES = ["core", "browser", "background", "overlay"];
+
+/**
+ * A UI module never imports another module; the shell (nav, settings, the
+ * dashboard) reaches them only through `src/modules/index.ts`. Shared parts
+ * live outside `modules/`.
+ */
+function moduleWalls() {
+  const inModules = UI_MODULES.map((name) => ({
+    files: [`**/src/modules/${name}/**/*.{ts,tsx}`],
+    rules: {
+      "no-restricted-imports": [
+        "error",
+        {
+          patterns: [
+            {
+              group: UI_MODULES.filter((o) => o !== name).flatMap((o) => [
+                `**/modules/${o}`,
+                `**/modules/${o}/**`,
+                `../${o}`,
+                `../${o}/**`,
+              ]),
+              message:
+                "A UI module does not import another module: move what both need out of src/modules/ (docs/QUALITY.md).",
+            },
+          ],
+        },
+      ],
+    },
+  }));
+  const outside = {
+    files: ["**/src/**/*.{ts,tsx}"],
+    ignores: ["**/src/modules/**"],
+    rules: {
+      "no-restricted-imports": [
+        "error",
+        {
+          patterns: [
+            {
+              group: ["**/modules/*/**"],
+              message:
+                "Go through src/modules/index.ts: the shell does not know a module's files.",
+            },
+          ],
+        },
+      ],
+    },
+  };
+  return [...inModules, outside];
+}
+
 export default tseslint.config(
   {
     ignores: [
@@ -92,5 +144,6 @@ export default tseslint.config(
       "sonarjs/no-duplicate-string": "off",
     },
   },
+  ...moduleWalls(),
   prettier,
 );

@@ -1,16 +1,20 @@
 // @vitest-environment jsdom
 import { cleanup, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import type { Live } from "../api";
+import type { Live, ModuleInfo } from "../api";
 import { Dashboard } from "./Dashboard";
 import type { ShownStats } from "./live";
 
 const mocks = vi.hoisted(() => ({
+  modules: { current: [] as ModuleInfo[] },
   hook: vi.fn(),
   settingsGet: vi.fn(),
   liveSetDetail: vi.fn(),
 }));
 
+vi.mock("../shell/ModulesContext", () => ({
+  useModules: () => ({ modules: mocks.modules.current, setModules: vi.fn() }),
+}));
 vi.mock("./useDashboardStats", () => ({
   TOP_SITES: 4,
   useDashboardStats: mocks.hook,
@@ -83,6 +87,7 @@ const show = (props: Partial<Parameters<typeof Dashboard>[0]> = {}) =>
   );
 
 beforeEach(() => {
+  mocks.modules.current = [];
   mocks.settingsGet.mockResolvedValue({ "dashboard.show_seconds": true });
   mocks.liveSetDetail.mockResolvedValue(undefined);
 });
@@ -190,5 +195,47 @@ describe("Dashboard", () => {
     unmount();
     show({ isCurrent: false });
     expect(screen.queryByLabelText("Now")).toBeNull();
+  });
+
+  describe("with a module switched off", () => {
+    const off = (key: string): ModuleInfo => ({
+      key,
+      name: key,
+      chosen: false,
+      in_effect: false,
+      blocked_by: null,
+    });
+
+    it("drops the card of a module that is off while it holds no time", () => {
+      mocks.modules.current = [off("browser"), off("background")];
+      const stats = shown();
+      stats.blocks.browser = times(0);
+      hookReturns(stats);
+      show();
+      const blocks = text(screen.getByLabelText("Blocks"));
+      expect(blocks).not.toContain("Browser");
+      expect(blocks).toContain("Apps");
+    });
+
+    it("keeps its card while the range still holds its old time", () => {
+      mocks.modules.current = [off("browser"), off("background")];
+      hookReturns(shown({ background: { range, watch_ms: MIN, audio_ms: 0 } }));
+      show();
+      expect(text(screen.getByLabelText("Blocks"))).toContain("Browser");
+      expect(screen.getByLabelText("Background")).toBeTruthy();
+    });
+
+    it("brings the card back when the module is on again", () => {
+      mocks.modules.current = [off("browser")];
+      const stats = shown();
+      stats.blocks.browser = times(0);
+      hookReturns(stats);
+      const { unmount } = show();
+      expect(text(screen.getByLabelText("Blocks"))).not.toContain("Browser");
+      unmount();
+      mocks.modules.current = [{ ...off("browser"), in_effect: true }];
+      show();
+      expect(text(screen.getByLabelText("Blocks"))).toContain("Browser");
+    });
   });
 });

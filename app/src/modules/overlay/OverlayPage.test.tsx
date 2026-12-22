@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { ApiError, type OverlaySettings, type OverlayStatus } from "../api";
+import { ApiError, type OverlaySettings, type OverlayStatus } from "../../api";
 import { OverlayPage } from "./OverlayPage";
 
 const mocks = vi.hoisted(() => ({
@@ -10,8 +10,8 @@ const mocks = vi.hoisted(() => ({
   overlayMoveStart: vi.fn(),
   onOverlayChanged: vi.fn(),
 }));
-vi.mock("../api", async (importActual) => ({
-  ...(await importActual<typeof import("../api")>()),
+vi.mock("../../api", async (importActual) => ({
+  ...(await importActual<typeof import("../../api")>()),
   ...mocks,
 }));
 

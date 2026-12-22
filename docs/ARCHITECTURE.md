@@ -186,10 +186,11 @@ The overlay and stats read their own settings from the database when needed. The
 
 ## 8. UI
 
-- **`App.tsx`** holds the screen, range and level. It renders the dashboard or Settings by a condition; there is no router.
-- **`Dashboard.tsx`** uses `useDashboardStats` (five queries in parallel, plus the live part) and lays out a fixed set of cards.
-- **`SettingsScreen`** has four hand-written sections: General, Tracking, Overlay, Data.
-- **`Nav.tsx`** has a fixed item list; Timeline, Reports, Categories and Privacy are disabled.
+- **`App.tsx`** holds the screen, range and level. It renders the dashboard or Settings by a condition; there is no router. `ModulesProvider` (`shell/ModulesContext.tsx`) loads the Modules rows once, so every screen follows a switch at once.
+- **UI modules** are folders in `src/modules/` (`core`, `browser`, `background`, `overlay`), each with a `manifest`: nav entries, Settings pages, cards on a Settings page and dashboard cards (`shell/manifest.ts`). `modules/index.ts` lists them. A module is *in effect* when its Rust module is (`shell/modules.ts`, `isOn`); nav, Settings and the dashboard take what the manifests of the modules in effect bring. A dashboard card of a module that is off stays while the range holds its time (`hasData`). An ESLint rule (`moduleWalls` in `eslint.config.js`) stops a module from importing another, and the shell from importing anything of a module but `modules/index.ts`.
+- **`Dashboard.tsx`** uses `useDashboardStats` (five queries in parallel, plus the live part), hands every card one `CardContext` and draws the cards by area (`summary`, `blocks`, `timeline`, `after`).
+- **`SettingsScreen`** lists the pages of the manifests; a page without a component is made of the cards that name it (Tracking). `SettingsProvider` loads the settings once for the cards of a page.
+- **`Nav.tsx`** goes through the manifests' nav entries; Timeline, Reports, Categories and Privacy are disabled.
 - **`overlay/`** is a separate, small bundle that only listens to `overlay` events.
 - **`api/`** holds one typed wrapper per command. Its types (`generated.ts`) are generated from the Rust DTOs.
 
