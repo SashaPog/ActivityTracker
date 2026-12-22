@@ -6,7 +6,7 @@
 use tauri::Wry;
 use tauri::ipc::Invoke;
 
-use crate::{autostart, browser, commands, live, overlay, settings, tracking};
+use crate::{autostart, browser, commands, live, modules, overlay, settings, tracking};
 
 pub fn commands() -> impl Fn(Invoke<Wry>) -> bool + Send + Sync + 'static {
     tauri::generate_handler![
@@ -19,6 +19,8 @@ pub fn commands() -> impl Fn(Invoke<Wry>) -> bool + Send + Sync + 'static {
         live::live_now,
         commands::stats_strips,
         commands::stats_current_day,
+        modules::modules_get,
+        modules::modules_set,
         settings::settings_get,
         settings::settings_set,
         commands::apps::app_set_kind,

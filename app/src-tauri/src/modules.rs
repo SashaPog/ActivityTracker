@@ -1,0 +1,178 @@
+//! The module host (AUDIT A1, task R.15.2): what the owner chose for each
+//! module, what is in effect, and the two commands of the Modules page. The
+//! choice of each module is stored; the table and the rules are in
+//! `tracker_base::modules`. The services that start and stop come with the
+//! modules' own tasks: [`apply`] is where they plug in.
+
+use rusqlite::Connection;
+use serde::Serialize;
+use tauri::{AppHandle, Manager};
+use tracker_base::modules::{
+    ModuleDef, ModuleId, ModuleSet, Step, TABLE, in_effect, missing_need, switch_steps,
+};
+use tracker_store::settings::module_setting;
+
+use crate::Tracker;
+use crate::commands::{CmdResult, CommandError, blocking};
+
+/// One row of the Modules page.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+#[cfg_attr(test, derive(ts_rs::TS), ts(rename = "ModuleInfo"))]
+pub struct ModuleDto {
+    pub key: String,
+    pub name: String,
+    /// What the owner chose.
+    pub chosen: bool,
+    /// What is running: chosen, and everything it needs is running.
+    pub in_effect: bool,
+    /// The name of the first need that is off; the reason the switch is
+    /// greyed out.
+    pub blocked_by: Option<String>,
+}
+
+/// What the owner chose: the stored switches, and for the overlay its own
+/// `overlay.enabled`.
+fn chosen(conn: &Connection) -> CmdResult<ModuleSet> {
+    let mut set = ModuleSet::EMPTY;
+    for def in &TABLE {
+        let on = match module_setting(def.id) {
+            Some(setting) => setting.read(conn)?,
+            None => tracker_overlay::settings::load(conn)?.enabled,
+        };
+        set = set.with(def.id, on);
+    }
+    Ok(set)
+}
+
+/// The rows of the page: the modules that have a switch at run time.
+fn rows(chosen: ModuleSet) -> Vec<ModuleDto> {
+    rows_of(TABLE.iter().filter(|d| d.switchable), chosen)
+}
+
+fn rows_of<'a>(defs: impl Iterator<Item = &'a ModuleDef>, chosen: ModuleSet) -> Vec<ModuleDto> {
+    let effect = in_effect(chosen);
+    let row = |d: &ModuleDef| ModuleDto {
+        key: d.key.to_owned(),
+        name: d.name.to_owned(),
+        chosen: chosen.contains(d.id),
+        in_effect: effect.contains(d.id),
+        blocked_by: missing_need(d.id, effect).map(|n| n.def().name.to_owned()),
+    };
+    defs.map(row).collect()
+}
+
+/// The module with this switch, if the page may change it.
+fn switchable(key: &str) -> CmdResult<ModuleId> {
+    let found = TABLE.iter().find(|d| d.key == key && d.switchable);
+    found
+        .map(|d| d.id)
+        .ok_or_else(|| CommandError::InvalidArgument("no such module switch".into()))
+}
+
+/// Stores the choice for `id` and returns the modules in effect before and
+/// after.
+fn choose(conn: &Connection, id: ModuleId, on: bool) -> CmdResult<(ModuleSet, ModuleSet)> {
+    let before = chosen(conn)?;
+    let setting = module_setting(id)
+        .ok_or_else(|| CommandError::InvalidArgument("this module has its own switch".into()))?;
+    setting.write(conn, on)?;
+    Ok((in_effect(before), in_effect(before.with(id, on))))
+}
+
+/// Does each step, in order. Nothing is run here yet; a module's own task
+/// adds its service to the match.
+fn apply(steps: &[Step]) {
+    for step in steps {
+        tracing::info!(module = %step.id, on = step.on, "module switched");
+    }
+}
+
+/// The modules with a switch, with what is chosen and what is in effect.
+#[tauri::command]
+pub async fn modules_get(app: AppHandle) -> CmdResult<Vec<ModuleDto>> {
+    blocking(app, |app| {
+        let tracker = app.state::<Tracker>();
+        let conn = tracker.live_reader()?;
+        Ok(rows(chosen(&conn)?))
+    })
+    .await
+}
+
+/// Switches the module `key` on or off, now, and returns the new rows.
+#[tauri::command]
+pub async fn modules_set(app: AppHandle, key: String, on: bool) -> CmdResult<Vec<ModuleDto>> {
+    blocking(app, move |app| {
+        let id = switchable(&key)?;
+        let tracker = app.state::<Tracker>();
+        let (before, after) = tracker.change(|conn| choose(conn, id, on))?;
+        apply(&switch_steps(before, after));
+        let conn = tracker.live_reader()?;
+        Ok(rows(chosen(&conn)?))
+    })
+    .await
+}
+
+#[cfg(test)]
+mod tests {
+    use tracker_store::open_in_memory;
+
+    use super::*;
+
+    #[test]
+    fn a_database_from_before_has_everything_on_that_was_on() {
+        let conn = open_in_memory().expect("db");
+        let set = chosen(&conn).expect("read");
+        // Today's overlay switch is off by default, all the others are on.
+        assert_eq!(set, ModuleSet::all().with(ModuleId::Overlay, false));
+        tracker_overlay::settings::SETTINGS
+            .iter()
+            .find(|s| s.key() == "overlay.enabled")
+            .expect("in the table")
+            .write_json(&conn, true.into())
+            .expect("write");
+        assert_eq!(chosen(&conn).expect("read"), ModuleSet::all());
+    }
+
+    #[test]
+    fn a_choice_is_kept_and_the_effect_follows_the_needs() {
+        let conn = open_in_memory().expect("db");
+        let (before, after) = choose(&conn, ModuleId::Sound, false).expect("choose");
+        assert!(before.contains(ModuleId::Background) && !after.contains(ModuleId::Background));
+        // Background was never switched off: the choice stays, the effect
+        // comes back with Sound.
+        let set = chosen(&conn).expect("read");
+        assert!(set.contains(ModuleId::Background) && !set.contains(ModuleId::Sound));
+        let (_, back) = choose(&conn, ModuleId::Sound, true).expect("choose");
+        assert!(back.contains(ModuleId::Background));
+    }
+
+    #[test]
+    fn the_overlay_has_no_switch_here() {
+        let conn = open_in_memory().expect("db");
+        let e = choose(&conn, ModuleId::Overlay, true).expect_err("refused");
+        assert_eq!(e.code(), "invalid_argument");
+    }
+
+    #[test]
+    fn only_modules_with_a_switch_are_listed_and_only_those_can_be_set() {
+        assert!(TABLE.iter().filter(|d| d.switchable).count() == rows(ModuleSet::all()).len());
+        for def in TABLE.iter().filter(|d| !d.switchable) {
+            assert!(switchable(def.key).is_err(), "{}", def.key);
+        }
+        assert!(switchable("no_such_module").is_err());
+    }
+
+    #[test]
+    fn a_row_tells_what_is_chosen_what_runs_and_what_blocks_it() {
+        let chosen = ModuleSet::all().with(ModuleId::Browser, false);
+        let all = rows_of(TABLE.iter(), chosen);
+        let video = all.iter().find(|r| r.key == "video").expect("row");
+        assert!(video.chosen && !video.in_effect);
+        assert_eq!(video.blocked_by.as_deref(), Some("Browser"));
+        let browser = all.iter().find(|r| r.key == "browser").expect("row");
+        assert!(!browser.chosen && !browser.in_effect);
+        assert_eq!(browser.blocked_by, None);
+        let sound = all.iter().find(|r| r.key == "sound").expect("row");
+        assert!(sound.in_effect, "sound only uses the browser");
+    }
+}

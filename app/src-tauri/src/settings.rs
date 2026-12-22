@@ -67,6 +67,7 @@ mod tests {
 
     use rusqlite::OptionalExtension;
     use serde_json::json;
+    use tracker_base::modules::{ModuleId, TABLE};
     use tracker_store::open_in_memory;
 
     use super::*;
@@ -131,6 +132,17 @@ mod tests {
             case("app.last_version", json!(null), versions, &["5"]),
             case("url.query_allowlist", json!({}), lists, &["[1]", "null"]),
         ]
+        .into_iter()
+        .chain(module_cases())
+        .collect()
+    }
+
+    /// Every module has a switch, on if never chosen (an upgrade).
+    fn module_cases() -> Vec<Case> {
+        let keys = TABLE.iter().filter(|d| d.id != ModuleId::Overlay);
+        let keys = keys.map(|d| &*Box::leak(format!("modules.{}", d.key).into_boxed_str()));
+        keys.map(|key| case(key, json!(true), BOOL, NO_BOOL))
+            .collect()
     }
 
     fn overlay_cases() -> Vec<Case> {
@@ -318,6 +330,13 @@ mod tests {
                 "tracking.paused_until_ms",
                 "app.last_version",
                 "url.query_allowlist",
+                "modules.browser",
+                "modules.video",
+                "modules.sound",
+                "modules.microphone",
+                "modules.fullscreen",
+                "modules.gamepad",
+                "modules.background",
                 "overlay.items"
             ]
         );

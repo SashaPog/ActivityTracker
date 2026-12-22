@@ -12,6 +12,8 @@ pub const COMMANDS: &[&str] = &[
     "data_info",
     "live_now",
     "live_set_detail",
+    "modules_get",
+    "modules_set",
     "overlay_get",
     "overlay_move_end",
     "overlay_move_start",

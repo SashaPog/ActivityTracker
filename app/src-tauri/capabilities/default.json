@@ -16,6 +16,8 @@
     "allow-data-info",
     "allow-live-now",
     "allow-live-set-detail",
+    "allow-modules-get",
+    "allow-modules-set",
     "allow-overlay-get",
     "allow-overlay-move-start",
     "allow-overlay-set",

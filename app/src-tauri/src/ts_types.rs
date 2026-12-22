@@ -17,6 +17,7 @@ use crate::commands::{
     TopKeyDto,
 };
 use crate::live::LiveDto;
+use crate::modules::ModuleDto;
 use crate::overlay::{OverlayDto, OverlayStatusDto};
 use crate::tracking::TrackingStatusDto;
 
@@ -80,7 +81,7 @@ fn generate() -> String {
     // hold follow by themselves.
     visit!(types:
         AppDto, AutostartDto, BackgroundDto, BlockArg, BlocksDto,
-        BrowserStatusDto, DataInfoDto, DetailDto, LiveDto, OverlayDto, OverlayStatusDto,
+        BrowserStatusDto, DataInfoDto, DetailDto, LiveDto, ModuleDto, OverlayDto, OverlayStatusDto,
         RangeArg, StripsDto, SummaryDto, TopDto, TopKeyDto, TrackingStatusDto,
     );
     types.decls.insert("Settings".into(), settings());

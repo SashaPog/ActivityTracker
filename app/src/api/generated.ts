@@ -236,6 +236,24 @@ export type LiveRow = { key: string, used_ms: number, current: boolean, };
 export type LiveTotals = { active_ms: number, passive_ms: number, afk_ms: number, pending_ms: number, away_ms: number, desktop_ms: number, };
 
 /**
+ * One row of the Modules page.
+ */
+export type ModuleInfo = { key: string, name: string, 
+/**
+ * What the owner chose.
+ */
+chosen: boolean, 
+/**
+ * What is running: chosen, and everything it needs is running.
+ */
+in_effect: boolean, 
+/**
+ * The name of the first need that is off; the reason the switch is
+ * greyed out.
+ */
+blocked_by: string | null, };
+
+/**
  * What is in front, tagged by `type`; only names, never titles.
  */
 export type NowLabel = { "type": "app", name: string, } | { "type": "alias", name: string, } | { "type": "private" } | { "type": "desktop" } | { "type": "away", reason: AwayReason, };

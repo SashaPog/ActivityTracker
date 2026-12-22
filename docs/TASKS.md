@@ -441,7 +441,7 @@ With every module on, nothing changes.
 - [x] **R.15.1 Memory and CPU (P9).** S. Measure a release build, with and without sound, microphone, gamepad and background sampling.
   *Baseline:* none.
   *Done when:* the numbers are in `docs/PERF.md` and compared with the budgets; all tests green, `check:all` passes.
-- [ ] **R.15.2 Module table and host (A1).** M. The table with needs and uses, the function that computes what is in effect, `modules.<id>` in the settings table, the order of switching, and a Modules page in Settings. A module appears there when its task below is done.
+- [x] **R.15.2 Module table and host (A1).** M. The table with needs and uses, the function that computes what is in effect, `modules.<id>` in the settings table, the order of switching, and a Modules page in Settings. A module appears there when its task below is done.
   *Baseline:* none.
   *Done when:* the function is tested for every combination of choices; an upgrade leaves everything on that was on; all tests green, `check:all` passes.
 - [ ] **R.15.3 Sources: sound, microphone, fullscreen, gamepad (A1, D3, S7).** M. A heartbeat carries signal bits. **Sound** and **Microphone** are two modules with two switches. Sound off also ignores the sound a browser tab reports; Microphone off means a call no longer counts as passive.

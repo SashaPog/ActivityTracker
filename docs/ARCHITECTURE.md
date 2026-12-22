@@ -43,7 +43,7 @@ flowchart LR
 
 | Unit | Role | Depends on |
 |---|---|---|
-| `crates/tracker-base` | What all share: model, clock, traits, rules for sites and browsers, errors, log file | `thiserror`, `tracing` |
+| `crates/tracker-base` | What all share: model, clock, traits, the module table and what is in effect (`modules`), rules for sites and browsers, errors, log file | `thiserror`, `tracing` |
 | `crates/tracker-store` | SQLite: schema, migrations, reads and writes of rows, settings, backup | `tracker-base`, `rusqlite`, `chrono`, `serde` |
 | `crates/tracker-stats` | Queries over the stored segments, live time on top | `tracker-base`, `tracker-store` |
 | `crates/tracker-signals` | The logic behind sound, gamepad, input and covered windows, and the background stage; no Win32 | `tracker-base` |

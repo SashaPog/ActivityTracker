@@ -10,6 +10,7 @@ pub mod flavour;
 pub mod live;
 pub mod logging;
 pub mod model;
+pub mod modules;
 pub mod pause;
 pub mod source;
 pub mod stage;

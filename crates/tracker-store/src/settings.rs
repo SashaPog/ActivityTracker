@@ -6,6 +6,7 @@ use std::collections::BTreeMap;
 use rusqlite::Connection;
 use serde::{Deserialize, Deserializer, Serialize, Serializer};
 use tracker_base::model::AppKind;
+use tracker_base::modules::ModuleId;
 use tracker_base::pause::Pause;
 
 use crate::Result;
@@ -29,7 +30,50 @@ pub static SETTINGS: &[&dyn AnySetting] = &[
     &LAST_VERSION,
     &POPUP_SHOW_SECONDS,
     &QUERY_ALLOWLIST,
+    &MODULE_BROWSER,
+    &MODULE_VIDEO,
+    &MODULE_SOUND,
+    &MODULE_MICROPHONE,
+    &MODULE_FULLSCREEN,
+    &MODULE_GAMEPAD,
+    &MODULE_BACKGROUND,
 ];
+
+/// What the owner chose for each module that has a switch of its own, on
+/// unless said otherwise, so that an upgrade leaves everything on that was
+/// on. Only the module host writes them (task R.15.2). The overlay keeps
+/// `overlay.enabled`.
+pub static MODULE_BROWSER: Setting<bool> = module_switch("modules.browser");
+pub static MODULE_VIDEO: Setting<bool> = module_switch("modules.video");
+pub static MODULE_SOUND: Setting<bool> = module_switch("modules.sound");
+pub static MODULE_MICROPHONE: Setting<bool> = module_switch("modules.microphone");
+pub static MODULE_FULLSCREEN: Setting<bool> = module_switch("modules.fullscreen");
+pub static MODULE_GAMEPAD: Setting<bool> = module_switch("modules.gamepad");
+pub static MODULE_BACKGROUND: Setting<bool> = module_switch("modules.background");
+
+const fn module_switch(key: &'static str) -> Setting<bool> {
+    Setting {
+        key,
+        module: CORE,
+        writer: Writer::App,
+        default: || true,
+        check: any,
+    }
+}
+
+/// The switch of `id` in the table, `None` for the overlay.
+pub fn module_setting(id: ModuleId) -> Option<&'static Setting<bool>> {
+    Some(match id {
+        ModuleId::Browser => &MODULE_BROWSER,
+        ModuleId::Video => &MODULE_VIDEO,
+        ModuleId::Sound => &MODULE_SOUND,
+        ModuleId::Microphone => &MODULE_MICROPHONE,
+        ModuleId::Fullscreen => &MODULE_FULLSCREEN,
+        ModuleId::Gamepad => &MODULE_GAMEPAD,
+        ModuleId::Background => &MODULE_BACKGROUND,
+        ModuleId::Overlay => return None,
+    })
+}
 
 /// The hour the day starts at (SPEC §5.2).
 pub static DAY_START_HOUR: Setting<u32> = Setting {

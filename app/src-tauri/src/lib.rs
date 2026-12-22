@@ -6,6 +6,7 @@ mod browser;
 mod commands;
 mod handler;
 mod live;
+mod modules;
 mod overlay;
 mod settings;
 #[cfg(windows)]
