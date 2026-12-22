@@ -523,7 +523,7 @@ R.15.7 (privacy as a module) was dropped in 6.0: privacy is always on (§6.7).
 
 Then the owner reads the guide (no task).
 
-- [ ] **R.19.4 Release 0.5.2** (owner, Dec 13). Per `docs/RELEASE.md`. **Before installing it, the owner runs dev next to prod (0.5.1) for a few hours and compares the totals** (moved from R.14.5; owner, Dec 22).
+- [ ] **R.19.4 Release 0.5.2** (owner, Dec 13). Per `docs/RELEASE.md`. **Before installing it, the owner puts prod back to 0.5.0, runs dev next to it for a few hours and compares the totals** (moved from R.14.5; owner, Dec 22). Steps, with the real database put aside first: `docs/RELEASE.md`.
   *Baseline:* none.
   *Done when:* the checklist is reported point by point; every module can be switched off and on in the installed app.
 

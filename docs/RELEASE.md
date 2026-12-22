@@ -39,9 +39,29 @@ and others already run older ones. So step 6 below is part of every release.
 
 **Only for 0.5.2**, before step 9 (owner, Dec 13, moved here from 0.5.1 on
 Dec 22): run dev (`pnpm tauri dev`) next to prod for a few hours, then compare
-the totals of those hours in both dashboards. Prod still has 0.5.1 then, so this
-compares the code before and after steps 5–8. Browser time can differ: each
-flavour needs its own extension.
+the totals of those hours in both dashboards. For this test prod goes back to
+0.5.0 (owner, Dec 22), so it compares the code from before the refactor with the
+code after all of it. Browser time can differ: each flavour needs its own
+extension. The live totals may differ for a few seconds (R.12.7).
+
+0.5.0 can't open the DB of 0.5.1 (migration 003), so the real DB is put aside:
+
+1. Quit the app and dev. Move `tracker.db`, `tracker.db-wal` and
+   `tracker.db-shm` together to a folder **outside** the data folder. This is
+   the real history; nothing below touches it.
+2. Copy `backups\tracker-0.5.0-20261213-210504.db` to `tracker.db`. Not an empty
+   DB: this one has the settings and privacy rules of that day. Rules added
+   later are missing, so add them again before browsing.
+3. Install `releases/0.5.0/`; if the setup offers to delete the app data, leave
+   that off. Start it.
+4. `pnpm db:copy-prod`, so dev starts with the same history, settings and rules.
+   Then `pnpm tauri dev`, and use the PC for a few hours.
+5. Compare the totals of those hours.
+6. Quit both. Move the three test files aside, put the three files of step 1
+   back, and install the new release. Check that the days up to step 1 are
+   there and "Start with Windows" is on (F.1.2).
+
+The hours of the test are only in the test DB, not in the real history.
 
 ## Shareable release (every release)
 
