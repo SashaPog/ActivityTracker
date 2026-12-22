@@ -1,0 +1,55 @@
+/* Version 2 "Ledger": the calm look (<html data-calm>). One strong number per
+   screen; everything else steps back to regular weight and grey. Color is
+   left to states and categories, frames appear under the mouse. */
+:root[data-calm] { --title: 500 17px var(--font-display); --number: 500 20px var(--font-display); }
+
+/* one voice: names and times in the same regular weight */
+[data-calm] .title { font-size: 26px; font-weight: 600; }
+[data-calm] .main :is(.card-title, .hl-v, .stat-facts b) { font: var(--title); }
+[data-calm] .main .card .big:not(.summary) { font: var(--number); color: var(--text-secondary); }
+[data-calm] .main .cats-wrap .co-card .co-time { font: 400 15px var(--font-body); color: var(--text); }
+[data-calm] .main :is(.tl-row .name, .tl-row .time, .sum td, .share-row b, .focus-row b, .rep-row b, .book strong, .book-what b, .bh-row strong, .bh-what b, .rail-note b, .rail-list b, .co-name, .cat-name, .set-row b, .widget-row b, .lg-val, .bg-vals b, .kv b, .delta, .most b) { font-weight: 400; }
+[data-calm] .main :is(.tl-row, .share-row, .rep-row, .book-what b, .bh-row, .co-name) { font-size: 15px; }
+[data-calm] .main .tl-row .time { color: var(--text); }
+[data-calm] .main .tl-row.now :is(.name, .time) { color: var(--now-text); }
+[data-calm] .bg-vals b { font: 400 15px var(--font-body); }
+
+/* the summary: the meaning of a state is in its tooltip */
+[data-calm] .lead h2 { font: var(--title); color: var(--muted); }
+[data-calm] .lead-num { margin-bottom: 14px; font-weight: 600; }
+[data-calm] .lead .most { font-size: 15px; color: var(--muted); }
+[data-calm] .sum small, [data-calm] .main .block .sub:not([data-live]) { display: none; }
+[data-calm] .sum :is(th, td) { padding-block: 6px; font-size: 15px; }
+[data-calm] .sum-bar i { height: 6px; }
+
+/* bars without a rail behind them, icons and letters without color */
+[data-calm] .main .tl-row .bar { height: 3px; background: none; }
+[data-calm] .main .tl-row:not(.now) .bar i { background: var(--track-strong); }
+[data-calm] .main .tile { filter: grayscale(1) opacity(.75); }
+[data-calm] .main .block .card-title svg, [data-calm] .donut { display: none; }
+
+/* frames only under the mouse */
+[data-calm] .main :is(.lg-body, .set-body, .book-parts, .stack, .lg-body > .grid) > .card:nth-child(n) { padding-block: 26px 28px; background: var(--card); }
+[data-calm] .main .seg { border-color: transparent; background: none; }
+[data-calm] .main .seg button[aria-pressed="true"] { font-weight: 500; }
+[data-calm] .main .btn:not(.primary) { border-color: transparent; }
+[data-calm] .main .btn:not(.primary, :disabled) { color: var(--muted-control); }
+[data-calm] .main .btn:not(.primary):hover:not(:disabled) { color: var(--text-strong); }
+[data-calm] .main :is(.co-table, .rail-box) .link-btn { color: var(--muted); }
+[data-calm] .main .src { border-color: transparent; }
+
+/* what happens now: a word, not a band */
+[data-calm] .nowbar .what { font-size: 15px; font-weight: 500; }
+[data-calm] .nowbar :is(.badge, .right) { padding: 0; background: none; font-size: 15px; font-weight: 400; color: var(--muted); }
+[data-calm] .main .tl-row.now { background: none; box-shadow: none; }
+[data-calm] .now-pill { background: none; color: var(--now-text); padding: 0; }
+[data-calm] .now-pill::before { background: var(--now); }
+
+/* the left column: a quiet scale */
+[data-calm] .rail { grid-template-columns: 44px 10px 3px 8px minmax(0, 1fr); }
+[data-calm] .rail-lines { visibility: hidden; }
+[data-calm] .rail-bg i { opacity: .4; }
+[data-calm] .main .rail-list .sbar { height: 3px; }
+[data-calm] .co-bar { height: 3px; background: none; }
+[data-calm] .book-row { grid-template-columns: 52px 5px minmax(0, 1fr) 150px 92px; }
+[data-calm] .book-state { color: var(--muted); }

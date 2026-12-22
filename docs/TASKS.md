@@ -625,7 +625,8 @@ Docs only, no code. In this order.
   - [x] **Version 1, owner's changes** (Dec 22): the timeline tooltip no longer stays behind; focus, switching and the heatmap follow the range and say what they show; the range Custom; Categories in Overview and Edit; the search in the history in both rule dialogs. Spec §6, §8, §9.1, §9.2, §9.5, §9.6 and tasks 6.5, 7.2, 7.5, P.5 follow.
   - [x] **Version 2: Ledger** (`docs/design/ds1/v2/`). Version 1 is accepted (owner, Dec 22). The owner chose the first round's "Ledger" over six new sketches (`directions/`), as a full site and easier to read: a named day rail, one strong number per section, the timeline as a day book.
   - [x] Owner's first look at version 2 (Dec 22): lighter, the main thing at once, clear edges of sections, a short guide for newcomers; then the edges of sections as IntelliJ's "islands", a left column that stands still, and in the end panes with lines and a highlight under the mouse, as in the Claude app; in Detailed the background section lists what played, in order.
-  - [ ] The owner looks at version 2 again.
+  - [x] The owner looks at version 2 again (Dec 22): it stays, maybe as the main one.
+  - [ ] The owner compares it with its calm look (the switch "Calm" in the bar on top, `v2/index.html?calm`): same numbers, less visual load.
   - [ ] **Version 3.** A candidate: "A. Map" of the six sketches (the owner called the first one the best of them).
 
 ## Phase 6: Privacy: ignore, aliases with hashes, PIN

@@ -25,7 +25,7 @@
     const t = tot.t;
     const when = S.range !== "day" ? WHEN[S.range] : S.iso === DS.todayIso ? "today" : "this day";
     const rows = [["active", "Active", t.a + t.pending], ["passive", "Passive", t.p], ["afk", "AFK", t.k]]
-      .map(([cls, name, v]) => `<tr><th scope="row"><i class="sw ${cls}"></i>${name}<small>${MEANS[cls]}</small></th><td class="sum-bar"><i class="${cls}" data-live style="width:${t.used ? (v / t.used) * 100 : 0}%"></i></td><td data-live>${DS.fmt(v)}</td><td class="muted" data-live>${DS.pct(v, t.used)} %</td></tr>`)
+      .map(([cls, name, v]) => `<tr><th scope="row" title="${MEANS[cls]}"><i class="sw ${cls}"></i>${name}<small>${MEANS[cls]}</small></th><td class="sum-bar"><i class="${cls}" data-live style="width:${t.used ? (v / t.used) * 100 : 0}%"></i></td><td data-live>${DS.fmt(v)}</td><td class="muted" data-live>${DS.pct(v, t.used)} %</td></tr>`)
       .join("");
     const top = [...tot.browser, ...tot.apps, ...tot.games].sort((a, b) => b.used - a.used)[0];
     const most = top ? `<p class="most">Most of it: <b>${DS.esc(top.name)}</b>, ${DS.fmt(top.used)}</p>` : "";
