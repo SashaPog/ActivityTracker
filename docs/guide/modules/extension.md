@@ -2,7 +2,7 @@
 
 ```admonish abstract title="In short"
 - Plain JavaScript, no build step. The folder is shipped as it is.
-- `background.js` listens to the browser, `lib.js` thinks, `video.js` looks for playing videos.
+- `background.js` listens to the browser, the pure files (`protocol.js`, `report.js`, `videoPages.js`, `popupModel.js`) think, `video.js` looks for playing videos.
 - It sends only to the helper on this PC.
 - The browser may stop it at any moment, so it can rebuild everything it knows.
 ```
@@ -12,8 +12,9 @@
 | File | Job |
 | --- | --- |
 | `manifest.json` | Name, version, permissions |
-| `background.js` | Listens to tabs and windows, and keeps the connection |
-| `lib.js` | All decisions, as functions without any browser call |
+| `background.js` | Listens to tabs and windows |
+| `protocol.js`, `report.js`, `videoPages.js`, `popupModel.js` | All decisions, as functions without any browser call |
+| `connection.js`, `reports.js`, `session.js` | The port to the app, what is sent, and the state of the worker |
 | `video.js` | Runs in each page: does a video play that can be seen? |
 | `popup.html`, `popup.js`, `popup.css` | The small window behind the icon |
 | `flavour.js` | Prod or dev |
@@ -22,20 +23,20 @@
 
 ```mermaid
 flowchart TD
-  C["You click a tab"] --> E["browser calls<br/>onActivated"] --> Q["ask: which tab<br/>is in front?"] --> R["lib.js builds<br/>the message"] --> S["send"]
+  C["You click a tab"] --> E["browser calls<br/>onActivated"] --> Q["ask: which tab<br/>is in front?"] --> R["report.js builds<br/>the message"] --> S["send"]
 ```
 
-`browser-extension/background.js`:
+`browser-extension/reports.js`:
 
 ```js
-    const msg = focusReport(win, tab ?? null, popups > 0, Date.now());
+    const msg = focusReport(win, tab ?? null, session.popups > 0, Date.now());
     const key = reportKey(msg);
-    if (!msg || (onlyChanges && key === lastReport)) return;
-    lastReport = key;
+    if (!msg || (onlyChanges && key === session.lastReport)) return;
+    session.lastReport = key;
     send(msg);
 ```
 
-- `focusReport` is in `lib.js`. It gets window and tab as plain objects and returns the message: a tab, `focus_none` or `incognito`.
+- `focusReport` is in `report.js`. It gets window and tab as plain objects and returns the message: a tab, `focus_none` or `incognito`.
 - `reportKey` is a short form of it, to compare.
 - Every 2 seconds the same is done with `onlyChanges`. Nothing is sent if nothing is new.
 

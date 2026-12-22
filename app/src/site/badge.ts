@@ -1,7 +1,7 @@
 /**
  * Site badges (task 4.6.2): a site's color is picked from its domain, so
  * it is the same everywhere (Browser block, Detailed lite, popup, overlay).
- * The popup has its own copy in `browser-extension/lib.js` (a test keeps
+ * The popup has its own copy in `browser-extension/popupModel.js` (a test keeps
  * them equal).
  */
 

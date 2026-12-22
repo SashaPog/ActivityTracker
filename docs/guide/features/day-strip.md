@@ -34,16 +34,15 @@ Two steps make it calm:
 
 You see one bar from 10:00 to 11:30. Point at 10:20:20 and the tooltip says "AFK, 40 s". The 40 seconds are also in the AFK total.
 
-`app/src/dashboard/strip.ts`:
+`app/src/dashboard/smooth.ts`:
 
 ```ts
     if (
       next &&
       next.start_ms > cur.end_ms &&
       next.start_ms - cur.end_ms < gapMs
-    ) {
+    )
       cur.end_ms = next.start_ms;
-    }
 ```
 
 - Is there a next bar, and a gap before it, and is the gap short enough?

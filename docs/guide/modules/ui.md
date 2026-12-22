@@ -66,7 +66,7 @@ The adding up is tested twice with the same numbers: here and in Rust for the tr
 Not in components. `Dashboard.tsx` draws, and next to it lie plain files like `live.ts`, `top.ts` or `strip.ts` with functions that take values and return values. Their tests need no browser.
 
 ```admonish tip title="If you know Java"
-`.tsx` files are the view, `.ts` files the presenter. A *hook* like `useDashboardStats` is a small object with state that tells the view when to draw again.
+`.tsx` files are the view, `.ts` files the presenter. A *hook* like `useCardStats` is a small object with state that tells the view when to draw again.
 ```
 
 ## Rules

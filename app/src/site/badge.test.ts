@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { siteColor as extSiteColor } from "../../../browser-extension/lib.js";
+import { siteColor as extSiteColor } from "../../../browser-extension/popupModel.js";
 import { SITE_COLORS, siteColor, siteTile } from "./badge";
 
 const DOMAINS = [

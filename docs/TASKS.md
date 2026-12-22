@@ -491,7 +491,7 @@ R.15.7 (privacy as a module) was dropped in 6.0: privacy is always on (§6.7).
 - [x] **R.17.6 CSS by module, sizes from tokens (U6, U7, U8).** M. *Changes:* a few sizes move to the nearest token, by a pixel or so.
   *Baseline:* −50: size of `App.css` (U8), 43 font sizes (U6) and six radii (U7) in the app.
   *Done when:* no shared file has styles of a single module; all tests green, `check:all` passes. **Manual check:** screenshots before and after.
-- [ ] **R.17.7 Extension (S9, S11, U1, U6, C12, C13).** M. `lib.js` and `background.js` split by job; popup with tokens and visible focus.
+- [x] **R.17.7 Extension (S9, S11, U1, U6, C12, C13).** M. `lib.js` and `background.js` split by job; popup with tokens and visible focus.
   *Baseline:* −14: file sizes of `lib.js` and `background.js` (S11), `popupView`, `render`, `onMessage` (S9), `formatDuration` (C16), eight font sizes (U6).
   *Done when:* an app from before this task still works with the extension, and the other way round; all tests green, `check:all` passes.
 - [ ] **R.17.8 Keyboard and contrast (U1–U5).** M. *Changes:* pause menu with arrow keys and focus, strip details by keyboard, readable "away", "desktop" and small text.

@@ -2,31 +2,37 @@
 // content script (§4.2.1, task 5.4).
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
-  BACKOFF_MAX_MS,
-  BACKOFF_MIN_MS,
   APP_STALE_MS,
-  audibleMessage,
-  changesAudible,
-  detectBrowser,
   formatDuration,
   popupView,
+} from "../../browser-extension/popupModel.js";
+import {
+  BACKOFF_MAX_MS,
+  BACKOFF_MIN_MS,
+  detectBrowser,
   focusNoneMessage,
-  focusReport,
-  reportKey,
   getStatusMessage,
   helloMessage,
   incognitoMessage,
-  onFocusAction,
-  isRelevantChange,
   keepaliveMessage,
   nextBackoff,
-  tabMessage,
-  tabsToInject,
   videoMessage,
+} from "../../browser-extension/protocol.js";
+import {
+  audibleMessage,
+  changesAudible,
+  focusReport,
+  reportKey,
+  focusChangeCounts,
+  isRelevantChange,
+  tabMessage,
+} from "../../browser-extension/report.js";
+import {
+  tabsToInject,
   VIDEO_PING,
   VIDEO_STALE_MS,
   VideoPages,
-} from "../../browser-extension/lib.js";
+} from "../../browser-extension/videoPages.js";
 import manifestText from "../../browser-extension/manifest.json?raw";
 import videoScript from "../../browser-extension/video.js?raw";
 
@@ -207,10 +213,10 @@ describe("popup (task 4.7)", () => {
 describe("popup focus (task 4.7.1)", () => {
   const NONE = -1;
   it("sends no focus_none while the popup is open", () => {
-    expect(onFocusAction(NONE, NONE, true)).toBe("nothing");
-    expect(onFocusAction(NONE, NONE, false)).toBe("focus_none");
-    expect(onFocusAction(7, NONE, true)).toBe("tab");
-    expect(onFocusAction(7, NONE, false)).toBe("tab");
+    expect(focusChangeCounts(NONE, NONE, true)).toBe(false);
+    expect(focusChangeCounts(NONE, NONE, false)).toBe(true);
+    expect(focusChangeCounts(7, NONE, true)).toBe(true);
+    expect(focusChangeCounts(7, NONE, false)).toBe(true);
   });
   it("asks for the status of the popup's own tab", () => {
     expect(getStatusMessage("https://www.youtube.com/watch?v=x")).toEqual({

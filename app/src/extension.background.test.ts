@@ -1,7 +1,8 @@
 // The extension's service worker (`background.js`) against a fake `chrome`:
 // what it sends without a tab or focus event (SPEC §3.3, task 5.6.1).
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { FOCUS_CHECK_MS, VIDEO_PING } from "../../browser-extension/lib.js";
+import { FOCUS_CHECK_MS } from "../../browser-extension/report.js";
+import { VIDEO_PING } from "../../browser-extension/videoPages.js";
 
 /** A glob, so that tsc does not check it with the app's types. */
 const worker = import.meta.glob("../../browser-extension/background.js");

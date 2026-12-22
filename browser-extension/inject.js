@@ -1,8 +1,8 @@
 // @ts-check
 // Runs `video.js` in pages (SPEC §4.2.1): connects the pure rules of
-// `lib.js` to `chrome.scripting`.
+// the page lists to `chrome.scripting`.
 
-import { VIDEO_PING, tabsToInject } from "./lib.js";
+import { VIDEO_PING, tabsToInject } from "./videoPages.js";
 
 /** @param {number} tabId */
 function injectInto(tabId) {

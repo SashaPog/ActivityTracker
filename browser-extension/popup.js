@@ -1,13 +1,18 @@
 // @ts-check
 // The toolbar popup (task 4.7): asks the background for the app's status
 // every second and renders `popupView`. It sends nothing anywhere else.
-import { POPUP_POLL_MS, POPUP_PORT, popupView, siteColor } from "./lib.js";
+import {
+  POPUP_POLL_MS,
+  POPUP_PORT,
+  popupView,
+  siteColor,
+} from "./popupModel.js";
 import { viewOrOff } from "./switch.js";
 
 const openedMs = Date.now();
 const version = chrome.runtime.getManifest().version;
 
-/** @type {import("./lib.js").PopupReply | null} */
+/** @type {import("./popupModel.js").PopupReply | null} */
 let last = null;
 
 /**
@@ -123,7 +128,7 @@ async function ownTabUrl() {
 async function poll() {
   try {
     const url = await ownTabUrl();
-    /** @type {import("./lib.js").PopupReply | undefined} */
+    /** @type {import("./popupModel.js").PopupReply | undefined} */
     const reply = await chrome.runtime.sendMessage({ t: "get_status", url });
     last = reply ?? null;
   } catch {
@@ -145,7 +150,7 @@ chrome.runtime.onMessage.addListener((/** @type {unknown} */ msg) => {
     last = {
       ...last,
       appSeenMs: Date.now(),
-      status: /** @type {import("./lib.js").AppStatus} */ (msg.status),
+      status: /** @type {import("./popupModel.js").AppStatus} */ (msg.status),
     };
     render();
   }

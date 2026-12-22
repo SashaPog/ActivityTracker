@@ -18,9 +18,9 @@ it("the dev extension's badge uses the tokens' accent (task 4.9.2)", () => {
   const accent = /--accent:\s*(#[0-9a-f]{6});/i.exec(
     read("app/src/styles/tokens.css"),
   )?.[1];
-  // lib.js is read as text: this config does not type-check plain JS.
+  // popupModel.js is read as text: this config does not type-check plain JS.
   const badge = /DEV_BADGE = \{ text: "DEV", color: "(#[0-9a-f]{6})" \}/i.exec(
-    read("browser-extension/lib.js"),
+    read("browser-extension/popupModel.js"),
   )?.[1];
   expect(accent).toBeDefined();
   expect(badge).toBe(accent);
