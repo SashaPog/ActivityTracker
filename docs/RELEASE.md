@@ -37,10 +37,11 @@ and others already run older ones. So step 6 below is part of every release.
    on the new version backs up the database to
    `%LOCALAPPDATA%\com.activitytracker.app\backups\` before migrating.
 
-**Only for 0.5.1**, before step 9 (owner, Dec 13): run dev (`pnpm tauri dev`)
-next to prod for a few hours, then compare the totals of those hours in both
-dashboards. 0.5.1 is the first release with the new collector (R.12). Browser
-time can differ: each flavour needs its own extension.
+**Only for 0.5.2**, before step 9 (owner, Dec 13, moved here from 0.5.1 on
+Dec 22): run dev (`pnpm tauri dev`) next to prod for a few hours, then compare
+the totals of those hours in both dashboards. Prod still has 0.5.1 then, so this
+compares the code before and after steps 5–8. Browser time can differ: each
+flavour needs its own extension.
 
 ## Shareable release (every release)
 
@@ -84,7 +85,7 @@ app.
 | 4 setup over an installed older release | **not checked**; on the owner's prod from 0.5.0 |
 | 5 setup text followed in a browser, reload reminder | **needs manual check** |
 | 6 CHANGELOG | passed |
-| dev next to prod for a few hours (0.5.1 only) | **open**, the owner, before installing |
+| dev next to prod for a few hours | **not done**: the owner installed 0.5.1 first and has used it daily for about a week (Dec 22). Dev has the same collector as 0.5.1 since, so it would compare the code with itself; moved to 0.5.2 |
 
 **0.5.0** (Dec 12, 2026): **not checked on a fresh account.** The installer ran
 under a temporary standard user (deleted afterwards), but the app was not

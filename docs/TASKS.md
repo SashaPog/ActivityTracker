@@ -5,8 +5,8 @@
 > - **Where we are:** phases 1–5 are done; 0.5.0 is released (tag `v0.5.0`). The refactor is running: R.0–R.3 and the plan (R.9) are done and approved. Nothing after 0.4.1 is pushed.
 > - **Next:** R.15.1 (memory and CPU), when the owner says so: step 5 of the refactor. All design sessions are done: 7.0, 6.0, D.3, and DS.1, approved on Dec 22 (`docs/design/ds1/`: two designs to choose from, Ledger with the calm mode is the default).
 > - **Dev** (Dec 19): its database was restored with `pnpm db:copy-prod` (F.1.3); dev starts. Step 5 of the refactor can use it. The owner's other findings from testing 0.5.1 are F.1.1–F.1.2, the state filter in 7.5, P.5 and two ideas in `docs/IDEAS.md`.
-> - **Refactor:** steps 1–4 are done (R.10–R.14: crates, the Collector in parts, one settings table, reading) and 0.5.1 is cut (R.14.5), not pushed. **Open for the owner, before installing 0.5.1:** dev next to prod for a few hours (manual check of R.12.6, `docs/RELEASE.md`); then 0.5.1 runs on prod for a while.
-> - **Order (owner, Dec 19; replaces Dec 13):** F.1.3 (dev starts again) → DS.1 (done) → steps 5–8 and loose ends (R.15–R.19; the refactor keeps the looks, the new design is not mixed in), with F.1.2 any time before 0.5.2 and F.1.1 after R.17.5 → guide against the final code (D.2) → release 0.5.2 → testing (T.1) → the other fixes (F.1) → the new look (DS.2; its place is a proposal of Dec 22, not yet confirmed) → phase 6 → phase 7 → polish → MVP. Phases 6 and 7 build their screens from the DS.1 mockups. The sections of this file keep their old places.
+> - **Refactor:** steps 1–4 are done (R.10–R.14: crates, the Collector in parts, one settings table, reading) and 0.5.1 is cut (R.14.5), not pushed. The owner has used it on prod for about a week (Dec 22). Dev next to prod for a few hours was not done for 0.5.1 and moves to the end of the refactor, before 0.5.2 is installed (owner, Dec 22; R.19.4).
+> - **Order (owner, Dec 19; replaces Dec 13):** F.1.3 (dev starts again) → DS.1 (done) → steps 5–8 and loose ends (R.15–R.19; the refactor keeps the looks, the new design is not mixed in), with F.1.2 any time before 0.5.2 and F.1.1 after R.17.5 → guide against the final code (D.2) → release 0.5.2 → testing (T.1) → the other fixes (F.1) → the new look (DS.2; place confirmed by the owner, Dec 22) → phase 6 → phase 7 → polish → MVP. Phases 6 and 7 build their screens from the DS.1 mockups. The sections of this file keep their old places.
 > - **Owner decisions after R.3:** option C (eight crates); privacy off leaves existing rules working; Sound and Microphone are two switches. Details: section 9 of `docs/TARGET-ARCHITECTURE.md`.
 > - **Owner decisions after R.1:** O1 (incognito title) was high. Old data of a switched-off feature is kept and shown, the feature writes nothing new, and switching privacy off never reveals hidden names.
 > - **Since 0.5.1** the database has migration 003 (an index): 0.5.0 can't open it any more.
@@ -523,7 +523,7 @@ R.15.7 (privacy as a module) was dropped in 6.0: privacy is always on (§6.7).
 
 Then the owner reads the guide (no task).
 
-- [ ] **R.19.4 Release 0.5.2** (owner, Dec 13). Per `docs/RELEASE.md`.
+- [ ] **R.19.4 Release 0.5.2** (owner, Dec 13). Per `docs/RELEASE.md`. **Before installing it, the owner runs dev next to prod (0.5.1) for a few hours and compares the totals** (moved from R.14.5; owner, Dec 22).
   *Baseline:* none.
   *Done when:* the checklist is reported point by point; every module can be switched off and on in the installed app.
 
@@ -634,7 +634,7 @@ Docs only, no code. In this order.
 
 DS.1 designed the whole app, but phases 6, 7 and P.* build only what is new. This group brings what exists (shell, dashboard, settings) to the approved design, so that the new screens have it to stand on. Rules: `docs/DESIGN.md`, "The new look". **Mockups** here and below: `docs/design/ds1/index.html`; a task names the screen, as in `#dashboard`.
 
-- [ ] **DS.2 Build the new look.** The place in the order is a proposal; the owner confirms it. One commit per step:
+- [ ] **DS.2 Build the new look** (its place in the order: owner, Dec 22). One commit per step:
   - [ ] **DS.2.1 Tokens, panes, rows** (`#dashboard`, `#settings`). New values and tokens in `tokens.css`; cards become sections with lines; type sizes and weights, hover, buttons, rows with a thin bar, the quiet Now row. Looks only: no query or command changes. Popup and overlay keep their looks.
     *Done when:* the UI tests pass; contrast is checked as in R.17.8; `docs/DESIGN.md` describes the code again; **manual check:** dashboard and Settings next to the mockup.
   - [ ] **DS.2.2 Dashboard parts** (`#dashboard`). The summary as a table with "Most of it", the top 3 in every block, the background in the Now bar, "How to read this page", seconds off by default for a new install (§9.1, §9.2).
