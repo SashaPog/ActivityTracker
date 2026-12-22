@@ -104,12 +104,13 @@ pub async fn stats_variety(app: AppHandle, range: RangeArg) -> CmdResult<Variety
 - `RangeArg` is "the week with this day". `resolve_range` makes two times of it.
 - `query` runs it in the background, with the connection that only reads.
 
-Then the name goes into four lists. If you miss one, a test or the compiler complains:
+Then the name goes into five lists. If you miss one, a test or the compiler complains:
 
 1. `app/src-tauri/src/handler.rs`: `commands::stats::stats_variety,`
 2. `app/src-tauri/command_names.rs`: `"stats_variety",`
 3. `app/src-tauri/capabilities/default.json`: `"allow-stats-variety",` (with `-`)
 4. `app/src-tauri/src/ts_types.rs`: `VarietyDto`
+5. `app/src-tauri/src/command_table.rs`: `async stats_variety(range: RangeArg) -> commands::VarietyDto = commands::stats::stats_variety;`. From this line `pnpm types:update` writes the type of the command into `generated.ts`; the compiler compares it with the function, and a test compares the names of the arguments
 
 ## 4. TypeScript
 
@@ -117,7 +118,7 @@ Then the name goes into four lists. If you miss one, a test or the compiler comp
 
 ```ts
 export function statsVariety(range: RangeArg): Promise<Variety> {
-  return call<Variety>("stats_variety", { range });
+  return call("stats_variety", { range });
 }
 ```
 

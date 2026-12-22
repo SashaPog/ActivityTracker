@@ -1,4 +1,4 @@
-import type { Top, TopEntry, TopKey } from "../api";
+import type { Top, TopEntry } from "../api";
 import { type Tile, siteTile } from "../site/badge";
 
 /** One row of a block's top list (task 4.6). */
@@ -14,20 +14,6 @@ export interface TopRow {
   usedMs: number;
   /** Bar length, % of the largest row (at least 2 when not empty). */
   pct: number;
-}
-
-/** A stable id for a top key. */
-export function topKeyId(key: TopKey): string {
-  switch (key.type) {
-    case "app":
-    case "alias":
-      return `${key.type}:${String(key.id)}`;
-    case "site":
-      return `site:${key.domain}`;
-    case "private":
-    case "no_site":
-      return key.type;
-  }
 }
 
 /** The badge of a top entry (task 4.6.2). */
@@ -83,7 +69,7 @@ export function topRows(
         : 0;
     const letter = label.replace(/^\(/, "").charAt(0).toUpperCase();
     return {
-      id: topKeyId(e.key),
+      id: e.id,
       label,
       letter,
       tile: topTile(e, letter),

@@ -3,7 +3,7 @@ import type { AppInfo, AppKind, PassivePolicy } from "./generated";
 
 /** Every seen app, the most used of the last 30 days first. */
 export function appsList(): Promise<AppInfo[]> {
-  return call<AppInfo[]>("apps_list");
+  return call("apps_list");
 }
 
 /**

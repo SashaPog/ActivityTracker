@@ -281,8 +281,22 @@ function siteLive(settled: number, sites: LiveRow[], pages: LiveRow[]): Live {
   return { ...l, days: l.days.map((d) => ({ ...d, sites, pages })) };
 }
 
+/** What Rust makes of a key (`TopKey::id`); fixtures only. */
+function rowId(key: TopKey): string {
+  switch (key.type) {
+    case "app":
+    case "alias":
+      return `${key.type}:${String(key.id)}`;
+    case "site":
+      return `site:${key.domain}`;
+    default:
+      return key.type;
+  }
+}
+
 function topEntry(key: TopKey, ms: number): TopEntry {
   return {
+    id: rowId(key),
     key,
     name: null,
     exe_name: null,

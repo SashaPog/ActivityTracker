@@ -24,6 +24,10 @@ pub enum CommandError {
     Internal(String),
 }
 
+/// Every `code` a command error can carry, for the UI's `ErrorCode`.
+#[cfg(test)]
+pub const CODES: [&str; 4] = ["invalid_argument", "module_off", "db", "internal"];
+
 impl CommandError {
     /// The stable `code` the UI switches on.
     pub const fn code(&self) -> &'static str {
@@ -83,6 +87,18 @@ mod tests {
         assert_eq!(db.code(), "db");
         let internal: CommandError = tracker_base::Error::Invariant("x".into()).into();
         assert_eq!(internal.code(), "internal");
+    }
+
+    #[test]
+    fn every_code_is_in_the_list_the_ui_gets() {
+        let errors = [
+            CommandError::InvalidArgument(String::new()),
+            CommandError::ModuleOff(String::new()),
+            CommandError::Db(String::new()),
+            CommandError::Internal(String::new()),
+        ];
+        let codes: Vec<_> = errors.iter().map(CommandError::code).collect();
+        assert_eq!(codes, CODES);
     }
 
     #[test]

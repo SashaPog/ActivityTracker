@@ -463,9 +463,10 @@ R.15.7 (privacy as a module) was dropped in 6.0: privacy is always on (§6.7).
 - [x] **R.16.1 Commands by module (A7, S8).** M. A command of a module that is off answers `module_off`.
   *Baseline:* −4: file size of `commands.rs` (A7), `detail_in`, `stats_block_detail`, `top_in` (S8).
   *Done when:* each command is in the file of its module; `module_off` is tested per module; all tests green, `check:all` passes.
-- [ ] **R.16.2 Typed commands (T3, C2, C4, C14).** M. Names, arguments and results are generated from Rust, or checked against it. Core types are sent as they are, without copies. Rows carry their key, made only in Rust. State labels are in one place in the UI.
+- [x] **R.16.2 Typed commands (T3, C2, C4, C14).** M. Names, arguments and results are generated from Rust, or checked against it. Core types are sent as they are, without copies. Rows carry their key, made only in Rust. State labels are in one place in the UI.
   *Baseline:* −6: `LIVE_EVENT`, `TRACKING_EVENT`, `MAX_STRIP_DAYS`, `MAX_TOP_LIMIT`, `ErrorCode` (C14), `statsBlockDetail` (S8).
   *Done when:* a renamed command or argument makes `check:all` fail; all tests green, `check:all` passes.
+  *Left out:* "core types are sent as they are" (the DTO copies `RangeDto`, `BlockTotalsDto`, `StripBarDto`, `TopEntryDto`, …): they need serde and `ts-rs` in `tracker-stats` and `tracker-base`, which touches the crate walls; owner to decide.
 - [ ] **R.16.3 Startup steps and tray (S4, T2, S9, S11, R9).** M. Startup is a list of named steps.
   *Baseline:* −8: `run` (S4); `create`, `dev_icon`, `open_dashboard` and the file size of `tray.rs` (S9, R9, C16, S11); three small ones in `browser.rs`, `build.rs`, `main.rs` (C16).
   *Done when:* tests cover the order and each failing step; all tests green, `check:all` passes.

@@ -8,10 +8,10 @@ export type AfkThresholds = Pick<
 >;
 
 export function settingsGet(): Promise<Settings> {
-  return call<Settings>("settings_get");
+  return call("settings_get");
 }
 
 /** Stores these settings, all or none; they count at once. */
-export function settingsSet(changes: Partial<Settings>): Promise<undefined> {
+export function settingsSet(changes: Partial<Settings>): Promise<void> {
   return change("settings_set", { changes });
 }

@@ -12,6 +12,7 @@ use ts_rs::{Config, TS, TypeVisitor};
 use crate::autostart::AutostartDto;
 use crate::browser::BrowserStatusDto;
 use crate::commands::data::DataInfoDto;
+use crate::commands::stats::{DetailQuery, TopQuery};
 use crate::commands::{
     AppDto, BackgroundDto, BlockArg, BlocksDto, DetailDto, RangeArg, StripsDto, SummaryDto, TopDto,
     TopKeyDto,
@@ -70,6 +71,60 @@ fn settings() -> String {
     decl + "};\n"
 }
 
+/// The names of the events Rust sends, as constants for the UI.
+fn events() -> String {
+    let names = [
+        ("LIVE_EVENT", crate::live::LIVE_EVENT),
+        ("TRACKING_EVENT", crate::tracking::TRACKING_EVENT),
+        ("OVERLAY_EVENT", crate::overlay::OVERLAY_EVENT),
+        (
+            "OVERLAY_CHANGED_EVENT",
+            crate::overlay::change::CHANGED_EVENT,
+        ),
+    ];
+    let lines = names.map(|(name, value)| format!("export const {name} = \"{value}\";\n"));
+    lines.concat()
+}
+
+/// The codes of a command error.
+fn error_codes() -> String {
+    let codes: Vec<String> = crate::commands::ERROR_CODES
+        .iter()
+        .map(|c| format!("\"{c}\""))
+        .collect();
+    let list = codes.join(", ");
+    format!(
+        "export const ERROR_CODES = [{list}] as const;\nexport type ErrorCode = (typeof ERROR_CODES)[number];\n"
+    )
+}
+
+/// Every command with its arguments and result: what `call` is typed by.
+/// An argument that may be left out (`Option` in Rust) is optional.
+fn commands() -> String {
+    let cfg = Config::new().with_large_int("number");
+    let mut decl = String::from("export type Commands = {\n");
+    for e in crate::command_table::entries(&cfg) {
+        let args: Vec<String> = e
+            .args
+            .iter()
+            .map(|(name, ts)| match ts.strip_suffix(" | null") {
+                Some(inner) => format!("{name}?: {inner} | null"),
+                None => format!("{name}: {ts}"),
+            })
+            .collect();
+        let args = if args.is_empty() {
+            "undefined".to_owned()
+        } else {
+            format!("{{ {} }}", args.join("; "))
+        };
+        decl.push_str(&format!(
+            "{}: {{ args: {args}; result: {} }};\n",
+            e.name, e.result
+        ));
+    }
+    decl + "};\n"
+}
+
 fn generate() -> String {
     let mut types = Types {
         // serde_json writes an i64 as a number.
@@ -82,9 +137,13 @@ fn generate() -> String {
     visit!(types:
         AppDto, AutostartDto, BackgroundDto, BlockArg, BlocksDto,
         BrowserStatusDto, DataInfoDto, DetailDto, LiveDto, ModuleDto, OverlayDto, OverlayStatusDto,
-        RangeArg, StripsDto, SummaryDto, TopDto, TopKeyDto, TrackingStatusDto,
+        DetailQuery, RangeArg, StripsDto, SummaryDto, TopDto, TopKeyDto, TopQuery,
+        TrackingStatusDto,
     );
     types.decls.insert("Settings".into(), settings());
+    types.decls.insert("Commands".into(), commands());
+    types.decls.insert("Events".into(), events());
+    types.decls.insert("ErrorCode".into(), error_codes());
     let decls: Vec<String> = types.decls.into_values().collect();
     format!("{HEADER}\n{}", decls.join("\n"))
 }

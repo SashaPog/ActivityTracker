@@ -1,12 +1,9 @@
 import { listen, type UnlistenFn } from "@tauri-apps/api/event";
 import { call, change } from "./error";
-import type { TrackingStatus } from "./generated";
-
-/** The event Rust sends when the pause state changes (task 3.7). */
-export const TRACKING_EVENT = "tracking";
+import { TRACKING_EVENT, type TrackingStatus } from "./generated";
 
 export function trackingStatus(): Promise<TrackingStatus> {
-  return call<TrackingStatus>("tracking_status");
+  return call("tracking_status");
 }
 
 /** Pauses for `minutes` (1–1440) from now, or until resumed for `null`. */

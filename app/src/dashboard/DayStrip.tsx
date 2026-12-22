@@ -9,7 +9,7 @@ import {
 import type { CustomSeriesRenderItem, EChartsType } from "echarts";
 import type { DayStrip as DayStripData, StripState } from "../api";
 import { echarts, token } from "../charts/echarts";
-import { formatDuration } from "../format";
+import { STATE_LABELS, formatDuration } from "../format";
 import {
   hoverAt,
   PENDING_STATE,
@@ -30,10 +30,6 @@ const STATE_TOKENS: Record<StripState, `--${string}`> = {
   desktop: "--state-desktop",
   pending: "--state-pending",
 };
-
-const STATE_LABELS = Object.fromEntries(
-  [...STRIP_STATES, PENDING_STATE].map((s) => [s.state, s.label]),
-) as Record<StripState, string>;
 
 /** Hovering within this many pixels of a bar shows that bar. */
 const SNAP_PX = 8;

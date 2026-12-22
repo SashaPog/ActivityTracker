@@ -19,6 +19,8 @@ mod same_totals;
 pub mod stats;
 
 pub use args::{AppDto, AppKindArg, BlockArg, PolicyArg, RangeArg};
+#[cfg(test)]
+pub use error::CODES as ERROR_CODES;
 pub use error::CommandError;
 pub use results::{
     BackgroundDto, BlocksDto, DayStripDto, DetailDto, RangeDto, StripBarDto, StripStateDto,

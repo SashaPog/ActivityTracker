@@ -28,15 +28,15 @@ export function statsSummary(
   range: RangeArg,
   untilMs?: number | null,
 ): Promise<Summary> {
-  return call<Summary>("stats_summary", rangeArgs(range, untilMs));
+  return call("stats_summary", rangeArgs(range, untilMs));
 }
 ```
 
-- `"stats_summary"` is the name of the Rust function.
+- `"stats_summary"` is the name of the Rust function. `call` takes only names that Rust lists, with the arguments and the result that Rust gives them: a wrong name or argument does not compile.
 - `RangeArg` and `Summary` aren't written by hand. `pnpm types:update` makes them from the Rust types.
 - `call` turns every error into an `ApiError` with a code and a text.
 
-If somebody renames a field in Rust, TypeScript no longer compiles. Without this, the dashboard would show `undefined`.
+If somebody renames a command, an argument or a field in Rust, TypeScript no longer compiles. Without this, the dashboard would show `undefined`.
 
 ## Example: stored plus live
 

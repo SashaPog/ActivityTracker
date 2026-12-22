@@ -1,19 +1,18 @@
 import type { DayKey, DayStrip, StripBar, StripState, TimeRange } from "../api";
+import { STATE_LABELS } from "../format";
+
+const withLabel = (state: StripState) => ({
+  state,
+  label: STATE_LABELS[state],
+});
 
 /** Strip states in legend order, with their labels. */
-export const STRIP_STATES: readonly { state: StripState; label: string }[] = [
-  { state: "active", label: "Active" },
-  { state: "passive", label: "Passive" },
-  { state: "afk", label: "AFK" },
-  { state: "away", label: "Away" },
-  { state: "desktop", label: "Desktop" },
-];
+export const STRIP_STATES: readonly { state: StripState; label: string }[] = (
+  ["active", "passive", "afk", "away", "desktop"] as const
+).map(withLabel);
 
 /** Live tentative time (task 3.5.1); in the legend only while shown. */
-export const PENDING_STATE: { state: StripState; label: string } = {
-  state: "pending",
-  label: "Pending",
-};
+export const PENDING_STATE = withLabel("pending");
 
 /** A bar placed on a strip: `x0`, `x1` are fractions (0–1) of the day. */
 export interface StripRect {

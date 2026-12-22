@@ -10,7 +10,7 @@ import type {
   TimeRange,
   Top,
 } from "../api";
-import { nowLabelText } from "../format";
+import { STATE_LABELS, nowLabelText } from "../format";
 
 /** What the dashboard queries from the database for one range. */
 export interface DashboardStats {
@@ -263,13 +263,6 @@ export interface NowText {
   pendingMs: number | null;
 }
 
-const STATE_LABELS = {
-  active: "Active",
-  passive: "Passive",
-  afk: "AFK",
-  away: "Away",
-} as const;
-
 /** The "Now" bar for `live`, or `null` when nothing is in front. */
 export function nowText(live: Live | null): NowText | null {
   const now = live?.now;
@@ -290,7 +283,7 @@ export function nowText(live: Live | null): NowText | null {
 /** The row in front, as the dashboard highlights it (task 4.10.4). */
 export interface NowRow {
   block: "browser" | "games" | "apps";
-  /** `topKeyId` of the entry. */
+  /** `TopEntry.id` of the entry. */
   key: string;
   /** The page in front (URL), in Detailed. */
   page: string | null;

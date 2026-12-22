@@ -24,6 +24,7 @@ pub const MAX_STRIP_DAYS: usize = 31;
 /// What `stats_top` asks for: the entries of a block in a range, up to
 /// `until_ms` if given.
 #[derive(Debug, Clone, Deserialize)]
+#[cfg_attr(test, derive(ts_rs::TS))]
 pub struct TopQuery {
     pub range: RangeArg,
     pub until_ms: Option<i64>,
@@ -33,6 +34,7 @@ pub struct TopQuery {
 
 /// What `stats_block_detail` asks for: what one top entry holds.
 #[derive(Debug, Clone, Deserialize)]
+#[cfg_attr(test, derive(ts_rs::TS))]
 pub struct DetailQuery {
     pub range: RangeArg,
     pub until_ms: Option<i64>,

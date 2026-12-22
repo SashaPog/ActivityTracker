@@ -24,6 +24,20 @@ pub enum TopKey {
     NoSite,
 }
 
+impl TopKey {
+    /// The row's id, which the live rows use too: `app:3`, `alias:2`,
+    /// `site:youtube.com`, `no_site` or `private`. Made only here.
+    pub fn id(&self) -> String {
+        match self {
+            TopKey::App(id) => format!("app:{}", id.0),
+            TopKey::Alias(id) => format!("alias:{}", id.0),
+            TopKey::Private => "private".to_owned(),
+            TopKey::Site(domain) => format!("site:{domain}"),
+            TopKey::NoSite => "no_site".to_owned(),
+        }
+    }
+}
+
 /// A block's top entries and how many there are in all.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct TopList {

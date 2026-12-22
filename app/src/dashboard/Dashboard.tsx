@@ -336,7 +336,7 @@ function TopList({
   top: Top | null;
   noun: string;
   seconds: boolean;
-  /** The row in front (`topKeyId`), highlighted. */
+  /** The row in front (`TopEntry.id`), highlighted. */
   nowKey: string | null;
 }) {
   const { rows, more } = topRows(top, TOP_SITES);

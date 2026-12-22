@@ -1,4 +1,14 @@
-import type { NowLabel } from "./api/generated";
+import type { NowLabel, StripState } from "./api/generated";
+
+/** What each state is called, everywhere in the UI. */
+export const STATE_LABELS: Record<StripState, string> = {
+  active: "Active",
+  passive: "Passive",
+  afk: "AFK",
+  away: "Away",
+  desktop: "Desktop",
+  pending: "Pending",
+};
 
 /** No-break space: keeps a number and its unit on one line (task 3.10.1). */
 const NBSP = "\u00a0";

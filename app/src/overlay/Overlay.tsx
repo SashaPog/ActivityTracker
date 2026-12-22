@@ -14,7 +14,7 @@ import {
   type OverlayPayload,
   type WidgetPayload,
 } from "../api";
-import { formatDuration } from "../format";
+import { STATE_LABELS, formatDuration } from "../format";
 import { type TextPart, appLineParts, totalParts, whoParts } from "./appLine";
 import { blockBars, formatClock, stateBar } from "./view";
 import { siteTile } from "../site/badge";
@@ -27,13 +27,6 @@ function useDur(): (ms: number) => string {
   const seconds = useContext(Seconds);
   return (ms) => formatDuration(ms, { seconds });
 }
-
-const STATE_LABELS: Record<FocusState, string> = {
-  active: "Active",
-  passive: "Passive",
-  afk: "AFK",
-  away: "Away",
-};
 
 /** Dot + name: the app in front (or alias / Private time / Desktop / Away). */
 function Who({

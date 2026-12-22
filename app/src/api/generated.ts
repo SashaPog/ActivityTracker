@@ -128,6 +128,37 @@ export type CardItems = { state: boolean, session: boolean, bar: boolean, today:
  */
 app_today: boolean, };
 
+export type Commands = {
+stats_summary: { args: { range: RangeArg; untilMs?: number | null }; result: Summary };
+stats_background: { args: { range: RangeArg; untilMs?: number | null }; result: Background };
+stats_blocks: { args: { range: RangeArg; untilMs?: number | null }; result: Blocks };
+stats_top: { args: { query: TopQuery }; result: Top };
+stats_block_detail: { args: { query: DetailQuery }; result: Detail };
+stats_strips: { args: { range: RangeArg; untilMs?: number | null }; result: Strips };
+stats_current_day: { args: undefined; result: string };
+live_set_detail: { args: { on: boolean }; result: void };
+live_now: { args: undefined; result: Live | null };
+modules_get: { args: undefined; result: Array<ModuleInfo> };
+modules_set: { args: { key: string; on: boolean }; result: Array<ModuleInfo> };
+settings_get: { args: undefined; result: Settings };
+settings_set: { args: { changes: Partial<Settings> }; result: void };
+app_set_kind: { args: { id: number; kind?: AppKind | null }; result: void };
+app_update: { args: { id: number; thresholdS?: number | null; policy?: PassivePolicy | null }; result: void };
+apps_list: { args: undefined; result: Array<AppInfo> };
+data_info: { args: undefined; result: DataInfo };
+tracking_status: { args: undefined; result: TrackingStatus };
+tracking_pause: { args: { minutes?: number | null }; result: void };
+tracking_resume: { args: undefined; result: void };
+autostart_get: { args: undefined; result: Autostart };
+autostart_set: { args: { on: boolean }; result: void };
+browser_reregister: { args: undefined; result: void };
+browser_status: { args: undefined; result: BrowserStatus };
+overlay_get: { args: undefined; result: OverlayStatus };
+overlay_set: { args: { settings: OverlaySettings }; result: OverlayStatus };
+overlay_move_start: { args: undefined; result: OverlayStatus };
+overlay_move_end: { args: { save: boolean }; result: void };
+};
+
 export type Corner = "top_left" | "top_right" | "bottom_left" | "bottom_right";
 
 /**
@@ -159,6 +190,19 @@ export type DetailEntry = { title: string | null,
  * Normalized URL (site pages only).
  */
 url: string | null, active_ms: number, passive_ms: number, afk_ms: number, used_ms: number, };
+
+/**
+ * What `stats_block_detail` asks for: what one top entry holds.
+ */
+export type DetailQuery = { range: RangeArg, until_ms: number | null, block: Block, key: TopKey, limit: number, };
+
+export const ERROR_CODES = ["invalid_argument", "module_off", "db", "internal"] as const;
+export type ErrorCode = (typeof ERROR_CODES)[number];
+
+export const LIVE_EVENT = "live";
+export const TRACKING_EVENT = "tracking";
+export const OVERLAY_EVENT = "overlay";
+export const OVERLAY_CHANGED_EVENT = "overlay-changed";
 
 /**
  * What the time in front counts as (SPEC §4).
@@ -414,7 +458,12 @@ total: number, };
 /**
  * One `stats_top` row.
  */
-export type TopEntry = { key: TopKey, name: string | null, exe_name: string | null, active_ms: number, passive_ms: number, afk_ms: number, 
+export type TopEntry = { 
+/**
+ * The row's id (`app:3`, `site:youtube.com`), the same as in the live
+ * rows. Made only in Rust.
+ */
+id: string, key: TopKey, name: string | null, exe_name: string | null, active_ms: number, passive_ms: number, afk_ms: number, 
 /**
  * Used time: active + passive + AFK.
  */
@@ -425,6 +474,12 @@ used_ms: number, };
  * `stats_block_detail`).
  */
 export type TopKey = { "type": "app", id: number, } | { "type": "alias", id: number, } | { "type": "private" } | { "type": "site", domain: string, } | { "type": "no_site" };
+
+/**
+ * What `stats_top` asks for: the entries of a block in a range, up to
+ * `until_ms` if given.
+ */
+export type TopQuery = { range: RangeArg, until_ms: number | null, block: Block, limit: number, };
 
 /**
  * `paused_until_ms` is `null` for a pause until resumed.

@@ -1,9 +1,6 @@
 import { listen, type UnlistenFn } from "@tauri-apps/api/event";
 import { call, change } from "./error";
-import type { Live } from "./generated";
-
-/** The event Rust sends every second while a window is open (task 3.5.1). */
-export const LIVE_EVENT = "live";
+import { LIVE_EVENT, type Live } from "./generated";
 
 /** Calls `onUpdate` with each `live` event; resolves to the unsubscriber. */
 export function onLive(onUpdate: (live: Live) => void): Promise<UnlistenFn> {
@@ -17,13 +14,13 @@ export function onLive(onUpdate: (live: Live) => void): Promise<UnlistenFn> {
  * asked for when the window opens or gets the focus.
  */
 export function liveNow(): Promise<Live | null> {
-  return call<Live | null>("live_now");
+  return call("live_now");
 }
 
 /**
  * Tells Rust whether the dashboard shows Detailed: only then does the
  * `live` event carry live time per page (task 4.10).
  */
-export function liveSetDetail(on: boolean): Promise<undefined> {
+export function liveSetDetail(on: boolean): Promise<void> {
   return change("live_set_detail", { on });
 }

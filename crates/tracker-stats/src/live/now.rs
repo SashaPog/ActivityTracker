@@ -8,6 +8,7 @@ use tracker_store::Result;
 use super::LiveSplit;
 use super::names::Names;
 use crate::counted::{Block, is_used};
+use crate::top::TopKey;
 
 /// What the "Now" bar names, privacy-filtered.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -92,25 +93,22 @@ fn now_row(names: &mut Names<'_>, key: &SampleKey) -> Result<Option<(Block, Stri
         return Ok(None);
     }
     let block = names.block(key)?;
-    let id = if key.private {
-        "private".to_owned()
+    let top_key = if key.private {
+        TopKey::Private
     } else if let Some(alias) = key.alias_id {
-        format!("alias:{}", alias.0)
+        TopKey::Alias(alias)
     } else if block == Block::Browser {
         match key.site_id {
-            Some(site) => match names.domain(site.0)? {
-                Some(d) => format!("site:{d}"),
-                None => "no_site".to_owned(),
-            },
-            None => "no_site".to_owned(),
+            Some(site) => names.domain(site.0)?.map_or(TopKey::NoSite, TopKey::Site),
+            None => TopKey::NoSite,
         }
     } else {
         match key.app_id {
-            Some(app) => format!("app:{}", app.0),
+            Some(app) => TopKey::App(app),
             None => return Ok(None),
         }
     };
-    Ok(Some((block, id)))
+    Ok(Some((block, top_key.id())))
 }
 
 /// The page in front: its URL, if it has a site's row and pages are asked for.

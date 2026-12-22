@@ -194,6 +194,9 @@ pub struct DetailDto {
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 #[cfg_attr(test, derive(ts_rs::TS), ts(rename = "TopEntry"))]
 pub struct TopEntryDto {
+    /// The row's id (`app:3`, `site:youtube.com`), the same as in the live
+    /// rows. Made only in Rust.
+    pub id: String,
     pub key: TopKeyDto,
     pub name: Option<String>,
     pub exe_name: Option<String>,
@@ -208,6 +211,7 @@ impl From<TopEntry> for TopEntryDto {
     fn from(e: TopEntry) -> Self {
         let used_ms = e.used_ms();
         Self {
+            id: e.key.id(),
             key: e.key.into(),
             name: e.name,
             exe_name: e.exe_name,

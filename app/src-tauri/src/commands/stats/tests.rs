@@ -168,6 +168,7 @@ fn summary_and_top_return_typed_rows_for_the_day() {
         serde_json::to_value(&top.entries).expect("json"),
         json!([
             {
+                "id": format!("app:{}", code.0),
                 "key": {"type": "app", "id": code.0},
                 "name": "code.exe",
                 "exe_name": "code.exe",

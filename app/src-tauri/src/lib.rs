@@ -3,6 +3,8 @@
 
 mod autostart;
 mod browser;
+#[cfg(test)]
+mod command_table;
 mod commands;
 mod handler;
 mod live;

@@ -162,6 +162,7 @@
             "active_ms": 1200000,
             "afk_ms": 0,
             "exe_name": null,
+            "id": "site:youtube.com",
             "key": {
               "domain": "youtube.com",
               "type": "site"
@@ -311,6 +312,7 @@
             "active_ms": 1200000,
             "afk_ms": 0,
             "exe_name": null,
+            "id": "site:youtube.com",
             "key": {
               "domain": "youtube.com",
               "type": "site"
@@ -596,6 +598,7 @@
             "active_ms": 1200000,
             "afk_ms": 0,
             "exe_name": null,
+            "id": "site:youtube.com",
             "key": {
               "domain": "youtube.com",
               "type": "site"

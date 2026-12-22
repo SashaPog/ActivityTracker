@@ -1,5 +1,5 @@
 import type { Times, Summary } from "../api";
-import { percentShares, splitUnits } from "../format";
+import { STATE_LABELS, percentShares, splitUnits } from "../format";
 
 /** One part of used time: a state with its duration and share. */
 export interface UsedPart {
@@ -31,9 +31,13 @@ export function usedParts(
 ): UsedPart[] {
   const pending = t.pending_ms ?? 0;
   const parts: Omit<UsedPart, "pct" | "shownMs">[] = [
-    { className: "active", label: labels.active ?? "Active", ms: t.active_ms },
-    { className: "passive", label: "Passive", ms: t.passive_ms },
-    { className: "afk", label: "AFK", ms: t.afk_ms },
+    {
+      className: "active",
+      label: labels.active ?? STATE_LABELS.active,
+      ms: t.active_ms,
+    },
+    { className: "passive", label: STATE_LABELS.passive, ms: t.passive_ms },
+    { className: "afk", label: STATE_LABELS.afk, ms: t.afk_ms },
   ];
   if (pending > 0) {
     parts.push({ className: "pending", label: "Pending", ms: pending });

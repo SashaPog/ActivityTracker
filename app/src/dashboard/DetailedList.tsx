@@ -13,6 +13,7 @@ import { formatDuration } from "../format";
 import { icons } from "../shell/icons";
 import { SiteTile } from "../site/SiteTile";
 import { DETAIL_PAGE, detailRows, expandable, moreCount } from "./detail";
+import { type Loaded, loadedWith } from "./loaded";
 import {
   detailWithLive,
   fitsUntil,
@@ -23,12 +24,6 @@ import {
 import { NowPill, nowClass } from "./NowPill";
 import { topRows } from "./top";
 import type { StatsQuery } from "./useDashboardStats";
-
-/** A stored result and the `untilMs` it was queried with. */
-interface Loaded<T> {
-  value: T;
-  untilMs: number | null;
-}
 
 /**
  * The result of `load`, re-run when `deps` changes; the last result stays
@@ -148,10 +143,7 @@ export function DetailedList({
   const until = listUntil(query, live, rangeTo);
   const { data: loaded, error } = useLoaded<Loaded<Top>>(
     () =>
-      statsTop(query.arg, block, limit, until).then((value) => {
-        setRangeTo(value.range.to_ms);
-        return { value, untilMs: until };
-      }),
+      loadedWith(statsTop(query.arg, block, limit, until), until, setRangeTo),
     `${queryDeps(query, until)}:${String(limit)}`,
   );
   const fitting = useFittingLive(loaded, live);
@@ -307,11 +299,16 @@ function Children({
   const until = listUntil(query, live, rangeTo);
   const { data: loaded, error } = useLoaded<Loaded<Detail>>(
     () =>
-      statsBlockDetail(query.arg, block, entry.key, limit, until).then(
-        (value) => {
-          setRangeTo(value.range.to_ms);
-          return { value, untilMs: until };
-        },
+      loadedWith(
+        statsBlockDetail({
+          range: query.arg,
+          until_ms: until,
+          block,
+          key: entry.key,
+          limit,
+        }),
+        until,
+        setRangeTo,
       ),
     `${queryDeps(query, until)}:${String(limit)}`,
   );

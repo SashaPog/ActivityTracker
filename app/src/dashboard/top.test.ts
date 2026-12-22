@@ -5,12 +5,26 @@ import { topRows } from "./top";
 
 const MIN = 60_000;
 
+/** What Rust makes of a key (`TopKey::id`); fixtures only. */
+function rowId(key: TopKey): string {
+  switch (key.type) {
+    case "app":
+    case "alias":
+      return `${key.type}:${String(key.id)}`;
+    case "site":
+      return `site:${key.domain}`;
+    default:
+      return key.type;
+  }
+}
+
 function entry(
   key: TopKey,
   used: number,
   name: string | null = null,
 ): TopEntry {
   return {
+    id: rowId(key),
     key,
     name,
     exe_name: null,

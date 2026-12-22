@@ -64,6 +64,7 @@ describe("stats wrappers", () => {
         {
           query: {
             range: { kind: "ms", from_ms: 0, to_ms: 10 },
+            until_ms: null,
             block: "apps",
             limit: 5,
           },

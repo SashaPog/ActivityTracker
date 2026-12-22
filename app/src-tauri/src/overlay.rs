@@ -36,7 +36,7 @@ pub(crate) use dto::OverlayDto;
 use dto::overlay_dto;
 
 /// The overlay content, sent to each overlay window with its own widgets.
-const OVERLAY_EVENT: &str = "overlay";
+pub(crate) const OVERLAY_EVENT: &str = "overlay";
 
 #[derive(Default)]
 struct Inner {

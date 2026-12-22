@@ -13,7 +13,7 @@ use crate::commands::{CmdResult, blocking};
 use crate::tray::MAIN_WINDOW;
 
 /// Sent to the dashboard when the settings or status change (hotkey).
-const CHANGED_EVENT: &str = "overlay-changed";
+pub(crate) const CHANGED_EVENT: &str = "overlay-changed";
 
 /// Registers the hotkey the settings ask for, if it is not registered yet.
 /// A failure is kept for Settings and not retried until the hotkey or the

@@ -1,0 +1,238 @@
+//! Every command with the types of its arguments and result (AUDIT T3, C2).
+//! `ts_types.rs` writes the table into `generated.ts` as the type `Commands`,
+//! which the UI's `call` is typed by, so a command or argument that the UI
+//! names wrongly does not compile.
+//!
+//! Three things keep this table equal to the commands themselves:
+//! - each line names the function, and the compiler compares its types;
+//! - the names of the arguments, which Tauri takes from the function and
+//!   cannot be read at compile time, are compared with the source in a test;
+//! - `handler.rs` already tests that every command is in `command_names.rs`,
+//!   and a test below that this table has the same names.
+
+use std::future::Future;
+
+use tauri::AppHandle;
+use ts_rs::{Config, TS};
+
+use crate::commands::{CmdResult, CommandError};
+
+/// One command as the UI sees it: the name, the arguments as `(name, type)`
+/// with the TypeScript names of the argument (camel case, as Tauri expects
+/// them) and the type of the result.
+pub struct Entry {
+    pub name: &'static str,
+    pub rust_args: &'static [&'static str],
+    pub args: Vec<(String, String)>,
+    pub result: String,
+}
+
+// The functions below are never called: they only make the compiler compare
+// the types of a command with its line in the table.
+fn async0<R, F: Future<Output = CmdResult<R>>>(_: fn(AppHandle) -> F) {}
+fn async1<A, R, F: Future<Output = CmdResult<R>>>(_: fn(AppHandle, A) -> F) {}
+fn async2<A, B, R, F: Future<Output = CmdResult<R>>>(_: fn(AppHandle, A, B) -> F) {}
+fn async3<A, B, C, R, F: Future<Output = CmdResult<R>>>(_: fn(AppHandle, A, B, C) -> F) {}
+fn sync0<R>(_: fn(AppHandle) -> R) {}
+fn sync1<A, R>(_: fn(AppHandle, A) -> R) {}
+
+macro_rules! check {
+    (async $path:path, $r:ty) => {
+        async0::<$r, _>($path)
+    };
+    (async $path:path, $r:ty, $a:ty) => {
+        async1::<$a, $r, _>($path)
+    };
+    (async $path:path, $r:ty, $a:ty, $b:ty) => {
+        async2::<$a, $b, $r, _>($path)
+    };
+    (async $path:path, $r:ty, $a:ty, $b:ty, $c:ty) => {
+        async3::<$a, $b, $c, $r, _>($path)
+    };
+    (sync $path:path, $r:ty) => {
+        sync0::<$r>($path)
+    };
+    (sync $path:path, $r:ty, $a:ty) => {
+        sync1::<$a, $r>($path)
+    };
+    // A plain function that can fail.
+    (fallible $path:path, $r:ty, $a:ty) => {
+        sync1::<$a, Result<$r, CommandError>>($path)
+    };
+}
+
+/// The TypeScript name of `T`: what `ts-rs` says, with the unit as `void`.
+fn ts<T: TS>(cfg: &Config) -> String {
+    match T::name(cfg).as_str() {
+        "null" => "void".into(),
+        name => name.into(),
+    }
+}
+
+fn camel(snake: &str) -> String {
+    let mut out = String::new();
+    for (i, part) in snake.split('_').enumerate() {
+        let mut chars = part.chars();
+        match (i, chars.next()) {
+            (0, Some(c)) => out.push(c),
+            (_, Some(c)) => out.extend(c.to_uppercase()),
+            _ => {}
+        }
+        out.push_str(chars.as_str());
+    }
+    out
+}
+
+/// The TypeScript type of `ty`, or the one given by hand after `=>` for what
+/// `ts-rs` cannot name (the settings are a JSON map).
+macro_rules! ts_of {
+    ($cfg:expr, $ty:ty) => {
+        ts::<$ty>($cfg)
+    };
+    ($cfg:expr, $ty:ty => $by_hand:literal) => {
+        String::from($by_hand)
+    };
+}
+
+macro_rules! table {
+    ($($kind:ident $name:ident($($arg:ident: $ty:ty $(=> $ats:literal)?),*) -> $ret:ty $(=> $rts:literal)? = $path:path;)*) => {
+        /// Compile-time comparison with the real functions.
+        #[allow(dead_code)]
+        fn signatures() {
+            $(check!($kind $path, $ret $(, $ty)*);)*
+        }
+
+        pub fn entries(cfg: &Config) -> Vec<Entry> {
+            vec![$(Entry {
+                name: stringify!($name),
+                rust_args: &[$(stringify!($arg)),*],
+                args: vec![$((
+                    camel(stringify!($arg)),
+                    ts_of!(cfg, $ty $(=> $ats)?),
+                )),*],
+                result: ts_of!(cfg, $ret $(=> $rts)?),
+            }),*]
+        }
+    };
+}
+
+use crate::commands::stats::{DetailQuery, TopQuery};
+use crate::commands::{AppKindArg, PolicyArg, RangeArg};
+use crate::{
+    autostart, browser, commands, live, modules, overlay, settings as app_settings, tracking,
+};
+
+table! {
+    async stats_summary(range: RangeArg, until_ms: Option<i64>) -> commands::SummaryDto = commands::stats::stats_summary;
+    async stats_background(range: RangeArg, until_ms: Option<i64>) -> commands::BackgroundDto = commands::stats::stats_background;
+    async stats_blocks(range: RangeArg, until_ms: Option<i64>) -> commands::BlocksDto = commands::stats::stats_blocks;
+    async stats_top(query: TopQuery) -> commands::TopDto = commands::stats::stats_top;
+    async stats_block_detail(query: DetailQuery) -> commands::DetailDto = commands::stats::stats_block_detail;
+    async stats_strips(range: RangeArg, until_ms: Option<i64>) -> commands::StripsDto = commands::stats::stats_strips;
+    async stats_current_day() -> String = commands::stats::stats_current_day;
+    sync live_set_detail(on: bool) -> () = live::live_set_detail;
+    async live_now() -> Option<live::LiveDto> = live::live_now;
+    async modules_get() -> Vec<modules::ModuleDto> = modules::modules_get;
+    async modules_set(key: String, on: bool) -> Vec<modules::ModuleDto> = modules::modules_set;
+    async settings_get() -> serde_json::Map<String, serde_json::Value> => "Settings" = app_settings::settings_get;
+    async settings_set(changes: serde_json::Map<String, serde_json::Value> => "Partial<Settings>") -> () = app_settings::settings_set;
+    async app_set_kind(id: i64, kind: Option<AppKindArg>) -> () = commands::apps::app_set_kind;
+    async app_update(id: i64, threshold_s: Option<u32>, policy: Option<PolicyArg>) -> () = commands::apps::app_update;
+    async apps_list() -> Vec<commands::AppDto> = commands::apps::apps_list;
+    async data_info() -> commands::data::DataInfoDto = commands::data::data_info;
+    sync tracking_status() -> tracking::TrackingStatusDto = tracking::tracking_status;
+    fallible tracking_pause(minutes: Option<u32>) -> () = tracking::tracking_pause;
+    sync tracking_resume() -> () = tracking::tracking_resume;
+    async autostart_get() -> autostart::AutostartDto = autostart::autostart_get;
+    async autostart_set(on: bool) -> () = autostart::autostart_set;
+    async browser_reregister() -> () = browser::browser_reregister;
+    async browser_status() -> browser::BrowserStatusDto = browser::browser_status;
+    sync overlay_get() -> overlay::OverlayStatusDto = overlay::change::overlay_get;
+    async overlay_set(settings: tracker_overlay::OverlaySettings) -> overlay::OverlayStatusDto = overlay::change::overlay_set;
+    sync overlay_move_start() -> overlay::OverlayStatusDto = overlay::change::overlay_move_start;
+    async overlay_move_end(save: bool) -> () = overlay::change::overlay_move_end;
+}
+
+/// The arguments of `name` as the function in the source declares them
+/// (without the app handle).
+fn source_args(name: &str) -> Vec<String> {
+    let found = sources().into_iter().find_map(|text| {
+        let (_, after) = text.split_once(&format!("fn {name}("))?;
+        let mut depth = 1;
+        let end = after.find(|c| {
+            match c {
+                '(' | '<' | '[' => depth += 1,
+                ')' | '>' | ']' => depth -= 1,
+                _ => {}
+            }
+            depth == 0
+        })?;
+        Some(after[..end].to_owned())
+    });
+    let list = found.unwrap_or_else(|| panic!("no function {name}"));
+    split_top_level(&list)
+        .iter()
+        .skip(1)
+        .filter_map(|p| p.split_once(':').map(|(n, _)| n.trim().to_owned()))
+        .collect()
+}
+
+/// Splits a parameter list at the commas outside `<>`, `()` and `[]`.
+fn split_top_level(list: &str) -> Vec<String> {
+    let (mut parts, mut depth, mut start) = (Vec::new(), 0, 0);
+    for (i, c) in list.char_indices() {
+        match c {
+            '(' | '<' | '[' => depth += 1,
+            ')' | '>' | ']' => depth -= 1,
+            ',' if depth == 0 => {
+                parts.push(list[start..i].to_owned());
+                start = i + 1;
+            }
+            _ => {}
+        }
+    }
+    parts.push(list[start..].to_owned());
+    parts.retain(|p| !p.trim().is_empty());
+    parts
+}
+
+fn sources() -> Vec<String> {
+    fn walk(dir: &std::path::Path, out: &mut Vec<String>) {
+        for entry in std::fs::read_dir(dir).expect("dir").flatten() {
+            let path = entry.path();
+            if path.is_dir() {
+                walk(&path, out);
+            } else if path.extension().is_some_and(|e| e == "rs")
+                && !path.ends_with("command_table.rs")
+            {
+                out.push(std::fs::read_to_string(&path).expect("source"));
+            }
+        }
+    }
+    let mut out = Vec::new();
+    walk(
+        &std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("src"),
+        &mut out,
+    );
+    out
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn the_arguments_have_the_names_of_the_functions() {
+        let cfg = Config::new();
+        for e in entries(&cfg) {
+            assert_eq!(source_args(e.name), e.rust_args, "{}", e.name);
+        }
+    }
+
+    #[test]
+    fn names_are_camel_case_as_tauri_wants_them() {
+        assert_eq!(camel("until_ms"), "untilMs");
+        assert_eq!(camel("threshold_s"), "thresholdS");
+        assert_eq!(camel("id"), "id");
+    }
+}

@@ -100,6 +100,16 @@ mod tests {
     }
 
     #[test]
+    fn the_command_table_of_the_ui_types_has_every_command() {
+        let cfg = ts_rs::Config::new();
+        let table: BTreeSet<_> = crate::command_table::entries(&cfg)
+            .iter()
+            .map(|e| e.name)
+            .collect();
+        assert_eq!(table, COMMANDS.iter().copied().collect());
+    }
+
+    #[test]
     fn every_command_has_a_permission() {
         assert_eq!(registered(), COMMANDS.iter().copied().collect());
     }
