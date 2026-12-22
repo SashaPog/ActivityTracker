@@ -444,7 +444,7 @@ With every module on, nothing changes.
 - [x] **R.15.2 Module table and host (A1).** M. The table with needs and uses, the function that computes what is in effect, `modules.<id>` in the settings table, the order of switching, and a Modules page in Settings. A module appears there when its task below is done.
   *Baseline:* none.
   *Done when:* the function is tested for every combination of choices; an upgrade leaves everything on that was on; all tests green, `check:all` passes.
-- [ ] **R.15.3 Sources: sound, microphone, fullscreen, gamepad (A1, D3, S7).** M. A heartbeat carries signal bits. **Sound** and **Microphone** are two modules with two switches. Sound off also ignores the sound a browser tab reports; Microphone off means a call no longer counts as passive.
+- [x] **R.15.3 Sources: sound, microphone, fullscreen, gamepad (A1, D3, S7).** M. A heartbeat carries signal bits. **Sound** and **Microphone** are two modules with two switches. Sound off also ignores the sound a browser tab reports; Microphone off means a call no longer counts as passive.
   *Baseline:* −5: `Win32HeartbeatSource` fields (D3) and its `sample` twice (S7), `wnd_proc` twice (S9).
   *Done when:* a new signal is a bit and a source; each switch is tested alone, and Sound and Microphone in all four combinations; a source that is off makes no Win32 call; all tests green, `check:all` passes.
 - [ ] **R.15.4 A pipe that can stop (R7, R9, S6, S10, Z2, Z3).** M. Waits can be cancelled. *Changes:* limits for the number of connections and the length of titles and URLs.

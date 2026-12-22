@@ -12,7 +12,9 @@ use tracker_base::model::{
     AppId, AudioSource, Clock, FakeClock, Heartbeat, IdleRules, PassivePolicy, Segment, SegmentId,
     SiteId, State, SystemEvent, SystemEventKind, TitleId, UrlId, WindowInfo,
 };
+use tracker_base::modules::ModuleSet;
 use tracker_base::test_support::rng::Rng;
+use tracker_base::test_support::signals;
 use tracker_browser::hub::{BrowserEvent, BrowserEventKind, ConnId};
 use tracker_browser::protocol::ExtMessage;
 use tracker_browser::stage::SharedTabs;
@@ -163,9 +165,8 @@ impl Day {
             last_input_ms: s.last_input_ms,
             last_gamepad_ms: s.last_gamepad_ms,
             last_synthetic_ms: s.last_synthetic_ms,
-            audio_focused: s.audio,
-            fullscreen: s.fullscreen,
-            mic_active: s.mic,
+            signals: signals(s.audio, s.fullscreen, s.mic),
+            modules: ModuleSet::all(),
             audible_others: Arc::clone(&s.others),
         }
     }

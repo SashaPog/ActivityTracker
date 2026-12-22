@@ -5,6 +5,7 @@ use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 
 use tracker_base::draft::{Draft, Names, PlayingTab};
 use tracker_base::model::{Heartbeat, PassiveReason, WindowInfo};
+use tracker_base::modules::ModuleId;
 use tracker_base::stage::Stage;
 
 use crate::hub::BrowserEvent;
@@ -50,8 +51,11 @@ impl Stage for BrowserStage {
         // With an extension its tabs decide, not the browser's sound.
         draft.heard.retain(|s| !tabs.speaks_for(&s.exe_name));
         let front = hb.window.as_ref();
-        let front_tab = front.and_then(|w| show_front(&tabs, w, hb.ts_ms, draft));
-        add_playing(&tabs, hb, front_tab, draft);
+        // The sound a tab reports is the Sound module's: with it off, a tab
+        // counts only for its video.
+        let sound = hb.modules.contains(ModuleId::Sound);
+        let front_tab = front.and_then(|w| show_front(&tabs, w, (hb.ts_ms, sound), draft));
+        add_playing(&tabs, hb, (front_tab, sound), draft);
     }
 }
 
@@ -78,7 +82,7 @@ impl Stage for VideoStage {
 fn show_front(
     tabs: &BrowserTabs,
     w: &WindowInfo,
-    now_ms: i64,
+    (now_ms, sound): (i64, bool),
     draft: &mut Draft<'_>,
 ) -> Option<i64> {
     // A browser's native dialog is never private time (task 4.9.1).
@@ -102,7 +106,7 @@ fn show_front(
             // paused one is AFK (SPEC §4.2.1).
             let window = PassiveReason::AUDIO | PassiveReason::FULLSCREEN;
             draft.signals = draft.signals.without(window);
-            if tab.audible {
+            if tab.audible && sound {
                 draft.signals |= PassiveReason::AUDIO;
             }
             Some(tab.tab_id)
@@ -112,9 +116,18 @@ fn show_front(
 
 /// Adds the tabs that play, except the one in front: that is the main
 /// layer's.
-fn add_playing(tabs: &BrowserTabs, hb: &Heartbeat, front_tab: Option<i64>, draft: &mut Draft<'_>) {
+fn add_playing(
+    tabs: &BrowserTabs,
+    hb: &Heartbeat,
+    (front_tab, sound): (Option<i64>, bool),
+    draft: &mut Draft<'_>,
+) {
     for playing in tabs.playing_tabs(hb.ts_ms) {
         let (app, tab) = (playing.app, playing.tab);
+        let audible = tab.audible && sound;
+        if !audible && !playing.video {
+            continue;
+        }
         let in_front = hb.window.as_ref().is_some_and(|f| {
             f.exe_name == app.exe_name
                 && (front_tab == Some(tab.tab_id)
@@ -132,7 +145,7 @@ fn add_playing(tabs: &BrowserTabs, hb: &Heartbeat, front_tab: Option<i64>, draft
                 url: Some(tab.url.clone().into()),
                 incognito: false,
             },
-            audible: tab.audible,
+            audible,
             video: playing.video,
         });
     }

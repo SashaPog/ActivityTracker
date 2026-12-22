@@ -95,6 +95,8 @@ mod tests {
     use std::sync::Arc;
 
     use super::*;
+    use tracker_base::model::PassiveReason;
+    use tracker_base::modules::ModuleSet;
 
     fn input_ms(p: &Presence, last_input_ms: i64) -> i64 {
         p.input_ms(&Heartbeat {
@@ -104,9 +106,8 @@ mod tests {
             last_input_ms,
             last_gamepad_ms: None,
             last_synthetic_ms: None,
-            audio_focused: false,
-            fullscreen: false,
-            mic_active: false,
+            signals: PassiveReason::NONE,
+            modules: ModuleSet::all(),
             audible_others: Arc::default(),
         })
     }

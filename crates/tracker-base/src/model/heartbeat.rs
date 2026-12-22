@@ -2,6 +2,9 @@
 
 use std::sync::Arc;
 
+use super::PassiveReason;
+use crate::modules::ModuleSet;
+
 /// One heartbeat covers `[ts_ms, ts_ms + HEARTBEAT_MS)` (SPEC §3.1).
 pub const HEARTBEAT_MS: i64 = 1000;
 
@@ -79,10 +82,13 @@ pub struct Heartbeat {
     /// Diagnostic only, never used for state: the latest synthetic
     /// keyboard/mouse input (SPEC §2.2.1).
     pub last_synthetic_ms: Option<i64>,
-    /// The focused process family plays audible audio (SPEC §2.4).
-    pub audio_focused: bool,
-    pub fullscreen: bool,
-    pub mic_active: bool,
+    /// What the sources saw, as bits: the focused family plays audible audio
+    /// (SPEC §2.4), the window is fullscreen, an app records. A source whose
+    /// module is off never sets its bit.
+    pub signals: PassiveReason,
+    /// The modules that were in effect when the sample was taken. It, not
+    /// the state at the time the sample is processed, decides about the sample.
+    pub modules: ModuleSet,
     /// Every audible family; shared, as it changes rarely.
     pub audible_others: Arc<[AudioSource]>,
 }

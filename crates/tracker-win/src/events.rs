@@ -266,6 +266,22 @@ fn create_window() -> Result<HWND> {
 ///
 /// Must not panic: unwinding out of an `extern "system"` function aborts.
 extern "system" fn wnd_proc(hwnd: HWND, msg: u32, wparam: WPARAM, lparam: LPARAM) -> LRESULT {
+    if let Some(done) = on_lifecycle(hwnd, msg) {
+        return done;
+    }
+    // SAFETY: GWLP_USERDATA is 0 or the `WindowContext` set by `run`, which
+    // outlives the window (it is freed after the message loop ends).
+    let ctx = unsafe { (GetWindowLongPtrW(hwnd, GWLP_USERDATA) as *const WindowContext).as_ref() };
+    if let Some(done) = ctx.and_then(|ctx| on_notification(ctx, hwnd, msg, wparam, lparam)) {
+        return done;
+    }
+    // SAFETY: forwarding the unmodified message to the default procedure.
+    unsafe { DefWindowProcW(hwnd, msg, wparam, lparam) }
+}
+
+/// The messages about the window itself; `None`: not one of them, or one that
+/// the default procedure must see too.
+fn on_lifecycle(hwnd: HWND, msg: u32) -> Option<LRESULT> {
     match msg {
         WM_DESTROY => {
             // SAFETY: `hwnd` is the window being destroyed; unregistering a
@@ -277,72 +293,80 @@ extern "system" fn wnd_proc(hwnd: HWND, msg: u32, wparam: WPARAM, lparam: LPARAM
             }
             // SAFETY: no pointers; posts WM_QUIT to this thread's queue.
             unsafe { PostQuitMessage(0) };
-            return LRESULT(0);
+            Some(LRESULT(0))
         }
         WM_NCDESTROY => {
             // SAFETY: last message for `hwnd`; the context is freed by `run`.
             unsafe { SetWindowLongPtrW(hwnd, GWLP_USERDATA, 0) };
+            None
         }
         WM_CLOSE => {
             // SAFETY: called on the window's own thread.
             if let Err(e) = unsafe { DestroyWindow(hwnd) } {
                 tracing::error!(code = e.code().0, "cannot destroy events window");
             }
-            return LRESULT(0);
+            Some(LRESULT(0))
         }
-        _ => {}
+        _ => None,
     }
+}
 
-    // SAFETY: GWLP_USERDATA is 0 or the `WindowContext` set by `run`, which
-    // outlives the window (it is freed after the message loop ends).
-    let ctx = unsafe { (GetWindowLongPtrW(hwnd, GWLP_USERDATA) as *const WindowContext).as_ref() };
-    if let Some(ctx) = ctx {
-        // The notification codes are small integers; truncation is intended.
-        let code = wparam.0 as u32;
-        match msg {
-            WM_WTSSESSION_CHANGE => {
-                if let Some(kind) = session_event(code) {
-                    send(ctx, kind);
-                }
-                return LRESULT(0);
-            }
-            WM_POWERBROADCAST => {
-                if let Some(kind) = power_event(code) {
-                    send(ctx, kind);
-                }
-                return LRESULT(1);
-            }
-            WM_INPUT => {
-                match raw_input::is_physical(lparam.0) {
-                    Some(true) => ctx.input.record(ctx.sink.now_ms()),
-                    Some(false) => ctx.input.record_injected(),
-                    None => {}
-                }
-                // Fall through: DefWindowProcW must see WM_INPUT for cleanup.
-            }
-            WM_REREGISTER_RAW_INPUT => {
-                register_raw_input(hwnd, ctx.sink.as_ref(), &ctx.input);
-                return LRESULT(0);
-            }
-            // Never block log off or shut down.
-            WM_QUERYENDSESSION => return LRESULT(1),
-            WM_ENDSESSION => {
-                // wParam FALSE: the session end was cancelled.
-                if wparam.0 != 0 {
-                    send(ctx, SystemEventKind::EndSession);
-                    if ctx.sink.flush(END_SESSION_FLUSH_TIMEOUT) {
-                        tracing::info!("flushed for end of session");
-                    } else {
-                        tracing::error!("end-of-session flush timed out");
-                    }
-                }
-                return LRESULT(0);
-            }
-            _ => {}
+/// The notifications the tracker listens to; `None`: not for us.
+fn on_notification(
+    ctx: &WindowContext,
+    hwnd: HWND,
+    msg: u32,
+    wparam: WPARAM,
+    lparam: LPARAM,
+) -> Option<LRESULT> {
+    // The notification codes are small integers; truncation is intended.
+    let code = wparam.0 as u32;
+    match msg {
+        WM_WTSSESSION_CHANGE => {
+            session_event(code).into_iter().for_each(|k| send(ctx, k));
+            Some(LRESULT(0))
         }
+        WM_POWERBROADCAST => {
+            power_event(code).into_iter().for_each(|k| send(ctx, k));
+            Some(LRESULT(1))
+        }
+        WM_INPUT => {
+            on_raw_input(ctx, lparam);
+            // Not handled: DefWindowProcW must see WM_INPUT for cleanup.
+            None
+        }
+        WM_REREGISTER_RAW_INPUT => {
+            register_raw_input(hwnd, ctx.sink.as_ref(), &ctx.input);
+            Some(LRESULT(0))
+        }
+        // Never block log off or shut down.
+        WM_QUERYENDSESSION => Some(LRESULT(1)),
+        WM_ENDSESSION => {
+            // wParam FALSE: the session end was cancelled.
+            if wparam.0 != 0 {
+                on_end_session(ctx);
+            }
+            Some(LRESULT(0))
+        }
+        _ => None,
     }
-    // SAFETY: forwarding the unmodified message to the default procedure.
-    unsafe { DefWindowProcW(hwnd, msg, wparam, lparam) }
+}
+
+fn on_raw_input(ctx: &WindowContext, lparam: LPARAM) {
+    match raw_input::is_physical(lparam.0) {
+        Some(true) => ctx.input.record(ctx.sink.now_ms()),
+        Some(false) => ctx.input.record_injected(),
+        None => {}
+    }
+}
+
+fn on_end_session(ctx: &WindowContext) {
+    send(ctx, SystemEventKind::EndSession);
+    if ctx.sink.flush(END_SESSION_FLUSH_TIMEOUT) {
+        tracing::info!("flushed for end of session");
+    } else {
+        tracing::error!("end-of-session flush timed out");
+    }
 }
 
 fn send(ctx: &WindowContext, kind: SystemEventKind) {

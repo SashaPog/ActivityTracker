@@ -6,11 +6,12 @@
 //! the emitter have threads of their own.
 
 use std::path::{Path, PathBuf};
-use std::sync::{Mutex, MutexGuard};
+use std::sync::{Arc, Mutex, MutexGuard};
 use std::time::Duration;
 
 use rusqlite::Connection;
 use tracker_base::live::LiveSnapshot;
+use tracker_base::modules::ModuleSwitch;
 use tracker_base::pause::Pause;
 use tracker_browser::stage::SharedTabs;
 use tracker_engine::collector::Config;
@@ -37,6 +38,8 @@ pub struct Tracker {
     pub db_path: PathBuf,
     /// What the browser extensions say, on its way to the tracker.
     pub tabs: SharedTabs,
+    /// The modules in effect, which the sampler reads at every tick.
+    pub modules: Arc<ModuleSwitch>,
 }
 
 impl Tracker {
@@ -44,20 +47,22 @@ impl Tracker {
     /// file first, so the readers can open it afterwards.
     pub fn start(db_path: &Path) -> tracker_store::Result<Self> {
         let tabs = SharedTabs::default();
+        let modules = Arc::<ModuleSwitch>::default();
         #[cfg(windows)]
-        let runtime = Some(crate::sources::start(db_path, &tabs)?);
+        let runtime = Some(crate::sources::start(db_path, &tabs, &modules)?);
         #[cfg(not(windows))]
         let runtime: Option<Runtime> = {
             tracing::warn!("tracking is only supported on Windows");
             None
         };
-        Self::with(runtime, db_path, tabs)
+        Self::with(runtime, db_path, tabs, modules)
     }
 
     fn with(
         runtime: Option<Runtime>,
         db_path: &Path,
         tabs: SharedTabs,
+        modules: Arc<ModuleSwitch>,
     ) -> tracker_store::Result<Self> {
         let writer = tracker_store::open(db_path)?;
         Ok(Self {
@@ -67,6 +72,7 @@ impl Tracker {
             writer: Mutex::new(writer),
             db_path: db_path.to_path_buf(),
             tabs,
+            modules,
         })
     }
 
@@ -147,7 +153,8 @@ pub mod tests {
     use std::thread;
 
     use tracker_base::draft::Draft;
-    use tracker_base::model::{FakeClock, Heartbeat};
+    use tracker_base::model::{FakeClock, Heartbeat, PassiveReason};
+    use tracker_base::modules::ModuleSet;
     use tracker_base::source::HeartbeatSource;
     use tracker_base::stage::Stage;
     use tracker_base::test_support::HANG;
@@ -166,6 +173,7 @@ pub mod tests {
             writer: db(),
             db_path: "no-such-folder/tracker.db".into(),
             tabs: SharedTabs::default(),
+            modules: Arc::default(),
         }
     }
 
@@ -203,9 +211,8 @@ pub mod tests {
                 last_input_ms: ts_ms,
                 last_gamepad_ms: None,
                 last_synthetic_ms: None,
-                audio_focused: false,
-                fullscreen: false,
-                mic_active: false,
+                signals: PassiveReason::NONE,
+                modules: ModuleSet::all(),
                 audible_others: Arc::default(),
             }
         }
@@ -217,7 +224,13 @@ pub mod tests {
         let clock = Arc::new(FakeClock::new(T0));
         // One sample at the start, the next one never.
         let rt = Runtime::start(conn, clock, u64::from(u32::MAX), stages, || Desktop);
-        Tracker::with(Some(rt.expect("start")), &path, SharedTabs::default()).expect("tracker")
+        Tracker::with(
+            Some(rt.expect("start")),
+            &path,
+            SharedTabs::default(),
+            Arc::default(),
+        )
+        .expect("tracker")
     }
 
     fn work_beside_a_query(tracker: &Tracker) {

@@ -7,7 +7,7 @@ use std::time::{Duration, Instant};
 
 use tracker_base::model::{Clock, SystemClock, WindowInfo};
 use tracker_signals::gamepad::Gamepads;
-use tracker_win::audio::AudioSource;
+use tracker_win::audio::{AudioSource, Listen};
 use tracker_win::background::BackgroundSource;
 use tracker_win::fullscreen::is_fullscreen;
 use tracker_win::gamepad::XInput;
@@ -85,7 +85,11 @@ impl Probe {
             self.has("microphone"),
             self.has("background"),
         );
-        let Some(audio) = self.audio.update(mono_ms) else {
+        let listen = Listen {
+            sound: sound || background,
+            mic,
+        };
+        let Some(audio) = self.audio.update(mono_ms, listen) else {
             return;
         };
         if sound {

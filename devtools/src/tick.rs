@@ -5,7 +5,8 @@ use std::sync::Arc;
 use std::time::{Duration, Instant};
 
 use rusqlite::Connection;
-use tracker_base::model::{AudioSource, Heartbeat, Rect, SideWindow, WindowInfo};
+use tracker_base::model::{AudioSource, Heartbeat, PassiveReason, Rect, SideWindow, WindowInfo};
+use tracker_base::modules::ModuleSet;
 use tracker_base::stage::Stage;
 use tracker_browser::hub::{BrowserEvent, BrowserEventKind, ConnId};
 use tracker_browser::protocol::ExtMessage;
@@ -68,9 +69,12 @@ fn heartbeat(s: i64, others: &Arc<[AudioSource]>) -> Heartbeat {
         last_input_ms: T0 + last_input_s(s) * 1000,
         last_gamepad_ms: None,
         last_synthetic_ms: None,
-        audio_focused: s / 600 % 2 == 1,
-        fullscreen: false,
-        mic_active: false,
+        signals: if s / 600 % 2 == 1 {
+            PassiveReason::AUDIO
+        } else {
+            PassiveReason::NONE
+        },
+        modules: ModuleSet::all(),
         audible_others: Arc::clone(others),
     }
 }

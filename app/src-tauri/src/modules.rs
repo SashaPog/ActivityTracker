@@ -44,6 +44,18 @@ fn chosen(conn: &Connection) -> CmdResult<ModuleSet> {
     Ok(set)
 }
 
+/// The modules in effect when the app starts, from what is stored. If it
+/// cannot be read, everything runs: no signal is lost for a failed read.
+pub fn initial(conn: &Connection) -> ModuleSet {
+    match chosen(conn) {
+        Ok(set) => in_effect(set),
+        Err(e) => {
+            tracing::warn!(error = %e, "module choices not read; all modules on");
+            ModuleSet::all()
+        }
+    }
+}
+
 /// The rows of the page: the modules that have a switch at run time.
 fn rows(chosen: ModuleSet) -> Vec<ModuleDto> {
     rows_of(TABLE.iter().filter(|d| d.switchable), chosen)
@@ -79,8 +91,9 @@ fn choose(conn: &Connection, id: ModuleId, on: bool) -> CmdResult<(ModuleSet, Mo
     Ok((in_effect(before), in_effect(before.with(id, on))))
 }
 
-/// Does each step, in order. Nothing is run here yet; a module's own task
-/// adds its service to the match.
+/// Does each step, in order. The sources of Sound, Microphone, Fullscreen and
+/// Gamepad need nothing but the set that the sampler reads; the modules with
+/// a service (the browser, the overlay) add theirs here with their tasks.
 fn apply(steps: &[Step]) {
     for step in steps {
         tracing::info!(module = %step.id, on = step.on, "module switched");
@@ -105,6 +118,9 @@ pub async fn modules_set(app: AppHandle, key: String, on: bool) -> CmdResult<Vec
         let id = switchable(&key)?;
         let tracker = app.state::<Tracker>();
         let (before, after) = tracker.change(|conn| choose(conn, id, on))?;
+        // The sampler reads this at its next tick; a sample already taken is
+        // never rewritten.
+        tracker.modules.set(after);
         apply(&switch_steps(before, after));
         let conn = tracker.live_reader()?;
         Ok(rows(chosen(&conn)?))
@@ -144,6 +160,20 @@ mod tests {
         assert!(set.contains(ModuleId::Background) && !set.contains(ModuleId::Sound));
         let (_, back) = choose(&conn, ModuleId::Sound, true).expect("choose");
         assert!(back.contains(ModuleId::Background));
+    }
+
+    #[test]
+    fn the_app_starts_with_what_was_switched_off_still_off() {
+        let conn = open_in_memory().expect("db");
+        assert_eq!(
+            initial(&conn),
+            ModuleSet::all().with(ModuleId::Overlay, false)
+        );
+        choose(&conn, ModuleId::Sound, false).expect("choose");
+        let started = initial(&conn);
+        assert!(!started.contains(ModuleId::Sound));
+        assert!(!started.contains(ModuleId::Background), "it needs Sound");
+        assert!(started.contains(ModuleId::Microphone));
     }
 
     #[test]

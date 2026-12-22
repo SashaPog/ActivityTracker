@@ -206,6 +206,11 @@ CPU is read in steps of 10 ms over 30 s, so values below 0.1 % are noise.
   switch for Microphone saves nothing today unless the capture read is split
   from the render listing; Sound off with Microphone off saves the whole
   ≈ 3 ms.
+- **Since R.15.3 this is split:** `AudioSessions::update` lists the render
+  sessions only while Sound is on and reads the capture sessions only while
+  Microphone is on, and lets go of what is off. So with Sound off and
+  Microphone on a tick costs the microphone's ≈ 2 ms; with both off, nothing.
+  The numbers above are from before the split.
 - **The dear tick is every 10 s:** the process snapshot for the parents
   (`parents()`) is the longest tick, 17–19 ms, once in ten ticks.
 - **The meter read in between** (`GetPeakValue` per session) is cheap.

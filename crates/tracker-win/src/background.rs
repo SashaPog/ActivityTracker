@@ -208,7 +208,13 @@ mod tests {
         let mut audio = AudioSessions::new().expect("audio");
         let mut background = BackgroundSource::default();
         for mono in (0..20_000).step_by(1000) {
-            audio.update(mono);
+            audio.update(
+                mono,
+                crate::audio::Listen {
+                    sound: true,
+                    mic: true,
+                },
+            );
             let front = windows.sample();
             let t = Instant::now();
             let sources = background.sample(&mut audio, front.as_ref(), mono);

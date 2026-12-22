@@ -1,14 +1,17 @@
 //! Tests of the collector over an in-memory database and a fake clock.
 
+mod module_switches;
 mod recorded;
 
 use rusqlite::Connection;
 use tracker_base::live::LiveSnapshot;
-use tracker_base::model::SegmentId;
 use tracker_base::model::{
     AppId, AppKind, Clock, FakeClock, IdleRules, PassivePolicy, Rect, SiteId, SystemEventKind,
     TitleId, UrlId, WindowInfo,
 };
+use tracker_base::model::{PassiveReason, SegmentId};
+use tracker_base::modules::{ModuleId, ModuleSet};
+use tracker_base::test_support::signals;
 use tracker_browser::hub::BrowserEvent;
 use tracker_browser::stage::{BrowserStage, SharedTabs, VideoStage};
 use tracker_signals::background::Background;
@@ -47,6 +50,9 @@ struct Harness<S = Connection> {
     audio: bool,
     fullscreen: bool,
     mic: bool,
+    /// The modules in effect. Like the sampler, the harness sets the bit of
+    /// a signal only while its module is on.
+    modules: ModuleSet,
     others: std::sync::Arc<[tracker_base::model::AudioSource]>,
 }
 
@@ -83,8 +89,19 @@ impl<S: SegmentStore> Harness<S> {
             audio: false,
             fullscreen: false,
             mic: false,
+            modules: ModuleSet::all(),
             others: std::sync::Arc::default(),
         }
+    }
+
+    /// The bits the sampler would set: a module that is off sets none.
+    fn signals(&self) -> PassiveReason {
+        let on = |id| self.modules.contains(id);
+        signals(
+            self.audio && on(ModuleId::Sound),
+            self.fullscreen && on(ModuleId::Fullscreen),
+            self.mic && on(ModuleId::Microphone),
+        )
     }
 
     /// One heartbeat at the current time, then advance 1 s.
@@ -104,9 +121,8 @@ impl<S: SegmentStore> Harness<S> {
             last_input_ms: self.last_input_ms,
             last_gamepad_ms: None,
             last_synthetic_ms: None,
-            audio_focused: self.audio,
-            fullscreen: self.fullscreen,
-            mic_active: self.mic,
+            signals: self.signals(),
+            modules: self.modules,
             audible_others: self.others.clone(),
         };
         let res = self.collector.on_heartbeat(&hb);
@@ -1605,9 +1621,8 @@ fn heartbeat_sampled_before_an_event_is_dropped() {
         last_input_ms: h.clock.now_ms(),
         last_gamepad_ms: None,
         last_synthetic_ms: None,
-        audio_focused: false,
-        fullscreen: false,
-        mic_active: false,
+        signals: PassiveReason::NONE,
+        modules: ModuleSet::all(),
         audible_others: std::sync::Arc::default(),
     };
     h.clock.advance(500);
@@ -2637,9 +2652,8 @@ fn heartbeats_sampled_before_the_pause_are_dropped() {
         last_input_ms: h.clock.now_ms(),
         last_gamepad_ms: None,
         last_synthetic_ms: None,
-        audio_focused: false,
-        fullscreen: false,
-        mic_active: false,
+        signals: PassiveReason::NONE,
+        modules: ModuleSet::all(),
         audible_others: std::sync::Arc::default(),
     };
     h.clock.advance(1);

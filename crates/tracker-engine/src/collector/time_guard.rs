@@ -158,6 +158,8 @@ mod tests {
     use std::sync::Arc;
 
     use super::*;
+    use tracker_base::model::PassiveReason;
+    use tracker_base::modules::ModuleSet;
 
     const T0: i64 = 1_765_000_000_000;
 
@@ -170,9 +172,8 @@ mod tests {
             last_input_ms: T0,
             last_gamepad_ms: None,
             last_synthetic_ms: None,
-            audio_focused: false,
-            fullscreen: false,
-            mic_active: false,
+            signals: PassiveReason::NONE,
+            modules: ModuleSet::all(),
             audible_others: Arc::default(),
         }
     }

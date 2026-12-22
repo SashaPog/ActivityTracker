@@ -89,17 +89,10 @@ pub struct Draft<'a> {
 impl<'a> Draft<'a> {
     /// What the sampler saw.
     pub fn new(hb: &'a Heartbeat) -> Self {
-        let mut signals = PassiveReason::NONE;
-        for (seen, reason) in [
-            (hb.audio_focused, PassiveReason::AUDIO),
-            (hb.fullscreen, PassiveReason::FULLSCREEN),
-        ] {
-            if seen && hb.window.is_some() {
-                signals |= reason;
-            }
-        }
-        if hb.mic_active {
-            signals |= PassiveReason::MIC;
+        // Sound and fullscreen are about the window in front.
+        let mut signals = hb.signals;
+        if hb.window.is_none() {
+            signals = signals.without(PassiveReason::AUDIO | PassiveReason::FULLSCREEN);
         }
         Self {
             front: hb.window.as_ref().map(Names::of_window),

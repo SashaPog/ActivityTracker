@@ -4,6 +4,7 @@
 //! the settings and the services that start and stop are elsewhere.
 
 use std::fmt;
+use std::sync::atomic::{AtomicU16, Ordering};
 
 /// A module. The core (window, input, privacy gate) is not one: it is always on.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
@@ -40,10 +41,10 @@ use ModuleId::{Background, Browser, Fullscreen, Gamepad, Microphone, Overlay, So
 pub const TABLE: [ModuleDef; 8] = [
     def(Browser, "browser", "Browser", &[], &[]),
     def(Video, "video", "Video", &[Browser], &[]),
-    def(Sound, "sound", "Sound", &[], &[Browser]),
-    def(Microphone, "microphone", "Microphone", &[], &[]),
-    def(Fullscreen, "fullscreen", "Fullscreen", &[], &[]),
-    def(Gamepad, "gamepad", "Gamepad", &[], &[]),
+    switchable(def(Sound, "sound", "Sound", &[], &[Browser])),
+    switchable(def(Microphone, "microphone", "Microphone", &[], &[])),
+    switchable(def(Fullscreen, "fullscreen", "Fullscreen", &[], &[])),
+    switchable(def(Gamepad, "gamepad", "Gamepad", &[], &[])),
     def(
         Background,
         "background",
@@ -68,6 +69,14 @@ const fn def(
         needs,
         uses,
         switchable: false,
+    }
+}
+
+/// `def` with a switch on the Modules page.
+const fn switchable(def: ModuleDef) -> ModuleDef {
+    ModuleDef {
+        switchable: true,
+        ..def
     }
 }
 
@@ -128,6 +137,31 @@ impl ModuleSet {
             .iter()
             .map(|d| d.id)
             .filter(move |id| self.contains(*id))
+    }
+}
+
+/// The modules in effect, shared by the module host, which sets it, and the
+/// sampler, which reads it every tick without locking (as `PauseSwitch`).
+#[derive(Debug)]
+pub struct ModuleSwitch(AtomicU16);
+
+impl ModuleSwitch {
+    pub fn new(set: ModuleSet) -> Self {
+        Self(AtomicU16::new(set.0))
+    }
+
+    pub fn get(&self) -> ModuleSet {
+        ModuleSet(self.0.load(Ordering::Acquire))
+    }
+
+    pub fn set(&self, set: ModuleSet) {
+        self.0.store(set.0, Ordering::Release);
+    }
+}
+
+impl Default for ModuleSwitch {
+    fn default() -> Self {
+        Self::new(ModuleSet::all())
     }
 }
 

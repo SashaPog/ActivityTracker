@@ -2,6 +2,7 @@ use std::sync::Arc;
 
 use super::*;
 use crate::browsers::BROWSERS;
+use crate::modules::ModuleSet;
 
 const T0: i64 = 1_765_000_000_000;
 
@@ -213,9 +214,8 @@ fn heartbeat_input_ms_takes_latest_of_keyboard_and_gamepad() {
         last_input_ms: T0 - 5000,
         last_gamepad_ms: None,
         last_synthetic_ms: None,
-        audio_focused: false,
-        fullscreen: false,
-        mic_active: false,
+        signals: PassiveReason::NONE,
+        modules: ModuleSet::all(),
         audible_others: Arc::default(),
     };
     assert_eq!(hb.input_ms(), T0 - 5000);
@@ -234,9 +234,8 @@ fn recent_synthetic_is_within_the_last_minute() {
         last_input_ms: 0,
         last_gamepad_ms: None,
         last_synthetic_ms: None,
-        audio_focused: false,
-        fullscreen: false,
-        mic_active: false,
+        signals: PassiveReason::NONE,
+        modules: ModuleSet::all(),
         audible_others: Arc::default(),
     };
     let mut age = |last_synthetic_ms| {

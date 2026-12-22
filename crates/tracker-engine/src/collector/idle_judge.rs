@@ -203,6 +203,7 @@ mod tests {
     use tracker_base::model::{Layer, PassivePolicy};
 
     use super::*;
+    use tracker_base::modules::ModuleSet;
 
     const KEY: SampleKey = SampleKey {
         layer: Layer::Main,
@@ -230,9 +231,8 @@ mod tests {
             last_input_ms: 0,
             last_gamepad_ms: None,
             last_synthetic_ms: None,
-            audio_focused: true,
-            fullscreen: false,
-            mic_active: false,
+            signals: PassiveReason::AUDIO,
+            modules: ModuleSet::all(),
             audible_others: Arc::default(),
         };
         let evidence = Evidence {

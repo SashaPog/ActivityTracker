@@ -106,7 +106,13 @@ mod tests {
         let mut windows = ForegroundWindowSource::new();
         let mut audio = AudioSessions::new().expect("audio");
         for mono in (0..20_000).step_by(1000) {
-            audio.update(mono);
+            audio.update(
+                mono,
+                crate::audio::Listen {
+                    sound: true,
+                    mic: true,
+                },
+            );
             if let Some(w) = windows.sample() {
                 println!(
                     "{}: fullscreen {}, audible {}, mic {}",

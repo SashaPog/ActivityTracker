@@ -5,6 +5,7 @@
 use std::time::Duration;
 
 use tracker_base::model::WindowInfo;
+use tracker_base::modules::{ModuleId, ModuleSet};
 use tracker_signals::audio::{Focused, Hearing, Parents, Sound, same_family};
 use windows::Win32::Foundation::{CloseHandle, S_OK};
 use windows::Win32::Media::Audio::Endpoints::IAudioMeterInformation;
@@ -27,6 +28,29 @@ use super::process::ProcessResolver;
 const SESSIONS_MS: u64 = 2000;
 /// How long a process snapshot is used.
 const PARENTS_MS: u64 = 10_000;
+
+/// What is listened to this tick: the Sound and the Microphone modules are
+/// separate, and what is off makes no call to Windows.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct Listen {
+    /// The sessions that play, with their meters.
+    pub sound: bool,
+    /// Whether an app records.
+    pub mic: bool,
+}
+
+impl Listen {
+    pub fn of(modules: ModuleSet) -> Self {
+        Self {
+            sound: modules.contains(ModuleId::Sound),
+            mic: modules.contains(ModuleId::Microphone),
+        }
+    }
+
+    pub const fn any(self) -> bool {
+        self.sound || self.mic
+    }
+}
 
 /// COM for the calling thread; uninitialized on drop.
 struct ComGuard;
@@ -153,19 +177,45 @@ impl AudioSessions {
     }
 
     /// Reads the meters, listing the sessions again every [`SESSIONS_MS`].
-    /// Call once per tick.
-    pub fn update(&mut self, mono_ms: u64) {
+    /// Call once per tick. What is not `listen`ed to is let go of, and asked
+    /// for again as soon as it is wanted.
+    pub fn update(&mut self, mono_ms: u64, listen: Listen) {
+        if !listen.sound {
+            self.release_render();
+        }
+        if !listen.mic {
+            self.release_capture();
+        }
         if mono_ms >= self.next_sessions {
             self.next_sessions = mono_ms.saturating_add(SESSIONS_MS);
             self.hearing.prune(mono_ms);
-            self.list_sessions();
-            self.mic_active = self.read_mic();
+            if listen.sound {
+                self.list_sessions();
+            }
+            self.mic_active = listen.mic && self.read_mic();
         }
         for s in &self.sessions {
             // SAFETY: COM call on a live interface. A dead session reports
             // an error or 0 until the next listing drops it.
             let peak = unsafe { s.meter.GetPeakValue() }.unwrap_or(0.0);
             self.hearing.note(s.pid, peak, mono_ms);
+        }
+    }
+
+    fn release_render(&mut self) {
+        if self.sessions.is_empty() && self.render.current.is_none() {
+            return;
+        }
+        self.sessions.clear();
+        self.render.current = None;
+        self.next_sessions = 0;
+    }
+
+    fn release_capture(&mut self) {
+        self.mic_active = false;
+        if self.capture.iter().any(|c| c.current.is_some()) {
+            self.capture.iter_mut().for_each(|c| c.current = None);
+            self.next_sessions = 0;
         }
     }
 
@@ -311,11 +361,24 @@ pub struct AudioSource {
 }
 
 impl AudioSource {
+    /// Whether COM and the sessions are held: false while nothing is
+    /// listened to.
+    #[cfg(test)]
+    pub fn is_open(&self) -> bool {
+        self.sessions.is_some()
+    }
+
     /// How long to wait before trying to start again.
     const RETRY: Duration = Duration::from_secs(60);
 
-    /// Reads the audio signals for this tick; `None` while unavailable.
-    pub fn update(&mut self, mono_ms: u64) -> Option<&mut AudioSessions> {
+    /// Reads the audio signals for this tick; `None` while unavailable, and
+    /// while nothing is listened to: then COM is let go of too.
+    pub fn update(&mut self, mono_ms: u64, listen: Listen) -> Option<&mut AudioSessions> {
+        if !listen.any() {
+            self.sessions = None;
+            self.next_try = 0;
+            return None;
+        }
         if self.sessions.is_none() && mono_ms >= self.next_try {
             match AudioSessions::new() {
                 Ok(s) => self.sessions = Some(s),
@@ -327,7 +390,7 @@ impl AudioSource {
             }
         }
         let s = self.sessions.as_mut()?;
-        s.update(mono_ms);
+        s.update(mono_ms, listen);
         Some(s)
     }
 }
@@ -349,7 +412,13 @@ mod tests {
         let mut a = AudioSessions::new().expect("audio");
         for mono in (0..5000).step_by(1000) {
             let t = std::time::Instant::now();
-            a.update(mono);
+            a.update(
+                mono,
+                Listen {
+                    sound: true,
+                    mic: true,
+                },
+            );
             println!("tick {mono}: {:?}", t.elapsed());
             for s in &a.sessions {
                 println!(
