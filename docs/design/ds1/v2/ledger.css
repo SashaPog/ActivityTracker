@@ -31,7 +31,7 @@
 .main .card-title .faint, .main .card-head > .faint { font-family: var(--font-body); font-weight: 400; }
 .main .filterbar { border: 0; padding: 0; }
 .main .nowbar { border: 0; border-radius: var(--island); padding: 14px 24px; }
-.main .nowbar .right { display: none; }
+.main .nowbar .right { display: flex; gap: 6px; align-items: center; font-size: 15px; color: var(--text-secondary); }
 .main .nowbar .what { font-size: 17px; }
 .main .badge { font-size: 13px; }
 .main .bg-card { align-items: baseline; }

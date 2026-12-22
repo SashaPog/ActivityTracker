@@ -55,6 +55,14 @@
     if (el.dataset.on) V.toTop();
   };
 
+  /* ---- the Now bar: what plays behind the window in front ---- */
+  const classicNow = V.nowBar;
+  V.nowBar = function () {
+    const behind = V.nowSeg() && DS.day(DS.todayIso).bg.find((b) => b.e >= DS.nowSec());
+    const text = behind ? `${DS.icon(behind.kind === "watch" ? "eye" : "music", 15)}Background: ${DS.esc(behind.site)} · ${behind.kind === "watch" ? "Watching" : "Listening"}` : "";
+    return classicNow().replace(/<span class="right">.*?<\/span>/, `<span class="right">${text}</span>`);
+  };
+
   /* ---- dashboard ---- */
   const classicDashboard = V.screens.dashboard.render;
   function dashboard() {
@@ -62,10 +70,10 @@
     const tot = DS.totals(isos, S.level === "detailed" ? { state: S.filter } : null);
     if (DS.empty || (!tot.t.used && !tot.t.w)) return classicDashboard();
     const stretch = S.range === "day" ? V.stretchCard(S.iso) : "";
-    if (S.level === "detailed") return V.header({ levels: true }) + wrap(V.rail(isos), guide() + stretch + V.detailed(tot, isos));
+    if (S.level === "detailed") return V.header({ levels: true }) + wrap(V.rail(isos), guide() + stretch + V.nowBar() + V.detailed(tot, isos));
     const blocks = ["browser", "apps", "games"].map((b) => V.block(b, tot)).join("");
-    const extras = S.level === "intermediate" ? V.productivity(tot) + V.background(tot) : "";
-    return V.header({ levels: true }) + wrap(V.rail(isos), guide() + stretch + V.summaryCard(tot) + V.nowBar() + blocks + V.shareCard(tot) + extras);
+    const extras = S.level === "intermediate" ? V.productivity(tot) : "";
+    return V.header({ levels: true }) + wrap(V.rail(isos), guide() + stretch + V.summaryCard(tot) + V.nowBar() + blocks + V.shareCard(tot) + extras + V.background(tot));
   }
   V.screens.dashboard.render = dashboard;
 
