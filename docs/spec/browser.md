@@ -74,6 +74,8 @@ extension (service worker) ⇄ stdio ⇄ native-host.exe ⇄ named pipe ⇄ app 
   - It writes no files and keeps no state. It never parses messages (browser-neutral, §0).
   - An unknown caller origin exits with code 2 before touching the pipe.
 - Both pipe ends use overlapped I/O, so a read waiting on the peer never blocks a write on the same handle (Windows serializes I/O on synchronous handles).
+- **The app's pipe server can stop** (R.15.4): one stop signal ends the wait for a host, every read and every write, and the server joins all its threads. A write to a host that does not read gives up after 5 s and ends that connection.
+- **Limits** (the data comes from outside): at most **16 hosts** at once, a further one is closed at once; a **title** is cut to 512 characters, a **URL** to 2048, a list of tabs to 256 (`ExtMessage::limited`, applied to every message before it is used).
 
 ### 7.3 Messages
 

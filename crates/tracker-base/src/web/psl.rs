@@ -132,17 +132,23 @@ pub fn registrable_domain(host: &str) -> &str {
         .collect();
     let n = dots.len();
     // The last two labels (the whole host when it has only two).
-    let last_two = if n >= 2 {
-        &host[dots[n - 2] + 1..]
+    let suffix_labels = if SUFFIXES.contains(&last_labels(host, &dots, 2)) {
+        2
     } else {
-        host
+        1
     };
-    let suffix_labels = if SUFFIXES.contains(&last_two) { 2 } else { 1 };
     // The host has n + 1 labels and needs suffix_labels + 1.
     if n <= suffix_labels {
         return host;
     }
-    &host[dots[n - suffix_labels - 1] + 1..]
+    last_labels(host, &dots, suffix_labels + 1)
+}
+
+/// The last `count` labels of `host`, whose dots are at `dots`; all of it if
+/// it has fewer.
+fn last_labels<'a>(host: &'a str, dots: &[usize], count: usize) -> &'a str {
+    let dot = dots.len().checked_sub(count).and_then(|k| dots.get(k));
+    dot.and_then(|i| host.get(i + 1..)).unwrap_or(host)
 }
 
 #[cfg(test)]

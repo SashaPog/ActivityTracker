@@ -19,6 +19,13 @@ pub const PROTOCOL_VERSION: u8 = 1;
 /// same cap protects the app from a broken or hostile peer).
 pub const MAX_FRAME: usize = 1024 * 1024;
 
+/// Titles and URLs from the extension are cut to these lengths (in
+/// characters), and a list of tabs to this many: it is data from outside, and
+/// the strings reach the database.
+pub const MAX_TITLE_CHARS: usize = 512;
+pub const MAX_URL_CHARS: usize = 2048;
+pub const MAX_AUDIBLE_TABS: usize = 256;
+
 /// A framing or message error. Never carries message contents (titles and
 /// URLs must not reach the log, §10).
 #[derive(Debug, Error)]
@@ -43,7 +50,10 @@ pub fn read_frame(r: &mut impl Read) -> Result<Option<Vec<u8>>, FrameError> {
     let mut len_buf = [0u8; 4];
     let mut got = 0;
     while got < len_buf.len() {
-        match r.read(&mut len_buf[got..]) {
+        let Some(rest) = len_buf.get_mut(got..) else {
+            break;
+        };
+        match r.read(rest) {
             Ok(0) if got == 0 => return Ok(None),
             Ok(0) => return Err(FrameError::Truncated),
             Ok(n) => got += n,
@@ -164,7 +174,65 @@ pub enum ExtMessage {
     },
 }
 
+/// Cuts `s` to at most `max` characters.
+fn cut(s: &mut String, max: usize) {
+    if let Some((end, _)) = s.char_indices().nth(max) {
+        s.truncate(end);
+    }
+}
+
+impl AudibleTab {
+    fn limited(mut self) -> Self {
+        cut(&mut self.url, MAX_URL_CHARS);
+        cut(&mut self.title, MAX_TITLE_CHARS);
+        self
+    }
+}
+
 impl ExtMessage {
+    /// The message with its titles and URLs cut to the limits, and no more
+    /// tabs than [`MAX_AUDIBLE_TABS`].
+    #[must_use]
+    pub fn limited(self) -> Self {
+        match self {
+            ExtMessage::Tab {
+                ts,
+                window_id,
+                tab_id,
+                mut url,
+                mut title,
+                audible,
+                genre,
+            } => {
+                cut(&mut url, MAX_URL_CHARS);
+                cut(&mut title, MAX_TITLE_CHARS);
+                ExtMessage::Tab {
+                    ts,
+                    window_id,
+                    tab_id,
+                    url,
+                    title,
+                    audible,
+                    genre,
+                }
+            }
+            ExtMessage::Audible { tabs } => ExtMessage::Audible {
+                tabs: tabs
+                    .into_iter()
+                    .take(MAX_AUDIBLE_TABS)
+                    .map(AudibleTab::limited)
+                    .collect(),
+            },
+            ExtMessage::GetStatus { url } => ExtMessage::GetStatus {
+                url: url.map(|mut u| {
+                    cut(&mut u, MAX_URL_CHARS);
+                    u
+                }),
+            },
+            other => other,
+        }
+    }
+
     /// The `"t"` value, for logs (never the contents).
     pub fn kind(&self) -> &'static str {
         match self {
@@ -286,6 +354,62 @@ pub fn write_message<M: Serialize>(w: &mut impl Write, msg: &M) -> Result<(), Fr
 mod tests {
     use super::*;
     use serde_json::{Value, json};
+
+    fn long(n: usize) -> String {
+        "é".repeat(n)
+    }
+
+    #[test]
+    fn long_titles_and_urls_are_cut_on_a_character() {
+        let tab = ExtMessage::Tab {
+            ts: 1,
+            window_id: 1,
+            tab_id: 1,
+            url: long(MAX_URL_CHARS + 50),
+            title: long(MAX_TITLE_CHARS + 50),
+            audible: false,
+            genre: None,
+        };
+        let ExtMessage::Tab { url, title, .. } = tab.limited() else {
+            panic!("a tab");
+        };
+        assert_eq!(url.chars().count(), MAX_URL_CHARS);
+        assert_eq!(title.chars().count(), MAX_TITLE_CHARS);
+        let status = ExtMessage::GetStatus {
+            url: Some(long(MAX_URL_CHARS + 1)),
+        };
+        let ExtMessage::GetStatus { url: Some(url) } = status.limited() else {
+            panic!("a status");
+        };
+        assert_eq!(url.chars().count(), MAX_URL_CHARS);
+    }
+
+    #[test]
+    fn a_message_within_the_limits_is_not_changed() {
+        for m in ext_samples() {
+            assert_eq!(m.clone().limited(), m);
+        }
+    }
+
+    #[test]
+    fn a_list_of_tabs_is_cut_in_length_and_in_each_tab() {
+        let tab = |i: i64| AudibleTab {
+            window_id: 1,
+            tab_id: i,
+            url: long(MAX_URL_CHARS + 1),
+            title: long(MAX_TITLE_CHARS + 1),
+            audible: true,
+            video: false,
+            genre: None,
+        };
+        let tabs = (0..(MAX_AUDIBLE_TABS as i64 + 40)).map(tab).collect();
+        let ExtMessage::Audible { tabs } = (ExtMessage::Audible { tabs }).limited() else {
+            panic!("tabs");
+        };
+        assert_eq!(tabs.len(), MAX_AUDIBLE_TABS);
+        assert!(tabs.iter().all(|t| t.url.chars().count() == MAX_URL_CHARS
+            && t.title.chars().count() == MAX_TITLE_CHARS));
+    }
 
     fn ext_samples() -> Vec<ExtMessage> {
         vec![

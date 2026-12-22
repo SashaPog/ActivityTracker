@@ -447,7 +447,7 @@ With every module on, nothing changes.
 - [x] **R.15.3 Sources: sound, microphone, fullscreen, gamepad (A1, D3, S7).** M. A heartbeat carries signal bits. **Sound** and **Microphone** are two modules with two switches. Sound off also ignores the sound a browser tab reports; Microphone off means a call no longer counts as passive.
   *Baseline:* −5: `Win32HeartbeatSource` fields (D3) and its `sample` twice (S7), `wnd_proc` twice (S9).
   *Done when:* a new signal is a bit and a source; each switch is tested alone, and Sound and Microphone in all four combinations; a source that is off makes no Win32 call; all tests green, `check:all` passes.
-- [ ] **R.15.4 A pipe that can stop (R7, R9, S6, S10, Z2, Z3).** M. Waits can be cancelled. *Changes:* limits for the number of connections and the length of titles and URLs.
+- [x] **R.15.4 A pipe that can stop (R7, R9, S6, S10, Z2, Z3).** M. Waits can be cancelled. *Changes:* limits for the number of connections and the length of titles and URLs.
   *Baseline:* −8: `serve` three times (S6, S9), `pipe_side` (S10), indexing in `protocol.rs`, `psl.rs`, `pipe.rs` and `registry.rs` (R9).
   *Done when:* 100 starts and stops leave no thread behind, also with a host that doesn't read; all tests green, `check:all` passes.
 - [ ] **R.15.5 Browser and video as modules (A1, C14, T2, Z5).** M. Browser off: no pipe, no thread, no registry keys. The extension learns "switched off" before the pipe closes, and is told to stop watching for videos. An older extension shows "not running".

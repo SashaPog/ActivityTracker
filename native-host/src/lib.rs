@@ -71,26 +71,41 @@ mod relay {
         mut stdout: W,
     ) {
         while !stop.load(Ordering::SeqCst) {
-            if let Ok(conn) = PipeConn::connect(name) {
-                let conn = Arc::new(conn);
-                *current.lock().unwrap_or_else(PoisonError::into_inner) = Some(Arc::clone(&conn));
-                // Until the app closes the pipe, or it breaks.
-                while let Ok(Some(frame)) = read_frame(&mut &*conn) {
-                    if write_frame(&mut stdout, &frame).is_err() {
-                        // The browser is gone; stdin ends too.
-                        conn.cancel();
-                        return;
-                    }
-                }
-                *current.lock().unwrap_or_else(PoisonError::into_inner) = None;
+            if let Ok(conn) = PipeConn::connect(name)
+                && !copy_to_stdout(Arc::new(conn), current, &mut stdout)
+            {
+                return;
             }
-            // Sleep in short steps so a stop is noticed quickly.
-            let mut left = retry;
-            while !left.is_zero() && !stop.load(Ordering::SeqCst) {
-                let step = left.min(Duration::from_millis(50));
-                std::thread::sleep(step);
-                left -= step;
+            sleep_unless_stopped(retry, stop);
+        }
+    }
+
+    /// Copies the frames of one connection to `stdout` until the app closes
+    /// the pipe or it breaks. False if `stdout` failed: the browser is gone.
+    fn copy_to_stdout<W: Write>(
+        conn: Arc<PipeConn>,
+        current: &Mutex<Option<Arc<PipeConn>>>,
+        stdout: &mut W,
+    ) -> bool {
+        *current.lock().unwrap_or_else(PoisonError::into_inner) = Some(Arc::clone(&conn));
+        while let Ok(Some(frame)) = read_frame(&mut &*conn) {
+            if write_frame(stdout, &frame).is_err() {
+                // The browser is gone; stdin ends too.
+                conn.cancel();
+                return false;
             }
+        }
+        *current.lock().unwrap_or_else(PoisonError::into_inner) = None;
+        true
+    }
+
+    /// Sleeps `retry` in short steps so that a stop is noticed quickly.
+    fn sleep_unless_stopped(retry: Duration, stop: &AtomicBool) {
+        let mut left = retry;
+        while !left.is_zero() && !stop.load(Ordering::SeqCst) {
+            let step = left.min(Duration::from_millis(50));
+            std::thread::sleep(step);
+            left -= step;
         }
     }
 }

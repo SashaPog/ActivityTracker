@@ -82,7 +82,7 @@ pub fn get_default_value(subkey: &str) -> Option<String> {
     })
     .ok()?;
     let chars = (len as usize / 2).min(buf.len());
-    let s = String::from_utf16(&buf[..chars]).ok()?;
+    let s = String::from_utf16(buf.get(..chars)?).ok()?;
     Some(s.trim_end_matches('\0').to_owned())
 }
 

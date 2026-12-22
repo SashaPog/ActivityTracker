@@ -22,6 +22,11 @@ pub struct Browser {
     pub host_src: PathBuf,
     /// The last registration's outcome (error text has app paths only).
     pub registered: Mutex<Result<(), String>>,
+    /// The pipe server, which ends its threads when this is dropped (the
+    /// Browser module's switch will stop it, R.15.5); `None` when it did not
+    /// start.
+    #[cfg(windows)]
+    _server: Option<tracker_browser::pipe_server::PipeServer>,
 }
 
 /// Today's used time and the site in front with its time (popup, task 4.7).
@@ -114,40 +119,48 @@ pub fn init(app: &AppHandle, flavour: Flavour, data_dir: &Path) {
     let status_app = app.clone();
     let hub = Arc::new(BrowserHub::new(move |url| status(&status_app, url)));
     #[cfg(windows)]
-    start_server(app, flavour, &hub);
+    let server = start_server(app, flavour, &hub);
     app.manage(Browser {
         hub,
         data_dir: data_dir.to_path_buf(),
         host_src,
         registered: Mutex::new(registered),
+        #[cfg(windows)]
+        _server: server,
     });
 }
 
 #[cfg(windows)]
-fn start_server(app: &AppHandle, flavour: Flavour, hub: &Arc<BrowserHub>) {
+fn start_server(
+    app: &AppHandle,
+    flavour: Flavour,
+    hub: &Arc<BrowserHub>,
+) -> Option<tracker_browser::pipe_server::PipeServer> {
     use tracker_base::model::SystemClock;
+    use tracker_browser::pipe_server::PipeServer;
     use tracker_win::pipe::current_user_sid;
 
     let sid = match current_user_sid() {
         Ok(sid) => sid,
         Err(e) => {
             tracing::error!(error = %e, "no user SID; browser pipe not started");
-            return;
+            return None;
         }
     };
     let Some(tabs) = app.try_state::<crate::Tracker>().map(|t| t.tabs.clone()) else {
         tracing::error!("no tracker; browser pipe not started");
-        return;
+        return None;
     };
-    if let Err(e) = tracker_browser::pipe_server::spawn(
-        flavour.pipe_name(&sid),
+    let started = PipeServer::start(
+        &flavour.pipe_name(&sid),
         &sid,
         Arc::clone(hub),
         Arc::new(SystemClock::new()),
         Arc::new(move |ev: BrowserEvent| tabs.on_event(&ev)),
-    ) {
-        tracing::error!(error = %e, "browser pipe thread not started");
-    }
+    );
+    started
+        .inspect_err(|e| tracing::error!(error = %e, "browser pipe thread not started"))
+        .ok()
 }
 
 /// Tells connected extensions that the tracking status changed.
