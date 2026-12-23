@@ -361,7 +361,7 @@ Final state at the end of the refactor (R.19.3, 2026-12-23): every finding is fi
 | T6 | Partly fixed: all crates (R.11.2). Later task: a real check, 6.3 |
 | L1, L3 | Fixed (R.0) |
 | L2 | Fixed (R.19.2): `chrono` replaced by `jiff` |
-| L4 | Fixed (R.19.2). TypeScript 7 is decided separately and has no task yet |
+| L4 | Fixed (R.19.2). TypeScript 7: task F.2 |
 | L5 | **Won't fix.** Window titles can be in these scripts, and the fonts cost little |
 | U1–U4, U6–U8 | Fixed (R.17.6–R.17.8, R.18.2; two radii in R.19.3) |
 | U5 | Contrast: R.17.8. Later task: the fixed version number, 6.6 |

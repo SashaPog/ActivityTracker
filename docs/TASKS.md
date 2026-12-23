@@ -549,6 +549,9 @@ Then the owner reads the guide (no task).
   - [ ] **F.1.4 The row in front goes back in time in Detailed.** Found by the owner on Dec 23, a screen recording (also in prod 0.5.1, so not from R.16). In the Apps block, the row with the NOW pill moves 16 min 51 s → 56 s → 51 s → 17 min 17 s → 27 s → 19 s, while the block's total above it ticks evenly. A stored row may only grow. Find the cause first (suspected: results of the 10 s re-queries of `DetailedList` that arrive late or in another order, or a different settled point per query) and write it into §9.9; then fix it with F.1.1, which touches the same lists.
     *Done when:* a test with two re-queries answered in the wrong order and one with a moved settled point (the shown value never goes down); **manual check:** stay one minute in one app: its row only grows.
 
+- [ ] **F.2 TypeScript 7** (owner, Dec 23; L4). S or M, after F.1. Move from 6.0 to 7: first check that the tools that use TypeScript (`typescript-eslint`, `knip`, Vite) work with it; if one doesn't, record what is missing here and stay on 6.
+  *Done when:* `check:all` passes on TypeScript 7, or the blocker is written here.
+
 ## Design sessions (before phase 6)
 
 Docs only, no code. In this order.
