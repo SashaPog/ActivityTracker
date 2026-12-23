@@ -29,6 +29,7 @@ interface Db {
   blocks: unknown;
   top: unknown;
   background: unknown;
+  strips: unknown[];
   fail: Error | null;
   settings: Record<string, boolean>;
   modules: ModuleInfo[];
@@ -44,6 +45,7 @@ const db = vi.hoisted((): Db => {
     blocks: null,
     top: null,
     background: null,
+    strips: [],
     fail: null,
     settings: { "dashboard.show_seconds": true },
     modules: [],
@@ -63,7 +65,7 @@ vi.mock("../api", async (importActual) => ({
   statsSummary: db.answer(() => db.summary),
   statsBlocks: db.answer(() => db.blocks),
   statsTop: db.answer(() => db.top),
-  statsStrips: db.answer(() => ({ range, days: [] })),
+  statsStrips: db.answer(() => ({ range, days: db.strips })),
   statsBackground: db.answer(() => db.background),
   statsBlockDetail: () => new Promise(() => undefined),
   settingsGet: () => Promise.resolve(db.settings),
@@ -79,6 +81,10 @@ vi.mock("../api", async (importActual) => ({
 }));
 vi.mock("../shell/ModulesContext", () => ({
   useModules: () => ({ modules: db.modules, setModules: vi.fn() }),
+}));
+// The chart is canvas: not drawn here.
+vi.mock("./useStripChart", () => ({
+  useStripChart: () => ({ current: null }),
 }));
 /** Counts how often each block card is drawn. */
 vi.mock("./BlockView", async (importActual) => {
@@ -128,6 +134,7 @@ beforeEach(() => {
   };
   db.top = { range, entries: noSites, total: 0 };
   db.background = { range, watch_ms: 0, audio_ms: 0 };
+  db.strips = [];
   db.fail = null;
   db.settings = { "dashboard.show_seconds": true };
   db.modules = [];
@@ -176,16 +183,22 @@ describe("Dashboard", () => {
     ).toBeTruthy();
   });
 
-  it("shows the background card only when something played", async () => {
-    const { unmount } = show();
-    await screen.findByLabelText("Summary");
-    expect(screen.queryByLabelText("Background")).toBeNull();
-    unmount();
-    db.background = { range, watch_ms: 5 * MIN, audio_ms: 0 };
+  it("shows the background card of a module that is on, also with 0", async () => {
     show();
-    expect(text(await screen.findByLabelText("Background"))).toContain(
-      "5 min 0 s",
+    expect(text(await screen.findByLabelText("Background"))).toContain("0 s");
+  });
+
+  it("shows no strips for a month, not even the last range's", async () => {
+    db.strips = [{ day: "2026-12-09", range, bars: [] }];
+    const { rerender } = show({ kind: "week" });
+    await screen.findByLabelText("Summary");
+    expect(await screen.findByLabelText("Day timeline")).toBeTruthy();
+    rerender(
+      <Dashboard kind="month" day="2026-12-09" isCurrent level="compact" />,
     );
+    await waitFor(() => {
+      expect(screen.queryByLabelText("Day timeline")).toBeNull();
+    });
   });
 
   it("drops the seconds when the setting says so", async () => {
@@ -360,6 +373,16 @@ describe("Dashboard with a module switched off", () => {
       expect(text(screen.getByLabelText("Blocks"))).toContain("Browser");
     });
     expect(await screen.findByLabelText("Background")).toBeTruthy();
+  });
+
+  it("drops the background card of a module that is off while it holds no time", async () => {
+    db.modules = [off("background")];
+    show();
+    await screen.findByLabelText("Blocks");
+    await waitFor(() => {
+      expect(text(screen.getByLabelText("Blocks"))).toContain("Apps");
+    });
+    expect(screen.queryByLabelText("Background")).toBeNull();
   });
 
   it("brings the card back when the module is on again", async () => {

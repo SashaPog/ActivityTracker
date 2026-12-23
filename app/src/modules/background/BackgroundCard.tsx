@@ -9,14 +9,16 @@ import "./background.css";
 
 /**
  * What played beside the window in front (SPEC §3.3, task 5.7). Not part of
- * used time, so it stands apart; nothing is shown without any.
+ * used time, so it stands apart. `off`: the module is off, so the card is
+ * there only while the range holds old time.
  */
-export function BackgroundCard() {
+export function BackgroundCard({ off }: { off: boolean }) {
   const { seconds } = useDashboardView();
   const { value, error } = useCard(backgroundQuery);
   if (value === null) return <CardError error={error} />;
   const { watch_ms, audio_ms } = value;
-  if (watch_ms === 0 && audio_ms === 0) return null;
+  // On: shown even with 0, so it is clear the module watches. Off: only old time.
+  if (off && watch_ms === 0 && audio_ms === 0) return null;
   const fmt = (ms: number) => formatDuration(ms, { seconds });
   return (
     <section className="card background" aria-label="Background">

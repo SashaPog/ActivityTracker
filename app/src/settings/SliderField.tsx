@@ -1,9 +1,9 @@
 import { useState } from "react";
 
 /**
- * A slider that saves when it is let go (pointer up, a key up, leaving the
- * field), not at every step of the drag: each step would write the
- * settings and move the overlay (task R.17.3).
+ * A slider that saves at every step, so what it controls (the overlay)
+ * follows the drag. The number shows what is being dragged until the stored
+ * value has caught up, so it never flashes the old value in between.
  */
 export function SliderField(props: {
   label: string;
@@ -17,14 +17,12 @@ export function SliderField(props: {
   onCommit: (value: number) => void;
 }) {
   const { label, hint, value, min, max, step, format, onCommit } = props;
-  /** What is being dragged; `null` while the stored value shows. */
+  /** What was last set by hand; `null` once the stored value shows it. */
   const [draft, setDraft] = useState<number | null>(null);
 
-  const commit = () => {
-    if (draft === null) return;
-    setDraft(null);
-    if (draft !== value) onCommit(draft);
-  };
+  // The stored value caught up: it shows again (set while rendering, as React allows).
+  if (draft !== null && draft === value) setDraft(null);
+
   const shown = draft ?? value;
 
   return (
@@ -39,11 +37,14 @@ export function SliderField(props: {
         step={step}
         value={shown}
         onChange={(e) => {
-          setDraft(Number(e.target.value));
+          const next = Number(e.target.value);
+          setDraft(next);
+          onCommit(next);
         }}
-        onPointerUp={commit}
-        onKeyUp={commit}
-        onBlur={commit}
+        // A save that failed leaves the stored value: show it again.
+        onBlur={() => {
+          setDraft(null);
+        }}
       />
       {hint !== undefined && <span className="settings-hint">{hint}</span>}
     </label>

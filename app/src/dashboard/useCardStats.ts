@@ -93,5 +93,6 @@ export function useCardStats<Stored, Shown>(
   );
   const combined = useLiveSelect(combine);
   if (combined !== null && combined !== lastShown) setLastShown(combined);
-  return { value: combined ?? lastShown, error };
+  // A card that asks for nothing shows nothing, not the last range's result.
+  return { value: enabled ? (combined ?? lastShown) : null, error };
 }

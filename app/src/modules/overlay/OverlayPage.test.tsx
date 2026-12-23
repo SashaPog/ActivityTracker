@@ -97,33 +97,18 @@ describe("OverlayPage", () => {
     });
   });
 
-  it("saves the opacity only when the slider is let go", async () => {
+  it("saves the opacity at every step, so the overlay follows the drag", async () => {
     render(<OverlayPage />);
     const slider = await screen.findByLabelText<HTMLInputElement>(/Opacity/);
     fireEvent.change(slider, { target: { value: "55" } });
     fireEvent.change(slider, { target: { value: "60" } });
-    // Dragging only moves the number on the screen.
-    expect(mocks.overlaySet).not.toHaveBeenCalled();
-    expect(screen.getByText("Opacity 60%")).toBeTruthy();
-    fireEvent.pointerUp(slider);
-    expect(mocks.overlaySet).toHaveBeenCalledTimes(1);
+    expect(mocks.overlaySet).toHaveBeenCalledTimes(2);
     expect(mocks.overlaySet).toHaveBeenLastCalledWith({
       ...settings,
       opacity: 60,
     });
-  });
-
-  it("saves the opacity after a key too, and not when nothing moved", async () => {
-    render(<OverlayPage />);
-    const slider = await screen.findByLabelText<HTMLInputElement>(/Opacity/);
-    fireEvent.keyUp(slider, { key: "ArrowLeft" });
-    expect(mocks.overlaySet).not.toHaveBeenCalled();
-    fireEvent.change(slider, { target: { value: "75" } });
-    fireEvent.keyUp(slider, { key: "ArrowLeft" });
-    expect(mocks.overlaySet).toHaveBeenLastCalledWith({
-      ...settings,
-      opacity: 75,
-    });
+    // The number shows the drag at once, before the stored value follows.
+    expect(screen.getByText("Opacity 60%")).toBeTruthy();
   });
 
   it("turns a widget on and moves one down", async () => {
