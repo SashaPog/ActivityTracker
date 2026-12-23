@@ -124,7 +124,7 @@ The state colors are the same everywhere: summary bar, block bars, legends and t
 | `--radius-badge` | 5px (overlay state badge) |
 | `--radius-pill` | 999px (overlay mini pill, state dots, round dots) |
 
-Font sizes are tokens too: `--font-size-fine` 12px, `--font-size-label` 13px, `--font-size-body` 14px, `--font-size-heading` 17px (card and section titles), `--font-size-title` 30px, `--font-size-summary` 44px. The sizes in the paragraph above are the mockups; the tokens are what the app uses.
+Font sizes are tokens too: `--font-size-fine` 12px, `--font-size-label` 13px, `--font-size-body` 14px, `--font-size-heading` 17px (card and section titles), `--font-size-title` 30px, `--font-size-summary` 44px, and the small ones `--font-size-tiny` 9px (small site tile), `--font-size-micro` 11px (overlay state badge, site tile) and `--font-size-clock` 24px (overlay session clock). The sizes in the paragraph above are the mockups; the tokens are what the app uses.
 
 Bars are pill-shaped (radius = half their height): 14px for the summary bar, 6px for the thin bars in block cards. Segments sit 2px apart.
 
@@ -164,7 +164,7 @@ These mockup elements belong to later tasks: app and game names under the block 
 
 ## Overlay (SPEC §9.10, tasks 3.12, 4.7.1, 4.7.2)
 
-Mockup: `design/design-overlay.html`. Panels are 236px wide and grow with long names up to 300px (`--overlay-panel-min` / `--overlay-panel-max`; the app name is cut first, then the site, never times), `--radius-panel`, background `--bg` faded by the opacity setting (default 85 %; text is never faded), a 1px border of `--text-strong` at 8 %, padding 12px 14px. A state dot (8px, `--radius-pill`, state color) leads the app name (13px/600).
+Mockup: `design/design-overlay.html`. Panels are 236px wide and grow with long names up to 300px (Rust sends the two widths with the content and they become `--overlay-panel-min` / `--overlay-panel-max` in the overlay window, not in `tokens.css`; the app name is cut first, then the site, never times), `--radius-panel`, background `--bg` faded by the opacity setting (default 85 %; text is never faded), a 1px border of `--text-strong` at 8 %, padding 12px 14px. A state dot (8px, `--radius-pill`, state color) leads the app name (13px/600).
 
 - **A Mini pill:** one line in a `--radius-pill` panel, padding 7px 12px: dot, name (with a site shown: the site with its badge instead of the browser name, task 4.10.2), session clock (Space Grotesk 600), "· AFK 4 min" in `--muted`.
 - **B Card:** header (dot, name, state badge 11px/600 in `--link` on `--accent-soft`, `--radius-badge`); session clock 24px/700 Space Grotesk; today's state bar 5px with 2px gaps; the total "Used today · 5 h 12 min · AFK 42 min" (12px `--text-secondary`); the app-today line "Chrome · 8 min · AFK 0 s" (games "Aion 2 · played 2 h 5 min · AFK 3 min") and, for browsers, the site line "youtube.com · 7 min" with the 14px site badge, 12px `--muted` (task 4.7.2). App names drop a vendor prefix ("Google Chrome" → "Chrome"); only the name, then the site, is cut with "…", never labels or times.

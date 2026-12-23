@@ -45,9 +45,11 @@ export function stateBar(t: TodayStates): BarPart[] {
  */
 export function blockBars(values: (number | null)[]): (number | null)[] {
   const max = Math.max(0, ...values.map((v) => v ?? 0));
-  return values.map((v) =>
-    v === null ? null : max > 0 ? (Math.max(0, v) * 100) / max : 0,
-  );
+  return values.map((v) => (v === null ? null : barWidth(v, max)));
+}
+
+function barWidth(value: number, max: number): number {
+  return max > 0 ? (Math.max(0, value) * 100) / max : 0;
 }
 
 /** Keys that can be part of a hotkey, from `KeyboardEvent.code`. */

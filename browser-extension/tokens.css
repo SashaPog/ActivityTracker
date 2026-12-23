@@ -73,20 +73,18 @@
   --radius-badge: 5px; /* overlay state badge */
   --radius-pill: 999px; /* overlay mini pill, dots */
 
-  /* Overlay panel width: grows with long names up to the max (task 4.7.1);
-     keep in step with WIDTH / PANEL_MIN_WIDTH in tracker-overlay place.rs */
-  --overlay-panel-min: 236px;
-  --overlay-panel-max: 300px;
-
   /* Type */
   --font-body: "Inter Variable", "Segoe UI", system-ui, sans-serif;
   --font-display: "Space Grotesk Variable", "Segoe UI", system-ui, sans-serif;
+  --font-size-tiny: 9px; /* small site tile letter */
+  --font-size-micro: 11px; /* overlay state badge, site tile letter */
   --font-size-fine: 12px;
   --font-size-label: 13px; /* labels and controls */
   --font-size-body: 14px;
   --font-size-heading: 17px; /* card and section titles */
   --font-size-title: 30px; /* page title, number of a block */
   --font-size-summary: 44px; /* the summary number */
+  --font-size-clock: 24px; /* overlay session clock */
 
   /* Spacing */
   --space-1: 4px;

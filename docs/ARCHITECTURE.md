@@ -206,5 +206,5 @@ Features are wired by direct calls, not registered anywhere. These are the place
 | Services | Setup in a step of `boot/steps.rs` |
 | Commands | `generate_handler!` (`handler.rs`); each also in `command_names.rs`, from which the build makes its permission, and in the capability of the window that uses it. Tests compare the three |
 | Kinds, states, layers | Enums in `model/` and `CHECK` constraints in migration 001 |
-| Overlay widgets | One entry in the widget table (`tracker-overlay/src/table.rs`: items, rows, default place, module); what its items show is a small `fill` function. Settings, placing, the payload and the Widgets card read the table |
+| Overlay widgets | One entry in the widget table (`tracker-overlay/src/table.rs`: items, rows, default place, module); what its items show is a small `fill` function. Settings, placing, the payload and the Widgets card read the table. In the UI: one component per widget in `src/overlay/widgets/`, listed in its `index.ts`; the panel widths arrive with the content as CSS variables |
 | Dashboard cards, settings sections, navigation | JSX |

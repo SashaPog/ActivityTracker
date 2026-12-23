@@ -1,217 +1,17 @@
-import {
-  createContext,
-  useContext,
-  useEffect,
-  useState,
-  type CSSProperties,
-} from "react";
+import { useEffect, useState, type CSSProperties } from "react";
 import { getCurrentWindow } from "@tauri-apps/api/window";
-import {
-  onOverlay,
-  overlayMoveEnd,
-  type FocusState,
-  type NowLabel,
-  type OverlayPayload,
-  type WidgetPayload,
-} from "../api";
-import { STATE_LABELS, formatDuration } from "../format";
-import { type TextPart, appLineParts, totalParts, whoParts } from "./appLine";
-import { blockBars, formatClock, stateBar } from "./view";
-import { siteTile } from "../site/badge";
-import { SiteTile } from "../site/SiteTile";
+import { onOverlay, overlayMoveEnd, type OverlayPayload } from "../api";
+import { Seconds } from "./parts";
+import { WIDGET_VIEWS } from "./widgets";
 
-/** Overlay durations with seconds (task 4.7.2, `show_seconds`). */
-const Seconds = createContext(true);
-
-function useDur(): (ms: number) => string {
-  const seconds = useContext(Seconds);
-  return (ms) => formatDuration(ms, { seconds });
-}
-
-/** Dot + name: the app in front (or alias / Private time / Desktop / Away). */
-function Who({
-  label,
-  site,
-  state,
-  siteOnly = false,
-}: {
-  label: NowLabel | null;
-  /** The tab's domain with a browser in front (task 4.6.1). */
-  site: string | null;
-  state: FocusState | null;
-  /** The site replaces the browser name (pill, task 4.10.2). */
-  siteOnly?: boolean;
-}) {
-  if (!label) return null;
-  return (
-    <>
-      <span className={`ov-dot ${state ?? "away"}`} />
-      <Fit className="ov-name" parts={whoParts(label, site, siteOnly)} />
-    </>
-  );
-}
-
-/**
- * One line of parts that fits its box: the app name shrinks (with "…")
- * first, then the site; times never shrink (task 4.7.1).
- */
-export function Fit({
-  className,
-  parts,
-}: {
-  className: string;
-  parts: TextPart[];
-}) {
-  return (
-    <span className={`ov-fit ${className}`}>
-      {parts.map((p, i) =>
-        p.fit === "site" ? (
-          // The site's badge, in the same color as everywhere (task 4.6.2).
-          <span key={i} className="ov-fit-site">
-            <SiteTile tile={siteTile(p.text)} small />
-            {p.text}
-          </span>
-        ) : (
-          <span key={i} className={`ov-fit-${p.fit}`}>
-            {p.text}
-          </span>
-        ),
-      )}
-    </span>
-  );
-}
-
-function Pill({ w }: { w: WidgetPayload }) {
-  const dur = useDur();
-  return (
-    <div className="ov-panel ov-pill">
-      <Who label={w.label} site={w.site} state={w.state} siteOnly />
-      {w.session_ms !== null && (
-        <span className="ov-clock">{formatClock(w.session_ms)}</span>
-      )}
-      {w.session_afk_ms !== null && (
-        <span className="ov-muted">· AFK {dur(w.session_afk_ms)}</span>
-      )}
-      {!w.label && w.session_ms === null && w.session_afk_ms === null && (
-        <span className="ov-muted">Mini pill</span>
-      )}
-    </div>
-  );
-}
-
-/** The app-today line and the site line under it (both keep their room). */
-function AppToday({ line }: { line: WidgetPayload["app_line"] }) {
-  const seconds = useContext(Seconds);
-  const t = line ? appLineParts(line, seconds) : null;
-  return (
-    <>
-      <div className="ov-line ov-muted">
-        {t && <Fit className="" parts={t.main} />}
-      </div>
-      <div className="ov-line ov-muted">
-        {t?.site && <Fit className="" parts={t.site} />}
-      </div>
-    </>
-  );
-}
-
-function Card({ w }: { w: WidgetPayload }) {
-  const seconds = useContext(Seconds);
-  const empty =
-    !w.label &&
-    w.session_ms === null &&
-    !w.bar &&
-    w.used_ms === null &&
-    !w.on.includes("app_today");
-  return (
-    <div className="ov-panel ov-card">
-      {w.label && (
-        <div className="ov-head">
-          <Who label={w.label} site={w.site} state={w.state} />
-          {w.state && <span className="ov-badge">{STATE_LABELS[w.state]}</span>}
-        </div>
-      )}
-      {w.session_ms !== null && (
-        <div className="ov-big">{formatClock(w.session_ms)}</div>
-      )}
-      {w.bar && (
-        <div className="ov-bar">
-          {stateBar(w.bar).map((p) => (
-            <div
-              key={p.className}
-              className={p.className}
-              style={{ width: `${String(p.pct)}%` }}
-            />
-          ))}
-        </div>
-      )}
-      {(w.used_ms !== null || w.afk_ms !== null) && (
-        <div className="ov-line ov-total">
-          <Fit className="" parts={totalParts(w.used_ms, w.afk_ms, seconds)} />
-        </div>
-      )}
-      {w.on.includes("app_today") && <AppToday line={w.app_line} />}
-      {empty && <span className="ov-muted">Card</span>}
-    </div>
-  );
-}
-
-function Blocks({ w }: { w: WidgetPayload }) {
-  const seconds = useContext(Seconds);
-  const rows: [string, number | null][] = [
-    ["Browser", w.browser_ms],
-    ["Games", w.games_ms],
-    ["Apps", w.apps_ms],
-  ];
-  const bars = blockBars(rows.map(([, ms]) => ms));
-  const empty =
-    !w.label && rows.every(([, ms]) => ms === null) && w.used_ms === null;
-  return (
-    <div className="ov-panel ov-blocks">
-      {w.label && (
-        <div className="ov-head">
-          <Who label={w.label} site={w.site} state={w.state} />
-          {w.session_ms !== null && (
-            <span className="ov-clock right">{formatClock(w.session_ms)}</span>
-          )}
-        </div>
-      )}
-      {rows.map(([name, ms], i) =>
-        ms === null ? null : (
-          <div key={name} className="ov-block">
-            <div className="ov-split">
-              <span>{name}</span>
-              <span className="ov-value">
-                {formatDuration(ms, { seconds })}
-              </span>
-            </div>
-            <div className="ov-track">
-              <div style={{ width: `${String(bars[i] ?? 0)}%` }} />
-            </div>
-          </div>
-        ),
-      )}
-      {w.used_ms !== null && (
-        <div className="ov-line ov-muted">
-          <Fit className="" parts={totalParts(w.used_ms, null, seconds)} />
-        </div>
-      )}
-      {empty && <span className="ov-muted">Blocks</span>}
-    </div>
-  );
-}
-
-function WidgetView({ w }: { w: WidgetPayload }) {
-  switch (w.id) {
-    case "pill":
-      return <Pill w={w} />;
-    case "card":
-      return <Card w={w} />;
-    case "blocks":
-      return <Blocks w={w} />;
-    default:
-      return null;
-  }
+/** The numbers Rust sends with the content become CSS variables: the
+ * opacity and the panel widths (the window is as wide as the widest). */
+function rootStyle(p: OverlayPayload): CSSProperties {
+  return {
+    "--overlay-opacity": p.opacity,
+    "--overlay-panel-min": `${String(p.panel_min)}px`,
+    "--overlay-panel-max": `${String(p.panel_max)}px`,
+  } as CSSProperties;
 }
 
 /**
@@ -253,7 +53,7 @@ export function Overlay() {
   return (
     <div
       className={cls}
-      style={{ "--overlay-opacity": p.opacity } as CSSProperties}
+      style={rootStyle(p)}
       onMouseDown={(e) => {
         if (
           moving &&
@@ -266,9 +66,10 @@ export function Overlay() {
     >
       <Seconds.Provider value={p.show_seconds}>
         <div className="ov-stack">
-          {p.widgets.map((w) => (
-            <WidgetView key={w.id} w={w} />
-          ))}
+          {p.widgets.map((w) => {
+            const View = WIDGET_VIEWS[w.id];
+            return View ? <View key={w.id} w={w} /> : null;
+          })}
         </div>
       </Seconds.Provider>
       {moving && (

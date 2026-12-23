@@ -10,7 +10,7 @@
   border-radius: var(--radius-badge);
   background: var(--raised);
   color: var(--text-secondary);
-  font-size: 11px;
+  font-size: var(--font-size-micro);
   font-weight: 700;
   line-height: 1;
   text-shadow: none;
@@ -28,7 +28,7 @@
 .site-tile.small {
   width: 14px;
   height: 14px;
-  font-size: 9px;
+  font-size: var(--font-size-tiny);
   border-radius: 4px;
 }
 

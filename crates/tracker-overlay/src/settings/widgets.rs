@@ -148,7 +148,7 @@ impl Serialize for StoredWidgets {
     fn serialize<S: Serializer>(&self, s: S) -> Result<S::Ok, S::Error> {
         let mut map = s.serialize_map(None)?;
         map.serialize_entry("order", &self.0.order)?;
-        for d in &WIDGETS {
+        for d in WIDGETS {
             if let Some(w) = self.0.widgets.get(d.id) {
                 map.serialize_entry(d.id, &InOrder(d, w))?;
             }

@@ -25,7 +25,7 @@ export function shortAppName(name: string): string {
 }
 
 /** The label's name; apps get their short name. */
-export function labelName(label: NowLabel): string {
+function labelName(label: NowLabel): string {
   return label.type === "app" ? shortAppName(label.name) : nowLabelText(label);
 }
 

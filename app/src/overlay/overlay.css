@@ -7,7 +7,7 @@ body {
   background: transparent;
   overflow: hidden;
   font-family: var(--font-body);
-  font-size: 13px;
+  font-size: var(--font-size-label);
   color: var(--text);
   user-select: none;
   /* Keeps text legible over busy content at low opacity. */
@@ -194,14 +194,14 @@ body {
   border-radius: var(--radius-badge);
   background: var(--accent-soft);
   color: var(--link);
-  font-size: 11px;
+  font-size: var(--font-size-micro);
   font-weight: 600;
   text-shadow: none;
 }
 
 .ov-big {
   font-family: var(--font-display);
-  font-size: 24px;
+  font-size: var(--font-size-clock);
   font-weight: 700;
   line-height: 1;
   font-variant-numeric: tabular-nums;
@@ -240,7 +240,7 @@ body {
   display: flex;
   justify-content: space-between;
   gap: var(--space-2);
-  font-size: 12px;
+  font-size: var(--font-size-fine);
   color: var(--text-secondary);
   line-height: 16px;
 }
@@ -252,7 +252,7 @@ body {
 
 .ov-line {
   height: 16px;
-  font-size: 12px;
+  font-size: var(--font-size-fine);
   line-height: 16px;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -288,7 +288,7 @@ body {
   background: var(--ov-bg);
   border-radius: var(--radius-control-inner);
   color: var(--muted);
-  font-size: 12px;
+  font-size: var(--font-size-fine);
 }
 
 .ov-move span {

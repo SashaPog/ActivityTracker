@@ -35,23 +35,11 @@
     {"rule":"clippy::indexing_slicing","file":"devtools/src/measure.rs","name":"median","value":1,"audit":"R9"},
     {"rule":"clippy::too_many_lines","file":"devtools/src/measure.rs","name":"measure","value":83,"audit":"S9"},
     {"rule":"complexity","file":"app/scripts/licenses.mjs","name":"crateTexts","value":15,"audit":"S9"},
-    {"rule":"complexity","file":"app/src/overlay/Overlay.tsx","name":"Card","value":13,"audit":"S9"},
     {"rule":"jscpd","file":"crates/tracker-stats/src/strip.rs","name":"day_strip = crates/tracker-stats/src/summary.rs#stats_background","value":13,"audit":"C17"},
-    {"rule":"knip/exports","file":"app/src/overlay/appLine.ts","name":"labelName","value":1,"audit":"C14"},
-    {"rule":"knip/exports","file":"app/src/overlay/Overlay.tsx","name":"Fit","value":1,"audit":"C14"},
     {"rule":"knip/types","file":"app/src/api/index.ts","name":"ErrorCode","value":1,"audit":"C14"},
     {"rule":"max-depth","file":"app/scripts/licenses.mjs","name":"crateTexts","value":21,"audit":"S9"},
-    {"rule":"no-nested-ternary","file":"app/src/overlay/view.ts","name":"blockBars/values.map()","value":1,"audit":"C16"},
     {"rule":"sonarjs/cognitive-complexity","file":"app/scripts/licenses.mjs","name":"crateTexts","value":31,"audit":"S9"},
     {"rule":"stylelint/border-radius","file":"app/src/dashboard/timeline.css","name":".day-strip.mini","value":1,"audit":"U7"},
-    {"rule":"stylelint/border-radius","file":"app/src/site/site.css","name":".site-tile.small","value":1,"audit":"U7"},
-    {"rule":"stylelint/font-size","file":"app/src/overlay/overlay.css","name":".ov-badge","value":1,"audit":"U6"},
-    {"rule":"stylelint/font-size","file":"app/src/overlay/overlay.css","name":".ov-big","value":1,"audit":"U6"},
-    {"rule":"stylelint/font-size","file":"app/src/overlay/overlay.css","name":".ov-line","value":1,"audit":"U6"},
-    {"rule":"stylelint/font-size","file":"app/src/overlay/overlay.css","name":".ov-move","value":1,"audit":"U6"},
-    {"rule":"stylelint/font-size","file":"app/src/overlay/overlay.css","name":".ov-split","value":1,"audit":"U6"},
-    {"rule":"stylelint/font-size","file":"app/src/overlay/overlay.css","name":"body","value":1,"audit":"U6"},
-    {"rule":"stylelint/font-size","file":"app/src/site/site.css","name":".site-tile","value":1,"audit":"U6"},
-    {"rule":"stylelint/font-size","file":"app/src/site/site.css","name":".site-tile.small","value":1,"audit":"U6"}
+    {"rule":"stylelint/border-radius","file":"app/src/site/site.css","name":".site-tile.small","value":1,"audit":"U7"}
   ]
 }

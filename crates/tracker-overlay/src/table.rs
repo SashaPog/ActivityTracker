@@ -85,7 +85,7 @@ const fn item(
 }
 
 /// The widgets, in their default order.
-pub static WIDGETS: [WidgetDef; 3] = [
+pub static WIDGETS: &[WidgetDef] = &[
     WidgetDef {
         id: "pill",
         name: "A · Mini pill",
