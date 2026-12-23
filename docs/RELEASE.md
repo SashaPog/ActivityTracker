@@ -112,7 +112,7 @@ setup (`/S`) is safe there: it does not start the app.
 | 4 "Start with Windows" as it was (F.1.2) | the installer's hook passed its own test, on and off (`release:check`); over a real installation: **needs manual check** |
 | 5 setup text followed in a browser, reload reminder | **needs manual check** |
 | 6 CHANGELOG | passed |
-| 0.5.0 next to the new code for some hours | **running** |
+| 0.5.0 next to the new code for some hours | passed: Dec 23, 14:22–17:29, 100 rows each; totals by state, app and site equal, apart from 1 s that moved between two apps. No away time in the run |
 
 **0.5.1** (Dec 13, 2026): **not checked on a fresh account,** as 0.5.0. The app
 was checked as a release build with its own data folder, not as the installed
