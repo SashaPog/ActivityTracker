@@ -58,11 +58,17 @@ Both are test copies in `target/compare/` (not in git; `cargo clean` deletes it)
 - `python compare.py` adds up what both stored since both ran, by state, app
   and site. The live totals may differ for a few seconds (R.12.7).
 
-First run: Dec 22, with the code after step 4. **To repeat before 0.5.2**: move
-`new/` to the new commit, make the same change, build, delete the data folders
-`com.activitytracker.app.test1` and `….test2`, start. Afterwards remove both
-worktrees, the data folders, the two extensions and the registry keys
-`com.activitytracker.host.test1` and `….test2`.
+First run: Dec 22, with the code after step 4, 85 minutes: equal to 0.1 s.
+
+Second run: from Dec 23 14:22, with the final code (`2110b5a`). To move `new/`
+to another commit: check it out there (the changed files stay), run
+`node update-ext2.mjs` (keeps the extension's ID; press ↻ at TEST 2), build
+`native-host` and the app, copy both into `run/test2/`, run `reset.ps1` (deletes
+the test copies' data and starts both).
+
+After 0.5.2 is installed, remove both worktrees, the data folders
+`com.activitytracker.app.test1` and `….test2`, the two extensions and the
+registry keys `com.activitytracker.host.test1` and `….test2`.
 
 ## Shareable release (every release)
 
@@ -92,6 +98,20 @@ prod app's single-instance lock and record the owner's screen. The silent
 setup (`/S`) is safe there: it does not start the app.
 
 ### Results
+
+**0.5.2** (Dec 23, 2026): **not checked on a fresh account.**
+
+| Check | Result |
+|---|---|
+| 1 `release:check` | passed |
+| 2 install, uninstall, autostart and native host on a fresh account | **not checked**, deferred until sharing |
+| 3 first run | a release build with an empty data folder starts, log without errors or warnings; the screens: **not checked** |
+| 4 databases from 0.5.0 (schema 2) and 0.5.1 (schema 3), opened by a release build of 0.5.2 with its own identifier | passed: backup made and equal to the old database, no segment row changed, totals and blocks of every past day equal to what the old version's own code gives. A third copy, named 0.5.0 but already at schema 3, passed too |
+| 4 databases recorded by 0.3.0 to 0.4.1 | **not checked:** none are left. They have the schema of 0.5.0 (the same two migrations) |
+| 4 setup over an installed older release | **not checked**; on the owner's prod from 0.5.1 |
+| 5 setup text followed in a browser, reload reminder | **needs manual check** |
+| 6 CHANGELOG | passed |
+| 0.5.0 next to the new code for some hours | **running** |
 
 **0.5.1** (Dec 13, 2026): **not checked on a fresh account,** as 0.5.0. The app
 was checked as a release build with its own data folder, not as the installed

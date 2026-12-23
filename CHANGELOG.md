@@ -2,6 +2,26 @@
 
 One entry per release (SPEC §10.1). Versions are `0.<phase>.<n>`.
 
+## 0.5.2 (2026-12-23)
+
+Parts of the app can be switched off.
+
+After the update: click reload (↻) on "Activity Tracker" in
+`chrome://extensions`, in each Chrome profile. Your data stays as it is.
+
+- Settings → Modules: Browser, Video, Sound, Microphone, Fullscreen, Gamepad
+  and Background layers can each be switched off while the app runs. What is
+  off is not watched at all; time already recorded stays and is still shown.
+  Everything that was on stays on after the update.
+- With the Browser module off, the extension shows "Switched off".
+- Keyboard: the pause menu works with the arrow keys, and the day strip shows
+  its details with Tab and the arrow keys.
+- Grey text such as "away" and "desktop" is easier to read.
+- The dashboard redraws only what changed each second.
+- Overlay: in Move mode the frame leaves room around the panels.
+- On the night the clocks go back, a day now starts when the clock really
+  shows your start hour (in some time zones an hour later than before).
+
 ## 0.5.1 (2026-12-13)
 
 After the update: click reload (↻) on "Activity Tracker" in
