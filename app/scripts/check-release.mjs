@@ -9,6 +9,7 @@ import { spawnSync } from "node:child_process";
 import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { homedir, hostname, userInfo } from "node:os";
 import { join, resolve } from "node:path";
+import { problems as hookProblems } from "./installer-hooks.mjs";
 import { NOTICES, problems as licenseProblems } from "./licenses.mjs";
 
 const root = resolve(import.meta.dirname, "..", "..");
@@ -59,6 +60,9 @@ const installer = join(
 if (!sourceOnly && !existsSync(installer)) {
   problems.push(`no installer: ${installer}`);
 }
+
+// The installer keeps "Start with Windows" over an upgrade (task F.1.2).
+if (!sourceOnly) problems.push(...hookProblems());
 
 // Nothing of this PC in what is shipped, and no runtime a fresh Windows
 // does not have.

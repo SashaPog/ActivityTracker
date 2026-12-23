@@ -109,6 +109,7 @@ setup (`/S`) is safe there: it does not start the app.
 | 4 databases from 0.5.0 (schema 2) and 0.5.1 (schema 3), opened by a release build of 0.5.2 with its own identifier | passed: backup made and equal to the old database, no segment row changed, totals and blocks of every past day equal to what the old version's own code gives. A third copy, named 0.5.0 but already at schema 3, passed too |
 | 4 databases recorded by 0.3.0 to 0.4.1 | **not checked:** none are left. They have the schema of 0.5.0 (the same two migrations) |
 | 4 setup over an installed older release | **not checked**; on the owner's prod from 0.5.1 |
+| 4 "Start with Windows" as it was (F.1.2) | the installer's hook passed its own test, on and off (`release:check`); over a real installation: **needs manual check** |
 | 5 setup text followed in a browser, reload reminder | **needs manual check** |
 | 6 CHANGELOG | passed |
 | 0.5.0 next to the new code for some hours | **running** |

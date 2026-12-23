@@ -19,6 +19,8 @@ After the update: click reload (↻) on "Activity Tracker" in
 - Grey text such as "away" and "desktop" is easier to read.
 - The dashboard redraws only what changed each second.
 - Overlay: in Move mode the frame leaves room around the panels.
+- "Start with Windows" stays on when you update. Updating used to switch it
+  off.
 - On the night the clocks go back, a day now starts when the clock really
   shows your start hour (in some time zones an hour later than before).
 

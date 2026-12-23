@@ -118,6 +118,12 @@ mod tests {
     use super::*;
 
     #[test]
+    fn the_installer_writes_the_same_argument_back() {
+        let hooks = include_str!("../nsis/hooks.nsh");
+        assert!(hooks.contains(&format!(".exe {MINIMIZED_ARG}\"")));
+    }
+
+    #[test]
     fn minimized_start_is_read_from_the_arguments() {
         assert!(starts_minimized(["app.exe", "--minimized"]));
         assert!(!starts_minimized(["app.exe"]));
