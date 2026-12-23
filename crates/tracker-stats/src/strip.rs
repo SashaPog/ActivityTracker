@@ -83,7 +83,7 @@ pub fn day_strip(conn: &Connection, range: TimeRange) -> Result<Vec<StripBar>> {
 
 #[cfg(test)]
 mod tests {
-    use chrono::{FixedOffset, NaiveDate};
+    use jiff::{civil::date, tz::Offset, tz::TimeZone};
     use tracker_store::open_in_memory;
 
     use super::*;
@@ -116,8 +116,8 @@ mod tests {
     #[test]
     fn fixture_day_has_afk_and_away_gaps_at_their_positions() {
         use StripState::*;
-        let tz = FixedOffset::east_opt(2 * 3600).expect("offset");
-        let day = NaiveDate::from_ymd_opt(2026, 12, 9).expect("date");
+        let tz = TimeZone::fixed(Offset::constant(2));
+        let day = date(2026, 12, 9);
         let d = day_range(&tz, day, 4).expect("range");
         let at = |h: i64, m: i64| d.from_ms + h * HOUR + m * MIN; // hours after 04:00
         let conn = db();

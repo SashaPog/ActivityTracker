@@ -5,7 +5,7 @@
 
 use std::path::{Path, PathBuf};
 
-use chrono::{DateTime, Utc};
+use jiff::Timestamp;
 use rusqlite::{Connection, OpenFlags};
 use tracker_base::error::Error;
 
@@ -58,7 +58,7 @@ pub fn needs_backup(db: &DbVersion, app_version: &str, schema: i64) -> bool {
 
 /// `tracker-<old version>-<UTC stamp>.db`; the version is reduced to safe
 /// file-name characters, `unknown` when the DB never recorded one.
-pub fn backup_name(old_version: Option<&str>, now: DateTime<Utc>) -> String {
+pub fn backup_name(old_version: Option<&str>, now: Timestamp) -> String {
     let version: String = old_version
         .unwrap_or("unknown")
         .chars()
@@ -69,7 +69,7 @@ pub fn backup_name(old_version: Option<&str>, now: DateTime<Utc>) -> String {
     } else {
         version
     };
-    format!("{PREFIX}{version}-{}{SUFFIX}", now.format(STAMP_FORMAT))
+    format!("{PREFIX}{version}-{}{SUFFIX}", now.strftime(STAMP_FORMAT))
 }
 
 /// The time stamp of a backup file name, for ordering; `None` for other
@@ -147,7 +147,7 @@ pub fn prune(dir: &Path, keep: usize) -> usize {
 pub fn backup_before_upgrade(
     db_path: &Path,
     app_version: &str,
-    now: DateTime<Utc>,
+    now: Timestamp,
 ) -> Result<Option<PathBuf>> {
     let Some(db) = read_version(db_path)? else {
         return Ok(None);
@@ -186,7 +186,8 @@ pub fn record_version(conn: &Connection, app_version: &str) -> Result<()> {
 
 #[cfg(test)]
 mod tests {
-    use chrono::TimeZone;
+    use jiff::civil::date;
+    use jiff::tz::TimeZone;
 
     use super::*;
 
@@ -194,15 +195,15 @@ mod tests {
         let dir = std::env::temp_dir().join(format!(
             "tracker-backup-{tag}-{}-{}",
             std::process::id(),
-            Utc::now().timestamp_nanos_opt().unwrap_or_default()
+            Timestamp::now().as_nanosecond()
         ));
         std::fs::create_dir_all(&dir).expect("mkdir");
         dir
     }
 
-    fn at(s: u32) -> DateTime<Utc> {
-        Utc.with_ymd_and_hms(2026, 12, 10, 18, 0, s)
-            .single()
+    fn at(s: i8) -> Timestamp {
+        TimeZone::UTC
+            .to_timestamp(date(2026, 12, 10).at(18, 0, s, 0))
             .expect("time")
     }
 

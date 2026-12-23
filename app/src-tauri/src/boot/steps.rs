@@ -114,7 +114,7 @@ fn backup(b: &mut Boot) -> StepResult {
     let db_path = b.db_path();
     b.had_database = db_path.exists();
     let made =
-        tracker_store::backup::backup_before_upgrade(&db_path, &b.version, chrono::Utc::now())
+        tracker_store::backup::backup_before_upgrade(&db_path, &b.version, jiff::Timestamp::now())
             .map_err(|e| Failure::Database(startup::Step::Backup, e))?;
     if let Some(path) = made {
         let name = path
@@ -189,6 +189,16 @@ fn record_version(tracker: &Tracker, version: &str) {
     }
 }
 
+/// The time of a log line in the system's time zone.
+struct LocalTime;
+
+impl tracing_subscriber::fmt::time::FormatTime for LocalTime {
+    fn format_time(&self, w: &mut tracing_subscriber::fmt::format::Writer<'_>) -> std::fmt::Result {
+        let now = jiff::ZonedDateTime::now();
+        write!(w, "{}", now.strftime("%Y-%m-%dT%H:%M:%S%.3f%:z"))
+    }
+}
+
 /// Logs at info level to the size-rotated `logs/tracker.log` in `dir`, and
 /// to stderr in debug builds (SPEC §10). Without a log file the app runs on.
 fn init_logging(dir: &Path) {
@@ -200,9 +210,7 @@ fn init_logging(dir: &Path) {
         .with_ansi(false)
         .with_target(false)
         // Local time with the UTC offset, e.g. 2026-12-09T01:03:39.435+02:00.
-        .with_timer(tracing_subscriber::fmt::time::ChronoLocal::new(
-            "%Y-%m-%dT%H:%M:%S%.3f%:z".to_owned(),
-        ));
+        .with_timer(LocalTime);
     let file = RollingFile::open(&dir.join(LOG_DIR), "tracker", LOG_MAX_BYTES, LOG_KEEP_FILES);
     // `try_init`: a subscriber set earlier (tests, embedding) wins.
     let result = match file {
@@ -216,6 +224,9 @@ fn init_logging(dir: &Path) {
             result
         }
     };
+    if jiff::tz::TimeZone::system().is_unknown() {
+        tracing::warn!("system time zone unknown, days are counted in UTC");
+    }
     if result.is_ok() {
         tracker_base::logging::log_panics();
         tracing::info!(version = env!("CARGO_PKG_VERSION"), "app starting");

@@ -9,7 +9,7 @@ use std::sync::mpsc;
 use std::thread;
 use std::time::Duration;
 
-use chrono::{Local, TimeZone};
+use jiff::tz::TimeZone;
 use rusqlite::Connection;
 use tauri::{AppHandle, Emitter, Manager};
 use tracker_base::live::LiveSnapshot;
@@ -69,9 +69,9 @@ pub async fn live_now(app: AppHandle) -> CmdResult<Option<LiveDto>> {
 
 /// The payload for `snap`, with days in `tz` and the stored
 /// `day_start_hour`; live time per page only if `split` asks for it.
-pub fn live_dto_in<Tz: TimeZone>(
+pub fn live_dto_in(
     conn: &Connection,
-    tz: &Tz,
+    tz: &TimeZone,
     snap: &LiveSnapshot,
     split: LiveSplit,
 ) -> Result<LiveDto, CommandError> {
@@ -85,7 +85,7 @@ fn live_payload(
     snap: Option<&LiveSnapshot>,
     split: LiveSplit,
 ) -> Option<LiveDto> {
-    match live_dto_in(conn, &Local, snap?, split) {
+    match live_dto_in(conn, &TimeZone::system(), snap?, split) {
         Ok(dto) => Some(dto),
         Err(e) => {
             tracing::warn!(error = %e, "live update failed");
@@ -163,7 +163,9 @@ pub fn spawn_emitter(app: AppHandle) {
 
 #[cfg(test)]
 mod tests {
-    use chrono::{FixedOffset, NaiveDate};
+    use jiff::civil::date;
+    use jiff::tz::Offset;
+    use jiff::tz::TimeZone;
     use serde_json::json;
     use tracker_base::live::{CurrentFocus, LivePiece};
     use tracker_base::model::{AppId, Layer, SampleKey, State, TitleId};
@@ -190,10 +192,8 @@ mod tests {
         let code = tracker_store::upsert_app(&conn, "code.exe", None, 0).expect("app");
         conn.execute("INSERT INTO titles (text) VALUES ('secret plan.docx')", [])
             .expect("title");
-        let tz = FixedOffset::east_opt(2 * 3600).expect("offset");
-        let d =
-            tracker_stats::day_range(&tz, NaiveDate::from_ymd_opt(2026, 12, 9).expect("date"), 4)
-                .expect("day");
+        let tz = TimeZone::fixed(Offset::constant(2));
+        let d = tracker_stats::day_range(&tz, date(2026, 12, 9), 4).expect("day");
         let t = d.from_ms + 3_600_000;
         let snap = LiveSnapshot {
             settled_ms: t,

@@ -78,7 +78,7 @@ mod tests {
     }
 
     fn start(db: &Path) -> (Step, StoreError) {
-        let now = chrono::Utc::now();
+        let now = jiff::Timestamp::now();
         match tracker_store::backup::backup_before_upgrade(db, "9.9.9", now) {
             Err(e) => (Step::Backup, e),
             Ok(_) => (

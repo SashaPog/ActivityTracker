@@ -3,6 +3,7 @@
 mod module_switches;
 mod recorded;
 
+use jiff::tz::TimeZone;
 use rusqlite::Connection;
 use tracker_base::live::LiveSnapshot;
 use tracker_base::model::{
@@ -2465,7 +2466,7 @@ fn stored_before_settled_plus_live_is_all_recorded_time() {
 /// parts, sum of the three blocks, all recorded time incl. away/desktop).
 fn shown_totals(h: &Harness) -> (i64, i64, i64, i64) {
     use tracker_stats::{TimeRange, live_overlay, stats_blocks, stats_summary};
-    let tz = chrono::FixedOffset::east_opt(0).expect("utc");
+    let tz = TimeZone::UTC;
     let snap = h.collector.live_snapshot();
     let conn = h.collector.store();
     let cut = TimeRange {

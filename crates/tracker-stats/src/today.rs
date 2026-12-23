@@ -3,7 +3,7 @@
 //! for any range (`app/src/dashboard/live.ts`); a test of the app compares
 //! the two. Also the numbers of the extension popup (task 4.7, SPEC §7.3).
 
-use chrono::TimeZone;
+use jiff::tz::TimeZone;
 use rusqlite::{Connection, OptionalExtension};
 use tracker_base::live::LiveSnapshot;
 use tracker_base::model::State;
@@ -53,9 +53,9 @@ pub struct TodayParts {
 }
 
 impl TodayParts {
-    pub fn at<Tz: TimeZone>(
+    pub fn at(
         conn: &Connection,
-        tz: &Tz,
+        tz: &TimeZone,
         now_ms: i64,
         snap: Option<&LiveSnapshot>,
     ) -> Result<Self> {
@@ -120,9 +120,9 @@ pub struct TodayStatus {
 /// its tab), else the live site in front (none without a snapshot). Browser
 /// pages and unparsable URLs give no site. Phase 6 applies ignore and alias
 /// rules to `popup_url` here, as to the live label.
-pub fn today_status<Tz: TimeZone>(
+pub fn today_status(
     conn: &Connection,
-    tz: &Tz,
+    tz: &TimeZone,
     now_ms: i64,
     snap: Option<&LiveSnapshot>,
     popup_url: Option<&str>,
@@ -185,7 +185,8 @@ pub fn site_live_ms(
 
 #[cfg(test)]
 mod tests {
-    use chrono::{FixedOffset, NaiveDate};
+    use jiff::civil::date;
+    use jiff::tz::TimeZone;
     use rusqlite::params;
     use tracker_base::live::{CurrentFocus, LivePiece};
     use tracker_base::model::{AppId, Layer, SampleKey, SiteId};
@@ -195,8 +196,8 @@ mod tests {
 
     const MIN: i64 = 60_000;
 
-    fn tz() -> FixedOffset {
-        FixedOffset::east_opt(0).expect("offset")
+    fn tz() -> TimeZone {
+        TimeZone::UTC
     }
 
     fn key(app: i64, site: Option<SiteId>) -> SampleKey {
@@ -220,12 +221,7 @@ mod tests {
         let yt = upsert_site(&conn, "www.youtube.com").expect("site");
         let m_yt = upsert_site(&conn, "m.youtube.com").expect("site");
         let gh = upsert_site(&conn, "github.com").expect("site");
-        let day = day_range(
-            &tz(),
-            NaiveDate::from_ymd_opt(2026, 12, 11).expect("date"),
-            4,
-        )
-        .expect("day");
+        let day = day_range(&tz(), date(2026, 12, 11), 4).expect("day");
         let t = |m: i64| day.from_ms + m * MIN;
         let seg = |s: i64, e: i64, site: SiteId| {
             conn.execute(
@@ -313,12 +309,7 @@ mod tests {
         let conn = open_in_memory().expect("db");
         let chrome = upsert_app(&conn, "chrome.exe", None, 0).expect("app").0;
         let yt = upsert_site(&conn, "youtube.com").expect("site");
-        let day = day_range(
-            &tz(),
-            NaiveDate::from_ymd_opt(2026, 12, 11).expect("date"),
-            4,
-        )
-        .expect("day");
+        let day = day_range(&tz(), date(2026, 12, 11), 4).expect("day");
         let t = |s: i64| day.from_ms + s * SEC;
         let store = |s: i64, e: i64| {
             conn.execute(

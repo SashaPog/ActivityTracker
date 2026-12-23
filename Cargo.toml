@@ -22,7 +22,7 @@ rust-version = "1.92"
 license = "MIT"
 
 [workspace.dependencies]
-chrono = { version = "0.4", default-features = false, features = ["clock", "std"] }
+jiff = { version = "1", default-features = false, features = ["std", "tz-system", "tzdb-bundle-platform", "perf-inline"] }
 proptest = "1"
 rusqlite = { version = "0.43", features = ["bundled"] }
 serde = { version = "1", features = ["derive"] }
@@ -38,7 +38,7 @@ tracker-stats = { path = "crates/tracker-stats" }
 tracker-store = { path = "crates/tracker-store" }
 tracker-win = { path = "crates/tracker-win" }
 ts-rs = { version = "12", features = ["no-serde-warnings"] }
-tracing-subscriber = { version = "0.3", default-features = false, features = ["chrono", "fmt", "std"] }
+tracing-subscriber = { version = "0.3", default-features = false, features = ["fmt", "std"] }
 windows = "0.62"
 
 [workspace.lints.rust]

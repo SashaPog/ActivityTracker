@@ -4,7 +4,7 @@ Days, definitions and live time. Crate `tracker-stats`. Part of the [specificati
 
 ### 5.2 Day boundaries and queries
 
-- A "day" is `[local midnight + day_start_hour, next day same)` in the local time zone at query time.
+- A "day" is `[local midnight + day_start_hour, next day same)` in the local time zone at query time. The zone is the one set in Windows (a change is seen within 5 minutes); its daylight-saving rules come from the IANA database built into the app, so a changed rule needs a new release.
 - Queries clip segments to the range: `max(start, from)`, `min(end, to)`.
 - Weeks run Monday to Sunday and months from the 1st; a multi-day range runs from the start of its first day to the start of the day after its last, so ranges tile.
 - Daylight saving: a day start that falls in a skipped hour moves to the first valid local time after it; one in a repeated hour uses its first occurrence. Days can be 23 or 25 h long.

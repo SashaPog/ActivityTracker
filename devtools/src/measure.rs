@@ -4,7 +4,8 @@
 use std::path::Path;
 use std::time::{Duration, Instant};
 
-use chrono::{Local, Utc};
+use jiff::Timestamp;
+use jiff::tz::TimeZone;
 use rusqlite::{Connection, params};
 use tracker_base::error::Error;
 use tracker_base::live::{CurrentFocus, LivePiece, LiveSnapshot};
@@ -164,7 +165,7 @@ fn overlay_ticks(c: &Connection, key: SampleKey, settled: i64) -> Result<()> {
     let mut cache = StoredCache::default();
     for s in 1..=10 {
         let snap = snapshot(key, settled, s * 1000);
-        overlay_data(c, &Local, &snap, None, &mut cache)?;
+        overlay_data(c, &TimeZone::system(), &snap, None, &mut cache)?;
     }
     Ok(())
 }
@@ -235,7 +236,13 @@ type DayOf<'a> = &'a dyn Fn(i64) -> Result<TimeRange>;
 /// Times every query for the newest day, one in the middle and the first.
 pub fn measure(conn: &mut Connection) -> Result<Times> {
     let hour = tracker_store::settings::DAY_START_HOUR.read(conn)?;
-    let range_of = |ms: i64| Ok(day_range(&Local, day_of(&Local, ms, hour)?, hour)?);
+    let range_of = |ms: i64| {
+        Ok(day_range(
+            &TimeZone::system(),
+            day_of(&TimeZone::system(), ms, hour)?,
+            hour,
+        )?)
+    };
     let (key, settled) = front(conn)?;
     let today = range_of(settled)?;
     let mut out = today_times(conn, key, settled, today)?;
@@ -249,7 +256,7 @@ pub fn temp_dir() -> Result<std::path::PathBuf> {
     let dir = std::env::temp_dir().join(format!(
         "activity-tracker-measure-{}-{}",
         std::process::id(),
-        Utc::now().timestamp_millis()
+        Timestamp::now().as_millisecond()
     ));
     std::fs::create_dir_all(&dir).map_err(|e| Error::Invariant(format!("create temp dir: {e}")))?;
     Ok(dir)

@@ -42,7 +42,7 @@ fn main() -> ExitCode {
 fn run(db: &std::path::Path, days: i64) -> rusqlite::Result<()> {
     let conn =
         rusqlite::Connection::open_with_flags(db, rusqlite::OpenFlags::SQLITE_OPEN_READ_ONLY)?;
-    let now_us = chrono::Utc::now().timestamp_micros() + EPOCH_DIFF_US;
+    let now_us = jiff::Timestamp::now().as_microsecond() + EPOCH_DIFF_US;
     let since = now_us - days * 86_400_000_000;
     let mut stmt = conn.prepare("SELECT url FROM urls WHERE last_visit_time >= ?1")?;
     let urls: Vec<String> = stmt

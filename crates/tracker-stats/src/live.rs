@@ -10,7 +10,7 @@
 //! is added only when asked for, while the dashboard shows Detailed (task
 //! 4.10). Neither exists for alias, private or "no extension data" time.
 
-use chrono::TimeZone;
+use jiff::tz::TimeZone;
 use rusqlite::Connection;
 use tracker_base::live::{LivePiece, LiveSnapshot};
 use tracker_base::model::{SampleKey, State};
@@ -235,9 +235,9 @@ fn span_of(snap: &LiveSnapshot) -> TimeRange {
 }
 
 /// [`live_overlay_with`] the live time per site.
-pub fn live_overlay<Tz: TimeZone>(
+pub fn live_overlay(
     conn: &Connection,
-    tz: &Tz,
+    tz: &TimeZone,
     day_start_hour: u32,
     snap: &LiveSnapshot,
 ) -> Result<LiveOverlay> {
@@ -245,9 +245,9 @@ pub fn live_overlay<Tz: TimeZone>(
 }
 
 /// Aggregates `snap` per day (days in `tz` starting at `day_start_hour`).
-pub fn live_overlay_with<Tz: TimeZone>(
+pub fn live_overlay_with(
     conn: &Connection,
-    tz: &Tz,
+    tz: &TimeZone,
     day_start_hour: u32,
     snap: &LiveSnapshot,
     split: LiveSplit,
@@ -288,7 +288,9 @@ pub fn live_overlay_with<Tz: TimeZone>(
 
 #[cfg(test)]
 mod tests {
-    use chrono::{FixedOffset, NaiveDate};
+    use jiff::civil::date;
+    use jiff::tz::Offset;
+    use jiff::tz::TimeZone;
     use tracker_base::live::CurrentFocus;
     use tracker_base::model::{AliasId, AppId, AwayReason, Layer, TitleId};
     use tracker_store::{open_in_memory, upsert_app};
@@ -321,8 +323,8 @@ mod tests {
         }
     }
 
-    fn tz() -> FixedOffset {
-        FixedOffset::east_opt(2 * 3600).expect("offset")
+    fn tz() -> TimeZone {
+        TimeZone::fixed(Offset::constant(2))
     }
 
     /// A DB with code.exe (app, "VS Code"), chrome.exe (browser) and
@@ -362,12 +364,7 @@ mod tests {
     #[test]
     fn totals_split_settled_and_pending_time_by_state_and_block() {
         let (conn, code, chrome, game, _) = db();
-        let d = day_range(
-            &tz(),
-            NaiveDate::from_ymd_opt(2026, 12, 9).expect("date"),
-            4,
-        )
-        .expect("day");
+        let d = day_range(&tz(), date(2026, 12, 9), 4).expect("day");
         let t = |s: i64| d.from_ms + 3_600_000 + s * SEC;
         let s = snap(
             vec![
@@ -382,7 +379,7 @@ mod tests {
         let o = live_overlay(&conn, &tz(), 4, &s).expect("overlay");
         assert_eq!(o.days.len(), 1);
         let day = &o.days[0];
-        assert_eq!(day.day, NaiveDate::from_ymd_opt(2026, 12, 9).expect("date"));
+        assert_eq!(day.day, date(2026, 12, 9));
         assert_eq!(
             day.summary,
             LiveTotals {
@@ -417,12 +414,7 @@ mod tests {
     #[test]
     fn background_time_is_split_by_day_and_in_no_total() {
         let (conn, ..) = db();
-        let d10 = day_range(
-            &tz(),
-            NaiveDate::from_ymd_opt(2026, 12, 10).expect("date"),
-            4,
-        )
-        .expect("day");
+        let d10 = day_range(&tz(), date(2026, 12, 10), 4).expect("day");
         let mut s = snap(Vec::new(), None);
         s.bg_watch = vec![(d10.from_ms - 3 * SEC, d10.from_ms + 2 * SEC)];
         s.bg_audio = vec![(d10.from_ms, d10.from_ms + SEC)];
@@ -439,12 +431,7 @@ mod tests {
     #[test]
     fn live_time_crossing_the_day_start_is_split() {
         let (conn, code, ..) = db();
-        let d10 = day_range(
-            &tz(),
-            NaiveDate::from_ymd_opt(2026, 12, 10).expect("date"),
-            4,
-        )
-        .expect("day");
+        let d10 = day_range(&tz(), date(2026, 12, 10), 4).expect("day");
         let s = snap(
             vec![piece(
                 d10.from_ms - 3 * SEC,
@@ -526,12 +513,7 @@ mod tests {
             k.url_id = Some(url);
             k
         };
-        let d = day_range(
-            &tz(),
-            NaiveDate::from_ymd_opt(2026, 12, 9).expect("date"),
-            4,
-        )
-        .expect("day");
+        let d = day_range(&tz(), date(2026, 12, 9), 4).expect("day");
         let t = |s: i64| d.from_ms + 3_600_000 + s * SEC;
         let mut private = tab(gh, repo);
         private.private = true;

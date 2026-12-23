@@ -1,4 +1,6 @@
-use chrono::FixedOffset;
+use jiff::civil::date;
+use jiff::tz::Offset;
+use jiff::tz::TimeZone;
 use serde_json::json;
 
 use super::*;
@@ -6,8 +8,8 @@ use super::*;
 const MIN: i64 = 60_000;
 const HOUR: i64 = 60 * MIN;
 
-fn utc2() -> FixedOffset {
-    FixedOffset::east_opt(2 * 3600).expect("offset")
+fn utc2() -> TimeZone {
+    TimeZone::fixed(Offset::constant(2))
 }
 
 fn top_query(d: &str, until_ms: Option<i64>, limit: u32) -> TopQuery {
@@ -25,13 +27,9 @@ fn day(d: &str) -> RangeArg {
 
 /// 2026-12-09 04:00 at UTC+2 (the default day start), in UTC ms.
 fn dec9_start() -> i64 {
-    stats::day_range(
-        &utc2(),
-        NaiveDate::from_ymd_opt(2026, 12, 9).expect("date"),
-        4,
-    )
-    .expect("range")
-    .from_ms
+    stats::day_range(&utc2(), date(2026, 12, 9), 4)
+        .expect("range")
+        .from_ms
 }
 
 #[test]
@@ -192,8 +190,10 @@ fn background_totals_are_reported_for_a_range() {
     let range: RangeArg =
         serde_json::from_value(json!({"kind": "ms", "from_ms": 0, "to_ms": 4000})).expect("range");
     assert_eq!(
-        serde_json::to_value(background_in(&conn, &Local, &range, None).expect("stats"))
-            .expect("json"),
+        serde_json::to_value(
+            background_in(&conn, &TimeZone::system(), &range, None).expect("stats")
+        )
+        .expect("json"),
         json!({
             "range": {"from_ms": 0, "to_ms": 4000},
             "watch_ms": 4000,

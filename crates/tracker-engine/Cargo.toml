@@ -13,7 +13,7 @@ tracker-base.workspace = true
 tracker-store.workspace = true
 
 [dev-dependencies]
-chrono.workspace = true
+jiff.workspace = true
 proptest.workspace = true
 tracker-base = { workspace = true, features = ["test-support"] }
 # The stages, as the shell plugs them in.

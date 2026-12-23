@@ -1,6 +1,6 @@
 //! The app list of Settings and the rules of an app.
 
-use chrono::Local;
+use jiff::Timestamp;
 use rusqlite::Connection;
 use tauri::{AppHandle, Manager};
 use tracker_base::model::{AppId, PassivePolicy};
@@ -62,7 +62,7 @@ async fn change(
 #[tauri::command]
 pub async fn apps_list(app: AppHandle) -> CmdResult<Vec<AppDto>> {
     query(app, move |conn| {
-        apps_in(conn, Local::now().timestamp_millis())
+        apps_in(conn, Timestamp::now().as_millisecond())
     })
     .await
 }

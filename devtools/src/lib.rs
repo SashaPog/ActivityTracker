@@ -9,7 +9,7 @@ pub mod url_keys;
 
 use std::path::{Path, PathBuf};
 
-use chrono::{DateTime, Utc};
+use jiff::Timestamp;
 use tracker_base::error::Error;
 use tracker_base::flavour::Flavour;
 use tracker_store::DB_FILE;
@@ -33,7 +33,7 @@ pub struct CopyReport {
 /// Copies the prod DB over the dev DB. Prod is only read (`VACUUM INTO`
 /// gives a consistent copy while prod runs); the old dev DB is backed up
 /// first. The caller makes sure the dev app is not running.
-pub fn copy_prod_to_dev(local_app_data: &Path, now: DateTime<Utc>) -> Result<CopyReport> {
+pub fn copy_prod_to_dev(local_app_data: &Path, now: Timestamp) -> Result<CopyReport> {
     let prod_db = data_dir(local_app_data, Flavour::Prod).join(DB_FILE);
     if !prod_db.exists() {
         return Err(Error::NotFound("prod database (is the prod data dir there?)").into());
@@ -96,9 +96,9 @@ mod tests {
         let local = std::env::temp_dir().join(format!(
             "devtools-copy-{}-{}",
             std::process::id(),
-            Utc::now().timestamp_nanos_opt().unwrap_or_default()
+            Timestamp::now().as_nanosecond()
         ));
-        let now = Utc::now();
+        let now = Timestamp::now();
         assert!(copy_prod_to_dev(&local, now).is_err(), "no prod DB yet");
 
         let prod_db = data_dir(&local, Flavour::Prod).join(DB_FILE);

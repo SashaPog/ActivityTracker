@@ -1,7 +1,7 @@
 //! D5: what counts is defined in one place, so a row that doesn't count is
 //! missing in every statistic.
 
-use chrono::Utc;
+use jiff::tz::TimeZone;
 use rusqlite::{Connection, params};
 use tracker_base::model::{AppId, AppKind};
 use tracker_store::{open_in_memory, set_app_kind, upsert_app, upsert_site};
@@ -53,7 +53,13 @@ fn used_time(conn: &Connection) -> Vec<(&'static str, i64)> {
     let strip = day_strip(conn, DAY).expect("strip");
     let shown = [StripState::Active, StripState::Passive, StripState::Afk];
     let bars = strip.iter().filter(|b| shown.contains(&b.state));
-    let today = today_status(conn, &Utc, at(23), None, Some("https://example.com/"));
+    let today = today_status(
+        conn,
+        &TimeZone::UTC,
+        at(23),
+        None,
+        Some("https://example.com/"),
+    );
     let today = today.expect("today");
     let background = stats_background(conn, DAY).expect("background");
     let site = || TopKey::Site("example.com".into());

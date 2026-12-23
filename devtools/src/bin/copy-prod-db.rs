@@ -17,7 +17,7 @@ fn main() -> ExitCode {
         eprintln!("The dev app is running: quit it (tray → Quit) and try again.");
         return ExitCode::FAILURE;
     }
-    match devtools::copy_prod_to_dev(&local, chrono::Utc::now()) {
+    match devtools::copy_prod_to_dev(&local, jiff::Timestamp::now()) {
         Ok(report) => {
             println!("Copied the prod DB to {}", report.dev_db.display());
             if let Some(b) = report.dev_backup {

@@ -1,6 +1,7 @@
 //! Browser extension link (SPEC §7): registers the native host on start and
 //! runs the pipe server that the host connects to.
 
+use jiff::tz::TimeZone;
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex};
 
@@ -34,9 +35,9 @@ pub struct Browser {
 fn today(app: &AppHandle, popup_url: Option<&str>) -> Option<TodayStatus> {
     let tracker = app.try_state::<crate::Tracker>()?;
     let snap = tracker.snapshot();
-    let now_ms = chrono::Utc::now().timestamp_millis();
+    let now_ms = jiff::Timestamp::now().as_millisecond();
     let conn = tracker.live_reader().ok()?;
-    match stats::today_status(&conn, &chrono::Local, now_ms, snap.as_ref(), popup_url) {
+    match stats::today_status(&conn, &TimeZone::system(), now_ms, snap.as_ref(), popup_url) {
         Ok(t) => Some(t),
         Err(e) => {
             tracing::warn!(error = %e, "extension status: today failed");
@@ -318,7 +319,7 @@ pub async fn browser_status(app: AppHandle) -> CmdResult<BrowserStatusDto> {
 fn link_status(app: &AppHandle) -> CmdResult<BrowserStatusDto> {
     let browser = link(app)?;
     let flavour = *app.state::<Flavour>();
-    let now_ms = chrono::Utc::now().timestamp_millis();
+    let now_ms = jiff::Timestamp::now().as_millisecond();
     let data_dir = browser.data_dir.clone();
     let browsers = browser_links(&browser.hub.connections(), now_ms, |t| {
         #[cfg(windows)]

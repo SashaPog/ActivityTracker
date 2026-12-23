@@ -10,7 +10,7 @@
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::thread;
 
-use chrono::Local;
+use jiff::tz::TimeZone;
 use tauri::image::Image;
 use tauri::menu::{Menu, MenuEvent, MenuItem, PredefinedMenuItem, Submenu};
 use tauri::tray::{MouseButton, MouseButtonState, TrayIcon, TrayIconBuilder, TrayIconEvent};
@@ -240,10 +240,10 @@ fn tooltip_now(app: &AppHandle) -> String {
         return APP_NAME.to_owned();
     };
     let snap = tracker.snapshot();
-    let now_ms = chrono::Utc::now().timestamp_millis();
+    let now_ms = jiff::Timestamp::now().as_millisecond();
     let pause = crate::tracking::current(app);
     let result = match tracker.live_reader() {
-        Ok(conn) => tooltip_in(&conn, &Local, snap.as_ref(), now_ms, pause),
+        Ok(conn) => tooltip_in(&conn, &TimeZone::system(), snap.as_ref(), now_ms, pause),
         Err(_) => return APP_NAME.to_owned(),
     };
     match result {

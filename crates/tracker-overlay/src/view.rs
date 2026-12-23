@@ -5,7 +5,6 @@
 //! filtered like the tray: names, aliases or "Private time", never titles
 //! or URLs.
 
-use chrono::TimeZone;
 use rusqlite::Connection;
 use tracker_base::live::{CurrentFocus, LiveSnapshot};
 use tracker_base::model::{AppId, State};
@@ -25,6 +24,7 @@ mod stored;
 mod tests;
 
 pub use content::Content;
+use jiff::tz::TimeZone;
 pub use stored::StoredCache;
 use stored::{IdTime, identity, live_identity, stored_identity};
 
@@ -143,9 +143,9 @@ impl Tick<'_> {
 
 /// The overlay data at `snap.now_ms`, for the day (in `tz`) that contains it.
 /// `cache` is the one of the last tick on the same connection.
-pub fn overlay_data<Tz: TimeZone>(
+pub fn overlay_data(
     conn: &Connection,
-    tz: &Tz,
+    tz: &TimeZone,
     snap: &LiveSnapshot,
     keep_ms: Option<i64>,
     cache: &mut StoredCache,

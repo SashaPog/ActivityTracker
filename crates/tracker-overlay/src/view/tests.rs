@@ -2,7 +2,9 @@
 
 use std::ops::Range;
 
-use chrono::{FixedOffset, NaiveDate};
+use jiff::civil::date;
+use jiff::tz::Offset;
+use jiff::tz::TimeZone;
 use rusqlite::params;
 use tracker_base::live::{CurrentFocus, LivePiece};
 use tracker_base::model::{AliasId, AppId, AwayReason, Layer, SampleKey, TitleId};
@@ -16,15 +18,13 @@ use crate::table::def;
 const SEC: i64 = 1000;
 const MIN: i64 = 60 * SEC;
 
-fn tz() -> FixedOffset {
-    FixedOffset::east_opt(2 * 3600).expect("offset")
+fn tz() -> TimeZone {
+    TimeZone::fixed(Offset::constant(2))
 }
 
 /// Start of 2026-12-09 (04:00 local) in UTC ms.
 fn day_start() -> i64 {
-    day_range(&tz(), NaiveDate::from_ymd_opt(2026, 12, 9).expect("d"), 4)
-        .expect("day")
-        .from_ms
+    day_range(&tz(), date(2026, 12, 9), 4).expect("day").from_ms
 }
 
 struct Db {
@@ -576,10 +576,8 @@ fn overlay_popup_and_dashboard_totals_agree() {
     let chrome = upsert_app(&conn, "chrome.exe", None, 0).expect("app").0;
     let code = upsert_app(&conn, "code.exe", None, 0).expect("app").0;
     let yt = tracker_store::repo::upsert_site(&conn, "youtube.com").expect("site");
-    let tz = FixedOffset::east_opt(0).expect("offset");
-    let day =
-        tracker_stats::day_range(&tz, NaiveDate::from_ymd_opt(2026, 12, 11).expect("date"), 4)
-            .expect("day");
+    let tz = TimeZone::UTC;
+    let day = tracker_stats::day_range(&tz, date(2026, 12, 11), 4).expect("day");
     let t = |s: i64| day.from_ms + 3_600_000 + s * SEC;
     let seg = |s: i64, e: i64, app: i64, site: Option<i64>| {
         conn.execute(

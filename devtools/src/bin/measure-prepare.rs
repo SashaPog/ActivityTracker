@@ -16,7 +16,7 @@ const DAY_MS: i64 = 86_400_000;
 fn prepare(source: &Path, dir: &Path, overlay_on: bool) -> Result<()> {
     let mut conn = measure::open_copy(source, dir)?;
     measure::grow(&mut conn, 365)?;
-    let late = chrono::Utc::now().timestamp_millis() - measure::size(&conn)?.last_ms;
+    let late = jiff::Timestamp::now().as_millisecond() - measure::size(&conn)?.last_ms;
     conn.execute(
         "UPDATE segments SET start_ms = start_ms + ?1, end_ms = end_ms + ?1",
         [late / DAY_MS * DAY_MS],

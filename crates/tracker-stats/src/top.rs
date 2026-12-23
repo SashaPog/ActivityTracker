@@ -183,7 +183,9 @@ fn entries(conn: &Connection, range: TimeRange, block: Block) -> Result<Vec<TopE
 
 #[cfg(test)]
 mod tests {
-    use chrono::{FixedOffset, NaiveDate};
+    use jiff::civil::date;
+    use jiff::tz::Offset;
+    use jiff::tz::TimeZone;
     use tracker_store::{open_in_memory, upsert_app};
 
     use super::*;
@@ -389,8 +391,8 @@ mod tests {
     #[test]
     fn midnight_crossing_segments_are_clipped_per_day() {
         // UTC+2, day starts at 04:00 local.
-        let tz = FixedOffset::east_opt(2 * 3600).expect("offset");
-        let day = |d| NaiveDate::from_ymd_opt(2026, 12, d).expect("date");
+        let tz = TimeZone::fixed(Offset::constant(2));
+        let day = |d| date(2026, 12, d);
         let d9 = day_range(&tz, day(9), 4).expect("range");
         let d10 = day_range(&tz, day(10), 4).expect("range");
         let conn = open_in_memory().expect("db");

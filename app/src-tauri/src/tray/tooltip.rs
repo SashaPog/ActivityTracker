@@ -1,7 +1,7 @@
 //! The text of the tray tooltip: today's used time, what is in front, the
 //! pause. Pure, so it is tested with plain values.
 
-use chrono::TimeZone;
+use jiff::tz::TimeZone;
 use rusqlite::Connection;
 use tracker_base::flavour::Flavour;
 use tracker_base::live::LiveSnapshot;
@@ -25,9 +25,9 @@ pub fn with_label(flavour: Flavour, text: &str) -> String {
 /// the snapshot's settled point plus the live (incl. pending) used time
 /// after it. Without a snapshot (tracker not running) only stored time
 /// counts. While paused it names the pause instead of what is in front.
-pub fn tooltip_in<Tz: TimeZone>(
+pub fn tooltip_in(
     conn: &Connection,
-    tz: &Tz,
+    tz: &TimeZone,
     snap: Option<&LiveSnapshot>,
     now_ms: i64,
     pause: Option<Pause>,
@@ -91,7 +91,9 @@ fn format_duration(ms: i64) -> String {
 
 #[cfg(test)]
 mod tests {
-    use chrono::{FixedOffset, NaiveDate};
+    use jiff::civil::date;
+    use jiff::tz::Offset;
+    use jiff::tz::TimeZone;
     use tracker_base::live::{CurrentFocus, LivePiece};
     use tracker_base::model::{AppId, AwayReason, Layer, SampleKey, State};
 
@@ -156,8 +158,8 @@ mod tests {
             [code.0],
         )
         .expect("name");
-        let tz = FixedOffset::east_opt(2 * 3600).expect("offset");
-        let day = NaiveDate::from_ymd_opt(2026, 12, 9).expect("date");
+        let tz = TimeZone::fixed(Offset::constant(2));
+        let day = date(2026, 12, 9);
         let d = tracker_stats::day_range(&tz, day, 4).expect("day");
         let t = d.from_ms + 3_600_000;
         let insert = |start: i64, end: i64, state: &str| {
@@ -216,9 +218,8 @@ mod tests {
     fn private_time_names_no_app() {
         let conn = tracker_store::open_in_memory().expect("db");
         let code = tracker_store::upsert_app(&conn, "code.exe", None, 0).expect("app");
-        let tz = FixedOffset::east_opt(0).expect("offset");
-        let d = tracker_stats::day_range(&tz, NaiveDate::from_ymd_opt(2026, 12, 9).expect("d"), 4)
-            .expect("day");
+        let tz = TimeZone::UTC;
+        let d = tracker_stats::day_range(&tz, date(2026, 12, 9), 4).expect("day");
         let t = d.from_ms + 60_000;
         let k = key(State::Active, Some(code), true);
         let snap = LiveSnapshot {
@@ -263,9 +264,8 @@ mod tests {
     #[test]
     fn paused_tooltip_uses_stored_time_without_now() {
         let conn = tracker_store::open_in_memory().expect("db");
-        let tz = FixedOffset::east_opt(0).expect("offset");
-        let d = tracker_stats::day_range(&tz, NaiveDate::from_ymd_opt(2026, 12, 9).expect("d"), 4)
-            .expect("day");
+        let tz = TimeZone::UTC;
+        let d = tracker_stats::day_range(&tz, date(2026, 12, 9), 4).expect("day");
         let text = tooltip_in(
             &conn,
             &tz,

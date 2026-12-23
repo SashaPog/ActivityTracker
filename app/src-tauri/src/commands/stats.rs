@@ -2,7 +2,9 @@
 //! `tracker-stats`, map the result. They belong to the core, so no module
 //! switch turns them off: the data of a module that is off is still shown.
 
-use chrono::{Local, NaiveDate, TimeZone};
+use jiff::Timestamp;
+use jiff::civil::Date;
+use jiff::tz::TimeZone;
 use rusqlite::Connection;
 use serde::Deserialize;
 use tauri::AppHandle;
@@ -48,20 +50,16 @@ pub struct DetailQuery {
 // ---------------------------------------------------------------------------
 
 fn parse_day(day: &str) -> CmdResult<DayKey> {
-    day.parse::<NaiveDate>()
+    Date::strptime("%Y-%m-%d", day)
         .map_err(|_| CommandError::InvalidArgument("invalid day: expected YYYY-MM-DD".into()))
 }
 
 fn format_day(day: DayKey) -> String {
-    day.format("%Y-%m-%d").to_string()
+    day.to_string()
 }
 
 /// Resolves `arg` to UTC epoch ms in `tz` with `day_start_hour`.
-pub fn resolve_range<Tz: TimeZone>(
-    arg: &RangeArg,
-    tz: &Tz,
-    day_start_hour: u32,
-) -> CmdResult<TimeRange> {
+pub fn resolve_range(arg: &RangeArg, tz: &TimeZone, day_start_hour: u32) -> CmdResult<TimeRange> {
     let range = match arg {
         RangeArg::Ms { from_ms, to_ms } => {
             if from_ms > to_ms {
@@ -108,9 +106,9 @@ fn check_limit(limit: u32) -> CmdResult<u32> {
 // Query logic (testable with any connection and zone)
 // ---------------------------------------------------------------------------
 
-pub(super) fn summary_in<Tz: TimeZone>(
+pub(super) fn summary_in(
     conn: &Connection,
-    tz: &Tz,
+    tz: &TimeZone,
     range: &RangeArg,
     until: Option<i64>,
 ) -> CmdResult<SummaryDto> {
@@ -125,9 +123,9 @@ pub(super) fn summary_in<Tz: TimeZone>(
     ))
 }
 
-pub(super) fn background_in<Tz: TimeZone>(
+pub(super) fn background_in(
     conn: &Connection,
-    tz: &Tz,
+    tz: &TimeZone,
     range: &RangeArg,
     until: Option<i64>,
 ) -> CmdResult<BackgroundDto> {
@@ -144,9 +142,9 @@ pub(super) fn background_in<Tz: TimeZone>(
     })
 }
 
-pub(super) fn blocks_in<Tz: TimeZone>(
+pub(super) fn blocks_in(
     conn: &Connection,
-    tz: &Tz,
+    tz: &TimeZone,
     range: &RangeArg,
     until: Option<i64>,
 ) -> CmdResult<BlocksDto> {
@@ -161,7 +159,7 @@ pub(super) fn blocks_in<Tz: TimeZone>(
     ))
 }
 
-pub(super) fn top_in<Tz: TimeZone>(conn: &Connection, tz: &Tz, q: &TopQuery) -> CmdResult<TopDto> {
+pub(super) fn top_in(conn: &Connection, tz: &TimeZone, q: &TopQuery) -> CmdResult<TopDto> {
     let limit = check_limit(q.limit)?;
     let r = resolve_range(
         &q.range,
@@ -176,11 +174,7 @@ pub(super) fn top_in<Tz: TimeZone>(conn: &Connection, tz: &Tz, q: &TopQuery) -> 
     })
 }
 
-pub(super) fn detail_in<Tz: TimeZone>(
-    conn: &Connection,
-    tz: &Tz,
-    q: &DetailQuery,
-) -> CmdResult<DetailDto> {
+pub(super) fn detail_in(conn: &Connection, tz: &TimeZone, q: &DetailQuery) -> CmdResult<DetailDto> {
     let limit = check_limit(q.limit)?;
     let r = resolve_range(
         &q.range,
@@ -196,9 +190,9 @@ pub(super) fn detail_in<Tz: TimeZone>(
     })
 }
 
-pub(super) fn strips_in<Tz: TimeZone>(
+pub(super) fn strips_in(
     conn: &Connection,
-    tz: &Tz,
+    tz: &TimeZone,
     range: &RangeArg,
     until: Option<i64>,
 ) -> CmdResult<StripsDto> {
@@ -230,11 +224,7 @@ pub(super) fn strips_in<Tz: TimeZone>(
     Ok(StripsDto { range: r, days })
 }
 
-pub(super) fn current_day_in<Tz: TimeZone>(
-    conn: &Connection,
-    tz: &Tz,
-    now_ms: i64,
-) -> CmdResult<String> {
+pub(super) fn current_day_in(conn: &Connection, tz: &TimeZone, now_ms: i64) -> CmdResult<String> {
     let hour = tracker_store::settings::DAY_START_HOUR.read(conn)?;
     Ok(format_day(stats::day_of(tz, now_ms, hour)?))
 }
@@ -251,7 +241,10 @@ pub async fn stats_summary(
     range: RangeArg,
     until_ms: Option<i64>,
 ) -> CmdResult<SummaryDto> {
-    super::query(app, move |conn| summary_in(conn, &Local, &range, until_ms)).await
+    super::query(app, move |conn| {
+        summary_in(conn, &TimeZone::system(), &range, until_ms)
+    })
+    .await
 }
 
 /// Background totals in `range` (SPEC §8).
@@ -262,7 +255,7 @@ pub async fn stats_background(
     until_ms: Option<i64>,
 ) -> CmdResult<BackgroundDto> {
     super::query(app, move |conn| {
-        background_in(conn, &Local, &range, until_ms)
+        background_in(conn, &TimeZone::system(), &range, until_ms)
     })
     .await
 }
@@ -274,13 +267,16 @@ pub async fn stats_blocks(
     range: RangeArg,
     until_ms: Option<i64>,
 ) -> CmdResult<BlocksDto> {
-    super::query(app, move |conn| blocks_in(conn, &Local, &range, until_ms)).await
+    super::query(app, move |conn| {
+        blocks_in(conn, &TimeZone::system(), &range, until_ms)
+    })
+    .await
 }
 
 /// The top `limit` (at most [`MAX_TOP_LIMIT`]) entries of `block` in `range`.
 #[tauri::command]
 pub async fn stats_top(app: AppHandle, query: TopQuery) -> CmdResult<TopDto> {
-    super::query(app, move |conn| top_in(conn, &Local, &query)).await
+    super::query(app, move |conn| top_in(conn, &TimeZone::system(), &query)).await
 }
 
 /// What the top entry `key` of `block` holds in `range` (Detailed, task
@@ -288,7 +284,10 @@ pub async fn stats_top(app: AppHandle, query: TopQuery) -> CmdResult<TopDto> {
 /// (≤ [`MAX_TOP_LIMIT`]). Alias and private entries have none.
 #[tauri::command]
 pub async fn stats_block_detail(app: AppHandle, query: DetailQuery) -> CmdResult<DetailDto> {
-    super::query(app, move |conn| detail_in(conn, &Local, &query)).await
+    super::query(app, move |conn| {
+        detail_in(conn, &TimeZone::system(), &query)
+    })
+    .await
 }
 
 /// One day strip per day overlapping `range` (at most [`MAX_STRIP_DAYS`]):
@@ -299,7 +298,10 @@ pub async fn stats_strips(
     range: RangeArg,
     until_ms: Option<i64>,
 ) -> CmdResult<StripsDto> {
-    super::query(app, move |conn| strips_in(conn, &Local, &range, until_ms)).await
+    super::query(app, move |conn| {
+        strips_in(conn, &TimeZone::system(), &range, until_ms)
+    })
+    .await
 }
 
 /// The `DayKey` (`"YYYY-MM-DD"`) the current moment belongs to, honouring
@@ -307,7 +309,7 @@ pub async fn stats_strips(
 #[tauri::command]
 pub async fn stats_current_day(app: AppHandle) -> CmdResult<String> {
     super::query(app, move |conn| {
-        current_day_in(conn, &Local, Local::now().timestamp_millis())
+        current_day_in(conn, &TimeZone::system(), Timestamp::now().as_millisecond())
     })
     .await
 }

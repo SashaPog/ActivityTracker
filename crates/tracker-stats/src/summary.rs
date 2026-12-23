@@ -82,7 +82,7 @@ pub fn stats_background(conn: &Connection, range: TimeRange) -> Result<Backgroun
 
 #[cfg(test)]
 mod tests {
-    use chrono::{FixedOffset, NaiveDate};
+    use jiff::{civil::date, tz::Offset, tz::TimeZone};
     use tracker_store::open_in_memory;
 
     use super::*;
@@ -231,9 +231,9 @@ mod tests {
     #[test]
     fn segment_crossing_midnight_and_day_start_is_split_between_days() {
         // UTC+2, day starts at 04:00 local = 02:00 UTC.
-        let tz = FixedOffset::east_opt(2 * 3600).expect("offset");
-        let dec9 = NaiveDate::from_ymd_opt(2026, 12, 9).expect("date");
-        let dec10 = NaiveDate::from_ymd_opt(2026, 12, 10).expect("date");
+        let tz = TimeZone::fixed(Offset::constant(2));
+        let dec9 = date(2026, 12, 9);
+        let dec10 = date(2026, 12, 10);
         let d9 = day_range(&tz, dec9, 4).expect("range");
         let d10 = day_range(&tz, dec10, 4).expect("range");
         let conn = db();

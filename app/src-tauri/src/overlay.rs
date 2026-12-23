@@ -15,7 +15,7 @@ use std::sync::mpsc::Sender;
 use std::sync::{Mutex, MutexGuard};
 
 use crate::Tracker;
-use chrono::Local;
+use jiff::tz::TimeZone;
 use rusqlite::Connection;
 use serde::Serialize;
 use tauri::{
@@ -214,7 +214,7 @@ pub fn prepare(app: &AppHandle, snap: Option<&LiveSnapshot>, conn: &Connection) 
         .and_then(|snap| {
             core::overlay_data(
                 conn,
-                &Local,
+                &TimeZone::system(),
                 snap,
                 settings.session_keep_ms(),
                 &mut lock(&app.state::<Overlay>().stored),

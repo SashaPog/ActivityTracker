@@ -59,7 +59,7 @@ pub fn check_minutes(minutes: Option<u32>) -> Result<Option<u32>, CommandError> 
 /// Pauses for `minutes` (or until resumed) from now, or changes how long.
 pub fn pause(app: &AppHandle, minutes: Option<u32>) -> Result<(), CommandError> {
     let minutes = check_minutes(minutes)?;
-    let now_ms = chrono::Utc::now().timestamp_millis();
+    let now_ms = jiff::Timestamp::now().as_millisecond();
     app.try_state::<Tracker>()
         .ok_or_else(|| CommandError::Internal("tracker not started".into()))?
         .pause(Pause::for_minutes(now_ms, minutes))?;

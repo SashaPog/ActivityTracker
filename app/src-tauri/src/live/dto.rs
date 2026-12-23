@@ -45,7 +45,7 @@ pub struct LiveDayDto {
 impl From<LiveDay> for LiveDayDto {
     fn from(d: LiveDay) -> Self {
         Self {
-            day: d.day.format("%Y-%m-%d").to_string(),
+            day: d.day.to_string(),
             range: d.range,
             summary: d.summary,
             blocks: d.blocks,

@@ -3,7 +3,8 @@
 //! from and what Rust makes of it to `app/src/dashboard/live.totals.json`;
 //! `live.totals.test.ts` makes its own from the same file (AUDIT C1).
 
-use chrono::FixedOffset;
+use jiff::tz::Offset;
+use jiff::tz::TimeZone;
 use rusqlite::params;
 use serde_json::{Value, json};
 use tracker_base::live::{CurrentFocus, LivePiece, LiveSnapshot};
@@ -22,8 +23,8 @@ const MIN: i64 = 60 * SEC;
 /// 2026-12-09, 04:00 at UTC+2.
 const DAY: i64 = 1_796_781_600_000;
 
-fn tz() -> FixedOffset {
-    FixedOffset::east_opt(2 * 3600).expect("offset")
+fn tz() -> TimeZone {
+    TimeZone::fixed(Offset::constant(2))
 }
 
 fn key(state: State, app: Option<i64>) -> SampleKey {
