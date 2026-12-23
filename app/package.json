@@ -13,6 +13,7 @@
     "days:compare": "node scripts/days-compare.mjs",
     "db:measure": "cargo run -q --release -p devtools --bin measure-queries --",
     "perf": "node scripts/perf.mjs",
+    "longrun": "node scripts/longrun.mjs",
     "docs:serve": "node scripts/docs.mjs serve",
     "docs:build": "node scripts/docs.mjs build",
     "ext:dev": "node scripts/ext-dev.mjs",
