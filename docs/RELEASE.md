@@ -37,39 +37,6 @@ and others already run older ones. So step 6 below is part of every release.
    on the new version backs up the database to
    `%LOCALAPPDATA%\com.activitytracker.app\backups\` before migrating.
 
-**Only for 0.5.2**, before step 9 (owner, Dec 13, moved here from 0.5.1 on
-Dec 22): 0.5.0 and the new code run next to each other for some hours, then
-their totals are compared. That is the code from before the refactor against the
-code after all of it. Neither is the installed app: prod and its database stay
-as they are (owner, Dec 22), and dev can run too.
-
-Both are test copies in `target/compare/` (not in git; `cargo clean` deletes it):
-
-- `old/` is a worktree of `v0.5.0`, `new/` one of the commit to test. In each,
-  only `flavour.rs` differs: own identifier (`….test1`, `….test2`), so own data
-  folder, native host, pipe and label, and no autostart. **0.5.0 without this
-  change takes any identifier but dev's for prod** and would change prod's
-  autostart and browser link.
-- `ext-test1/` and `ext-test2/` are their extensions: own key, name, badge (T1,
-  T2) and icon (orange 1, green 2). Load both unpacked.
-- `start.ps1` starts both on the same data (`seed.db`, a copy of prod's backup
-  of 0.5.0, overlay off). It has to run in a normal terminal, not in the Claude
-  app: that hides new folders and registry keys from the browser.
-- `python compare.py` adds up what both stored since both ran, by state, app
-  and site. The live totals may differ for a few seconds (R.12.7).
-
-First run: Dec 22, with the code after step 4, 85 minutes: equal to 0.1 s.
-
-Second run: from Dec 23 14:22, with the final code (`2110b5a`). To move `new/`
-to another commit: check it out there (the changed files stay), run
-`node update-ext2.mjs` (keeps the extension's ID; press ↻ at TEST 2), build
-`native-host` and the app, copy both into `run/test2/`, run `reset.ps1` (deletes
-the test copies' data and starts both).
-
-After 0.5.2 is installed, remove both worktrees, the data folders
-`com.activitytracker.app.test1` and `….test2`, the two extensions and the
-registry keys `com.activitytracker.host.test1` and `….test2`.
-
 ## Shareable release (every release)
 
 Steps 2–5 need a Windows account that never had the app: Windows Sandbox, a
@@ -108,9 +75,11 @@ setup (`/S`) is safe there: it does not start the app.
 | 3 first run | a release build with an empty data folder starts, log without errors or warnings; the screens: **not checked** |
 | 4 databases from 0.5.0 (schema 2) and 0.5.1 (schema 3), opened by a release build of 0.5.2 with its own identifier | passed: backup made and equal to the old database, no segment row changed, totals and blocks of every past day equal to what the old version's own code gives. A third copy, named 0.5.0 but already at schema 3, passed too |
 | 4 databases recorded by 0.3.0 to 0.4.1 | **not checked:** none are left. They have the schema of 0.5.0 (the same two migrations) |
-| 4 setup over an installed older release | **not checked**; on the owner's prod from 0.5.1 |
-| 4 "Start with Windows" as it was (F.1.2) | the installer's hook passed its own test, on and off (`release:check`); over a real installation: **needs manual check** |
-| 5 setup text followed in a browser, reload reminder | **needs manual check** |
+| 4 setup over an installed older release | on the owner's prod, 0.5.1 → 0.5.2: passed (owner, Dec 23); from 0.3.0: **not checked** |
+| 4 "Start with Windows" as it was (F.1.2) | passed: the installer's own test, on and off (`release:check`), and on the owner's prod (owner, Dec 23) |
+| 5 setup text followed in a browser, reload reminder | **not checked** as a first setup; the owner reloaded the extension and it works |
+| every module off and on in the installed app | passed (owner, Dec 23) |
+| full `pnpm perf run` (`docs/PERF.md`) | **not run** |
 | 6 CHANGELOG | passed |
 | 0.5.0 next to the new code for some hours | passed: Dec 23, 14:22–17:29, 100 rows each; totals by state, app and site equal, apart from 1 s that moved between two apps. No away time in the run |
 
