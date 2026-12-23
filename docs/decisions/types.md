@@ -35,7 +35,7 @@ The records name the choice and its reason, but no full list of alternatives. Th
 **The price**
 
 - A new command has to be entered in several lists. Tests say which one is missing.
-- Which command has which arguments and result is still written by hand (task R.16.2).
+- The table that gives each command its arguments and result is written by hand (task R.16.2). The compiler and a test compare it with the functions.
 
 **Recorded in:** `docs/QUALITY.md`, `docs/AUDIT.md` C1 and Z1, task R.14.4.
 

@@ -51,12 +51,12 @@
 | 19 | [One definition of counted time](counted-time.md) | What counts as used time is written in one place. |
 | 20 | [Types are generated, rights are per window](types.md) | TypeScript gets its types from the Rust code. |
 | 21 | [The list that only gets shorter](ratchet.md) | There are strict limits for code. Old code that breaks them is on a list. |
+| 22 | [Modules that can be switched off](modules.md) | Browser, sound, overlay and others can be switched off while the app runs. |
 
 ## Not built yet
 
 | | Decision | In one sentence |
 | --- | --- | --- |
-| 22 | [Modules that can be switched off](modules.md) | Browser, sound, overlay and others can be switched off while the app runs. |
 | 23 | [A category per activity](activities.md) | A category is decided once for each distinct thing you did, not for every stored row. |
 
 ## How to read them

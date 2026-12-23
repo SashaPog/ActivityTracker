@@ -18,7 +18,7 @@
 | `browser-extension/` | JavaScript | The extension for Chrome and its relatives |
 | `native-host/` | Rust | A tiny program that passes messages from the browser to the app |
 | `devtools/` | Rust | Helpers for development. Not part of a release |
-| `quality/` | JSON | The list of old rule violations, which may only get shorter |
+| `quality/` | JSON | The list of allowed rule violations, which may only get shorter |
 | `docs/` | Markdown | Spec, tasks, rules, and this guide |
 
 `target/`, `node_modules/` and `dist/` hold generated files. You never edit those.
@@ -43,9 +43,7 @@
 - `task 3.5.1` points to `docs/TASKS.md`: why this code was written.
 - `AUDIT C14` or just `C14` is a known problem in `docs/AUDIT.md`.
 
-```admonish info title="Planned"
-The next refactor steps sort the commands in `app/src-tauri/` and the cards and pages in `app/src/` by module.
-```
+In `app/src-tauri/` and `app/src/` there are also files and folders per [module](../features/modules.md), for example `app/src/modules/`.
 
 ## Read next
 

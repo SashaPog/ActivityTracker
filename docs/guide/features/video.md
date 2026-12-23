@@ -86,6 +86,10 @@ Used time belongs to one thing, the one in front. Otherwise one hour would becom
 
 </details>
 
+## Switched off
+
+*Video* is a [module](modules.md) that needs *Browser*. When it is off, the app tells the extension, and the extension stops watching the pages.
+
 ## Read next
 
 - [Background](background.md)

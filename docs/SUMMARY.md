@@ -43,6 +43,7 @@
 - [The overlay](guide/features/overlay.md)
 - [Tray and start with Windows](guide/features/tray.md)
 - [Settings](guide/features/settings.md)
+- [Module switches](guide/features/modules.md)
 - [Backups and upgrades](guide/features/backups.md)
 
 # Modules
@@ -103,7 +104,6 @@
 # Planned
 
 - [What is planned](guide/planned/overview.md)
-- [Module switches](guide/planned/modules.md)
 - [UI modules and the dashboard as a grid](guide/planned/dashboard-grid.md)
 - [Privacy: rules and levels](guide/planned/privacy.md)
 - [Privacy: PIN and quick hiding](guide/planned/privacy-pin.md)

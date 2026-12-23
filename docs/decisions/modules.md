@@ -3,7 +3,7 @@
 ```admonish abstract title="In short"
 - Browser, sound, overlay and others can be switched off while the app runs.
 - What is off doesn't run at all. Old data stays.
-- **Status:** Decided, not built yet. **Since:** planned for step 5.
+- **Status:** Built. **Since:** 0.5.2.
 ```
 
 ## Context
@@ -39,11 +39,11 @@ Switches at run time, with a table that says which module needs which. Decided b
 
 **The price**
 
-- Each combination has to work. So the function that decides what is on will be tested for all of them.
+- Each combination has to work. So the function that decides what is on is tested for all of them.
 
 **Recorded in:** `docs/ARCHITECTURE.md` §10; §2–4 and §9 of `docs/TARGET-ARCHITECTURE.md` (removed in R.19.3, in git history), tasks R.15–R.18.
 
 ## Read next
 
-- [Planned: module switches](../guide/planned/modules.md)
+- [Module switches](../guide/features/modules.md)
 - [Kinds and rules of apps](../guide/features/kinds.md)

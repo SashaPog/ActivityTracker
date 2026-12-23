@@ -3,7 +3,7 @@
 ```admonish abstract title="In short"
 - A setting is one entry in a list. Reading, checking and storing come for free.
 - Example: "Show desktop time", a checkbox for the dashboard.
-- Six steps. The first two are Rust, then the types are generated, then two small components.
+- Six steps. The first two are Rust, then the types are generated, then one small component and one row.
 ```
 
 The example is made up, but the steps were carried out exactly like this, with all checks green.
@@ -83,24 +83,41 @@ export function DesktopTime({ ms, seconds }: { ms: number; seconds: boolean }) {
 - `useEffect(…, [])`: do this once, when the component appears.
 - `() => undefined`: if the question fails, it stays as it is.
 
-In `Dashboard.tsx`, the old lines are replaced with `<DesktopTime ms={summary.desktop_ms} seconds={seconds} />`.
+The real component also keeps the line's `title` text. In `SummaryCard.tsx`, the old lines are replaced with `<DesktopTime ms={summary.desktop_ms} seconds={seconds} />`.
 
 ## 5. Let the user change it
 
-A new file `app/src/settings/DesktopSwitch.tsx` with a checkbox, put into `GeneralPage.tsx`. The important part:
+In `app/src/settings/GeneralPage.tsx`, a row like the one above it:
 
 ```tsx
-  const save = (next: boolean) => {
-    settingsSet({ "dashboard.show_desktop": next }).then(() => {
-      setOn(next);
-    }, fail);
-  };
+function DesktopRow() {
+  const { settings, change } = useSettingsStore();
+  const { error, save } = useSave();
+  return (
+    <>
+      {settings !== null && (
+        <SwitchRow
+          label="Show desktop time"
+          checked={settings["dashboard.show_desktop"]}
+          onChange={(on) => {
+            save(change({ "dashboard.show_desktop": on }));
+          }}
+        />
+      )}
+      {error && <p className="error">{error}</p>}
+    </>
+  );
+}
 ```
 
-The tick only moves when Rust has stored the value. So the checkbox never shows something that isn't true.
+and `<DesktopRow />` below `<SecondsRow />`.
 
-```admonish question title="Why two new files instead of a few lines in the old ones?"
-I tried the few lines first. The check refused: `GeneralPage` would have had 122 lines, 100 is the limit, and `Dashboard.tsx` is on the list of files that may not grow. Small components were the way out, and they are easier to read.
+- `useSettingsStore` holds the settings for all pages. `change` sends the new value, one change after the other.
+- `useSave` shows the error if Rust refuses.
+- The tick only moves when Rust has stored the value. So the checkbox never shows something that isn't true.
+
+```admonish question title="Why a component for so little?"
+Functions and files have size limits. A row of its own stays readable and stays under them.
 ```
 
 ## 6. Finish

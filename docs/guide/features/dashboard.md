@@ -64,8 +64,10 @@ The browser block counts incognito time as "Private time" and unconfirmed time a
 ```
 
 ```admonish info title="Planned"
-[Categories](../planned/categories.md), month calendar and year heatmap, and [more in *Detailed*](../planned/detailed.md). The parts of the page will become [modules](../planned/dashboard-grid.md) that can be switched off.
+[Categories](../planned/categories.md), month calendar and year heatmap, and [more in *Detailed*](../planned/detailed.md). Arranging the cards in a [grid](../planned/dashboard-grid.md) is an idea without a task.
 ```
+
+Each card comes from a [module](modules.md) and asks for its own numbers. If its module is off, the card stays only for a range that holds its time.
 
 ## Read next
 

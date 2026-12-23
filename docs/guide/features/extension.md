@@ -81,6 +81,10 @@ A click on the extension's icon shows the site, its time today and your total. I
 The extension has to be installed in **each** browser profile, and it needs "Allow in Incognito" to recognize private windows. It comes with the app, not from the web store.
 ```
 
+## When the module is off
+
+With the [Browser module](modules.md) off, the app has no pipe and takes its entry for the browsers away again. Before it closes, it sends `bye`, and the extension shows "Switched off". On again, the app registers anew and the extension connects by itself.
+
 ## Read next
 
 - [Sites](sites.md): what the app does with a `tab`

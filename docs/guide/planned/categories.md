@@ -123,7 +123,7 @@ The genre comes from the inner workings of YouTube, which can change at any time
 
 ## What is decided
 
-All of the above (sessions of Dec 17 and 18). Categories are a [module](modules.md) with a switch: off, nothing is sorted and nothing shown; on again, what was recorded meanwhile is sorted too.
+All of the above (sessions of Dec 17 and 18). Categories are a [module](../features/modules.md) with a switch: off, nothing is sorted and nothing shown; on again, what was recorded meanwhile is sorted too.
 
 ## What is open
 

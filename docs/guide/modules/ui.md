@@ -13,6 +13,7 @@
 | --- | --- |
 | `App.tsx` | The frame: which screen, which day, which level of detail |
 | `shell/` | Navigation at the left, bar at the top, status box |
+| `modules/` | A manifest per UI module |
 | `dashboard/` | The cards, the strip, the lists |
 | `settings/` | One file per page |
 | `overlay/` | The panels, a page of its own |
@@ -75,9 +76,27 @@ Not in components. `Dashboard.tsx` draws, and next to it lie plain files like `l
 - **No network:** fonts and icons are in the package.
 - **Changes** go through `change` instead of `call`. It sends them one after the other, so the last click wins.
 
-```admonish info title="Planned"
-The dashboard becomes a list of cards ([UI modules and the grid](../planned/dashboard-grid.md)), and each module brings its own.
+## Modules and their manifests
+
+`app/src/modules/` has a folder for each UI module: core, browser, background, overlay. Each has a *manifest*, a short list of what it adds:
+
+`app/src/modules/background/manifest.ts`:
+
+```ts
+export const background: Manifest = {
+  module: "background",
+  cards: [
+    {
+      id: "background",
+      area: "after",
+      order: 10,
+      Card: BackgroundCard,
+    },
+  ],
+};
 ```
+
+Navigation, settings and dashboard read only these lists. So none of them says "if background is on". One module never imports another; a lint rule checks that.
 
 ## Read next
 

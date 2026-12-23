@@ -28,14 +28,14 @@ You are typing in the editor. At 14:00:07 the sampler builds this heartbeat (sho
 ts_ms          14:00:07.000
 window         code.exe, "main.rs"
 last_input_ms  14:00:06.800
-audio_focused  false
+signals        none
 ```
 
 | Step | Asks | Answer here |
 | --- | --- | --- |
 | Time guard | Did a second pass since the last heartbeat? | Yes, go on |
 | Presence | Paused? Locked? | No |
-| Stages | Is it a browser? Does a video play? | No, nothing to add |
+| Stages of the modules that are on | Is it a browser? Does a video play? | No, nothing to add |
 | Gate | Does anything have to be hidden? | No |
 | Dictionary | Which ids do `code.exe` and "main.rs" have? | App 2, title 2, remembered from the last second |
 | Idle judge | How long since the last input? | 0.2 s, less than 3 minutes: **active** |

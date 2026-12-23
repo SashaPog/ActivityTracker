@@ -14,6 +14,7 @@
 | `lib.rs`, `boot.rs`, `boot/steps.rs` | Start and end; the start is a list of named steps |
 | `sources.rs` | Plugs sources and stages into the engine |
 | `tracker.rs` | The running tracker and its database connections |
+| `modules.rs` | The switches of the modules |
 | `handler.rs`, `command_table.rs` (tests), `commands/` | What the user interface may ask |
 | `live.rs` | Sends the live time to the open windows, every second |
 | `overlay.rs`, `overlay/` | Opens and places the panels |
@@ -80,9 +81,9 @@ A new command therefore has to be in three places: `handler.rs`, `command_names.
 Never use the database on the main thread. All windows and the tray wait for it. A check rejects commands that aren't `async`.
 ```
 
-```admonish info title="Planned"
-Tray menu, overlay and settings will ask which [modules](../planned/modules.md) are on.
-```
+## Modules
+
+`modules.rs` stores what you chose, works out what is in effect, and starts or stops what has to run: [Module switches](../features/modules.md). A command of a module calls `require` first and answers `module_off` if it is off.
 
 ## Read next
 

@@ -1,7 +1,7 @@
 # Overlay widget D and the tray widget
 
 ```admonish info title="Planned"
-Nothing on this page is built yet. It repeats what the spec and the task list say on December 13, 2026, and may change.
+Nothing on this page is built yet. It repeats what the spec and the task list say on December 23, 2026, and may change.
 ```
 
 ```admonish abstract title="In short"
@@ -26,7 +26,7 @@ Nothing on this page is built yet. It repeats what the spec and the task list sa
 - Alias time counts in the category of its alias, without its name.
 - Without the module [categories](categories.md) it isn't offered.
 
-It is the first widget for the [new table](dashboard-grid.md): one entry and one component.
+It is the first widget to be added to the [widget table](../modules/overlay.md): one entry and one component.
 
 ## The tray widget
 

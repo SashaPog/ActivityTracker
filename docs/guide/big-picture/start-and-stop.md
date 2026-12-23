@@ -16,7 +16,7 @@ The flavour check and the single-instance check are in the function `run` in `ap
 4. **Backup,** if this version is new to the database.
 5. **Open the database** and run missing [migrations](what-is-stored.md#where-the-file-is).
 6. **Start tracking:** collector, sampler, system events. From here on time is recorded.
-7. **Browser:** register the helper program and wait for connections.
+7. **Browser:** register the helper program and wait for connections, if that [module](../features/modules.md) is on.
 8. **Overlay, live updates, tray.**
 9. **Dashboard,** unless Windows started the app at log-in. Then it stays in the tray.
 

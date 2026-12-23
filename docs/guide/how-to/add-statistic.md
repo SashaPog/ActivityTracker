@@ -2,7 +2,7 @@
 
 ```admonish abstract title="In short"
 - Example: "How many different apps and sites did I use?"
-- Rust asks the database, a command passes it on, TypeScript shows it.
+- Rust asks the database, a command passes it on, a card shows it.
 - Start every query with `used()`, so it counts the same time as all others.
 - Two lists of tests want to know your query. Then they check it for you.
 ```
@@ -87,12 +87,12 @@ The second line makes the TypeScript type from it. In `commands/stats.rs`:
 ```rust
 #[tauri::command]
 pub async fn stats_variety(app: AppHandle, range: RangeArg) -> CmdResult<VarietyDto> {
-    query(app, move |conn| {
+    super::query(app, move |conn| {
         let hour = tracker_store::settings::DAY_START_HOUR.read(conn)?;
-        let r = resolve_range(&range, &Local, hour)?;
+        let r = resolve_range(&range, &TimeZone::system(), hour)?;
         let v = stats::stats_variety(conn, r)?;
         Ok(VarietyDto {
-            range: r.into(),
+            range: r,
             apps: v.apps,
             sites: v.sites,
         })
@@ -101,10 +101,10 @@ pub async fn stats_variety(app: AppHandle, range: RangeArg) -> CmdResult<Variety
 }
 ```
 
-- `RangeArg` is "the week with this day". `resolve_range` makes two times of it.
+- `RangeArg` is "the week with this day". `resolve_range` makes two times of it, in the time zone of this PC.
 - `query` runs it in the background, with the connection that only reads.
 
-Then the name goes into five lists. If you miss one, a test or the compiler complains:
+`VarietyDto` is also added to the `use` and `pub use` lines that pass the other results on. Then the name goes into five lists. If you miss one, a test or the compiler complains:
 
 1. `app/src-tauri/src/handler.rs`: `commands::stats::stats_variety,`
 2. `app/src-tauri/command_names.rs`: `"stats_variety",`
@@ -122,28 +122,45 @@ export function statsVariety(range: RangeArg): Promise<Variety> {
 }
 ```
 
-And a component of its own that calls it:
+## 5. The card
 
-```tsx
-  useEffect(() => {
-    if (day === null) return;
-    let cancelled = false;
-    statsVariety({ kind, day }).then(
-      (v) => {
-        if (!cancelled) setVariety(v);
-      },
-      () => undefined,
-    );
-    return () => {
-      cancelled = true;
-    };
-  }, [kind, day]);
+In `app/src/dashboard/cardQueries.ts`, what the card asks and how live time is added:
+
+```ts
+/** No live part: the counts are of stored time. */
+export const varietyQuery: CardQuery<Variety, Variety> = {
+  fetch: (range) => statsVariety(range),
+  rangeTo: (v) => v.range.to_ms,
+  combine: (v) => v,
+};
 ```
 
-- It runs again whenever `kind` or `day` changes.
-- `cancelled`: if you click through days quickly, a late answer must not replace a newer one.
+A new file `app/src/dashboard/VarietyCard.tsx`:
 
-## 5. Finish
+```tsx
+export function VarietyCard() {
+  const { value, error } = useCard(varietyQuery);
+  if (value === null) return <CardError error={error} />;
+  return (
+    <section className="card" aria-label="Variety">
+      <div className="label">
+        {value.apps} apps and {value.sites} sites
+      </div>
+    </section>
+  );
+}
+```
+
+And one line in the list `cards` of `app/src/modules/core/manifest.tsx`:
+
+```tsx
+    { id: "variety", area: "after", order: 20, Card: VarietyCard },
+```
+
+- `useCard` asks again when the day or the range changes, and after each write to the database. A late answer never replaces a newer one.
+- The dashboard doesn't have to know the card: it shows what the [manifests](../modules/ui.md) list.
+
+## 6. Finish
 
 1. Describe the command in `docs/spec/stats.md`, where the others are.
 2. `pnpm check:all`.

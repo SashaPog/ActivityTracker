@@ -31,8 +31,10 @@
 | **Journal** | The part that collects finished segments and writes them in batches. |
 | **Key (of a segment)** | Everything that has to stay equal for a segment to go on: layer, state, app, title, page and a few more. |
 | **Live snapshot** | What the collector has in memory at one moment, for the user interface. |
+| **Manifest** | The list of what a module adds to the user interface: menu entries, settings, cards. |
 | **Merger** | The part that decides: longer segment or a new one? |
 | **Migration** | A numbered SQL file that changes the tables. |
+| **Module** | A part of the app that can be switched off while it runs, such as Browser or Sound. |
 | **Native host** | The small program that the browser starts, `native-host.exe`. It passes messages on. |
 | **Native Messaging** | The browsers' own way for an extension to talk to a program. |
 | **Overlay** | The small panel that floats over other windows. |

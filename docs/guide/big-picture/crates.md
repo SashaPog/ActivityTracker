@@ -67,9 +67,7 @@ Think of a Maven build with eight modules, where the engine module holds the int
 That is how it was before. Over time every part had learned to use every other part, and a change in one place broke another. A rule on paper didn't stop that, the compiler does.
 ```
 
-```admonish info title="Planned"
-Parts like browser, sound or overlay will become [modules](../planned/modules.md) that can be switched off while the app runs.
-```
+Besides the crates there are [modules](../features/modules.md): browser, sound, overlay and others can be switched off while the app runs. A module is not the same as a crate: sound, microphone and gamepad share `tracker-win` and `tracker-signals`.
 
 ## Read next
 

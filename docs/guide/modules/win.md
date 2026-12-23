@@ -19,6 +19,7 @@
 | `fullscreen.rs` | Does the window cover the whole monitor? |
 | `background.rs` | Which other windows play something, and where are they? |
 | `events.rs` | Tell me about lock, sleep and shutdown |
+| `passive.rs` | The sources of passive signals, each with its module |
 | `sampler.rs` | Puts all answers into one heartbeat |
 | `pipe.rs`, `registry.rs` | The connection to the browser's helper |
 | `dialog.rs`, `instance.rs` | An error box; whether the app is already running |
@@ -67,9 +68,7 @@ A few tests here do ask the real Windows, for example that reading empty control
 
 The shell (`app/src-tauri`) starts it. `tracker-browser` uses its pipes and the registry. The engine doesn't know it: it only knows the promise `HeartbeatSource`.
 
-```admonish info title="Planned"
-The list of fixed fields in a heartbeat becomes a list of sources that can be switched off: [module switches](../planned/modules.md).
-```
+A heartbeat carries its signals as bits and the set of [modules](../features/modules.md) that are on. A source whose module is off makes no Windows call.
 
 ## Read next
 

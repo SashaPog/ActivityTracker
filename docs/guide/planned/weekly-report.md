@@ -53,7 +53,7 @@ The report works, but leaves out what it can't know: shares and changes of categ
 - It opens on last week; ◀ ▶ go to older weeks.
 - The week starts on Monday at the hour your day starts (04:00 unless changed), as on the dashboard. That hour gets a field in *Settings → General*.
 - The message "Weekly report ready" can be switched off there, too. The report stays in the app.
-- It is a [module](modules.md) with its own page. It only reads and stores nothing.
+- It is a [module](../features/modules.md) with its own page. It only reads and stores nothing.
 - Hidden time stays hidden: the report uses the same numbers as everything else. Aliases appear with their alias.
 
 ## What is open

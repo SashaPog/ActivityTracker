@@ -10,6 +10,7 @@
 
 | File | Job |
 | --- | --- |
+| `table.rs` | One entry per widget |
 | `settings.rs`, `settings/` | The twelve settings, and the three widgets with their items |
 | `place.rs` | From settings and monitors to a plan: which windows, how large, where |
 | `view.rs`, `view/stored.rs` | The numbers for each widget |
@@ -61,9 +62,9 @@ Windows can only be opened in a running app. With the plan apart, the difficult 
 
 Only the shell. It uses `tracker-stats`, `tracker-store` and `tracker-base`.
 
-```admonish info title="Planned"
-A widget becomes one entry in a table, and a [fourth widget](../planned/overlay-widgets.md) follows.
-```
+## The widget table
+
+`table.rs` is the one place that names the widgets: for each its items, how much room they take, its default corner and the module it needs. Settings, placing and content are read from it. A new widget is one entry here and one component in `app/src/overlay/widgets/`.
 
 ## Read next
 

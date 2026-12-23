@@ -66,6 +66,10 @@ In the week, all seven days get the same span. So 10 o'clock is at the same plac
 It only concerns how something looks. Rust delivers exact bars. Whoever wants to draw them differently changes nothing about the numbers.
 ```
 
+## With the keyboard
+
+Press <kbd>Tab</kbd> until the strip has the focus, then walk through it with <kbd>←</kbd> and <kbd>→</kbd>. The details appear as with the mouse.
+
 ## Read next
 
 - [The dashboard](dashboard.md)

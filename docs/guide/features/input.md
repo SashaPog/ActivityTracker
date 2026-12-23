@@ -65,6 +65,10 @@ A worn stick is never quite still. So not every change counts:
 
 Asking an empty slot is slow, so that happens only every 5 seconds.
 
+## Switching the gamepad off
+
+*Gamepad* is a [module](modules.md). Off, the controllers aren't asked at all, and what was known about them is forgotten.
+
 ## Read next
 
 - [AFK](afk.md): what the time of the last input is used for

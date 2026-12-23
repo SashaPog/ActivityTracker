@@ -36,7 +36,7 @@
 
 ## Example: the list of old sins
 
-The limit for a function is 60 lines. When the limits came, some functions were longer. They are listed with their size in `quality/baseline.json`:
+The limit for a function is 60 lines. When the limits came, some functions were longer. They were listed with their size in `quality/baseline.json`. Today one entry is left, an exception that is allowed on purpose. A listed violation is treated like this:
 
 | What you do | What the check says |
 | --- | --- |
