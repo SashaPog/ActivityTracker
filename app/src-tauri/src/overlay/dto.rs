@@ -3,8 +3,10 @@
 
 use serde::Serialize;
 use tracker_base::model::State;
+use tracker_base::modules::ModuleSet;
+use tracker_overlay::place::{PANEL_MIN_WIDTH, WIDTH};
 use tracker_overlay::{
-    self as core, AppLine, OverlayData, OverlaySettings, Panel, PanelPlan, WidgetId, Widgets,
+    self as core, AppLine, Content, OverlayData, OverlaySettings, Panel, PanelPlan, Widgets,
 };
 use tracker_stats::Today;
 
@@ -64,84 +66,136 @@ impl From<AppLine> for AppLineDto {
     }
 }
 
-/// One widget's content; `null` fields are items turned off or not
-/// applying. Durations only, formatted by the UI.
+/// One widget as the Widgets card lists it.
 #[derive(Debug, Clone, Serialize)]
-#[cfg_attr(test, derive(ts_rs::TS), ts(rename = "WidgetPayload"))]
-#[serde(tag = "id", rename_all = "snake_case")]
-pub(crate) enum WidgetDto {
-    Pill {
-        label: Option<NowLabelDto>,
-        site: Option<String>,
-        state: Option<State>,
-        session_ms: Option<i64>,
-        afk_ms: Option<i64>,
-    },
-    Card {
-        label: Option<NowLabelDto>,
-        site: Option<String>,
-        state: Option<State>,
-        session_ms: Option<i64>,
-        bar: Option<TodayDto>,
-        /// Today's used and AFK time.
-        used_ms: Option<i64>,
-        afk_ms: Option<i64>,
-        /// Whether the app-today line is on (it keeps its room).
-        app_line_on: bool,
-        app_line: Option<AppLineDto>,
-    },
-    Blocks {
-        label: Option<NowLabelDto>,
-        site: Option<String>,
-        state: Option<State>,
-        session_ms: Option<i64>,
-        browser_ms: Option<i64>,
-        games_ms: Option<i64>,
-        apps_ms: Option<i64>,
-        used_ms: Option<i64>,
-    },
+#[cfg_attr(test, derive(ts_rs::TS), ts(rename = "WidgetInfo"))]
+pub struct WidgetInfoDto {
+    id: &'static str,
+    name: &'static str,
+    hint: &'static str,
+    items: Vec<ItemInfoDto>,
+    /// Its module is in effect; if not, the card leaves it out.
+    available: bool,
 }
 
-fn widget_dto(id: WidgetId, w: &Widgets, d: &OverlayData) -> WidgetDto {
-    match id {
-        WidgetId::Pill => {
-            let v = core::pill_view(d, &w.pill.items);
-            WidgetDto::Pill {
-                label: v.label.map(Into::into),
-                site: v.site,
-                state: v.state,
-                session_ms: v.session_ms,
-                afk_ms: v.afk_ms,
-            }
-        }
-        WidgetId::Card => {
-            let v = core::card_view(d, &w.card.items);
-            WidgetDto::Card {
-                label: v.label.map(Into::into),
-                site: v.site,
-                state: v.state,
-                session_ms: v.session_ms,
-                bar: v.bar.map(Into::into),
-                used_ms: v.today.map(|t| t.0),
-                afk_ms: v.today.map(|t| t.1),
-                app_line_on: w.card.items.app_today,
-                app_line: v.app_line.map(Into::into),
-            }
-        }
-        WidgetId::Blocks => {
-            let v = core::blocks_view(d, &w.blocks.items);
-            WidgetDto::Blocks {
-                label: v.label.map(Into::into),
-                site: v.site,
-                state: v.state,
-                session_ms: v.session_ms,
-                browser_ms: v.browser_ms,
-                games_ms: v.games_ms,
-                apps_ms: v.apps_ms,
-                used_ms: v.used_ms,
-            }
+#[derive(Debug, Clone, Serialize)]
+#[cfg_attr(test, derive(ts_rs::TS), ts(rename = "ItemInfo"))]
+pub struct ItemInfoDto {
+    key: &'static str,
+    label: &'static str,
+}
+
+/// The table for the UI, in its default order.
+pub(super) fn widget_infos(modules: ModuleSet) -> Vec<WidgetInfoDto> {
+    core::WIDGETS
+        .iter()
+        .map(|d| WidgetInfoDto {
+            id: d.id,
+            name: d.name,
+            hint: d.hint,
+            items: d
+                .items
+                .iter()
+                .map(|i| ItemInfoDto {
+                    key: i.key,
+                    label: i.label,
+                })
+                .collect(),
+            available: core::table::usable(d, modules),
+        })
+        .collect()
+}
+
+/// One widget's content: the fields its items on filled in; `null` is an
+/// item turned off or one that does not apply. Durations only, formatted by
+/// the UI. The same shape for every widget (`core::table`); the groups are
+/// only for the size of the structs, the JSON is flat.
+#[derive(Debug, Clone, Serialize)]
+#[cfg_attr(test, derive(ts_rs::TS), ts(rename = "WidgetPayload"))]
+pub(crate) struct WidgetDto {
+    id: &'static str,
+    /// The keys of its items that are on (a row keeps its room when it has
+    /// nothing to show).
+    on: Vec<&'static str>,
+    #[serde(flatten)]
+    header: HeaderDto,
+    #[serde(flatten)]
+    today: TodayPartsDto,
+    #[serde(flatten)]
+    blocks: BlockPartsDto,
+}
+
+/// What is in front and its session.
+#[derive(Debug, Clone, Serialize)]
+#[cfg_attr(test, derive(ts_rs::TS))]
+struct HeaderDto {
+    label: Option<NowLabelDto>,
+    site: Option<String>,
+    state: Option<State>,
+    session_ms: Option<i64>,
+    session_afk_ms: Option<i64>,
+}
+
+/// Today's totals.
+#[derive(Debug, Clone, Serialize)]
+#[cfg_attr(test, derive(ts_rs::TS))]
+struct TodayPartsDto {
+    bar: Option<TodayDto>,
+    /// Today's used and AFK time.
+    used_ms: Option<i64>,
+    afk_ms: Option<i64>,
+    app_line: Option<AppLineDto>,
+}
+
+/// Today's time per block.
+#[derive(Debug, Clone, Serialize)]
+#[cfg_attr(test, derive(ts_rs::TS))]
+struct BlockPartsDto {
+    browser_ms: Option<i64>,
+    games_ms: Option<i64>,
+    apps_ms: Option<i64>,
+}
+
+impl WidgetDto {
+    fn new(id: &'static str, on: Vec<&'static str>, c: Content) -> Self {
+        Self {
+            id,
+            on,
+            header: HeaderDto {
+                label: c.label.map(Into::into),
+                site: c.site,
+                state: c.state,
+                session_ms: c.session_ms,
+                session_afk_ms: c.session_afk_ms,
+            },
+            today: TodayPartsDto {
+                bar: c.bar.map(Into::into),
+                used_ms: c.used_ms,
+                afk_ms: c.afk_ms,
+                app_line: c.app_line.map(Into::into),
+            },
+            blocks: BlockPartsDto {
+                browser_ms: c.browser_ms,
+                games_ms: c.games_ms,
+                apps_ms: c.apps_ms,
+            },
         }
     }
+}
+
+fn widget_dto(id: &'static str, w: &Widgets, d: &OverlayData) -> Option<WidgetDto> {
+    let (def, widget) = (core::table::def(id)?, w.get(id)?);
+    let on = def
+        .items
+        .iter()
+        .filter(|i| widget.item_on(i.key))
+        .map(|i| i.key)
+        .collect();
+    Some(WidgetDto::new(
+        def.id,
+        on,
+        core::widget_content(def, widget, d),
+    ))
 }
 
 /// The `overlay` event payload for one window.
@@ -155,6 +209,10 @@ pub(crate) struct OverlayDto {
     align_bottom: bool,
     /// Durations with seconds (task 4.7.2).
     show_seconds: bool,
+    /// The narrowest and widest panel in logical px; the window is as wide
+    /// as the widest. They become CSS variables (task R.18.2).
+    panel_min: u32,
+    panel_max: u32,
     widgets: Vec<WidgetDto>,
 }
 
@@ -168,7 +226,7 @@ pub(super) fn overlay_dto(
     // dropped widgets left empty.
     let w = match p.panel {
         Panel::Combined => s.widgets.combined(),
-        _ => s.widgets.clone(),
+        Panel::Widget(_) => s.widgets.clone(),
     };
     OverlayDto {
         opacity: s.opacity,
@@ -176,7 +234,13 @@ pub(super) fn overlay_dto(
         align_right: p.align_right,
         align_bottom: p.align_bottom,
         show_seconds: s.show_seconds,
-        widgets: p.widgets.iter().map(|&id| widget_dto(id, &w, d)).collect(),
+        panel_min: PANEL_MIN_WIDTH,
+        panel_max: WIDTH,
+        widgets: p
+            .widgets
+            .iter()
+            .filter_map(|&id| widget_dto(id, &w, d))
+            .collect(),
     }
 }
 
@@ -220,6 +284,20 @@ mod tests {
         }
     }
 
+    /// A widget's payload: every field `null` unless `set` gives it.
+    fn widget_json(set: serde_json::Value) -> serde_json::Value {
+        let mut j = json!({
+            "id": null, "on": [], "label": null, "site": null, "state": null,
+            "session_ms": null, "session_afk_ms": null, "bar": null, "used_ms": null,
+            "afk_ms": null, "browser_ms": null, "games_ms": null, "apps_ms": null,
+            "app_line": null
+        });
+        for (k, v) in set.as_object().expect("object") {
+            j[k] = v.clone();
+        }
+        j
+    }
+
     #[test]
     fn payload_has_names_only_and_each_windows_widgets() {
         let mut s = OverlaySettings {
@@ -229,12 +307,16 @@ mod tests {
             opacity: 60,
             ..OverlaySettings::default()
         };
-        s.widgets.pill.on = true;
-        s.widgets.pill.items.afk = false;
-        s.widgets.card.items.bar = false;
+        let pill = s.widgets.get_mut("pill").expect("pill");
+        pill.on = true;
+        pill.set_item("afk", false);
+        s.widgets
+            .get_mut("card")
+            .expect("card")
+            .set_item("bar", false);
         let plan = PanelPlan {
             panel: Panel::Combined,
-            widgets: vec![WidgetId::Pill, WidgetId::Card],
+            widgets: vec!["pill", "card"],
             placement: Placement {
                 x: 0,
                 y: 0,
@@ -253,33 +335,36 @@ mod tests {
                 "align_right": false,
                 "align_bottom": true,
                 "show_seconds": true,
+                "panel_min": 236,
+                "panel_max": 300,
                 // Combined: the header and session show once, in the pill;
                 // the card leaves them out (task 4.7.2).
                 "widgets": [
-                    {"id": "pill", "label": {"type": "private"}, "site": null, "state": "active",
-                     "session_ms": 5000, "afk_ms": null},
-                    {"id": "card", "label": null, "site": null, "state": null,
-                     "session_ms": null, "bar": null, "used_ms": 13, "afk_ms": 2,
-                     "app_line_on": true,
-                     "app_line": {"label": {"type": "app", "name": "Space Game"}, "game": true,
-                                  "used_ms": 7, "afk_ms": 1, "site": null}}
+                    widget_json(json!({"id": "pill", "on": ["app", "session"],
+                        "label": {"type": "private"}, "state": "active", "session_ms": 5000})),
+                    widget_json(json!({"id": "card", "on": ["today", "app_today"],
+                        "used_ms": 13, "afk_ms": 2,
+                        "app_line": {"label": {"type": "app", "name": "Space Game"}, "game": true,
+                                     "used_ms": 7, "afk_ms": 1, "site": null}}))
                 ]
             })
         );
-        let blocks = widget_dto(WidgetId::Blocks, &s.widgets, &data());
+        let blocks = widget_dto("blocks", &s.widgets, &data()).expect("blocks");
         assert_eq!(
             serde_json::to_value(blocks).expect("json"),
-            json!({"id": "blocks", "label": {"type": "private"}, "site": null, "state": "active",
-                   "session_ms": 5000, "browser_ms": 3, "games_ms": 4, "apps_ms": 6,
-                   "used_ms": 13})
+            widget_json(
+                json!({"id": "blocks", "on": ["app", "browser", "games", "apps", "today"],
+                "label": {"type": "private"}, "state": "active", "session_ms": 5000,
+                "browser_ms": 3, "games_ms": 4, "apps_ms": 6, "used_ms": 13})
+            )
         );
 
         // Separate: the card is its own window and keeps its header and
         // session; seconds off reaches the payload (task 4.7.2).
         s.show_seconds = false;
         let card_plan = PanelPlan {
-            panel: Panel::Widget(WidgetId::Card),
-            widgets: vec![WidgetId::Card],
+            panel: Panel::Widget("card"),
+            widgets: vec!["card"],
             ..plan
         };
         let j = serde_json::to_value(overlay_dto(&s, false, &card_plan, &data())).expect("json");

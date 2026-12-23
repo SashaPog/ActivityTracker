@@ -7,7 +7,12 @@ import {
   screen,
 } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { ApiError, type OverlaySettings, type OverlayStatus } from "../../api";
+import {
+  ApiError,
+  type OverlaySettings,
+  type OverlayStatus,
+  type WidgetInfo,
+} from "../../api";
 import { OverlayPage } from "./OverlayPage";
 
 const mocks = vi.hoisted(() => ({
@@ -21,7 +26,12 @@ vi.mock("../../api", async (importActual) => ({
   ...mocks,
 }));
 
-const on = { on: true, position: { type: "corner", corner: "top_left" } };
+const at = { type: "corner", corner: "top_left" } as const;
+const widget = (on: boolean, keys: string[]) => ({
+  on,
+  items: Object.fromEntries(keys.map((k) => [k, true])),
+  position: at,
+});
 const settings: OverlaySettings = {
   enabled: true,
   visible: true,
@@ -30,22 +40,10 @@ const settings: OverlaySettings = {
   position: { type: "corner", corner: "top_right" },
   widgets: {
     order: ["pill", "card", "blocks"],
-    pill: { ...on, items: { app: true, session: true, afk: true } },
-    card: {
-      ...on,
-      on: false,
-      items: {
-        state: true,
-        session: true,
-        bar: true,
-        today: true,
-        app_today: true,
-      },
-    },
-    blocks: {
-      ...on,
-      on: false,
-      items: { app: true, browser: true, games: true, apps: true, today: true },
+    widgets: {
+      pill: widget(true, ["app", "session", "afk"]),
+      card: widget(false, ["state", "session", "bar", "today", "app_today"]),
+      blocks: widget(false, ["app", "browser", "games", "apps", "today"]),
     },
   },
   opacity: 80,
@@ -53,10 +51,24 @@ const settings: OverlaySettings = {
   session_rule: "restart",
   session_keep_min: 5,
   show_seconds: true,
-} as OverlaySettings;
+};
+
+/** What the widget table sends (the names the card shows). */
+const widgetInfos: WidgetInfo[] = [
+  ["pill", "A · Mini pill"],
+  ["card", "B · Card"],
+  ["blocks", "C · Blocks"],
+].map(([id, name]) => ({
+  id,
+  name,
+  hint: "",
+  available: true,
+  items: [{ key: "app", label: "App" }],
+}));
 
 const status = (s: OverlaySettings = settings): OverlayStatus => ({
   settings: s,
+  widgets: widgetInfos,
   hotkey_error: null,
   move_mode: false,
 });
@@ -115,7 +127,7 @@ describe("OverlayPage", () => {
     render(<OverlayPage />);
     fireEvent.click(await screen.findByRole("checkbox", { name: /^B · Card/ }));
     const sent = mocks.overlaySet.mock.calls[0]?.[0] as OverlaySettings;
-    expect(sent.widgets.card.on).toBe(true);
+    expect(sent.widgets.widgets.card.on).toBe(true);
     fireEvent.click(screen.getByLabelText("Move A · Mini pill down"));
     const moved = mocks.overlaySet.mock.calls[1]?.[0] as OverlaySettings;
     expect(moved.widgets.order).toEqual(["card", "pill", "blocks"]);

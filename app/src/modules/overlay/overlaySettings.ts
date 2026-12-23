@@ -1,4 +1,4 @@
-import type { WidgetId, Widgets } from "../../api";
+import type { Widget, WidgetInfo, Widgets } from "../../api";
 
 /** One item checkbox of a widget, with the widgets it would store. */
 export interface ItemToggle {
@@ -8,47 +8,32 @@ export interface ItemToggle {
   set: (on: boolean) => Widgets;
 }
 
-const LABELS: { [W in WidgetId]: [keyof Widgets[W]["items"], string][] } = {
-  pill: [
-    ["app", "App"],
-    ["session", "Session time"],
-    ["afk", "AFK in session"],
-  ],
-  card: [
-    ["state", "App and state"],
-    ["session", "Session time"],
-    ["bar", "Today's state bar"],
-    ["today", "Today used / AFK"],
-    ["app_today", "App today"],
-  ],
-  blocks: [
-    ["app", "App and session"],
-    ["browser", "Browser"],
-    ["games", "Games"],
-    ["apps", "Apps"],
-    ["today", "Today used"],
-  ],
-};
+/** `w` with the fields `change` of widget `id` replaced. */
+export function withWidget(
+  w: Widgets,
+  id: string,
+  change: Partial<Widget>,
+): Widgets {
+  const widget = w.widgets[id];
+  return { ...w, widgets: { ...w.widgets, [id]: { ...widget, ...change } } };
+}
 
-/** The item checkboxes of widget `id` (SPEC §9.10). */
-export function widgetItems(w: Widgets, id: WidgetId): ItemToggle[] {
-  const items = w[id].items as unknown as Record<string, boolean>;
-  return LABELS[id].map(([key, label]) => {
-    const k = key as string;
-    return {
-      key: k,
-      label,
-      on: items[k] ?? false,
-      set: (on: boolean) => ({
-        ...w,
-        [id]: { ...w[id], items: { ...items, [k]: on } },
-      }),
-    };
-  });
+/** The item checkboxes of widget `info` (SPEC §9.10): its items come from
+ * the widget table in Rust. */
+export function widgetItems(w: Widgets, info: WidgetInfo): ItemToggle[] {
+  const widget = w.widgets[info.id];
+  const items = widget.items;
+  return info.items.map(({ key, label }) => ({
+    key,
+    label,
+    on: items[key] ?? true,
+    set: (on: boolean) =>
+      withWidget(w, info.id, { items: { ...items, [key]: on } }),
+  }));
 }
 
 /** `order` with `id` moved one place up (`-1`) or down (`1`). */
-export function moveWidget(w: Widgets, id: WidgetId, by: -1 | 1): Widgets {
+export function moveWidget(w: Widgets, id: string, by: -1 | 1): Widgets {
   const order = [...w.order];
   const i = order.indexOf(id);
   const j = i + by;

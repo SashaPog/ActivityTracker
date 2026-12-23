@@ -28,7 +28,7 @@ export function LayoutCard(props: {
   const { status, save, onMove } = props;
   const s = status.settings;
   const separate = s.layout === "separate";
-  const anyOn = s.widgets.order.some((id) => s.widgets[id].on);
+  const anyOn = s.widgets.order.some((id) => s.widgets.widgets[id].on);
   return (
     <section className="card settings-card" aria-label="Layout">
       <h2>Layout</h2>

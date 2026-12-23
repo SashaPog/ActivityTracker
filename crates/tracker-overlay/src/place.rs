@@ -2,13 +2,15 @@
 //! monitors and the front window come in as plain rects in physical px.
 
 use tracker_base::model::Rect;
+use tracker_base::modules::ModuleSet;
 
-use super::settings::{Corner, Layout, OverlaySettings, Position, WidgetId, Widgets};
+use super::settings::{Corner, Layout, OverlaySettings, Position, Widgets};
+use super::table::{COMBINED_WINDOW, Shape, def};
 
 /// Window width in logical px: the widest a panel may grow with long names
 /// (task 4.7.1). Panels are at least [`PANEL_MIN_WIDTH`] and fit their text
-/// in between; the rest of the window is transparent. Kept in step with
-/// `--overlay-panel-min/max` in `tokens.css` (a test checks).
+/// in between; the rest of the window is transparent. Both widths go to the
+/// window with its content, as CSS variables (task R.18.2).
 pub const WIDTH: u32 = 300;
 /// The narrowest panel (the mockup's 236).
 pub const PANEL_MIN_WIDTH: u32 = 236;
@@ -18,7 +20,6 @@ pub const MARGIN: u32 = 16;
 pub const STACK_GAP: u32 = 8;
 /// The Done / Cancel bar shown in Move mode, logical px.
 pub const MOVE_BAR: u32 = 36;
-const PILL_HEIGHT: u32 = 34;
 const PAD: u32 = 12;
 /// A panel with no item on still shows the widget's name in one row.
 const EMPTY_ROW: u32 = 18;
@@ -45,22 +46,18 @@ pub struct Placement {
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub enum Panel {
     Combined,
-    Widget(WidgetId),
+    /// The widget with this id (`table::WIDGETS`).
+    Widget(&'static str),
 }
 
 impl Panel {
     /// The Tauri window label.
     pub fn label(self) -> &'static str {
         match self {
-            Panel::Combined => "overlay",
-            Panel::Widget(WidgetId::Pill) => "overlay-pill",
-            Panel::Widget(WidgetId::Card) => "overlay-card",
-            Panel::Widget(WidgetId::Blocks) => "overlay-blocks",
+            Panel::Combined => COMBINED_WINDOW,
+            Panel::Widget(id) => def(id).map_or(COMBINED_WINDOW, |d| d.window),
         }
     }
-
-    pub const LABELS: [&'static str; 4] =
-        ["overlay", "overlay-pill", "overlay-card", "overlay-blocks"];
 }
 
 /// A planned window: which widgets it shows (in order), where, and which
@@ -68,61 +65,43 @@ impl Panel {
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct PanelPlan {
     pub panel: Panel,
-    pub widgets: Vec<WidgetId>,
+    pub widgets: Vec<&'static str>,
     pub placement: Placement,
     pub align_right: bool,
     pub align_bottom: bool,
 }
 
-fn rows_height(rows: &[(bool, u32)], gap: u32) -> u32 {
-    let on: Vec<u32> = rows.iter().filter(|r| r.0).map(|r| r.1).collect();
-    if on.is_empty() {
+fn rows_height(rows: &[u32], gap: u32) -> u32 {
+    if rows.is_empty() {
         return 2 * PAD + EMPTY_ROW;
     }
-    let n = u32::try_from(on.len()).unwrap_or(0);
-    2 * PAD + on.iter().sum::<u32>() + gap * (n - 1)
+    let n = u32::try_from(rows.len()).unwrap_or(0);
+    2 * PAD + rows.iter().sum::<u32>() + gap * (n - 1)
 }
 
 /// One widget's panel size in logical px. Rows that come and go (the game
 /// line) keep their room.
-pub fn widget_size(id: WidgetId, w: &Widgets) -> (u32, u32) {
-    let h = match id {
-        WidgetId::Pill => PILL_HEIGHT,
-        WidgetId::Card => {
-            let i = &w.card.items;
-            rows_height(
-                &[
-                    (i.state, 18),
-                    (i.session, 24),
-                    (i.bar, 5),
-                    (i.today, 16),
-                    // The app-today line and, for browsers, the site line
-                    // under it: both keep their room (task 3.12.1).
-                    (i.app_today, 16),
-                    (i.app_today, 16),
-                ],
-                9,
-            )
-        }
-        WidgetId::Blocks => {
-            let i = &w.blocks.items;
-            rows_height(
-                &[
-                    (i.app, 18),
-                    (i.browser, 23),
-                    (i.games, 23),
-                    (i.apps, 23),
-                    (i.today, 16),
-                ],
-                8,
-            )
+pub fn widget_size(id: &str, w: &Widgets) -> (u32, u32) {
+    let (Some(d), Some(widget)) = (def(id), w.get(id)) else {
+        return (WIDTH, 2 * PAD + EMPTY_ROW);
+    };
+    let h = match d.shape {
+        Shape::Fixed(h) => h,
+        Shape::Rows { gap } => {
+            let rows: Vec<u32> = d
+                .items
+                .iter()
+                .filter(|i| widget.item_on(i.key))
+                .flat_map(|i| i.rows.iter().copied())
+                .collect();
+            rows_height(&rows, gap)
         }
     };
     (WIDTH, h)
 }
 
 /// The size of a window stacking `ids` (logical px), with the Move bar.
-pub fn stack_size(ids: &[WidgetId], w: &Widgets, move_mode: bool) -> (u32, u32) {
+pub fn stack_size(ids: &[&str], w: &Widgets, move_mode: bool) -> (u32, u32) {
     let mut h = 0;
     for (n, &id) in ids.iter().enumerate() {
         if n > 0 {
@@ -233,76 +212,103 @@ fn align(position: &Position) -> (bool, bool) {
 
 /// The overlay windows for `s`: one in Combined (if any widget is on), one
 /// per widget that is on in Separate. Widgets of Separate that share a corner
-/// preset are stacked there in order.
+/// preset are stacked there in order. A widget whose module is not in
+/// `modules` counts as off.
 pub fn plan(
     s: &OverlaySettings,
+    modules: ModuleSet,
     monitors: &[Monitor],
     front: Option<&Rect>,
     move_mode: bool,
 ) -> Vec<PanelPlan> {
-    let on = s.widgets.on_in_order();
+    let widgets = s.widgets.with_modules(modules);
+    match s.layout {
+        Layout::Combined => plan_combined(s, &widgets, monitors, front, move_mode),
+        Layout::Separate => plan_separate(&widgets, monitors, front, move_mode),
+    }
+}
+
+fn plan_combined(
+    s: &OverlaySettings,
+    widgets: &Widgets,
+    monitors: &[Monitor],
+    front: Option<&Rect>,
+    move_mode: bool,
+) -> Vec<PanelPlan> {
+    let on = widgets.on_in_order();
     if on.is_empty() {
         return Vec::new();
     }
-    match s.layout {
-        Layout::Combined => {
-            // Repeated rows are left out (task 4.7.2); a stack whose widgets
-            // all have nothing on keeps them (they show their placeholder).
-            let shown = s.widgets.combined();
-            let (on, widgets) = match shown.on_in_order() {
-                v if v.is_empty() => (on, s.widgets.clone()),
-                v => (v, shown),
-            };
-            let size = stack_size(&on, &widgets, move_mode);
-            let (align_right, align_bottom) = align(&s.position);
-            place(&s.position, monitors, front, size, 0)
-                .map(|placement| PanelPlan {
-                    panel: Panel::Combined,
-                    widgets: on,
-                    placement,
-                    align_right,
-                    align_bottom,
-                })
-                .into_iter()
-                .collect()
-        }
-        Layout::Separate => {
-            // Logical px already used at each corner.
-            let mut used: Vec<(Corner, u32)> = Vec::new();
-            let mut out = Vec::with_capacity(on.len());
-            for id in on {
-                let position = s.widgets.position(id);
-                let size = stack_size(&[id], &s.widgets, move_mode);
-                let stack = match position {
-                    Position::Corner { corner } => {
-                        match used.iter_mut().find(|(c, _)| c == corner) {
-                            Some((_, u)) => {
-                                let at = *u;
-                                *u += size.1 + STACK_GAP;
-                                at
-                            }
-                            None => {
-                                used.push((*corner, size.1 + STACK_GAP));
-                                0
-                            }
-                        }
-                    }
-                    Position::Custom { .. } => 0,
-                };
-                let (align_right, align_bottom) = align(position);
-                if let Some(placement) = place(position, monitors, front, size, stack) {
-                    out.push(PanelPlan {
-                        panel: Panel::Widget(id),
-                        widgets: vec![id],
-                        placement,
-                        align_right,
-                        align_bottom,
-                    });
-                }
+    // Repeated rows are left out (task 4.7.2); a stack whose widgets all
+    // have nothing on keeps them (they show their placeholder).
+    let shown = widgets.combined();
+    let (on, widgets) = match shown.on_in_order() {
+        v if v.is_empty() => (on, widgets.clone()),
+        v => (v, shown),
+    };
+    let size = stack_size(&on, &widgets, move_mode);
+    let (align_right, align_bottom) = align(&s.position);
+    place(&s.position, monitors, front, size, 0)
+        .map(|placement| PanelPlan {
+            panel: Panel::Combined,
+            widgets: on,
+            placement,
+            align_right,
+            align_bottom,
+        })
+        .into_iter()
+        .collect()
+}
+
+/// Logical px already used at each corner by the panels placed so far.
+#[derive(Default)]
+struct Used(Vec<(Corner, u32)>);
+
+impl Used {
+    /// How far from `position`'s corner the next panel of `height` goes, and
+    /// takes that room.
+    fn take(&mut self, position: &Position, height: u32) -> u32 {
+        let Position::Corner { corner } = position else {
+            return 0;
+        };
+        match self.0.iter_mut().find(|(c, _)| c == corner) {
+            Some((_, used)) => {
+                let at = *used;
+                *used += height + STACK_GAP;
+                at
             }
-            out
+            None => {
+                self.0.push((*corner, height + STACK_GAP));
+                0
+            }
         }
     }
+}
+
+fn plan_separate(
+    widgets: &Widgets,
+    monitors: &[Monitor],
+    front: Option<&Rect>,
+    move_mode: bool,
+) -> Vec<PanelPlan> {
+    let mut used = Used::default();
+    let mut out = Vec::new();
+    for id in widgets.on_in_order() {
+        let position = widgets.position(id);
+        let size = stack_size(&[id], widgets, move_mode);
+        let stack = used.take(&position, size.1);
+        let (align_right, align_bottom) = align(&position);
+        if let Some(placement) = place(&position, monitors, front, size, stack) {
+            out.push(PanelPlan {
+                panel: Panel::Widget(id),
+                widgets: vec![id],
+                placement,
+                align_right,
+                align_bottom,
+            });
+        }
+    }
+    out
 }
 
 /// The custom position for a window dragged to `rect` in Move mode: the
@@ -323,7 +329,6 @@ pub fn custom_position(monitors: &[Monitor], rect: &Rect) -> Option<Position> {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::settings::CardItems;
 
     fn rect(left: i32, top: i32, right: i32, bottom: i32) -> Rect {
         Rect {
@@ -362,40 +367,45 @@ mod tests {
             enabled: true,
             ..OverlaySettings::default()
         };
-        s.widgets.pill.on = true;
-        s.widgets.blocks.on = true;
+        for id in ["pill", "blocks"] {
+            s.widgets.get_mut(id).expect("widget").on = true;
+        }
         s
+    }
+
+    fn order(ids: [&str; 3]) -> Vec<String> {
+        ids.map(str::to_owned).to_vec()
+    }
+
+    fn plan_all(s: &OverlaySettings, move_mode: bool) -> Vec<PanelPlan> {
+        plan(s, ModuleSet::all(), &monitors(), None, move_mode)
     }
 
     #[test]
     fn sizes_follow_items() {
         let w = Widgets::default();
-        assert_eq!(widget_size(WidgetId::Pill, &w), (300, 34));
+        assert_eq!(widget_size("pill", &w), (300, 34));
         assert_eq!(
-            widget_size(WidgetId::Card, &w),
+            widget_size("card", &w),
             (300, 24 + 18 + 24 + 5 + 16 + 16 + 16 + 5 * 9)
         );
         assert_eq!(
-            widget_size(WidgetId::Blocks, &w),
+            widget_size("blocks", &w),
             (300, 24 + 18 + 3 * 23 + 16 + 4 * 8)
         );
         let mut few = w.clone();
-        few.card.items = CardItems {
-            state: false,
-            session: true,
-            bar: false,
-            today: false,
-            app_today: false,
-        };
-        assert_eq!(widget_size(WidgetId::Card, &few), (300, 24 + 24));
-        few.card.items.session = false;
-        assert_eq!(
-            widget_size(WidgetId::Card, &few),
-            (300, 24 + 18),
-            "name row"
-        );
-        let stack = stack_size(&[WidgetId::Pill, WidgetId::Card], &w, true);
+        let card = few.get_mut("card").expect("card");
+        for key in ["state", "bar", "today", "app_today"] {
+            card.set_item(key, false);
+        }
+        assert_eq!(widget_size("card", &few), (300, 24 + 24));
+        few.get_mut("card")
+            .expect("card")
+            .set_item("session", false);
+        assert_eq!(widget_size("card", &few), (300, 24 + 18), "name row");
+        let stack = stack_size(&["pill", "card"], &w, true);
         assert_eq!(stack, (300, 34 + 8 + 164 + 36));
+        assert_eq!(widget_size("nope", &w), (300, 24 + 18), "unknown: one row");
     }
 
     #[test]
@@ -452,44 +462,42 @@ mod tests {
     #[test]
     fn combined_is_one_window_in_order() {
         let mut s = all_on();
-        s.widgets.order = vec![WidgetId::Blocks, WidgetId::Pill, WidgetId::Card];
+        s.widgets.order = order(["blocks", "pill", "card"]);
         s.position = corner(Corner::BottomRight);
-        let plans = plan(&s, &monitors(), None, false);
+        let plans = plan_all(&s, false);
         assert_eq!(plans.len(), 1);
         let p = &plans[0];
         assert_eq!(p.panel, Panel::Combined);
         // The pill would only repeat the blocks' header: left out, and the
         // height is that of the deduplicated stack (task 4.7.2).
-        assert_eq!(p.widgets, [WidgetId::Blocks, WidgetId::Card]);
+        assert_eq!(p.widgets, ["blocks", "card"]);
         assert!(p.align_right && p.align_bottom);
         let h = stack_size(&p.widgets, &s.widgets.combined(), false).1;
         assert!(h < stack_size(&p.widgets, &s.widgets, false).1);
         assert_eq!(p.placement.height, h);
         assert_eq!(p.placement.y, 1040 - 16 - i32::try_from(h).expect("h"));
-        s.widgets = Widgets {
-            card: crate::settings::Widget {
-                on: false,
-                ..Widgets::default().card
-            },
-            ..Widgets::default()
-        };
-        assert!(plan(&s, &monitors(), None, false).is_empty(), "nothing on");
+        s.widgets = Widgets::default();
+        s.widgets.get_mut("card").expect("card").on = false;
+        assert!(plan_all(&s, false).is_empty(), "nothing on");
     }
 
     #[test]
     fn separate_stacks_widgets_sharing_a_corner_and_keeps_custom_ones() {
         let mut s = all_on();
         s.layout = Layout::Separate;
-        s.widgets.order = vec![WidgetId::Card, WidgetId::Pill, WidgetId::Blocks];
-        s.widgets.blocks.position = Position::Custom {
-            monitor: "D1".into(),
-            x: 300,
-            y: 400,
-        };
-        let plans = plan(&s, &monitors(), None, false);
+        s.widgets.order = order(["card", "pill", "blocks"]);
+        s.widgets.set_position(
+            "blocks",
+            Position::Custom {
+                monitor: "D1".into(),
+                x: 300,
+                y: 400,
+            },
+        );
+        let plans = plan_all(&s, false);
         let labels: Vec<&str> = plans.iter().map(|p| p.panel.label()).collect();
         assert_eq!(labels, ["overlay-card", "overlay-pill", "overlay-blocks"]);
-        let card_h = widget_size(WidgetId::Card, &s.widgets).1;
+        let card_h = widget_size("card", &s.widgets).1;
         assert_eq!(plans[0].placement.y, 16);
         assert_eq!(
             plans[1].placement.y,
@@ -499,7 +507,7 @@ mod tests {
         assert_eq!((plans[2].placement.x, plans[2].placement.y), (300, 400));
         assert!(!plans[2].align_right);
         // Move mode adds the bar to every panel.
-        let moving = plan(&s, &monitors(), None, true);
+        let moving = plan_all(&s, true);
         assert_eq!(moving[1].placement.height, 34 + MOVE_BAR);
     }
 

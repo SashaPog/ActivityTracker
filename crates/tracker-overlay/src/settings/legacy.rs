@@ -2,7 +2,7 @@
 
 use serde::{Deserialize, Serialize};
 
-use super::widgets::{CardItems, Widgets, yes};
+use super::widgets::{Widgets, yes};
 
 /// The 3.11 item toggles (all on by default).
 #[derive(Debug, Clone, Copy, Serialize, Deserialize)]
@@ -22,12 +22,16 @@ pub struct LegacyItems {
 /// Widget B from the 3.11 items (SPEC §9.10 migration).
 pub fn migrate(items: LegacyItems) -> Widgets {
     let mut w = Widgets::default();
-    w.card.items = CardItems {
-        state: items.app,
-        session: items.app,
-        bar: items.active,
-        today: items.used || items.afk,
-        app_today: items.game,
-    };
+    if let Some(card) = w.get_mut("card") {
+        for (key, on) in [
+            ("state", items.app),
+            ("session", items.app),
+            ("bar", items.active),
+            ("today", items.used || items.afk),
+            ("app_today", items.game),
+        ] {
+            card.set_item(key, on);
+        }
+    }
     w
 }

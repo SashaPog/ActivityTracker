@@ -1,32 +1,49 @@
 import { describe, expect, it } from "vitest";
-import type { Widgets } from "../../api";
+import type { WidgetInfo, Widgets } from "../../api";
 import { clampKeep, moveWidget, widgetItems } from "./overlaySettings";
 
 const corner = { type: "corner", corner: "top_right" } as const;
 
+/** What the widget table sends (SPEC §9.10). */
+const INFO: WidgetInfo[] = [
+  {
+    id: "pill",
+    name: "A · Mini pill",
+    hint: "",
+    available: true,
+    items: [
+      { key: "app", label: "App" },
+      { key: "session", label: "Session time" },
+      { key: "afk", label: "AFK in session" },
+    ],
+  },
+  {
+    id: "card",
+    name: "B · Card",
+    hint: "",
+    available: true,
+    items: [
+      { key: "state", label: "App and state" },
+      { key: "session", label: "Session time" },
+      { key: "bar", label: "Today's state bar" },
+      { key: "today", label: "Today used / AFK" },
+      { key: "app_today", label: "App today" },
+    ],
+  },
+];
+
 function widgets(): Widgets {
+  const widget = (on: boolean, keys: string[]) => ({
+    on,
+    items: Object.fromEntries(keys.map((k) => [k, true])),
+    position: corner,
+  });
   return {
     order: ["pill", "card", "blocks"],
-    pill: {
-      on: false,
-      items: { app: true, session: true, afk: true },
-      position: corner,
-    },
-    card: {
-      on: true,
-      items: {
-        state: true,
-        session: true,
-        bar: true,
-        today: true,
-        app_today: true,
-      },
-      position: corner,
-    },
-    blocks: {
-      on: false,
-      items: { app: true, browser: true, games: true, apps: true, today: true },
-      position: corner,
+    widgets: {
+      pill: widget(false, ["app", "session", "afk"]),
+      card: widget(true, ["state", "session", "bar", "today", "app_today"]),
+      blocks: widget(false, ["app"]),
     },
   };
 }
@@ -44,7 +61,7 @@ describe("moveWidget", () => {
 describe("widgetItems", () => {
   it("lists a widget's items and turns one off without touching the rest", () => {
     const w = widgets();
-    const items = widgetItems(w, "card");
+    const items = widgetItems(w, INFO[1]);
     expect(items.map((t) => t.key)).toEqual([
       "state",
       "session",
@@ -53,10 +70,10 @@ describe("widgetItems", () => {
       "app_today",
     ]);
     const next = items[4].set(false);
-    expect(next.card.items.app_today).toBe(false);
-    expect(next.card.items.bar).toBe(true);
-    expect(next.pill).toBe(w.pill);
-    expect(widgetItems(w, "pill").map((t) => t.label)).toEqual([
+    expect(next.widgets.card.items.app_today).toBe(false);
+    expect(next.widgets.card.items.bar).toBe(true);
+    expect(next.widgets.pill).toBe(w.widgets.pill);
+    expect(widgetItems(w, INFO[0]).map((t) => t.label)).toEqual([
       "App",
       "Session time",
       "AFK in session",

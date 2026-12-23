@@ -16,12 +16,15 @@ use tracker_stats::{
 };
 use tracker_store::Result;
 
-use super::settings::{BlocksItems, CardItems, PillItems};
+use super::settings::Widget;
+use super::table::WidgetDef;
 
+pub mod content;
 mod stored;
 #[cfg(test)]
 mod tests;
 
+pub use content::Content;
 pub use stored::StoredCache;
 use stored::{IdTime, identity, live_identity, stored_identity};
 
@@ -187,78 +190,11 @@ pub fn overlay_data<Tz: TimeZone>(
     Ok(data)
 }
 
-/// A: the Mini pill. Each field is `None` when its item is off or it does
-/// not apply (no session on Desktop or Away).
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct PillView {
-    pub label: Option<NowLabel>,
-    pub site: Option<String>,
-    pub state: Option<State>,
-    pub session_ms: Option<i64>,
-    pub afk_ms: Option<i64>,
-}
-
-pub fn pill_view(d: &OverlayData, items: &PillItems) -> PillView {
-    let f = d.front.as_ref();
-    PillView {
-        label: f.filter(|_| items.app).map(|f| f.label.clone()),
-        site: f.filter(|_| items.app).and_then(|f| f.site.clone()),
-        state: f.filter(|_| items.app).map(|f| f.state),
-        session_ms: f.filter(|_| items.session).and_then(|f| f.session_ms),
-        afk_ms: f.filter(|_| items.afk).and_then(|f| f.session_afk_ms),
+/// What `widget` shows: the fill of each of its items that is on.
+pub fn widget_content(def: &WidgetDef, widget: &Widget, d: &OverlayData) -> Content {
+    let mut c = Content::default();
+    for item in def.items.iter().filter(|i| widget.item_on(i.key)) {
+        (item.fill)(&mut c, d);
     }
-}
-
-/// B: the Card.
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct CardView {
-    pub label: Option<NowLabel>,
-    pub site: Option<String>,
-    pub state: Option<State>,
-    pub session_ms: Option<i64>,
-    /// Today's state bar.
-    pub bar: Option<Today>,
-    /// Today's used and AFK time.
-    pub today: Option<(i64, i64)>,
-    pub app_line: Option<AppLine>,
-}
-
-pub fn card_view(d: &OverlayData, items: &CardItems) -> CardView {
-    let f = d.front.as_ref();
-    CardView {
-        label: f.filter(|_| items.state).map(|f| f.label.clone()),
-        site: f.filter(|_| items.state).and_then(|f| f.site.clone()),
-        state: f.filter(|_| items.state).map(|f| f.state),
-        session_ms: f.filter(|_| items.session).and_then(|f| f.session_ms),
-        bar: items.bar.then_some(d.today),
-        today: items.today.then_some((d.today.used_ms(), d.today.afk_ms)),
-        app_line: d.app_line.clone().filter(|_| items.app_today),
-    }
-}
-
-/// C: Blocks.
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct BlocksView {
-    pub label: Option<NowLabel>,
-    pub site: Option<String>,
-    pub state: Option<State>,
-    pub session_ms: Option<i64>,
-    pub browser_ms: Option<i64>,
-    pub games_ms: Option<i64>,
-    pub apps_ms: Option<i64>,
-    pub used_ms: Option<i64>,
-}
-
-pub fn blocks_view(d: &OverlayData, items: &BlocksItems) -> BlocksView {
-    let f = d.front.as_ref().filter(|_| items.app);
-    BlocksView {
-        label: f.map(|f| f.label.clone()),
-        site: f.and_then(|f| f.site.clone()),
-        state: f.map(|f| f.state),
-        session_ms: f.and_then(|f| f.session_ms),
-        browser_ms: items.browser.then_some(d.blocks.browser_ms),
-        games_ms: items.games.then_some(d.blocks.games_ms),
-        apps_ms: items.apps.then_some(d.blocks.apps_ms),
-        used_ms: items.today.then_some(d.today.used_ms()),
-    }
+    c
 }

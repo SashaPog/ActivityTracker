@@ -14,6 +14,7 @@ use std::collections::{HashMap, HashSet};
 use std::sync::mpsc::Sender;
 use std::sync::{Mutex, MutexGuard};
 
+use crate::Tracker;
 use chrono::Local;
 use rusqlite::Connection;
 use serde::Serialize;
@@ -24,16 +25,15 @@ use tauri::{
 use tauri_plugin_global_shortcut::ShortcutState;
 use tracker_base::live::LiveSnapshot;
 use tracker_base::model::Rect;
-use tracker_overlay::{
-    self as core, Monitor, OverlayData, OverlaySettings, Panel, PanelPlan, Placement,
-};
+use tracker_base::modules::ModuleSet;
+use tracker_overlay::{self as core, Monitor, OverlayData, OverlaySettings, PanelPlan, Placement};
 
 pub mod change;
 mod dto;
 
 #[cfg(test)]
 pub(crate) use dto::OverlayDto;
-use dto::overlay_dto;
+use dto::{WidgetInfoDto, overlay_dto, widget_infos};
 
 /// The overlay content, sent to each overlay window with its own widgets.
 pub(crate) const OVERLAY_EVENT: &str = "overlay";
@@ -89,14 +89,17 @@ impl Overlay {
 #[cfg_attr(test, derive(ts_rs::TS), ts(rename = "OverlayStatus"))]
 pub struct OverlayStatusDto {
     pub settings: OverlaySettings,
+    /// The widgets of the table, for the Widgets card.
+    pub widgets: Vec<WidgetInfoDto>,
     /// "Ctrl+Shift+O is in use by another app", or `None`.
     pub hotkey_error: Option<String>,
     pub move_mode: bool,
 }
 
-fn status(i: &Inner) -> OverlayStatusDto {
+fn status(i: &Inner, modules: ModuleSet) -> OverlayStatusDto {
     OverlayStatusDto {
         settings: i.settings.clone(),
+        widgets: widget_infos(modules),
         hotkey_error: i.hotkey_error.clone(),
         move_mode: i.move_mode,
     }
@@ -241,13 +244,13 @@ fn close(app: &AppHandle, label: &str) {
 pub fn apply(app: &AppHandle, p: Prepared) {
     let state = app.state::<Overlay>();
     // Without a snapshot keep the current state rather than flicker.
-    let any_open = Panel::LABELS
-        .iter()
-        .any(|l| app.get_webview_window(l).is_some());
+    let labels = core::table::window_labels();
+    let any_open = labels.iter().any(|l| app.get_webview_window(l).is_some());
     let front_game = p.front_game.unwrap_or(any_open);
     let plans = if core::should_show(&p.settings, p.move_mode, front_game) {
         core::plan(
             &p.settings,
+            app.state::<Tracker>().modules.get(),
             &monitors(app),
             front_rect().as_ref(),
             p.move_mode,
@@ -256,7 +259,7 @@ pub fn apply(app: &AppHandle, p: Prepared) {
         Vec::new()
     };
     let wanted: Vec<&'static str> = plans.iter().map(|pl| pl.panel.label()).collect();
-    for label in Panel::LABELS {
+    for label in labels {
         if !wanted.contains(&label) {
             close(app, label);
             let mut i = lock(&state.inner);
@@ -269,53 +272,79 @@ pub fn apply(app: &AppHandle, p: Prepared) {
     }
 }
 
-fn show_panel(app: &AppHandle, state: &Overlay, p: &Prepared, plan: &PanelPlan) {
-    let label = plan.panel.label();
-    let window = app.get_webview_window(label);
-    // Move mode keeps a shown panel where it is; it only grows by the bar.
-    let placement = match (&window, p.move_mode) {
-        (Some(w), true) => w
-            .outer_position()
-            .ok()
-            .map(|pos| Placement {
-                x: pos.x,
-                y: pos.y,
-                ..plan.placement
-            })
-            .unwrap_or(plan.placement),
-        _ => plan.placement,
-    };
+/// Where a panel goes. Move mode keeps a shown panel where it is (it was
+/// dragged); it only grows by the bar.
+fn target_placement(
+    window: Option<&WebviewWindow>,
+    move_mode: bool,
+    plan: &PanelPlan,
+) -> Placement {
+    let dragged = window
+        .filter(|_| move_mode)
+        .and_then(|w| w.outer_position().ok());
+    match dragged {
+        Some(pos) => Placement {
+            x: pos.x,
+            y: pos.y,
+            ..plan.placement
+        },
+        None => plan.placement,
+    }
+}
+
+/// The panel's window, created or moved to `placement`; `None` when it could
+/// not be created. The flag says whether it was in its Move-mode state.
+fn open_window(
+    app: &AppHandle,
+    state: &Overlay,
+    label: &'static str,
+    placement: Placement,
+    move_mode: bool,
+) -> Option<(WebviewWindow, bool)> {
     let (placed, interactive) = {
         let i = lock(&state.inner);
         (i.placed.get(label).copied(), i.interactive.contains(label))
     };
-    let (window, interactive) = match window {
-        Some(w) => {
-            if placed != Some(placement) {
-                let _ = w.set_size(PhysicalSize::new(placement.width, placement.height));
-                if !p.move_mode {
-                    let _ = w.set_position(PhysicalPosition::new(placement.x, placement.y));
-                }
-            }
-            (w, interactive)
-        }
-        None => match create(app, label, placement) {
-            Ok(w) => (w, false),
+    let Some(w) = app.get_webview_window(label) else {
+        return match create(app, label, placement) {
+            Ok(w) => Some((w, false)),
             Err(e) => {
                 tracing::error!(error = %e, window = label, "overlay window failed");
-                return;
+                None
             }
-        },
+        };
     };
-    if interactive != p.move_mode {
-        // Move mode: interactive and focusable, so it can be dragged and
-        // take Esc; otherwise click-through and never focused.
-        let _ = window.set_ignore_cursor_events(!p.move_mode);
-        let _ = window.set_focusable(p.move_mode);
-        if p.move_mode {
-            let _ = window.set_focus();
+    if placed != Some(placement) {
+        let _ = w.set_size(PhysicalSize::new(placement.width, placement.height));
+        if !move_mode {
+            let _ = w.set_position(PhysicalPosition::new(placement.x, placement.y));
         }
     }
+    Some((w, interactive))
+}
+
+/// Move mode: interactive and focusable, so it can be dragged and take Esc;
+/// otherwise click-through and never focused.
+fn set_interactive(window: &WebviewWindow, was: bool, move_mode: bool) {
+    if was == move_mode {
+        return;
+    }
+    let _ = window.set_ignore_cursor_events(!move_mode);
+    let _ = window.set_focusable(move_mode);
+    if move_mode {
+        let _ = window.set_focus();
+    }
+}
+
+fn show_panel(app: &AppHandle, state: &Overlay, p: &Prepared, plan: &PanelPlan) {
+    let label = plan.panel.label();
+    let existing = app.get_webview_window(label);
+    let placement = target_placement(existing.as_ref(), p.move_mode, plan);
+    let Some((window, was_interactive)) = open_window(app, state, label, placement, p.move_mode)
+    else {
+        return;
+    };
+    set_interactive(&window, was_interactive, p.move_mode);
     {
         let mut i = lock(&state.inner);
         i.placed.insert(label, placement);
@@ -326,10 +355,7 @@ fn show_panel(app: &AppHandle, state: &Overlay, p: &Prepared, plan: &PanelPlan) 
         }
     }
     if let Some(data) = &p.data {
-        let _ = app.emit_to(
-            label,
-            OVERLAY_EVENT,
-            overlay_dto(&p.settings, p.move_mode, plan, data),
-        );
+        let payload = overlay_dto(&p.settings, p.move_mode, plan, data);
+        let _ = app.emit_to(label, OVERLAY_EVENT, payload);
     }
 }

@@ -114,7 +114,8 @@ pub(super) fn toggle(app: &AppHandle) {
 
 #[tauri::command(async)]
 pub fn overlay_get(app: AppHandle) -> OverlayStatusDto {
-    status(&lock(&app.state::<Overlay>().inner))
+    let modules = app.state::<Tracker>().modules.get();
+    status(&lock(&app.state::<Overlay>().inner), modules)
 }
 
 /// Validates, stores and applies the settings (hotkey at once).
@@ -142,19 +143,21 @@ fn set(app: &AppHandle, settings: OverlaySettings) -> CmdResult<OverlayStatusDto
         apply_hotkey(app, &state);
     }
     state.wake();
-    Ok(status(&lock(&state.inner)))
+    let modules = tracker.modules.get();
+    Ok(status(&lock(&state.inner), modules))
 }
 
 /// Starts Move mode (Settings): every panel shows and can be dragged.
 #[tauri::command(async)]
 pub fn overlay_move_start(app: AppHandle) -> OverlayStatusDto {
     let state = app.state::<Overlay>();
+    let modules = app.state::<Tracker>().modules.get();
     let out = {
         let mut i = lock(&state.inner);
         if i.settings.enabled {
             i.move_mode = true;
         }
-        status(&i)
+        status(&i, modules)
     };
     state.wake();
     out

@@ -81,7 +81,7 @@ export function Fit({
   );
 }
 
-function Pill({ w }: { w: Extract<WidgetPayload, { id: "pill" }> }) {
+function Pill({ w }: { w: WidgetPayload }) {
   const dur = useDur();
   return (
     <div className="ov-panel ov-pill">
@@ -89,10 +89,10 @@ function Pill({ w }: { w: Extract<WidgetPayload, { id: "pill" }> }) {
       {w.session_ms !== null && (
         <span className="ov-clock">{formatClock(w.session_ms)}</span>
       )}
-      {w.afk_ms !== null && (
-        <span className="ov-muted">· AFK {dur(w.afk_ms)}</span>
+      {w.session_afk_ms !== null && (
+        <span className="ov-muted">· AFK {dur(w.session_afk_ms)}</span>
       )}
-      {!w.label && w.session_ms === null && w.afk_ms === null && (
+      {!w.label && w.session_ms === null && w.session_afk_ms === null && (
         <span className="ov-muted">Mini pill</span>
       )}
     </div>
@@ -100,11 +100,7 @@ function Pill({ w }: { w: Extract<WidgetPayload, { id: "pill" }> }) {
 }
 
 /** The app-today line and the site line under it (both keep their room). */
-function AppToday({
-  line,
-}: {
-  line: Extract<WidgetPayload, { id: "card" }>["app_line"];
-}) {
+function AppToday({ line }: { line: WidgetPayload["app_line"] }) {
   const seconds = useContext(Seconds);
   const t = line ? appLineParts(line, seconds) : null;
   return (
@@ -119,14 +115,14 @@ function AppToday({
   );
 }
 
-function Card({ w }: { w: Extract<WidgetPayload, { id: "card" }> }) {
+function Card({ w }: { w: WidgetPayload }) {
   const seconds = useContext(Seconds);
   const empty =
     !w.label &&
     w.session_ms === null &&
     !w.bar &&
     w.used_ms === null &&
-    !w.app_line_on;
+    !w.on.includes("app_today");
   return (
     <div className="ov-panel ov-card">
       {w.label && (
@@ -154,13 +150,13 @@ function Card({ w }: { w: Extract<WidgetPayload, { id: "card" }> }) {
           <Fit className="" parts={totalParts(w.used_ms, w.afk_ms, seconds)} />
         </div>
       )}
-      {w.app_line_on && <AppToday line={w.app_line} />}
+      {w.on.includes("app_today") && <AppToday line={w.app_line} />}
       {empty && <span className="ov-muted">Card</span>}
     </div>
   );
 }
 
-function Blocks({ w }: { w: Extract<WidgetPayload, { id: "blocks" }> }) {
+function Blocks({ w }: { w: WidgetPayload }) {
   const seconds = useContext(Seconds);
   const rows: [string, number | null][] = [
     ["Browser", w.browser_ms],
@@ -213,6 +209,8 @@ function WidgetView({ w }: { w: WidgetPayload }) {
       return <Card w={w} />;
     case "blocks":
       return <Blocks w={w} />;
+    default:
+      return null;
   }
 }
 

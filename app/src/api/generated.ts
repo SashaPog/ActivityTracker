@@ -63,11 +63,6 @@ export type Block = "browser" | "games" | "apps";
 export type Blocks = { range: TimeRange, browser: Times, games: Times, apps: Times, };
 
 /**
- * C: Browser / Games / Apps today.
- */
-export type BlocksItems = { app: boolean, browser: boolean, games: boolean, apps: boolean, today: boolean, };
-
-/**
  * One browser's row in Settings → Tracking.
  */
 export type BrowserLink = { 
@@ -118,15 +113,6 @@ extension_dir: string | null,
  * The popup shows durations with seconds (task 4.7.2).
  */
 popup_show_seconds: boolean, };
-
-/**
- * B: the card.
- */
-export type CardItems = { state: boolean, session: boolean, bar: boolean, today: boolean, 
-/**
- * The "app today" line (3.12.1; stored as `game` before).
- */
-app_today: boolean, };
 
 export type Commands = {
 stats_summary: { args: { range: RangeArg; untilMs?: number | null }; result: Summary };
@@ -208,6 +194,8 @@ export const OVERLAY_CHANGED_EVENT = "overlay-changed";
  * Activity state (SPEC §4.1).
  */
 export type FocusState = "active" | "passive" | "afk" | "away";
+
+export type ItemInfo = { key: string, label: string, };
 
 /**
  * How the widgets that are on are put on the screen.
@@ -343,7 +331,12 @@ align_right: boolean, align_bottom: boolean,
 /**
  * Durations with seconds (task 4.7.2).
  */
-show_seconds: boolean, widgets: Array<WidgetPayload>, };
+show_seconds: boolean, 
+/**
+ * The narrowest and widest panel in logical px; the window is as wide
+ * as the widest. They become CSS variables (task R.18.2).
+ */
+panel_min: number, panel_max: number, widgets: Array<WidgetPayload>, };
 
 /**
  * A corner preset or a position saved by Move mode: the top-left offset in
@@ -378,6 +371,10 @@ show_seconds: boolean, };
  */
 export type OverlayStatus = { settings: OverlaySettings, 
 /**
+ * The widgets of the table, for the Widgets card.
+ */
+widgets: Array<WidgetInfo>, 
+/**
  * "Ctrl+Shift+O is in use by another app", or `None`.
  */
 hotkey_error: string | null, move_mode: boolean, };
@@ -386,11 +383,6 @@ hotkey_error: string | null, move_mode: boolean, };
  * A passive policy (`apps.passive_policy`, SPEC §4.2).
  */
 export type PassivePolicy = "all" | "mic_only" | "none";
-
-/**
- * A: one line.
- */
-export type PillItems = { app: boolean, session: boolean, afk: boolean, };
 
 /**
  * A stats range (SPEC §9.9): explicit `{from_ms, to_ms}`, or the day, week
@@ -512,32 +504,43 @@ export type TopQuery = { range: RangeArg, until_ms: number | null, block: Block,
 export type TrackingStatus = { paused: boolean, paused_until_ms: number | null, };
 
 /**
- * One widget: whether it is on, its items and (Separate layout) its own
- * position.
+ * One widget: whether it is on, its items by key and (Separate layout) its
+ * own position.
  */
-export type Widget<I> = { on: boolean, items: I, position: OverlayPosition, };
+export type Widget = { on: boolean, 
+/**
+ * Item key → shown. A key left out counts as on.
+ */
+items: { [key in string]: boolean }, position: OverlayPosition, };
 
 /**
- * The overlay widgets (SPEC §9.10).
+ * One widget as the Widgets card lists it.
  */
-export type WidgetId = "pill" | "card" | "blocks";
+export type WidgetInfo = { id: string, name: string, hint: string, items: Array<ItemInfo>, 
+/**
+ * Its module is in effect; if not, the card leaves it out.
+ */
+available: boolean, };
 
 /**
- * One widget's content; `null` fields are items turned off or not
- * applying. Durations only, formatted by the UI.
+ * One widget's content: the fields its items on filled in; `null` is an
+ * item turned off or one that does not apply. Durations only, formatted by
+ * the UI. The same shape for every widget (`core::table`); the groups are
+ * only for the size of the structs, the JSON is flat.
  */
-export type WidgetPayload = { "id": "pill", label: NowLabel | null, site: string | null, state: FocusState | null, session_ms: number | null, afk_ms: number | null, } | { "id": "card", label: NowLabel | null, site: string | null, state: FocusState | null, session_ms: number | null, bar: TodayStates | null, 
+export type WidgetPayload = { id: string, 
+/**
+ * The keys of its items that are on (a row keeps its room when it has
+ * nothing to show).
+ */
+on: Array<string>, label: NowLabel | null, site: string | null, state: FocusState | null, session_ms: number | null, session_afk_ms: number | null, bar: TodayStates | null, 
 /**
  * Today's used and AFK time.
  */
-used_ms: number | null, afk_ms: number | null, 
-/**
- * Whether the app-today line is on (it keeps its room).
- */
-app_line_on: boolean, app_line: AppLine | null, } | { "id": "blocks", label: NowLabel | null, site: string | null, state: FocusState | null, session_ms: number | null, browser_ms: number | null, games_ms: number | null, apps_ms: number | null, used_ms: number | null, };
+used_ms: number | null, afk_ms: number | null, app_line: AppLine | null, browser_ms: number | null, games_ms: number | null, apps_ms: number | null, };
 
 /**
  * The widgets and their order (stacking order in Combined, and at a shared
  * corner in Separate).
  */
-export type Widgets = { order: Array<WidgetId>, pill: Widget<PillItems>, card: Widget<CardItems>, blocks: Widget<BlocksItems>, };
+export type Widgets = { order: Array<string>, widgets: { [key in string]: Widget }, };

@@ -13,8 +13,9 @@ mod legacy;
 mod widgets;
 
 use legacy::LegacyItems;
+use widgets::StoredWidgets;
 use widgets::yes;
-pub use widgets::{BlocksItems, CardItems, Corner, PillItems, Position, Widget, WidgetId, Widgets};
+pub use widgets::{Corner, Position, Widget, Widgets};
 
 /// The settings of the overlay. [`OverlaySettings`] holds them together.
 pub static SETTINGS: &[&dyn AnySetting] = &[
@@ -44,8 +45,11 @@ const DEFAULT_HOTKEY: &str = "Ctrl+Shift+O";
 static LAYOUT: Setting<Layout> = entry("overlay.layout", Layout::default, any);
 /// The Combined panel's position.
 static POSITION: Setting<Position> = entry("overlay.position", Position::default, any);
-static WIDGETS: Setting<Widgets> =
-    entry("overlay.widgets", Widgets::default, |w| Ok(w.normalize()));
+static WIDGETS: Setting<StoredWidgets> = entry(
+    "overlay.widgets",
+    || StoredWidgets(Widgets::default()),
+    |w| Ok(StoredWidgets(w.0.normalize())),
+);
 /// In %.
 static OPACITY: Setting<u8> = entry(
     "overlay.opacity",
@@ -163,7 +167,7 @@ impl Default for OverlaySettings {
             hotkey: (HOTKEY.default)(),
             layout: (LAYOUT.default)(),
             position: (POSITION.default)(),
-            widgets: (WIDGETS.default)(),
+            widgets: (WIDGETS.default)().0,
             opacity: (OPACITY.default)(),
             auto_hide: (AUTO_HIDE.default)(),
             session_rule: (SESSION_RULE.default)(),
@@ -193,7 +197,7 @@ pub fn load(conn: &Connection) -> Result<OverlaySettings> {
 /// Without stored widgets: those the items of 0.3.11 become.
 fn load_widgets(conn: &Connection) -> Result<Widgets> {
     if let Some(widgets) = WIDGETS.read_stored(conn)? {
-        return Ok(widgets);
+        return Ok(widgets.0);
     }
     let items = LEGACY_ITEMS.read(conn)?;
     Ok(items.map(legacy::migrate).unwrap_or_default())
@@ -210,7 +214,7 @@ pub fn save(conn: &mut Connection, s: OverlaySettings) -> Result<OverlaySettings
         hotkey: HOTKEY.write(&tx, s.hotkey)?,
         layout: LAYOUT.write(&tx, s.layout)?,
         position: POSITION.write(&tx, s.position)?,
-        widgets: WIDGETS.write(&tx, s.widgets)?,
+        widgets: WIDGETS.write(&tx, StoredWidgets(s.widgets))?.0,
         opacity: OPACITY.write(&tx, s.opacity)?,
         auto_hide: AUTO_HIDE.write(&tx, s.auto_hide)?,
         session_rule: SESSION_RULE.write(&tx, s.session_rule)?,
@@ -256,9 +260,13 @@ mod tests {
         assert_eq!(s.position, Position::default());
         assert_eq!(s.opacity, 85);
         assert_eq!(s.auto_hide, AutoHide::Off);
-        assert_eq!(s.widgets.on_in_order(), [WidgetId::Card], "only B");
-        assert_eq!(s.widgets.order, WidgetId::ALL);
-        assert_eq!(s.widgets.card.items, CardItems::default());
+        assert_eq!(s.widgets.on_in_order(), ["card"], "only B");
+        assert_eq!(s.widgets.order, ["pill", "card", "blocks"]);
+        assert!(
+            s.widgets
+                .get("card")
+                .is_some_and(|c| c.items.values().all(|&on| on))
+        );
         assert_eq!(s.session_rule, SessionRule::Keep);
         assert_eq!(s.session_keep_min, 5);
         assert_eq!(s.session_keep_ms(), Some(5 * 60_000));
@@ -288,8 +296,9 @@ mod tests {
             r#"{"order":["card","pill","blocks"],"card":{"on":true,"items":{"game":false}}}"#,
         );
         let s = load(&conn).expect("load");
-        assert!(!s.widgets.card.items.app_today);
-        assert!(s.widgets.card.items.today);
+        let card = s.widgets.get("card").expect("card");
+        assert!(!card.item_on("app_today"));
+        assert!(card.item_on("today"));
         let json = serde_json::to_string(&s.widgets).expect("json");
         assert!(json.contains("\"app_today\":false") && !json.contains("\"game\""));
     }
@@ -298,17 +307,21 @@ mod tests {
     fn save_and_load_round_trip() {
         let mut conn = open_in_memory().expect("db");
         let mut widgets = Widgets {
-            order: vec![WidgetId::Blocks, WidgetId::Pill, WidgetId::Card],
+            order: ["blocks", "pill", "card"].map(str::to_owned).to_vec(),
             ..Widgets::default()
         };
-        widgets.pill.on = true;
-        widgets.blocks.on = true;
-        widgets.blocks.items.browser = false;
-        widgets.pill.position = Position::Custom {
-            monitor: r"\\.\DISPLAY2".into(),
-            x: 40,
-            y: -3,
-        };
+        widgets.get_mut("pill").expect("pill").on = true;
+        let blocks = widgets.get_mut("blocks").expect("blocks");
+        blocks.on = true;
+        blocks.set_item("browser", false);
+        widgets.set_position(
+            "pill",
+            Position::Custom {
+                monitor: r"\\.\DISPLAY2".into(),
+                x: 40,
+                y: -3,
+            },
+        );
         let s = OverlaySettings {
             enabled: true,
             visible: false,
@@ -328,32 +341,30 @@ mod tests {
         assert_eq!(stored.hotkey, "Ctrl+Shift+F9", "canonical form");
         let loaded = load(&conn).expect("load");
         assert_eq!(loaded, stored);
-        assert_eq!(
-            loaded.widgets.on_in_order(),
-            [WidgetId::Blocks, WidgetId::Pill, WidgetId::Card]
-        );
+        assert_eq!(loaded.widgets.on_in_order(), ["blocks", "pill", "card"]);
     }
 
     #[test]
     fn widget_order_always_names_each_widget_once() {
         let mut conn = open_in_memory().expect("db");
+        let widgets = Widgets {
+            order: ["card", "card", "blocks"].map(str::to_owned).to_vec(),
+            ..Widgets::default()
+        };
         let s = OverlaySettings {
-            widgets: Widgets {
-                order: vec![WidgetId::Card, WidgetId::Card, WidgetId::Blocks],
-                ..Widgets::default()
-            },
+            widgets,
             ..OverlaySettings::default()
         };
         let stored = save(&mut conn, s).expect("save");
-        assert_eq!(
-            stored.widgets.order,
-            [WidgetId::Card, WidgetId::Blocks, WidgetId::Pill]
-        );
+        assert_eq!(stored.widgets.order, ["card", "blocks", "pill"]);
         set(&conn, WIDGETS.key, r#"{"order":[],"pill":{"on":true}}"#);
         let w = load(&conn).expect("load").widgets;
-        assert_eq!(w.order, WidgetId::ALL);
-        assert_eq!(w.on_in_order(), [WidgetId::Pill, WidgetId::Card]);
-        assert_eq!(w.pill.items, PillItems::default(), "missing items on");
+        assert_eq!(w.order, ["pill", "card", "blocks"]);
+        assert_eq!(w.on_in_order(), ["pill", "card"]);
+        assert!(
+            w.get("pill").is_some_and(|p| p.item_on("afk")),
+            "missing items on"
+        );
     }
 
     #[test]
@@ -367,17 +378,10 @@ mod tests {
         );
         let s = load(&conn).expect("load");
         assert!(s.enabled);
-        assert_eq!(s.widgets.on_in_order(), [WidgetId::Card]);
-        assert_eq!(
-            s.widgets.card.items,
-            CardItems {
-                state: true,
-                session: true,
-                bar: false,
-                today: true,
-                app_today: false
-            }
-        );
+        assert_eq!(s.widgets.on_in_order(), ["card"]);
+        let card = s.widgets.get("card").expect("card");
+        let on = |k| card.item_on(k);
+        assert!(on("state") && on("session") && !on("bar") && on("today") && !on("app_today"));
         save(&mut conn, s.clone()).expect("save");
         assert_eq!(raw(&conn, LEGACY_ITEMS.key), None);
         assert_eq!(load(&conn).expect("load"), s);

@@ -57,7 +57,7 @@ export function OverlayPage() {
               save(overlayMoveStart(), setValue);
             }}
           />
-          <WidgetsCard s={s} save={saveSettings} />
+          <WidgetsCard s={s} widgets={status.widgets} save={saveSettings} />
         </>
       )}
     </>

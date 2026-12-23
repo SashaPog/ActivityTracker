@@ -500,7 +500,7 @@ R.15.7 (privacy as a module) was dropped in 6.0: privacy is always on (§6.7).
 
 ### Step 8: overlay widgets
 
-- [ ] **R.18.1 Widget table in Rust (A4).** M. Items, default place, size and needed module per widget.
+- [x] **R.18.1 Widget table in Rust (A4).** M. Items, default place, size and needed module per widget.
   *Baseline:* −4: file size of `overlay.rs` (S11), `show_panel` twice (S9, C16), `overlay_dto` (C16).
   *Done when:* settings, placing and contents are read from the table; all tests green, `check:all` passes.
 - [ ] **R.18.2 Widget components, sizes from Rust (A4, C11, S6, C14).** M. Sizes come with the content as CSS variables; the test that compares Rust with the CSS goes away.

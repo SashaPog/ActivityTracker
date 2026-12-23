@@ -5,17 +5,17 @@
 pub mod hotkey;
 pub mod place;
 pub mod settings;
+pub mod table;
 pub mod view;
 
 pub use hotkey::{Hotkey, parse_hotkey};
 pub use place::{Monitor, Panel, PanelPlan, Placement, custom_position, plan};
 pub use settings::{
-    AutoHide, BlocksItems, CardItems, Corner, Layout, OverlaySettings, PillItems, Position,
-    SessionRule, WidgetId, Widgets,
+    AutoHide, Corner, Layout, OverlaySettings, Position, SessionRule, Widget, Widgets,
 };
+pub use table::{ItemDef, Role, Shape, WIDGETS, WidgetDef};
 pub use view::{
-    AppLine, BlocksView, CardView, Front, OverlayData, PillView, StoredCache, blocks_view,
-    card_view, front_is_game, overlay_data, pill_view,
+    AppLine, Content, Front, OverlayData, StoredCache, front_is_game, overlay_data, widget_content,
 };
 
 /// Whether the overlay windows should exist now: enabled, and in Move mode,

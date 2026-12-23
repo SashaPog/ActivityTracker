@@ -10,6 +10,8 @@ use tracker_stats::day_range;
 use tracker_store::{open_in_memory, upsert_app};
 
 use super::*;
+use crate::settings::Widgets;
+use crate::table::def;
 
 const SEC: i64 = 1000;
 const MIN: i64 = 60 * SEC;
@@ -507,6 +509,14 @@ fn sample() -> OverlayData {
     }
 }
 
+fn content_of(id: &str, d: &OverlayData, off: &[&str]) -> Content {
+    let mut widget = Widgets::default().get(id).expect("widget").clone();
+    for key in off {
+        widget.set_item(key, false);
+    }
+    widget_content(def(id).expect("def"), &widget, d)
+}
+
 #[test]
 fn widgets_show_the_site_with_the_app() {
     let mut d = sample();
@@ -515,49 +525,34 @@ fn widgets_show_the_site_with_the_app() {
         f.site = Some("youtube.com".into());
     }
     let site = Some("youtube.com".to_owned());
-    assert_eq!(pill_view(&d, &PillItems::default()).site, site);
-    assert_eq!(card_view(&d, &CardItems::default()).site, site);
-    assert_eq!(blocks_view(&d, &BlocksItems::default()).site, site);
+    for id in ["pill", "card", "blocks"] {
+        assert_eq!(content_of(id, &d, &[]).site, site, "{id}");
+    }
     // Off with the app item.
-    let off = PillItems {
-        app: false,
-        session: true,
-        afk: true,
-    };
-    assert_eq!(pill_view(&d, &off).site, None);
+    assert_eq!(content_of("pill", &d, &["app"]).site, None);
 }
 
 #[test]
 fn widgets_show_only_their_items() {
     let d = sample();
-    let p = pill_view(&d, &PillItems::default());
+    let p = content_of("pill", &d, &[]);
     assert_eq!(p.label, Some(NowLabel::App("Space Game".into())));
-    assert_eq!((p.session_ms, p.afk_ms), (Some(72 * MIN), Some(4 * MIN)));
-    let p = pill_view(
-        &d,
-        &PillItems {
-            app: false,
-            session: true,
-            afk: false,
-        },
+    assert_eq!(
+        (p.session_ms, p.session_afk_ms),
+        (Some(72 * MIN), Some(4 * MIN))
     );
-    assert_eq!((p.label, p.state, p.afk_ms), (None, None, None));
+    let p = content_of("pill", &d, &["app", "afk"]);
+    assert_eq!((p.label, p.state, p.session_afk_ms), (None, None, None));
+    assert_eq!(p.session_ms, Some(72 * MIN));
 
-    let c = card_view(&d, &CardItems::default());
-    assert_eq!(c.today, Some((292 * MIN, 42 * MIN)));
+    let c = content_of("card", &d, &[]);
+    assert_eq!((c.used_ms, c.afk_ms), (Some(292 * MIN), Some(42 * MIN)));
     assert_eq!(c.bar, Some(d.today));
     assert_eq!(c.app_line.map(|g| g.used_ms), Some(125 * MIN));
-    let c = card_view(
-        &d,
-        &CardItems {
-            app_today: false,
-            bar: false,
-            ..CardItems::default()
-        },
-    );
+    let c = content_of("card", &d, &["app_today", "bar"]);
     assert_eq!((c.app_line, c.bar), (None, None));
 
-    let b = blocks_view(&d, &BlocksItems::default());
+    let b = content_of("blocks", &d, &[]);
     assert_eq!(
         (b.browser_ms, b.games_ms, b.apps_ms, b.used_ms),
         (
@@ -567,14 +562,7 @@ fn widgets_show_only_their_items() {
             Some(292 * MIN)
         )
     );
-    let b = blocks_view(
-        &d,
-        &BlocksItems {
-            app: false,
-            browser: false,
-            ..BlocksItems::default()
-        },
-    );
+    let b = content_of("blocks", &d, &["app", "browser"]);
     assert_eq!((b.label, b.session_ms, b.browser_ms), (None, None, None));
 }
 
