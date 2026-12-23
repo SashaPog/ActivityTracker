@@ -83,24 +83,10 @@ pub fn day_strip(conn: &Connection, range: TimeRange) -> Result<Vec<StripBar>> {
 
 #[cfg(test)]
 mod tests {
-    use jiff::{civil::date, tz::Offset, tz::TimeZone};
-    use tracker_store::open_in_memory;
-
     use super::*;
-    use crate::day_range;
-    use crate::fixture::Seg;
+    use crate::fixture::*;
 
     const SEC: i64 = 1_000;
-    const MIN: i64 = 60 * SEC;
-    const HOUR: i64 = 60 * MIN;
-    const APP: i64 = 1;
-
-    fn db() -> Connection {
-        let conn = open_in_memory().expect("db");
-        let id = tracker_store::upsert_app(&conn, "code.exe", None, 0).expect("app");
-        assert_eq!(id.0, APP);
-        conn
-    }
 
     fn bar(start_ms: i64, end_ms: i64, state: StripState) -> StripBar {
         StripBar {

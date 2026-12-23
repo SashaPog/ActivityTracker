@@ -45,7 +45,7 @@ export interface DashboardCardEntry {
   Card: ComponentType<{ off: boolean }>;
 }
 
-/** What one UI module adds to the app (TARGET-ARCHITECTURE §4). */
+/** What one UI module adds to the app (ARCHITECTURE §8). */
 export interface Manifest {
   /** The key of the Rust module (`ModuleInfo.key`); none: always on. */
   module?: string;

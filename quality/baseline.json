@@ -31,10 +31,6 @@
     "stylelint/font-size"
   ],
   "entries": [
-    {"rule":"clippy::expect_used","file":"app/src-tauri/src/lib.rs","name":"run","value":1,"audit":"allowed: startup (CLAUDE.md)"},
-    {"rule":"jscpd","file":"crates/tracker-stats/src/strip.rs","name":"day_strip = crates/tracker-stats/src/summary.rs#stats_background","value":13,"audit":"C17"},
-    {"rule":"knip/types","file":"app/src/api/index.ts","name":"ErrorCode","value":1,"audit":"C14"},
-    {"rule":"stylelint/border-radius","file":"app/src/dashboard/timeline.css","name":".day-strip.mini","value":1,"audit":"U7"},
-    {"rule":"stylelint/border-radius","file":"app/src/site/site.css","name":".site-tile.small","value":1,"audit":"U7"}
+    {"rule":"clippy::expect_used","file":"app/src-tauri/src/lib.rs","name":"run","value":1,"audit":"allowed: startup (CLAUDE.md)"}
   ]
 }

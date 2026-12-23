@@ -39,7 +39,7 @@ As a proof, the old collector played 1,000 random days from fixed starting numbe
 
 - If the behavior is **meant** to change, the recording has to be renewed, in a step of its own.
 
-**Recorded in:** `docs/TARGET-ARCHITECTURE.md` §4 and §7, `docs/QUALITY.md` "Recorded days", tasks R.10 and R.12.
+**Recorded in:** `docs/ARCHITECTURE.md` §3; §4 and §7 of `docs/TARGET-ARCHITECTURE.md` (removed in R.19.3, in git history), `docs/QUALITY.md` "Recorded days", tasks R.10 and R.12.
 
 ## Read next
 

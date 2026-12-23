@@ -88,7 +88,7 @@
 
 .day-strip.mini {
   height: 16px;
-  border-radius: calc(var(--radius-strip) / 2);
+  border-radius: var(--radius-small);
 }
 
 .timeline-ticks {

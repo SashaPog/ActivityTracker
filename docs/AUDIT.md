@@ -2,17 +2,9 @@
 
 Refactor step 1, 2026-12-12, at commit `f0a6329` (0.5.0). Findings only: no code was changed, and no new architecture or task list is proposed here. How the code is built: [`ARCHITECTURE.md`](ARCHITECTURE.md).
 
-**Fixed since, in task R.0** (the findings below are kept as written): R1, R2 (panics are logged; no restart yet), R6, R10, O1, P1, P5, L1, L3, X2.
+**The state of each finding** is at the end: [Where each finding goes](#where-each-finding-goes).
 
-**Fixed in R.2.2:** T3 and the TypeScript half of C2 (types are generated from Rust); command names and arguments are left for R.16.2.
-
-**New ones stopped in R.2:** P2 (a new command has to be async), U6 and U7 (raw sizes in CSS), C14 in TypeScript (unused exports). The old ones are listed in `quality/baseline.json`.
-
-**Added in step 2:** S9–S11, C16 and C17, found by the new code rules ([`QUALITY.md`](QUALITY.md)); X4 (one command for all checks) is fixed there.
-
-**Added in R.12:** R11.
-
-**Planned in R.9:** every finding has a task or a reason, see [Where each finding goes](#where-each-finding-goes).
+**Added later:** S9–S11, C16 and C17 in R.2, by the new code rules ([`QUALITY.md`](QUALITY.md)); R11 in R.12.
 
 ## Summary
 
@@ -339,98 +331,43 @@ The other three `cargo audit` warnings (`zbus_names`, `zvariant`, `zvariant_deri
 
 ## Where each finding goes
 
-Added in R.9 (2026-12-12). Every finding is fixed, has a task in [`TASKS.md`](TASKS.md), or is marked "won't fix" with a reason. The tasks for entries of `quality/baseline.json` are named in the tasks themselves.
+Final state at the end of the refactor (R.19.3, 2026-12-23): every finding is fixed, belongs to a later task in [`TASKS.md`](TASKS.md), or is "won't fix". The findings above are kept as written. `quality/baseline.json` holds one entry, the allowed `expect` at startup.
 
-| Finding | Where |
+| Finding | State |
 |---|---|
-| S1 | R.17.3 |
-| S2 | R.17.2, R.17.3, R.17.4 |
-| S3 | R.17.4 |
-| S4 | R.16.3 |
-| S5 | R.12.6, R.14.2, R.14.3 |
-| S6 | R.12.5, R.15.4, R.18.2 |
-| S7 | R.12.5, R.12.6, R.15.3 |
-| S8 | R.10.1, R.12.6, R.14.2, R.14.3, R.16.1, R.16.2, R.17.2, R.17.4 |
-| S9 | R.12.5, R.14.2, R.14.3, R.15.3, R.15.4, R.16.3, R.17.3, R.17.5, R.17.7, R.18.1, R.18.2, R.19.1 |
-| S10 | R.15.4 |
-| S11 | R.11.1, R.11.2, R.12.6, R.13.1, R.14.3, R.16.3, R.17.2, R.17.5, R.17.7, R.18.1 |
-| C1 | R.14.3 |
-| C2 | R.2.2 (types); the rest R.16.2 |
-| C3, C7, C15 | R.14.2 |
-| C4 | R.16.2 |
-| C5 | Fixed in R.11.1 |
-| C6 | Fixed in R.13.1 |
-| C8 | R.14.1 |
+| S1–S5 | Fixed (R.16.3, R.17.3, R.17.4, R.14.2, R.14.3, R.12.6) |
+| S6, S7 | Fixed (R.12.5, R.12.6, R.15.3, R.15.4, R.18.2) |
+| S8–S11 | Fixed; the last of S9 in R.19.1. The checks stop new ones |
+| C1, C3, C7, C15 | Fixed (R.14.2, R.14.3) |
+| C2, C4 | Fixed (R.2.2, R.16.2) |
+| C5, C6 | Fixed (R.11.1, R.13.1) |
+| C8, C10–C13 | Fixed (R.14.1, R.14.3, R.17.5, R.17.7, R.18.2) |
 | C9 | **Won't fix.** The tray, the app and the extension run in three places that can't share code. Each formatter is small and tested |
-| C10 | R.17.5 |
-| C11 | R.18.2 |
-| C12 | R.14.3, R.17.5, R.17.7 |
-| C13 | R.17.7 |
-| C14 | Unused exports in TypeScript: R.16.2, R.17.4, R.17.5, R.18.2. Rust: `duration_ms` done in R.11.1, the collector's R.12.6, `PANEL_MIN_WIDTH` R.18.2; `delete_key` gets its use in R.15.5 |
-| C16 | R.12.1, R.12.6, R.14.3, R.16.3, R.17.3, R.17.4, R.17.7, R.18.1, R.18.2 |
-| C17 | R.14.1, R.14.2, R.14.3, R.17.3 |
-| D1 | Fixed in R.12.1–R.12.6 |
-| D2 | Fixed in R.12.5 |
-| D3 | R.15.3 |
-| D4 | Fixed in R.11.2 |
-| D5 | R.14.2 |
-| D6 | The parts get their use: aliases and quick add in 6.2–6.6, genre in 7.10, categories in 7.1 |
-| A1 | R.15.2, R.15.3, R.15.5, R.15.6, R.17.2 (R.15.7 dropped in 6.0: privacy is always on) |
-| A2, A3 | Fixed in R.11.1–R.11.4, the last of it (engine → browser, signals) in R.12.5 |
-| A4 | R.18.1, R.18.2 |
-| A5 | Fixed in R.13.1, R.13.2 |
-| A6 | Fixed in R.11.1 |
-| A7 | R.16.1 |
-| A8 | R.17.3 |
-| R1, R6, R10 | Fixed in R.0 |
-| R2 | The log in R.0.5; the restart in 7.9 |
-| R3 | 7.9 |
-| R4 | R.14.1 |
-| R5 | Fixed in R.12.3 |
-| R11 | Fixed in R.12.7 |
-| R7 | R.15.4 |
-| R8 | Fixed in R.11.2 |
-| R9 | R.15.4, R.16.3, R.19.1 |
-| O1 | Fixed in R.0.2 |
-| O2 | 7.9; the spec marks both as planned since R.11.5 |
-| O3 | R.14.4 |
-| O4 | Fixed in R.13.2: the code does what the spec says |
-| O5, O6 | Fixed in R.11.5 |
-| O7 | 6.3 |
-| O8 | Licenses fixed in R.0.8; a fresh PC, Windows 10 and SmartScreen in P.4 |
-| Z1 | R.14.4 |
-| Z2, Z3 | R.15.4 |
+| C14, C16, C17 | Fixed, the last in R.19.3; `knip`, Clippy and `jscpd` stop new ones |
+| D1–D5 | Fixed (R.12, R.11.2, R.14.2, R.15.3) |
+| D6 | Later task: aliases and quick add in 6.2–6.6, genre in 7.10, categories in 7.1 |
+| A1–A8 | Fixed (R.11, R.13, R.15, R.16, R.17, R.18) |
+| R1, R4–R11 | Fixed (R.0, R.11.2, R.12.3, R.12.7, R.14.1, R.15.4, R.16.3, R.19.1) |
+| R2 | Partly fixed: panics are logged (R.0.5). Later task: the restart, 7.9 |
+| R3, O2 | Later task: 7.9 (marked as planned in the spec) |
+| O1, O3–O6 | Fixed (R.0.2, R.11.5, R.13.2, R.14.4) |
+| O7 | Later task: 6.3 |
+| O8 | Partly fixed: license texts (R.0.8). Later task: a fresh PC, Windows 10 and SmartScreen, P.4 |
+| Z1–Z3 | Fixed (R.14.4, R.15.4) |
 | Z4 | **Won't fix.** A program of the same user can do much more than send false tabs; the threat model accepts it |
-| Z5 | R.15.5: with video off the script stops watching. The access to all pages itself stays: video detection needs it, and Chrome asks for it at installation |
-| P1, P5 | Fixed in R.0.6 and R.0.7; old days in R.14.2 |
-| P2 | New ones stopped in R.2.3; the old ones R.13.2, R.14.1 |
-| P3 | R.14.1 |
-| P4 | One open connection: fixed in R.13.2. Saving at every step: R.17.3 |
-| P6 | R.17.4 |
-| P7 | R.17.5 |
-| P8 | R.14.2 |
-| P9 | R.15.1 |
-| T1 | R.17.1 |
-| T2 | R.15.5, R.16.3 |
-| T3 | R.2.2 (types); the rest R.16.2 |
-| T4 | Fixed in R.10.3 |
-| T5 | Fixed in R.10.4 |
-| T6 | All crates since R.11.2; 6.3 |
-| T7 | Fixed in R.10.1 |
-| L1, L3 | Fixed in R.0 |
-| L2, L4 | R.19.2 |
+| Z5 | Fixed (R.15.5): with video off the script stops watching. The access to all pages itself stays: video detection needs it |
+| P1–P9 | Fixed (R.0.6, R.0.7, R.13.2, R.14.1, R.14.2, R.15.1, R.17.3–R.17.5) |
+| T1–T5, T7 | Fixed (R.2.2, R.10, R.15.5, R.16.2, R.16.3, R.17.1) |
+| T6 | Partly fixed: all crates (R.11.2). Later task: a real check, 6.3 |
+| L1, L3 | Fixed (R.0) |
+| L2 | Fixed (R.19.2): `chrono` replaced by `jiff` |
+| L4 | Fixed (R.19.2). TypeScript 7 is decided separately and has no task yet |
 | L5 | **Won't fix.** Window titles can be in these scripts, and the fonts cost little |
-| U1 | R.17.7, R.17.8 |
-| U2, U3, U4 | R.17.8 |
-| U5 | 6.6 (the fixed version number), R.17.8 |
-| U6 | R.17.6, R.17.7, R.18.2 |
-| U7, U8 | R.17.6 |
+| U1–U4, U6–U8 | Fixed (R.17.6–R.17.8, R.18.2; two radii in R.19.3) |
+| U5 | Contrast: R.17.8. Later task: the fixed version number, 6.6 |
 | U9 | **Won't fix.** The extension has no build step, and a test keeps the copy equal |
-| X1, X6 | Fixed in R.11.5 |
-| X2 | Fixed in R.0.9 |
-| X3 | Fixed in R.11.4: one place for Rust. The three JSON files stay, as each tool reads its own; the release check compares them |
-| X4 | Fixed in R.2 |
-| X5 | P.4 |
+| X1–X4, X6 | Fixed (R.0.9, R.2, R.11.4, R.11.5) |
+| X5 | Later task: P.4 |
 
 ## Not checked
 

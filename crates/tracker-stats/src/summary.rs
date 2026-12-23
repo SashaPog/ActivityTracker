@@ -82,29 +82,12 @@ pub fn stats_background(conn: &Connection, range: TimeRange) -> Result<Backgroun
 
 #[cfg(test)]
 mod tests {
-    use jiff::{civil::date, tz::Offset, tz::TimeZone};
-    use tracker_store::open_in_memory;
-
     use super::*;
-    use crate::day_range;
-    use crate::fixture::Seg;
-
-    const MIN: i64 = 60_000;
-    const HOUR: i64 = 60 * MIN;
+    use crate::fixture::*;
 
     fn range(from_ms: i64, to_ms: i64) -> TimeRange {
         TimeRange { from_ms, to_ms }
     }
-
-    /// A database with one app, [`APP`].
-    fn db() -> Connection {
-        let conn = open_in_memory().expect("db");
-        let id = tracker_store::upsert_app(&conn, "code.exe", None, 0).expect("app");
-        assert_eq!(id.0, APP);
-        conn
-    }
-
-    const APP: i64 = 1;
 
     /// A fixture segment of [`APP`] (time without an app is desktop time).
     fn seg(start: i64, end: i64, state: &'static str) -> Seg {

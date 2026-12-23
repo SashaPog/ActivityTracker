@@ -37,6 +37,23 @@ pub(crate) mod fixture {
 
     use rusqlite::{Connection, params};
 
+    // What their tests need besides, so that each imports it in one line.
+    pub use crate::day_range;
+    pub use jiff::{civil::date, tz::Offset, tz::TimeZone};
+
+    pub const MIN: i64 = 60_000;
+    pub const HOUR: i64 = 60 * MIN;
+    /// The app of [`db`].
+    pub const APP: i64 = 1;
+
+    /// A database with one app, [`APP`].
+    pub fn db() -> Connection {
+        let conn = tracker_store::open_in_memory().expect("db");
+        let id = tracker_store::upsert_app(&conn, "code.exe", None, 0).expect("app");
+        assert_eq!(id.0, APP);
+        conn
+    }
+
     /// One fixture segment; fields default to an active, app-less `main` row.
     #[derive(Clone, Copy)]
     pub struct Seg {

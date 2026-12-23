@@ -41,7 +41,7 @@ Switches at run time, with a table that says which module needs which. Decided b
 
 - Each combination has to work. So the function that decides what is on will be tested for all of them.
 
-**Recorded in:** `docs/TARGET-ARCHITECTURE.md` §2–4 and §9, tasks R.15–R.18.
+**Recorded in:** `docs/ARCHITECTURE.md` §10; §2–4 and §9 of `docs/TARGET-ARCHITECTURE.md` (removed in R.19.3, in git history), tasks R.15–R.18.
 
 ## Read next
 

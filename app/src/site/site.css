@@ -29,7 +29,7 @@
   width: 14px;
   height: 14px;
   font-size: var(--font-size-tiny);
-  border-radius: 4px;
+  border-radius: var(--radius-small);
 }
 
 .site-tile.small svg {

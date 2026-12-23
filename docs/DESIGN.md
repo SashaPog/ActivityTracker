@@ -119,6 +119,7 @@ The state colors are the same everywhere: summary bar, block bars, legends and t
 | `--radius-control` | 10px (buttons, segmented controls, nav items) |
 | `--radius-control-inner` | 7px (buttons inside a segmented control) |
 | `--radius-swatch` | 3px (legend swatches) |
+| `--radius-small` | 4px (mini day strip, small site tile) |
 | `--radius-strip` | 8px (day strip) |
 | `--radius-panel` | 12px (overlay panels) |
 | `--radius-badge` | 5px (overlay state badge) |

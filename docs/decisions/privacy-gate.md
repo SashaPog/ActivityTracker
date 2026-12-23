@@ -38,7 +38,7 @@ The records name the choice and its reason, but no full list of alternatives. Th
 - A rule can't work backwards by itself. Old rows need a cleaning up of their own.
 - What was never stored can't be brought back if you change your mind.
 
-**Recorded in:** `docs/spec/privacy.md` §6, `docs/TARGET-ARCHITECTURE.md`.
+**Recorded in:** `docs/spec/privacy.md` §6, `docs/ARCHITECTURE.md` §10.
 
 ## Read next
 

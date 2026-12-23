@@ -1,6 +1,6 @@
 # Architecture (as built)
 
-How the code works today, after R.14.4 of the refactor. It describes; it does not judge or propose. Problems are in [`AUDIT.md`](AUDIT.md), intended behavior in [`SPEC.md`](SPEC.md) and [`spec/`](spec/).
+How the code works today, after the refactor (R.19.3). Intended behavior is in [`SPEC.md`](SPEC.md) and [`spec/`](spec/), the findings that led to the refactor in [`AUDIT.md`](AUDIT.md), and why it is built this way in [`decisions/`](decisions/).
 
 ## 1. Overview
 
@@ -36,7 +36,7 @@ flowchart LR
     M <--> H
   end
   L -- "events: live, overlay" --> W[WebView: dashboard, overlay]
-  W -- "invoke (26 commands)" --> M
+  W -- "invoke (28 commands)" --> M
 ```
 
 ## 2. Crates and packages
@@ -57,9 +57,9 @@ flowchart LR
 | `browser-extension` | MV3 extension, plain JS | Nothing; has its own copy of `tokens.css` |
 | `devtools` | `copy-prod-db`, `pnpm db:measure`, `pnpm perf`; not shipped | The crates above |
 
-Lines, including tests: `crates` 26,700; `app/src` 10,350; `app/src-tauri` 4,550; extension 1,350; `devtools` 1,310; `native-host` 330.
+The walls between the crates are their manifests, so the compiler rules out cycles. Only the shell knows all of them: the engine names no module and knows neither Win32 nor statistics. `tracker-signals` holds several small signals in one crate; the walls inside it are only visibility. A new dependency between our crates needs the owner's OK.
 
-## 3. Modules
+## 3. Rust modules
 
 `model`, `browsers`, `web`, `draft`, `live`, `source`, `stage`, `pause`, `flavour`, `logging` and `error` are in `tracker-base`; `db` is `tracker-store`, `stats` is `tracker-stats`, `browser` is `tracker-browser`, `signals` and `win` are the crates of that name, `overlay` is `tracker-overlay`; `collector` and `runtime` are in `tracker-engine`. Helpers for tests of several crates (fixed random numbers, `HANG`) are in `tracker-base` behind the feature `test-support`.
 
@@ -124,10 +124,10 @@ Seams that are traits: `HeartbeatSource` and `SystemEventSink` (`source.rs`), `S
 |---|---|---|---|
 | main | `app/src-tauri/src/lib.rs` | Tauri event loop, tray, window calls. No database work once the app runs | Exit |
 | Tauri's blocking threads | `commands::blocking` | The commands that use the database, the registry or files. A command that only reads memory runs on one of Tauri's async threads | When done |
-| `tracker-sampler` | `Runtime::start` | Once a second builds a `Heartbeat` from all Win32 sources; ends timed pauses | Stop channel |
+| `tracker-sampler` | `Runtime::start` | Once a second builds a `Heartbeat` from the window, the input and the sources of the modules in effect; ends timed pauses | Stop channel |
 | `tracker-collector` | `Runtime::start_collector` | Owns the `Collector` and its write connection; the only writer of `segments` | When every sender is dropped |
 | `tracker-system-events` | `tracker-win`, `events.rs` | Hidden window: lock, sleep, shutdown, clock change, Raw Input | Close message |
-| `browser-pipe` | `tracker-browser`, `pipe_server.rs` | Accepts pipe connections | Lives as long as the process |
+| `browser-pipe` | `tracker-browser`, `pipe_server.rs` | Accepts pipe connections | The browser module is switched off, or exit |
 | `browser-conn` (one per host) | `tracker-browser`, `pipe_server.rs` | Reads messages, updates the hub and `SharedTabs`, answers | Disconnect |
 | `live-ui` | `app/src-tauri/src/live.rs` | Once a second, if a window or the overlay needs it: snapshot, queries, emits `live` and `overlay` | Lives as long as the process |
 | `browser-status`, `tray-tooltip` | `browser.rs`, `tray.rs` in `app/src-tauri` | Short-lived jobs | When done |
@@ -156,7 +156,7 @@ Seams that are traits: `HeartbeatSource` and `SystemEventSink` (`source.rs`), `S
 4. The idle judge compares idle time with the app's threshold. Until it is crossed, samples count as active and are also kept as *pending*.
 5. On crossing, the pending time is rewritten as `passive` or `afk` in one transaction. If that fails, the next write that works does it. The signals are sound, fullscreen, microphone and a playing video, filtered by the app's policy and the passive cap.
 6. The merger extends the open segment or closes it. Background layers are recorded separately.
-7. Every 10 s the batch is written in one transaction. The idle rules are re-read at the same moment.
+7. Every 10 s the batch is written in one transaction.
 
 ### From the database to the screen
 
@@ -202,9 +202,75 @@ Features are wired by direct calls, not registered anywhere. These are the place
 
 | What | Where |
 |---|---|
-| Signal sources | Fields of `Win32HeartbeatSource` (`tracker-win`, `sampler.rs`) and of `Heartbeat` (`model/heartbeat.rs`) |
-| Services | Setup in a step of `boot/steps.rs` |
+| Signal sources | `PassiveSources` (`tracker-win`, `passive.rs`) and `Heartbeat` (`model/heartbeat.rs`); a yes/no signal is one more bit of `signals` |
+| Services | A step of `boot/steps.rs`, and `apply` of the module host (`modules.rs`) |
 | Commands | `generate_handler!` (`handler.rs`); each also in `command_names.rs`, from which the build makes its permission, and in the capability of the window that uses it. Tests compare the three |
 | Kinds, states, layers | Enums in `model/` and `CHECK` constraints in migration 001 |
 | Overlay widgets | One entry in the widget table (`tracker-overlay/src/table.rs`: items, rows, default place, module); what its items show is a small `fill` function. Settings, placing, the payload and the Widgets card read the table. In the UI: one component per widget in `src/overlay/widgets/`, listed in its `index.ts`; the panel widths arrive with the content as CSS variables |
-| Dashboard cards, settings sections, navigation | JSX |
+| Dashboard cards, settings pages, navigation | The manifests of the UI modules (`app/src/modules/`) |
+
+## 10. Always on, and switchable modules
+
+The core works with every module off: which window is in front, keyboard and mouse input, active / AFK / away, pause, the database with backups, settings, statistics, tray and dashboard.
+
+Four rules belong to the core, because **switching a module off must never make the app less private**:
+
+1. A browser window's title is withheld by default. The browser module can only *add* a confirmed tab. With it off, browser time has no site and no title.
+2. The privacy gate stands before storage and always runs, also with no rules.
+3. Stored time that is marked hidden (possible from phase 6) stays hidden in every query. The filter is in the one place all statistics read from.
+4. If a rule can't be read (for example, decryption fails), its time becomes "Private time". It is never stored in clear.
+
+Privacy therefore has no switch (SPEC §6.7).
+
+| Module | Needs | Uses if on | When off, this stops | Leaves the UI | Old data |
+|---|---|---|---|---|---|
+| **Browser** | – | – | Pipe threads and connections; host registration in HKCU is removed | Extension card, site line in the overlay | Sites stay in all statistics |
+| **Video** | Browser | – | Video no longer counts as passive; the extension is told to stop watching | Its switch is greyed out, with the reason | Passive time stays |
+| **Sound** | – | Browser (sound per tab) | Listening to apps. Sound that a browser tab reports doesn't count either. Background layers stop too | Its options per app | Passive time stays |
+| **Microphone** | – | – | The check whether an app uses the microphone. A call no longer counts as passive, so without input it becomes AFK, in games too | Its options per app | Passive time stays |
+| **Fullscreen** | – | – | The fullscreen check | Its options per app | Passive time stays |
+| **Gamepad** | – | – | Polling | – | Nothing of its own |
+| **Background layers** | Sound | Browser (tabs) | Listing other windows; both layers | Background card, for ranges without such data | Shown for past days |
+| **Overlay** | – | Browser (site line) | Hotkey, windows, session tracking | Its settings, apart from the switch | Nothing stored |
+
+Categories and reports (phase 7) become modules too; reports need nothing and use categories.
+
+Sound and Microphone are independent: a call counts with Sound off, and music counts with Microphone off. **Needs** is strict: without it the module is off. **Uses** is optional.
+
+### Switching
+
+The table is `tracker-base/src/modules.rs`. What the owner chose (`modules.<id>`; the overlay keeps `overlay.enabled`) and what is in effect are separate: switching the browser off also stops video, and switching it on again brings video back if it was on. One pure function computes the set in effect.
+
+```mermaid
+sequenceDiagram
+  participant UI as Settings
+  participant H as Module host (shell, modules.rs)
+  participant S as Sampler
+  participant E as Collector
+  UI->>H: modules_set(background, off)
+  H->>H: store the choice, compute what is in effect
+  H->>S: the new set, read at the next tick
+  H->>H: stop or start services (browser)
+  S->>E: Heartbeat, which carries the set
+  E->>E: end the open time of a module that is off
+  H-->>UI: the rows of the page
+```
+
+The set that was in effect **when a sample was taken** decides about it, so a switch never rewrites earlier time. This covers pending time too.
+
+### How a module plugs in
+
+| Way in | Job | Used by |
+|---|---|---|
+| A bit in `Heartbeat::signals` | Its signal, read on the sampler thread (`tracker-win`, `passive.rs`); a module that is off makes no Windows call | Sound, microphone, fullscreen; gamepad and background layers add their own fields |
+| `Stage` (trait) | Adds to the *draft* of a sample | Browser, video, background |
+| The host's `apply` | Starts and stops threads and registry keys | Browser, video; the overlay has its own switch |
+| A row of the table | Name, needs, uses, setting | All |
+
+Stages write names (exe, title, site, URL) into a `Draft`. Only the privacy gate turns it into `Cleared` names, whose fields are private, and the dictionary accepts nothing else: **a stage that skips the gate doesn't compile.**
+
+## 11. Seams for later, not built
+
+- **Plugins.** `Draft`, heartbeat and stage results are plain data without pointers into our code, so a sandboxed WASM stage can be one more implementation of `Stage`. It would run before the gate, with a time limit and no network. The closed lists (states, layers, block names) stay closed until then.
+- **Dashboard as a grid.** Each card in a manifest has an id, a component and its own query. A grid only needs to store positions by id.
+- **Generated settings page.** The settings table already holds type, limits and default. Labels and help texts are what is missing.

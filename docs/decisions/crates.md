@@ -37,7 +37,7 @@ Build time was no reason for or against: after a change in the collector, checki
 - More files that describe packages.
 - A new connection between two crates needs the owner's OK.
 
-**Recorded in:** `docs/TARGET-ARCHITECTURE.md` §5, §6 and §9.
+**Recorded in:** `docs/ARCHITECTURE.md` §2; the options compared: §5, §6 and §9 of `docs/TARGET-ARCHITECTURE.md` (removed in R.19.3, in git history).
 
 ## Read next
 

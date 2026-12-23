@@ -1,6 +1,6 @@
 # crates
 
-The libraries with all logic. What each holds and may use: `docs/ARCHITECTURE.md` §2, `docs/TARGET-ARCHITECTURE.md` §5.
+The libraries with all logic. What each holds and may use: `docs/ARCHITECTURE.md` §2.
 
 - **The walls are the manifests.** A new dependency between our crates needs the owner's OK. The engine knows no Win32 and no statistics; `native-host` uses only `tracker-browser`.
 - **Win32 and `unsafe` only in `tracker-win`;** the other crates forbid `unsafe`. What a value means is decided in `tracker-signals` or the engine, from plain structs and a `Clock`.

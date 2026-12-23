@@ -1,4 +1,4 @@
-//! The modules that can be switched off (`docs/TARGET-ARCHITECTURE.md` §3,
+//! The modules that can be switched off (`docs/ARCHITECTURE.md` §10,
 //! task R.15.2): the table with what each needs and uses, the function that
 //! says which are in effect, and the order of switching. Plain values only;
 //! the settings and the services that start and stop are elsewhere.

@@ -5,7 +5,7 @@ A personal Windows desktop app (10/11) that tracks focused attention (apps, brow
 **Stack:** Rust 2024 (`crates/`, `native-host`), Tauri 2 (`app/src-tauri`), React 19 + TypeScript + Vite (`app/src`, `pnpm`), a Chromium MV3 extension in plain JS (`browser-extension`). `devtools/` is not shipped.
 
 ## Where things are
-- `docs/SPEC.md`: what the app does, the source of truth: the core, and a table of which file in `docs/spec/` holds which section (§). Read only the part you need. `docs/TASKS.md`: tasks and the handoff note. `docs/ARCHITECTURE.md`: how the code is built today; `docs/TARGET-ARCHITECTURE.md`: where it is going.
+- `docs/SPEC.md`: what the app does, the source of truth: the core, and a table of which file in `docs/spec/` holds which section (§). Read only the part you need. `docs/TASKS.md`: tasks and the handoff note. `docs/ARCHITECTURE.md`: how the code is built today.
 - `docs/QUALITY.md`: code rules, limits, checks, hooks. `docs/AUDIT.md`: known problems by ID.
 - `docs/IDEAS.md`: the owner's ideas for later, not tasks; never build from it.
 - `docs/DESIGN.md`: design system. `docs/RELEASE.md`: release steps. `docs/PERF.md`: measurements.

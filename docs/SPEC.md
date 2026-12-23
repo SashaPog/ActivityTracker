@@ -70,7 +70,7 @@ The crates, folders and what may use what: `docs/ARCHITECTURE.md` §2 and §3.
 ### 1.2 Modules (planned)
 
 - **The core is always on:** window in front, input, active / AFK / away, pause, database and backups, settings, statistics, tray, dashboard, and the privacy gate before storage.
-- **Modules can be switched off while the app runs:** Browser, Video, Sound, Microphone, Fullscreen, Gamepad, Background layers, Overlay, Privacy; once they exist also Categories and Reports. Table and design: `docs/TARGET-ARCHITECTURE.md` §3.
+- **Modules can be switched off while the app runs:** Browser, Video, Sound, Microphone, Fullscreen, Gamepad, Background layers, Overlay, Privacy; once they exist also Categories and Reports. Table and design: `docs/ARCHITECTURE.md` §10.
 - **Off means:** nothing of the module runs and it records nothing new. Its old data is kept and shown. (Categories and reports are hidden instead.)
 - **Needs:** Video needs Browser, Background needs Sound. Without what it needs a module is off; the owner's own choice is kept and works again later.
 - **Sound and Microphone** are separate. Sound off: no app sound and no tab sound counts as passive. Microphone off: a call doesn't.

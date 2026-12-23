@@ -1,6 +1,6 @@
 //! The passive signals for the sampler: sound, microphone, fullscreen,
 //! gamepad, and the apps that are heard beside the one in front. Each
-//! belongs to a module (`docs/TARGET-ARCHITECTURE.md` §3); one that is off
+//! belongs to a module (`docs/ARCHITECTURE.md` §10); one that is off
 //! makes no call to Windows and sets no bit.
 
 use std::sync::Arc;
