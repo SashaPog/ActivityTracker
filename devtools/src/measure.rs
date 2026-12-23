@@ -94,7 +94,14 @@ fn median(mut f: impl FnMut() -> Result<()>) -> Result<Duration> {
         times.push(t.elapsed());
     }
     times.sort();
-    Ok(times[RUNS / 2])
+    Ok(times.get(RUNS / 2).copied().unwrap_or_default())
+}
+
+/// Each query's name and median time, in the order they are printed.
+type Times = Vec<(String, Duration)>;
+
+fn timed(name: &str, f: impl FnMut() -> Result<()>) -> Result<(String, Duration)> {
+    Ok((name.to_owned(), median(f)?))
 }
 
 /// The last stored `main` row with an app, as what is in front.
@@ -152,84 +159,64 @@ fn dashboard(conn: &Connection, day: TimeRange) -> Result<()> {
     Ok(())
 }
 
-/// Times every query for the newest day, one in the middle and the first.
-pub fn measure(conn: &mut Connection) -> Result<Vec<(String, Duration)>> {
-    let hour = tracker_store::settings::DAY_START_HOUR.read(conn)?;
-    let range_of = |ms: i64| day_range(&Local, day_of(&Local, ms, hour)?, hour);
-    let (key, settled) = front(conn)?;
-    let today = range_of(settled)?;
-    let mut out: Vec<(String, Duration)> = Vec::new();
-    let c: &Connection = conn;
+/// Ten overlay ticks: the first after a write queries, the others reuse it.
+fn overlay_ticks(c: &Connection, key: SampleKey, settled: i64) -> Result<()> {
+    let mut cache = StoredCache::default();
+    for s in 1..=10 {
+        let snap = snapshot(key, settled, s * 1000);
+        overlay_data(c, &Local, &snap, None, &mut cache)?;
+    }
+    Ok(())
+}
 
-    let ten_seconds = median(|| {
-        // The first tick after a write queries, the others reuse it.
-        let mut cache = StoredCache::default();
-        for s in 1..=10 {
-            let snap = snapshot(key, settled, s * 1000);
-            overlay_data(c, &Local, &snap, None, &mut cache)?;
-        }
-        Ok(())
-    })?;
-    out.push(("overlay, 10 ticks between two writes".into(), ten_seconds));
-    out.push((
-        "dashboard refresh, today".into(),
-        median(|| dashboard(c, today))?,
-    ));
-    let one = |f: &dyn Fn() -> Result<()>| median(f);
-    out.push((
-        "  summary".into(),
-        one(&|| stats::stats_summary(c, today).map(drop))?,
-    ));
-    out.push((
-        "  blocks".into(),
-        one(&|| stats::stats_blocks(c, today).map(drop))?,
-    ));
-    out.push((
-        "  sites".into(),
-        one(&|| stats::stats_top(c, today, Block::Browser, 20).map(drop))?,
-    ));
-    out.push((
-        "  strip".into(),
-        one(&|| stats::day_strip(c, today).map(drop))?,
-    ));
-    out.push((
-        "  background".into(),
-        one(&|| stats::stats_background(c, today).map(drop))?,
-    ));
-    out.push((
-        "detail of one row, today".into(),
-        one(&|| {
-            stats::stats_block_detail(c, today, Block::Browser, &TopKey::NoSite, 20).map(drop)
+/// The overlay, the whole dashboard of today and then its parts.
+fn today_times(c: &Connection, key: SampleKey, settled: i64, today: TimeRange) -> Result<Times> {
+    let detail =
+        || stats::stats_block_detail(c, today, Block::Browser, &TopKey::NoSite, 20).map(drop);
+    Ok(vec![
+        timed("overlay, 10 ticks between two writes", || {
+            overlay_ticks(c, key, settled)
         })?,
-    ));
+        timed("dashboard refresh, today", || dashboard(c, today))?,
+        timed("  summary", || stats::stats_summary(c, today).map(drop))?,
+        timed("  blocks", || stats::stats_blocks(c, today).map(drop))?,
+        timed("  sites", || {
+            stats::stats_top(c, today, Block::Browser, 20).map(drop)
+        })?,
+        timed("  strip", || stats::day_strip(c, today).map(drop))?,
+        timed("  background", || {
+            stats::stats_background(c, today).map(drop)
+        })?,
+        timed("detail of one row, today", detail)?,
+    ])
+}
+
+/// Older days and a long range, which grow with the history.
+fn history_times(c: &Connection, today: TimeRange, range_of: DayOf) -> Result<Times> {
     let s = size(c)?;
     let middle = range_of(s.first_ms + (s.last_ms - s.first_ms) / 2)?;
-    out.push((
-        "dashboard, a day in the middle".into(),
-        median(|| dashboard(c, middle))?,
-    ));
     let first = range_of(s.first_ms)?;
-    out.push((
-        "dashboard, the first day".into(),
-        median(|| dashboard(c, first))?,
-    ));
     let month = TimeRange {
         from_ms: today.to_ms - 30 * DAY_MS,
         to_ms: today.to_ms,
     };
-    out.push((
-        "blocks, last 30 days".into(),
-        one(&|| stats::stats_blocks(c, month).map(drop))?,
-    ));
+    Ok(vec![
+        timed("dashboard, a day in the middle", || dashboard(c, middle))?,
+        timed("dashboard, the first day", || dashboard(c, first))?,
+        timed("blocks, last 30 days", || {
+            stats::stats_blocks(c, month).map(drop)
+        })?,
+    ])
+}
 
-    // Writes: rolled back, so every run sees the same data.
-    let cut = median(|| {
+/// Writes: rolled back, so every run sees the same data.
+fn write_times(conn: &mut Connection, key: SampleKey, settled: i64) -> Result<Times> {
+    let cut = timed("idle rewrite (cut 3 min)", || {
         let tx = conn.transaction()?;
         tracker_store::cut_range(&tx, Layer::Main, settled - 180_000, settled)?;
         Ok(tx.rollback()?)
     })?;
-    out.push(("idle rewrite (cut 3 min)".into(), cut));
-    let insert = median(|| {
+    let insert = timed("1,000 new rows", || {
         let tx = conn.transaction()?;
         for i in 0..1000 {
             tx.prepare_cached(
@@ -239,7 +226,21 @@ pub fn measure(conn: &mut Connection) -> Result<Vec<(String, Duration)>> {
         }
         Ok(tx.rollback()?)
     })?;
-    out.push(("1,000 new rows".into(), insert));
+    Ok(vec![cut, insert])
+}
+
+/// The local day that holds a moment.
+type DayOf<'a> = &'a dyn Fn(i64) -> Result<TimeRange>;
+
+/// Times every query for the newest day, one in the middle and the first.
+pub fn measure(conn: &mut Connection) -> Result<Times> {
+    let hour = tracker_store::settings::DAY_START_HOUR.read(conn)?;
+    let range_of = |ms: i64| Ok(day_range(&Local, day_of(&Local, ms, hour)?, hour)?);
+    let (key, settled) = front(conn)?;
+    let today = range_of(settled)?;
+    let mut out = today_times(conn, key, settled, today)?;
+    out.extend(history_times(conn, today, &range_of)?);
+    out.extend(write_times(conn, key, settled)?);
     Ok(out)
 }
 

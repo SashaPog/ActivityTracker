@@ -137,69 +137,82 @@ function otherParts() {
   return parts;
 }
 
+/** @typedef {{name: string, version: string, authors: string[], license: string | null, repository: string | null, manifest_path: string}} Crate */
+/** @typedef {{id: string, text: string, source_path: string | null, used_by: {crate: Crate}[]}} License */
+
 /**
- * The texts of the crates in both programs, from cargo-about. Where it found
- * no text in a crate it gives the license's blank form; then the crate's own
- * files are used, or the form is filled in with the authors.
+ * What cargo-about finds for the program in `dir`.
+ * @param {string} dir
+ * @returns {License[]}
+ */
+function aboutLicenses(dir) {
+  // cargo-about refuses to write to a pipe on Windows.
+  const out = mkdtempSync(join(tmpdir(), "licenses-"));
+  const file = join(out, "about.json");
+  run(
+    "cargo",
+    [
+      "about generate --offline --locked --fail --format json",
+      `-c about.toml -m ${dir}/Cargo.toml -o "${file}"`,
+    ],
+    root,
+  );
+  const about = /** @type {{licenses: License[]}} */ (JSON.parse(read(file)));
+  rmSync(out, { recursive: true });
+  return about.licenses;
+}
+
+/**
+ * The license's blank form with the crate's authors filled in.
+ * @param {string} form
+ * @param {Crate} crate
+ */
+function filledIn(form, crate) {
+  const who =
+    crate.authors.map((a) => a.replace(/\s*<.*>/, "")).join(", ") ||
+    `the authors of ${crate.name}`;
+  return form.replace(/(Copyright \(c\)) <year>.*/i, `$1 ${who}`);
+}
+
+/**
+ * The texts of one license of one crate, its notice files first. Where
+ * cargo-about found no text in the crate, `license.text` is the blank form;
+ * then the crate's own files are used, or the form is filled in.
+ * @param {License} license
+ * @param {Crate} crate
+ * @returns {Text[]}
+ */
+function textsOf({ id, text, source_path }, crate) {
+  const component = {
+    name: crate.name,
+    version: crate.version,
+    license: crate.license ?? id,
+    url: crate.repository ?? `https://crates.io/crates/${crate.name}`,
+  };
+  const files = licenseFiles(dirname(crate.manifest_path));
+  const isNotice = (/** @type {string} */ f) => /notice[^/\\]*$/i.test(f);
+  const notices = files
+    .filter(isNotice)
+    .map((f) => ({ id: "Notice", text: read(f), component }));
+  if (source_path !== null) return [...notices, { id, text, component }];
+  const own = files.filter((f) => !isNotice(f));
+  const short = id.split("-")[0]?.toLowerCase() ?? id;
+  const named = own.filter((f) => f.toLowerCase().endsWith(short));
+  const chosen = named.length > 0 ? named : own;
+  const found = chosen.length > 0 ? chosen.map(read) : [filledIn(text, crate)];
+  return [...notices, ...found.map((t) => ({ id, text: t, component }))];
+}
+
+/**
+ * The texts of the crates in both programs.
  * @returns {Text[]}
  */
 function crateTexts() {
-  /** @typedef {{name: string, version: string, authors: string[], license: string | null, repository: string | null, manifest_path: string}} Crate */
-  /** @typedef {{id: string, text: string, source_path: string | null, used_by: {crate: Crate}[]}} License */
-  /** @type {Text[]} */
-  const texts = [];
-  for (const dir of CRATES) {
-    // cargo-about refuses to write to a pipe on Windows.
-    const out = mkdtempSync(join(tmpdir(), "licenses-"));
-    const file = join(out, "about.json");
-    run(
-      "cargo",
-      [
-        "about generate --offline --locked --fail --format json",
-        `-c about.toml -m ${dir}/Cargo.toml -o "${file}"`,
-      ],
-      root,
-    );
-    const about = /** @type {{licenses: License[]}} */ (JSON.parse(read(file)));
-    rmSync(out, { recursive: true });
-    for (const { id, text, source_path, used_by } of about.licenses) {
-      for (const { crate } of used_by) {
-        if (OWN.test(crate.name)) continue;
-        const component = {
-          name: crate.name,
-          version: crate.version,
-          license: crate.license ?? id,
-          url: crate.repository ?? `https://crates.io/crates/${crate.name}`,
-        };
-        const files = licenseFiles(dirname(crate.manifest_path));
-        const notices = files.filter((f) => /notice[^/\\]*$/i.test(f));
-        for (const f of notices) {
-          texts.push({ id: "Notice", text: read(f), component });
-        }
-        if (source_path !== null) {
-          texts.push({ id, text, component });
-          continue;
-        }
-        const own = files.filter((f) => !notices.includes(f));
-        const short = id.split("-")[0]?.toLowerCase() ?? id;
-        const named = own.filter((f) => f.toLowerCase().endsWith(short));
-        const chosen = named.length > 0 ? named : own;
-        if (chosen.length > 0) {
-          for (const f of chosen) texts.push({ id, text: read(f), component });
-          continue;
-        }
-        const who =
-          crate.authors.map((a) => a.replace(/\s*<.*>/, "")).join(", ") ||
-          `the authors of ${crate.name}`;
-        texts.push({
-          id,
-          text: text.replace(/(Copyright \(c\)) <year>.*/i, `$1 ${who}`),
-          component,
-        });
-      }
-    }
-  }
-  return texts;
+  return CRATES.flatMap(aboutLicenses).flatMap((license) =>
+    license.used_by
+      .filter(({ crate }) => !OWN.test(crate.name))
+      .flatMap(({ crate }) => textsOf(license, crate)),
+  );
 }
 
 /** @param {Component} c */

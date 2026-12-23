@@ -32,13 +32,8 @@
   ],
   "entries": [
     {"rule":"clippy::expect_used","file":"app/src-tauri/src/lib.rs","name":"run","value":1,"audit":"allowed: startup (CLAUDE.md)"},
-    {"rule":"clippy::indexing_slicing","file":"devtools/src/measure.rs","name":"median","value":1,"audit":"R9"},
-    {"rule":"clippy::too_many_lines","file":"devtools/src/measure.rs","name":"measure","value":83,"audit":"S9"},
-    {"rule":"complexity","file":"app/scripts/licenses.mjs","name":"crateTexts","value":15,"audit":"S9"},
     {"rule":"jscpd","file":"crates/tracker-stats/src/strip.rs","name":"day_strip = crates/tracker-stats/src/summary.rs#stats_background","value":13,"audit":"C17"},
     {"rule":"knip/types","file":"app/src/api/index.ts","name":"ErrorCode","value":1,"audit":"C14"},
-    {"rule":"max-depth","file":"app/scripts/licenses.mjs","name":"crateTexts","value":21,"audit":"S9"},
-    {"rule":"sonarjs/cognitive-complexity","file":"app/scripts/licenses.mjs","name":"crateTexts","value":31,"audit":"S9"},
     {"rule":"stylelint/border-radius","file":"app/src/dashboard/timeline.css","name":".day-strip.mini","value":1,"audit":"U7"},
     {"rule":"stylelint/border-radius","file":"app/src/site/site.css","name":".site-tile.small","value":1,"audit":"U7"}
   ]
