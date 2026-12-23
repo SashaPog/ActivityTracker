@@ -79,7 +79,7 @@ setup (`/S`) is safe there: it does not start the app.
 | 4 "Start with Windows" as it was (F.1.2) | passed: the installer's own test, on and off (`release:check`), and on the owner's prod (owner, Dec 23) |
 | 5 setup text followed in a browser, reload reminder | **not checked** as a first setup; the owner reloaded the extension and it works |
 | every module off and on in the installed app | passed (owner, Dec 23) |
-| full `pnpm perf run` (`docs/PERF.md`) | **not run** |
+| full `pnpm perf run` against 0.5.1 (`docs/PERF.md`) | passed, run after the install: nothing over the limits |
 | 6 CHANGELOG | passed |
 | 0.5.0 next to the new code for some hours | passed: Dec 23, 14:22–17:29, 100 rows each; totals by state, app and site equal, apart from 1 s that moved between two apps. No away time in the run |
 

@@ -162,6 +162,31 @@ The numbers with a window open (overlay, dashboard) in the tables before 0.5.1 m
 too low: the owner minimized the app's windows a few times during some of the
 runs.
 
+**Release 0.5.2 (R.19.4), 2026-12-23, against 0.5.1** (the build `step4b`): all
+of the refactor after step 4. Measured after the release was installed. Full
+run, then five runs of ticks and queries (median). The PC was not touched;
+music played in the background. Year-sized data.
+
+| | 0.5.1 | 0.5.2 |
+| --- | --- | --- |
+| Collector tick | 2.7 µs | 2.7 µs |
+| One Win32 sample | 3.3 ms | 3.3 ms |
+| Dashboard refresh, today | 2.8 ms | 2.9 ms |
+| Dashboard, a day in the middle | 1.1 ms | 1.1 ms |
+| Dashboard, the first day | 0.8 ms | 0.8 ms |
+| Blocks, last 30 days | 8.0 ms | 8.4 ms |
+| Detail of one row, today | 0.32 ms | 0.35 ms |
+| Overlay, 10 ticks between two writes | 1.3 ms | 1.3 ms |
+| 1,000 new rows | 9.4 ms | 8.8 ms |
+| Idle in the tray: memory, CPU of one core | 4.1 MB, 0.15 % | 4.3 MB, 0.15 % |
+| Overlay: memory, CPU of the app process | 81 MB, 0.25 % | 80 MB, 0.15 % |
+| Dashboard | 100 MB, 0.20 % | 99 MB, 0.20 % |
+| Dashboard and overlay | 124 MB, 0.41 % | 124 MB, 0.25 % |
+
+Nothing is over the limits. The single first run showed some parts of the
+dashboard refresh 40-80 % slower (sites, strip, blocks); five repeats didn't
+show it again.
+
 ## What each signal costs (task R.15.1, P9, 2026-12-22)
 
 `pnpm perf sources` (release build, i5-11400F, nothing else started). Two
