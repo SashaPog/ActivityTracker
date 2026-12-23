@@ -532,11 +532,11 @@ Then the owner reads the guide (no task).
 
 ## Testing (after release 0.5.2)
 
-- [ ] **T.1 Test plan and long runs** (owner request, Dec 13).
-  - `docs/TESTING.md`: a test plan derived from the guide, and a manual checklist for the owner per feature, grouped so that it can be done in parts, each item with its expected result.
-  - A coverage report, and its gaps filled.
-  - Runs of several hours with a game, video, tab and app switches, sleep and lock; memory and CPU go into `docs/PERF.md` next to the numbers of R.15.1 (P9).
-  - Edge cases: sleep, clock change, a damaged or full database, hundreds of tabs, many profiles, module switches at random moments.
+- [ ] **T.1 Test plan and long runs** (owner request, Dec 13). In four steps:
+  - [x] **T.1.1 Test plan and checklist.** `docs/TESTING.md`: the test plan derived from the guide, and a manual checklist for the owner per feature, grouped so that it can be done in parts, each item with its expected result.
+  - [ ] **T.1.2 Coverage.** A coverage report for Rust and the interface, and its gaps filled.
+  - [ ] **T.1.3 Edge cases:** sleep, clock change, a damaged or full database, hundreds of tabs, many profiles, module switches at random moments.
+  - [ ] **T.1.4 Long runs** of several hours with a game, video, tab and app switches, sleep and lock; memory and CPU go into `docs/PERF.md` next to the numbers of R.15.1 (P9).
 
   *Done when:* each edge case has a test or a recorded manual run; the numbers are compared with the budgets in SPEC §0; every problem found is listed for F.1.
 - [ ] **F.1 Fixes from the tests.** Split into tasks once the results of T.1 and of the owner's checklist are there. Found by the owner before T.1 (0.5.1, Dec 19):
