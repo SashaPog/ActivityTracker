@@ -1,5 +1,6 @@
 //! Tests of the collector over an in-memory database and a fake clock.
 
+mod disk_full;
 mod module_switches;
 mod recorded;
 

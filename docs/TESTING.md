@@ -146,28 +146,37 @@ you saw and about what time. Every problem goes to F.1.
 
 ## Edge cases
 
-Each needs a test or a recorded manual run (task T.1.3).
+Task T.1.3. Each has a test; all run in `pnpm check:all`.
 
-| Case | What must hold |
-| --- | --- |
-| Sleep and wake, also with a lost Windows message | away, no invented active time |
-| Clock set forward and back | no overlapping rows, no day over 24 h |
-| Damaged database | the app says so, changes nothing |
-| Full disk, at start and while running | the app says so or keeps running; no broken rows |
-| Hundreds of tabs | memory and the tick stay within budget |
-| Many browser profiles | each speaks only for its own windows |
-| Module switches at random moments | no crash, no overlap, earlier rows unchanged |
+| Case | What must hold | Tests |
+| --- | --- | --- |
+| Sleep and wake, also with a lost Windows message | away, no invented active time | `case11_…`, `clock_jump_after_resume_…`, `lock_sleep_resume_unlock_…`, the recorded days |
+| Clock set forward and back | no overlapping rows, no day over 24 h | `case12_…`, `clock_jump_back_…`, `case15_main_segments_never_overlap` (random) |
+| Damaged database at start | the app says so, changes nothing | `a_damaged_database_names_the_backups` |
+| Full disk at start | the app says so, changes nothing | `a_failed_backup_is_an_error` |
+| Full disk, or a failing write, while running | the app keeps running, no broken rows | `disk_full.rs`, `a_failed_write_loses_nothing_…` |
+| Hundreds of tabs | only the front tab and the latest list are kept | `hundreds_of_tabs_…`, `a_list_of_tabs_is_cut_…` |
+| Many browser profiles | each speaks only for its own windows | `each_of_many_profiles_…`, `two_profiles_pick_…` |
+| Module switches at random moments | no crash, no overlap, earlier rows unchanged | `module_switches.rs` (random) |
+
+What a full disk does: what can't be written while there is no room stays a
+hole ("No data"), and only the log says so (F.1.5).
 
 ## Long runs
 
-Several hours each, with the installed app, normal use and:
+Task T.1.4. Several hours each, with the installed app, normal use and:
 
 - a game with a gamepad and a voice call,
 - videos and music, many tab and program switches,
 - at least one lock and one sleep.
 
-Note when you started and stopped and what you did, roughly. Afterwards Claude
-checks the log for errors, the rows of that time for gaps and overlaps, and
-puts memory and CPU into `docs/PERF.md` next to the numbers of R.15.1. The
-budgets (SPEC §0): under 50 MB with the dashboard and overlay closed, near-zero
-CPU.
+**Memory and CPU.** In `app/`, before you start: `pnpm longrun watch`. It reads
+only the process counters, once a minute, until Ctrl+C. Note when you started
+and stopped and what you did, roughly. The budgets (SPEC §0): under 50 MB with
+the dashboard and overlay closed, near-zero CPU.
+
+**Rows and log.** Afterwards, on copies only: `pnpm db:copy-prod` (quit the dev
+app first; it replaces the dev database), a copy of prod's `logs\tracker.log`,
+then `pnpm longrun check <db> <log> <start time>`. It lists overlaps, holes over
+a minute, time per state, the log's warnings and errors and the samples. The
+numbers go into `docs/PERF.md` next to those of R.15.1.

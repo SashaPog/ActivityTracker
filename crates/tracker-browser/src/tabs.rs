@@ -657,4 +657,75 @@ mod tests {
             assert_eq!(n.site, tracker_base::web::url::BROWSER_SITE, "{u}");
         }
     }
+
+    /// Edge cases of task T.1.3: hundreds of tabs and many profiles.
+    #[test]
+    fn hundreds_of_tabs_leave_one_front_tab_and_the_latest_list() {
+        let mut tabs = BrowserTabs::default();
+        hello(&mut tabs, 1, "chrome");
+        tabs.note_app("chrome.exe", "c:/chrome.exe", None);
+        for n in 0..1000 {
+            tab(
+                &mut tabs,
+                1,
+                n,
+                &format!("https://a.example/{n}"),
+                &format!("Page {n}"),
+            );
+        }
+        let playing = |from: i64, n: i64| {
+            let tabs: Vec<AudibleTab> = (from..from + n)
+                .map(|tab_id| AudibleTab {
+                    window_id: 1,
+                    tab_id,
+                    url: format!("https://a.example/{tab_id}"),
+                    title: format!("Page {tab_id}"),
+                    audible: true,
+                    video: false,
+                    genre: None,
+                })
+                .collect();
+            BrowserEventKind::Message(ExtMessage::Audible { tabs })
+        };
+        tabs.on_event(&ev(1, 1000, playing(0, 200)));
+        tabs.on_event(&ev(1, 1001, playing(500, 3)));
+        assert_eq!(
+            tabs.playing_tabs(1001).count(),
+            3,
+            "a list replaces the last"
+        );
+        let front = tabs.attribute("chrome.exe", "Page 999 - Google Chrome", 2000);
+        assert_eq!(url_of(front), Some("https://a.example/999"));
+        // An older tab's title matches nothing any more: only the last is kept.
+        let old = tabs.attribute("chrome.exe", "Page 5 - Google Chrome", 60_000);
+        assert_eq!(url_of(old), None);
+    }
+
+    #[test]
+    fn each_of_many_profiles_speaks_for_its_own_window() {
+        let mut tabs = BrowserTabs::default();
+        for conn in 1..=20 {
+            hello(&mut tabs, conn, "chrome");
+            let at = i64::from(u32::try_from(conn).expect("small"));
+            tab(
+                &mut tabs,
+                conn,
+                at,
+                &format!("https://p{conn}.example/"),
+                &format!("Profile {conn};"),
+            );
+        }
+        for conn in 1..=20 {
+            let window = format!("Profile {conn}; - Google Chrome");
+            let front = tabs.attribute("chrome.exe", &window, 3_600_000);
+            assert_eq!(
+                url_of(front),
+                Some(format!("https://p{conn}.example/").as_str())
+            );
+        }
+        for conn in 1..=20 {
+            tabs.on_event(&ev(conn, 100, BrowserEventKind::Disconnected));
+        }
+        assert!(tabs.is_empty(), "a closed profile leaves nothing behind");
+    }
 }
