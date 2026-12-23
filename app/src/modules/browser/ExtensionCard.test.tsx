@@ -1,0 +1,56 @@
+// @vitest-environment jsdom
+import { cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { BrowserExtensionCard } from "./ExtensionCard";
+
+const api = vi.hoisted(() => ({
+  browserStatus: vi.fn(() =>
+    Promise.resolve({
+      extension_id: "abc",
+      app_version: "0.5.2",
+      browsers: [
+        {
+          id: "chrome",
+          name: "Chrome",
+          state: "not_connected",
+          ext_version: "0.5.1",
+          last_message_ms: null,
+          profiles: 1,
+          incognito_allowed: null,
+          host_registered: true,
+        },
+      ],
+      register_error: "denied",
+      extension_dir: "C:\\app\\browser-extension",
+      popup_show_seconds: true,
+    }),
+  ),
+  browserReregister: vi.fn(() => Promise.resolve()),
+  settingsSet: vi.fn(() => Promise.resolve()),
+}));
+vi.mock("../../api", async (importActual) => ({
+  ...(await importActual<typeof import("../../api")>()),
+  ...api,
+}));
+
+afterEach(cleanup);
+
+describe("BrowserExtensionCard", () => {
+  it("asks to reload an old extension and shows a failed registration", async () => {
+    render(<BrowserExtensionCard />);
+    expect(await screen.findByText(/is from another version/)).toBeDefined();
+    expect(screen.getByText(/Last registration failed: denied/)).toBeDefined();
+  });
+
+  it("registers the native host again and saves the popup's seconds", async () => {
+    render(<BrowserExtensionCard />);
+    fireEvent.click(
+      await screen.findByRole("button", { name: "Re-register native host" }),
+    );
+    expect(await screen.findByText("Done.", { exact: false })).toBeDefined();
+    fireEvent.click(screen.getByLabelText(/Show seconds in the popup/));
+    expect(api.settingsSet).toHaveBeenCalledWith({
+      "popup.show_seconds": false,
+    });
+  });
+});

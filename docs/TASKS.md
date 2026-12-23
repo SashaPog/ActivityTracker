@@ -534,7 +534,7 @@ Then the owner reads the guide (no task).
 
 - [ ] **T.1 Test plan and long runs** (owner request, Dec 13). In four steps:
   - [x] **T.1.1 Test plan and checklist.** `docs/TESTING.md`: the test plan derived from the guide, and a manual checklist for the owner per feature, grouped so that it can be done in parts, each item with its expected result.
-  - [ ] **T.1.2 Coverage.** A coverage report for Rust and the interface, and its gaps filled.
+  - [x] **T.1.2 Coverage.** A coverage report for Rust and the interface, and its gaps filled. `docs/QUALITY.md`, Coverage: tests added for the connection of the extension and for the interface parts that decide something; the rest is the edge to Windows and Tauri.
   - [ ] **T.1.3 Edge cases:** sleep, clock change, a damaged or full database, hundreds of tabs, many profiles, module switches at random moments.
   - [ ] **T.1.4 Long runs** of several hours with a game, video, tab and app switches, sleep and lock; memory and CPU go into `docs/PERF.md` next to the numbers of R.15.1 (P9).
 

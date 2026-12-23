@@ -108,6 +108,22 @@ The same step checks one more rule:
 
 It sees only the signature: work with the database, the registry or files also has to go through `commands::blocking`, or it blocks one of Tauri's few async threads.
 
+### Coverage (task T.1.2)
+
+`pnpm coverage:ui` (interface and extension) and `pnpm coverage:rust` (needs
+`cargo install --locked cargo-llvm-cov` and `rustup component add
+llvm-tools-preview`) say which lines the tests run. A report to find untested
+rules, not a check with a limit.
+
+| Lines, Dec 23 | Before T.1.2 | After |
+| --- | --- | --- |
+| Rust | 86 % | 86 % |
+| Interface and extension | 74 % (without the extension) | 86 % |
+
+Most of what Rust's tests don't run is the edge: calls into Windows and Tauri
+(tray, overlay windows, commands, the start steps) and the measuring tools in
+`devtools/`. The manual checklist in `docs/TESTING.md` covers the edge.
+
 ### Types shared by Rust and the UI
 
 `app/src/api/generated.ts` holds the TypeScript types of everything commands take or return and events carry. `ts-rs` makes them from the Rust types, names and comments included; it is a test dependency and doesn't ship. A Rust test (`ts_types.rs`) fails while the file is out of date, and after `pnpm types:update` the typecheck shows each place in the UI that no longer fits. The other code rules don't apply to the file.

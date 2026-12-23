@@ -1,0 +1,87 @@
+// @vitest-environment jsdom
+import { cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import type { TopEntry } from "../api";
+import { DashboardViewProvider } from "./DashboardView";
+import { DetailedRow } from "./DetailedRow";
+
+const api = vi.hoisted(() => ({
+  statsBlockDetail: vi.fn(() =>
+    Promise.resolve({
+      range: { from_ms: 0, to_ms: 1 },
+      entries: [
+        {
+          title: "notes.txt",
+          url: null,
+          active_ms: 60_000,
+          passive_ms: 0,
+          afk_ms: 0,
+          used_ms: 60_000,
+        },
+      ],
+      total: 1,
+    }),
+  ),
+  onLive: vi.fn(() => Promise.resolve(() => undefined)),
+  liveNow: vi.fn(() => Promise.resolve(null)),
+}));
+vi.mock("../api", async (importActual) => ({
+  ...(await importActual<typeof import("../api")>()),
+  ...api,
+}));
+
+afterEach(cleanup);
+
+const entry: TopEntry = {
+  id: "app:1",
+  key: { type: "app", id: 1 },
+  name: "Notepad",
+  exe_name: "notepad.exe",
+  active_ms: 120_000,
+  passive_ms: 0,
+  afk_ms: 60_000,
+  used_ms: 180_000,
+};
+
+const row = (block: "apps" | "games") => (
+  <ul>
+    <DetailedRow
+      block={block}
+      entry={entry}
+      label="Notepad"
+      tile={null}
+      pct={50}
+      nowPage={undefined}
+    />
+  </ul>
+);
+
+describe("DetailedRow", () => {
+  it("shows played and AFK time for a game, which does not open", () => {
+    const view = render(row("games"));
+    expect(view.container.textContent).toContain("played");
+    expect(view.container.textContent).toContain("AFK");
+    expect(screen.queryByRole("button")).toBeNull();
+  });
+
+  it("opens an app to its window titles", async () => {
+    render(
+      <DashboardViewProvider
+        value={{
+          kind: "day",
+          day: "2026-12-10",
+          isToday: false,
+          seconds: true,
+          detailed: true,
+        }}
+      >
+        {row("apps")}
+      </DashboardViewProvider>,
+    );
+    fireEvent.click(screen.getByLabelText("Show window titles of Notepad"));
+    expect(await screen.findByText("notes.txt")).toBeDefined();
+    expect(
+      screen.getByLabelText("Hide window titles of Notepad"),
+    ).toBeDefined();
+  });
+});
