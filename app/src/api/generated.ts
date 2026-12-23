@@ -336,7 +336,13 @@ show_seconds: boolean,
  * The narrowest and widest panel in logical px; the window is as wide
  * as the widest. They become CSS variables (task R.18.2).
  */
-panel_min: number, panel_max: number, widgets: Array<WidgetPayload>, };
+panel_min: number, panel_max: number, 
+/**
+ * Gap between stacked panels, and in Move mode how far the panels sit
+ * inside the dashed frame and how tall the Done / Cancel bar is (with
+ * its gap), in logical px. All become CSS variables.
+ */
+stack_gap: number, move_inset: number, move_bar: number, widgets: Array<WidgetPayload>, };
 
 /**
  * A corner preset or a position saved by Move mode: the top-left offset in
@@ -533,7 +539,12 @@ export type WidgetPayload = { id: string,
  * The keys of its items that are on (a row keeps its room when it has
  * nothing to show).
  */
-on: Array<string>, label: NowLabel | null, site: string | null, state: FocusState | null, session_ms: number | null, session_afk_ms: number | null, bar: TodayStates | null, 
+on: Array<string>, 
+/**
+ * The panel's height in logical px: the window is sized from the same
+ * number.
+ */
+height: number, label: NowLabel | null, site: string | null, state: FocusState | null, session_ms: number | null, session_afk_ms: number | null, bar: TodayStates | null, 
 /**
  * Today's used and AFK time.
  */

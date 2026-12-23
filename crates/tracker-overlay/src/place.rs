@@ -18,9 +18,18 @@ pub const PANEL_MIN_WIDTH: u32 = 236;
 pub const MARGIN: u32 = 16;
 /// Gap between stacked panels, logical px.
 pub const STACK_GAP: u32 = 8;
-/// The Done / Cancel bar shown in Move mode, logical px.
+/// The Done / Cancel bar shown in Move mode, logical px, with the gap above it.
 pub const MOVE_BAR: u32 = 36;
+/// In Move mode the panels sit this far inside the window's dashed frame,
+/// on every side, logical px (the frame's line and the room around the
+/// panels). The window grows by it; it is not part of the panels.
+pub const MOVE_INSET: u32 = 6;
+/// Space between a panel's edge and its rows, logical px.
 const PAD: u32 = 12;
+/// A panel's border line, logical px; it counts in the panel's height.
+const BORDER: u32 = 1;
+/// Border and padding together.
+const EDGE: u32 = PAD + BORDER;
 /// A panel with no item on still shows the widget's name in one row.
 const EMPTY_ROW: u32 = 18;
 
@@ -73,17 +82,17 @@ pub struct PanelPlan {
 
 fn rows_height(rows: &[u32], gap: u32) -> u32 {
     if rows.is_empty() {
-        return 2 * PAD + EMPTY_ROW;
+        return 2 * EDGE + EMPTY_ROW;
     }
     let n = u32::try_from(rows.len()).unwrap_or(0);
-    2 * PAD + rows.iter().sum::<u32>() + gap * (n - 1)
+    2 * EDGE + rows.iter().sum::<u32>() + gap * (n - 1)
 }
 
 /// One widget's panel size in logical px. Rows that come and go (the game
 /// line) keep their room.
 pub fn widget_size(id: &str, w: &Widgets) -> (u32, u32) {
     let (Some(d), Some(widget)) = (def(id), w.get(id)) else {
-        return (WIDTH, 2 * PAD + EMPTY_ROW);
+        return (WIDTH, 2 * EDGE + EMPTY_ROW);
     };
     let h = match d.shape {
         Shape::Fixed(h) => h,
@@ -100,7 +109,8 @@ pub fn widget_size(id: &str, w: &Widgets) -> (u32, u32) {
     (WIDTH, h)
 }
 
-/// The size of a window stacking `ids` (logical px), with the Move bar.
+/// The size of a window stacking `ids` (logical px), with the Move frame and
+/// bar.
 pub fn stack_size(ids: &[&str], w: &Widgets, move_mode: bool) -> (u32, u32) {
     let mut h = 0;
     for (n, &id) in ids.iter().enumerate() {
@@ -109,10 +119,12 @@ pub fn stack_size(ids: &[&str], w: &Widgets, move_mode: bool) -> (u32, u32) {
         }
         h += widget_size(id, w).1;
     }
-    (
-        WIDTH,
-        h.max(EMPTY_ROW) + if move_mode { MOVE_BAR } else { 0 },
-    )
+    let h = h.max(EMPTY_ROW);
+    if move_mode {
+        (WIDTH + 2 * MOVE_INSET, h + 2 * MOVE_INSET + MOVE_BAR)
+    } else {
+        (WIDTH, h)
+    }
 }
 
 fn scaled(v: u32, scale: f64) -> u32 {
@@ -316,9 +328,13 @@ fn plan_separate(
 /// that monitor's work area, clamped so the whole window is on it.
 pub fn custom_position(monitors: &[Monitor], rect: &Rect) -> Option<Position> {
     let m = monitor_of(monitors, Some(rect))?;
-    let w = u32::try_from(rect.right - rect.left).unwrap_or(0);
-    let h = u32::try_from(rect.bottom - rect.top).unwrap_or(0);
-    let (x, y) = clamp_into(&m.work, rect.left, rect.top, w, h);
+    // The panels are `MOVE_INSET` inside the moving window, which has the
+    // bar below them: what lands is where they are now.
+    let inset = to_i32(scaled(MOVE_INSET, m.scale));
+    let bar = to_i32(scaled(MOVE_BAR, m.scale));
+    let w = u32::try_from(rect.right - rect.left - 2 * inset).unwrap_or(0);
+    let h = u32::try_from(rect.bottom - rect.top - 2 * inset - bar).unwrap_or(0);
+    let (x, y) = clamp_into(&m.work, rect.left + inset, rect.top + inset, w, h);
     Some(Position::Custom {
         monitor: m.name.clone(),
         x: x - m.work.left,
@@ -384,28 +400,30 @@ mod tests {
     #[test]
     fn sizes_follow_items() {
         let w = Widgets::default();
+        // The padding and the 1 px border on both sides are 26.
         assert_eq!(widget_size("pill", &w), (300, 34));
         assert_eq!(
             widget_size("card", &w),
-            (300, 24 + 18 + 24 + 5 + 16 + 16 + 16 + 5 * 9)
+            (300, 26 + 18 + 24 + 5 + 16 + 16 + 16 + 5 * 9)
         );
         assert_eq!(
             widget_size("blocks", &w),
-            (300, 24 + 18 + 3 * 23 + 16 + 4 * 8)
+            (300, 26 + 18 + 3 * 23 + 16 + 4 * 8)
         );
         let mut few = w.clone();
         let card = few.get_mut("card").expect("card");
         for key in ["state", "bar", "today", "app_today"] {
             card.set_item(key, false);
         }
-        assert_eq!(widget_size("card", &few), (300, 24 + 24));
+        assert_eq!(widget_size("card", &few), (300, 26 + 24));
         few.get_mut("card")
             .expect("card")
             .set_item("session", false);
-        assert_eq!(widget_size("card", &few), (300, 24 + 18), "name row");
-        let stack = stack_size(&["pill", "card"], &w, true);
-        assert_eq!(stack, (300, 34 + 8 + 164 + 36));
-        assert_eq!(widget_size("nope", &w), (300, 24 + 18), "unknown: one row");
+        assert_eq!(widget_size("card", &few), (300, 26 + 18), "name row");
+        assert_eq!(stack_size(&["pill", "card"], &w, false).1, 34 + 8 + 166);
+        let moving = stack_size(&["pill", "card"], &w, true);
+        assert_eq!(moving, (312, 34 + 8 + 166 + 12 + 36), "frame and bar");
+        assert_eq!(widget_size("nope", &w), (300, 26 + 18), "unknown: one row");
     }
 
     #[test]
@@ -508,28 +526,31 @@ mod tests {
         assert!(!plans[2].align_right);
         // Move mode adds the bar to every panel.
         let moving = plan_all(&s, true);
-        assert_eq!(moving[1].placement.height, 34 + MOVE_BAR);
+        assert_eq!(moving[1].placement.height, 34 + 2 * MOVE_INSET + MOVE_BAR);
     }
 
     #[test]
     fn a_dragged_window_becomes_a_custom_position() {
         let m = monitors();
-        let pos = custom_position(&m, &rect(2100, 50, 2454, 200)).expect("pos");
+        // A 312×148 window (a 300×100 panel in the Move frame and bar) on D2
+        // at 150 %: the panel is 9 px inside it.
+        let pos = custom_position(&m, &rect(2100, 50, 2568, 272)).expect("pos");
         assert_eq!(
             pos,
             Position::Custom {
                 monitor: "D2".into(),
-                x: 180,
-                y: 50
+                x: 189,
+                y: 59
             }
         );
-        let pos = custom_position(&m, &rect(-100, 500, 136, 600)).expect("pos");
+        // Dragged past the left edge: the panel is clamped onto the monitor.
+        let pos = custom_position(&m, &rect(-100, 500, 212, 648)).expect("pos");
         assert_eq!(
             pos,
             Position::Custom {
                 monitor: "D1".into(),
                 x: 0,
-                y: 500
+                y: 506
             }
         );
     }

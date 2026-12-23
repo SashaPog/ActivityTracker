@@ -4,7 +4,9 @@
 use serde::Serialize;
 use tracker_base::model::State;
 use tracker_base::modules::ModuleSet;
-use tracker_overlay::place::{PANEL_MIN_WIDTH, WIDTH};
+use tracker_overlay::place::{
+    MOVE_BAR, MOVE_INSET, PANEL_MIN_WIDTH, STACK_GAP, WIDTH, widget_size,
+};
 use tracker_overlay::{
     self as core, AppLine, Content, OverlayData, OverlaySettings, Panel, PanelPlan, Widgets,
 };
@@ -117,6 +119,9 @@ pub(crate) struct WidgetDto {
     /// The keys of its items that are on (a row keeps its room when it has
     /// nothing to show).
     on: Vec<&'static str>,
+    /// The panel's height in logical px: the window is sized from the same
+    /// number.
+    height: u32,
     #[serde(flatten)]
     header: HeaderDto,
     #[serde(flatten)]
@@ -157,10 +162,11 @@ struct BlockPartsDto {
 }
 
 impl WidgetDto {
-    fn new(id: &'static str, on: Vec<&'static str>, c: Content) -> Self {
+    fn new(id: &'static str, on: Vec<&'static str>, height: u32, c: Content) -> Self {
         Self {
             id,
             on,
+            height,
             header: HeaderDto {
                 label: c.label.map(Into::into),
                 site: c.site,
@@ -194,6 +200,7 @@ fn widget_dto(id: &'static str, w: &Widgets, d: &OverlayData) -> Option<WidgetDt
     Some(WidgetDto::new(
         def.id,
         on,
+        widget_size(id, w).1,
         core::widget_content(def, widget, d),
     ))
 }
@@ -213,6 +220,12 @@ pub(crate) struct OverlayDto {
     /// as the widest. They become CSS variables (task R.18.2).
     panel_min: u32,
     panel_max: u32,
+    /// Gap between stacked panels, and in Move mode how far the panels sit
+    /// inside the dashed frame and how tall the Done / Cancel bar is (with
+    /// its gap), in logical px. All become CSS variables.
+    stack_gap: u32,
+    move_inset: u32,
+    move_bar: u32,
     widgets: Vec<WidgetDto>,
 }
 
@@ -236,6 +249,9 @@ pub(super) fn overlay_dto(
         show_seconds: s.show_seconds,
         panel_min: PANEL_MIN_WIDTH,
         panel_max: WIDTH,
+        stack_gap: STACK_GAP,
+        move_inset: MOVE_INSET,
+        move_bar: MOVE_BAR,
         widgets: p
             .widgets
             .iter()
@@ -287,7 +303,7 @@ mod tests {
     /// A widget's payload: every field `null` unless `set` gives it.
     fn widget_json(set: serde_json::Value) -> serde_json::Value {
         let mut j = json!({
-            "id": null, "on": [], "label": null, "site": null, "state": null,
+            "id": null, "on": [], "height": null, "label": null, "site": null, "state": null,
             "session_ms": null, "session_afk_ms": null, "bar": null, "used_ms": null,
             "afk_ms": null, "browser_ms": null, "games_ms": null, "apps_ms": null,
             "app_line": null
@@ -337,12 +353,15 @@ mod tests {
                 "show_seconds": true,
                 "panel_min": 236,
                 "panel_max": 300,
+                "stack_gap": 8,
+                "move_inset": 6,
+                "move_bar": 36,
                 // Combined: the header and session show once, in the pill;
                 // the card leaves them out (task 4.7.2).
                 "widgets": [
-                    widget_json(json!({"id": "pill", "on": ["app", "session"],
+                    widget_json(json!({"id": "pill", "on": ["app", "session"], "height": 34,
                         "label": {"type": "private"}, "state": "active", "session_ms": 5000})),
-                    widget_json(json!({"id": "card", "on": ["today", "app_today"],
+                    widget_json(json!({"id": "card", "on": ["today", "app_today"], "height": 92,
                         "used_ms": 13, "afk_ms": 2,
                         "app_line": {"label": {"type": "app", "name": "Space Game"}, "game": true,
                                      "used_ms": 7, "afk_ms": 1, "site": null}}))
@@ -353,7 +372,7 @@ mod tests {
         assert_eq!(
             serde_json::to_value(blocks).expect("json"),
             widget_json(
-                json!({"id": "blocks", "on": ["app", "browser", "games", "apps", "today"],
+                json!({"id": "blocks", "on": ["app", "browser", "games", "apps", "today"], "height": 161,
                 "label": {"type": "private"}, "state": "active", "session_ms": 5000,
                 "browser_ms": 3, "games_ms": 4, "apps_ms": 6, "used_ms": 13})
             )

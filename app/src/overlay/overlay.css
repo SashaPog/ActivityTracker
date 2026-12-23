@@ -29,7 +29,7 @@ body {
   box-sizing: border-box;
   display: flex;
   flex-direction: column;
-  gap: var(--space-2);
+  gap: var(--overlay-stack-gap);
 }
 
 /* Panels hug their corner's side of the window. */
@@ -50,7 +50,7 @@ body {
 .ov-stack {
   display: flex;
   flex-direction: column;
-  gap: var(--space-2);
+  gap: var(--overlay-stack-gap);
   width: max-content;
   min-width: var(--overlay-panel-min);
   max-width: var(--overlay-panel-max);
@@ -64,15 +64,25 @@ body {
   align-self: flex-start;
 }
 
+/* Move mode: a dashed frame at the window's edge, the panels a little inside
+   it (the inset is the frame's 2px line and the room; Rust grows the window
+   by it) and the bar at the bottom. */
 .ov-root.moving {
   border: 2px dashed var(--accent);
   border-radius: var(--radius-panel);
+  padding: calc(var(--overlay-move-inset) - 2px);
   justify-content: flex-start;
   cursor: move;
 }
 
+/* Wraps a panel to give it its height from Rust; adds no box. */
+.ov-slot {
+  display: contents;
+}
+
 .ov-panel {
   box-sizing: border-box;
+  height: var(--ov-height);
   background: var(--ov-bg);
   border: 1px solid var(--ov-edge);
   overflow: hidden;
@@ -279,6 +289,8 @@ body {
 /* Move mode */
 
 .ov-move {
+  box-sizing: border-box;
+  height: calc(var(--overlay-move-bar) - var(--overlay-stack-gap));
   align-self: stretch;
   display: flex;
   align-items: center;

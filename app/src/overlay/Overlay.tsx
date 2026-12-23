@@ -1,16 +1,30 @@
 import { useEffect, useState, type CSSProperties } from "react";
 import { getCurrentWindow } from "@tauri-apps/api/window";
-import { onOverlay, overlayMoveEnd, type OverlayPayload } from "../api";
+import {
+  onOverlay,
+  overlayMoveEnd,
+  type OverlayPayload,
+  type WidgetPayload,
+} from "../api";
 import { Seconds } from "./parts";
 import { WIDGET_VIEWS } from "./widgets";
 
+/** The panel's height is Rust's: the window is sized from the same number. */
+function slotStyle(w: WidgetPayload): CSSProperties {
+  return { "--ov-height": `${String(w.height)}px` } as CSSProperties;
+}
+
 /** The numbers Rust sends with the content become CSS variables: the
- * opacity and the panel widths (the window is as wide as the widest). */
+ * opacity, the panel widths (the window is as wide as the widest) and the
+ * gaps and sizes of the stack and of Move mode. */
 function rootStyle(p: OverlayPayload): CSSProperties {
   return {
     "--overlay-opacity": p.opacity,
     "--overlay-panel-min": `${String(p.panel_min)}px`,
     "--overlay-panel-max": `${String(p.panel_max)}px`,
+    "--overlay-stack-gap": `${String(p.stack_gap)}px`,
+    "--overlay-move-inset": `${String(p.move_inset)}px`,
+    "--overlay-move-bar": `${String(p.move_bar)}px`,
   } as CSSProperties;
 }
 
@@ -68,7 +82,11 @@ export function Overlay() {
         <div className="ov-stack">
           {p.widgets.map((w) => {
             const View = WIDGET_VIEWS[w.id];
-            return View ? <View key={w.id} w={w} /> : null;
+            return View ? (
+              <div key={w.id} className="ov-slot" style={slotStyle(w)}>
+                <View w={w} />
+              </div>
+            ) : null;
           })}
         </div>
       </Seconds.Provider>
