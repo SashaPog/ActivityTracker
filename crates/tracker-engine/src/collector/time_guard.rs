@@ -16,6 +16,18 @@ pub const UNKNOWN_AWAY_GAP_MS: i64 = 60_000;
 /// (SPEC §2.3).
 pub const CLOCK_JUMP_MS: u64 = 5000;
 
+/// A jump forward is taken back if the wall clock jumps back by about as much
+/// within this much monotonic time (SPEC §2.3).
+pub const UNDO_WINDOW_MS: i64 = 60 * 60_000;
+
+/// The time recorded from `from_ms` on was stamped by a wrong clock, `by_ms`
+/// ahead of the right one.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct Undo {
+    pub from_ms: i64,
+    pub by_ms: i64,
+}
+
 /// A moment on both clocks.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct Moment {
@@ -81,6 +93,8 @@ pub struct TimeGuard {
     /// The last suspend, for the resume log line that shows whether the
     /// monotonic clock counted the sleep.
     suspended: Option<Moment>,
+    /// The last jump forward, if it can be taken back.
+    ahead: Option<(Moment, Undo)>,
 }
 
 impl TimeGuard {
@@ -139,6 +153,28 @@ impl TimeGuard {
         } else {
             Since::Gap
         }
+    }
+
+    /// Notes the jump by `skew_ms` found at `hb`; the time before it ends at
+    /// `stored_end_ms`. A jump back that cancels a recent one forward says what
+    /// was stamped wrongly.
+    ///
+    /// Not if the earlier time already reaches into the new clock (a system
+    /// event came first): moving the later time back would overlap it.
+    pub fn note_jump(&mut self, hb: &Heartbeat, skew_ms: i64, stored_end_ms: i64) -> Option<Undo> {
+        let now = Moment::from(hb);
+        let ahead = self.ahead.take();
+        if skew_ms > 0 {
+            let by_ms = skew_ms.min(now.ts_ms.saturating_sub(stored_end_ms));
+            let from_ms = now.ts_ms;
+            let clear = skew_ms - by_ms <= CLOCK_JUMP_MS.cast_signed();
+            self.ahead = clear.then_some((now, Undo { from_ms, by_ms }));
+            return None;
+        }
+        let (since, undo) = ahead?;
+        let cancels = undo.by_ms.saturating_add(skew_ms).unsigned_abs() <= CLOCK_JUMP_MS;
+        let recent = since.mono_until(now) <= UNDO_WINDOW_MS;
+        (cancels && recent).then_some(undo)
     }
 }
 
@@ -221,9 +257,9 @@ mod tests {
     fn clocks_that_disagree_by_more_than_5_s_are_a_jump() {
         assert_eq!(after_start(None, &hb(6000, 1000)), Since::Steady);
         let forward = after_start(None, &hb(6001, 1000));
-        assert_eq!(forward, Since::ClockJump { skew_ms: 5001 });
+        assert_eq!(forward, jump(5001));
         let back = after_start(None, &hb(-9000, 1000));
-        assert_eq!(back, Since::ClockJump { skew_ms: -10_000 });
+        assert_eq!(back, jump(-10_000));
     }
 
     #[test]
@@ -232,7 +268,38 @@ mod tests {
         // clock went back 10 s: both clocks agree again over the whole hole.
         let resume = Some(at(10_500, 500));
         let since = after_start(resume, &hb(1000, 1000));
-        assert_eq!(since, Since::ClockJump { skew_ms: -10_000 });
+        assert_eq!(since, jump(-10_000));
+    }
+
+    fn jump(skew_ms: i64) -> Since {
+        Since::ClockJump { skew_ms }
+    }
+
+    const H: i64 = 3_600_000;
+
+    /// What a guard says when the clock goes an hour ahead and, `after`
+    /// monotonic ms later, back by `back`; before the first jump, time was
+    /// stored up to `stored_end`.
+    fn there_and_back(after: u64, back: i64, stored_end: i64) -> Option<Undo> {
+        let mut guard = TimeGuard::default();
+        let ahead = hb(H + 1000, 1000);
+        assert_eq!(guard.note_jump(&ahead, H, T0 + stored_end), None);
+        let wall = H + 1000 + i64::try_from(after).expect("ms") - back;
+        guard.note_jump(&hb(wall, 1000 + after), -back, i64::MIN)
+    }
+
+    #[test]
+    fn a_jump_back_that_cancels_a_recent_one_forward_undoes_it() {
+        let undo = Some(Undo {
+            from_ms: T0 + H + 1000,
+            by_ms: H,
+        });
+        assert_eq!(there_and_back(1000, H, 1000), undo);
+        // Not by about as much, or too long after.
+        assert_eq!(there_and_back(1000, H / 2, 1000), None);
+        assert_eq!(there_and_back(3_600_001, H, 1000), None);
+        // Nor when the earlier time already reaches into the new clock.
+        assert_eq!(there_and_back(1000, H, H), None);
     }
 
     #[test]

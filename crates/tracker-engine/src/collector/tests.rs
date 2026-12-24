@@ -985,6 +985,10 @@ impl SegmentStore for CountingStore {
         }
         self.counted(|c| c.replace_segments(segs))
     }
+
+    fn move_segments_back(&mut self, from_ms: i64, by_ms: i64) -> Result<()> {
+        self.counted(|c| c.move_segments_back(from_ms, by_ms))
+    }
 }
 
 /// Runs `n` ticks and returns the clock offsets (s) of the ticks that
@@ -3039,4 +3043,27 @@ fn paused_since_the_start_the_live_times_are_those_of_the_start() {
     let live = h.collector.live_snapshot();
     assert_eq!((live.settled_ms, live.now_ms), (T0, T0));
     assert!(live.pieces.is_empty());
+}
+
+/// Task F.1.7: the clock set an hour ahead by hand, then back to the right
+/// time.
+#[test]
+fn a_clock_set_ahead_and_back_loses_no_time() {
+    let mut h = Harness::new();
+    let w = window("code.exe", "x");
+    h.ticks(60, Some(&w), true); // [0, 60)
+    h.clock.jump_wall(3_600_000);
+    h.ticks(120, Some(&w), true); // stored as 3660..3780
+    h.clock.jump_wall(-3_600_000);
+    h.ticks(30, Some(&w), true); // [180, 210)
+    let rows = h.rows();
+    assert_sane(&rows);
+    assert_eq!(
+        rows,
+        [
+            row(0, 60, "active", "code.exe", "x"),
+            row(60, 180, "active", "code.exe", "x"),
+            row(180, 210, "active", "code.exe", "x"),
+        ]
+    );
 }

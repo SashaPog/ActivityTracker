@@ -30,6 +30,9 @@ pub trait SegmentStore {
     /// Atomically replaces the stored time covered by `segs` with `segs`
     /// (retroactive rewrite); returns their new ids in order.
     fn replace_segments(&mut self, segs: &[Segment]) -> Result<Vec<SegmentId>>;
+    /// Moves the segments that start at `from_ms` or later `by_ms` earlier,
+    /// on every layer (SPEC §2.3).
+    fn move_segments_back(&mut self, from_ms: i64, by_ms: i64) -> Result<()>;
 }
 
 impl SegmentStore for Connection {
@@ -70,5 +73,9 @@ impl SegmentStore for Connection {
 
     fn replace_segments(&mut self, segs: &[Segment]) -> Result<Vec<SegmentId>> {
         repo::replace_segments(self, segs)
+    }
+
+    fn move_segments_back(&mut self, from_ms: i64, by_ms: i64) -> Result<()> {
+        repo::move_segments_back(self, from_ms, by_ms)
     }
 }

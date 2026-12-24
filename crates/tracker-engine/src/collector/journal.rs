@@ -103,6 +103,15 @@ impl<S: SegmentStore> Journal<S> {
         }))
     }
 
+    /// Moves the stored time from `from_ms` on `by_ms` earlier. Everything
+    /// has to be written before.
+    pub fn move_back(&mut self, from_ms: i64, by_ms: i64) -> Result<()> {
+        self.store.move_segments_back(from_ms, by_ms)?;
+        let moved = |end: i64| if end >= from_ms { end - by_ms } else { end };
+        self.stored_until_ms = self.stored_until_ms.map(moved);
+        Ok(())
+    }
+
     /// The end of the stored `main` time; `None` before the first write.
     pub fn stored_until_ms(&self) -> Option<i64> {
         self.stored_until_ms
@@ -177,6 +186,10 @@ mod tests {
         fn replace_segments(&mut self, segs: &[Segment]) -> Result<Vec<SegmentId>> {
             self.rows.clear();
             self.write_segments(segs)
+        }
+
+        fn move_segments_back(&mut self, _: i64, _: i64) -> Result<()> {
+            unreachable!("tested over a database")
         }
     }
 

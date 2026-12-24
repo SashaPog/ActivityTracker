@@ -14,8 +14,8 @@ pub use apps::{
 };
 pub use names::{upsert_site, upsert_title, upsert_url};
 pub use segments::{
-    OVERLAPPING_SQL, cut_range, insert_segment, replace_segments, update_segment_end,
-    write_segments,
+    OVERLAPPING_SQL, cut_range, insert_segment, move_segments_back, replace_segments,
+    update_segment_end, write_segments,
 };
 
 #[cfg(test)]

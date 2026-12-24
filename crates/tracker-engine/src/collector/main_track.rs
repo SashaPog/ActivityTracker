@@ -42,6 +42,13 @@ impl MainTrack {
         self.floor_ms
     }
 
+    /// The stored time from `from_ms` on moved `by_ms` earlier.
+    pub fn move_back(&mut self, from_ms: i64, by_ms: i64) {
+        if self.floor_ms >= from_ms {
+            self.floor_ms -= by_ms;
+        }
+    }
+
     /// Where a sample taken at `ts_ms` starts: never before the open
     /// segment's end. That only differs from `ts_ms` for sampler jitter or a
     /// backward clock correction too small to be a clock change; the merger

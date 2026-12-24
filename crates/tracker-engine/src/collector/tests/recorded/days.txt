@@ -33,7 +33,7 @@
  522 gap: over 60 s, away/unknown
  639 clock: corrected by up to 5 s
  452 clock: jump forward
- 480 clock: jump back, samples dropped until it catches up
+ 477 clock: jump back, samples dropped until it catches up
  827 late: sample from before an event dropped
  826 pause: nothing recorded
  489 pause: system event while paused
@@ -304,7 +304,7 @@
 240 rows 111 active 2192 passive 1060 afk 97 away 29801 watch 3024 audio 3024 e59a19bcbf2c42d8 f576e16076475502 c8d842bce25fe98c
 241 rows  83 active 2019 passive 4930 afk 139 away 73527 watch 6672 audio 6747 6d75c53d0bd8adc1 27c72ebb8ac93500 91236baed275709c
 242 rows  70 active 1782 passive 3661 afk 769 away 23689 watch 5543 audio 1194 258d4daf62f08432 00460607f85d4ceb a20f33ff20f08059
-243 rows  51 active 1622 passive 471 afk 77 away 23300 watch 717 audio 250 bcabf98f0941429b dbbd5e1be454a763 beac6da089a882b1
+243 rows  51 active 1627 passive 471 afk 77 away 23300 watch 717 audio 250 55f5105eb15f9c84 dbbd5e1be454a763 7f4c5c025d5d56f4
 244 rows  61 active 1560 passive 3917 afk 128 away 12347 watch 5455 audio 5455 9a4ab4fe1ad706d4 b3c32c74ad7c1027 e7e2bcfbd6e79a30
 245 rows  68 active 1796 passive 841 afk 235 away 64838 watch 2042 audio 2825 c79143e7a9d6435d 71372a4ba9183668 3f265234bdf330d6
 246 rows  58 active 977 passive 1467 afk 0 away 27746 watch 0 audio 411 a256a72c61147159 696200832fcf4932 761391192fd53308
@@ -340,7 +340,7 @@
 276 rows  79 active 1008 passive 4041 afk 823 away 100173 watch 1529 audio 485 5f768ef65b9c5cd1 2ae20d5675331b5a 5dfd7950227bff64
 277 rows  53 active 876 passive 3891 afk 824 away 4008 watch 5580 audio 5499 fcb5439f09636313 1b06d6aa62095243 cf3a3d04963556c9
 278 rows  94 active 1549 passive 2006 afk 0 away 4768 watch 3074 audio 2850 a4dea958a9ac6549 83c78fff820f780b 6c78a33d6d096e75
-279 rows  91 active 2584 passive 1076 afk 444 away 36527 watch 2894 audio 2693 83e6531ec2a3d52b 49100f83b7895781 b4949103e767275f
+279 rows  91 active 2589 passive 1076 afk 444 away 36527 watch 2899 audio 2698 eb0e4e4de8320e50 49100f83b7895781 7a3d82ba635d5eb3
 280 rows 114 active 1715 passive 1310 afk 230 away 27350 watch 2439 audio 2823 3bf029fc4e2c6f46 6984912b78cf6d8e d19f8b46b86b3b67
 281 rows  44 active 898 passive 3750 afk 101 away 1442 watch 16 audio 4475 c8f727f08b01a08f 7d7177862b32b294 e97219ac89137754
 282 rows  62 active 2216 passive 490 afk 245 away 7814 watch 0 audio 2699 9f0db8c9c4671768 be30973957693479 0d59dc379df3f895
@@ -401,7 +401,7 @@
 337 rows  68 active 1523 passive 854 afk 67 away 46142 watch 898 audio 1445 12baacfe891edd9b ab7fb5627dc3af9c 02eb630e8e37e75a
 338 rows 112 active 2298 passive 5824 afk 52 away 28453 watch 7249 audio 7249 3aa8c82529fb15cf 0d9d3f91b06e8a4f 52695a888b177099
 339 rows 108 active 1858 passive 853 afk 263 away 60350 watch 2552 audio 2552 c91022cf81595165 213d8e16b1d18b29 cbe2aa6afd5b0ea4
-340 rows  55 active 1878 passive 3641 afk 359 away 15911 watch 4507 audio 5708 07be611f67c8e739 677e4ad29a27135e 24981364a9cb1d12
+340 rows  55 active 1883 passive 3641 afk 359 away 15911 watch 4507 audio 5713 406a9e898a478d9f 677e4ad29a27135e 629e3729fdd0dee8
 341 rows  96 active 2267 passive 881 afk 147 away 22046 watch 2635 audio 838 a777cf18c171ee39 fd1e369fadb7a922 3b600dd6566fd377
 342 rows  90 active 1927 passive 814 afk 253 away 11637 watch 2612 audio 2464 1bcd27cc39824bb6 fb885e2c9956264f c999e442e7593acd
 343 rows 110 active 655 passive 1704 afk 278 away 46789 watch 2301 audio 2549 a12e45b47090731b 571ba4a499dd256b c3babab82c24eaf3
@@ -422,7 +422,7 @@
 358 rows  93 active 1671 passive 975 afk 0 away 40027 watch 2314 audio 2041 fc7c5abd3e433356 e38f9e62cfb3aa0e d2920f1adb2be743
 359 rows  91 active 1527 passive 1842 afk 113 away 3804 watch 590 audio 2574 64c53002db121a00 3e9e476364422739 0b0d2777c63debac
 360 rows  45 active 1629 passive 580 afk 101 away 5011 watch 823 audio 0 c30e4c3ef1c2f331 d373e5a487f2e289 eae70ae41107a4e2
-361 rows  82 active 2321 passive 886 afk 190 away 21215 watch 2720 audio 3384 7b4e7027f34a1ffd 1f2f6ec3d910dd74 bb153e2b63f08a44
+361 rows  82 active 2326 passive 886 afk 190 away 21215 watch 2720 audio 3389 a9c5696073da0acd 1f2f6ec3d910dd74 bf47b8d8ee1ebc50
 362 rows  90 active 1333 passive 4251 afk 430 away 37343 watch 395 audio 5505 0e2edb6217c06cac 106d5b67eb2e01e9 b7d609fefb53364a
 363 rows 106 active 3025 passive 4252 afk 529 away 47493 watch 6103 audio 5260 37b1b2fecbe8ab94 1f44a1e6bc9b2d9e da5c462373b5a89d
 364 rows  51 active 1488 passive 3846 afk 156 away 13489 watch 683 audio 5098 6a7d59eb24dbc77b 49ef803cb5b41090 b5510bd07145f95e
@@ -525,7 +525,7 @@
 461 rows 120 active 1957 passive 794 afk 793 away 39937 watch 2718 audio 2718 beb1767f4e5f1339 b0529ad3b2d3b22b 7c2513e0f4fe0bef
 462 rows  96 active 1657 passive 3846 afk 616 away 81073 watch 412 audio 1562 68f6a5b5ac3e9c9d 05c07f30afcced6b 0184de94fc578640
 463 rows  72 active 2208 passive 521 afk 940 away 10918 watch 1517 audio 1517 a654c27e5b3724bb 6af48df7414d37f7 6a7e7a38a4ee3664
-464 rows  68 active 1346 passive 450 afk 390 away 607 watch 2042 audio 2034 a63cc6d485f43d18 a9ae2187de27aa52 9b9021de4b0b6141
+464 rows  68 active 1464 passive 450 afk 390 away 607 watch 2160 audio 2152 471f067eccdefff8 a9ae2187de27aa52 7c62076fbc0a0f33
 465 rows  61 active 935 passive 4147 afk 628 away 27189 watch 0 audio 4464 c02055d7276a307d 1769adad3bb2006c 2cc65f4d816b5bcc
 466 rows  55 active 1181 passive 840 afk 528 away 71 watch 1702 audio 1708 20456e13cfb3f948 259dd73a4affacca ae9433dcf1980272
 467 rows  78 active 1499 passive 762 afk 299 away 4505 watch 2311 audio 2040 9989a674973a6771 a572ee2cf81f6f88 1ca835c14b63f24e

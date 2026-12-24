@@ -58,6 +58,10 @@ impl SegmentStore for Store {
         self.rewrites.extend(cases::of_rewrite(segs));
         self.db.replace_segments(segs)
     }
+
+    fn move_segments_back(&mut self, from_ms: i64, by_ms: i64) -> Result<()> {
+        self.db.move_segments_back(from_ms, by_ms)
+    }
 }
 
 /// What the next heartbeats say besides the time.

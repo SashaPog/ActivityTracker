@@ -54,8 +54,8 @@ pub use pending::{Pending, PendingRun};
 use presence::{AwayChange, Presence};
 use side_tracks::SideTracks;
 pub use state::{Eval, Phase, StateMachine};
-pub use time_guard::{CLOCK_JUMP_MS, UNKNOWN_AWAY_GAP_MS};
-use time_guard::{Moment, Since, TimeGuard};
+pub use time_guard::{CLOCK_JUMP_MS, UNDO_WINDOW_MS, UNKNOWN_AWAY_GAP_MS};
+use time_guard::{Moment, Since, TimeGuard, Undo};
 
 /// Merges heartbeats into segments and writes them to a store.
 #[derive(Debug)]
@@ -261,6 +261,13 @@ impl<S: SegmentStore> Collector<S> {
                 self.journal.queue(self.side.end_at(i64::MAX));
                 self.journal.queue(self.main.close());
                 self.presence.on_clock_jump(hb.ts_ms);
+                let end = self.main.floor_ms();
+                if let Some(undo) = self.time.note_jump(hb, skew_ms, end) {
+                    self.flush()?;
+                    take_back(&mut self.journal, &mut self.main, undo)?;
+                    self.side.forget_before(i64::MAX);
+                    self.live.on_pause(); // what is in front starts anew
+                }
             }
             Since::Gap | Since::LongGap { .. } if is_away => {
                 self.main.cut_at(hb.ts_ms);
@@ -331,6 +338,20 @@ impl<S: SegmentStore> Collector<S> {
             started_ms: self.started_ms.unwrap_or(0),
         })
     }
+}
+
+/// The wall clock was ahead for a while and is right again: what was recorded
+/// meanwhile moves to when it happened, so recording goes on. Everything has
+/// to be written before.
+fn take_back<S: SegmentStore>(
+    journal: &mut Journal<S>,
+    main: &mut MainTrack,
+    undo: Undo,
+) -> Result<()> {
+    journal.move_back(undo.from_ms, undo.by_ms)?;
+    main.move_back(undo.from_ms, undo.by_ms);
+    tracing::info!(by_ms = undo.by_ms, "time on the wrong clock moved back");
+    Ok(())
 }
 
 #[cfg(test)]
