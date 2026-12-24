@@ -310,6 +310,11 @@ fn target_placement(
     }
 }
 
+fn is_at(w: &WebviewWindow, p: Placement) -> bool {
+    w.outer_position()
+        .is_ok_and(|at| (at.x, at.y) == (p.x, p.y))
+}
+
 /// The panel's window, created or moved to `placement`; `None` when it could
 /// not be created. The flag says whether it was in its Move-mode state.
 fn open_window(
@@ -332,7 +337,10 @@ fn open_window(
             }
         };
     };
-    if placed != Some(placement) {
+    // Windows moves windows by itself, e.g. when a monitor goes away, and
+    // then the last placement set says nothing about where the panel is.
+    let moved_away = !move_mode && !is_at(&w, placement);
+    if moved_away || placed != Some(placement) {
         let _ = w.set_size(PhysicalSize::new(placement.width, placement.height));
         if !move_mode {
             let _ = w.set_position(PhysicalPosition::new(placement.x, placement.y));
