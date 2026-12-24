@@ -3028,3 +3028,15 @@ fn browser_pages_belong_to_the_browser_site() {
         ]
     );
 }
+
+/// Task F.1.6: an app started while paused "until resumed" writes nothing.
+#[test]
+fn paused_since_the_start_the_live_times_are_those_of_the_start() {
+    let mut h = Harness::new();
+    let code = window("code.exe", "main.rs");
+    h.pause(); // at T0
+    h.ticks(5, Some(&code), true);
+    let live = h.collector.live_snapshot();
+    assert_eq!((live.settled_ms, live.now_ms), (T0, T0));
+    assert!(live.pieces.is_empty());
+}

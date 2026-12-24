@@ -172,6 +172,8 @@ pub struct Held<'a> {
     pub stored_until_ms: Option<i64>,
     /// No time is recorded before this.
     pub floor_ms: i64,
+    /// When this run began to track.
+    pub started_ms: i64,
 }
 
 impl Held<'_> {
@@ -186,7 +188,8 @@ impl Held<'_> {
     fn bounds(&self) -> Bounds {
         let last_end = self.in_memory().map(|s| s.end_ms).max();
         let now_ms = last_end.unwrap_or_else(|| {
-            let stored = self.stored_until_ms.unwrap_or(self.floor_ms);
+            // Paused since the start: nothing is in memory or written yet.
+            let stored = self.stored_until_ms.unwrap_or(self.started_ms);
             stored.max(self.floor_ms)
         });
         let pending_ms = self.pending.first().map(|r| r.start_ms);

@@ -68,6 +68,9 @@ pub struct Collector<S> {
     time: TimeGuard,
     presence: Presence,
     live: LiveView,
+    /// Wall time of the first heartbeat or pause: until this run writes
+    /// something, all stored time lies before it.
+    started_ms: Option<i64>,
     /// What the modules add to each sample, in this order.
     stages: Vec<Box<dyn Stage>>,
 }
@@ -85,6 +88,7 @@ impl<S: SegmentStore> Collector<S> {
             time: TimeGuard::default(),
             presence: Presence::default(),
             live: LiveView::default(),
+            started_ms: None,
             stages,
         }
     }
@@ -115,6 +119,7 @@ impl<S: SegmentStore> Collector<S> {
     }
 
     fn process_heartbeat(&mut self, hb: &Heartbeat) -> Result<()> {
+        self.started_ms.get_or_insert(hb.ts_ms);
         if self.time.is_late(hb) {
             tracing::debug!("heartbeat sampled before the last system event dropped");
             return Ok(());
@@ -214,6 +219,7 @@ impl<S: SegmentStore> Collector<S> {
         if !self.presence.pause() {
             return Ok(());
         }
+        self.started_ms.get_or_insert(ts_ms);
         self.time.note_event(Moment { ts_ms, mono_ms });
         tracing::info!("tracking paused");
         self.judge.forget_pending();
@@ -322,6 +328,7 @@ impl<S: SegmentStore> Collector<S> {
             side: &self.side,
             stored_until_ms: self.journal.stored_until_ms(),
             floor_ms: self.main.floor_ms(),
+            started_ms: self.started_ms.unwrap_or(0),
         })
     }
 }

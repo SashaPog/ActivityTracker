@@ -552,7 +552,7 @@ Then the owner reads the guide (no task).
     *Done when:* a test with two re-queries answered in the wrong order and one with a moved settled point (the shown value never goes down); **manual check:** stay one minute in one app: its row only grows.
   - [ ] **F.1.5 A full disk loses time silently** (T.1.3). While the database can't grow, the time is a hole ("No data") and only the log says why. Say it in the app (tray or dashboard) while writes fail. Owner to decide whether it is worth doing.
     *Done when:* a test of when the warning shows and goes.
-
+  - [x] **F.1.6 Errors on the dashboard after starting paused** (owner, T.1 checklist B6, Dec 24). Started with "Pause until resumed", every card showed `invalid args untilMs`: nothing was written yet, so `settled_ms` was the lowest number there is. It is now the moment tracking began.
 - [ ] **F.2 TypeScript 7** (owner, Dec 23; L4). S or M, after F.1. Move from 6.0 to 7: first check that the tools that use TypeScript (`typescript-eslint`, `knip`, Vite) work with it; if one doesn't, record what is missing here and stay on 6.
   *Done when:* `check:all` passes on TypeScript 7, or the blocker is written here.
 
