@@ -2,6 +2,17 @@
 
 One entry per release (SPEC §10.1). Versions are `0.<phase>.<n>`.
 
+## 0.5.4 (2026-12-24)
+
+Overlay fixes.
+
+After the update: click reload (↻) on "Activity Tracker" in
+`chrome://extensions`, in each Chrome profile. Your data stays as it is.
+
+- No window title bar shows when you drag a panel in the separate layout.
+- When a monitor is disconnected or connected, the overlay moves to where it
+  belongs by itself.
+
 ## 0.5.3 (2026-12-24)
 
 Fixes.

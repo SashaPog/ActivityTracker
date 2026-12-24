@@ -66,6 +66,18 @@ setup (`/S`) is safe there: it does not start the app.
 
 ### Results
 
+**0.5.4** (Dec 24, 2026): **not checked on a fresh account.** Overlay fixes
+only, no migration and no change to the installer.
+
+| Check | Result |
+|---|---|
+| `check:all`, 1 `release:check` | passed |
+| the two overlay fixes, in dev | passed (owner, Dec 24) |
+| 2 fresh account, 3 first run, 5 extension setup text | **not checked** |
+| 4 databases and setup over an older release | **not checked** (schema unchanged); on the owner's prod: waits for the owner |
+| 6 CHANGELOG | passed |
+| full `pnpm perf run` | **not run** |
+
 **0.5.3** (Dec 24, 2026): **not checked on a fresh account.** Fixes only, no
 migration and no change to the installer since 0.5.2.
 
