@@ -66,11 +66,11 @@ you saw and about what time. Every problem goes to F.1.
   dashboard and the popup say paused; "No data" for that time.
 - [ ] **B5** *Resume* early. *Expected:* recording again at once, active.
 - [ ] **B6** *Pause* → *Until resumed*, quit the app, start it. *Expected:* still
-  paused.
+  paused, and the dashboard shows no errors.
 - [ ] **B7** Set the Windows clock **forward** 1 hour, wait 2 minutes, set it
-  back with "Set time automatically". *Expected:* no error, no day over 24 h; an
-  empty hour, then nothing recorded until the clock has passed what is already
-  stored.
+  back with "Set time automatically". *Expected:* no error, no day over 24 h;
+  recording goes on at once, and the 2 minutes are at their real time, with no
+  hole and nothing in the future.
 
 ### C. Browser
 
@@ -111,15 +111,16 @@ you saw and about what time. Every problem goes to F.1.
 - [ ] **E1** Show it with the switch and with Ctrl+Shift+O. *Expected:* panels
   appear and go; clicks pass through them.
 - [ ] **E2** *Move*, drag, *Done*; then *Move*, drag, *Cancel*. *Expected:* kept,
-  then put back.
+  then put back. No window title bar or buttons around the panels, in Move mode
+  or after it.
 - [ ] **E3** Each widget alone and together, each corner, opacity. *Expected:*
-  stays on screen, readable.
+  stays on screen, readable, no title bar (also over a game).
 - [ ] **E4** *Only show over games*. *Expected:* there over a borderless game,
   gone on the desktop.
 - [ ] **E5** Session rule: leave an app for 2 minutes and return. *Expected:*
   "keep for 5 min" goes on; "restart on switch" starts anew.
 - [ ] **E6** Unplug or switch off the second monitor with a panel on it.
-  *Expected:* the panel comes to the main monitor.
+  *Expected:* the panel comes to the main monitor by itself, within seconds.
 
 ### F. Settings, modules, tray
 

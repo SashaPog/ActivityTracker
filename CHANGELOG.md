@@ -2,6 +2,20 @@
 
 One entry per release (SPEC §10.1). Versions are `0.<phase>.<n>`.
 
+## 0.5.3 (2026-12-24)
+
+Fixes.
+
+After the update: click reload (↻) on "Activity Tracker" in
+`chrome://extensions`, in each Chrome profile. Your data stays as it is.
+
+- Starting the app while it is paused "until resumed" no longer fills the
+  dashboard with errors.
+- Setting the clock ahead by mistake and back no longer stops recording until
+  the time catches up.
+- Overlay: no window title bar shows around the panels, and a panel follows
+  when its monitor is disconnected.
+
 ## 0.5.2 (2026-12-23)
 
 Parts of the app can be switched off.

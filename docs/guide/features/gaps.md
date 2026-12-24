@@ -83,6 +83,12 @@ Nothing is recorded until the clock is past 16:10:00 again. Five real minutes ar
 Otherwise a day could have more than 24 hours, and each sum would have to deal with overlapping rows. Clocks rarely go back by much. A small loss is the better deal.
 ```
 
+## Example: forward, then back
+
+The clock is set an hour ahead at 16:10, and set right again two minutes later. The two rows recorded in between were stamped by a wrong clock, so they move back to when they happened, and recording goes on at once.
+
+This needs both jumps to be of the same size, the second within an hour of the first, and the app running all that time.
+
 Summer time and time zones are no clock change: the app stores UTC, which doesn't know them.
 
 ## Read next
