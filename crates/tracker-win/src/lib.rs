@@ -7,6 +7,7 @@ pub mod audio;
 pub mod background;
 pub mod dialog;
 pub mod events;
+pub mod frameless;
 pub mod fullscreen;
 pub mod gamepad;
 pub mod idle;
@@ -23,6 +24,7 @@ pub mod window;
 
 pub use dialog::error_box;
 pub use events::SystemEventsThread;
+pub use frameless::never_paint_frame;
 pub use idle::{OsLastInput, last_input, last_input_ms};
 pub use instance::instance_running;
 pub use process::{ProcessResolver, Win32Probe, current_process_elevated};

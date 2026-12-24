@@ -186,10 +186,28 @@ fn create(app: &AppHandle, label: &'static str, p: Placement) -> tauri::Result<W
     w.set_ignore_cursor_events(true)?;
     w.set_size(PhysicalSize::new(p.width, p.height))?;
     w.set_position(PhysicalPosition::new(p.x, p.y))?;
+    keep_frameless(&w);
     w.show()?;
     tracing::info!(window = label, "overlay shown");
     Ok(w)
 }
+
+/// No title bar painted over the panel (task F.1.8).
+#[cfg(windows)]
+fn keep_frameless(w: &WebviewWindow) {
+    let window = w.clone();
+    // The window's own thread has to do it.
+    let queued = w.run_on_main_thread(move || match window.hwnd() {
+        Ok(hwnd) if tracker_win::never_paint_frame(hwnd.0 as isize) => {}
+        _ => tracing::warn!("overlay frame painting not stopped"),
+    });
+    if let Err(e) = queued {
+        tracing::warn!(error = %e, "overlay frame painting not stopped");
+    }
+}
+
+#[cfg(not(windows))]
+fn keep_frameless(_: &WebviewWindow) {}
 
 /// What one tick decided, computed under the reader lock.
 pub struct Prepared {
