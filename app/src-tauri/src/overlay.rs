@@ -24,16 +24,17 @@ use tauri::{
 };
 use tauri_plugin_global_shortcut::ShortcutState;
 use tracker_base::live::LiveSnapshot;
-use tracker_base::model::Rect;
 use tracker_base::modules::ModuleSet;
 use tracker_overlay::{self as core, Monitor, OverlayData, OverlaySettings, PanelPlan, Placement};
 
 pub mod change;
 mod dto;
+mod screen;
 
 #[cfg(test)]
 pub(crate) use dto::OverlayDto;
 use dto::{WidgetInfoDto, overlay_dto, widget_infos};
+use screen::{front_rect, monitors};
 
 /// The overlay content, sent to each overlay window with its own widgets.
 pub(crate) const OVERLAY_EVENT: &str = "overlay";
@@ -50,6 +51,8 @@ struct Inner {
     placed: HashMap<&'static str, Placement>,
     /// Windows in their Move-mode (interactive) state.
     interactive: HashSet<&'static str>,
+    /// The monitors the windows were last placed on.
+    screens: Vec<Monitor>,
 }
 
 /// Overlay state, managed by the app.
@@ -129,44 +132,6 @@ pub fn shortcut_plugin() -> tauri::plugin::TauriPlugin<tauri::Wry> {
             }
         })
         .build()
-}
-
-/// The monitors as plain rects (physical px).
-fn monitors(app: &AppHandle) -> Vec<Monitor> {
-    let primary = app
-        .primary_monitor()
-        .ok()
-        .flatten()
-        .and_then(|m| m.name().cloned());
-    app.available_monitors()
-        .unwrap_or_default()
-        .into_iter()
-        .map(|m| {
-            let w = m.work_area();
-            let name = m.name().cloned().unwrap_or_default();
-            Monitor {
-                primary: primary.as_deref() == Some(name.as_str()),
-                work: Rect {
-                    left: w.position.x,
-                    top: w.position.y,
-                    right: w.position.x + i32::try_from(w.size.width).unwrap_or(0),
-                    bottom: w.position.y + i32::try_from(w.size.height).unwrap_or(0),
-                },
-                scale: m.scale_factor(),
-                name,
-            }
-        })
-        .collect()
-}
-
-#[cfg(windows)]
-fn front_rect() -> Option<Rect> {
-    tracker_win::foreground_rect()
-}
-
-#[cfg(not(windows))]
-fn front_rect() -> Option<Rect> {
-    None
 }
 
 fn create(app: &AppHandle, label: &'static str, p: Placement) -> tauri::Result<WebviewWindow> {
@@ -257,6 +222,26 @@ fn close(app: &AppHandle, label: &str) {
     }
 }
 
+/// Whether monitors came or went since the last tick. Their windows are then
+/// made anew: a window that lived through it can stay unseen on the monitor
+/// that is gone (task F.1.9).
+fn screens_changed(state: &Overlay, screens: &[Monitor]) -> bool {
+    let mut i = lock(&state.inner);
+    if i.screens == screens {
+        return false;
+    }
+    i.screens = screens.to_vec();
+    !i.placed.is_empty()
+}
+
+/// Closes a panel and forgets where it was.
+fn drop_panel(app: &AppHandle, state: &Overlay, label: &'static str) {
+    close(app, label);
+    let mut i = lock(&state.inner);
+    i.placed.remove(label);
+    i.interactive.remove(label);
+}
+
 /// Second half of a tick (emitter thread, no locks held across window
 /// calls, which wait for the event loop): show, hide, place and update.
 pub fn apply(app: &AppHandle, p: Prepared) {
@@ -265,11 +250,20 @@ pub fn apply(app: &AppHandle, p: Prepared) {
     let labels = core::table::window_labels();
     let any_open = labels.iter().any(|l| app.get_webview_window(l).is_some());
     let front_game = p.front_game.unwrap_or(any_open);
+    let screens = monitors(app);
+    if screens_changed(&state, &screens) {
+        tracing::info!(monitors = screens.len(), "monitors changed");
+        // The next tick shows them again, once these are gone.
+        for label in labels {
+            drop_panel(app, &state, label);
+        }
+        return;
+    }
     let plans = if core::should_show(&p.settings, p.move_mode, front_game) {
         core::plan(
             &p.settings,
             app.state::<Tracker>().modules.get(),
-            &monitors(app),
+            &screens,
             front_rect().as_ref(),
             p.move_mode,
         )
@@ -279,10 +273,7 @@ pub fn apply(app: &AppHandle, p: Prepared) {
     let wanted: Vec<&'static str> = plans.iter().map(|pl| pl.panel.label()).collect();
     for label in labels {
         if !wanted.contains(&label) {
-            close(app, label);
-            let mut i = lock(&state.inner);
-            i.placed.remove(label);
-            i.interactive.remove(label);
+            drop_panel(app, &state, label);
         }
     }
     for plan in &plans {
