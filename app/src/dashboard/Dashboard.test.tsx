@@ -37,8 +37,10 @@ interface Db {
   top: unknown;
   background: unknown;
   strips: unknown[];
+  rail: unknown;
+  days: unknown;
   fail: Error | null;
-  settings: Record<string, boolean | string[]>;
+  settings: Record<string, boolean | string | string[]>;
   modules: ModuleInfo[];
   sendLive: null | ((l: unknown) => void);
   detailFlag: Mock<(on: boolean) => void>;
@@ -54,8 +56,14 @@ const db = vi.hoisted((): Db => {
     top: null,
     background: null,
     strips: [],
+    rail: null,
+    days: null,
     fail: null,
-    settings: { "dashboard.one_row": [], "dashboard.show_seconds": true },
+    settings: {
+      "dashboard.one_row": [],
+      "dashboard.show_seconds": true,
+      "ui.layout": "classic",
+    },
     modules: [],
     sendLive: null,
     detailFlag: vi.fn(),
@@ -79,6 +87,8 @@ vi.mock("../api", async (importActual) => ({
     return Promise.resolve();
   },
   statsStrips: db.answer(() => ({ range, days: db.strips })),
+  statsRail: db.answer(() => db.rail),
+  statsDays: db.answer(() => db.days),
   statsBackground: db.answer(() => db.background),
   statsBlockDetail: () => new Promise(() => undefined),
   settingsGet: () => Promise.resolve(db.settings),
@@ -148,8 +158,14 @@ beforeEach(() => {
   db.top = { range, entries: noSites, total: 0 };
   db.background = { range, watch_ms: 0, audio_ms: 0 };
   db.strips = [];
+  db.rail = { range, stretches: [], background: [] };
+  db.days = { range, days: [] };
   db.fail = null;
-  db.settings = { "dashboard.one_row": [], "dashboard.show_seconds": true };
+  db.settings = {
+    "dashboard.one_row": [],
+    "dashboard.show_seconds": true,
+    "ui.layout": "classic",
+  };
   db.modules = [];
   db.sendLive = null;
   db.blockRenders = [];
@@ -313,6 +329,91 @@ describe("The parts of the dashboard (DS.2.2)", () => {
       await Promise.resolve();
     });
     expect(await screen.findByLabelText("Listening Spotify")).toBeTruthy();
+  });
+});
+
+describe("Ledger and Classic (DS.2.3)", () => {
+  const ledger = () => {
+    db.settings = { ...db.settings, "ui.layout": "ledger" };
+    db.strips = [{ day: "2026-12-09", range, bars: [] }];
+    db.rail = {
+      range,
+      background: [],
+      stretches: [
+        {
+          start_ms: 60 * MIN,
+          end_ms: 150 * MIN,
+          items: [
+            {
+              id: "app:1",
+              key: { type: "app", id: 1 },
+              name: "Editor",
+              used_ms: 90 * MIN,
+            },
+          ],
+        },
+      ],
+    };
+  };
+
+  it("show the same totals", async () => {
+    const totals = async () => {
+      await screen.findByLabelText("Summary");
+      await waitFor(() => {
+        expect(text(screen.getByLabelText("Blocks"))).toContain("Apps");
+      });
+      const blocks = screen.getByLabelText("Blocks").children;
+      return [
+        text(screen.getByLabelText("Summary")),
+        ...[...blocks].map((b) => text(b as HTMLElement)).sort(),
+      ];
+    };
+    const classic = show();
+    const first = await totals();
+    classic.unmount();
+    ledger();
+    show();
+    expect(await totals()).toEqual(first);
+    expect(screen.queryByLabelText("Day timeline")).toBeNull();
+  });
+
+  it("opens what a stretch of the rail held", async () => {
+    ledger();
+    show();
+    const note = await screen.findByRole("button", { name: /Editor/ });
+    expect(screen.queryByLabelText("Stretch")).toBeNull();
+    fireEvent.click(note);
+    expect(text(await screen.findByLabelText("Stretch"))).toContain(
+      "Editor1 h 30 min 0 s",
+    );
+    fireEvent.click(screen.getByLabelText("Close"));
+    expect(screen.queryByLabelText("Stretch")).toBeNull();
+  });
+
+  it("lists the days of a week, and a click opens one", async () => {
+    ledger();
+    const day = (d: string, ms: number) => ({ day: d, range, ...times(ms) });
+    db.days = {
+      range,
+      days: [
+        day("2026-12-07", 60 * MIN),
+        day("2026-12-08", 0),
+        day("2026-12-10", 0),
+      ],
+    };
+    const opened: string[] = [];
+    show({
+      kind: "week",
+      today: "2026-12-09",
+      onOpenDay: (d) => opened.push(d),
+    });
+    const rail = await screen.findByLabelText("Days");
+    await waitFor(() => {
+      expect(rail.querySelectorAll("li")).toHaveLength(2);
+    });
+    expect(text(rail)).toContain("no data");
+    fireEvent.click(screen.getByRole("button", { name: /Mon/ }));
+    expect(opened).toEqual(["2026-12-07"]);
   });
 });
 

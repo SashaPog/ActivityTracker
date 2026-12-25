@@ -65,27 +65,35 @@ function App() {
       <div className="shell">
         <Nav current={screen} onSelect={setScreen} />
         <div className="main">
-          {screen === "dashboard" && day && (
-            <TopBar
-              range={{ kind, day, today, dayStartHour }}
-              level={level}
-              onKind={setKind}
-              onStep={(delta) => {
-                setDay(shiftDay(day, kind, delta));
-              }}
-              onToday={() => void loadToday(true, () => false)}
-              onLevel={setLevel}
-            />
-          )}
           {error && <p className="error">{error}</p>}
           {screen === "dashboard" && (
             <Dashboard
               kind={kind}
               day={day}
+              today={today}
               isCurrent={
                 day !== null && today !== null && containsDay(day, kind, today)
               }
               level={level}
+              header={(now) =>
+                day && (
+                  <TopBar
+                    range={{ kind, day, today, dayStartHour }}
+                    level={level}
+                    now={now}
+                    onKind={setKind}
+                    onStep={(delta) => {
+                      setDay(shiftDay(day, kind, delta));
+                    }}
+                    onToday={() => void loadToday(true, () => false)}
+                    onLevel={setLevel}
+                  />
+                )
+              }
+              onOpenDay={(d) => {
+                setKind("day");
+                setDay(d);
+              }}
             />
           )}
           {screen === "settings" && <SettingsScreen />}

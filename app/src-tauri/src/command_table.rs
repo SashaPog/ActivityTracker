@@ -129,6 +129,8 @@ table! {
     async stats_top(query: TopQuery) -> commands::TopDto = commands::stats::stats_top;
     async stats_block_detail(query: DetailQuery) -> commands::DetailDto = commands::stats::stats_block_detail;
     async stats_strips(range: RangeArg, until_ms: Option<i64>) -> commands::StripsDto = commands::stats::stats_strips;
+    async stats_rail(range: RangeArg, until_ms: Option<i64>) -> commands::RailDto = commands::stats::stats_rail;
+    async stats_days(range: RangeArg, until_ms: Option<i64>) -> commands::DaysDto = commands::stats::stats_days;
     async stats_current_day() -> String = commands::stats::stats_current_day;
     sync live_set_detail(on: bool) -> () = live::live_set_detail;
     async live_now() -> Option<live::LiveDto> = live::live_now;

@@ -4,7 +4,8 @@
 use serde::{Deserialize, Serialize};
 use tracker_base::model::{AliasId, AppId};
 use tracker_stats::{
-    Blocks, DetailEntry, StripBar, StripState, Summary, TimeRange, Times, TopEntry, TopKey,
+    BackgroundSpan, Blocks, DetailEntry, Rail, RailItem, Stretch, StripBar, StripState, Summary,
+    TimeRange, Times, TopEntry, TopKey,
 };
 
 /// `stats_summary` result: `main`-layer totals per state in ms.
@@ -278,4 +279,105 @@ pub struct TopDto {
     pub entries: Vec<TopEntryDto>,
     /// Entries before the limit ("+ N more" = `total - entries.length`).
     pub total: usize,
+}
+
+/// What one stretch of the rail held of one owner.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+#[cfg_attr(test, derive(ts_rs::TS), ts(rename = "RailItem"))]
+pub struct RailItemDto {
+    /// As `TopEntry.id`.
+    pub id: String,
+    pub key: TopKeyDto,
+    /// `None` for private time and no site.
+    pub name: Option<String>,
+    pub used_ms: i64,
+}
+
+impl From<RailItem> for RailItemDto {
+    fn from(i: RailItem) -> Self {
+        Self {
+            id: i.key.id(),
+            key: i.key.into(),
+            name: i.name,
+            used_ms: i.used_ms,
+        }
+    }
+}
+
+/// A stretch of the day: what it held, most used first.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+#[cfg_attr(test, derive(ts_rs::TS), ts(rename = "Stretch"))]
+pub struct StretchDto {
+    pub start_ms: i64,
+    pub end_ms: i64,
+    pub items: Vec<RailItemDto>,
+}
+
+impl From<Stretch> for StretchDto {
+    fn from(s: Stretch) -> Self {
+        Self {
+            start_ms: s.start_ms,
+            end_ms: s.end_ms,
+            items: s.items.into_iter().map(Into::into).collect(),
+        }
+    }
+}
+
+/// Time something played beside the window in front.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
+#[cfg_attr(test, derive(ts_rs::TS), ts(rename = "BackgroundSpan"))]
+pub struct BackgroundSpanDto {
+    pub start_ms: i64,
+    pub end_ms: i64,
+    /// A video that can be seen, else sound only.
+    pub watched: bool,
+}
+
+impl From<BackgroundSpan> for BackgroundSpanDto {
+    fn from(s: BackgroundSpan) -> Self {
+        Self {
+            start_ms: s.start_ms,
+            end_ms: s.end_ms,
+            watched: s.watched,
+        }
+    }
+}
+
+/// `stats_rail` result: the day rail of the Ledger layout.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+#[cfg_attr(test, derive(ts_rs::TS), ts(rename = "Rail"))]
+pub struct RailDto {
+    pub range: TimeRange,
+    pub stretches: Vec<StretchDto>,
+    pub background: Vec<BackgroundSpanDto>,
+}
+
+impl RailDto {
+    pub(super) fn new(range: TimeRange, r: Rail) -> Self {
+        Self {
+            range,
+            stretches: r.stretches.into_iter().map(Into::into).collect(),
+            background: r.background.into_iter().map(Into::into).collect(),
+        }
+    }
+}
+
+/// One day of a longer range: its used time per state.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+#[cfg_attr(test, derive(ts_rs::TS), ts(rename = "DayTotals"))]
+pub struct DayTotalsDto {
+    pub day: String,
+    pub range: TimeRange,
+    pub active_ms: i64,
+    pub passive_ms: i64,
+    pub afk_ms: i64,
+    pub used_ms: i64,
+}
+
+/// `stats_days` result: one row per day of the range.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+#[cfg_attr(test, derive(ts_rs::TS), ts(rename = "Days"))]
+pub struct DaysDto {
+    pub range: TimeRange,
+    pub days: Vec<DayTotalsDto>,
 }

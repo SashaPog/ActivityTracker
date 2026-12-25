@@ -12,8 +12,8 @@ use tracker_stats::range::DayKey;
 use tracker_stats::{self as stats, Block, TimeRange};
 
 use super::{
-    BackgroundDto, BlocksDto, CmdResult, CommandError, DayStripDto, DetailDto, RangeArg, StripsDto,
-    SummaryDto, TopDto, TopKeyDto,
+    BackgroundDto, BlocksDto, CmdResult, CommandError, DayStripDto, DayTotalsDto, DaysDto,
+    DetailDto, RailDto, RangeArg, StripsDto, SummaryDto, TopDto, TopKeyDto,
 };
 
 /// Most entries `stats_top` and `stats_block_detail` return in one call
@@ -190,17 +190,27 @@ pub(super) fn detail_in(conn: &Connection, tz: &TimeZone, q: &DetailQuery) -> Cm
     })
 }
 
+/// The range and each of its days, a month at most.
+fn days_of(
+    conn: &Connection,
+    tz: &TimeZone,
+    range: &RangeArg,
+) -> CmdResult<(TimeRange, Vec<(jiff::civil::Date, TimeRange)>)> {
+    let hour = tracker_store::settings::DAY_START_HOUR.read(conn)?;
+    let r = resolve_range(range, tz, hour)?;
+    let days = stats::days_in(tz, r, hour, MAX_STRIP_DAYS)?.ok_or_else(|| {
+        CommandError::InvalidArgument(format!("range spans more than {MAX_STRIP_DAYS} days"))
+    })?;
+    Ok((r, days))
+}
+
 pub(super) fn strips_in(
     conn: &Connection,
     tz: &TimeZone,
     range: &RangeArg,
     until: Option<i64>,
 ) -> CmdResult<StripsDto> {
-    let hour = tracker_store::settings::DAY_START_HOUR.read(conn)?;
-    let r = resolve_range(range, tz, hour)?;
-    let days = stats::days_in(tz, r, hour, MAX_STRIP_DAYS)?.ok_or_else(|| {
-        CommandError::InvalidArgument(format!("range spans more than {MAX_STRIP_DAYS} days"))
-    })?;
+    let (r, days) = days_of(conn, tz, range)?;
     let days = days
         .into_iter()
         .map(|(day, day_r)| {
@@ -222,6 +232,48 @@ pub(super) fn strips_in(
         })
         .collect::<CmdResult<Vec<_>>>()?;
     Ok(StripsDto { range: r, days })
+}
+
+/// The rail is of one day: a range within one.
+pub(super) fn rail_in(
+    conn: &Connection,
+    tz: &TimeZone,
+    range: &RangeArg,
+    until: Option<i64>,
+) -> CmdResult<RailDto> {
+    let hour = tracker_store::settings::DAY_START_HOUR.read(conn)?;
+    let r = resolve_range(range, tz, hour)?;
+    if stats::days_in(tz, r, hour, 1)?.is_none() {
+        return Err(CommandError::InvalidArgument(
+            "the rail shows one day".into(),
+        ));
+    }
+    let rail = stats::day_rail(conn, clip_until(r, until))?;
+    Ok(RailDto::new(r, rail))
+}
+
+pub(super) fn days_totals_in(
+    conn: &Connection,
+    tz: &TimeZone,
+    range: &RangeArg,
+    until: Option<i64>,
+) -> CmdResult<DaysDto> {
+    let (r, days) = days_of(conn, tz, range)?;
+    let days = days
+        .into_iter()
+        .map(|(day, day_r)| {
+            let s = stats::stats_summary(conn, clip_until(day_r, until))?;
+            Ok(DayTotalsDto {
+                day: format_day(day),
+                range: day_r,
+                active_ms: s.active_ms,
+                passive_ms: s.passive_ms,
+                afk_ms: s.afk_ms,
+                used_ms: s.used_ms(),
+            })
+        })
+        .collect::<CmdResult<Vec<_>>>()?;
+    Ok(DaysDto { range: r, days })
 }
 
 pub(super) fn current_day_in(conn: &Connection, tz: &TimeZone, now_ms: i64) -> CmdResult<String> {
@@ -300,6 +352,30 @@ pub async fn stats_strips(
 ) -> CmdResult<StripsDto> {
     super::query(app, move |conn| {
         strips_in(conn, &TimeZone::system(), &range, until_ms)
+    })
+    .await
+}
+
+#[tauri::command]
+pub async fn stats_rail(
+    app: AppHandle,
+    range: RangeArg,
+    until_ms: Option<i64>,
+) -> CmdResult<RailDto> {
+    super::query(app, move |conn| {
+        rail_in(conn, &TimeZone::system(), &range, until_ms)
+    })
+    .await
+}
+
+#[tauri::command]
+pub async fn stats_days(
+    app: AppHandle,
+    range: RangeArg,
+    until_ms: Option<i64>,
+) -> CmdResult<DaysDto> {
+    super::query(app, move |conn| {
+        days_totals_in(conn, &TimeZone::system(), &range, until_ms)
     })
     .await
 }

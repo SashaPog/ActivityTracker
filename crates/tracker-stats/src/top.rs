@@ -142,7 +142,11 @@ fn groups(conn: &Connection, range: TimeRange, block: Block) -> Result<Vec<Group
 
 /// What the list calls a group: sites by their registrable domain, private
 /// time and browser time without a site by nothing.
-fn named(who: &str, id: Option<i64>, name: Option<String>) -> Result<(TopKey, Option<String>)> {
+pub(crate) fn named(
+    who: &str,
+    id: Option<i64>,
+    name: Option<String>,
+) -> Result<(TopKey, Option<String>)> {
     Ok(match (who, id, name) {
         ("private", _, _) => (TopKey::Private, None),
         ("no_site", _, _) => (TopKey::NoSite, None),

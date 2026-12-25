@@ -9,6 +9,7 @@ pub mod blocks;
 pub mod counted;
 pub mod detail;
 pub mod live;
+pub mod rail;
 pub mod range;
 pub mod strip;
 pub mod summary;
@@ -22,6 +23,7 @@ pub use live::{
     LiveBar, LiveBlocks, LiveChild, LiveDay, LiveNow, LiveOverlay, LiveRow, LiveSplit, LiveTotals,
     NowLabel, NowPlaying, live_overlay, live_overlay_with,
 };
+pub use rail::{BackgroundSpan, Rail, RailItem, Stretch, day_rail};
 pub use range::{TimeRange, day_of, day_range, days_in, month_range, week_range};
 pub use strip::{StripBar, StripState, day_strip};
 pub use summary::{Background, Summary, stats_background, stats_summary};

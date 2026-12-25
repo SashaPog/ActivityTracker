@@ -7,14 +7,20 @@
 - *Compact* shows the overview, *Detailed* opens sites, pages and window titles.
 ```
 
-## From top to bottom
+## Two designs
+
+**Ledger** (the default) keeps your day on the left and scrolls the numbers on the right. The day runs from morning to night, with a note for each longer stretch; click one to see what was in it. For a week or a month the left side lists the days, and a click opens a day. **Classic** is one flow from top to bottom, with the day strip. Both show the same numbers.
+
+## What is on the page
+
+In Ledger the order is: Summary, Now bar, Browser, Apps, Games, In the background. In Classic:
 
 | Part | Shows |
 | --- | --- |
 | Now bar | What is in front, since when, and its state |
 | Summary | Used time, split into active, passive, AFK and pending. Away and desktop beside it, "not counted" |
-| Blocks | Browser with its top 4 sites, Games, Apps |
 | Timeline | The [day strip](day-strip.md) |
+| Blocks | Browser with its top 3 sites, Games, Apps |
 | In the background | Watching and listening, [not counted](background.md) |
 
 In *Detailed* each block has its full list, 20 rows at a time. Sites open to pages, apps to window titles.
@@ -36,7 +42,7 @@ Your day so far:
 
 The dashboard says:
 
-- **Used today: 3 h 45 min.** That is everything except desktop and away.
+- **At the PC today: 3 h 45 min.** That is everything except desktop and away.
 - Active 2 h 50 min, passive 40 min, AFK 15 min. Together again 3 h 45 min.
 - Blocks: Apps 2 h 10 min, Browser 1 h 00 min, Games 35 min. Together again 3 h 45 min.
 - Games shows "played 30 min" as its big number, with "open 35 min" beside it.

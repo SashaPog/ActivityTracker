@@ -3,8 +3,10 @@ import type {
   Background,
   Block,
   Blocks,
+  Days,
   Detail,
   DetailQuery,
+  Rail,
   RangeArg,
   Strips,
   Summary,
@@ -74,6 +76,20 @@ export function statsStrips(
 }
 
 /** The day the current moment belongs to, honouring `day_start_hour`. */
+export function statsRail(
+  range: RangeArg,
+  untilMs?: number | null,
+): Promise<Rail> {
+  return call("stats_rail", rangeArgs(range, untilMs));
+}
+
+export function statsDays(
+  range: RangeArg,
+  untilMs?: number | null,
+): Promise<Days> {
+  return call("stats_days", rangeArgs(range, untilMs));
+}
+
 export function statsCurrentDay(): Promise<DayKey> {
   return call("stats_current_day");
 }

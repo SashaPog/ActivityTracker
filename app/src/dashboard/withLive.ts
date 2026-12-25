@@ -1,6 +1,8 @@
 import type {
   Background,
   Block,
+  Days,
+  DayTotals,
   DayStrip,
   Live,
   LiveTotals,
@@ -117,4 +119,21 @@ export function withLive(stats: DashboardStats, live: Live | null): ShownStats {
     background: stats.background && backgroundWithLive(stats.background, live),
     currentSite: sites?.current ?? null,
   };
+}
+
+/** Each day of a range with its live time, pending counted as active. */
+export function daysWithLive(stored: Days, live: Live | null): DayTotals[] {
+  return stored.days.map((d) => {
+    const mine = daysIn(live, d.range);
+    const active = sum(mine, (t) => t.active_ms + t.pending_ms);
+    const passive = sum(mine, (t) => t.passive_ms);
+    const afk = sum(mine, (t) => t.afk_ms);
+    return {
+      ...d,
+      active_ms: d.active_ms + active,
+      passive_ms: d.passive_ms + passive,
+      afk_ms: d.afk_ms + afk,
+      used_ms: d.used_ms + active + passive + afk,
+    };
+  });
 }

@@ -26,6 +26,8 @@ pub const COMMANDS: &[&str] = &[
     "stats_block_detail",
     "stats_blocks",
     "stats_current_day",
+    "stats_days",
+    "stats_rail",
     "stats_strips",
     "stats_summary",
     "stats_top",

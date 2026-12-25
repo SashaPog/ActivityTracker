@@ -1,0 +1,106 @@
+/* Window sizes (DS.2.3, docs/DESIGN.md): the width of the window, so no
+   room is left unused in a wide one. */
+
+@media (max-width: 1120px) {
+  .dash.ledger {
+    grid-template-columns: 250px minmax(0, 1fr);
+  }
+
+  .rail-head .control {
+    display: none;
+  }
+}
+
+/* One column, the numbers first and the day below them; the page scrolls
+   as a whole. */
+@media (max-width: 899px) {
+  .main:has(.dash) {
+    overflow-y: auto;
+  }
+
+  .main > .dash {
+    flex: none;
+  }
+
+  .dash.ledger {
+    display: flex;
+    flex-direction: column;
+  }
+
+  .dash.classic {
+    overflow: visible;
+  }
+
+  .ledger-rail,
+  .ledger-body {
+    overflow: visible;
+  }
+
+  .ledger-rail {
+    order: 1;
+    border-right: 0;
+  }
+}
+
+/* Sections side by side, what happens now in the header, the level switch at
+   the right edge. */
+@media (min-width: 1600px) {
+  .topbar {
+    flex-wrap: nowrap;
+    justify-content: flex-start;
+    gap: var(--space-6);
+  }
+
+  .topbar > :first-child {
+    flex: none;
+  }
+
+  .topbar .now-bar {
+    flex: 0 1 auto;
+    min-width: 0;
+    padding: 0 0 0 var(--space-7);
+    background: none;
+    border: 0;
+    border-left: 1px solid var(--border);
+  }
+
+  .topbar-controls {
+    flex: 1;
+    flex-wrap: nowrap;
+  }
+
+  .topbar-controls .segmented:last-child {
+    margin-left: auto;
+  }
+
+  .ledger-body .blocks:not(.detailed) {
+    flex-direction: row;
+  }
+
+  .ledger-body .block {
+    flex-basis: 260px;
+  }
+
+  /* Detailed: Browser and Apps side by side. */
+  .blocks.detailed {
+    flex-direction: row;
+  }
+
+  .blocks.detailed .block {
+    flex: 1 1 420px;
+  }
+
+  .settings-page {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    align-content: start;
+  }
+
+  .settings-page > :nth-child(even) {
+    border-left: 1px solid var(--border);
+  }
+
+  .settings-page > :last-child:nth-child(odd) {
+    grid-column: 1 / -1;
+  }
+}

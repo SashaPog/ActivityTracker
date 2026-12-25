@@ -1,12 +1,17 @@
 import {
   statsBackground,
   statsBlocks,
+  statsDays,
+  statsRail,
   statsStrips,
   statsSummary,
   statsTop,
   type Background,
   type Block,
   type Blocks,
+  type Days,
+  type DayTotals,
+  type Rail,
   type DayStrip,
   type RangeArg,
   type Strips,
@@ -17,6 +22,7 @@ import { topWithLive, type ShownBlockTotals, type ShownSummary } from "./live";
 import {
   backgroundWithLive,
   blockWithLive,
+  daysWithLive,
   stripsWithLive,
   summaryWithLive,
 } from "./withLive";
@@ -94,4 +100,19 @@ export const backgroundQuery: CardQuery<Background, Background> = {
     once("background", range, until, () => statsBackground(range, until)),
   rangeTo: (b) => b.range.to_ms,
   combine: backgroundWithLive,
+};
+
+/** The stretches of a day; the live part of the rail is its strip. */
+export const railQuery: CardQuery<Rail, Rail> = {
+  fetch: (range, until) =>
+    once("rail", range, until, () => statsRail(range, until)),
+  rangeTo: (r) => r.range.to_ms,
+  combine: (r) => r,
+};
+
+export const daysQuery: CardQuery<Days, DayTotals[]> = {
+  fetch: (range, until) =>
+    once("days", range, until, () => statsDays(range, until)),
+  rangeTo: (d) => d.range.to_ms,
+  combine: daysWithLive,
 };

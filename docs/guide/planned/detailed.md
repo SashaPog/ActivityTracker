@@ -15,7 +15,7 @@ Nothing on this page is built yet. It repeats what the spec and the task list sa
 
 | Level | Browser block shows | State |
 | --- | --- | --- |
-| Compact | One number, the top 4 sites | built |
+| Compact | One number, the top 3 sites | built |
 | **Intermediate** | The top 5 with bars, no titles | planned |
 | Detailed | All sites, pages inside them | built, gets more |
 

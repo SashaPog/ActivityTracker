@@ -85,6 +85,16 @@ pub fn counted(layer: Layer) -> String {
     )
 }
 
+/// Whose time a row `c` of [`counted`] is, with its app `a`: the kind of
+/// owner, and its id in that owner's table. Alias and private time is never
+/// the app's (SPEC §6.3), and a browser's is its site's.
+pub(crate) const WHO: &str = "CASE WHEN c.private THEN 'private' \
+     WHEN c.alias_id IS NOT NULL THEN 'alias' WHEN a.kind IS NOT 'browser' THEN 'app' \
+     WHEN c.site_id IS NOT NULL THEN 'site' ELSE 'no_site' END";
+pub(crate) const WHO_ID: &str = "CASE WHEN c.private THEN NULL \
+     WHEN c.alias_id IS NOT NULL THEN c.alias_id \
+     WHEN a.kind IS NOT 'browser' THEN c.app_id ELSE c.site_id END";
+
 /// [`counted`] of the `main` layer, and the table `used`: its used time
 /// (neither away nor desktop) with
 ///
@@ -95,13 +105,7 @@ pub fn counted(layer: Layer) -> String {
 pub fn used() -> String {
     format!(
         "{}, used AS ( \
-         SELECT {BLOCK} AS block, \
-                CASE WHEN c.private THEN 'private' WHEN c.alias_id IS NOT NULL THEN 'alias' \
-                     WHEN a.kind IS NOT 'browser' THEN 'app' \
-                     WHEN c.site_id IS NOT NULL THEN 'site' ELSE 'no_site' END AS who, \
-                CASE WHEN c.private THEN NULL WHEN c.alias_id IS NOT NULL THEN c.alias_id \
-                     WHEN a.kind IS NOT 'browser' THEN c.app_id \
-                     ELSE c.site_id END AS who_id, \
+         SELECT {BLOCK} AS block, {WHO} AS who, {WHO_ID} AS who_id, \
                 c.state, c.dur, c.url_id, c.title_id \
          FROM counted c LEFT JOIN apps a ON a.id = c.app_id \
          WHERE c.state != 'away' AND NOT c.nobody)",

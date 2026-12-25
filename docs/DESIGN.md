@@ -24,9 +24,9 @@ The rules of the main window. `docs/design/ds1/` shows them as a clickable proto
 
 **What happens now.** The Now bar: dot, "Now", the app, the state as a plain word, the time; on the right what plays in the background, with an icon. The row in front: name and time in `--now-text`, bar in `--now`, the word NOW with a pulsing dot (still with `prefers-reduced-motion`); no tint, stripe or glow.
 
-**States in plain words.** "you typed or used the mouse", "a video or a call, hands off", "left open, nobody there". AFK is hatched on Ledger's rail *(DS.2.3)* and on the timeline, so color is not the only sign.
+**States in plain words.** "you typed or used the mouse", "a video or a call, hands off", "left open, nobody there". AFK is hatched on Ledger's rail and on the timeline, so color is not the only sign.
 
-**Window sizes** *(DS.2.3; owner, Dec 22: no unused space in a wide window)*. Width of the window, not of the screen; the smallest is 800, a new window is 1100.
+**Window sizes** *(owner, Dec 22: no unused space in a wide window)*. Width of the window, not of the screen; the smallest is 800, a new window is 1100.
 
 | Width | Ledger | Classic |
 | --- | --- | --- |

@@ -1,51 +1,24 @@
-import { useEffect, useMemo, useState } from "react";
-import { liveSetDetail, settingsGet, settingsSet, type DayKey } from "../api";
-import { MANIFESTS } from "../modules";
+import { useEffect, useMemo, type ReactNode } from "react";
+import { liveSetDetail, type DayKey } from "../api";
 import type { RangeKind } from "../range";
-import type { DashboardArea } from "../shell/manifest";
-import { useModules } from "../shell/ModulesContext";
-import { dashboardCards } from "../shell/modules";
 import type { DetailLevel } from "../shell/TopBar";
 import { DashboardViewProvider } from "./DashboardView";
 import { Guide } from "./Guide";
+import { Classic, Ledger } from "./Layouts";
 import { NowBar } from "./NowBar";
 import { TroubleBanner } from "./TroubleBanner";
+import { useDashboardSettings } from "./useDashboardSettings";
 import { LiveProvider } from "./useLive";
+import { useMediaQuery } from "./useMediaQuery";
 import "./cards.css";
 import "./blocks.css";
 import "./timeline.css";
 import "./nowbar.css";
+import "./ledger.css";
+import "./wide.css";
 
-/** The areas in order. */
-const AREAS: DashboardArea[] = ["summary", "timeline", "blocks", "after"];
-
-/**
- * What the dashboard takes from the settings: "Show seconds" (task 4.10.1)
- * and whether "How to read this page" still shows.
- */
-function useDashboardSettings() {
-  const [seconds, setSeconds] = useState(false);
-  const [guide, setGuide] = useState(false);
-  useEffect(() => {
-    let cancelled = false;
-    settingsGet().then(
-      (s) => {
-        if (cancelled) return;
-        setSeconds(s["dashboard.show_seconds"]);
-        setGuide(s["ui.guide"]);
-      },
-      () => undefined,
-    );
-    return () => {
-      cancelled = true;
-    };
-  }, []);
-  const dismissGuide = () => {
-    setGuide(false);
-    void settingsSet({ "ui.guide": false }).catch(() => undefined);
-  };
-  return { seconds, guide, dismissGuide };
-}
+/** From here on what happens now moves into the header (`wide.css`). */
+const WIDE = "(min-width: 1600px)";
 
 /** Live time per page only while Detailed is shown (task 4.10). */
 function useDetailFlag(wantPages: boolean) {
@@ -57,55 +30,82 @@ function useDetailFlag(wantPages: boolean) {
   }, [wantPages]);
 }
 
+/** The design of the settings; nothing until it is known. */
+function Design(props: {
+  settings: ReturnType<typeof useDashboardSettings>;
+  now: ReactNode;
+  today: DayKey | null;
+  onOpenDay: (day: DayKey) => void;
+}) {
+  const { layout, guide, setGuide } = props.settings;
+  if (layout === null) return null;
+  const hints = guide ? (
+    <Guide
+      layout={layout}
+      onDone={() => {
+        setGuide(false);
+      }}
+    />
+  ) : null;
+  if (layout === "classic") return <Classic guide={hints} now={props.now} />;
+  return (
+    <Ledger
+      guide={hints}
+      now={props.now}
+      today={props.today}
+      onOpenDay={props.onOpenDay}
+      onShowGuide={
+        guide
+          ? null
+          : () => {
+              setGuide(true);
+            }
+      }
+    />
+  );
+}
+
 /**
- * The dashboard (SPEC §9.2): the cards the modules' manifests bring, by area,
- * each with its own query. A card of a module that is off stays while the
- * range holds its time. In Detailed (lite, task 4.9) the blocks come last,
- * one per row, each with its full list.
+ * The dashboard (SPEC §9.2): the header, which stands still, and the design
+ * of the settings, Ledger or Classic. Both place the same cards, which the
+ * modules' manifests bring; each asks with its own query. A card of a module
+ * that is off stays while the range holds its time.
  */
 export function Dashboard(props: {
   kind: RangeKind;
   day: DayKey | null;
-  /** Whether the range contains today ("Used today"). */
+  today?: DayKey | null;
+  /** Whether the range contains today ("At the PC today"). */
   isCurrent: boolean;
   level: DetailLevel;
+  /** The header, given what stands in it in a wide window. */
+  header?: (now: ReactNode) => ReactNode;
+  onOpenDay?: (day: DayKey) => void;
 }) {
   const { kind, day, isCurrent, level } = props;
   const detailed = level === "detailed";
   useDetailFlag(detailed);
-  const { seconds, guide, dismissGuide } = useDashboardSettings();
+  const settings = useDashboardSettings();
+  const { seconds } = settings;
+  const wide = useMediaQuery(WIDE);
   const isToday = isCurrent && kind === "day";
   const view = useMemo(
     () => ({ kind, day, isToday, seconds, detailed }),
     [kind, day, isToday, seconds, detailed],
   );
+  const now = isCurrent ? <NowBar /> : null;
   return (
     <LiveProvider>
       <DashboardViewProvider value={view}>
+        {props.header?.(wide ? now : null)}
         <TroubleBanner />
-        {guide && <Guide onDone={dismissGuide} />}
-        {isCurrent && <NowBar />}
-        <Areas detailed={detailed} />
+        <Design
+          settings={settings}
+          now={wide ? null : now}
+          today={props.today ?? null}
+          onOpenDay={props.onOpenDay ?? (() => undefined)}
+        />
       </DashboardViewProvider>
     </LiveProvider>
   );
-}
-
-function Areas({ detailed }: { detailed: boolean }) {
-  const { modules } = useModules();
-  return AREAS.map((area) => {
-    const cards = dashboardCards(MANIFESTS, modules, area);
-    if (cards.length === 0) return null;
-    const items = cards.map(({ id, Card, off }) => <Card key={id} off={off} />);
-    if (area !== "blocks") return items;
-    return (
-      <section
-        key={area}
-        className={detailed ? "blocks detailed" : "blocks"}
-        aria-label="Blocks"
-      >
-        {items}
-      </section>
-    );
-  });
 }

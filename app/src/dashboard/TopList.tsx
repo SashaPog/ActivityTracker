@@ -16,7 +16,9 @@ export function TopList({
   seconds,
   nowKey,
   games = false,
+  limit = TOP_ROWS,
 }: {
+  limit?: number;
   top: Top | null;
   noun: string;
   /** Games show the time played, not the time open. */
@@ -25,7 +27,7 @@ export function TopList({
   /** The row in front (`TopEntry.id`), highlighted. */
   nowKey: string | null;
 }) {
-  const { rows, more } = topRows(top, TOP_ROWS);
+  const { rows, more } = topRows(top, limit);
   if (rows.length === 0) return null;
   return (
     <>

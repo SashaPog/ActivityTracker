@@ -28,6 +28,8 @@
     "allow-stats-block-detail",
     "allow-stats-blocks",
     "allow-stats-current-day",
+    "allow-stats-days",
+    "allow-stats-rail",
     "allow-stats-strips",
     "allow-stats-summary",
     "allow-stats-top",

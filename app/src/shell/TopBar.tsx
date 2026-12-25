@@ -1,3 +1,4 @@
+import type { ReactNode } from "react";
 import { isAtOrAfter, type RangeKind } from "../range";
 import { headerText, type HeaderRange } from "./header";
 import { icons } from "./icons";
@@ -26,6 +27,8 @@ export interface TopBarProps {
   onStep: (delta: -1 | 1) => void;
   onToday: () => void;
   onLevel: (l: DetailLevel) => void;
+  /** What stands in the header in a wide window: the Now bar. */
+  now?: ReactNode;
 }
 
 export function TopBar(p: TopBarProps) {
@@ -38,6 +41,7 @@ export function TopBar(p: TopBarProps) {
         <h1>{title}</h1>
         {sub && <div className="topbar-sub">{sub}</div>}
       </div>
+      {p.now}
       <div className="topbar-controls">
         <div className="segmented" role="group" aria-label="Range">
           {KINDS.map(({ kind: k, label }) => (

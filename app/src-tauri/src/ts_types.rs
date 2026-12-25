@@ -16,7 +16,8 @@ use tracker_stats::Block;
 use crate::commands::data::DataInfoDto;
 use crate::commands::stats::{DetailQuery, TopQuery};
 use crate::commands::{
-    AppDto, BackgroundDto, BlocksDto, DetailDto, RangeArg, StripsDto, SummaryDto, TopDto, TopKeyDto,
+    AppDto, BackgroundDto, BlocksDto, DaysDto, DetailDto, RailDto, RangeArg, StripsDto, SummaryDto,
+    TopDto, TopKeyDto,
 };
 use crate::live::LiveDto;
 use crate::modules::ModuleDto;
@@ -140,7 +141,7 @@ fn generate() -> String {
     visit!(types:
         AppDto, AutostartDto, BackgroundDto, Block, BlocksDto,
         BrowserStatusDto, DataInfoDto, DetailDto, LiveDto, ModuleDto, OverlayDto, OverlayStatusDto,
-        DetailQuery, RangeArg, StripsDto, SummaryDto, TopDto, TopKeyDto, TopQuery,
+        DetailQuery, RangeArg, StripsDto, SummaryDto, TopDto, TopKeyDto, TopQuery, RailDto, DaysDto,
         TrackingStatusDto,
     );
     types.decls.insert("Settings".into(), settings());

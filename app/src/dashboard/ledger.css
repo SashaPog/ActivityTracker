@@ -1,0 +1,272 @@
+/* The two designs (DS.2.3). The header stands still and the sections
+   scroll under it; in Ledger the left column stands still too. */
+
+.main:has(.dash) {
+  overflow: hidden;
+}
+
+.main > :is(.topbar, .trouble, .error) {
+  flex: none;
+}
+
+.dash {
+  flex: 1;
+  min-height: 0;
+}
+
+.dash.classic {
+  overflow-y: auto;
+}
+
+.dash > .card,
+.dash.classic > *,
+.ledger-body > * {
+  flex-shrink: 0;
+}
+
+.dash.classic,
+.ledger-body {
+  display: flex;
+  flex-direction: column;
+}
+
+.dash.ledger {
+  display: grid;
+  grid-template-columns: 330px minmax(0, 1fr);
+  grid-template-rows: minmax(0, 1fr);
+}
+
+.ledger-rail,
+.ledger-body {
+  min-height: 0;
+  overflow-y: auto;
+}
+
+.ledger-rail {
+  display: flex;
+  flex-direction: column;
+  padding: 18px 14px var(--space-5) var(--space-4);
+  background: var(--bg);
+  border-right: 1px solid var(--border);
+}
+
+/* One under the other while the right side is one column. */
+.ledger-body .blocks:not(.detailed) {
+  flex-direction: column;
+}
+
+.ledger-body .block {
+  flex-basis: auto;
+}
+
+.rail-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+  margin-bottom: var(--space-3);
+}
+
+.rail-head h2 {
+  margin: 0;
+  font-family: var(--font-display);
+  font-size: var(--font-size-heading);
+  font-weight: 500;
+}
+
+.rail-head .control {
+  min-height: 28px;
+  padding: 0 var(--space-2);
+  font-size: var(--font-size-fine);
+}
+
+/* The rail of a day: hours, states, background, connectors, notes. It takes
+   the height of the window. */
+
+.rail-room {
+  flex: 1;
+  min-height: 0;
+}
+
+.rail {
+  display: grid;
+  grid-template-columns: 44px 10px 3px 18px minmax(0, 1fr);
+  column-gap: 6px;
+}
+
+.rail-hours,
+.rail-col,
+.rail-bg,
+.rail-notes {
+  position: relative;
+}
+
+.rail-note {
+  position: absolute;
+  right: 0;
+  left: 0;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  height: 44px;
+  padding: 0 var(--space-2);
+  border: 0;
+  border-radius: var(--radius-row);
+  background: none;
+  text-align: left;
+}
+
+.rail-note:hover {
+  background: var(--hover);
+}
+
+.rail-note[aria-pressed="true"] {
+  background: var(--picked);
+}
+
+.rail-note b {
+  overflow: hidden;
+  font-size: var(--font-size-label);
+  font-weight: 400;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.rail-note span {
+  font-size: var(--font-size-fine);
+  color: var(--muted);
+  white-space: nowrap;
+}
+
+.rail-col {
+  background: var(--track);
+  border-radius: var(--radius-small);
+}
+
+.rail-col i,
+.rail-bg i {
+  position: absolute;
+  width: 100%;
+}
+
+.rail-bg i {
+  opacity: 0.4;
+  background: var(--state-passive);
+  border-radius: var(--radius-swatch);
+}
+
+.rail-now {
+  position: absolute;
+  right: -6px;
+  left: -6px;
+  border-top: 3px solid var(--now);
+}
+
+.rail-hours span {
+  position: absolute;
+  right: 2px;
+  transform: translateY(-50%);
+  font-size: var(--font-size-fine);
+  color: var(--faint);
+  font-variant-numeric: tabular-nums;
+}
+
+.rail-hours span:first-child {
+  transform: none;
+}
+
+.rail-lines {
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+}
+
+.rail-lines path {
+  fill: none;
+  stroke: var(--disabled);
+}
+
+/* AFK is hatched, so that color is not the only sign. */
+.rail-col i.afk {
+  background: repeating-linear-gradient(
+    135deg,
+    var(--state-afk) 0 3px,
+    var(--track) 3px 6px
+  );
+}
+
+.rail-empty {
+  margin: 0 0 var(--space-3);
+  color: var(--muted);
+  font-size: var(--font-size-label);
+}
+
+/* The days of a week or month */
+
+.days-rail {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.days-rail button {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: 6px 10px;
+  width: 100%;
+  padding: 9px 10px;
+  border: 0;
+  border-radius: var(--radius-row);
+  background: none;
+  font-size: var(--font-size-label);
+  text-align: left;
+}
+
+.days-rail button:hover:not(:disabled) {
+  background: var(--hover);
+}
+
+.days-rail button:disabled {
+  color: var(--disabled);
+}
+
+.days-rail b {
+  font-weight: 400;
+}
+
+.days-rail b span {
+  color: var(--muted);
+}
+
+.days-bar {
+  grid-column: 1 / -1;
+  min-width: 0;
+}
+
+/* What a stretch held */
+
+.stretch {
+  padding: 26px var(--space-6) var(--space-7);
+}
+
+.stretch-head {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  margin-bottom: var(--space-3);
+}
+
+.stretch-head h2 {
+  margin: 0;
+  font-family: var(--font-display);
+  font-size: var(--font-size-heading);
+  font-weight: 500;
+}
+
+.stretch-head span {
+  color: var(--muted);
+}
+
+.stretch-head .control {
+  margin-left: auto;
+}

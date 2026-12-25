@@ -38,7 +38,9 @@ export function hasSites(top: Top): boolean {
 }
 
 /** What a top entry is called in the UI. */
-function topLabel(e: TopEntry): string {
+export function topLabel(
+  e: Pick<TopEntry, "key" | "name"> & { exe_name?: string | null },
+): string {
   switch (e.key.type) {
     case "site":
       return e.key.domain === "(browser)" ? "Browser pages" : e.key.domain;

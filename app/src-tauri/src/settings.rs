@@ -124,6 +124,12 @@ mod tests {
             case("dashboard.show_seconds", json!(true), BOOL, NO_BOOL),
             case("ui.guide", json!(true), BOOL, NO_BOOL),
             case(
+                "ui.layout",
+                json!("ledger"),
+                &["\"ledger\"", "\"classic\""],
+                &["\"other\"", "true", "null"],
+            ),
+            case(
                 "dashboard.one_row",
                 json!([]),
                 &["[]", r#"["app:3","site:youtube.com"]"#],

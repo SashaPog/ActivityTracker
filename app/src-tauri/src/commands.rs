@@ -23,8 +23,8 @@ pub use args::{AppDto, AppKindArg, PolicyArg, RangeArg};
 pub use error::CODES as ERROR_CODES;
 pub use error::CommandError;
 pub use results::{
-    BackgroundDto, BlocksDto, DayStripDto, DetailDto, StripBarDto, StripStateDto, StripsDto,
-    SummaryDto, TopDto, TopKeyDto,
+    BackgroundDto, BlocksDto, DayStripDto, DayTotalsDto, DaysDto, DetailDto, RailDto, StripBarDto,
+    StripStateDto, StripsDto, SummaryDto, TopDto, TopKeyDto,
 };
 
 pub type CmdResult<T> = Result<T, CommandError>;

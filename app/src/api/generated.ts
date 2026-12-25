@@ -53,6 +53,15 @@ export type AwayReason = "lock" | "sleep" | "shutdown" | "disconnect" | "unknown
 export type Background = { range: TimeRange, watch_ms: number, audio_ms: number, };
 
 /**
+ * Time something played beside the window in front.
+ */
+export type BackgroundSpan = { start_ms: number, end_ms: number, 
+/**
+ * A video that can be seen, else sound only.
+ */
+watched: boolean, };
+
+/**
  * A dashboard block (SPEC §9.2).
  */
 export type Block = "browser" | "games" | "apps";
@@ -121,6 +130,8 @@ stats_blocks: { args: { range: RangeArg; untilMs?: number | null }; result: Bloc
 stats_top: { args: { query: TopQuery }; result: Top };
 stats_block_detail: { args: { query: DetailQuery }; result: Detail };
 stats_strips: { args: { range: RangeArg; untilMs?: number | null }; result: Strips };
+stats_rail: { args: { range: RangeArg; untilMs?: number | null }; result: Rail };
+stats_days: { args: { range: RangeArg; untilMs?: number | null }; result: Days };
 stats_current_day: { args: undefined; result: string };
 live_set_detail: { args: { on: boolean }; result: void };
 live_now: { args: undefined; result: Live | null };
@@ -160,6 +171,16 @@ export type DataInfo = { db_path: string, db_bytes: number, version: string, };
  * requested range.
  */
 export type DayStrip = { day: string, range: TimeRange, bars: Array<StripBar>, };
+
+/**
+ * One day of a longer range: its used time per state.
+ */
+export type DayTotals = { day: string, range: TimeRange, active_ms: number, passive_ms: number, afk_ms: number, used_ms: number, };
+
+/**
+ * `stats_days` result: one row per day of the range.
+ */
+export type Days = { range: TimeRange, days: Array<DayTotals>, };
 
 /**
  * `stats_block_detail` result.
@@ -439,6 +460,24 @@ hotkey_error: string | null, move_mode: boolean, };
 export type PassivePolicy = "all" | "mic_only" | "none";
 
 /**
+ * `stats_rail` result: the day rail of the Ledger layout.
+ */
+export type Rail = { range: TimeRange, stretches: Array<Stretch>, background: Array<BackgroundSpan>, };
+
+/**
+ * What one stretch of the rail held of one owner.
+ */
+export type RailItem = { 
+/**
+ * As `TopEntry.id`.
+ */
+id: string, key: TopKey, 
+/**
+ * `None` for private time and no site.
+ */
+name: string | null, used_ms: number, };
+
+/**
  * A stats range (SPEC §9.9): explicit `{from_ms, to_ms}`, or the day, week
  * or month containing a `DayKey` (`"YYYY-MM-DD"`), resolved in the local
  * time zone with `day_start_hour` (SPEC §5.2).
@@ -458,6 +497,7 @@ export type Settings = {
 "dashboard.show_seconds": boolean,
 "dashboard.one_row": string[],
 "ui.guide": boolean,
+"ui.layout": string,
 "afk.default_s": number,
 "afk.browser_s": number,
 "afk.game_s": number,
@@ -466,6 +506,11 @@ export type Settings = {
 };
 
 export type SiteToday = { domain: string, today_ms: number, };
+
+/**
+ * A stretch of the day: what it held, most used first.
+ */
+export type Stretch = { start_ms: number, end_ms: number, items: Array<RailItem>, };
 
 /**
  * One strip bar `[start_ms, end_ms)` in UTC epoch ms.

@@ -24,6 +24,7 @@ pub static SETTINGS: &[&dyn AnySetting] = &[
     &DASHBOARD_SHOW_SECONDS,
     &DASHBOARD_ONE_ROW,
     &UI_GUIDE,
+    &UI_LAYOUT,
     &AFK_DEFAULT_S,
     &AFK_BROWSER_S,
     &AFK_GAME_S,
@@ -105,6 +106,22 @@ pub static UI_GUIDE: Setting<bool> = Setting {
     default: || true,
     check: any,
 };
+
+/// Which design the dashboard has (SPEC §9.1).
+pub static UI_LAYOUT: Setting<String> = Setting {
+    key: "ui.layout",
+    module: CORE,
+    writer: Writer::Ui,
+    default: || "ledger".to_owned(),
+    check: layout,
+};
+
+fn layout(name: String) -> std::result::Result<String, &'static str> {
+    match name.as_str() {
+        "ledger" | "classic" => Ok(name),
+        _ => Err("must be ledger or classic"),
+    }
+}
 
 /// What a database made now starts with, where that is not the default an
 /// older one keeps: no seconds on the dashboard (DS.2.2, SPEC §9.1).
