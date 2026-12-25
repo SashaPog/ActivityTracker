@@ -95,6 +95,12 @@ impl ForegroundWindowSource {
         if hwnd.is_invalid() {
             return None;
         }
+        self.window(hwnd)
+    }
+
+    /// What `hwnd` shows, or `None` for a minimized window, the shell or a
+    /// process that just exited.
+    pub(super) fn window(&mut self, hwnd: HWND) -> Option<WindowInfo> {
         // SAFETY: `IsIconic` accepts any HWND, including stale ones.
         if unsafe { IsIconic(hwnd) }.as_bool() || self.is_shell(hwnd) {
             return None;

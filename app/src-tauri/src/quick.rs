@@ -2,36 +2,54 @@
 //! extension's popup and the tray, and private mode. More private never
 //! needs the PIN; turning private mode off does.
 
+use std::net::IpAddr;
 use std::thread;
 
 use jiff::Timestamp;
 use tauri::{AppHandle, Manager};
 use tracker_base::flavour::Flavour;
-use tracker_base::live::LiveSnapshot;
-use tracker_base::model::AppId;
 use tracker_base::privacy::{Level, MatchType};
+use tracker_base::web::psl::registrable_domain;
 use tracker_browser::protocol::{AppMessage, ExtMessage, QuickAddLevel};
+use tracker_engine::collector::PastChange;
 use tracker_store::repo::{self, RuleInput};
 use tracker_store::settings::PRIVATE_MODE;
 
 use crate::commands::{CmdResult, CommandError};
 use crate::{Tracker, lock};
 
-/// Adds a rule; it counts from the next sample. Recorded time stays.
-fn add_rule(app: &AppHandle, input: &RuleInput) -> CmdResult<()> {
+/// Adds a rule; it counts from the next sample. With `apply_past` it also
+/// converts what is recorded, which cannot be undone.
+fn add_rule(app: &AppHandle, input: &RuleInput, apply_past: bool) -> CmdResult<()> {
     let tracker = app
         .try_state::<Tracker>()
         .ok_or_else(|| CommandError::Internal("tracker not started".into()))?;
-    tracker.change(|conn| {
+    let id = tracker.change(|conn| {
         let rule = repo::checked_rule(conn, input, None)?;
-        repo::add_rule(conn, &rule, Timestamp::now().as_millisecond())?;
-        Ok(())
+        Ok(repo::add_rule(
+            conn,
+            &rule,
+            Timestamp::now().as_millisecond(),
+        )?)
     })?;
+    if apply_past {
+        tracker.change_past(PastChange::Convert(vec![id]))?;
+    }
     crate::browser::broadcast_status(app);
     Ok(())
 }
 
-/// The rule of the popup's "Hide this site": a domain rule for its host.
+/// The whole site of `host`, its subdomains included (the owner, Dec 25):
+/// `*.reddit.com` for `old.reddit.com`. An address or a bare name stays.
+fn whole_site(host: &str) -> String {
+    let site = registrable_domain(host);
+    if host.parse::<IpAddr>().is_ok() || !site.contains('.') {
+        return host.to_owned();
+    }
+    format!("*.{site}")
+}
+
+/// The rule of the popup's "Hide this site".
 fn site_rule(host: &str, level: QuickAddLevel, alias: Option<&str>) -> RuleInput {
     let level = match level {
         QuickAddLevel::Ignore => Level::Ignore,
@@ -39,7 +57,7 @@ fn site_rule(host: &str, level: QuickAddLevel, alias: Option<&str>) -> RuleInput
     };
     RuleInput {
         match_type: MatchType::Domain,
-        pattern: host.to_owned(),
+        pattern: whole_site(host),
         level,
         alias: alias.map(str::to_owned),
         record_duration: false,
@@ -62,10 +80,13 @@ pub fn answer(app: &AppHandle, msg: &ExtMessage) -> Option<AppMessage> {
             host,
             level,
             alias_name,
+            apply_past,
         } => {
             let rule = site_rule(host, *level, alias_name.as_deref());
             // The reasons of a refusal never quote the input.
-            let error = add_rule(app, &rule).err().map(|e| e.to_string());
+            let error = add_rule(app, &rule, *apply_past)
+                .err()
+                .map(|e| e.to_string());
             Some(AppMessage::QuickAddResult {
                 req_id: *req_id,
                 ok: error.is_none(),
@@ -147,28 +168,6 @@ pub fn private_from_tray(app: &AppHandle, on: bool) {
     });
 }
 
-/// The apps in front in the time not yet stored, the newest first.
-fn unsettled_apps(snap: Option<&LiveSnapshot>) -> impl Iterator<Item = AppId> {
-    snap.into_iter()
-        .flat_map(|s| s.pieces.iter().rev())
-        .filter_map(|p| p.key.app_id)
-}
-
-/// The exe name of the app that was in front last, this one aside.
-fn last_app(app: &AppHandle, own_exe: &str) -> CmdResult<Option<String>> {
-    let tracker = app
-        .try_state::<Tracker>()
-        .ok_or_else(|| CommandError::Internal("tracker not started".into()))?;
-    let snap = tracker.snapshot();
-    let conn = tracker.live_reader()?;
-    for id in unsettled_apps(snap.as_ref()) {
-        if let Some(exe) = repo::app_exe(&conn, id)?.filter(|e| e != own_exe) {
-            return Ok(Some(exe));
-        }
-    }
-    Ok(repo::last_app_exe(&conn, own_exe)?)
-}
-
 fn own_exe() -> String {
     std::env::current_exe()
         .ok()
@@ -179,22 +178,25 @@ fn own_exe() -> String {
 /// The tray's "Hide current app": an Ignore rule, once confirmed.
 #[cfg(windows)]
 pub fn hide_current_app(app: &AppHandle) {
-    use tracker_win::dialog::{confirm_box, info_box};
+    use tracker_win::dialog::{Choice, ask_box, info_box};
 
-    beside(app, |app| {
+    // Asked at once: our own boxes come to the front after this.
+    let found = tracker_win::recent::last_used_app(&own_exe());
+    beside(app, move |app| {
         let caption = caption(app);
-        let exe = match last_app(app, &own_exe()) {
-            Ok(Some(exe)) => exe,
-            Ok(None) => return info_box(&caption, "No app to hide yet."),
-            Err(e) => return tracing::error!(error = %e, "app to hide not found"),
+        let Some(exe) = found else {
+            return info_box(&caption, "No app to hide.");
         };
         let question = format!(
-            "Stop recording {exe}?\n\nFrom now on nothing of it is recorded. \
-             Undo it on the Privacy screen."
+            "Stop recording {exe}?\n\n\
+             Yes: also remove its time recorded so far (cannot be undone).\n\
+             No: only from now on."
         );
-        if !confirm_box(&caption, &question) {
-            return;
-        }
+        let apply_past = match ask_box(&caption, &question) {
+            Choice::Yes => true,
+            Choice::No => false,
+            Choice::Cancel => return,
+        };
         let rule = RuleInput {
             match_type: MatchType::App,
             pattern: exe,
@@ -202,8 +204,8 @@ pub fn hide_current_app(app: &AppHandle) {
             alias: None,
             record_duration: false,
         };
-        if let Err(e) = add_rule(app, &rule) {
-            info_box(&caption, &format!("Not added: {e}"));
+        if let Err(e) = add_rule(app, &rule, apply_past) {
+            info_box(&caption, &format!("Not done: {e}"));
         }
     });
 }
@@ -216,34 +218,16 @@ mod tests {
     use super::*;
 
     #[test]
-    fn hide_this_site_leaves_no_trace_of_the_host() {
+    fn hide_this_site_hides_the_whole_site() {
         let rule = site_rule("old.reddit.com", QuickAddLevel::Ignore, None);
         assert_eq!(rule.match_type, MatchType::Domain);
+        assert_eq!(rule.pattern, "*.reddit.com");
         assert_eq!(rule.level, Level::Ignore);
         assert!(!rule.record_duration);
-        let alias = site_rule("reddit.com", QuickAddLevel::Alias, Some("Reading"));
-        assert_eq!(alias.alias.as_deref(), Some("Reading"));
-    }
-
-    #[test]
-    fn the_app_to_hide_is_the_last_in_front_but_this_one() {
-        let conn = tracker_store::open_in_memory().expect("db");
-        let code = repo::upsert_app(&conn, "code.exe", None, 0).expect("app");
-        let me = repo::upsert_app(&conn, "me.exe", None, 0).expect("app");
-        assert_eq!(repo::last_app_exe(&conn, "me.exe").expect("read"), None);
-        for (app, start) in [(code, 0), (me, 10)] {
-            conn.execute(
-                "INSERT INTO segments (layer, state, app_id, start_ms, end_ms, private) \
-                 VALUES ('main', 'active', ?1, ?2, ?2 + 5, 0)",
-                [app.0, start],
-            )
-            .expect("segment");
-        }
-        let last = repo::last_app_exe(&conn, "me.exe").expect("read");
-        assert_eq!(last.as_deref(), Some("code.exe"));
-        assert_eq!(
-            repo::app_exe(&conn, me).expect("read").as_deref(),
-            Some("me.exe")
-        );
+        let alias = site_rule("www.bbc.co.uk", QuickAddLevel::Alias, Some("News"));
+        assert_eq!(alias.pattern, "*.bbc.co.uk");
+        assert_eq!(alias.alias.as_deref(), Some("News"));
+        assert_eq!(whole_site("192.168.0.1"), "192.168.0.1");
+        assert_eq!(whole_site("localhost"), "localhost");
     }
 }

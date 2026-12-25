@@ -78,11 +78,10 @@ The order is fixed; there is no setting for it. To make the result clear, the ru
 - **Never-recorded apps:** not a list of its own. The privacy screen shows the `app` → Ignore rules apart, as "Apps never recorded".
 - **Private mode** ("everything now = Private time"): all samples, main and background layers, become `private = 1` with no app/title/url until turned off; state is still computed.
 - **Quick add:**
-  - The extension's "Hide this site" offers *Ignore* or *Alias…*. It creates a `domain` rule for the current host; the alias name is chosen in the popup from existing aliases (their names are shown without the PIN) or typed new, with the neutral-name hint.
-  - The tray's "Hide current app…" creates an `ignore` app rule (no time kept) for the app that was in front last, this one aside, after a box that names it. The flyout of hidden tray icons counts as the desktop, as the taskbar does.
-  - The popup's host is the tab's own (`old.reddit.com`); its subdomains and the parent domain need their own rules, which the rules page can write (`*.reddit.com`).
+  - The extension's "Hide this site" offers *Ignore* or *Alias…*. It creates a `domain` rule for the **whole site** of the tab, `*.` and its registrable domain (`*.reddit.com` on `old.reddit.com`; an IP address or a name without a dot stays as it is). The alias name is chosen in the popup from existing aliases (their names are shown without the PIN) or typed new, with the neutral-name hint.
+  - The tray's "Hide current app…" creates an `ignore` app rule (no time kept) for the app the user was in last. Windows is asked for it (the window nearest the front that is no shell, floating or own window), so private mode and other rules change nothing.
+  - Both let the user choose whether past data is converted too (§6.3), and say that this cannot be undone: a checkbox in the popup (on by default), Yes / No / Cancel in the tray's box.
   - Private mode is switched in the tray or on the Privacy screen; turning it off needs the PIN. The popup says that it is on.
-  - Quick add applies from the next sample. Past data is converted only from the rules page ("Also apply to past data", §6.3).
 - **Neutral-alias hint:** the alias name field shows placeholder examples ("Project B", "Reading") and a warning if the name contains words like secret, private, hidden or porn.
 
 ### 6.7 Always on

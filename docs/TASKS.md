@@ -703,6 +703,8 @@ Checked against the new architecture in R.9. It starts after the design sessions
 - [x] **6.6 Quick add + private mode.** Extension "Hide this site" (Ignore/Alias…, alias list via `get_aliases`; the messages exist already, D6), tray "Hide current app", private mode toggle (🔒 to turn off early), main and background layers. The button's fixed text "coming in 0.6" goes away (U5). *Mockup:* `#tray`, `#privacy`.
   *Done when:* **manual check:** hide a site from the popup, and the next visit to it records nothing; private mode records only "Private time", also for music in the background.
   **Done Dec 25.** The manual check is the owner's. The popup hides the tab's exact host.
+- [x] **6.6.1 The owner's check of phase 6** (Dec 25): "Hide this site" hides the whole site with its subdomains; it and "Hide current app" let the user choose whether past data goes too; "Hide current app" named the wrong app while private mode was on (it read the recorded history, now it asks Windows); the guide describes privacy as built.
+  *Done when:* tests for the site rule and the messages; **manual check:** hide a site with its past data and it is gone from past days; in private mode "Hide current app…" still names the app in front.
 - [ ] **6.7 Release 0.6.0** (added in R.9: phases 3–5 ended with one). Per `docs/RELEASE.md`.
   *Done when:* the checklist is reported point by point; the totals of past days are the same before and after the upgrade.
 

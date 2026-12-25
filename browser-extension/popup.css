@@ -99,7 +99,7 @@ body {
 
 .hide,
 .act,
-.quick input:not([type="radio"]) {
+.quick input:not([type="radio"], [type="checkbox"]) {
   min-height: 40px;
   border-radius: var(--radius-control);
   border: 1px solid var(--border);
@@ -123,7 +123,7 @@ body {
   display: none;
 }
 
-.quick input:not([type="radio"]) {
+.quick input:not([type="radio"], [type="checkbox"]) {
   padding: 0 var(--space-3);
 }
 

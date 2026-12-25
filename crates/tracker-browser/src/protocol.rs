@@ -162,6 +162,9 @@ pub enum ExtMessage {
         level: QuickAddLevel,
         #[serde(default, skip_serializing_if = "Option::is_none")]
         alias_name: Option<String>,
+        /// Also convert what is recorded already (SPEC §6.3).
+        #[serde(default)]
+        apply_past: bool,
     },
     /// Popup: alias names for quick add (phase 6).
     GetAliases,
@@ -234,6 +237,7 @@ impl ExtMessage {
                 mut host,
                 level,
                 mut alias_name,
+                apply_past,
             } => {
                 cut(&mut host, MAX_URL_CHARS);
                 if let Some(name) = alias_name.as_mut() {
@@ -244,6 +248,7 @@ impl ExtMessage {
                     host,
                     level,
                     alias_name,
+                    apply_past,
                 }
             }
             other => other,
@@ -480,12 +485,14 @@ mod tests {
                 host: "reddit.com".into(),
                 level: QuickAddLevel::Alias,
                 alias_name: Some("Reading".into()),
+                apply_past: true,
             },
             ExtMessage::QuickAdd {
                 req_id: 4,
                 host: "reddit.com".into(),
                 level: QuickAddLevel::Ignore,
                 alias_name: None,
+                apply_past: false,
             },
             ExtMessage::GetAliases,
             ExtMessage::GetStatus { url: None },

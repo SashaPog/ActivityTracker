@@ -2,7 +2,7 @@
 // The popup's "Hide this site" (SPEC §6.6): a rule for the tab's host, sent
 // through the background to the local app.
 
-import { TELLING } from "./popupModel.js";
+import { TELLING, siteName } from "./popupModel.js";
 
 /**
  * @param {unknown} msg a reply of the app
@@ -30,7 +30,8 @@ function picked(/** @type {HTMLFormElement} */ form) {
   const level =
     new FormData(form).get("level") === "alias" ? "alias" : "ignore";
   const field = /** @type {HTMLInputElement} */ (form.querySelector("#alias"));
-  return { level, field, alias: field.value.trim() };
+  const past = /** @type {HTMLInputElement} */ (form.querySelector("#past"));
+  return { level, field, alias: field.value.trim(), past: past.checked };
 }
 
 /** Shows the alias field and its warning as the choices ask. */
@@ -52,6 +53,8 @@ export function createQuickAdd(el) {
   const form = /** @type {HTMLFormElement} */ (el("quick"));
   /** @type {string | null} */
   let host = null;
+  /** @type {string | null} */
+  let site = null;
   let asked = 0;
 
   const show = (/** @type {boolean} */ open) => {
@@ -59,7 +62,8 @@ export function createQuickAdd(el) {
     button.hidden = open;
   };
   button.addEventListener("click", () => {
-    el("quick-host").textContent = `Hide ${host ?? ""}`;
+    const name = siteName(host ?? "", site);
+    el("quick-host").textContent = `Hide ${name} and its subdomains`;
     el("quick-result").textContent = "";
     show(true);
     update(form, el("alias-hint"));
@@ -73,7 +77,7 @@ export function createQuickAdd(el) {
   });
   form.addEventListener("submit", (e) => {
     e.preventDefault();
-    const { level, alias } = picked(form);
+    const { level, alias, past } = picked(form);
     asked += 1;
     void chrome.runtime.sendMessage({
       t: "quick_add",
@@ -81,6 +85,7 @@ export function createQuickAdd(el) {
       host,
       level,
       alias_name: level === "alias" ? alias : undefined,
+      apply_past: past,
     });
     show(false);
   });
@@ -95,6 +100,10 @@ export function createQuickAdd(el) {
   });
 
   return {
+    /** The site the app named for the tab, if it did. */
+    setSite(/** @type {string | null} */ next) {
+      site = next;
+    },
     /** The host of the popup's tab; none: nothing to hide. */
     setHost(/** @type {string | null} */ next) {
       // An open form keeps the host it was opened for.

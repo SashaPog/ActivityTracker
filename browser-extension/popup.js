@@ -94,9 +94,19 @@ function renderIdle(v) {
   }
 }
 
+/**
+ * The site the app named in this view, if it did.
+ * @param {ReturnType<typeof popupView> | {state: "off"}} v
+ */
+function domainOf(v) {
+  return v.state === "tracking" ? (v.site?.domain ?? null) : null;
+}
+
 function render() {
   const v = viewOrOff(last, () => popupView(last, Date.now(), openedMs));
-  renderTile(v.state === "tracking" ? (v.site?.domain ?? null) : null);
+  const domain = domainOf(v);
+  quickAdd.setSite(domain);
+  renderTile(domain);
   const root = document.querySelector(".popup");
   if (root) root.className = `popup ${v.state}`;
   el("version").textContent = `v${version}`;

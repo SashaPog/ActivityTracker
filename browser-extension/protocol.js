@@ -107,16 +107,19 @@ export function getAliasesMessage() {
  * @param {number} reqId
  * @param {string} host
  * @param {"ignore" | "alias"} level
- * @param {string} [aliasName]
+ * @param {{aliasName?: string, applyPast?: boolean}} [choice] `applyPast`:
+ *   also hide what is recorded already
  */
-export function quickAddMessage(reqId, host, level, aliasName) {
-  /** @type {{t: "quick_add", v: number, req_id: number, host: string, level: string, alias_name?: string}} */
+export function quickAddMessage(reqId, host, level, choice = {}) {
+  const { aliasName, applyPast = false } = choice;
+  /** @type {{t: "quick_add", v: number, req_id: number, host: string, level: string, apply_past: boolean, alias_name?: string}} */
   const msg = {
     t: "quick_add",
     v: PROTOCOL_VERSION,
     req_id: reqId,
     host,
     level,
+    apply_past: applyPast,
   };
   if (aliasName !== undefined) msg.alias_name = aliasName;
   return msg;
@@ -126,12 +129,10 @@ export function quickAddMessage(reqId, host, level, aliasName) {
 function quickAddFrom(/** @type {Record<string, unknown>} */ msg) {
   const { req_id: id, host, level, alias_name: alias } = msg;
   if (typeof id !== "number" || typeof host !== "string") return null;
-  return quickAddMessage(
-    id,
-    host,
-    level === "alias" ? "alias" : "ignore",
-    typeof alias === "string" ? alias : undefined,
-  );
+  return quickAddMessage(id, host, level === "alias" ? "alias" : "ignore", {
+    aliasName: typeof alias === "string" ? alias : undefined,
+    applyPast: msg.apply_past === true,
+  });
 }
 
 /**

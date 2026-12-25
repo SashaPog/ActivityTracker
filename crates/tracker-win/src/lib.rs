@@ -18,6 +18,7 @@ pub mod pipe;
 pub mod process;
 pub mod process_cache;
 pub mod raw_input;
+pub mod recent;
 pub mod registry;
 pub mod sampler;
 pub mod window;

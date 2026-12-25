@@ -6,6 +6,7 @@ import {
   formatDuration,
   hostOf,
   popupView,
+  siteName,
 } from "../../browser-extension/popupModel.js";
 import {
   BACKOFF_MAX_MS,
@@ -643,6 +644,12 @@ describe("quick add (SPEC §6.6)", () => {
     expect(hostOf(undefined)).toBeNull();
   });
 
+  it("names the whole site", () => {
+    expect(siteName("old.reddit.com", "reddit.com")).toBe("reddit.com");
+    expect(siteName("www.example.org", null)).toBe("example.org");
+    expect(siteName("evilreddit.com", "reddit.com")).toBe("evilreddit.com");
+  });
+
   it("asks the app in its protocol", () => {
     expect(getAliasesMessage()).toEqual({ t: "get_aliases", v: 1 });
     expect(quickAddMessage(2, "reddit.com", "ignore")).toEqual({
@@ -651,9 +658,12 @@ describe("quick add (SPEC §6.6)", () => {
       req_id: 2,
       host: "reddit.com",
       level: "ignore",
+      apply_past: false,
     });
-    expect(quickAddMessage(3, "a.com", "alias", "Reading")).toMatchObject({
+    const choice = { aliasName: "Reading", applyPast: true };
+    expect(quickAddMessage(3, "a.com", "alias", choice)).toMatchObject({
       alias_name: "Reading",
+      apply_past: true,
     });
   });
 
@@ -661,7 +671,7 @@ describe("quick add (SPEC §6.6)", () => {
     expect(popupRequest({ t: "get_aliases" })).toEqual(getAliasesMessage());
     const ask = { t: "quick_add", req_id: 1, host: "a.com", level: "alias" };
     expect(popupRequest({ ...ask, alias_name: "B" })).toEqual(
-      quickAddMessage(1, "a.com", "alias", "B"),
+      quickAddMessage(1, "a.com", "alias", { aliasName: "B" }),
     );
     expect(popupRequest({ ...ask, host: 5 })).toBeNull();
     expect(popupRequest({ t: "get_status" })).toBeNull();

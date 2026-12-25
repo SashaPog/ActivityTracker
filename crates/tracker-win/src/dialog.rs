@@ -4,8 +4,8 @@
 use std::iter::once;
 
 use windows::Win32::UI::WindowsAndMessaging::{
-    IDYES, MB_DEFBUTTON2, MB_ICONERROR, MB_ICONINFORMATION, MB_ICONQUESTION, MB_OK,
-    MB_SETFOREGROUND, MB_TOPMOST, MB_YESNO, MESSAGEBOX_RESULT, MESSAGEBOX_STYLE, MessageBoxW,
+    IDNO, IDYES, MB_DEFBUTTON3, MB_ICONERROR, MB_ICONINFORMATION, MB_ICONQUESTION, MB_OK,
+    MB_SETFOREGROUND, MB_TOPMOST, MB_YESNOCANCEL, MESSAGEBOX_RESULT, MESSAGEBOX_STYLE, MessageBoxW,
 };
 use windows::core::PCWSTR;
 
@@ -28,8 +28,20 @@ pub fn info_box(caption: &str, text: &str) {
     message_box(caption, text, style);
 }
 
-/// Asks yes or no in front of other windows; "No" has the focus.
-pub fn confirm_box(caption: &str, text: &str) -> bool {
-    let style = MB_YESNO | MB_ICONQUESTION | MB_DEFBUTTON2 | MB_SETFOREGROUND | MB_TOPMOST;
-    message_box(caption, text, style) == IDYES
+/// The answer to [`ask_box`].
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Choice {
+    Yes,
+    No,
+    Cancel,
+}
+
+/// Asks yes, no or cancel in front of other windows; "Cancel" has the focus.
+pub fn ask_box(caption: &str, text: &str) -> Choice {
+    let style = MB_YESNOCANCEL | MB_ICONQUESTION | MB_DEFBUTTON3 | MB_SETFOREGROUND | MB_TOPMOST;
+    match message_box(caption, text, style) {
+        IDYES => Choice::Yes,
+        IDNO => Choice::No,
+        _ => Choice::Cancel,
+    }
 }
