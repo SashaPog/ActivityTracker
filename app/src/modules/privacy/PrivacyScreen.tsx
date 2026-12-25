@@ -5,6 +5,7 @@ import { AliasesCard } from "./AliasesCard";
 import { IncognitoCard } from "./IncognitoCard";
 import { PinCard, ThreatModel } from "./PinCard";
 import { PrivacyDialogs, type Open } from "./PrivacyDialogs";
+import { PrivateModeCard } from "./PrivateModeCard";
 import "./privacy.css";
 import { NEW_RULE, toInput } from "./rules";
 import { NeverRecordedCard, RulesCard } from "./RulesCard";
@@ -139,6 +140,7 @@ export function PrivacyScreen() {
       />
       {error && <p className="error">{error}</p>}
       {note && <p className="settings-note privacy-note">{note}</p>}
+      <PrivateModeCard />
       {page.locked ? (
         <Locked show={setOpen} />
       ) : (

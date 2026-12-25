@@ -12,9 +12,9 @@ The overlay is in §9.10 (`overlay.md`), live time in §9.9 (`stats.md`), the pl
 - **Visual design:** `docs/DESIGN.md` (tokens in `app/src/styles/tokens.css`); every UI task uses its tokens.
 - **Design and calm mode** (approved by the owner, Dec 22; mockups `docs/design/ds1/`): `ui.layout` chooses the layout, **Classic** (one flow: the day strip, then the blocks side by side) or **Ledger** (the day stands still on the left, the numbers scroll on the right). **Classic is the default** (owner, Dec 25). Same look, data, words and settings in both. In Ledger the header and the left column stand still and only the right column scrolls; below about 900 px the page is one column, with the numbers first and the day below them. From 1600 px on the sections stand side by side and the Now bar moves into the header, in both designs (table "Window sizes" in `docs/DESIGN.md`). The left column is, by screen: the day as a rail (hours, states, background, a note per stretch; a stretch is a run of one app or site, shorter runs (under 30 min) join the one before, and being away or 5 min with nothing recorded ends it, the empty desktop does not; a click opens what it held; a day with nothing recorded shows an empty rail that says so; only as many notes as fit the window, the longest stretches first, so the rail never scrolls and no scroll bar stands beside it), the days of a longer range, the weeks of Reports, the categories, the parts of Privacy. `ui.calm` (default off) hides extras only, never a time that is not shown elsewhere on the page: short explanations (what each state means, “used” under a block's total), the connector lines of the rail and, with categories (planned), their donut (its list stays). Both are chosen in Settings → General → Look.
 - **Close button** hides to the tray: the window is destroyed and the tray stays. Quit is in the tray menu only.
-- **Left nav:** Dashboard, Settings; Timeline, Reports, Categories and Privacy are planned and shown greyed out.
+- **Left nav:** Dashboard, Privacy and Settings; Timeline, Reports and Categories are planned and shown greyed out.
 - **Top bar:** range picker (Day / Week / Month, with ◀ ▶ and "Today"; weeks run Monday–Sunday; ▶ and "Today" are disabled on the range containing today; switching Day/Week/Month keeps the selected day; planned (P.5): a click on the date opens a calendar to pick a day, week or month directly, and a fourth range **Custom** (owner, Dec 22) takes any first and last day: two clicks in the calendar, or "Last 7 / 14 / 30 days"; ◀ ▶ move it by its own length and it never ends after today; when `day_start_hour` is not 0, a muted "day starts at 04:00" note sits next to the date under the header title so that 02:00 belonging to the previous day does not look like a bug), detail-level switch (Compact · Intermediate · Detailed).
-- **Tracking status box** at the bottom of the left nav (per the mockup): a dot and "Tracking" / "AFK" (live state) / "Paused · 12 min left" / "Paused until resumed" (private mode: planned), and a "Resume" button while paused, else a split button: "Pause 15 min" on click, and a small menu with 30 min / 1 h / until resumed (the tray's lengths). The menu opens upwards and closes on a click outside or Escape.
+- **Tracking status box** at the bottom of the left nav (per the mockup): a dot and "Tracking" / "AFK" (live state) / "Paused · 12 min left" / "Paused until resumed", and a "Resume" button while paused, else a split button: "Pause 15 min" on click, and a small menu with 30 min / 1 h / until resumed (the tray's lengths). The menu opens upwards and closes on a click outside or Escape.
 - Time format "3 h 20 min"; under 1 min "45 s". **Seconds** (Settings → General → "Show seconds", `dashboard.show_seconds`): every duration on the dashboard shows seconds ("54 min 12 s"), in every range and every row (summary, blocks, top sites, Detailed lists); live ones tick every second. Off: whole minutes everywhere (under 1 min still "45 s"). The overlay and the popup have their own switches. Shown parts are rounded so they add up to the shown total. The main number of the summary always shows its seconds, smaller. A new database starts with the switch off (written when it is made); an older one keeps what it had: the saved choice, else on.
 
 ### 9.2 Display modes (Dashboard)
@@ -34,7 +34,7 @@ Blocks: **Browser**, **Games**, **Apps**, plus summary cards (Active/Passive/AFK
 - **Now bar** (today only): a state-colored dot, "Now", what is in front (and the site), the state, the time; on the right what plays in the background, each with an icon (Watching, Listening): the site of a browser's tab, else the name, with alias and Private time as everywhere.
 - Planned: in Compact, clicking a block expands **only that block** one level (Compact → Intermediate → Detailed). The expansion is session-only.
 - **Per-block levels** (planned): each block has a "⋯ → Always show as …" menu that stores `ui.block_levels[block]`. The global switch sets the default for blocks without an override.
-- **PIN** (planned): if `pin.detailed_requires_pin`, any switch to Detailed (global or block) prompts for the PIN unless the session is unlocked.
+- **PIN:** if `pin.detailed_requires_pin`, any switch to Detailed (global or block) prompts for the PIN unless the session is unlocked.
 - Alias and private segments render as their alias name or "Private time" at every level. In Detailed, alias entries cannot be expanded (nothing is stored below them).
 
 ### 9.3 Timeline screen (planned)
@@ -70,8 +70,8 @@ Sub-sections in a list on the left of the page, one page each; the first is open
   - Show widget (planned)
   - Pause ▸ 15 min / 30 min / 1 h / until resumed
   - Resume
-  - Private mode (toggle, planned)
-  - Hide current app (planned)
+  - Private mode (toggle; off needs the PIN, §6.5)
+  - Hide current app… (§6.6)
   - Quit
 - **Widget** (planned): a small frameless always-on-top window (320 × 220) near the tray, showing the Compact view of today. It closes on blur and is destroyed on close.
 

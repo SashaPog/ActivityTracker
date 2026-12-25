@@ -12,7 +12,7 @@ use std::thread;
 
 use jiff::tz::TimeZone;
 use tauri::image::Image;
-use tauri::menu::{Menu, MenuEvent, MenuItem, PredefinedMenuItem, Submenu};
+use tauri::menu::{CheckMenuItem, Menu, MenuEvent, MenuItem, PredefinedMenuItem, Submenu};
 use tauri::tray::{MouseButton, MouseButtonState, TrayIcon, TrayIconBuilder, TrayIconEvent};
 use tauri::{AppHandle, Manager, WebviewWindowBuilder, Wry};
 use tracker_base::flavour::Flavour;
@@ -39,18 +39,21 @@ mod id {
     pub const PAUSE_60: &str = "pause_60";
     pub const PAUSE_UNTIL_RESUMED: &str = "pause_until_resumed";
     pub const RESUME: &str = "resume";
+    pub const PRIVATE: &str = "private_mode";
+    pub const HIDE_APP: &str = "hide_app";
     pub const QUIT: &str = "quit";
 }
 
 /// What the tray changes when the pause does.
 struct TrayState {
     resume: MenuItem<Wry>,
+    private: CheckMenuItem<Wry>,
     icon: Option<Image<'static>>,
     paused_icon: Option<Image<'static>>,
 }
 
 /// The tray menu. Resume is enabled while paused.
-fn menu(app: &AppHandle) -> tauri::Result<(Menu<Wry>, MenuItem<Wry>)> {
+fn menu(app: &AppHandle) -> tauri::Result<(Menu<Wry>, MenuItem<Wry>, CheckMenuItem<Wry>)> {
     let item = |id: &str, text: &str, enabled: bool| {
         MenuItem::with_id(app, id, text, enabled, None::<&str>)
     };
@@ -67,6 +70,9 @@ fn menu(app: &AppHandle) -> tauri::Result<(Menu<Wry>, MenuItem<Wry>)> {
         ],
     )?;
     let resume = item(id::RESUME, "Resume", false)?;
+    let on = crate::quick::private_mode(app);
+    let private = CheckMenuItem::with_id(app, id::PRIVATE, "Private mode", true, on, None::<&str>)?;
+    let hide = item(id::HIDE_APP, "Hide current app…", true)?;
     let separator = PredefinedMenuItem::separator(app)?;
     let menu = Menu::with_items(
         app,
@@ -76,10 +82,13 @@ fn menu(app: &AppHandle) -> tauri::Result<(Menu<Wry>, MenuItem<Wry>)> {
             &pause,
             &resume,
             &separator,
+            &private,
+            &hide,
+            &separator,
             &item(id::QUIT, "Quit", true)?,
         ],
     )?;
-    Ok((menu, resume))
+    Ok((menu, resume, private))
 }
 
 /// The tray icon of the running flavour, and the paused one made from it.
@@ -101,7 +110,7 @@ fn icons(app: &AppHandle) -> (Option<Image<'static>>, Option<Image<'static>>) {
 
 /// Creates the tray icon with its menu.
 pub fn create(app: &AppHandle) -> tauri::Result<TrayIcon> {
-    let (menu, resume) = menu(app)?;
+    let (menu, resume, private) = menu(app)?;
     let (icon, paused_icon) = icons(app);
     let mut builder = TrayIconBuilder::with_id(TRAY_ID)
         .tooltip(with_label(flavour(app), APP_NAME))
@@ -115,10 +124,28 @@ pub fn create(app: &AppHandle) -> tauri::Result<TrayIcon> {
     let tray = builder.build(app)?;
     app.manage(TrayState {
         resume,
+        private,
         icon,
         paused_icon,
     });
     Ok(tray)
+}
+
+/// Shows private mode in the tray.
+pub fn show_private(app: &AppHandle, on: bool) {
+    if let Some(state) = app.try_state::<TrayState>() {
+        let _ = state.private.set_checked(on);
+    }
+}
+
+/// The click has already switched the check mark.
+fn private_clicked(app: &AppHandle) {
+    let Some(state) = app.try_state::<TrayState>() else {
+        return;
+    };
+    if let Ok(on) = state.private.is_checked() {
+        crate::quick::private_from_tray(app, on);
+    }
 }
 
 /// Shows `pause` in the tray: icon, Resume item and tooltip.
@@ -154,6 +181,8 @@ fn on_menu_event(app: &AppHandle, event: MenuEvent) {
         id::PAUSE_60 => pause_for(app, Some(60)),
         id::PAUSE_UNTIL_RESUMED => pause_for(app, None),
         id::RESUME => crate::tracking::resume(app),
+        id::PRIVATE => private_clicked(app),
+        id::HIDE_APP => crate::quick::hide_current_app(app),
         // `exit` lets `RunEvent::Exit` stop the tracker and flush.
         id::QUIT => app.exit(0),
         _ => {}

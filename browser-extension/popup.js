@@ -4,9 +4,11 @@
 import {
   POPUP_POLL_MS,
   POPUP_PORT,
+  hostOf,
   popupView,
   siteColor,
 } from "./popupModel.js";
+import { createQuickAdd } from "./quickAdd.js";
 import { viewOrOff } from "./switch.js";
 
 const openedMs = Date.now();
@@ -52,10 +54,19 @@ function fill([badge, title, text, foot]) {
 
 /**
  * The views without a site: paused, not running, switched off.
- * @param {{state: "paused", title: string} | {state: "down"} | {state: "off"}} v
+ * @param {{state: "paused", title: string} | {state: "private"}
+ *   | {state: "down"} | {state: "off"}} v
  */
 function renderIdle(v) {
   switch (v.state) {
+    case "private":
+      fill([
+        "Private mode",
+        "Private mode is on",
+        "Everything is recorded as Private time only. Turn it off in the app or its tray icon.",
+        "Updates within 2 s",
+      ]);
+      break;
     case "paused":
       fill([
         "Paused",
@@ -128,6 +139,7 @@ async function ownTabUrl() {
 async function poll() {
   try {
     const url = await ownTabUrl();
+    quickAdd.setHost(hostOf(url));
     /** @type {import("./popupModel.js").PopupReply | undefined} */
     const reply = await chrome.runtime.sendMessage({ t: "get_status", url });
     last = reply ?? null;
@@ -136,6 +148,8 @@ async function poll() {
   }
   render();
 }
+
+const quickAdd = createQuickAdd(el);
 
 // A status pushed by the app (pause changed) shows at once.
 chrome.runtime.onMessage.addListener((/** @type {unknown} */ msg) => {

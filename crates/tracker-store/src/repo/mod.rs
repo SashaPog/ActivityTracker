@@ -12,8 +12,8 @@ mod segments;
 
 pub use activities::{ActivityKey, activity_id};
 pub use apps::{
-    AppInfo, idle_rules, idle_rules_of, list_apps, refresh_auto_kinds, set_app_idle, set_app_kind,
-    set_display_name_if_missing, upsert_app,
+    AppInfo, app_exe, idle_rules, idle_rules_of, last_app_exe, list_apps, refresh_auto_kinds,
+    set_app_idle, set_app_kind, set_display_name_if_missing, upsert_app,
 };
 pub use names::{upsert_site, upsert_title, upsert_url};
 pub use privacy::{

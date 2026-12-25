@@ -97,18 +97,80 @@ body {
   color: var(--text-secondary);
 }
 
-.hide {
+.hide,
+.act,
+.quick input:not([type="radio"]) {
   min-height: 40px;
   border-radius: var(--radius-control);
   border: 1px solid var(--border);
   background: var(--track);
-  color: var(--disabled);
+  color: var(--text);
   font-family: inherit;
   font-size: var(--font-size-label);
 }
 
+.hide:disabled {
+  color: var(--disabled);
+}
+
+.quick {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+
+.quick[hidden] {
+  display: none;
+}
+
+.quick input:not([type="radio"]) {
+  padding: 0 var(--space-3);
+}
+
+.quick input[hidden],
+.warn[hidden] {
+  display: none;
+}
+
+.pick {
+  display: flex;
+  gap: var(--space-2);
+  font-size: var(--font-size-label);
+}
+
+.pick input {
+  accent-color: var(--accent);
+}
+
+.warn {
+  font-size: var(--font-size-fine);
+  color: var(--state-afk);
+}
+
+.quick-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: var(--space-2);
+}
+
+.act {
+  padding: 0 var(--space-4);
+}
+
+.act.primary {
+  border-color: var(--accent);
+}
+
+#quick-result:empty {
+  display: none;
+}
+
 .down .hide,
-.off .hide {
+.down .quick,
+.off .hide,
+.off .quick,
+.private .hide,
+.private .quick {
   display: none;
 }
 

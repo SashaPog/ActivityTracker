@@ -85,6 +85,11 @@ function onAppMessage(msg) {
     case "status":
       onStatus(msg);
       break;
+    case "aliases":
+    case "quick_add_result":
+      // For the popup, if it is still open.
+      void chrome.runtime.sendMessage(msg).catch(() => {});
+      break;
     default:
       break;
   }

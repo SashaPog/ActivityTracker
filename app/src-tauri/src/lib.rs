@@ -12,6 +12,7 @@ mod live;
 mod lock;
 mod modules;
 mod overlay;
+mod quick;
 mod settings;
 #[cfg(windows)]
 mod sources;

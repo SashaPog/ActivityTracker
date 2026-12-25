@@ -101,6 +101,7 @@ function AliasField({
         list="privacy-aliases"
         required={rule.level === "alias"}
         maxLength={100}
+        placeholder="Reading, Project B"
         value={rule.alias ?? ""}
         onChange={(e) => {
           onChange({ alias: e.target.value });

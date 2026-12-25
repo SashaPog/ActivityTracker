@@ -155,6 +155,8 @@ privacy_search: { args: { text: string }; result: Array<FoundInHistory> };
 privacy_covers: { args: { matchType: MatchType; pattern: string }; result: number };
 alias_rename: { args: { id: number; name: string }; result: void };
 alias_delete: { args: { id: number }; result: void };
+private_mode_get: { args: undefined; result: boolean };
+private_mode_set: { args: { on: boolean }; result: void };
 pin_status: { args: undefined; result: PinStatus };
 pin_unlock: { args: { pin: string }; result: PinStatus };
 pin_lock: { args: undefined; result: void };

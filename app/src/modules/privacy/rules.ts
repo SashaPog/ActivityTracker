@@ -15,7 +15,7 @@ export const TYPE_LABELS: Record<MatchType, string> = {
   app: "App",
 };
 export const TYPE_HINTS: Record<MatchType, string> = {
-  domain: "reddit.com (its subdomains too)",
+  domain: "reddit.com, or *.reddit.com with its subdomains",
   url: "reddit.com/r/rust (and the pages below it)",
   title: "a word of a window title, or a pattern with *",
   app: "game.exe, or a full path",

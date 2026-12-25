@@ -95,3 +95,52 @@ export function videoMessage(playing) {
 export function keepaliveMessage(now) {
   return { t: "keepalive", v: PROTOCOL_VERSION, ts: now };
 }
+
+/** The alias names for the popup's "Alias…" (SPEC §6.6). */
+export function getAliasesMessage() {
+  return { t: "get_aliases", v: PROTOCOL_VERSION };
+}
+
+/**
+ * The popup's "Hide this site": a rule for `host`. It goes only to the local
+ * app.
+ * @param {number} reqId
+ * @param {string} host
+ * @param {"ignore" | "alias"} level
+ * @param {string} [aliasName]
+ */
+export function quickAddMessage(reqId, host, level, aliasName) {
+  /** @type {{t: "quick_add", v: number, req_id: number, host: string, level: string, alias_name?: string}} */
+  const msg = {
+    t: "quick_add",
+    v: PROTOCOL_VERSION,
+    req_id: reqId,
+    host,
+    level,
+  };
+  if (aliasName !== undefined) msg.alias_name = aliasName;
+  return msg;
+}
+
+/** A `quick_add` as the popup asks for it, or `null` if it is not one. */
+function quickAddFrom(/** @type {Record<string, unknown>} */ msg) {
+  const { req_id: id, host, level, alias_name: alias } = msg;
+  if (typeof id !== "number" || typeof host !== "string") return null;
+  return quickAddMessage(
+    id,
+    host,
+    level === "alias" ? "alias" : "ignore",
+    typeof alias === "string" ? alias : undefined,
+  );
+}
+
+/**
+ * The message to the app for what the popup's "Hide this site" asks, or
+ * `null` for any other message.
+ * @param {unknown} msg
+ */
+export function popupRequest(msg) {
+  if (typeof msg !== "object" || msg === null || !("t" in msg)) return null;
+  if (msg.t === "get_aliases") return getAliasesMessage();
+  return msg.t === "quick_add" ? quickAddFrom({ ...msg }) : null;
+}

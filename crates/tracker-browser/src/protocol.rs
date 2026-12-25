@@ -229,6 +229,23 @@ impl ExtMessage {
                     u
                 }),
             },
+            ExtMessage::QuickAdd {
+                req_id,
+                mut host,
+                level,
+                mut alias_name,
+            } => {
+                cut(&mut host, MAX_URL_CHARS);
+                if let Some(name) = alias_name.as_mut() {
+                    cut(name, MAX_TITLE_CHARS);
+                }
+                ExtMessage::QuickAdd {
+                    req_id,
+                    host,
+                    level,
+                    alias_name,
+                }
+            }
             other => other,
         }
     }

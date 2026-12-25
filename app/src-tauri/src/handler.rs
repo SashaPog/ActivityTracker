@@ -39,6 +39,8 @@ pub fn commands() -> impl Fn(Invoke<Wry>) -> bool + Send + Sync + 'static {
         commands::privacy::privacy_covers,
         commands::privacy::alias_rename,
         commands::privacy::alias_delete,
+        commands::privacy::private_mode_get,
+        commands::privacy::private_mode_set,
         commands::pin::pin_status,
         commands::pin::pin_unlock,
         commands::pin::pin_lock,

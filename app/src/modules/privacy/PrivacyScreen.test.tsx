@@ -13,6 +13,8 @@ const mocks = vi.hoisted(() => ({
   privacyCovers: vi.fn(),
   privacySearch: vi.fn(),
   settingsGet: vi.fn(),
+  privateModeGet: vi.fn(),
+  privateModeSet: vi.fn(),
 }));
 vi.mock("../../api", async (importActual) => ({
   ...(await importActual<typeof import("../../api")>()),
@@ -47,6 +49,7 @@ beforeEach(() => {
   mocks.privacyGet.mockResolvedValue(page(false));
   mocks.privacyAdd.mockResolvedValue(3);
   mocks.privacyDelete.mockResolvedValue(undefined);
+  mocks.privateModeGet.mockResolvedValue(true);
   mocks.privacyCovers.mockResolvedValue(0);
   mocks.settingsGet.mockResolvedValue({ "privacy.incognito": "time_only" });
 });
@@ -102,5 +105,18 @@ describe("PrivacyScreen", () => {
     });
     fireEvent.click(screen.getByText("Unlock"));
     await screen.findByText("Wrong PIN.");
+  });
+
+  it("asks for the PIN to turn private mode off", async () => {
+    const { ApiError } = await import("../../api");
+    mocks.privateModeSet.mockRejectedValue(new ApiError("pin_required", "no"));
+    render(<PrivacyScreen />);
+    const box =
+      await screen.findByLabelText<HTMLInputElement>(/Private mode is on/);
+    await vi.waitFor(() => {
+      expect(box.checked).toBe(true);
+    });
+    fireEvent.click(box);
+    await screen.findByText("Turning private mode off needs your PIN.");
   });
 });

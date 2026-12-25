@@ -4,6 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
   APP_STALE_MS,
   formatDuration,
+  hostOf,
   popupView,
 } from "../../browser-extension/popupModel.js";
 import {
@@ -12,6 +13,9 @@ import {
   detectBrowser,
   focusNoneMessage,
   getStatusMessage,
+  getAliasesMessage,
+  popupRequest,
+  quickAddMessage,
   helloMessage,
   incognitoMessage,
   keepaliveMessage,
@@ -629,5 +633,44 @@ describe("video.js", () => {
     vi.advanceTimersByTime(60_000);
     p.fire("playing");
     expect(p.sendMessage).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe("quick add (SPEC §6.6)", () => {
+  it("hides the host of a web page only", () => {
+    expect(hostOf("https://old.reddit.com/r/rust?x=1")).toBe("old.reddit.com");
+    expect(hostOf("chrome://extensions")).toBeNull();
+    expect(hostOf(undefined)).toBeNull();
+  });
+
+  it("asks the app in its protocol", () => {
+    expect(getAliasesMessage()).toEqual({ t: "get_aliases", v: 1 });
+    expect(quickAddMessage(2, "reddit.com", "ignore")).toEqual({
+      t: "quick_add",
+      v: 1,
+      req_id: 2,
+      host: "reddit.com",
+      level: "ignore",
+    });
+    expect(quickAddMessage(3, "a.com", "alias", "Reading")).toMatchObject({
+      alias_name: "Reading",
+    });
+  });
+
+  it("passes on only what the popup may ask", () => {
+    expect(popupRequest({ t: "get_aliases" })).toEqual(getAliasesMessage());
+    const ask = { t: "quick_add", req_id: 1, host: "a.com", level: "alias" };
+    expect(popupRequest({ ...ask, alias_name: "B" })).toEqual(
+      quickAddMessage(1, "a.com", "alias", "B"),
+    );
+    expect(popupRequest({ ...ask, host: 5 })).toBeNull();
+    expect(popupRequest({ t: "get_status" })).toBeNull();
+    expect(popupRequest(null)).toBeNull();
+  });
+
+  it("says that private mode is on", () => {
+    const status = { t: "status", tracking: true, private_mode: true };
+    const reply = { connected: true, appSeenMs: 0, status };
+    expect(popupView(reply, 0, 0)).toEqual({ state: "private" });
   });
 });

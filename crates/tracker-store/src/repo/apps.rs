@@ -286,6 +286,27 @@ pub fn list_apps(conn: &Connection, since_ms: i64) -> Result<Vec<AppInfo>> {
         .collect()
 }
 
+/// The exe name of the app with `id`.
+pub fn app_exe(conn: &Connection, id: AppId) -> Result<Option<String>> {
+    Ok(conn
+        .query_row("SELECT exe_name FROM apps WHERE id = ?1", [id.0], |r| {
+            r.get(0)
+        })
+        .optional()?)
+}
+
+/// The exe name of the app last stored in front, `but` aside.
+pub fn last_app_exe(conn: &Connection, but: &str) -> Result<Option<String>> {
+    Ok(conn
+        .query_row(
+            "SELECT a.exe_name FROM segments s JOIN apps a ON a.id = s.app_id \
+             WHERE s.layer = 'main' AND a.exe_name <> ?1 ORDER BY s.start_ms DESC LIMIT 1",
+            [but],
+            |r| r.get(0),
+        )
+        .optional()?)
+}
+
 #[cfg(test)]
 mod tests {
     use tracker_base::model::{AwayReason, Segment};

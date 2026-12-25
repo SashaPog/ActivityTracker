@@ -152,6 +152,8 @@ table! {
     async privacy_covers(match_type: tracker_base::privacy::MatchType, pattern: String) -> f64 = commands::privacy::privacy_covers;
     async alias_rename(id: i64, name: String) -> () = commands::privacy::alias_rename;
     async alias_delete(id: i64) -> () = commands::privacy::alias_delete;
+    async private_mode_get() -> bool = commands::privacy::private_mode_get;
+    async private_mode_set(on: bool) -> () = commands::privacy::private_mode_set;
     async pin_status() -> commands::pin::PinStatusDto = commands::pin::pin_status;
     async pin_unlock(pin: String) -> commands::pin::PinStatusDto = commands::pin::pin_unlock;
     async pin_lock() -> () = commands::pin::pin_lock;

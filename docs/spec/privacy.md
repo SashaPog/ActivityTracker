@@ -4,7 +4,7 @@ What is hidden, how, and the PIN. Part of the [specification](../SPEC.md).
 
 ## 6. Privacy
 
-Built so far: incognito windows, browser titles only from confirmed tabs (both §6.6), and the pause (§4.5). The rules, aliases, the Hidden level, hashing, the PIN and the screen are planned; the privacy design session (task 6.0, Dec 18) decided them as written here.
+Built in phase 6 (the decisions of the privacy design session, task 6.0, Dec 18); what is still planned says so.
 
 ### 6.1 Principle
 
@@ -15,7 +15,7 @@ Rules are evaluated **in the collector before storage**, for every layer (main a
 
 Making things more private never needs the PIN; revealing or loosening does. Privacy is part of the core and cannot be switched off (§6.7).
 
-### 6.2 Rule matching (planned)
+### 6.2 Rule matching
 
 | `match_type` | Pattern | Matches |
 | --- | --- | --- |
@@ -28,7 +28,7 @@ Precedence is most specific first: `url` > `domain` (longest) > `title` > `app`.
 
 The order is fixed; there is no setting for it. To make the result clear, the rule form has a test box: type an address, a window title or an app, and it shows the winning rule and the other rules that match. A configurable order is an idea for later (`docs/IDEAS.md`).
 
-### 6.3 What is stored per level (planned)
+### 6.3 What is stored per level
 
 | Level | Normal | Hidden | Alias | Ignore |
 | --- | --- | --- | --- | --- |
@@ -49,7 +49,7 @@ The order is fixed; there is no setting for it. To make the result clear, the ru
 
 **Past data.** A new Alias or Ignore rule offers "Also apply to past data" (on by default; no PIN, since it only makes data more private). Matching past segments are **converted, not deleted**: their names are cleared as in the table above, an Alias gets its `alias_id` and `addr_hash`, an Ignore becomes `private = 1` (even without `record_duration`), so the totals of past days stay the same. A Hidden rule needs no conversion.
 
-### 6.4 Hashing, salt and rule storage (planned)
+### 6.4 Hashing, salt and rule storage
 
 - The salt is 32 random bytes created on first run and stored **outside the DB** in `salt.bin` in the data folder. It is not encrypted.
 - The hash lets the app group an alias's time by real address and answer "was X ever tracked under an alias?" by re-hashing a typed address.
@@ -76,12 +76,14 @@ The order is fixed; there is no setting for it. To make the result clear, the ru
 - **Firefox**: until it is supported (task 8.11), no window title of Firefox or its forks (LibreWolf, Waterfox, Zen) is stored, private windows included; the app records "Firefox" only.
 - **Pause:** §4.5.
 - **Never-recorded apps:** not a list of its own. The privacy screen shows the `app` → Ignore rules apart, as "Apps never recorded".
-- **Private mode** (planned; "everything now = Private time"): all samples, main and background layers, become `private = 1` with no app/title/url until turned off; state is still computed.
-- **Quick add** (planned):
+- **Private mode** ("everything now = Private time"): all samples, main and background layers, become `private = 1` with no app/title/url until turned off; state is still computed.
+- **Quick add:**
   - The extension's "Hide this site" offers *Ignore* or *Alias…*. It creates a `domain` rule for the current host; the alias name is chosen in the popup from existing aliases (their names are shown without the PIN) or typed new, with the neutral-name hint.
-  - The tray's "Hide current app" creates an `ignore` app rule for the focused app (the one before the tray click).
+  - The tray's "Hide current app…" creates an `ignore` app rule (no time kept) for the app that was in front last, this one aside, after a box that names it. The flyout of hidden tray icons counts as the desktop, as the taskbar does.
+  - The popup's host is the tab's own (`old.reddit.com`); its subdomains and the parent domain need their own rules, which the rules page can write (`*.reddit.com`).
+  - Private mode is switched in the tray or on the Privacy screen; turning it off needs the PIN. The popup says that it is on.
   - Quick add applies from the next sample. Past data is converted only from the rules page ("Also apply to past data", §6.3).
-- **Neutral-alias hint** (planned): the alias name field shows placeholder examples ("Project B", "Reading") and a warning if the name contains words like secret, private, hidden or porn.
+- **Neutral-alias hint:** the alias name field shows placeholder examples ("Project B", "Reading") and a warning if the name contains words like secret, private, hidden or porn.
 
 ### 6.7 Always on
 

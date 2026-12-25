@@ -55,6 +55,15 @@ export function aliasDelete(id: number): Promise<void> {
   return change("alias_delete", { id });
 }
 
+export function privateModeGet(): Promise<boolean> {
+  return call("private_mode_get");
+}
+
+/** Turning it off needs the PIN. */
+export function privateModeSet(on: boolean): Promise<void> {
+  return change("private_mode_set", { on });
+}
+
 export function pinStatus(): Promise<PinStatus> {
   return call("pin_status");
 }

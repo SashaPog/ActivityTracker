@@ -19,6 +19,8 @@ pub const COMMANDS: &[&str] = &[
     "privacy_covers",
     "alias_rename",
     "alias_delete",
+    "private_mode_get",
+    "private_mode_set",
     "pin_status",
     "pin_unlock",
     "pin_lock",

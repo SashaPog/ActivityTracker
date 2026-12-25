@@ -24,8 +24,36 @@
         <div class="box-text" id="box-text"></div>
       </section>
       <button type="button" class="hide" id="hide" disabled>
-        Hide this site · coming in 0.6
+        Hide this site
       </button>
+      <form class="quick" id="quick" hidden>
+        <div class="box-text" id="quick-host"></div>
+        <label class="pick"
+          ><input type="radio" name="level" value="ignore" checked /> Ignore:
+          never record it</label
+        >
+        <label class="pick"
+          ><input type="radio" name="level" value="alias" /> Alias: record it
+          under another name</label
+        >
+        <input
+          id="alias"
+          list="aliases"
+          maxlength="100"
+          placeholder="Reading, Project B"
+          aria-label="Alias name"
+          hidden
+        />
+        <datalist id="aliases"></datalist>
+        <div class="warn" id="alias-hint" hidden>
+          This name tells that something is hidden. A plain one does not.
+        </div>
+        <div class="quick-actions">
+          <button type="button" class="act" id="quick-cancel">Cancel</button>
+          <button type="submit" class="act primary">Hide</button>
+        </div>
+      </form>
+      <div class="box-text" id="quick-result" role="status"></div>
       <footer class="foot">
         <span id="foot-left"></span><span id="version"></span>
       </footer>

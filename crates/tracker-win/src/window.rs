@@ -21,12 +21,15 @@ use super::process::ProcessResolver;
 /// Exe that hosts UWP app windows.
 pub(super) const UWP_HOST_EXE: &str = "applicationframehost.exe";
 
-/// Window classes of the shell: the desktop and the taskbars.
+/// Window classes of the shell: the desktop, the taskbars and the flyout of
+/// hidden tray icons.
 const SHELL_CLASSES: &[&str] = &[
     "Progman",
     "WorkerW",
     "Shell_TrayWnd",
     "Shell_SecondaryTrayWnd",
+    "TopLevelWindowForOverflowXamlIsland",
+    "NotifyIconOverflowWindow",
 ];
 
 /// The window class of Chromium browser frames, popups and bubbles.

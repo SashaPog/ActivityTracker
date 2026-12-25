@@ -28,6 +28,8 @@
     "allow-privacy-covers",
     "allow-alias-rename",
     "allow-alias-delete",
+    "allow-private-mode-get",
+    "allow-private-mode-set",
     "allow-pin-status",
     "allow-pin-unlock",
     "allow-pin-lock",

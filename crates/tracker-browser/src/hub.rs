@@ -134,6 +134,9 @@ pub fn browser_links(
 /// status then names that tab's site, not whatever is in front.
 pub type StatusFn = dyn Fn(Option<&str>) -> TrackingStatus + Send + Sync;
 
+/// Answers what else the extension asks for (quick add, SPEC §6.6).
+pub type AnswerFn = dyn Fn(&ExtMessage) -> Option<AppMessage> + Send + Sync;
+
 struct Conn {
     out: Arc<dyn Outbox>,
     info: ConnInfo,
@@ -148,6 +151,7 @@ struct Inner {
 pub struct BrowserHub {
     inner: Mutex<Inner>,
     status: Box<StatusFn>,
+    answer: Box<AnswerFn>,
 }
 
 impl std::fmt::Debug for BrowserHub {
@@ -179,7 +183,18 @@ impl BrowserHub {
         Self {
             inner: Mutex::new(Inner::default()),
             status: Box::new(status),
+            answer: Box::new(|_| None),
         }
+    }
+
+    /// The hub that answers requests with `answer`.
+    #[must_use]
+    pub fn answering(
+        mut self,
+        answer: impl Fn(&ExtMessage) -> Option<AppMessage> + Send + Sync + 'static,
+    ) -> Self {
+        self.answer = Box::new(answer);
+        self
     }
 
     fn lock(&self) -> std::sync::MutexGuard<'_, Inner> {
@@ -240,7 +255,11 @@ impl BrowserHub {
             ExtMessage::GetStatus { url } => {
                 out.send(&AppMessage::Status((self.status)(url.as_deref())));
             }
-            _ => {}
+            _ => {
+                if let Some(reply) = (self.answer)(msg) {
+                    out.send(&reply);
+                }
+            }
         }
     }
 
@@ -374,6 +393,21 @@ pub(crate) mod tests {
             [AppMessage::Status(s)] if s.site.as_ref().is_some_and(|x| x.domain == "https://www.youtube.com/")
         ));
         assert_eq!(hub.connections()[0].last_message_ms, Some(30));
+    }
+
+    #[test]
+    fn a_request_gets_the_answer_given_for_it() {
+        let hub = hub().answering(|msg| {
+            matches!(msg, ExtMessage::GetAliases).then(|| AppMessage::Aliases {
+                names: vec!["Reading".into()],
+            })
+        });
+        let rec = Arc::new(Recorder::default());
+        let id = hub.connect(rec.clone(), 0);
+        rec.take();
+        hub.on_message(id, &ExtMessage::GetAliases, 1);
+        hub.on_message(id, &ExtMessage::Keepalive { ts: 1 }, 2);
+        assert!(matches!(&rec.take()[..], [AppMessage::Aliases { names }] if names.len() == 1));
     }
 
     #[test]

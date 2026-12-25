@@ -94,8 +94,8 @@ Extension → app:
 | `audible` | `tabs: [{window_id, tab_id, url, title, audible, video, genre?}]` | the tabs that can be heard (`audible`) or whose own video plays where it can be seen (`video`), §3.3; incognito tabs are left out, muted ones are not `audible`. Sent when the list changes: `tabs.onUpdated` (sound, mute, page), a `video.js` report, a closed tab, and a check every 2 s for missed events; always after `resync`. |
 | `video` | `playing` (bool) | a video started or stopped playing in any visible tab of this profile (§4.2.1), and after `resync`. Never a URL, title or ids, so incognito windows report it too. |
 | `keepalive` | `ts` | every 20 s (also keeps the MV3 service worker alive while the port is open) |
-| `quick_add` | `req_id`, `host`, `level` (`ignore`/`alias`), `alias_name?` | popup "Hide this site" (planned) |
-| `get_aliases` | | popup, alias picker (planned) |
+| `quick_add` | `req_id`, `host`, `level` (`ignore`/`alias`), `alias_name?` | popup "Hide this site" |
+| `get_aliases` | | popup, alias picker |
 | `get_status` | `url?` | the open popup, once a second; the app answers with `status`. `url`: the active tab of the popup's own window; `status.site` is then that tab's registrable domain with its time today (none for browser pages), not the site in front, because the open popup has the focus |
 
 App → extension:
@@ -108,7 +108,7 @@ App → extension:
 | `quick_add_result` | `req_id`, `ok`, `error?` | after `quick_add` |
 | `aliases` | `names: [string]` | on request `t:"get_aliases"`. Alias names only, never patterns. |
 
-`site` in `status` is the popup's site: when the popup sends `get_status { url }`, it is that URL's registrable domain (eTLD+1) with its used time today (stored + live); without a URL (`hello_ack`, pushed `status`), the site of the privacy-filtered live sample in front, if any. Absent for browser pages, alias or private time, or while tracking is paused (planned: ignore and alias rules apply to the popup's URL too). `today_used_ms` is today's used time (stored + live), as the tray tooltip. Both are built per request (DB read + collector snapshot, ≤ 500 ms wait), so a status broadcast runs on its own thread.
+`site` in `status` is the popup's site: when the popup sends `get_status { url }`, it is that URL's registrable domain (eTLD+1) with its used time today (stored + live); without a URL (`hello_ack`, pushed `status`), the site of the privacy-filtered live sample in front, if any. Absent for browser pages, alias or private time, or while tracking is paused (a page that a rule matches shows no site). `today_used_ms` is today's used time (stored + live), as the tray tooltip. Both are built per request (DB read + collector snapshot, ≤ 500 ms wait), so a status broadcast runs on its own thread.
 
 ### 7.4 Attribution of tab to window
 
@@ -129,5 +129,5 @@ The extension filters nothing itself: privacy is enforced in the app, in one pla
 
 ### 7.5 Extension UI
 
-- **Popup** (mockup `design/design-p4-popup.html`, 320 px): status *Tracking* (this site and its time today, "Today … used"), *Paused* ("Paused · 12 min left" rounded up as the tray, or "until resumed"; "Nothing is recorded") or *Tracker not running* (no port, no status, or no app message for 3 s while open). It asks the background every second (`get_status`; the app answers with `status`) and shows a pushed `status` (pause change) at once. "Hide this site" (Ignore / Alias…) is shown disabled ("coming in 0.6"); it and private mode are planned. Its styles use `tokens.css`, a copy of the app's tokens (a test keeps them equal); no remote fonts.
+- **Popup** (mockup `design/design-p4-popup.html`, 320 px): status *Tracking* (this site and its time today, "Today … used"), *Paused* ("Paused · 12 min left" rounded up as the tray, or "until resumed"; "Nothing is recorded") or *Tracker not running* (no port, no status, or no app message for 3 s while open). It asks the background every second (`get_status`; the app answers with `status`) and shows a pushed `status` (pause change) at once. "Hide this site" opens *Ignore* or *Alias…* for the tab's host (web pages only, not incognito) and says whether the rule was added. With private mode on the popup says so and offers nothing. Its styles use `tokens.css`, a copy of the app's tokens (a test keeps them equal); no remote fonts.
 - No options page in the MVP.

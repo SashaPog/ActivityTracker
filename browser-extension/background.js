@@ -6,7 +6,7 @@
 import { connect } from "./connection.js";
 import { FLAVOUR } from "./flavour.js";
 import { ensureVideoScript, injectVideoScript } from "./inject.js";
-import { getStatusMessage } from "./protocol.js";
+import { getStatusMessage, popupRequest } from "./protocol.js";
 import {
   WINDOW_TYPES,
   changesAudible,
@@ -107,11 +107,24 @@ function statusReply(msg) {
   };
 }
 
+/**
+ * What the popup's "Hide this site" asks of the app. Only an extension page
+ * may: a content script has a tab.
+ * @param {unknown} msg
+ * @param {chrome.runtime.MessageSender} sender
+ */
+function onQuickAdd(msg, sender) {
+  if (sender.tab !== undefined) return;
+  const request = popupRequest(msg);
+  if (request !== null) send(request);
+}
+
 chrome.runtime.onMessage.addListener(
   (/** @type {unknown} */ msg, sender, reply) => {
     const type = messageType(msg);
     if (type === "video") onVideoReport(msg, sender);
     if (type === "get_status") reply(statusReply(msg));
+    onQuickAdd(msg, sender);
     return false;
   },
 );

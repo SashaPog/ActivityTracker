@@ -58,17 +58,6 @@ fn popup_seconds(app: &AppHandle) -> bool {
         .unwrap_or(true)
 }
 
-/// Whether everything is recorded as private time (SPEC §6.6).
-fn private_mode(app: &AppHandle) -> bool {
-    let read = |tracker: &crate::Tracker| {
-        let conn = tracker.live_reader().ok()?;
-        tracker_store::settings::PRIVATE_MODE.read(&conn).ok()
-    };
-    app.try_state::<crate::Tracker>()
-        .and_then(|t| read(&t))
-        .unwrap_or(false)
-}
-
 /// The tracking status the extension sees (§7.3); `popup_url` is the
 /// popup's own tab (task 4.7.1).
 fn status(app: &AppHandle, popup_url: Option<&str>) -> TrackingStatus {
@@ -82,7 +71,7 @@ fn status(app: &AppHandle, popup_url: Option<&str>) -> TrackingStatus {
         ),
         None => (None, None),
     };
-    let private_mode = private_mode(app);
+    let private_mode = crate::quick::private_mode(app);
     TrackingStatus {
         tracking: pause.is_none(),
         paused_until: match pause {
@@ -212,7 +201,10 @@ pub fn init(app: &AppHandle, flavour: Flavour, data_dir: &Path) {
     };
 
     let status_app = app.clone();
-    let hub = Arc::new(BrowserHub::new(move |url| status(&status_app, url)));
+    let quick_app = app.clone();
+    let hub = BrowserHub::new(move |url| status(&status_app, url))
+        .answering(move |msg| crate::quick::answer(&quick_app, msg));
+    let hub = Arc::new(hub);
     #[cfg(windows)]
     let server = if on {
         start_server(app, flavour, &hub)

@@ -71,11 +71,13 @@ function hoursMinutes(
  * @typedef {{domain: string, today_ms: number}} SiteStatus
  * @typedef {{t?: string, tracking?: boolean, paused_until?: number | null,
  *   today_used_ms?: number | null, site?: SiteStatus | null,
- *   app_version?: string | null, show_seconds?: boolean}} AppStatus
+ *   app_version?: string | null, show_seconds?: boolean,
+ *   private_mode?: boolean}} AppStatus
  * @typedef {{connected: boolean, appSeenMs: number, status: AppStatus | null}} PopupReply
  * @typedef {{state: "tracking", site: {domain: string, today: string} | null,
  *     usedToday: string | null}
  *   | {state: "paused", title: string}
+ *   | {state: "private"}
  *   | {state: "down"}} PopupView
  */
 
@@ -98,6 +100,7 @@ export function popupView(reply, now, openedMs) {
   if (status.tracking === false) {
     return { state: "paused", title: pausedTitle(status.paused_until, now) };
   }
+  if (status.private_mode === true) return { state: "private" };
   return trackingView(status);
 }
 
@@ -126,3 +129,21 @@ function trackingView(/** @type {AppStatus} */ status) {
         : null,
   });
 }
+
+/**
+ * The host "Hide this site" would hide: that of a web page, else `null`.
+ * @param {string | undefined} url
+ */
+export function hostOf(url) {
+  try {
+    const u = new URL(url ?? "");
+    return u.protocol === "http:" || u.protocol === "https:"
+      ? u.hostname
+      : null;
+  } catch {
+    return null;
+  }
+}
+
+/** Names that give away what they hide: a copy of the app's (a test keeps them equal). */
+export const TELLING = /secret|private|hidden|porn|adult|dating|casino|bet/i;

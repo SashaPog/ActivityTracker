@@ -230,3 +230,14 @@ pub async fn alias_rename(app: AppHandle, id: i64, name: String) -> CmdResult<()
 pub async fn alias_delete(app: AppHandle, id: i64) -> CmdResult<()> {
     protected(app, move |conn| Ok(repo::delete_alias(conn, AliasId(id))?)).await
 }
+
+#[tauri::command]
+pub async fn private_mode_get(app: AppHandle) -> CmdResult<bool> {
+    blocking(app, |app| Ok(crate::quick::private_mode(app))).await
+}
+
+/// Turning it off needs the PIN.
+#[tauri::command]
+pub async fn private_mode_set(app: AppHandle, on: bool) -> CmdResult<()> {
+    blocking(app, move |app| crate::quick::set_private_mode(app, on)).await
+}
