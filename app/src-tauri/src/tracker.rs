@@ -14,7 +14,7 @@ use tracker_base::live::LiveSnapshot;
 use tracker_base::modules::ModuleSwitch;
 use tracker_base::pause::Pause;
 use tracker_browser::stage::SharedTabs;
-use tracker_engine::collector::Config;
+use tracker_engine::collector::{Config, PastChange};
 use tracker_engine::runtime::Runtime;
 
 use crate::commands::{CmdResult, CommandError};
@@ -23,6 +23,8 @@ use crate::commands::{CmdResult, CommandError};
 const SNAPSHOT_TIMEOUT: Duration = Duration::from_millis(500);
 
 /// How long the removal of the rows ahead may take.
+/// A change of past data rewrites many rows of a long history.
+const CHANGE_PAST_TIMEOUT: Duration = Duration::from_secs(60);
 const RECORD_AGAIN_TIMEOUT: Duration = Duration::from_secs(10);
 
 pub struct Tracker {
@@ -103,6 +105,14 @@ impl Tracker {
             rt.configure(config);
         }
         Ok(done)
+    }
+
+    /// Has the collector change stored time (SPEC §6.3, §6.5). Returns the
+    /// number of segments changed.
+    pub fn change_past(&self, change: PastChange) -> CmdResult<usize> {
+        let sink = lock(&self.runtime)?.as_ref().and_then(Runtime::event_sink);
+        sink.and_then(|s| s.change_past(change, CHANGE_PAST_TIMEOUT))
+            .ok_or_else(|| CommandError::Internal("stored time was not changed".into()))
     }
 
     /// Backs the database up, then removes the rows that lie ahead of the

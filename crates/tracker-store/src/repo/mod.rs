@@ -18,7 +18,7 @@ pub use apps::{
 pub use names::{upsert_site, upsert_title, upsert_url};
 pub use privacy::{
     NewRule, add_rule, alias_id, aliases, convert_past, delete_rule, mark_hidden, privacy_rules,
-    recompute_hidden,
+    recompute_hidden, reset_privacy,
 };
 pub use segments::{
     OVERLAPPING_SQL, cut_after, cut_range, insert_segment, move_segments_back, replace_segments,

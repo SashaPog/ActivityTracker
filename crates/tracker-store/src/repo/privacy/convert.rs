@@ -5,7 +5,7 @@ use std::collections::HashSet;
 
 use rusqlite::{Connection, params};
 use tracker_base::model::RuleId;
-use tracker_base::privacy::{Level, MatchType, Rule, Rules};
+use tracker_base::privacy::{Level, MatchType, Rule, Subject};
 
 use super::{privacy_rules, recompute_hidden, stored_activities};
 use crate::Result;
@@ -22,33 +22,56 @@ const CONVERT: &str = "UPDATE segments SET alias_id = ?1, addr_hash = ?2, privat
 /// Returns the number of segments changed.
 pub fn convert_past(conn: &mut Connection, ids: &[RuleId], salt: &Salt) -> Result<usize> {
     let ids: HashSet<RuleId> = ids.iter().copied().collect();
-    let rules = privacy_rules(conn)?;
-    // The names leave the pages too, not only the rows.
+    purge_names(conn, |tx| {
+        let rules = privacy_rules(tx)?;
+        let chosen = |r: &Rule| ids.contains(&r.id) && r.level != Level::Hidden;
+        let mut changed = 0;
+        for (activity, subject) in stored_activities(tx)? {
+            if let Some(rule) = rules.winner(&subject).filter(|r| chosen(r)) {
+                changed += of_activities(tx, activity, &subject, rule, salt)?;
+            }
+        }
+        let mut apps = HashSet::new();
+        for rule in rules.iter().filter(|r| chosen(r)) {
+            if rule.match_type == MatchType::App {
+                changed += of_incognito(tx, rule, salt)?;
+                apps.insert(rule.pattern.clone());
+            }
+        }
+        Ok((changed, apps))
+    })
+}
+
+/// Runs a conversion in one transaction and removes what it left unused from
+/// the database, not only from the rows. `work` returns the segments it
+/// changed and the apps whose rows may go.
+pub(super) fn purge_names(
+    conn: &mut Connection,
+    work: impl FnOnce(&Connection) -> Result<(usize, HashSet<String>)>,
+) -> Result<usize> {
+    // The names leave the pages of the file too.
     conn.pragma_update(None, "secure_delete", true)?;
     // Without the checks: each would read all segments (not indexed by name).
     conn.pragma_update(None, "foreign_keys", false)?;
-    let converted = converted(conn, &rules, &ids, salt);
+    let done = in_transaction(conn, work);
     conn.pragma_update(None, "foreign_keys", true)?;
-    let changed = converted?;
+    let changed = done?;
     // Nor do they stay in the log of the writes.
     conn.query_row("PRAGMA wal_checkpoint(TRUNCATE)", [], |_| Ok(()))?;
     tracing::info!(segments = changed, "past data converted");
     Ok(changed)
 }
 
-fn converted(
+fn in_transaction(
     conn: &mut Connection,
-    rules: &Rules,
-    ids: &HashSet<RuleId>,
-    salt: &Salt,
+    work: impl FnOnce(&Connection) -> Result<(usize, HashSet<String>)>,
 ) -> Result<usize> {
     let tx = conn.transaction()?;
-    let mut changed = of_activities(&tx, rules, ids, salt)?;
-    changed += of_incognito(&tx, rules, ids, salt)?;
+    let (changed, apps) = work(&tx)?;
     if changed > 0 {
-        purge(&tx, rules, ids)?;
-        recompute_hidden(&tx)?;
+        purge(&tx, &apps)?;
     }
+    recompute_hidden(&tx)?;
     tx.commit()?;
     Ok(changed)
 }
@@ -56,57 +79,41 @@ fn converted(
 /// What a rule puts in the place of what it matches: the alias, and the hash
 /// of `address`.
 fn replacement(rule: &Rule, address: Option<&str>, salt: &Salt) -> (Option<i64>, Option<String>) {
-    let alias = rule.alias.filter(|_| rule.level == Level::Alias);
+    // Of a Hidden rule it is the cover name.
+    let alias = rule.alias.filter(|_| rule.level != Level::Ignore);
     let hash = alias.and(address).map(|a| salt::hex(&salt.digest(a)));
     (alias.map(|a| a.0), hash)
 }
 
-fn of_activities(
+/// The segments of one activity take what `rule` leaves of it.
+pub(super) fn of_activities(
     conn: &Connection,
-    rules: &Rules,
-    ids: &HashSet<RuleId>,
+    activity: i64,
+    subject: &Subject,
+    rule: &Rule,
     salt: &Salt,
 ) -> Result<usize> {
-    let mut update = conn.prepare(&format!("{CONVERT} WHERE activity_id = ?4"))?;
-    let mut changed = 0;
-    for (activity, subject) in stored_activities(conn)? {
-        let Some(rule) = rules
-            .winner(&subject)
-            .filter(|r| ids.contains(&r.id) && r.level != Level::Hidden)
-        else {
-            continue;
-        };
-        let (alias, hash) = replacement(rule, subject.address(rule.match_type), salt);
-        // An ignored time has no app; an aliased app none either (SPEC §6.3).
-        let no_app = alias.is_none() || rule.match_type == MatchType::App;
-        changed += update.execute(params![alias, hash, no_app, activity])?;
-    }
-    Ok(changed)
+    let (alias, hash) = replacement(rule, subject.address(rule.match_type), salt);
+    // Private time has no app; an aliased app none either (SPEC §6.3).
+    let no_app = alias.is_none() || rule.match_type == MatchType::App;
+    Ok(conn
+        .prepare_cached(&format!("{CONVERT} WHERE activity_id = ?4"))?
+        .execute(params![alias, hash, no_app, activity])?)
 }
 
 /// Incognito time holds only its app, so only an app rule reaches it.
-fn of_incognito(
-    conn: &Connection,
-    rules: &Rules,
-    ids: &HashSet<RuleId>,
-    salt: &Salt,
-) -> Result<usize> {
-    let mut update = conn.prepare(&format!(
-        "{CONVERT} WHERE private AND app_id = (SELECT id FROM apps WHERE exe_name = ?4)"
-    ))?;
-    let mut changed = 0;
-    for rule in rules.iter().filter(|r| {
-        ids.contains(&r.id) && r.match_type == MatchType::App && r.level != Level::Hidden
-    }) {
-        let (alias, hash) = replacement(rule, Some(&rule.pattern), salt);
-        changed += update.execute(params![alias, hash, true, rule.pattern])?;
-    }
-    Ok(changed)
+fn of_incognito(conn: &Connection, rule: &Rule, salt: &Salt) -> Result<usize> {
+    let (alias, hash) = replacement(rule, Some(&rule.pattern), salt);
+    let sql =
+        format!("{CONVERT} WHERE private AND app_id = (SELECT id FROM apps WHERE exe_name = ?4)");
+    Ok(conn
+        .prepare_cached(&sql)?
+        .execute(params![alias, hash, true, rule.pattern])?)
 }
 
-/// Removes the names nothing uses any more, and the rows of apps that an app
-/// rule replaced, unless the user set something for them.
-fn purge(conn: &Connection, rules: &Rules, ids: &HashSet<RuleId>) -> Result<()> {
+/// Removes the names nothing uses any more, and the rows of `apps` (those an
+/// app rule replaced), unless the user set something for them.
+fn purge(conn: &Connection, apps: &HashSet<String>) -> Result<()> {
     conn.execute_batch(
         "DELETE FROM activities WHERE id NOT IN \
              (SELECT activity_id FROM segments WHERE activity_id IS NOT NULL); \
@@ -127,10 +134,8 @@ fn purge(conn: &Connection, rules: &Rules, ids: &HashSet<RuleId>) -> Result<()> 
            AND afk_threshold_s IS NULL AND passive_policy IS NULL \
            AND id NOT IN (SELECT app_id FROM segments WHERE app_id IS NOT NULL)",
     )?;
-    for rule in rules.iter().filter(|r| {
-        ids.contains(&r.id) && r.match_type == MatchType::App && r.level != Level::Hidden
-    }) {
-        drop_app.execute([&rule.pattern])?;
+    for exe in apps {
+        drop_app.execute([exe])?;
     }
     Ok(())
 }

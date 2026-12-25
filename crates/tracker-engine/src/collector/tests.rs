@@ -981,6 +981,10 @@ impl SegmentStore for CountingStore {
         self.counted(|c| SegmentStore::convert_past(c, rules, salt))
     }
 
+    fn reset_privacy(&mut self, salt: &Salt) -> Result<usize> {
+        self.counted(|c| SegmentStore::reset_privacy(c, salt))
+    }
+
     fn title_id(&mut self, text: &str) -> Result<TitleId> {
         self.counted(|c| c.title_id(text))
     }

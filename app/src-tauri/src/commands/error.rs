@@ -16,6 +16,9 @@ pub enum CommandError {
     /// The command belongs to a module that is switched off.
     #[error("{0}")]
     ModuleOff(String),
+    /// A protected command while the dashboard is locked (SPEC §6.5).
+    #[error("the PIN is needed")]
+    PinRequired,
     /// A database call failed.
     #[error("{0}")]
     Db(String),
@@ -26,7 +29,13 @@ pub enum CommandError {
 
 /// Every `code` a command error can carry, for the UI's `ErrorCode`.
 #[cfg(test)]
-pub const CODES: [&str; 4] = ["invalid_argument", "module_off", "db", "internal"];
+pub const CODES: [&str; 5] = [
+    "invalid_argument",
+    "module_off",
+    "pin_required",
+    "db",
+    "internal",
+];
 
 impl CommandError {
     /// The stable `code` the UI switches on.
@@ -34,6 +43,7 @@ impl CommandError {
         match self {
             CommandError::InvalidArgument(_) => "invalid_argument",
             CommandError::ModuleOff(_) => "module_off",
+            CommandError::PinRequired => "pin_required",
             CommandError::Db(_) => "db",
             CommandError::Internal(_) => "internal",
         }
@@ -94,6 +104,7 @@ mod tests {
         let errors = [
             CommandError::InvalidArgument(String::new()),
             CommandError::ModuleOff(String::new()),
+            CommandError::PinRequired,
             CommandError::Db(String::new()),
             CommandError::Internal(String::new()),
         ];

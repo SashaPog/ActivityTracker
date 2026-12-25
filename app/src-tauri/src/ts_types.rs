@@ -14,6 +14,7 @@ use crate::browser::BrowserStatusDto;
 use tracker_stats::Block;
 
 use crate::commands::data::DataInfoDto;
+use crate::commands::pin::PinStatusDto;
 use crate::commands::stats::{DetailQuery, TopQuery};
 use crate::commands::{
     AppDto, BackgroundDto, BlocksDto, DaysDto, DetailDto, RailDto, RangeArg, StripsDto, SummaryDto,
@@ -142,7 +143,7 @@ fn generate() -> String {
         AppDto, AutostartDto, BackgroundDto, Block, BlocksDto,
         BrowserStatusDto, DataInfoDto, DetailDto, LiveDto, ModuleDto, OverlayDto, OverlayStatusDto,
         DetailQuery, RangeArg, StripsDto, SummaryDto, TopDto, TopKeyDto, TopQuery, RailDto, DaysDto,
-        TrackingStatusDto,
+        TrackingStatusDto, PinStatusDto,
     );
     types.decls.insert("Settings".into(), settings());
     types.decls.insert("Commands".into(), commands());

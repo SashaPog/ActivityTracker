@@ -129,6 +129,15 @@ mod tests {
                 &["\"other\"", "true", "null"],
             ),
             case("tracking.private_mode", json!(false), BOOL, NO_BOOL),
+            case("pin.hash", json!(""), &["\"$argon2id$x\""], &["1", "null"]),
+            case("pin.detailed_requires_pin", json!(false), BOOL, NO_BOOL),
+            case("pin.failures", json!(0), &["0", "7"], &["-1", "null"]),
+            case(
+                "pin.locked_until_ms",
+                json!(0),
+                &["0", "1765000000000"],
+                &["null"],
+            ),
             case("ui.calm", json!(false), BOOL, NO_BOOL),
             case(
                 "ui.layout",
@@ -358,6 +367,10 @@ mod tests {
                 "modules.gamepad",
                 "modules.background",
                 "tracking.private_mode",
+                "pin.hash",
+                "pin.detailed_requires_pin",
+                "pin.failures",
+                "pin.locked_until_ms",
                 "overlay.items"
             ]
         );

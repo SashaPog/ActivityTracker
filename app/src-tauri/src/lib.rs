@@ -9,6 +9,7 @@ mod command_table;
 mod commands;
 mod handler;
 mod live;
+mod lock;
 mod modules;
 mod overlay;
 mod settings;
@@ -21,10 +22,11 @@ mod tray;
 #[cfg(test)]
 mod ts_types;
 
-use tauri::{Manager, RunEvent};
+use tauri::{Manager, RunEvent, WindowEvent};
 use tracker_base::flavour::Flavour;
 
 use tracker::Tracker;
+use tray::MAIN_WINDOW;
 
 /// Shown when a debug build has the prod identifier (SPEC §0).
 const REFUSED_START: &str = "This debug build has the prod identifier, so it would write to the \
@@ -63,6 +65,15 @@ pub fn run() {
         .device_event_filter(tauri::DeviceEventFilter::Always)
         .setup(move |app| boot::start(app, flavour))
         .invoke_handler(handler::commands())
+        .on_window_event(|window, event| {
+            // A new window starts locked (SPEC §6.5).
+            if window.label() == MAIN_WINDOW
+                && matches!(event, WindowEvent::Destroyed)
+                && let Some(lock) = window.try_state::<lock::Lock>()
+            {
+                lock.close();
+            }
+        })
         .build(context)
         .expect("error while building tauri application");
 

@@ -13,6 +13,7 @@ pub mod apps;
 mod args;
 pub mod data;
 mod error;
+pub mod pin;
 mod results;
 #[cfg(test)]
 mod same_totals;
@@ -46,9 +47,10 @@ async fn query<T: Send + 'static>(
     run: impl FnOnce(&Connection) -> CmdResult<T> + Send + 'static,
 ) -> CmdResult<T> {
     blocking(app, |app| {
-        // The dashboard shows Hidden names while it is open (SPEC §6.5).
-        let _revealed = tracker_store::cover::reveal();
-        run(&*app.state::<Tracker>().stats_reader()?)
+        let tracker = app.state::<Tracker>();
+        let conn = tracker.stats_reader()?;
+        let _revealed = crate::lock::reveal_if_allowed(app, &conn);
+        run(&conn)
     })
     .await
 }

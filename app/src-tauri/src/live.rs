@@ -17,6 +17,7 @@ use tracker_stats::{LiveSplit, live_overlay_with};
 
 use crate::Tracker;
 use crate::commands::{CmdResult, CommandError, blocking};
+use crate::lock;
 use crate::tray::MAIN_WINDOW;
 
 mod dto;
@@ -67,8 +68,8 @@ pub async fn live_now(app: AppHandle) -> CmdResult<Option<LiveDto>> {
     blocking(app, |app| {
         let tracker = app.state::<Tracker>();
         let snap = tracker.snapshot();
-        let split = app.state::<LiveDetail>().split();
-        Ok(live_payload(&*tracker.live_reader()?, snap.as_ref(), split))
+        let conn = tracker.live_reader()?;
+        Ok(dashboard_payload(app, &conn, snap.as_ref()))
     })
     .await
 }
@@ -85,14 +86,28 @@ pub fn live_dto_in(
     Ok(live_overlay_with(conn, tz, hour, snap, split)?.into())
 }
 
+/// [`live_payload`] as the dashboard may see it now (SPEC §6.5).
+fn dashboard_payload(
+    app: &AppHandle,
+    conn: &Connection,
+    snap: Option<&LiveSnapshot>,
+) -> Option<LiveDto> {
+    let detail = lock::detail_allowed(app, conn).unwrap_or(false);
+    let split = if detail {
+        app.state::<LiveDetail>().split()
+    } else {
+        LiveSplit::Sites
+    };
+    let _revealed = lock::reveal_if_allowed(app, conn);
+    live_payload(conn, snap, split)
+}
+
 /// One dashboard tick: the payload, or `None` when there is nothing to send.
 fn live_payload(
     conn: &Connection,
     snap: Option<&LiveSnapshot>,
     split: LiveSplit,
 ) -> Option<LiveDto> {
-    // The dashboard shows Hidden names while it is open (SPEC §6.5).
-    let _revealed = tracker_store::cover::reveal();
     match live_dto_in(conn, &TimeZone::system(), snap?, split) {
         Ok(dto) => Some(dto),
         Err(e) => {
@@ -145,11 +160,8 @@ pub fn spawn_emitter(app: AppHandle) {
                         continue;
                     };
                     (
-                        open.then(|| {
-                            let split = app.state::<LiveDetail>().split();
-                            live_payload(&conn, snap.as_ref(), split)
-                        })
-                        .flatten(),
+                        open.then(|| dashboard_payload(&app, &conn, snap.as_ref()))
+                            .flatten(),
                         overlay.then(|| crate::overlay::prepare(&app, snap.as_ref(), &conn)),
                     )
                 };

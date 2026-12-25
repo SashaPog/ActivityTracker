@@ -182,6 +182,10 @@ mod tests {
             unreachable!("tested over a database")
         }
 
+        fn reset_privacy(&mut self, _: &Salt) -> Result<usize> {
+            unreachable!("tested over a database")
+        }
+
         fn title_id(&mut self, _: &str) -> Result<TitleId> {
             unreachable!("the journal looks up no names")
         }

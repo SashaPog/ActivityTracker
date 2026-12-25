@@ -336,7 +336,11 @@ pub async fn stats_top(app: AppHandle, query: TopQuery) -> CmdResult<TopDto> {
 /// (≤ [`MAX_TOP_LIMIT`]). Alias and private entries have none.
 #[tauri::command]
 pub async fn stats_block_detail(app: AppHandle, query: DetailQuery) -> CmdResult<DetailDto> {
+    let handle = app.clone();
     super::query(app, move |conn| {
+        if !crate::lock::detail_allowed(&handle, conn)? {
+            return Err(super::CommandError::PinRequired);
+        }
         detail_in(conn, &TimeZone::system(), &query)
     })
     .await

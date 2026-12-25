@@ -4,9 +4,11 @@ use jiff::Timestamp;
 use rusqlite::Connection;
 use tauri::{AppHandle, Manager};
 use tracker_base::model::{AppId, PassivePolicy};
+use tracker_base::privacy::MatchType;
 
 use super::{AppDto, AppKindArg, CmdResult, PolicyArg, blocking, query};
 use crate::Tracker;
+use crate::lock;
 
 pub(super) fn set_app_kind_in(
     conn: &Connection,
@@ -30,11 +32,14 @@ pub(super) fn update_app_in(
 /// The app list is sorted by use over this long.
 const APPS_USED_OVER_MS: i64 = 30 * 24 * 3_600_000;
 
-pub(super) fn apps_in(conn: &Connection, now_ms: i64) -> CmdResult<Vec<AppDto>> {
+/// Every seen app; without `all`, not those a privacy rule names (SPEC §6.5).
+pub(super) fn apps_in(conn: &Connection, now_ms: i64, all: bool) -> CmdResult<Vec<AppDto>> {
+    let ruled = if all { Vec::new() } else { ruled_apps(conn)? };
     let afk = tracker_store::settings::afk_thresholds(conn)?;
     let apps = tracker_store::list_apps(conn, now_ms.saturating_sub(APPS_USED_OVER_MS))?;
     Ok(apps
         .into_iter()
+        .filter(|a| !ruled.contains(&a.exe_name))
         .map(|a| AppDto {
             id: a.id.0,
             name: a.display_name.unwrap_or_else(|| a.exe_name.clone()),
@@ -50,6 +55,16 @@ pub(super) fn apps_in(conn: &Connection, now_ms: i64) -> CmdResult<Vec<AppDto>> 
         .collect())
 }
 
+/// The exe names of the app rules.
+fn ruled_apps(conn: &Connection) -> CmdResult<Vec<String>> {
+    let rules = tracker_store::repo::privacy_rules(conn)?;
+    Ok(rules
+        .iter()
+        .filter(|r| r.match_type == MatchType::App)
+        .map(|r| r.pattern.clone())
+        .collect())
+}
+
 /// A change the tracker goes by.
 async fn change(
     app: AppHandle,
@@ -61,8 +76,10 @@ async fn change(
 /// Every seen app with its kind, threshold and policy, most used first.
 #[tauri::command]
 pub async fn apps_list(app: AppHandle) -> CmdResult<Vec<AppDto>> {
+    let handle = app.clone();
     query(app, move |conn| {
-        apps_in(conn, Timestamp::now().as_millisecond())
+        let all = lock::allowed(&handle, conn)?;
+        apps_in(conn, Timestamp::now().as_millisecond(), all)
     })
     .await
 }
@@ -131,7 +148,7 @@ mod tests {
         let policy: PolicyArg = serde_json::from_value(json!("none")).expect("policy");
         update_app_in(&conn, aion.0, Some(30), Some(policy)).expect("update");
         assert_eq!(
-            serde_json::to_value(apps_in(&conn, 0).expect("apps")).expect("json"),
+            serde_json::to_value(apps_in(&conn, 0, true).expect("apps")).expect("json"),
             json!([{
                 "id": aion.0, "name": "aion2.exe", "exe_name": "aion2.exe",
                 "kind": "game", "kind_manual": false, "auto_kind": "game",
@@ -140,7 +157,7 @@ mod tests {
             }])
         );
         update_app_in(&conn, aion.0, None, None).expect("inherit");
-        let app = apps_in(&conn, 0).expect("apps").remove(0);
+        let app = apps_in(&conn, 0, true).expect("apps").remove(0);
         assert_eq!((app.threshold_s, app.policy), (None, None));
         for bad in [0, 29, 1801] {
             let e = update_app_in(&conn, aion.0, Some(bad), None).expect_err("range");

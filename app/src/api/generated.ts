@@ -144,6 +144,14 @@ app_set_kind: { args: { id: number; kind?: AppKind | null }; result: void };
 app_update: { args: { id: number; thresholdS?: number | null; policy?: PassivePolicy | null }; result: void };
 apps_list: { args: undefined; result: Array<AppInfo> };
 data_info: { args: undefined; result: DataInfo };
+pin_status: { args: undefined; result: PinStatus };
+pin_unlock: { args: { pin: string }; result: PinStatus };
+pin_lock: { args: undefined; result: void };
+pin_touch: { args: undefined; result: void };
+pin_set: { args: { pin: string }; result: PinStatus };
+pin_remove: { args: undefined; result: PinStatus };
+pin_set_detailed: { args: { on: boolean }; result: PinStatus };
+pin_reset: { args: undefined; result: PinStatus };
 tracking_status: { args: undefined; result: TrackingStatus };
 tracking_pause: { args: { minutes?: number | null }; result: void };
 tracking_resume: { args: undefined; result: void };
@@ -205,7 +213,7 @@ url: string | null, active_ms: number, passive_ms: number, afk_ms: number, used_
  */
 export type DetailQuery = { range: RangeArg, until_ms: number | null, block: Block, key: TopKey, limit: number, };
 
-export const ERROR_CODES = ["invalid_argument", "module_off", "db", "internal"] as const;
+export const ERROR_CODES = ["invalid_argument", "module_off", "pin_required", "db", "internal"] as const;
 export type ErrorCode = (typeof ERROR_CODES)[number];
 
 export const LIVE_EVENT = "live";
@@ -458,6 +466,19 @@ hotkey_error: string | null, move_mode: boolean, };
  * A passive policy (`apps.passive_policy`, SPEC §4.2).
  */
 export type PassivePolicy = "all" | "mic_only" | "none";
+
+/**
+ * What the UI needs to know about the PIN.
+ */
+export type PinStatus = { has_pin: boolean, 
+/**
+ * Protected things are open: unlocked, or there is no PIN.
+ */
+unlocked: boolean, 
+/**
+ * No PIN is looked at before this (epoch ms), after too many wrong ones.
+ */
+locked_until_ms: number | null, detailed_requires_pin: boolean, };
 
 /**
  * `stats_rail` result: the day rail of the Ledger layout.

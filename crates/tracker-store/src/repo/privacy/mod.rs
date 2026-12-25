@@ -10,8 +10,10 @@ use super::activities::{ActivityKey, activity_id};
 use crate::Result;
 
 mod convert;
+mod reset;
 
 pub use convert::convert_past;
+pub use reset::reset_privacy;
 
 /// Every rule, in the order of precedence.
 pub fn privacy_rules(conn: &Connection) -> Result<Rules> {

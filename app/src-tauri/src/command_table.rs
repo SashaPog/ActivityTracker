@@ -143,6 +143,14 @@ table! {
     async app_update(id: i64, threshold_s: Option<u32>, policy: Option<PolicyArg>) -> () = commands::apps::app_update;
     async apps_list() -> Vec<commands::AppDto> = commands::apps::apps_list;
     async data_info() -> commands::data::DataInfoDto = commands::data::data_info;
+    async pin_status() -> commands::pin::PinStatusDto = commands::pin::pin_status;
+    async pin_unlock(pin: String) -> commands::pin::PinStatusDto = commands::pin::pin_unlock;
+    async pin_lock() -> () = commands::pin::pin_lock;
+    async pin_touch() -> () = commands::pin::pin_touch;
+    async pin_set(pin: String) -> commands::pin::PinStatusDto = commands::pin::pin_set;
+    async pin_remove() -> commands::pin::PinStatusDto = commands::pin::pin_remove;
+    async pin_set_detailed(on: bool) -> commands::pin::PinStatusDto = commands::pin::pin_set_detailed;
+    async pin_reset() -> commands::pin::PinStatusDto = commands::pin::pin_reset;
     sync tracking_status() -> tracking::TrackingStatusDto = tracking::tracking_status;
     fallible tracking_pause(minutes: Option<u32>) -> () = tracking::tracking_pause;
     sync tracking_resume() -> () = tracking::tracking_resume;

@@ -17,6 +17,7 @@ pub mod source;
 pub mod stage;
 #[cfg(any(test, feature = "test-support"))]
 pub mod test_support;
+pub mod unlock;
 pub mod web;
 
 pub use error::{Error, Result};

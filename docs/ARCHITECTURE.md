@@ -75,7 +75,7 @@ The walls between the crates are their manifests, so the compiler rules out cycl
 | `collector` | Heartbeats → stored segments. `Collector` only orders the calls of its parts, see [below](#the-collector). Its tests: `collector/tests.rs`, and 1,000 recorded days in `collector/tests/recorded.rs` ([`QUALITY.md`](QUALITY.md#recorded-days)) |
 | `runtime` | Starts the sampler (`runtime/sampler.rs`) and collector threads, owns the channel and the loop that handles its messages (`runtime/collector_loop.rs`), pause and stop. Knows no Win32: the shell (`sources.rs`) creates the sources and attaches them |
 | `browser` | `protocol`, `hub` (connections), `tabs` (which tab a window shows), `stage` (the browser and video stages, and `SharedTabs`, the state they read), `pipe_server`, `registration` (manifest and HKCU keys) |
-| `db` | `schema` (4 migrations), `salt` (`salt.bin` and the alias hashes), `repo/` (writes, one file per table), `segment_store` (the trait the collector writes through, and its SQLite side), `cover` (the SQL function `revealed()`: may Hidden names be read), `settings`, `backup` |
+| `db` | `schema` (4 migrations), `salt` (`salt.bin` and the alias hashes), `repo/` (writes, one file per table), `segment_store` (the trait the collector writes through, and its SQLite side), `cover` (the SQL function `revealed()`: may Hidden names be read), `settings`, `pin` (the Argon2id hash and the lockout), `backup` |
 | `stats` | `counted`: the one definition of what counts (which rows, whether it is used time, which block, whose time), in SQL for stored and in Rust for live time, compared by a test. On it: `range` (days, weeks), `summary`, `blocks`, `top`, `detail`, `strip`, `live` (unstored time per day, and what is in front), `today` (stored + live for the tray, popup and overlay), `cover` (Hidden names out of the live snapshot, as `counted` does for stored time). Tested on a generated year: `tests/large_history.rs` |
 | `overlay` | `settings` (with `widgets` and `legacy`), `view` (widget contents; `view/stored.rs` keeps stored totals between ticks), `place` (positions) |
 | `signals` | Pure logic: `audio`, `gamepad`, `input`, `idle`, `cover`, and `background`, the stage that chooses what the background layers record |
@@ -96,7 +96,7 @@ One file per part in `collector/`, each with one job and its own tests. Only the
 | The stages | What the modules add to the `Draft`. Not part of the engine |
 | `gate` | The privacy gate: draft → `Cleared` names by the `Policy` of the config (rules, salt, private mode, incognito). Nothing else can make one. No state, so it is a function |
 | `record` | What one sample adds to the tracks: the window in front, or nothing, and what plays beside it |
-| `privacy` | "Apply to past data": the collector converts, so nothing it holds brings a name back |
+| `privacy` | "Apply to past data" and "Reset PIN": the collector changes stored time, so nothing it holds brings a name back |
 | `dictionary` | Cleared names → ids, with the last ones of each layer cached |
 | `idle_judge` (with `state`, `pending`) | Active, passive or AFK; keeps the pending time and the rewrite until it is stored |
 | `main_track`, `side_tracks` (with `merger`) | The open segments of `main` and of the background layers |

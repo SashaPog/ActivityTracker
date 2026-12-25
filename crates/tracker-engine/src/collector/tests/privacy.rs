@@ -6,7 +6,7 @@ use tracker_base::privacy::{Level, MatchType};
 use tracker_store::repo::NewRule;
 
 use super::*;
-use crate::collector::convert_past;
+use crate::collector::{PastChange, change_past};
 
 impl Harness {
     /// Adds a rule and tells the collector, as the app does.
@@ -161,7 +161,8 @@ fn converting_the_past_keeps_the_totals_and_forgets_the_names() {
     let before = h.count(total);
     let app = h.add_rule(MatchType::App, "diary.exe", Level::Ignore);
     let site = h.add_rule(MatchType::Domain, "reddit.com", Level::Alias);
-    let changed = convert_past(&mut h.collector, &[app, site]).expect("convert");
+    let changed =
+        change_past(&mut h.collector, &PastChange::Convert(vec![app, site])).expect("convert");
     assert!(changed > 0);
     assert_eq!(h.count(total), before);
     let names = h.stored_names();
@@ -207,7 +208,7 @@ fn the_log_names_no_app_title_or_address() {
     use_both(&mut h);
     let site = h.add_rule(MatchType::Domain, "reddit.com", Level::Ignore);
     use_both(&mut h);
-    convert_past(&mut h.collector, &[app, site]).expect("convert");
+    change_past(&mut h.collector, &PastChange::Convert(vec![app, site])).expect("convert");
 
     let text = LOG.take();
     let text = String::from_utf8(text).expect("text");

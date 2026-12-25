@@ -42,6 +42,10 @@ pub static SETTINGS: &[&dyn AnySetting] = &[
     &MODULE_BACKGROUND,
     &PRIVACY_INCOGNITO,
     &PRIVATE_MODE,
+    &PIN_HASH,
+    &PIN_DETAILED,
+    &PIN_FAILURES,
+    &PIN_LOCKED_UNTIL_MS,
 ];
 
 /// What the owner chose for each module that has a switch of its own, on
@@ -104,6 +108,41 @@ pub static PRIVATE_MODE: Setting<bool> = Setting {
     module: CORE,
     writer: Writer::App,
     default: || false,
+    check: any,
+};
+
+/// The Argon2id hash of the PIN (SPEC §6.5); no row without one.
+pub static PIN_HASH: Setting<String> = Setting {
+    key: "pin.hash",
+    module: CORE,
+    writer: Writer::App,
+    default: String::new,
+    check: any,
+};
+
+/// Switching to Detailed asks for the PIN. Changing it asks too, so it is not
+/// written by the settings command.
+pub static PIN_DETAILED: Setting<bool> = Setting {
+    key: "pin.detailed_requires_pin",
+    module: CORE,
+    writer: Writer::App,
+    default: || false,
+    check: any,
+};
+
+/// Wrong tries since the last right one, and until when none is looked at.
+pub static PIN_FAILURES: Setting<u32> = Setting {
+    key: "pin.failures",
+    module: CORE,
+    writer: Writer::App,
+    default: || 0,
+    check: any,
+};
+pub static PIN_LOCKED_UNTIL_MS: Setting<i64> = Setting {
+    key: "pin.locked_until_ms",
+    module: CORE,
+    writer: Writer::App,
+    default: || 0,
     check: any,
 };
 

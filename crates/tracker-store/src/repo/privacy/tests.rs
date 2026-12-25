@@ -167,3 +167,46 @@ fn a_mark_of_a_removed_rule_is_not_made() {
     mark_hidden(&conn, key, RuleId(99)).expect("mark");
     assert_eq!(count(&conn, "hidden_activities"), 0);
 }
+
+#[test]
+fn a_reset_removes_every_rule_and_keeps_hidden_time_under_its_cover() {
+    let mut conn = history();
+    let journal = alias_id(&conn, "Journal").expect("alias");
+    let mut covered = new_rule(MatchType::Domain, "reddit.com", Level::Hidden);
+    covered.alias = Some(journal);
+    add_rule(&mut conn, &covered, 0).expect("add");
+    add_rule(
+        &mut conn,
+        &new_rule(MatchType::App, "game.exe", Level::Hidden),
+        0,
+    )
+    .expect("add");
+    crate::pin::set_pin(&conn, "1234").expect("pin");
+
+    assert_eq!(
+        reset_privacy(&mut conn, &Salt::default()).expect("reset"),
+        2
+    );
+
+    assert!(!crate::pin::has_pin(&conn).expect("has"));
+    assert!(privacy_rules(&conn).expect("rules").is_empty());
+    assert_eq!(aliases(&conn).expect("aliases").len(), 1, "the list stays");
+    let some = |s: &str| Some(s.to_owned());
+    assert_eq!(
+        shown(&conn),
+        [
+            (some("chrome.exe"), None, false),
+            (some("chrome.exe"), some("Docs"), false),
+            (None, None, false),
+        ]
+    );
+    let kept: Vec<(Option<i64>, bool)> = conn
+        .prepare("SELECT alias_id, private FROM segments ORDER BY start_ms")
+        .and_then(|mut q| q.query_map([], |r| Ok((r.get(0)?, r.get(1)?)))?.collect())
+        .expect("rows");
+    assert_eq!(
+        kept,
+        [(Some(journal.0), false), (None, false), (None, true)]
+    );
+    assert_eq!(count(&conn, "titles"), 1);
+}

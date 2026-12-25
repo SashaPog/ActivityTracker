@@ -57,6 +57,10 @@ impl SegmentStore for Store {
         SegmentStore::convert_past(&mut self.db, rules, salt)
     }
 
+    fn reset_privacy(&mut self, salt: &Salt) -> Result<usize> {
+        SegmentStore::reset_privacy(&mut self.db, salt)
+    }
+
     fn title_id(&mut self, text: &str) -> Result<TitleId> {
         self.db.title_id(text)
     }

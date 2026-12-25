@@ -58,12 +58,12 @@ The order is fixed; there is no setting for it. To make the result clear, the ru
 - Encrypted rules (DPAPI, a key under the PIN, a recovery code) are ideas for later (`docs/IDEAS.md`).
 - **Threat model (shown in the UI help):** protects against someone browsing the dashboard on this PC (with a PIN set). It does **not** protect against someone holding a copy of the DB file (rules and Hidden data are readable there), malware, or an admin running as the same Windows user.
 
-### 6.5 PIN (planned)
+### 6.5 PIN
 
 - Optional. 4–8 digits, hashed with Argon2id (`argon2` crate, m = 19 MiB, t = 2, p = 1), stored in `settings.pin.hash`.
 - **Protected actions:** viewing, editing or deleting privacy rules and aliases' targets; seeing the real names of Hidden time; switching to Detailed mode (if `pin.detailed_requires_pin`); changing or removing the PIN; turning off private mode early; (post-MVP) export.
 - **Not protected:** adding a rule of any level (quick-add from the extension or tray too), applying a new Alias or Ignore rule to past data, pausing, enabling private mode.
-- **Unlock session:** valid until the dashboard window closes or 5 min without UI interaction. Held in Rust memory only; commands that need it check `UnlockState`.
+- **Unlock session:** valid until the dashboard window closes or 5 min without UI interaction. Held in Rust memory only; commands that need it check it and answer `pin_required`. While locked, the app list leaves out the apps of `app` rules.
 - **Throttling:** after 5 failures, lockout of 60 s, doubling per further failure (max 1 h), persisted in settings.
 - **No PIN set:** protected actions are open, and the UI suggests setting one.
 - **Forgotten PIN:** "Reset PIN" in the PIN dialog, after a confirmation that says what is lost. It removes the PIN and **all privacy rules**. Hidden time loses its real names and keeps its time, as its alias or "Private time" (converted as in §6.3). Alias segments stay as they are, and the aliases list stays. From then on everything is recorded as usual, since no rules are left. There is no email or other online recovery (§0: no network); resetting through an authenticator app is an idea for later (`docs/IDEAS.md`).

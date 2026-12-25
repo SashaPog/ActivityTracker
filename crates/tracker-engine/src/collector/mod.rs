@@ -58,7 +58,7 @@ use main_track::MainTrack;
 pub use merger::{MERGE_GAP_MS, Merge, Merger};
 pub use pending::{Pending, PendingRun};
 use presence::{AwayChange, Presence};
-pub use privacy::convert_past;
+pub use privacy::{PastChange, change_past};
 use record::{beside, judged_front, leave_out, record};
 use side_tracks::SideTracks;
 pub use state::{Eval, Phase, StateMachine};

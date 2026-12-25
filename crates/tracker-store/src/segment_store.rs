@@ -28,6 +28,8 @@ pub trait SegmentStore {
     /// Converts the stored time of the Ignore and Alias rules `rules`
     /// (SPEC §6.3).
     fn convert_past(&mut self, rules: &[RuleId], salt: &Salt) -> Result<usize>;
+    /// "Reset PIN": removes the PIN and every rule (SPEC §6.5).
+    fn reset_privacy(&mut self, salt: &Salt) -> Result<usize>;
     /// Id of a non-empty window title.
     fn title_id(&mut self, text: &str) -> Result<TitleId>;
     /// Ids of a site and, if given, a normalized URL on it (SPEC §5.1).
@@ -78,6 +80,10 @@ impl SegmentStore for Connection {
 
     fn convert_past(&mut self, rules: &[RuleId], salt: &Salt) -> Result<usize> {
         repo::convert_past(self, rules, salt)
+    }
+
+    fn reset_privacy(&mut self, salt: &Salt) -> Result<usize> {
+        repo::reset_privacy(self, salt)
     }
 
     fn title_id(&mut self, text: &str) -> Result<TitleId> {
