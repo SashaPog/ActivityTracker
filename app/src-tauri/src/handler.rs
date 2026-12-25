@@ -39,6 +39,7 @@ pub fn commands() -> impl Fn(Invoke<Wry>) -> bool + Send + Sync + 'static {
         overlay::change::overlay_set,
         overlay::change::overlay_move_start,
         overlay::change::overlay_move_end,
+        overlay::change::overlay_ready,
     ]
 }
 
@@ -120,10 +121,14 @@ mod tests {
         let app = app();
         let end_move = "overlay_move_end";
         let mut dashboard: BTreeSet<_> = COMMANDS.iter().copied().collect();
+        // Only an overlay window has these to say.
+        let ready = "overlay_ready";
         dashboard.remove(end_move);
+        dashboard.remove(ready);
         assert_eq!(allowed(&app, "main"), dashboard);
         for label in ["overlay", "overlay-pill"] {
-            assert_eq!(allowed(&app, label), BTreeSet::from([end_move]), "{label}");
+            let overlays = BTreeSet::from([end_move, ready]);
+            assert_eq!(allowed(&app, label), overlays, "{label}");
         }
         assert_eq!(allowed(&app, "other"), BTreeSet::new());
     }

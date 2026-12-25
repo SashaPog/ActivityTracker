@@ -117,6 +117,9 @@ you saw and about what time. Every problem goes to F.1.
   Notepad. *Expected:* no rows that differ only by `*`; short ones are under
   "Other (N)", which opens. *Show as one row* removes the list, also after a
   restart; the **＋** in front of the row brings it back.
+- [ ] **D9** Press `Ctrl+Shift+O` a few times, with the dashboard open and
+  closed. *Expected:* the overlay appears with its content almost at once, not
+  after a second or two.
 
 ### E. Overlay
 

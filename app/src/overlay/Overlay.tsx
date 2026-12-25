@@ -3,6 +3,7 @@ import { getCurrentWindow } from "@tauri-apps/api/window";
 import {
   onOverlay,
   overlayMoveEnd,
+  overlayReady,
   type OverlayPayload,
   type WidgetPayload,
 } from "../api";
@@ -38,6 +39,7 @@ export function Overlay() {
 
   useEffect(() => {
     const off = onOverlay(setP);
+    void off.then(overlayReady);
     return () => {
       void off.then((f) => {
         f();

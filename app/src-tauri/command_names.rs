@@ -17,6 +17,7 @@ pub const COMMANDS: &[&str] = &[
     "modules_set",
     "overlay_get",
     "overlay_move_end",
+    "overlay_ready",
     "overlay_move_start",
     "overlay_set",
     "settings_get",

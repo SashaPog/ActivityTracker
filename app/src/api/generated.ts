@@ -144,6 +144,7 @@ overlay_get: { args: undefined; result: OverlayStatus };
 overlay_set: { args: { settings: OverlaySettings }; result: OverlayStatus };
 overlay_move_start: { args: undefined; result: OverlayStatus };
 overlay_move_end: { args: { save: boolean }; result: void };
+overlay_ready: { args: undefined; result: void };
 };
 
 export type Corner = "top_left" | "top_right" | "bottom_left" | "bottom_right";

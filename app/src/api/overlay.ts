@@ -22,6 +22,11 @@ export function overlayMoveStart(): Promise<OverlayStatus> {
   return change("overlay_move_start");
 }
 
+/** Says that this overlay window listens: its content comes at once. */
+export function overlayReady(): Promise<void> {
+  return change("overlay_ready");
+}
+
 /** Ends Move mode; `save` keeps the dragged position. */
 export function overlayMoveEnd(save: boolean): Promise<void> {
   return change("overlay_move_end", { save });

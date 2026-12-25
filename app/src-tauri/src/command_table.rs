@@ -152,6 +152,7 @@ table! {
     async overlay_set(settings: tracker_overlay::OverlaySettings) -> overlay::OverlayStatusDto = overlay::change::overlay_set;
     sync overlay_move_start() -> overlay::OverlayStatusDto = overlay::change::overlay_move_start;
     async overlay_move_end(save: bool) -> () = overlay::change::overlay_move_end;
+    sync overlay_ready() -> () = overlay::change::overlay_ready;
 }
 
 /// The arguments of `name` as the function in the source declares them

@@ -568,7 +568,7 @@ Then the owner reads the guide (no task).
     *Done when:* the cause is in `docs/PERF.md`; a test that the sum never goes negative.
   - [x] **F.1.14 Fewer rows below an app or site** (owner, Dec 25: Notepad puts a note's first line into its title, so every edit is a row). In Detailed: a mark of unsaved changes (`*`, `●`) makes no row of its own; two or more pages or titles under 10 s are folded into "Other (N)"; *Show as one row* keeps an app or site without its list (and brings it back). Only what is shown changes, never what is recorded. §9.2.
     *Done when:* tests of the mark, the folding and the switch; **manual check** (TESTING.md D8).
-  - [ ] **F.1.15 The overlay takes 1.5–2 s to appear** (owner, Dec 25).
+  - [x] **F.1.15 The overlay takes 1.5–2 s to appear** (owner, Dec 25). The content sent while the new window's page loaded was lost, so it came at the next 1 s tick; the page now says when it listens (`overlay_ready`). Dev build, to the content: 1.1 → 0.19 s with the dashboard open; about 0.35 s with it closed.
     *Done when:* the cause is found and the time measured before and after.
 - [x] **F.2 TypeScript 7** (owner, Dec 23; L4). S or M, after F.1. Move from 6.0 to 7: first check that the tools that use TypeScript (`typescript-eslint`, `knip`, Vite) work with it; if one doesn't, record what is missing here and stay on 6.
   *Done when:* `check:all` passes on TypeScript 7, or the blocker is written here.

@@ -1,12 +1,13 @@
 {
   "$schema": "../gen/schemas/desktop-schema.json",
   "identifier": "overlay",
-  "description": "Capability for the overlay window (SPEC §9.10): events, and in Move mode dragging, Done and Cancel",
+  "description": "Capability for the overlay window (SPEC §9.10): events, saying that it is ready, and in Move mode dragging, Done and Cancel",
   "windows": ["overlay", "overlay-*"],
   "permissions": [
     "core:event:allow-listen",
     "core:event:allow-unlisten",
     "core:window:allow-start-dragging",
-    "allow-overlay-move-end"
+    "allow-overlay-move-end",
+    "allow-overlay-ready"
   ]
 }

@@ -174,6 +174,13 @@ fn window_rect(w: &WebviewWindow) -> Option<Rect> {
     })
 }
 
+/// An overlay window listens now: its content is sent at once, not at the
+/// next tick. What was sent while its page loaded is lost (task F.1.15).
+#[tauri::command(async)]
+pub fn overlay_ready(app: AppHandle) {
+    app.state::<Overlay>().wake();
+}
+
 /// Ends Move mode (Done / Esc on any panel, or Cancel with `save: false`).
 /// Saving stores every shown panel's position as a custom position: the
 /// Combined panel's, or each widget's in Separate.
