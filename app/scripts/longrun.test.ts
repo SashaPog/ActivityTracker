@@ -1,5 +1,10 @@
 import { describe, expect, it } from "vitest";
-import { checkRows, logProblems, summarize } from "./longrun-report.mjs";
+import {
+  checkRows,
+  cpuSpent,
+  logProblems,
+  summarize,
+} from "./longrun-report.mjs";
 
 const row = (start_ms: number, end_ms: number, layer = "main") => ({
   layer,
@@ -44,5 +49,13 @@ describe("long run report", () => {
       ["tray only", 2, 6],
       ["with windows", 1, 100],
     ]);
+  });
+});
+
+describe("cpuSpent", () => {
+  it("never goes down when a child process ends", () => {
+    expect(cpuSpent({ "1": 100, "2": 900 }, { "1": 130 })).toBe(30);
+    // One that started counts from its start.
+    expect(cpuSpent({ "1": 100 }, { "1": 100, "3": 40 })).toBe(40);
   });
 });

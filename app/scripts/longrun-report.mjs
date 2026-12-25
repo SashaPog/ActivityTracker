@@ -46,6 +46,19 @@ export function checkRows(rows) {
   };
 }
 
+/**
+ * CPU time a process tree spent between two samples, by process: one that
+ * ended takes nothing back, one that started counts from its start.
+ * @param {Record<string, number>} before
+ * @param {Record<string, number>} after
+ */
+export function cpuSpent(before, after) {
+  return Object.entries(after).reduce(
+    (sum, [pid, ms]) => sum + Math.max(0, ms - (before[pid] ?? 0)),
+    0,
+  );
+}
+
 /** The warnings and errors of a log, from `since` (ISO time) on. */
 export function logProblems(
   /** @type {string} */ text,

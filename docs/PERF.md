@@ -274,10 +274,14 @@ closing the dashboard under the overlay is not logged.
   82–87 MB.
 - **Rows:** 461, no overlaps, no holes over a minute; lock and sleep are *away*.
   No warnings or errors in the log.
-- **CPU with windows open** is well over the 0.3–0.5 % of the release
-  measurements above (F.1.13). Those are short runs on the dev database.
+- **CPU with windows open** (F.1.13). The 0.3-0.5 % in the release
+  measurements above is **the app process alone**; here that was 0.57-0.67 %.
+  The whole tree (2.8-3.7 %) is mostly WebView2 and matches the tree numbers of
+  the 2026-12-13 baseline (1.3-6 %). Nothing to lower for the budget, which is
+  for closed windows. The app process is a little higher than in the short
+  runs; a full day of real rows is the likely reason, not measured apart.
 - The first sample was negative (-5 %): a child process ended between two
-  samples and its CPU time left the sum (F.1.13).
+  samples and its CPU time left the sum. Fixed: CPU is now summed by process.
 
 ## Overlay (task 3.11, 2026-12-10)
 

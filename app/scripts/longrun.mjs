@@ -9,7 +9,12 @@ import { spawnSync } from "node:child_process";
 import { appendFileSync, existsSync, mkdirSync, readFileSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { DatabaseSync } from "node:sqlite";
-import { checkRows, logProblems, summarize } from "./longrun-report.mjs";
+import {
+  checkRows,
+  cpuSpent,
+  logProblems,
+  summarize,
+} from "./longrun-report.mjs";
 import { usage } from "./process-usage.mjs";
 
 const dir = resolve(import.meta.dirname, "..", "..", "target", "longrun");
@@ -36,7 +41,7 @@ async function watch() {
     await new Promise((done) => setTimeout(done, EVERY_MS));
     const now = { ...usage(pid), at: Date.now() };
     const percent = 100 / (now.at - last.at);
-    const cpu = (now.cpuMs - last.cpuMs) * percent;
+    const cpu = cpuSpent(last.byPid, now.byPid) * percent;
     const own = (now.ownMs - last.ownMs) * percent;
     const line = [
       new Date(now.at).toISOString(),
