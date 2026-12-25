@@ -36,5 +36,5 @@ A part written by somebody else could add knowledge to each second, like the bro
 
 ## Read next
 
-- [Privacy: rules and levels](privacy.md)
+- [Privacy rules](../features/privacy-rules.md)
 - [The user interface today](../modules/ui.md)

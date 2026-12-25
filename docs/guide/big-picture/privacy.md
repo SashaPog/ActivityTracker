@@ -20,18 +20,24 @@ flowchart LR
 `crates/tracker-engine/src/collector/gate.rs`:
 
 ```rust
-pub fn clear(mut names: Names<'_>) -> Cleared<'_> {
-    let private = names.incognito;
-    if private {
-        names.title = "".into();
-        names.url = None;
+pub fn clear<'a>(names: Names<'a>, policy: &Policy) -> Cleared<'a> {
+    if policy.private_mode {
+        return Cleared::private_time(names, true);
     }
-    Cleared { names, private }
+    let incognito = names.incognito;
+    let cleared = apply_rules(names, policy);
+    if incognito {
+        of_incognito(cleared, policy.incognito)
+    } else {
+        cleared
+    }
 }
 ```
 
-- It takes the names. `mut` means that it may change them.
-- For an incognito window the title and the address are removed.
+- It takes the names, and the *policy*: your [rules](../features/privacy-rules.md), private mode, the incognito choice.
+- With private mode on, nothing else is looked at.
+- `apply_rules` takes out what the winning rule hides.
+- For an incognito window the title and the address are removed, whatever the rules say.
 - It returns a `Cleared`. No other function can make one, and the dictionary accepts nothing else.
 
 ## Example: an incognito window
@@ -58,10 +64,6 @@ A browser's window title could belong to an incognito window. So it is withheld 
 | Network | The app connects to nothing. Its windows may only load what is part of the app |
 | Keyboard | The app learns *that* there was input and when, never which key |
 | Log file | Numbers, lengths and app names, but no titles and addresses. A test searches the code for violations |
-
-```admonish info title="Planned"
-[Rules of your own](../planned/privacy.md), to ignore or rename apps and sites, and a PIN. They will work in this same gate.
-```
 
 ```admonish warning title="Watch out"
 The database itself isn't encrypted. Who can use your Windows account can read the file.

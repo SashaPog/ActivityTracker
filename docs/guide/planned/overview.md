@@ -1,14 +1,14 @@
 # What is planned
 
 ```admonish info title="Planned"
-Nothing on this page is built yet. It repeats what the spec and the task list say on December 23, 2026, and may change.
+Nothing on this page is built yet. It repeats what the spec and the task list say on December 25, 2026, and may change.
 ```
 
 ```admonish abstract title="In short"
 - One page per planned feature, so you can judge it **before** it is designed and built.
 - Each page separates three things: what is decided, what is open, and the tasks.
 - The pages only repeat what the spec and the task list say. They decide nothing.
-- [Module switches](../features/modules.md) and the tidier user interface are built. Next: release 0.5.2, then privacy, then categories.
+- [Module switches](../features/modules.md) and the tidier user interface are built, and so is [privacy](../features/privacy-rules.md) (release 0.6.0 is still to come). Next: categories.
 ```
 
 ## The order
@@ -27,9 +27,6 @@ flowchart TD
 | Page | Tasks | Open questions |
 | --- | --- | --- |
 | [The dashboard as a grid, and plugins](dashboard-grid.md) | no task yet | whether and when |
-| [Privacy: rules and levels](privacy.md) | 6.1–6.3 | none (decided in 6.0) |
-| [Privacy: PIN and quick hiding](privacy-pin.md) | 6.4–6.6 | none (decided in 6.0) |
-| [Privacy: incognito, Firefox and private mode](privacy-more.md) | 6.3, 6.6 | none (decided in 6.0) |
 | [Categories](categories.md) | 7.1, 7.2, 7.10 | none |
 | [Categories: decisions](categories-options.md) | 7.0 | none (decided in 7.0) |
 | [Timeline](timeline.md) | 7.3 | none (decided Dec 19) |
@@ -49,5 +46,5 @@ flowchart TD
 
 ## Read next
 
-- [Privacy: rules and levels](privacy.md): the next large step
+- [Categories](categories.md): the next large step
 - [Categories: decisions](categories-options.md): what the categories design session decided

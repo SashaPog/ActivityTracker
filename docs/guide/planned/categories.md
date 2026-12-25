@@ -66,7 +66,7 @@ So:
 
 ## Which rule wins?
 
-1. The category of an [alias](privacy.md).
+1. The category of an [alias](../features/privacy-rules.md).
 2. Rules, in this order:
    1. a rule you **moved up** (in a conflict, "Move this rule up");
    2. the narrower one: beginning of an address, then genre, then domain, then a word in the title, then app, then app kind; a rule with an extra "title contains" beats the same rule without;

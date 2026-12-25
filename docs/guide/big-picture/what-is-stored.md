@@ -25,7 +25,7 @@ erDiagram
   }
 ```
 
-Then there is `settings`, a plain list of key and value. Tables for categories and privacy rules exist already, but are empty until those features are built.
+Then there is `settings`, a plain list of key and value. [Privacy rules](../features/privacy-rules.md) and their aliases have tables of their own, and `activities` holds each combination of app, site, page and title once, so that a Hidden rule can cover old time too. The tables for categories are still empty.
 
 ## An example
 

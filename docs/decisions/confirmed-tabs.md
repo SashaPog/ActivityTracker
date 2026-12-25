@@ -35,7 +35,7 @@ The title is taken out at the very beginning. Only when the tab reported by the 
 **The price**
 
 - The first second after a switch is sometimes without a site.
-- Who doesn't install the extension sees only "Chrome". Session 6.0 decided to keep it so ([privacy](../guide/planned/privacy-more.md)).
+- Who doesn't install the extension sees only "Chrome". Session 6.0 decided to keep it so ([privacy](../guide/features/private.md)).
 
 **Recorded in:** `docs/spec/browser.md` §7.4, `docs/AUDIT.md` O1.
 

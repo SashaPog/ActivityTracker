@@ -33,7 +33,7 @@ Only Chromium for now (owner, Dec 11). Messages and helper contain nothing that 
 
 **The price**
 
-- Firefox time is app time without sites, and its private windows aren't recognized. Session 6.0 decided that no Firefox titles are stored until it is supported ([privacy](../guide/planned/privacy-more.md)).
+- Firefox time is app time without sites, and its private windows aren't recognized. Session 6.0 decided that no Firefox titles are stored until it is supported ([privacy](../guide/features/private.md)).
 
 **Recorded in:** `docs/TASKS.md` 4.0 and 8.11, `docs/SPEC.md` §0.
 

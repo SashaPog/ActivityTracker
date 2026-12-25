@@ -30,12 +30,12 @@ The records name the choice and its reason, but no full list of alternatives. Th
 
 **Good**
 
-- Rules from [phase 6](../guide/planned/privacy.md) have one place to go.
+- [Privacy rules](../guide/features/privacy-rules.md) have one place to go.
 - What isn't stored can't leak: not from a backup, not through a new screen.
 
 **The price**
 
-- A rule can't work backwards by itself. Old rows need a cleaning up of their own.
+- A rule can't work backwards by itself. Old rows need a cleaning up of their own, which you choose when you add the rule.
 - What was never stored can't be brought back if you change your mind.
 
 **Recorded in:** `docs/spec/privacy.md` §6, `docs/ARCHITECTURE.md` §10.

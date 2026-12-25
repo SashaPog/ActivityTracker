@@ -45,7 +45,7 @@ The [overlay](../features/overlay.md) can't be seen over games in exclusive full
 
 **Icons of sites.** The app never asks the network. But the browser already has the icon, and the extension could pass it on. It would be stored once per site, small. For ignored sites, aliases and private time there is none: an icon would give the name away.
 
-**Firefox.** Messages and helper are [neutral](../../decisions/chromium-only.md). What differs is how the helper is registered and how the extension is built. Until then no Firefox titles are stored ([session 6.0](privacy-more.md)); how its private windows are recognized is worked out with this task.
+**Firefox.** Messages and helper are [neutral](../../decisions/chromium-only.md). What differs is how the helper is registered and how the extension is built. Until then no Firefox titles are stored ([Firefox today](../features/private.md#firefox)); how its private windows are recognized is worked out with this task.
 
 **Plugins.** Parts by other people, locked in (*WASM*): no network, a time limit, and before the [privacy gate](../../decisions/privacy-gate.md), so the rules apply. There is no task for it. The code is only prepared: see [UI modules and the grid](dashboard-grid.md).
 
@@ -60,7 +60,7 @@ Linux and macOS are also named in the spec as "later", without a task.
 ## What is open
 
 - Which of these do you want at all, and in which order? The numbers are no ranking.
-- Search shows [Hidden](privacy.md) time only with the PIN.
+- Search shows [Hidden](../features/privacy-rules.md) time only with the PIN.
 - For encryption: does the key come from Windows or from the PIN? Both are named.
 
 **Tasks:** 8.1–8.12.

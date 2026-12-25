@@ -45,7 +45,7 @@ From 14:00 to 15:00 you watched a lecture on YouTube. The rule says *Video*. For
 2. *Make a rule of this* fills in the form for a [category rule](categories.md), with this address. You choose *Learning*.
 3. Before you save, you see what moves: "this address: Video → Learning, 1 h".
 
-There is no correction by hand of a single stretch: the categories come only from rules. *Hide this* in the same panel fills in the form for a [privacy rule](privacy.md). Each only if its module is on.
+There is no correction by hand of a single stretch: the categories come only from rules. *Hide this* in the same panel fills in the form for a [privacy rule](../features/privacy-rules.md). Each only if its module is on.
 
 ## What is decided
 

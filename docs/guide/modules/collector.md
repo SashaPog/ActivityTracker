@@ -46,18 +46,13 @@ In the code this is the middle of one function:
             stage.run(hb, &mut draft);
         }
         // …
-        let front = draft.front.take().map(gate::clear);
-        let store = &mut self.journal.store;
-        let ids = self
-            .dictionary
-            .ids(store, Layer::Main, front.as_ref(), hb.ts_ms)?;
+        let front = draft.front.take().map(|n| gate::clear(n, &self.policy));
 ```
 
 - `Draft::new(hb)` starts a draft with what Windows saw.
 - Each stage may add to it. The browser stage adds the tab, for example.
 - `take()` gets the names out. Without a window there are none, and `.map` does nothing.
-- `gate::clear` turns names into *cleared* names. The `dictionary` accepts only those. Leave this line out, and it doesn't compile.
-- `?` means: on an error, stop here and hand it on.
+- `gate::clear` turns names into *cleared* names, by the [privacy rules](../features/privacy-rules.md) in `self.policy`. The `dictionary`, which comes next, accepts only those. Leave this line out, and it doesn't compile.
 
 ## Example: the second that changes the past
 

@@ -31,7 +31,13 @@ async fn query<T: Send + 'static>(
     app: AppHandle,
     run: impl FnOnce(&Connection) -> CmdResult<T> + Send + 'static,
 ) -> CmdResult<T> {
-    blocking(app, |app| run(&*app.state::<Tracker>().stats_reader()?)).await
+    blocking(app, |app| {
+        let tracker = app.state::<Tracker>();
+        let conn = tracker.stats_reader()?;
+        let _revealed = crate::lock::reveal_if_allowed(app, &conn);
+        run(&conn)
+    })
+    .await
 }
 ```
 
@@ -40,6 +46,7 @@ Every question of the dashboard goes through this function:
 - `run` is the question itself. It gets a connection and returns an answer or an error.
 - `blocking` runs it in a thread of its own. The windows react meanwhile.
 - `stats_reader()` is a connection that can only read.
+- `reveal_if_allowed` lets this question see [Hidden](../features/privacy-pin.md) names, if the PIN was entered. The guard ends with the function.
 - `.await` waits for the answer without holding up a thread.
 
 ```admonish tip title="If you know Java"
@@ -81,6 +88,10 @@ A new command therefore has to be in three places: `handler.rs`, `command_names.
 ```admonish warning title="Watch out"
 Never use the database on the main thread. All windows and the tray wait for it. A check rejects commands that aren't `async`.
 ```
+
+## The lock and quick hiding
+
+`lock.rs` holds whether the dashboard is unlocked, in memory only. `quick.rs` is what makes things more private at once: the popup's and the tray's rules, and private mode.
 
 ## Modules
 

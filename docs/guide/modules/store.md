@@ -15,6 +15,8 @@
 | `segment_store.rs` | The promise to the engine |
 | `repo/segments.rs` | Inserts, extends and corrects segments |
 | `repo/names.rs`, `repo/apps.rs` | Titles, sites, apps: each text once, then only its number |
+| `repo/activities.rs`, `repo/privacy/` | Activities, [privacy rules](../features/privacy-rules.md), aliases, converting the past |
+| `pin.rs`, `salt.rs`, `cover.rs` | The PIN's fingerprint, the salt, what covers Hidden names |
 | `settings.rs`, `settings/table.rs` | One description per setting |
 | `backup.rs` | A copy before each upgrade |
 
@@ -66,7 +68,7 @@ Both happen in one *transaction*: either both are in the file, or neither.
 
 ## Tables change, data stays
 
-The file has a number, `user_version`. Today it is 3. At the start, every step that is missing runs, each in its own transaction. An old step is never edited, because somebody's file has already taken it. See [Change the tables](../how-to/change-tables.md).
+The file has a number, `user_version`. Today it is 4. At the start, every step that is missing runs, each in its own transaction. An old step is never edited, because somebody's file has already taken it. See [Change the tables](../how-to/change-tables.md).
 
 ```admonish warning title="Watch out"
 An older app can't open a newer file. It says so and stops. The way back is the backup: [Backups and upgrades](../features/backups.md).

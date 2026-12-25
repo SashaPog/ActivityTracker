@@ -13,9 +13,9 @@
 | --- | --- |
 | Point at it | "Today: 5 h 12 min used · now: Chrome" |
 | Left-click | Opens the dashboard |
-| Right-click | Menu: *Open dashboard*, *Pause ▸*, *Resume*, *Quit* |
+| Right-click | Menu: *Open dashboard*, *Pause ▸*, *Resume*, *Private mode*, *Hide current app…*, *Quit* |
 
-While [paused](pause.md) the icon is grey, with a pause sign.
+While [paused](pause.md) the icon is grey, with a pause sign. *Private mode* and *Hide current app…* are explained with [privacy](private.md).
 
 ## The tooltip calculates when you look
 

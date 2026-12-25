@@ -1,5 +1,5 @@
 //! A Hidden activity on screen (SPEC §6.3): its cover name, or "Private
-//! time", as if it had been aliased. [`super::counted`] does the same for
+//! time", as if it had been aliased. [`super::counted()`] does the same for
 //! stored time.
 
 use std::borrow::Cow;
