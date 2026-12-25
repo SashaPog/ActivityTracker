@@ -14,6 +14,7 @@ mod args;
 pub mod data;
 mod error;
 pub mod pin;
+pub mod privacy;
 mod results;
 #[cfg(test)]
 mod same_totals;

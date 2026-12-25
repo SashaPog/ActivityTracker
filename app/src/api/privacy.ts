@@ -1,0 +1,89 @@
+import { call, change } from "./error";
+import type {
+  FoundInHistory,
+  MatchType,
+  PinStatus,
+  PrivacyPage,
+  PrivacyRule,
+  RuleInput,
+} from "./generated";
+
+/** The rules (none while locked) and the aliases. */
+export function privacyGet(): Promise<PrivacyPage> {
+  return call("privacy_get");
+}
+
+/** Adds a rule; returns how many recorded segments it converted. */
+export function privacyAdd(
+  rule: RuleInput,
+  applyPast: boolean,
+): Promise<number> {
+  return change("privacy_add", { rule, applyPast });
+}
+
+export function privacyUpdate(id: number, rule: RuleInput): Promise<void> {
+  return change("privacy_update", { id, rule });
+}
+
+export function privacyDelete(id: number): Promise<void> {
+  return change("privacy_delete", { id });
+}
+
+/** The rules that match `text`, the winner first. */
+export function privacyTest(text: string): Promise<PrivacyRule[]> {
+  return call("privacy_test", { text });
+}
+
+/** Recorded apps, sites and pages that hold `text`. */
+export function privacySearch(text: string): Promise<FoundInHistory[]> {
+  return call("privacy_search", { text });
+}
+
+/** The recorded time a rule for `pattern` would cover, in ms. */
+export function privacyCovers(
+  matchType: MatchType,
+  pattern: string,
+): Promise<number> {
+  return call("privacy_covers", { matchType, pattern });
+}
+
+export function aliasRename(id: number, name: string): Promise<void> {
+  return change("alias_rename", { id, name });
+}
+
+export function aliasDelete(id: number): Promise<void> {
+  return change("alias_delete", { id });
+}
+
+export function pinStatus(): Promise<PinStatus> {
+  return call("pin_status");
+}
+
+export function pinUnlock(pin: string): Promise<PinStatus> {
+  return change("pin_unlock", { pin });
+}
+
+export function pinLock(): Promise<void> {
+  return change("pin_lock");
+}
+
+/** The UI is being used: an unlocked session stays open. */
+export function pinTouch(): Promise<void> {
+  return call("pin_touch");
+}
+
+export function pinSet(pin: string): Promise<PinStatus> {
+  return change("pin_set", { pin });
+}
+
+export function pinRemove(): Promise<PinStatus> {
+  return change("pin_remove");
+}
+
+export function pinSetDetailed(on: boolean): Promise<PinStatus> {
+  return change("pin_set_detailed", { on });
+}
+
+export function pinReset(): Promise<PinStatus> {
+  return change("pin_reset");
+}

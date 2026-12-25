@@ -87,7 +87,7 @@ The order is fixed; there is no setting for it. To make the result clear, the ru
 
 Privacy is part of the core, not a module: there is no switch (decided in 6.0). The rules page, the "Hide…" entries and private mode are always there, and a rule stops only when it is deleted, with the PIN (§6.5). There is no switch to pause a rule.
 
-### 9.6 Privacy screen (planned)
+### 9.6 Privacy screen
 
 Needs the PIN when one is set.
 

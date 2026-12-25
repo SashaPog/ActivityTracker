@@ -4,6 +4,8 @@
 //!
 //! A pattern is never logged.
 
+use serde::{Deserialize, Serialize};
+
 use crate::model::{AliasId, RuleId};
 use crate::web::title::strip_counter;
 use crate::web::url::{BROWSER_SITE, Normalized, QueryAllowlist, normalize};
@@ -12,7 +14,9 @@ mod pattern;
 pub use pattern::normalize_pattern;
 
 /// What a rule looks at, from the most specific.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
+#[serde(rename_all = "snake_case")]
 pub enum MatchType {
     /// One exact normalized URL.
     Url,
@@ -25,7 +29,9 @@ pub enum MatchType {
 }
 
 /// What a rule does with what it matches, from the most private.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
+#[serde(rename_all = "snake_case")]
 pub enum Level {
     /// Nothing is stored.
     Ignore,

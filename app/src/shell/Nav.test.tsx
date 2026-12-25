@@ -24,7 +24,7 @@ describe("Nav", () => {
       true,
       true,
       true,
-      true,
+      false,
       false,
     ]);
     expect(buttons[0]?.getAttribute("aria-current")).toBe("page");

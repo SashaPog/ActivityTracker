@@ -10,3 +10,4 @@ export * from "./data";
 export * from "./browser";
 export * from "./modules";
 export type * from "./generated";
+export * from "./privacy";

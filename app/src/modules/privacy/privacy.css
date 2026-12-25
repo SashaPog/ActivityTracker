@@ -1,0 +1,66 @@
+/* The privacy screen. */
+
+.privacy-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+}
+
+.privacy-list,
+.privacy-found {
+  display: flex;
+  flex-direction: column;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.privacy-list li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-3);
+  margin: 0 -10px;
+  padding: var(--space-2) 10px;
+  border-radius: var(--radius-row);
+}
+
+.privacy-list li:hover {
+  background: var(--hover);
+}
+
+.privacy-pattern {
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+input.privacy-pattern {
+  justify-content: flex-start;
+}
+
+.privacy-buttons {
+  display: flex;
+  gap: var(--space-1);
+}
+
+.privacy-found .control {
+  width: 100%;
+  justify-content: flex-start;
+  gap: var(--space-3);
+  overflow-wrap: anywhere;
+}
+
+.privacy-note {
+  padding: var(--space-3) var(--space-6);
+}
+
+.privacy-threat summary {
+  cursor: pointer;
+}
+
+.privacy-threat p {
+  margin: 0;
+}

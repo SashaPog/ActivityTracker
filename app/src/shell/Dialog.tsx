@@ -1,0 +1,58 @@
+import { useEffect, useRef, type ReactNode } from "react";
+import "./dialog.css";
+
+/** A modal box: focus stays in it, and Escape closes it. */
+export function Dialog(props: {
+  title: string;
+  onClose: () => void;
+  children: ReactNode;
+}) {
+  const { title, onClose, children } = props;
+  const ref = useRef<HTMLDialogElement>(null);
+  useEffect(() => {
+    const box = ref.current;
+    if (box === null) return;
+    // jsdom has no modal dialogs.
+    if (typeof box.showModal === "function") box.showModal();
+    else box.setAttribute("open", "");
+  }, []);
+  return (
+    <dialog
+      ref={ref}
+      className="dialog"
+      aria-label={title}
+      onCancel={(e) => {
+        e.preventDefault();
+        onClose();
+      }}
+    >
+      <h2>{title}</h2>
+      {children}
+    </dialog>
+  );
+}
+
+/** The row under a dialog's form: Cancel, and the button that submits it. */
+export function DialogActions(props: {
+  action: string;
+  onClose: () => void;
+  /** Cancel has the focus: the action removes something. */
+  careful?: boolean;
+}) {
+  const { action, onClose, careful } = props;
+  return (
+    <div className="dialog-actions">
+      <button
+        type="button"
+        className="control"
+        onClick={onClose}
+        autoFocus={careful}
+      >
+        Cancel
+      </button>
+      <button type="submit" className="control primary">
+        {action}
+      </button>
+    </div>
+  );
+}

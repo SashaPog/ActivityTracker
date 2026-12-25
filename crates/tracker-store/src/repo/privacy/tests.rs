@@ -210,3 +210,96 @@ fn a_reset_removes_every_rule_and_keeps_hidden_time_under_its_cover() {
     );
     assert_eq!(count(&conn, "titles"), 1);
 }
+
+#[test]
+fn a_typed_rule_is_checked_and_stored_in_the_form_it_is_matched_in() {
+    let mut conn = history();
+    let input = |match_type, pattern: &str, level, alias: Option<&str>| RuleInput {
+        match_type,
+        pattern: pattern.into(),
+        level,
+        alias: alias.map(str::to_owned),
+        record_duration: true,
+    };
+    let ok = input(
+        MatchType::Domain,
+        "https://www.Reddit.com/r",
+        Level::Alias,
+        Some(" Reading "),
+    );
+    let rule = checked_rule(&conn, &ok, None).expect("checked");
+    assert_eq!(rule.pattern, "reddit.com");
+    assert!(!rule.record_duration, "only of an ignore rule");
+    assert_eq!(aliases(&conn).expect("aliases")[0].1, "Reading");
+    let id = add_rule(&mut conn, &rule, 0).expect("add");
+    // The same thing twice, unless it is the rule being edited.
+    assert!(checked_rule(&conn, &ok, None).is_err());
+    assert!(checked_rule(&conn, &ok, Some(id)).is_ok());
+    for bad in [
+        input(MatchType::Domain, "reddit", Level::Ignore, None),
+        input(MatchType::App, "a.exe", Level::Alias, None),
+        input(MatchType::App, "a.exe", Level::Alias, Some("  ")),
+    ] {
+        assert!(checked_rule(&conn, &bad, None).is_err(), "{bad:?}");
+    }
+    let hidden = input(MatchType::App, "a.exe", Level::Hidden, Some(""));
+    assert_eq!(checked_rule(&conn, &hidden, None).expect("ok").alias, None);
+
+    let winners = test_rules(&conn, "reddit.com/r/cats").expect("test");
+    assert_eq!(winners.iter().map(|r| r.id).collect::<Vec<_>>(), [id]);
+    assert!(test_rules(&conn, "docs.rs").expect("test").is_empty());
+}
+
+#[test]
+fn the_search_and_the_cover_count_show_no_hidden_name_unless_revealed() {
+    let mut conn = history();
+    let found = |conn: &Connection, text: &str| -> Vec<String> {
+        let found = search_history(conn, text).expect("search");
+        found.into_iter().map(|f| f.pattern).collect()
+    };
+    assert_eq!(
+        found(&conn, "reddit"),
+        ["reddit.com", "https://reddit.com/r/cats"]
+    );
+    assert_eq!(found(&conn, "GAME"), ["game.exe"]);
+    assert_eq!(
+        covered_ms(&conn, MatchType::Domain, "reddit.com").expect("ms"),
+        1000
+    );
+    assert_eq!(
+        covered_ms(&conn, MatchType::Title, "secret").expect("ms"),
+        1000
+    );
+    assert_eq!(
+        covered_ms(&conn, MatchType::Domain, "not a site").expect("ms"),
+        0
+    );
+
+    let rule = new_rule(MatchType::Domain, "reddit.com", Level::Hidden);
+    add_rule(&mut conn, &rule, 0).expect("add");
+    assert!(found(&conn, "reddit").is_empty());
+    assert_eq!(
+        covered_ms(&conn, MatchType::Domain, "reddit.com").expect("ms"),
+        0
+    );
+    let _revealed = crate::cover::reveal();
+    assert_eq!(found(&conn, "reddit").len(), 2);
+}
+
+#[test]
+fn an_alias_in_use_stays() {
+    let mut conn = history();
+    let reading = alias_id(&conn, "Reading").expect("alias");
+    let other = alias_id(&conn, "Other").expect("alias");
+    let mut rule = new_rule(MatchType::App, "game.exe", Level::Alias);
+    rule.alias = Some(reading);
+    add_rule(&mut conn, &rule, 0).expect("add");
+    assert!(delete_alias(&conn, reading).is_err());
+    assert!(rename_alias(&conn, reading, "Other").is_err());
+    rename_alias(&conn, reading, "Books").expect("rename");
+    delete_alias(&conn, other).expect("delete");
+    assert_eq!(
+        aliases(&conn).expect("aliases"),
+        [(reading, "Books".to_owned())]
+    );
+}

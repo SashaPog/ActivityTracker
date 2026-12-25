@@ -5,17 +5,28 @@ import { settingsGet, statsCurrentDay, toApiError, type DayKey } from "./api";
 import { Dashboard } from "./dashboard/Dashboard";
 import { SettingsScreen } from "./settings/SettingsScreen";
 import { containsDay, shiftDay, type RangeKind } from "./range";
+import { MANIFESTS } from "./modules";
 import type { Screen } from "./shell/manifest";
 import { ModulesProvider } from "./shell/ModulesContext";
 import { Nav } from "./shell/Nav";
-import { TopBar, type DetailLevel } from "./shell/TopBar";
+import { TopBar } from "./shell/TopBar";
+import { useDetailLevel, useKeepUnlocked } from "./shell/usePin";
 
 const TODAY_REFRESH_MS = 60_000;
+
+/** A screen that a module's nav entry brings. */
+function ModuleScreen({ screen }: { screen: Screen }) {
+  const entry = MANIFESTS.flatMap((m) => m.nav ?? []).find(
+    (n) => n.screen === screen,
+  );
+  return entry?.Page ? <entry.Page /> : null;
+}
 
 function App() {
   const [screen, setScreen] = useState<Screen>("dashboard");
   const [kind, setKind] = useState<RangeKind>("day");
-  const [level, setLevel] = useState<DetailLevel>("compact");
+  const { level, choose, prompt } = useDetailLevel();
+  useKeepUnlocked();
   const [today, setToday] = useState<DayKey | null>(null);
   /** The shown range is the one of `kind` containing `day`. */
   const [day, setDay] = useState<DayKey | null>(null);
@@ -86,7 +97,7 @@ function App() {
                       setDay(shiftDay(day, kind, delta));
                     }}
                     onToday={() => void loadToday(true, () => false)}
-                    onLevel={setLevel}
+                    onLevel={choose}
                   />
                 )
               }
@@ -97,6 +108,8 @@ function App() {
             />
           )}
           {screen === "settings" && <SettingsScreen />}
+          <ModuleScreen screen={screen} />
+          {prompt}
         </div>
       </div>
     </ModulesProvider>

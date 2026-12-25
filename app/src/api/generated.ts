@@ -1,5 +1,7 @@
 // Generated from the Rust types by `pnpm types:update`. Don't edit.
 
+export type Alias = { id: number, name: string, };
+
 /**
  * One seen app in Settings → Tracking (SPEC §9.7).
  */
@@ -144,6 +146,15 @@ app_set_kind: { args: { id: number; kind?: AppKind | null }; result: void };
 app_update: { args: { id: number; thresholdS?: number | null; policy?: PassivePolicy | null }; result: void };
 apps_list: { args: undefined; result: Array<AppInfo> };
 data_info: { args: undefined; result: DataInfo };
+privacy_get: { args: undefined; result: PrivacyPage };
+privacy_add: { args: { rule: RuleInput; applyPast: boolean }; result: number };
+privacy_update: { args: { id: number; rule: RuleInput }; result: void };
+privacy_delete: { args: { id: number }; result: void };
+privacy_test: { args: { text: string }; result: Array<PrivacyRule> };
+privacy_search: { args: { text: string }; result: Array<FoundInHistory> };
+privacy_covers: { args: { matchType: MatchType; pattern: string }; result: number };
+alias_rename: { args: { id: number; name: string }; result: void };
+alias_delete: { args: { id: number }; result: void };
 pin_status: { args: undefined; result: PinStatus };
 pin_unlock: { args: { pin: string }; result: PinStatus };
 pin_lock: { args: undefined; result: void };
@@ -226,12 +237,19 @@ export const OVERLAY_CHANGED_EVENT = "overlay-changed";
  */
 export type FocusState = "active" | "passive" | "afk" | "away";
 
+export type FoundInHistory = { match_type: MatchType, pattern: string, };
+
 export type ItemInfo = { key: string, label: string, };
 
 /**
  * How the widgets that are on are put on the screen.
  */
 export type Layout = "combined" | "separate";
+
+/**
+ * What a rule does with what it matches, from the most private.
+ */
+export type Level = "ignore" | "alias" | "hidden";
 
 /**
  * A browser's link state in Settings → Tracking (task 4.7).
@@ -354,6 +372,11 @@ current: boolean, };
  * active, or AFK on the crossing tick); it is used time but in no state.
  */
 export type LiveTotals = { active_ms: number, passive_ms: number, afk_ms: number, pending_ms: number, away_ms: number, desktop_ms: number, };
+
+/**
+ * What a rule looks at, from the most specific.
+ */
+export type MatchType = "url" | "domain" | "title" | "app";
 
 /**
  * One row of the Modules page.
@@ -481,6 +504,17 @@ unlocked: boolean,
 locked_until_ms: number | null, detailed_requires_pin: boolean, };
 
 /**
+ * The privacy screen.
+ */
+export type PrivacyPage = { 
+/**
+ * The rules are not given: the PIN is needed.
+ */
+locked: boolean, rules: Array<PrivacyRule>, aliases: Array<Alias>, };
+
+export type PrivacyRule = { id: number, match_type: MatchType, pattern: string, level: Level, alias: string | null, record_duration: boolean, };
+
+/**
  * `stats_rail` result: the day rail of the Ledger layout.
  */
 export type Rail = { range: TimeRange, stretches: Array<Stretch>, background: Array<BackgroundSpan>, };
@@ -504,6 +538,8 @@ name: string | null, used_ms: number, };
  * time zone with `day_start_hour` (SPEC §5.2).
  */
 export type RangeArg = { "kind": "ms", from_ms: number, to_ms: number, } | { "kind": "day", day: string, } | { "kind": "week", day: string, } | { "kind": "month", day: string, };
+
+export type RuleInput = { match_type: MatchType, pattern: string, level: Level, alias: string | null, record_duration: boolean, };
 
 /**
  * When the overlay's session clock restarts (task 3.12.1).

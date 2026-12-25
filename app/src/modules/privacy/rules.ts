@@ -1,0 +1,67 @@
+import type { Level, MatchType, PrivacyRule, RuleInput } from "../../api";
+
+export const MATCH_TYPES: readonly MatchType[] = [
+  "domain",
+  "url",
+  "title",
+  "app",
+];
+export const LEVELS: readonly Level[] = ["ignore", "alias", "hidden"];
+
+export const TYPE_LABELS: Record<MatchType, string> = {
+  domain: "Site",
+  url: "Address",
+  title: "Title",
+  app: "App",
+};
+export const TYPE_HINTS: Record<MatchType, string> = {
+  domain: "reddit.com (its subdomains too)",
+  url: "reddit.com/r/rust (and the pages below it)",
+  title: "a word of a window title, or a pattern with *",
+  app: "game.exe, or a full path",
+};
+export const LEVEL_LABELS: Record<Level, string> = {
+  ignore: "Ignore",
+  alias: "Alias",
+  hidden: "Hidden",
+};
+export const LEVEL_HINTS: Record<Level, string> = {
+  ignore: "The real name is never stored.",
+  alias: "Stored and shown only under the name you give.",
+  hidden: "Stored, and shown only after the PIN.",
+};
+
+/** Names that give away what they hide. */
+const TELLING = /secret|private|hidden|porn|adult|dating|casino|bet/i;
+
+/** A warning for an alias name, or `null`. */
+export function aliasHint(name: string): string | null {
+  return TELLING.test(name)
+    ? "This name tells that something is hidden. A plain one, such as “Reading”, does not."
+    : null;
+}
+
+export const NEW_RULE: RuleInput = {
+  match_type: "domain",
+  pattern: "",
+  level: "alias",
+  alias: "",
+  record_duration: true,
+};
+
+export function toInput(rule: PrivacyRule): RuleInput {
+  const { match_type, pattern, level, alias, record_duration } = rule;
+  return { match_type, pattern, level, alias, record_duration };
+}
+
+/** The apps of which nothing but, at most, the time is recorded. */
+export function neverRecorded(rule: PrivacyRule): boolean {
+  return rule.match_type === "app" && rule.level === "ignore";
+}
+
+/** What deleting a rule changes. */
+export function deleteEffect(rule: PrivacyRule): string {
+  return rule.level === "hidden"
+    ? "Its time, past and new, shows the real names again."
+    : "From now on it is recorded as usual. Past data stays as it was stored.";
+}

@@ -50,13 +50,6 @@ export const core: Manifest = {
       ready: false,
     },
     {
-      screen: "privacy",
-      label: "Privacy",
-      icon: icons.privacy,
-      order: 50,
-      ready: false,
-    },
-    {
       screen: "settings",
       label: "Settings",
       icon: icons.settings,

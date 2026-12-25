@@ -143,6 +143,15 @@ table! {
     async app_update(id: i64, threshold_s: Option<u32>, policy: Option<PolicyArg>) -> () = commands::apps::app_update;
     async apps_list() -> Vec<commands::AppDto> = commands::apps::apps_list;
     async data_info() -> commands::data::DataInfoDto = commands::data::data_info;
+    async privacy_get() -> commands::privacy::PrivacyDto = commands::privacy::privacy_get;
+    async privacy_add(rule: commands::privacy::RuleArg, apply_past: bool) -> u32 = commands::privacy::privacy_add;
+    async privacy_update(id: i64, rule: commands::privacy::RuleArg) -> () = commands::privacy::privacy_update;
+    async privacy_delete(id: i64) -> () = commands::privacy::privacy_delete;
+    async privacy_test(text: String) -> Vec<commands::privacy::RuleDto> = commands::privacy::privacy_test;
+    async privacy_search(text: String) -> Vec<commands::privacy::FoundDto> = commands::privacy::privacy_search;
+    async privacy_covers(match_type: tracker_base::privacy::MatchType, pattern: String) -> f64 = commands::privacy::privacy_covers;
+    async alias_rename(id: i64, name: String) -> () = commands::privacy::alias_rename;
+    async alias_delete(id: i64) -> () = commands::privacy::alias_delete;
     async pin_status() -> commands::pin::PinStatusDto = commands::pin::pin_status;
     async pin_unlock(pin: String) -> commands::pin::PinStatusDto = commands::pin::pin_unlock;
     async pin_lock() -> () = commands::pin::pin_lock;

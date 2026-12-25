@@ -11,9 +11,14 @@ use crate::Result;
 
 mod convert;
 mod reset;
+mod screen;
 
 pub use convert::convert_past;
 pub use reset::reset_privacy;
+pub use screen::{
+    Found, RuleInput, checked_rule, covered_ms, delete_alias, rename_alias, search_history,
+    test_rules,
+};
 
 /// Every rule, in the order of precedence.
 pub fn privacy_rules(conn: &Connection) -> Result<Rules> {
@@ -76,6 +81,30 @@ pub fn add_rule(conn: &mut Connection, rule: &NewRule, now_ms: i64) -> Result<Ru
         "privacy rule added"
     );
     Ok(id)
+}
+
+/// Changes a rule. Stored time stays as it is, apart from what is Hidden.
+pub fn update_rule(conn: &mut Connection, id: RuleId, rule: &NewRule) -> Result<()> {
+    let tx = conn.transaction()?;
+    let changed = tx.execute(
+        "UPDATE privacy_rules SET match_type = ?1, pattern = ?2, level = ?3, alias_id = ?4, \
+             record_duration = ?5 WHERE id = ?6",
+        params![
+            rule.match_type.as_str(),
+            rule.pattern,
+            rule.level.as_str(),
+            rule.alias.map(|a| a.0),
+            rule.record_duration,
+            id.0
+        ],
+    )?;
+    if changed == 0 {
+        return Err(tracker_base::error::Error::NotFound("rule").into());
+    }
+    recompute_hidden(&tx)?;
+    tx.commit()?;
+    tracing::info!(rule = id.0, "privacy rule changed");
+    Ok(())
 }
 
 /// Removes a rule; what only it hid is shown again.

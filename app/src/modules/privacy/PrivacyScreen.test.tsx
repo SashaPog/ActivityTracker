@@ -1,0 +1,106 @@
+// @vitest-environment jsdom
+import { cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import type { PinStatus, PrivacyPage } from "../../api";
+import { PrivacyScreen } from "./PrivacyScreen";
+
+const mocks = vi.hoisted(() => ({
+  pinStatus: vi.fn(),
+  pinUnlock: vi.fn(),
+  privacyGet: vi.fn(),
+  privacyAdd: vi.fn(),
+  privacyDelete: vi.fn(),
+  privacyCovers: vi.fn(),
+  privacySearch: vi.fn(),
+  settingsGet: vi.fn(),
+}));
+vi.mock("../../api", async (importActual) => ({
+  ...(await importActual<typeof import("../../api")>()),
+  ...mocks,
+}));
+
+const status = (unlocked: boolean): PinStatus => ({
+  has_pin: true,
+  unlocked,
+  locked_until_ms: null,
+  detailed_requires_pin: false,
+});
+const page = (locked: boolean): PrivacyPage => ({
+  locked,
+  aliases: [],
+  rules: locked
+    ? []
+    : [
+        {
+          id: 7,
+          match_type: "domain",
+          pattern: "reddit.com",
+          level: "alias",
+          alias: "Reading",
+          record_duration: false,
+        },
+      ],
+});
+
+beforeEach(() => {
+  mocks.pinStatus.mockResolvedValue(status(true));
+  mocks.privacyGet.mockResolvedValue(page(false));
+  mocks.privacyAdd.mockResolvedValue(3);
+  mocks.privacyDelete.mockResolvedValue(undefined);
+  mocks.privacyCovers.mockResolvedValue(0);
+  mocks.settingsGet.mockResolvedValue({ "privacy.incognito": "time_only" });
+});
+afterEach(() => {
+  cleanup();
+  vi.clearAllMocks();
+});
+
+describe("PrivacyScreen", () => {
+  it("hides the rules while locked, and still adds one", async () => {
+    mocks.pinStatus.mockResolvedValue(status(false));
+    mocks.privacyGet.mockResolvedValue(page(true));
+    render(<PrivacyScreen />);
+    fireEvent.click(await screen.findByText("Add a rule"));
+    expect(screen.queryByText("reddit.com")).toBeNull();
+    fireEvent.change(screen.getByLabelText("Pattern"), {
+      target: { value: "example.com" },
+    });
+    fireEvent.change(screen.getByLabelText(/^Shown as/), {
+      target: { value: "Reading" },
+    });
+    fireEvent.click(screen.getByText("Save"));
+    await screen.findByText("Also changed 3 recorded entries.");
+    expect(mocks.privacyAdd).toHaveBeenCalledWith(
+      expect.objectContaining({
+        match_type: "domain",
+        pattern: "example.com",
+        level: "alias",
+        alias: "Reading",
+      }),
+      true,
+    );
+  });
+
+  it("asks before a rule is deleted", async () => {
+    render(<PrivacyScreen />);
+    fireEvent.click(await screen.findByLabelText("Delete reddit.com"));
+    expect(mocks.privacyDelete).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByText("Delete", { selector: ".primary" }));
+    await vi.waitFor(() => {
+      expect(mocks.privacyDelete).toHaveBeenCalledWith(7);
+    });
+  });
+
+  it("says why a PIN was refused", async () => {
+    mocks.pinStatus.mockResolvedValue(status(false));
+    mocks.privacyGet.mockResolvedValue(page(true));
+    mocks.pinUnlock.mockResolvedValue(status(false));
+    render(<PrivacyScreen />);
+    fireEvent.click(await screen.findByText("Enter PIN"));
+    fireEvent.change(screen.getByLabelText("PIN"), {
+      target: { value: "0000" },
+    });
+    fireEvent.click(screen.getByText("Unlock"));
+    await screen.findByText("Wrong PIN.");
+  });
+});

@@ -3,6 +3,7 @@ import { background } from "./background/manifest";
 import { browser } from "./browser/manifest";
 import { core } from "./core/manifest";
 import { overlay } from "./overlay/manifest";
+import { privacy } from "./privacy/manifest";
 
 /**
  * Every UI module. Nav, Settings and the dashboard go through this list;
@@ -14,4 +15,5 @@ export const MANIFESTS: readonly Manifest[] = [
   browser,
   background,
   overlay,
+  privacy,
 ];

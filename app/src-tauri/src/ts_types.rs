@@ -15,6 +15,7 @@ use tracker_stats::Block;
 
 use crate::commands::data::DataInfoDto;
 use crate::commands::pin::PinStatusDto;
+use crate::commands::privacy::{AliasDto, FoundDto, PrivacyDto, RuleArg, RuleDto};
 use crate::commands::stats::{DetailQuery, TopQuery};
 use crate::commands::{
     AppDto, BackgroundDto, BlocksDto, DaysDto, DetailDto, RailDto, RangeArg, StripsDto, SummaryDto,
@@ -24,6 +25,7 @@ use crate::live::LiveDto;
 use crate::modules::ModuleDto;
 use crate::overlay::{OverlayDto, OverlayStatusDto};
 use crate::tracking::TrackingStatusDto;
+use tracker_base::privacy::{Level, MatchType};
 
 const FILE: &str = "../src/api/generated.ts";
 const HEADER: &str = "// Generated from the Rust types by `pnpm types:update`. Don't edit.\n";
@@ -144,6 +146,7 @@ fn generate() -> String {
         BrowserStatusDto, DataInfoDto, DetailDto, LiveDto, ModuleDto, OverlayDto, OverlayStatusDto,
         DetailQuery, RangeArg, StripsDto, SummaryDto, TopDto, TopKeyDto, TopQuery, RailDto, DaysDto,
         TrackingStatusDto, PinStatusDto,
+        PrivacyDto, RuleArg, RuleDto, AliasDto, FoundDto, MatchType, Level,
     );
     types.decls.insert("Settings".into(), settings());
     types.decls.insert("Commands".into(), commands());

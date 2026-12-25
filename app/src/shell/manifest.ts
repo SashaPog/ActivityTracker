@@ -11,6 +11,8 @@ export interface NavEntry {
   order: number;
   /** `false`: shown greyed out, "coming in a later phase". */
   ready: boolean;
+  /** The screen itself; the dashboard and Settings are the shell's own. */
+  Page?: ComponentType;
 }
 
 /** A Settings page; without `Page` it is made of the cards that name it. */
