@@ -2,6 +2,8 @@
 
 use rusqlite::Connection;
 use tracker_base::web::url::QueryAllowlist;
+
+use super::gate::Policy;
 use tracker_store::Result;
 use tracker_store::settings::{DEFAULT_PASSIVE_CAP_H, PASSIVE_CAP_H, QUERY_ALLOWLIST};
 
@@ -15,15 +17,15 @@ use tracker_store::settings::{DEFAULT_PASSIVE_CAP_H, PASSIVE_CAP_H, QUERY_ALLOWL
 pub struct Config {
     /// Idle time is AFK once the last input is longer ago (SPEC §4.2.1).
     pub passive_cap_h: u32,
-    /// Query keys kept per domain (SPEC §5.1).
-    pub allowlist: QueryAllowlist,
+    /// What the privacy gate goes by.
+    pub policy: Policy,
 }
 
 impl Default for Config {
     fn default() -> Self {
         Self {
             passive_cap_h: DEFAULT_PASSIVE_CAP_H,
-            allowlist: QueryAllowlist::default(),
+            policy: Policy::default(),
         }
     }
 }
@@ -33,7 +35,10 @@ impl Config {
     pub fn read(conn: &Connection) -> Result<Self> {
         Ok(Self {
             passive_cap_h: PASSIVE_CAP_H.read(conn)?,
-            allowlist: QueryAllowlist::with_setting(QUERY_ALLOWLIST.read(conn)?),
+            policy: Policy {
+                allowlist: QueryAllowlist::with_setting(QUERY_ALLOWLIST.read(conn)?),
+                ..Policy::default()
+            },
         })
     }
 }

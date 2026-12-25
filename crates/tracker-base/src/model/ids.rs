@@ -36,3 +36,7 @@ id_type!(
     /// Row id in `segments`.
     SegmentId
 );
+id_type!(
+    /// Row id in `privacy_rules`.
+    RuleId
+);

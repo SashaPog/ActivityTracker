@@ -12,6 +12,7 @@ pub mod logging;
 pub mod model;
 pub mod modules;
 pub mod pause;
+pub mod privacy;
 pub mod source;
 pub mod stage;
 #[cfg(any(test, feature = "test-support"))]

@@ -50,7 +50,7 @@ struct Known {
 /// use tracker_base::{draft::Names, model::Layer};
 /// use tracker_engine::collector::{dictionary::Dictionary, gate};
 /// fn store(dictionary: &mut Dictionary, db: &mut rusqlite::Connection, names: Names<'_>) {
-///     let _ = dictionary.ids(db, Layer::Main, Some(&gate::clear(names)), 0);
+///     let _ = dictionary.ids(db, Layer::Main, Some(&gate::clear(names, &gate::Policy::default())), 0);
 /// }
 /// ```
 ///

@@ -24,7 +24,7 @@ Making things more private never needs the PIN; revealing or loosening does. Pri
 | `title` | keyword, case-insensitive substring | window title or tab title, any app |
 | `app` | exe name | the whole app |
 
-Precedence is most specific first: `url` > `domain` (longest) > `title` > `app`. At equal specificity the more private level wins: `ignore` > `alias` > `hidden`.
+Precedence is most specific first: `url` > `domain` (longest) > `title` > `app`. At equal specificity the more private level wins: `ignore` > `alias` > `hidden`, then the older rule. Title matching ignores case, also beyond ASCII.
 
 The order is fixed; there is no setting for it. To make the result clear, the rule form has a test box: type an address, a window title or an app, and it shows the winning rule and the other rules that match. A configurable order is an idea for later (`docs/IDEAS.md`).
 

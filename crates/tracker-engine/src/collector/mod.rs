@@ -67,6 +67,7 @@ pub struct Collector<S> {
     main: MainTrack,
     side: SideTracks,
     dictionary: Dictionary,
+    policy: gate::Policy,
     judge: IdleJudge,
     time: TimeGuard,
     presence: Presence,
@@ -92,7 +93,8 @@ impl<S: SegmentStore> Collector<S> {
             journal: Journal::new(store),
             main: main_track::track_after(stored_end.unwrap_or(i64::MIN)),
             side: SideTracks::default(),
-            dictionary: Dictionary::new(config.allowlist),
+            dictionary: Dictionary::new(config.policy.allowlist.clone()),
+            policy: config.policy,
             judge: IdleJudge::new(config.passive_cap_h),
             time: TimeGuard::default(),
             presence: Presence::default(),
@@ -107,7 +109,8 @@ impl<S: SegmentStore> Collector<S> {
     pub fn configure(&mut self, config: Config) {
         self.judge.configure(config.passive_cap_h);
         // Without the last names: their addresses may be cut differently now.
-        self.dictionary = Dictionary::new(config.allowlist);
+        self.dictionary = Dictionary::new(config.policy.allowlist.clone());
+        self.policy = config.policy;
     }
 
     pub fn store(&self) -> &S {
@@ -150,7 +153,7 @@ impl<S: SegmentStore> Collector<S> {
         for stage in &mut self.stages {
             stage.run(hb, &mut draft);
         }
-        let front = draft.front.take().map(gate::clear);
+        let front = draft.front.take().map(|n| gate::clear(n, &self.policy));
         let store = &mut self.journal.store;
         let ids = self
             .dictionary
@@ -188,7 +191,7 @@ impl<S: SegmentStore> Collector<S> {
         let Some(Beside { names, reason }) = beside else {
             return Ok(());
         };
-        let cleared = gate::clear(names);
+        let cleared = gate::clear(names, &self.policy);
         let store = &mut self.journal.store;
         let ids = self.dictionary.ids(store, layer, Some(&cleared), ts_ms)?;
         if let Some(track) = self.side.track(layer) {

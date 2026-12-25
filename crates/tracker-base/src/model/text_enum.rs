@@ -28,4 +28,4 @@ macro_rules! db_text_enum {
     };
 }
 
-pub(super) use db_text_enum;
+pub(crate) use db_text_enum;
