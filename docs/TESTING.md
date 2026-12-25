@@ -71,7 +71,7 @@ you saw and about what time. Every problem goes to F.1.
   back with "Set time automatically". *Expected:* no error, no day over 24 h;
   recording goes on at once, and the 2 minutes are at their real time, with no
   hole and nothing in the future.
-- [ ] **B8** Set the clock forward 1 hour, wait 2 minutes, quit the app, set the
+- [x] **B8** Set the clock forward 1 hour, wait 2 minutes, quit the app, set the
   clock back, start the app. *Expected:* the dashboard says nothing is being
   recorded and until when, and so does the tray's tooltip. *Record again now* →
   *Remove and record*: the message goes, recording goes on, and
