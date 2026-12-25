@@ -252,6 +252,33 @@ CPU is read in steps of 10 ms over 30 s, so values below 0.1 % are noise.
   switches come with R.15.2 and R.15.3. After R.15.3 the same table is run
   again; the quick run of step 5 is `pnpm perf app` plus this one.
 
+## Long run of the installed app (task T.1.4, 2026-12-24)
+
+0.5.4, the owner's normal use, 16:51–03:47 (about 11 h): in a voice call most of
+the time, no gamepad, the overlay on from 19:07 to 23:46, one lock (6 min) and
+one sleep (4 min). `pnpm longrun watch`, one sample a minute; CPU is of one
+core, medians.
+
+| Windows | Minutes | RAM median / max | CPU, whole tree | CPU, app process |
+| --- | --- | --- | --- | --- |
+| None (tray) | 133 | 3.6 / 7.2 MB | 0.18 % | 0.18 % |
+| Dashboard and overlay | 274 | 108 / 155 MB | 3.7 % | 0.67 % |
+| Dashboard (overlay off) | 234 | 86 / 129 MB | 2.8 % | 0.57 % |
+
+Which windows were open is read from the log and the process count (8 and 7);
+closing the dashboard under the overlay is not logged.
+
+- **Budget** (SPEC §0, windows closed): met, 3.6 MB and 0.18 %.
+- **No growth:** with both windows the memory settled at about 107 MB an hour
+  after they opened and stayed there; with the dashboard alone it stayed at
+  82–87 MB.
+- **Rows:** 461, no overlaps, no holes over a minute; lock and sleep are *away*.
+  No warnings or errors in the log.
+- **CPU with windows open** is well over the 0.3–0.5 % of the release
+  measurements above (F.1.13). Those are short runs on the dev database.
+- The first sample was negative (-5 %): a child process ended between two
+  samples and its CPU time left the sum (F.1.13).
+
 ## Overlay (task 3.11, 2026-12-10)
 
 Dev build (`pnpm tauri dev`, debug Rust, Vite dev server), Windows 11, two
