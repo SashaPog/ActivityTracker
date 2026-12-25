@@ -32,9 +32,17 @@ function Area({ area, order }: { area: DashboardArea; order?: string[] }) {
 }
 
 /** One flow: now, the summary, the day strip, the blocks, the background. */
-export function Classic({ guide, now }: { guide: ReactNode; now: ReactNode }) {
+export function Classic({
+  calm,
+  guide,
+  now,
+}: {
+  calm: boolean;
+  guide: ReactNode;
+  now: ReactNode;
+}) {
   return (
-    <div className="dash classic">
+    <div className="dash classic" data-calm={calm || undefined}>
       {guide}
       {now}
       <Area area="summary" />
@@ -90,6 +98,7 @@ function LeftColumn(props: {
  * of the rail opens what its stretch held, on top of them.
  */
 export function Ledger(props: {
+  calm: boolean;
   guide: ReactNode;
   now: ReactNode;
   today: DayKey | null;
@@ -106,7 +115,7 @@ export function Ledger(props: {
     setChosen(day && start !== selected ? { day, start } : null);
   };
   return (
-    <div className="dash ledger">
+    <div className="dash ledger" data-calm={props.calm || undefined}>
       <LeftColumn
         today={props.today}
         onOpenDay={props.onOpenDay}

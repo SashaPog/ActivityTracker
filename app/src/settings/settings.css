@@ -239,3 +239,64 @@
   justify-content: space-between;
   gap: var(--space-3);
 }
+
+/* The choice of design (DS.2.4) */
+
+/* The pictures: a column beside rows, or a row above columns. */
+.look-picture {
+  display: flex;
+  gap: var(--space-1);
+  height: 56px;
+}
+
+.look-picture i {
+  flex: 1;
+  border-radius: var(--radius-swatch);
+  background: var(--track-strong);
+}
+
+.look-picture > span {
+  display: flex;
+  flex: 3;
+  flex-direction: column;
+  gap: var(--space-1);
+}
+
+.look-picture.classic {
+  flex-direction: column;
+}
+
+.look-picture.classic > span {
+  flex: 2;
+  flex-direction: row;
+}
+
+.look b {
+  font-weight: 500;
+}
+
+.looks {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+  gap: var(--space-3);
+}
+
+.look {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  padding: var(--space-3);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-row);
+  background: none;
+  text-align: left;
+}
+
+.look:hover {
+  background: var(--hover);
+}
+
+.look[aria-pressed="true"] {
+  border-color: var(--accent);
+  background: var(--picked);
+}

@@ -25,6 +25,7 @@ pub static SETTINGS: &[&dyn AnySetting] = &[
     &DASHBOARD_ONE_ROW,
     &UI_GUIDE,
     &UI_LAYOUT,
+    &UI_CALM,
     &AFK_DEFAULT_S,
     &AFK_BROWSER_S,
     &AFK_GAME_S,
@@ -122,6 +123,15 @@ fn layout(name: String) -> std::result::Result<String, &'static str> {
         _ => Err("must be ledger or classic"),
     }
 }
+
+/// The calm mode: the numbers stay, the extras go (SPEC §9.1).
+pub static UI_CALM: Setting<bool> = Setting {
+    key: "ui.calm",
+    module: CORE,
+    writer: Writer::Ui,
+    default: || true,
+    check: any,
+};
 
 /// What a database made now starts with, where that is not the default an
 /// older one keeps: no seconds on the dashboard (DS.2.2, SPEC §9.1).

@@ -201,6 +201,21 @@
   font-size: var(--font-size-label);
 }
 
+/* Calm mode (DS.2.4): the numbers stay, the extras go. Never a time that is
+   not shown elsewhere. */
+
+.dash[data-calm] :is(.sum small, .block .label.plain) {
+  display: none;
+}
+
+.dash[data-calm] .rail {
+  grid-template-columns: 44px 10px 3px 8px minmax(0, 1fr);
+}
+
+.dash[data-calm] .rail-lines {
+  visibility: hidden;
+}
+
 /* The days of a week or month */
 
 .days-rail {

@@ -37,7 +37,7 @@ function Design(props: {
   today: DayKey | null;
   onOpenDay: (day: DayKey) => void;
 }) {
-  const { layout, guide, setGuide } = props.settings;
+  const { layout, guide, calm, setGuide } = props.settings;
   if (layout === null) return null;
   const hints = guide ? (
     <Guide
@@ -47,9 +47,12 @@ function Design(props: {
       }}
     />
   ) : null;
-  if (layout === "classic") return <Classic guide={hints} now={props.now} />;
+  if (layout === "classic") {
+    return <Classic calm={calm} guide={hints} now={props.now} />;
+  }
   return (
     <Ledger
+      calm={calm}
       guide={hints}
       now={props.now}
       today={props.today}

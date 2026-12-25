@@ -69,11 +69,12 @@ The overlay needs almost nothing, so it may do almost nothing:
     "core:event:allow-listen",
     "core:event:allow-unlisten",
     "core:window:allow-start-dragging",
-    "allow-overlay-move-end"
+    "allow-overlay-move-end",
+    "allow-overlay-ready"
   ]
 ```
 
-It may listen, and end the move mode. If it called `settings_set`, Tauri would refuse.
+It may listen, say that it is ready, and end the move mode. If it called `settings_set`, Tauri would refuse.
 
 A new command therefore has to be in three places: `handler.rs`, `command_names.rs` and the file of the window that calls it. Tests compare them.
 

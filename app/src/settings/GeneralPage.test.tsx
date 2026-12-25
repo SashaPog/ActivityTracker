@@ -27,6 +27,8 @@ beforeEach(() => {
   mocks.settingsGet.mockResolvedValue({
     "dashboard.show_seconds": true,
     "ui.guide": false,
+    "ui.layout": "ledger",
+    "ui.calm": true,
   });
   mocks.settingsSet.mockResolvedValue(undefined);
   mocks.autostartGet.mockResolvedValue({ available: true, enabled: false });
@@ -57,6 +59,20 @@ describe("GeneralPage", () => {
     await vi.waitFor(() => {
       expect(seconds.checked).toBe(false);
     });
+  });
+
+  it("chooses the design and the calm mode", async () => {
+    page();
+    const classic = await screen.findByRole("button", { name: /^Classic/ });
+    const ledger = screen.getByRole("button", { name: /^Ledger/ });
+    expect(ledger.getAttribute("aria-pressed")).toBe("true");
+    fireEvent.click(classic);
+    expect(mocks.settingsSet).toHaveBeenCalledWith({ "ui.layout": "classic" });
+    await vi.waitFor(() => {
+      expect(classic.getAttribute("aria-pressed")).toBe("true");
+    });
+    fireEvent.click(screen.getByLabelText(/Calm mode/));
+    expect(mocks.settingsSet).toHaveBeenCalledWith({ "ui.calm": false });
   });
 
   it("brings the dashboard's guide back", async () => {

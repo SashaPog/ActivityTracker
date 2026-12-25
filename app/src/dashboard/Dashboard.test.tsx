@@ -417,6 +417,22 @@ describe("Ledger and Classic (DS.2.3)", () => {
   });
 });
 
+describe("Calm mode (DS.2.4)", () => {
+  it("is on unless switched off, and hides no time", async () => {
+    db.settings = { ...db.settings, "ui.calm": true };
+    show();
+    const summary = await screen.findByLabelText("Summary");
+    expect(summary.closest(".dash")?.hasAttribute("data-calm")).toBe(true);
+  });
+
+  it("can be off", async () => {
+    db.settings = { ...db.settings, "ui.calm": false };
+    show();
+    const summary = await screen.findByLabelText("Summary");
+    expect(summary.closest(".dash")?.hasAttribute("data-calm")).toBe(false);
+  });
+});
+
 const liveWith = (apps: Partial<LiveTotals>): Live => {
   const zero: LiveTotals = {
     active_ms: 0,

@@ -8,6 +8,8 @@ interface DashboardSettings {
   seconds: boolean;
   /** "How to read this page" still shows. */
   guide: boolean;
+  /** The extras are hidden. */
+  calm: boolean;
   /** `null` until it is known: nothing of either design is drawn before. */
   layout: Layout | null;
 }
@@ -20,6 +22,7 @@ export function useDashboardSettings() {
   const [settings, setSettings] = useState<DashboardSettings>({
     seconds: false,
     guide: false,
+    calm: true,
     layout: null,
   });
   useEffect(() => {
@@ -30,6 +33,7 @@ export function useDashboardSettings() {
         setSettings({
           seconds: s["dashboard.show_seconds"],
           guide: s["ui.guide"],
+          calm: s["ui.calm"],
           layout: s["ui.layout"] === "classic" ? "classic" : "ledger",
         });
       },

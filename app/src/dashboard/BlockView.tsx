@@ -32,7 +32,7 @@ export function BlockView(props: {
       {games && totals.used_ms > 0 && (
         <StateBar thin parts={usedParts(totals, { active: "Played" })} />
       )}
-      <div className="label">
+      <div className={games ? "label" : "label plain"}>
         {games ? `played · open ${fmt(totals.used_ms)}` : "used"}
       </div>
       {children}

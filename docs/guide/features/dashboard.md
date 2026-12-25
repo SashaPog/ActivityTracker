@@ -11,6 +11,8 @@
 
 **Ledger** (the default) keeps your day on the left and scrolls the numbers on the right. The day runs from morning to night, with a note for each longer stretch; click one to see what was in it. For a week or a month the left side lists the days, and a click opens a day. **Classic** is one flow from top to bottom, with the day strip. Both show the same numbers.
 
+You choose in *Settings → General → Look*. There is also the **calm mode**, on by default: it hides short explanations and small decorations, never a time.
+
 ## What is on the page
 
 In Ledger the order is: Summary, Now bar, Browser, Apps, Games, In the background. In Classic:

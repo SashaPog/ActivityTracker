@@ -498,6 +498,7 @@ export type Settings = {
 "dashboard.one_row": string[],
 "ui.guide": boolean,
 "ui.layout": string,
+"ui.calm": boolean,
 "afk.default_s": number,
 "afk.browser_s": number,
 "afk.game_s": number,

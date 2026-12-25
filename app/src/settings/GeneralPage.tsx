@@ -1,6 +1,7 @@
 import { autostartGet, autostartSet, type Autostart } from "../api";
 import { usePage, useSave } from "./pageState";
 import { useSettingsStore } from "./SettingsStore";
+import { LookCard } from "./LookCard";
 import { SwitchRow } from "./SwitchRow";
 
 /** "Start with Windows", or why it is not offered (a dev build). */
@@ -54,48 +55,19 @@ function SecondsRow() {
   );
 }
 
-/** Brings "How to read this page" back to the dashboard (DS.2.2). */
-function GuideRow() {
-  const { settings, change } = useSettingsStore();
-  const { error, save } = useSave();
-  if (settings === null) return null;
-  const shown = settings["ui.guide"];
-  return (
-    <div className="settings-action">
-      <div>
-        <span className="settings-label">How to read the dashboard</span>
-        <span className="settings-hint">
-          {shown
-            ? "The short guide is on the dashboard now."
-            : "The short guide from the first start."}
-        </span>
-      </div>
-      <button
-        type="button"
-        className="control"
-        disabled={shown}
-        onClick={() => {
-          save(change({ "ui.guide": true }));
-        }}
-      >
-        Show again
-      </button>
-      {error && <p className="error">{error}</p>}
-    </div>
-  );
-}
-
 /**
- * Settings → General: "Start with Windows" (task 3.8), the dashboard's
- * "Show seconds" (task 4.10.1) and its guide.
+ * Settings → General: "Start with Windows" (task 3.8) and the dashboard's
+ * "Show seconds" (task 4.10.1), then how the dashboard looks.
  */
 export function GeneralPage() {
   return (
-    <section className="card settings-card" aria-label="General">
-      <h2>General</h2>
-      <AutostartRow />
-      <SecondsRow />
-      <GuideRow />
-    </section>
+    <>
+      <section className="card settings-card" aria-label="General">
+        <h2>General</h2>
+        <AutostartRow />
+        <SecondsRow />
+      </section>
+      <LookCard />
+    </>
   );
 }
