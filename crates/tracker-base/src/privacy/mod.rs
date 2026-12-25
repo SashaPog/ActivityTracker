@@ -144,6 +144,16 @@ impl Rule {
         }
     }
 
+    /// What the alias of this rule is remembered by, for what it matched:
+    /// its own domain for a site rule (whatever the subdomain, so that
+    /// deleting it can give the time back), else [`Subject::address`].
+    pub fn address<'a>(&'a self, subject: &'a Subject) -> Option<&'a str> {
+        match self.match_type {
+            MatchType::Domain => Some(domain_of(&self.pattern).0),
+            other => subject.address(other),
+        }
+    }
+
     /// The order of precedence, smallest first: the more specific type, the
     /// longer domain, the more private level.
     fn rank(&self) -> (MatchType, std::cmp::Reverse<usize>, Level, i64) {

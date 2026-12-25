@@ -25,8 +25,12 @@ export function privacyUpdate(id: number, rule: RuleInput): Promise<void> {
   return change("privacy_update", { id, rule });
 }
 
-export function privacyDelete(id: number): Promise<void> {
-  return change("privacy_delete", { id });
+/**
+ * With `restore` the past time of an Alias rule goes back to its site;
+ * returns how many recorded segments did.
+ */
+export function privacyDelete(id: number, restore: boolean): Promise<number> {
+  return change("privacy_delete", { id, restore });
 }
 
 /** The rules that match `text`, the winner first. */

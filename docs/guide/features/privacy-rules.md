@@ -66,6 +66,8 @@ A new *Alias* or *Ignore* rule can also clean up the past. Each of the three pla
 | Ignore, no time | They are removed |
 | Hidden | Nothing to do: the data stays and is covered |
 
+**Back again.** When you delete an *Alias* rule for a site or an address, you can have its past time given back to the site. The fingerprint tells which time was its. Titles are gone for good, and so are the pages of a site rule.
+
 ```admonish warning title="Watch out"
 A backup made before the rule still holds the names. See [Backups and upgrades](backups.md).
 ```

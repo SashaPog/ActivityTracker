@@ -120,7 +120,12 @@ fn converting_keeps_the_time_and_removes_the_names() {
 
     let salt = Salt::default();
     assert_eq!(
-        convert_past(&mut conn, &[alias, ignore], &salt).expect("convert"),
+        change_past(
+            &mut conn,
+            &PastChange::Convert([alias, ignore].to_vec()),
+            &salt
+        )
+        .expect("convert"),
         2
     );
 
@@ -149,7 +154,12 @@ fn converting_keeps_the_time_and_removes_the_names() {
         assert_eq!(count(&conn, table), rows, "{table}");
     }
     assert_eq!(
-        convert_past(&mut conn, &[alias, ignore], &salt).expect("again"),
+        change_past(
+            &mut conn,
+            &PastChange::Convert([alias, ignore].to_vec()),
+            &salt
+        )
+        .expect("again"),
         0
     );
 }
@@ -184,7 +194,7 @@ fn a_reset_removes_every_rule_and_keeps_hidden_time_under_its_cover() {
     crate::pin::set_pin(&conn, "1234").expect("pin");
 
     assert_eq!(
-        reset_privacy(&mut conn, &Salt::default()).expect("reset"),
+        change_past(&mut conn, &PastChange::Reset, &Salt::default()).expect("reset"),
         2
     );
 
@@ -302,4 +312,45 @@ fn an_alias_in_use_stays() {
         aliases(&conn).expect("aliases"),
         [(reading, "Books".to_owned())]
     );
+}
+
+/// The site, and whether alias and title are gone, of the first segment.
+fn first(conn: &Connection) -> (Option<String>, bool, bool) {
+    conn.query_row(
+        "SELECT s.domain, g.alias_id IS NULL, g.title_id IS NULL FROM segments g \
+         LEFT JOIN sites s ON s.id = g.site_id ORDER BY g.start_ms LIMIT 1",
+        [],
+        |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?)),
+    )
+    .expect("row")
+}
+
+#[test]
+fn a_deleted_alias_rule_can_give_the_past_back_to_its_site() {
+    let mut conn = history();
+    conn.execute(
+        "UPDATE sites SET domain = 'old.reddit.com' WHERE domain = 'reddit.com'",
+        [],
+    )
+    .expect("subdomain");
+    let salt = Salt::default();
+    let mut rule = new_rule(MatchType::Domain, "*.reddit.com", Level::Alias);
+    rule.alias = Some(alias_id(&conn, "Reading").expect("alias"));
+    let id = add_rule(&mut conn, &rule, 0).expect("add");
+    change_past(&mut conn, &PastChange::Convert(vec![id]), &salt).expect("convert");
+    assert_eq!(count(&conn, "sites"), 1, "reddit is gone");
+    let stored = Box::new(Rule {
+        id,
+        match_type: MatchType::Domain,
+        pattern: "*.reddit.com".into(),
+        level: Level::Alias,
+        alias: rule.alias,
+        record_duration: false,
+    });
+    let restore = PastChange::Restore(stored);
+    // Still named by the rule: nothing comes back.
+    assert_eq!(change_past(&mut conn, &restore, &salt).expect("kept"), 0);
+    delete_rule(&mut conn, id).expect("delete");
+    assert_eq!(change_past(&mut conn, &restore, &salt).expect("back"), 1);
+    assert_eq!(first(&conn), (Some("reddit.com".into()), true, true));
 }

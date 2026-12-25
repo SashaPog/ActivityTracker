@@ -1,3 +1,4 @@
+import { useState } from "react";
 import {
   pinRemove,
   pinReset,
@@ -5,11 +6,12 @@ import {
   type PrivacyRule,
 } from "../../api";
 import { useSave } from "../../settings/pageState";
+import { SwitchRow } from "../../settings/SwitchRow";
 import { PinPrompt } from "../../shell/PinPrompt";
 import { Confirm } from "./Confirm";
 import { NewPinDialog } from "./NewPinDialog";
 import { RuleForm, type Editing } from "./RuleForm";
-import { deleteEffect } from "./rules";
+import { canRestore, deleteEffect, restoredNote } from "./rules";
 
 /** The one box that is open over the screen. */
 export type Open =
@@ -25,14 +27,15 @@ const RESET_TEXT =
 
 type Asked = Extract<Open, { box: "delete" | "remove" | "reset" }>;
 
-function question(open: Asked) {
+/** What is asked; `restore` is the delete box's choice. */
+function question(open: Asked, restore: boolean) {
   switch (open.box) {
     case "delete":
       return {
         title: "Delete this rule?",
         text: `${open.rule.pattern}: ${deleteEffect(open.rule)}`,
         action: "Delete",
-        run: () => privacyDelete(open.rule.id),
+        run: () => privacyDelete(open.rule.id, restore),
       };
     case "remove":
       return {
@@ -52,20 +55,36 @@ function question(open: Asked) {
 }
 
 /** A question, its action, and why the action failed. */
-function Ask(props: { open: Asked; onDone: () => void; onClose: () => void }) {
+function Ask(props: {
+  open: Asked;
+  onDone: (note: string | null) => void;
+  onClose: () => void;
+}) {
   const { open, onDone, onClose } = props;
   const { error, save } = useSave();
-  const { title, text, action, run } = question(open);
+  const [restore, setRestore] = useState(false);
+  const { title, text, action, run } = question(open, restore);
   return (
     <Confirm
       title={title}
       text={error === null ? text : `${text} Failed: ${error}`}
       action={action}
       onYes={() => {
-        save<unknown>(run(), onDone);
+        save<unknown>(run(), (result) => {
+          onDone(restore ? restoredNote(Number(result)) : null);
+        });
       }}
       onClose={onClose}
-    />
+    >
+      {open.box === "delete" && canRestore(open.rule) && (
+        <SwitchRow
+          label="Give its past time back to the site"
+          hint="Titles and pages that an alias removed do not come back."
+          checked={restore}
+          onChange={setRestore}
+        />
+      )}
+    </Confirm>
   );
 }
 
@@ -112,6 +131,6 @@ export function PrivacyDialogs(props: {
         />
       );
     default:
-      return <Ask open={open} onDone={done} onClose={onClose} />;
+      return <Ask open={open} onDone={onDone} onClose={onClose} />;
   }
 }

@@ -90,8 +90,18 @@ describe("PrivacyScreen", () => {
     expect(mocks.privacyDelete).not.toHaveBeenCalled();
     fireEvent.click(screen.getByText("Delete", { selector: ".primary" }));
     await vi.waitFor(() => {
-      expect(mocks.privacyDelete).toHaveBeenCalledWith(7);
+      expect(mocks.privacyDelete).toHaveBeenCalledWith(7, false);
     });
+  });
+
+  it("can give an alias's past time back on deletion", async () => {
+    mocks.privacyDelete.mockResolvedValue(4);
+    render(<PrivacyScreen />);
+    fireEvent.click(await screen.findByLabelText("Delete reddit.com"));
+    fireEvent.click(screen.getByLabelText(/Give its past time back/));
+    fireEvent.click(screen.getByText("Delete", { selector: ".primary" }));
+    await screen.findByText("Gave 4 recorded entries back to the site.");
+    expect(mocks.privacyDelete).toHaveBeenCalledWith(7, true);
   });
 
   it("says why a PIN was refused", async () => {

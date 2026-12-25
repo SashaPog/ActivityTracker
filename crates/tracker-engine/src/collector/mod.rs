@@ -58,12 +58,13 @@ use main_track::MainTrack;
 pub use merger::{MERGE_GAP_MS, Merge, Merger};
 pub use pending::{Pending, PendingRun};
 use presence::{AwayChange, Presence};
-pub use privacy::{PastChange, change_past};
+pub use privacy::change_past;
 use record::{beside, judged_front, leave_out, record};
 use side_tracks::SideTracks;
 pub use state::{Eval, Phase, StateMachine};
 pub use time_guard::{CLOCK_JUMP_MS, UNDO_WINDOW_MS, UNKNOWN_AWAY_GAP_MS};
 use time_guard::{Moment, Since, TimeGuard, Undo};
+pub use tracker_store::repo::PastChange;
 
 /// Merges heartbeats into segments and writes them to a store.
 #[derive(Debug)]

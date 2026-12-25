@@ -88,7 +88,7 @@ fn each_level_keeps_what_the_table_says() {
 fn the_alias_is_remembered_by_the_address_its_rule_matched() {
     let salt = Salt::default();
     let cases = [
-        (MatchType::Domain, "*.reddit.com", Some("old.reddit.com")),
+        (MatchType::Domain, "*.reddit.com", Some("reddit.com")),
         (MatchType::Url, URL, Some(URL)),
         (MatchType::App, "chrome.exe", Some("chrome.exe")),
         (MatchType::Title, "secret", None),

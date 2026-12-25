@@ -21,6 +21,7 @@ use tracker_browser::protocol::ExtMessage;
 use tracker_browser::stage::SharedTabs;
 use tracker_store::Result;
 use tracker_store::repo::ActivityKey;
+use tracker_store::repo::PastChange;
 use tracker_store::salt::Salt;
 use tracker_store::{open_in_memory, repo, settings};
 
@@ -53,12 +54,8 @@ impl SegmentStore for Store {
         SegmentStore::mark_hidden(&mut self.db, key, rule)
     }
 
-    fn convert_past(&mut self, rules: &[RuleId], salt: &Salt) -> Result<usize> {
-        SegmentStore::convert_past(&mut self.db, rules, salt)
-    }
-
-    fn reset_privacy(&mut self, salt: &Salt) -> Result<usize> {
-        SegmentStore::reset_privacy(&mut self.db, salt)
+    fn change_past(&mut self, change: &PastChange, salt: &Salt) -> Result<usize> {
+        SegmentStore::change_past(&mut self.db, change, salt)
     }
 
     fn title_id(&mut self, text: &str) -> Result<TitleId> {

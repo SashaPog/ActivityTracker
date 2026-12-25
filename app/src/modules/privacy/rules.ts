@@ -65,3 +65,15 @@ export function deleteEffect(rule: PrivacyRule): string {
     ? "Its time, past and new, shows the real names again."
     : "From now on it is recorded as usual. Past data stays as it was stored.";
 }
+
+/** Whether deleting the rule can give its past time back to a site. */
+export function canRestore(rule: PrivacyRule): boolean {
+  const site = rule.match_type === "domain" || rule.match_type === "url";
+  return rule.level === "alias" && site;
+}
+
+export function restoredNote(entries: number): string {
+  return entries > 0
+    ? `Gave ${String(entries)} recorded entries back to the site.`
+    : "No recorded time could be given back.";
+}

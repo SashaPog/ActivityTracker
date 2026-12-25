@@ -149,7 +149,7 @@ data_info: { args: undefined; result: DataInfo };
 privacy_get: { args: undefined; result: PrivacyPage };
 privacy_add: { args: { rule: RuleInput; applyPast: boolean }; result: number };
 privacy_update: { args: { id: number; rule: RuleInput }; result: void };
-privacy_delete: { args: { id: number }; result: void };
+privacy_delete: { args: { id: number; restore: boolean }; result: number };
 privacy_test: { args: { text: string }; result: Array<PrivacyRule> };
 privacy_search: { args: { text: string }; result: Array<FoundInHistory> };
 privacy_covers: { args: { matchType: MatchType; pattern: string }; result: number };

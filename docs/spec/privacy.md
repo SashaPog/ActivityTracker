@@ -49,6 +49,8 @@ The order is fixed; there is no setting for it. To make the result clear, the ru
 
 **Past data.** A new Alias or Ignore rule offers "Also apply to past data" (on by default; no PIN, since it only makes data more private). Matching past segments are **converted, not deleted**: their names are cleared as in the table above, an Alias gets its `alias_id` and `addr_hash`, an Ignore becomes `private = 1` (even without `record_duration`), so the totals of past days stay the same. A Hidden rule needs no conversion.
 
+**Giving time back** (owner, Dec 26): deleting an Alias rule of type `domain` or `url` offers to give its past time back to the site (off by default). The segments whose alias and hash are the rule's get the site again (a site rule: its own domain, whatever the subdomain was) and, for a `url` rule, the page. Titles, and the pages of a site rule, stay gone. An address that another Alias or Ignore rule names stays. For this the hash of a `domain` rule is of the rule's domain, not of the host.
+
 ### 6.4 Hashing, salt and rule storage
 
 - The salt is 32 random bytes created on first run and stored **outside the DB** in `salt.bin` in the data folder. It is not encrypted.

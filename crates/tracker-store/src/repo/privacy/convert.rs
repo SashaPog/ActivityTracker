@@ -20,7 +20,7 @@ const CONVERT: &str = "UPDATE segments SET alias_id = ?1, addr_hash = ?2, privat
 
 /// Converts the past of the rules `ids` that are Ignore or Alias rules.
 /// Returns the number of segments changed.
-pub fn convert_past(conn: &mut Connection, ids: &[RuleId], salt: &Salt) -> Result<usize> {
+pub(super) fn convert_past(conn: &mut Connection, ids: &[RuleId], salt: &Salt) -> Result<usize> {
     let ids: HashSet<RuleId> = ids.iter().copied().collect();
     purge_names(conn, |tx| {
         let rules = privacy_rules(tx)?;
@@ -93,7 +93,7 @@ pub(super) fn of_activities(
     rule: &Rule,
     salt: &Salt,
 ) -> Result<usize> {
-    let (alias, hash) = replacement(rule, subject.address(rule.match_type), salt);
+    let (alias, hash) = replacement(rule, rule.address(subject), salt);
     // Private time has no app; an aliased app none either (SPEC §6.3).
     let no_app = alias.is_none() || rule.match_type == MatchType::App;
     Ok(conn

@@ -152,6 +152,7 @@ mod tests {
     use super::*;
     use tracker_base::model::RuleId;
     use tracker_store::repo::ActivityKey;
+    use tracker_store::repo::PastChange;
     use tracker_store::salt::Salt;
 
     /// Keeps segments in memory, unless it is told to fail.
@@ -178,12 +179,8 @@ mod tests {
             unreachable!("the journal marks nothing")
         }
 
-        fn convert_past(&mut self, _: &[RuleId], _: &Salt) -> Result<usize> {
-            unreachable!("tested over a database")
-        }
-
-        fn reset_privacy(&mut self, _: &Salt) -> Result<usize> {
-            unreachable!("tested over a database")
+        fn change_past(&mut self, _: &PastChange, _: &Salt) -> Result<usize> {
+            Ok(0)
         }
 
         fn title_id(&mut self, _: &str) -> Result<TitleId> {

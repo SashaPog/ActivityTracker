@@ -13,7 +13,7 @@ use crate::pin::remove_pin;
 use crate::salt::Salt;
 
 /// Returns the number of segments changed.
-pub fn reset_privacy(conn: &mut Connection, salt: &Salt) -> Result<usize> {
+pub(super) fn reset_privacy(conn: &mut Connection, salt: &Salt) -> Result<usize> {
     purge_names(conn, |tx| {
         let rules = privacy_rules(tx)?;
         let marks: HashMap<i64, i64> = tx

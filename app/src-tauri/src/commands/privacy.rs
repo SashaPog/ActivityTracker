@@ -176,9 +176,25 @@ pub async fn privacy_update(app: AppHandle, id: i64, rule: RuleArg) -> CmdResult
     .await
 }
 
+/// With `restore` the past time of a deleted Alias rule goes back to its
+/// site. Returns the number of segments given back.
 #[tauri::command]
-pub async fn privacy_delete(app: AppHandle, id: i64) -> CmdResult<()> {
-    protected(app, move |conn| Ok(repo::delete_rule(conn, RuleId(id))?)).await
+pub async fn privacy_delete(app: AppHandle, id: i64, restore: bool) -> CmdResult<u32> {
+    blocking(app, move |app| {
+        let tracker = app.state::<Tracker>();
+        let rule = tracker.change(|conn| {
+            lock::require(app, conn)?;
+            let rules = repo::privacy_rules(conn)?;
+            repo::delete_rule(conn, RuleId(id))?;
+            Ok(rules.iter().find(|r| r.id == RuleId(id)).cloned())
+        })?;
+        let Some(rule) = rule.filter(|_| restore) else {
+            return Ok(0);
+        };
+        let changed = tracker.change_past(PastChange::Restore(Box::new(rule)))?;
+        Ok(u32::try_from(changed).unwrap_or(u32::MAX))
+    })
+    .await
 }
 
 /// The test box: the rules that match `text`, the winner first.

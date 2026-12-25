@@ -10,11 +10,12 @@ use super::activities::{ActivityKey, activity_id};
 use crate::Result;
 
 mod convert;
+mod past;
 mod reset;
+mod restore;
 mod screen;
 
-pub use convert::convert_past;
-pub use reset::reset_privacy;
+pub use past::{PastChange, change_past};
 pub use screen::{
     Found, RuleInput, checked_rule, covered_ms, delete_alias, rename_alias, search_history,
     test_rules,

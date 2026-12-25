@@ -4,6 +4,7 @@ use rusqlite::Connection;
 use tracker_base::model::{AppId, IdleRules, RuleId, Segment, SegmentId, SiteId, TitleId, UrlId};
 
 use crate::repo::ActivityKey;
+use crate::repo::PastChange;
 use crate::salt::Salt;
 use crate::{Result, repo};
 
@@ -25,11 +26,8 @@ pub trait SegmentStore {
     fn idle_rules_of(&mut self, exe_name: &str, exe_path: &str) -> Result<IdleRules>;
     /// A Hidden rule covers the activity that is being recorded.
     fn mark_hidden(&mut self, key: ActivityKey, rule: RuleId) -> Result<()>;
-    /// Converts the stored time of the Ignore and Alias rules `rules`
-    /// (SPEC §6.3).
-    fn convert_past(&mut self, rules: &[RuleId], salt: &Salt) -> Result<usize>;
-    /// "Reset PIN": removes the PIN and every rule (SPEC §6.5).
-    fn reset_privacy(&mut self, salt: &Salt) -> Result<usize>;
+    /// Changes stored time as privacy asks (SPEC §6.3, §6.5).
+    fn change_past(&mut self, change: &PastChange, salt: &Salt) -> Result<usize>;
     /// Id of a non-empty window title.
     fn title_id(&mut self, text: &str) -> Result<TitleId>;
     /// Ids of a site and, if given, a normalized URL on it (SPEC §5.1).
@@ -78,12 +76,8 @@ impl SegmentStore for Connection {
         repo::mark_hidden(self, key, rule)
     }
 
-    fn convert_past(&mut self, rules: &[RuleId], salt: &Salt) -> Result<usize> {
-        repo::convert_past(self, rules, salt)
-    }
-
-    fn reset_privacy(&mut self, salt: &Salt) -> Result<usize> {
-        repo::reset_privacy(self, salt)
+    fn change_past(&mut self, change: &PastChange, salt: &Salt) -> Result<usize> {
+        repo::change_past(self, change, salt)
     }
 
     fn title_id(&mut self, text: &str) -> Result<TitleId> {

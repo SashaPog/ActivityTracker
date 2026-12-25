@@ -146,7 +146,7 @@ table! {
     async privacy_get() -> commands::privacy::PrivacyDto = commands::privacy::privacy_get;
     async privacy_add(rule: commands::privacy::RuleArg, apply_past: bool) -> u32 = commands::privacy::privacy_add;
     async privacy_update(id: i64, rule: commands::privacy::RuleArg) -> () = commands::privacy::privacy_update;
-    async privacy_delete(id: i64) -> () = commands::privacy::privacy_delete;
+    async privacy_delete(id: i64, restore: bool) -> u32 = commands::privacy::privacy_delete;
     async privacy_test(text: String) -> Vec<commands::privacy::RuleDto> = commands::privacy::privacy_test;
     async privacy_search(text: String) -> Vec<commands::privacy::FoundDto> = commands::privacy::privacy_search;
     async privacy_covers(match_type: tracker_base::privacy::MatchType, pattern: String) -> f64 = commands::privacy::privacy_covers;

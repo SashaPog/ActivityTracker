@@ -705,6 +705,8 @@ Checked against the new architecture in R.9. It starts after the design sessions
   **Done Dec 25.** The manual check is the owner's. The popup hides the tab's exact host.
 - [x] **6.6.1 The owner's check of phase 6** (Dec 25): "Hide this site" hides the whole site with its subdomains; it and "Hide current app" let the user choose whether past data goes too; "Hide current app" named the wrong app while private mode was on (it read the recorded history, now it asks Windows); the guide describes privacy as built.
   *Done when:* tests for the site rule and the messages; **manual check:** hide a site with its past data and it is gone from past days; in private mode "Hide current app…" still names the app in front.
+- [x] **6.6.2 Time back from an alias** (the owner, Dec 26): deleting an Alias rule of a site or address can give its past time back to the site.
+  *Done when:* a test converts and gives back; **manual check:** delete such a rule with the switch on, and past days show the site again.
 - [ ] **6.7 Release 0.6.0** (added in R.9: phases 3–5 ended with one). Per `docs/RELEASE.md`.
   *Done when:* the checklist is reported point by point; the totals of past days are the same before and after the upgrade.
 

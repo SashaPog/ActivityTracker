@@ -158,9 +158,7 @@ fn aliased<'a>(
     subject: &Subject,
     salt: &Salt,
 ) -> Cleared<'a> {
-    let hash = subject
-        .address(rule.match_type)
-        .map(|a| AddrHash(salt.digest(a)));
+    let hash = rule.address(subject).map(|a| AddrHash(salt.digest(a)));
     let mut cleared = Cleared::all(names).bare();
     cleared.marks.app_kept = rule.match_type != MatchType::App;
     cleared.marks.alias = Some(Alias { id: alias, hash });
