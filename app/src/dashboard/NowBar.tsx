@@ -13,18 +13,22 @@ export function NowBar() {
   if (!t) return null;
   return (
     <section className="now-bar" aria-label="Now" aria-live="off">
-      <span className={`now-dot ${t.state}`} />
-      <span className="now-label">Now</span>
-      <span className="now-name">{t.label}</span>
-      {t.site !== null && (
-        <>
-          <span className="now-sep">·</span>
-          <span className="now-site">{t.site}</span>
-        </>
-      )}
-      <span className="now-state">{t.stateLabel}</span>
-      <span className="now-duration">
-        {formatDuration(t.durationMs, { seconds: true })}
+      <span className="now-front">
+        <span className={`now-dot ${t.state}`} />
+        <span className="now-label">Now</span>
+        <span className="now-name" title={t.label}>
+          {t.label}
+        </span>
+        {t.site !== null && (
+          <>
+            <span className="now-sep">·</span>
+            <span className="now-site">{t.site}</span>
+          </>
+        )}
+        <span className="now-state">{t.stateLabel}</span>
+        <span className="now-duration">
+          {formatDuration(t.durationMs, { seconds: true })}
+        </span>
       </span>
       {t.playing.length > 0 && (
         <span className="now-playing">

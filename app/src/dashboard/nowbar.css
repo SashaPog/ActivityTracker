@@ -11,6 +11,27 @@
   font-size: var(--font-size-label);
 }
 
+/* What is in front stays on one line; what plays stands at the right, or
+   under it from the left where there is no room. */
+.now-front {
+  display: flex;
+  flex: 1 1 auto;
+  align-items: center;
+  gap: var(--space-3);
+  min-width: 0;
+  white-space: nowrap;
+}
+
+.now-front > * {
+  flex: none;
+}
+
+.now-front > :is(.now-name, .now-site) {
+  flex: 0 1 auto;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
 .now-dot {
   width: 10px;
   height: 10px;
@@ -45,7 +66,6 @@
   display: flex;
   flex-wrap: wrap;
   gap: var(--space-4);
-  margin-left: auto;
   color: var(--muted);
 }
 

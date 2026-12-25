@@ -232,14 +232,6 @@
   border-radius: var(--radius-control);
 }
 
-.settings-action {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
-  gap: var(--space-3);
-}
-
 /* The choice of design (DS.2.4) */
 
 /* The pictures: a column beside rows, or a row above columns. */

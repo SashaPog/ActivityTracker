@@ -23,7 +23,6 @@ pub static SETTINGS: &[&dyn AnySetting] = &[
     &DAY_START_HOUR,
     &DASHBOARD_SHOW_SECONDS,
     &DASHBOARD_ONE_ROW,
-    &UI_GUIDE,
     &UI_LAYOUT,
     &UI_CALM,
     &AFK_DEFAULT_S,
@@ -98,22 +97,12 @@ pub static DASHBOARD_SHOW_SECONDS: Setting<bool> = Setting {
     check: any,
 };
 
-/// "How to read this page" shows on top of the dashboard, until "Got it"
-/// (DS.2.2).
-pub static UI_GUIDE: Setting<bool> = Setting {
-    key: "ui.guide",
-    module: CORE,
-    writer: Writer::Ui,
-    default: || true,
-    check: any,
-};
-
 /// Which design the dashboard has (SPEC §9.1).
 pub static UI_LAYOUT: Setting<String> = Setting {
     key: "ui.layout",
     module: CORE,
     writer: Writer::Ui,
-    default: || "ledger".to_owned(),
+    default: || "classic".to_owned(),
     check: layout,
 };
 
@@ -129,7 +118,7 @@ pub static UI_CALM: Setting<bool> = Setting {
     key: "ui.calm",
     module: CORE,
     writer: Writer::Ui,
-    default: || true,
+    default: || false,
     check: any,
 };
 

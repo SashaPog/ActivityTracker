@@ -5,10 +5,6 @@
   .dash.ledger {
     grid-template-columns: 250px minmax(0, 1fr);
   }
-
-  .rail-head .control {
-    display: none;
-  }
 }
 
 /* One column, the numbers first and the day below them; the page scrolls
@@ -36,6 +32,12 @@
     overflow: visible;
   }
 
+  /* The page scrolls as a whole, so the rail has a height of its own. */
+  .rail-room {
+    flex: none;
+    height: 600px;
+  }
+
   .ledger-rail {
     order: 1;
     border-right: 0;
@@ -48,7 +50,7 @@
   .topbar {
     flex-wrap: nowrap;
     justify-content: flex-start;
-    gap: var(--space-6);
+    gap: var(--space-4);
   }
 
   .topbar > :first-child {
@@ -57,8 +59,9 @@
 
   .topbar .now-bar {
     flex: 0 1 auto;
+    row-gap: var(--space-1);
     min-width: 0;
-    padding: 0 0 0 var(--space-7);
+    padding: 0 0 0 var(--space-4);
     background: none;
     border: 0;
     border-left: 1px solid var(--border);

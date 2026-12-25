@@ -4,16 +4,15 @@ import { SwitchRow } from "./SwitchRow";
 
 const DESIGNS = [
   {
-    key: "ledger",
-    name: "Ledger",
-    about:
-      "Your day stays on the left, the numbers scroll on the right. The default.",
-  },
-  {
     key: "classic",
     name: "Classic",
     about:
-      "Everything in one flow: the day as a strip, then sites, games and apps side by side.",
+      "Everything in one flow: the day as a strip, then sites, games and apps side by side. The default.",
+  },
+  {
+    key: "ledger",
+    name: "Ledger",
+    about: "Your day stays on the left, the numbers scroll on the right.",
   },
 ] as const;
 
@@ -53,37 +52,6 @@ function DesignChoice({
   );
 }
 
-/** Brings "How to read this page" back to the dashboard (DS.2.2). */
-function GuideRow() {
-  const { settings, change } = useSettingsStore();
-  const { error, save } = useSave();
-  if (settings === null) return null;
-  const shown = settings["ui.guide"];
-  return (
-    <div className="settings-action">
-      <div>
-        <span className="settings-label">How to read the dashboard</span>
-        <span className="settings-hint">
-          {shown
-            ? "The short guide is on the dashboard now."
-            : "The short guide from the first start."}
-        </span>
-      </div>
-      <button
-        type="button"
-        className="control"
-        disabled={shown}
-        onClick={() => {
-          save(change({ "ui.guide": true }));
-        }}
-      >
-        Show again
-      </button>
-      {error && <p className="error">{error}</p>}
-    </div>
-  );
-}
-
 /** Settings → General → Look (DS.2.4): the design and the calm mode. */
 export function LookCard() {
   const { settings, change } = useSettingsStore();
@@ -106,7 +74,6 @@ export function LookCard() {
           save(change({ "ui.calm": on }));
         }}
       />
-      <GuideRow />
       {error && <p className="error">{error}</p>}
     </section>
   );

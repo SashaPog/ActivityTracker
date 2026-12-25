@@ -74,15 +74,15 @@ export function appLineParts(
 
 /**
  * Today's used time over all apps (task 4.7.2; named as on the dashboard
- * since 4.10.2): "Used today · 32 min · AFK 0 s"; without `afkMs`, "Used
- * today · 32 min".
+ * since 4.10.2): "At the PC today · 32 min · AFK 0 s"; without `afkMs`, "At the
+ * PC today · 32 min".
  */
 export function totalParts(
   usedMs: number | null,
   afkMs: number | null,
   seconds: boolean,
 ): TextPart[] {
-  const parts = ["Used today"];
+  const parts = ["At the PC today"];
   if (usedMs !== null) parts.push(dur(usedMs, seconds));
   if (afkMs !== null) parts.push(`AFK ${dur(afkMs, seconds)}`);
   return [{ text: parts.join(" · "), fit: "fixed" }];

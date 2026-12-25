@@ -129,43 +129,6 @@
   color: var(--faint);
 }
 
-/* "How to read this page" */
-
-.guide {
-  padding: 26px var(--space-6) var(--space-7);
-}
-
-.guide-head {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: var(--space-3);
-}
-
-.guide-head h2 {
-  margin: 0;
-  font-family: var(--font-display);
-  font-size: var(--font-size-heading);
-  font-weight: 500;
-}
-
-.guide-parts {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
-  gap: var(--space-6);
-  margin-top: var(--space-4);
-}
-
-.guide-parts b {
-  font-weight: 500;
-}
-
-.guide-parts p {
-  margin: var(--space-1) 0 0;
-  font-size: var(--font-size-label);
-  color: var(--muted);
-}
-
 .state-bar {
   display: flex;
   gap: 2px;

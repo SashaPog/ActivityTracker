@@ -307,14 +307,6 @@ describe("The parts of the dashboard (DS.2.2)", () => {
     ]);
   });
 
-  it('shows "How to read this page" until "Got it"', async () => {
-    db.settings = { ...db.settings, "ui.guide": true };
-    show();
-    fireEvent.click(await screen.findByText("Got it"));
-    expect(screen.queryByLabelText("How to read this page")).toBeNull();
-    expect(db.saved).toEqual([{ "ui.guide": false }]);
-  });
-
   it("names on the Now bar what plays in the background", async () => {
     show();
     const live = liveWith({ active_ms: 1000 });
@@ -418,7 +410,7 @@ describe("Ledger and Classic (DS.2.3)", () => {
 });
 
 describe("Calm mode (DS.2.4)", () => {
-  it("is on unless switched off, and hides no time", async () => {
+  it("marks the page when on", async () => {
     db.settings = { ...db.settings, "ui.calm": true };
     show();
     const summary = await screen.findByLabelText("Summary");

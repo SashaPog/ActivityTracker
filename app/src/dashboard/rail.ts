@@ -5,7 +5,7 @@ import { topLabel } from "./top";
 
 /** The least height of a note, so that two never overlap. */
 export const NOTE_PX = 46;
-const MIN_HEIGHT = 360;
+const MIN_HEIGHT = 240;
 const MAX_HEIGHT = 900;
 const HOUR_MS = 3_600_000;
 
@@ -48,6 +48,18 @@ export const clockRange = (from: number, to: number) =>
   `${localTime(from)} to ${localTime(to)}`;
 
 /**
+ * The stretches that get a note: as many as fit the rail, the longest ones,
+ * in the order of the day. So the rail never needs to scroll.
+ */
+function longest(stretches: readonly Stretch[], height: number): Stretch[] {
+  const length = (s: Stretch) => s.end_ms - s.start_ms;
+  return [...stretches]
+    .sort((a, b) => length(b) - length(a))
+    .slice(0, Math.floor(height / NOTE_PX))
+    .sort((a, b) => a.start_ms - b.start_ms);
+}
+
+/**
  * Notes start beside their stretch and move down where the one above is in
  * the way, or up at the end where there is no room left.
  */
@@ -79,7 +91,7 @@ export function railLayout(input: RailInput): RailLayout {
   const { strip, rail, nowMs } = input;
   const { from_ms, to_ms } = strip.range;
   const room = Math.min(Math.max(input.room, MIN_HEIGHT), MAX_HEIGHT);
-  const height = Math.max(room, rail.stretches.length * NOTE_PX + 10);
+  const height = room;
   const y = (t: number) =>
     ((Math.min(Math.max(t, from_ms), to_ms) - from_ms) / (to_ms - from_ms)) *
     height;
@@ -101,7 +113,7 @@ export function railLayout(input: RailInput): RailLayout {
       ...box(b.start_ms, b.end_ms),
       watched: b.watched,
     })),
-    notes: notesOf(rail.stretches, y, height),
+    notes: notesOf(longest(rail.stretches, height), y, height),
     nowTop: nowMs !== null && nowMs < to_ms ? y(nowMs) : null,
   };
 }

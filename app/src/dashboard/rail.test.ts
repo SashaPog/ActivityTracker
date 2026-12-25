@@ -37,6 +37,26 @@ describe("stretchName", () => {
   });
 });
 
+describe("notes", () => {
+  it("go to the longest stretches that fit, in the order of the day", () => {
+    const range = { from_ms: 0, to_ms: 20 * HOUR };
+    // Seven stretches, the earlier ones shorter; five fit in 240 px.
+    const stretches = [1, 2, 3, 4, 5, 6, 7].map((i) =>
+      stretch(2 * i, 2 * i + i / 10, `App ${String(i)}`),
+    );
+    const l = railLayout({
+      strip: { day: "2026-12-09", range, bars: [] },
+      rail: { range, stretches, background: [] },
+      room: 240,
+      nowMs: null,
+    });
+    expect(l.height).toBe(240);
+    expect(l.notes.map((n) => n.name)).toEqual(
+      [3, 4, 5, 6, 7].map((i) => `App ${String(i)}`),
+    );
+  });
+});
+
 describe("railLayout", () => {
   const layout = (nowMs: number | null, room = 500) =>
     railLayout({
@@ -67,7 +87,7 @@ describe("railLayout", () => {
   });
 
   it("keeps its least and most height, and marks now", () => {
-    expect(layout(null, 10).height).toBe(360);
+    expect(layout(null, 10).height).toBe(240);
     expect(layout(null, 5000).height).toBe(900);
     expect(layout(5 * HOUR).nowTop).toBe(250);
   });

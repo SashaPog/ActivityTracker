@@ -42,7 +42,10 @@
   overflow-y: auto;
 }
 
+/* No scroll bar beside the day: the rail fits the window, and a long list of
+   days scrolls with the wheel. */
 .ledger-rail {
+  scrollbar-width: none;
   display: flex;
   flex-direction: column;
   padding: 18px 14px var(--space-5) var(--space-4);
@@ -59,25 +62,11 @@
   flex-basis: auto;
 }
 
-.rail-head {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: var(--space-2);
-  margin-bottom: var(--space-3);
-}
-
-.rail-head h2 {
-  margin: 0;
+.ledger-rail h2 {
+  margin: 0 0 var(--space-3);
   font-family: var(--font-display);
   font-size: var(--font-size-heading);
   font-weight: 500;
-}
-
-.rail-head .control {
-  min-height: 28px;
-  padding: 0 var(--space-2);
-  font-size: var(--font-size-fine);
 }
 
 /* The rail of a day: hours, states, background, connectors, notes. It takes

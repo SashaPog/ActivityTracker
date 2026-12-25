@@ -122,11 +122,10 @@ mod tests {
         vec![
             case("day_start_hour", json!(4), &["0", "4", "23"], hours),
             case("dashboard.show_seconds", json!(true), BOOL, NO_BOOL),
-            case("ui.guide", json!(true), BOOL, NO_BOOL),
-            case("ui.calm", json!(true), BOOL, NO_BOOL),
+            case("ui.calm", json!(false), BOOL, NO_BOOL),
             case(
                 "ui.layout",
-                json!("ledger"),
+                json!("classic"),
                 &["\"ledger\"", "\"classic\""],
                 &["\"other\"", "true", "null"],
             ),

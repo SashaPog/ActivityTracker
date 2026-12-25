@@ -1,28 +1,22 @@
 import { useEffect, useState } from "react";
-import { settingsGet, settingsSet } from "../api";
+import { settingsGet } from "../api";
 
-export type Layout = "ledger" | "classic";
+type Layout = "ledger" | "classic";
 
 interface DashboardSettings {
   /** "Show seconds" (task 4.10.1). */
   seconds: boolean;
-  /** "How to read this page" still shows. */
-  guide: boolean;
   /** The extras are hidden. */
   calm: boolean;
   /** `null` until it is known: nothing of either design is drawn before. */
   layout: Layout | null;
 }
 
-/**
- * What the dashboard takes from the settings, read when it opens, and the
- * guide's "Got it" and "How to read this".
- */
+/** What the dashboard takes from the settings, read when it opens. */
 export function useDashboardSettings() {
   const [settings, setSettings] = useState<DashboardSettings>({
     seconds: false,
-    guide: false,
-    calm: true,
+    calm: false,
     layout: null,
   });
   useEffect(() => {
@@ -32,22 +26,17 @@ export function useDashboardSettings() {
         if (cancelled) return;
         setSettings({
           seconds: s["dashboard.show_seconds"],
-          guide: s["ui.guide"],
           calm: s["ui.calm"],
-          layout: s["ui.layout"] === "classic" ? "classic" : "ledger",
+          layout: s["ui.layout"] === "ledger" ? "ledger" : "classic",
         });
       },
       () => {
-        if (!cancelled) setSettings((s) => ({ ...s, layout: "ledger" }));
+        if (!cancelled) setSettings((s) => ({ ...s, layout: "classic" }));
       },
     );
     return () => {
       cancelled = true;
     };
   }, []);
-  const setGuide = (guide: boolean) => {
-    setSettings((s) => ({ ...s, guide }));
-    void settingsSet({ "ui.guide": guide }).catch(() => undefined);
-  };
-  return { ...settings, setGuide };
+  return settings;
 }

@@ -8,7 +8,7 @@ export interface DashboardViewState {
   kind: RangeKind;
   /** `null` until the current day is known. */
   day: DayKey | null;
-  /** The range is the current day: "Used today", and a row in front. */
+  /** The range is the current day: "At the PC today", and a row in front. */
   isToday: boolean;
   /** Show seconds (dashboard setting), else minutes. */
   seconds: boolean;

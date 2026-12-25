@@ -496,7 +496,6 @@ export type Settings = {
 "day_start_hour": number,
 "dashboard.show_seconds": boolean,
 "dashboard.one_row": string[],
-"ui.guide": boolean,
 "ui.layout": string,
 "ui.calm": boolean,
 "afk.default_s": number,

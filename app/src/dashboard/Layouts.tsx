@@ -32,18 +32,9 @@ function Area({ area, order }: { area: DashboardArea; order?: string[] }) {
 }
 
 /** One flow: now, the summary, the day strip, the blocks, the background. */
-export function Classic({
-  calm,
-  guide,
-  now,
-}: {
-  calm: boolean;
-  guide: ReactNode;
-  now: ReactNode;
-}) {
+export function Classic({ calm, now }: { calm: boolean; now: ReactNode }) {
   return (
     <div className="dash classic" data-calm={calm || undefined}>
-      {guide}
       {now}
       <Area area="summary" />
       <Area area="timeline" />
@@ -64,7 +55,6 @@ function passWheel(e: WheelEvent<HTMLElement>) {
 function LeftColumn(props: {
   today: DayKey | null;
   onOpenDay: (day: DayKey) => void;
-  onShowGuide: (() => void) | null;
   selected: number | null;
   onSelect: (start_ms: number) => void;
 }) {
@@ -76,14 +66,7 @@ function LeftColumn(props: {
       aria-label={day ? "Your day" : "Days"}
       onWheel={passWheel}
     >
-      <div className="rail-head">
-        <h2>{day ? "Your day" : "Days"}</h2>
-        {props.onShowGuide && (
-          <button type="button" className="control" onClick={props.onShowGuide}>
-            How to read this
-          </button>
-        )}
-      </div>
+      <h2>{day ? "Your day" : "Days"}</h2>
       {day ? (
         <DayRail selected={props.selected} onSelect={props.onSelect} />
       ) : (
@@ -99,11 +82,9 @@ function LeftColumn(props: {
  */
 export function Ledger(props: {
   calm: boolean;
-  guide: ReactNode;
   now: ReactNode;
   today: DayKey | null;
   onOpenDay: (day: DayKey) => void;
-  onShowGuide: (() => void) | null;
 }) {
   const { day } = useDashboardView();
   // The chosen stretch belongs to the day it was chosen on.
@@ -119,12 +100,10 @@ export function Ledger(props: {
       <LeftColumn
         today={props.today}
         onOpenDay={props.onOpenDay}
-        onShowGuide={props.onShowGuide}
         selected={selected}
         onSelect={select}
       />
       <div className="ledger-body">
-        {props.guide}
         {selected !== null && (
           <StretchCard
             start={selected}

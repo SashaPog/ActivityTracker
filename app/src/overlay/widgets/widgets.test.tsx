@@ -62,7 +62,7 @@ describe("overlay widgets", () => {
       />,
     );
     expect(view.container.textContent).toContain("Chrome · ");
-    expect(view.container.textContent).toMatch(/Used today\s·\s1\sh/);
+    expect(view.container.textContent).toMatch(/At the PC today\s·\s1\sh/);
     expect(view.container.querySelectorAll(".ov-bar > div")).toHaveLength(2);
   });
 });

@@ -3,7 +3,6 @@ import { liveSetDetail, type DayKey } from "../api";
 import type { RangeKind } from "../range";
 import type { DetailLevel } from "../shell/TopBar";
 import { DashboardViewProvider } from "./DashboardView";
-import { Guide } from "./Guide";
 import { Classic, Ledger } from "./Layouts";
 import { NowBar } from "./NowBar";
 import { TroubleBanner } from "./TroubleBanner";
@@ -37,33 +36,15 @@ function Design(props: {
   today: DayKey | null;
   onOpenDay: (day: DayKey) => void;
 }) {
-  const { layout, guide, calm, setGuide } = props.settings;
+  const { layout, calm } = props.settings;
   if (layout === null) return null;
-  const hints = guide ? (
-    <Guide
-      layout={layout}
-      onDone={() => {
-        setGuide(false);
-      }}
-    />
-  ) : null;
-  if (layout === "classic") {
-    return <Classic calm={calm} guide={hints} now={props.now} />;
-  }
+  if (layout === "classic") return <Classic calm={calm} now={props.now} />;
   return (
     <Ledger
       calm={calm}
-      guide={hints}
       now={props.now}
       today={props.today}
       onOpenDay={props.onOpenDay}
-      onShowGuide={
-        guide
-          ? null
-          : () => {
-              setGuide(true);
-            }
-      }
     />
   );
 }
