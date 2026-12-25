@@ -31,7 +31,7 @@ interface Db {
   background: unknown;
   strips: unknown[];
   fail: Error | null;
-  settings: Record<string, boolean>;
+  settings: Record<string, boolean | string[]>;
   modules: ModuleInfo[];
   sendLive: null | ((l: unknown) => void);
   detailFlag: Mock<(on: boolean) => void>;
@@ -47,7 +47,7 @@ const db = vi.hoisted((): Db => {
     background: null,
     strips: [],
     fail: null,
-    settings: { "dashboard.show_seconds": true },
+    settings: { "dashboard.one_row": [], "dashboard.show_seconds": true },
     modules: [],
     sendLive: null,
     detailFlag: vi.fn(),
@@ -136,7 +136,7 @@ beforeEach(() => {
   db.background = { range, watch_ms: 0, audio_ms: 0 };
   db.strips = [];
   db.fail = null;
-  db.settings = { "dashboard.show_seconds": true };
+  db.settings = { "dashboard.one_row": [], "dashboard.show_seconds": true };
   db.modules = [];
   db.sendLive = null;
   db.blockRenders = [];
@@ -202,7 +202,7 @@ describe("Dashboard", () => {
   });
 
   it("drops the seconds when the setting says so", async () => {
-    db.settings = { "dashboard.show_seconds": false };
+    db.settings = { "dashboard.one_row": [], "dashboard.show_seconds": false };
     (db.summary as { used_ms: number }).used_ms = 90 * MIN + 20_000;
     show();
     await waitFor(() => {

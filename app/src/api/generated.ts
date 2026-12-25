@@ -438,6 +438,7 @@ export type SessionRule = "restart" | "keep";
 export type Settings = {
 "day_start_hour": number,
 "dashboard.show_seconds": boolean,
+"dashboard.one_row": string[],
 "afk.default_s": number,
 "afk.browser_s": number,
 "afk.game_s": number,

@@ -101,12 +101,6 @@ fn rows(
         used(),
         Times::SUMS,
     );
-    // Titles stored before task 4.10.3 may still carry a counter ("(170)
-    // Song"); browser titles never show it.
-    let shown = |title: String| match block {
-        Block::Browser => tracker_base::web::title::strip_counter(&title).to_owned(),
-        Block::Games | Block::Apps => title,
-    };
     let mut stmt = conn.prepare_cached(&sql)?;
     let rows = stmt.query_map(
         params![range.from_ms, range.to_ms, block.as_str(), who, id],
@@ -116,12 +110,26 @@ fn rows(
                 title_id: r.get(3)?,
                 times: Times::read(r, 4)?,
                 url: r.get(7)?,
-                title: r.get::<_, Option<String>>(8)?.map(shown),
+                title: r
+                    .get::<_, Option<String>>(8)?
+                    .map(|t| shown_title(block, &t)),
                 domain: r.get(9)?,
             })
         },
     )?;
     Ok(rows.collect::<rusqlite::Result<_>>()?)
+}
+
+/// A title as the lists show it, so that titles that differ in nothing the
+/// user cares about are one row: titles stored before task 4.10.3 may still
+/// carry a counter ("(170) Song"), which browser titles never show; apps
+/// mark unsaved changes in front of the name (task F.1.14).
+pub(crate) fn shown_title(block: Block, title: &str) -> String {
+    let shown = match block {
+        Block::Browser => tracker_base::web::title::strip_counter(title),
+        Block::Games | Block::Apps => title.trim_start_matches(['*', '\u{25cf}']).trim_start(),
+    };
+    shown.to_owned()
 }
 
 type TitleRank = (bool, i64, std::cmp::Reverse<Option<i64>>);
@@ -519,5 +527,14 @@ mod tests {
         let list = stats_block_detail(&conn, range, Block::Apps, &TopKey::App(AppId(code)), 20)
             .expect("query");
         assert_eq!(summary(&list), [(Some("a"), None, 10)]);
+    }
+
+    #[test]
+    fn a_mark_of_unsaved_changes_makes_no_row_of_its_own() {
+        let shown = |t| shown_title(Block::Apps, t);
+        assert_eq!(shown("*notes - Notepad"), "notes - Notepad");
+        assert_eq!(shown("\u{25cf} main.rs - Code"), "main.rs - Code");
+        assert_eq!(shown("a * b"), "a * b");
+        assert_eq!(shown_title(Block::Browser, "* a page"), "* a page");
     }
 }

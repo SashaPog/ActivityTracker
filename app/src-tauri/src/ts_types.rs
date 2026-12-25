@@ -65,6 +65,8 @@ fn settings() -> String {
             Value::Bool(_) => "boolean",
             Value::Number(_) => "number",
             Value::String(_) => "string",
+            // The only list so far holds ids.
+            Value::Array(_) => "string[]",
             other => panic!("no TypeScript type for {}: {other}", s.key()),
         };
         decl.push_str(&format!("\"{}\": {ts},\n", s.key()));

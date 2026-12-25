@@ -246,3 +246,23 @@
 .show-more-left {
   color: var(--muted);
 }
+
+.detail-other,
+.detail-join {
+  align-self: flex-start;
+  padding: 0;
+  border: none;
+  background: none;
+  color: var(--muted);
+  cursor: pointer;
+}
+
+.detail-other {
+  margin-right: auto;
+}
+
+.detail-other:hover,
+.detail-join:hover {
+  color: var(--text-secondary);
+  text-decoration: underline;
+}

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { Detail, DetailEntry } from "../api";
-import { detailRows, expandable, moreCount } from "./detail";
+import { detailRows, foldShort, expandable, moreCount } from "./detail";
 
 const MIN = 60_000;
 
@@ -61,5 +61,40 @@ describe("moreCount", () => {
     expect(moreCount(20, 75)).toBe(20);
     expect(moreCount(60, 75)).toBe(15);
     expect(moreCount(75, 75)).toBe(0);
+  });
+});
+
+describe("foldShort (task F.1.14)", () => {
+  const row = (id: string, usedMs: number) => ({
+    id,
+    label: id,
+    hint: id,
+    untitled: false,
+    usedMs,
+    pct: 0,
+  });
+  const ids = (rows: { id: string }[]) => rows.map((r) => r.id);
+  const none = () => false;
+
+  it("folds the rows under 10 s", () => {
+    const rows = [row("a", 32_000), row("b", 2000), row("c", 10_000)];
+    rows.push(row("d", 1000));
+    const { shown, folded } = foldShort(rows, none);
+    expect(ids(shown)).toEqual(["a", "c"]);
+    expect(ids(folded)).toEqual(["b", "d"]);
+  });
+
+  it("folds nothing when that would not shorten or would empty the list", () => {
+    const one = [row("a", 32_000), row("b", 2000)];
+    expect(foldShort(one, none).shown).toEqual(one);
+    const all = [row("a", 3000), row("b", 2000)];
+    expect(foldShort(all, none).shown).toEqual(all);
+  });
+
+  it("keeps the row in front", () => {
+    const rows = [row("a", 32_000), row("b", 2000), row("c", 1000)];
+    rows.push(row("d", 1000));
+    const { shown } = foldShort(rows, (r) => r.id === "c");
+    expect(ids(shown)).toEqual(["a", "c"]);
   });
 });

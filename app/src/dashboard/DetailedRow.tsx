@@ -7,7 +7,13 @@ import {
 } from "../api";
 import { formatDuration } from "../format";
 import { icons } from "../shell/icons";
-import { DETAIL_PAGE, detailRows, expandable } from "./detail";
+import {
+  DETAIL_PAGE,
+  detailRows,
+  expandable,
+  foldShort,
+  type DetailRow,
+} from "./detail";
 import { CardError, useCard, useDashboardView } from "./DashboardView";
 import { detailWithLive } from "./live";
 import { NowPill, nowClass } from "./NowPill";
@@ -49,8 +55,11 @@ export function DetailedRow(props: {
    * `null`); `undefined` for other rows.
    */
   nowPage: string | null | undefined;
+  /** Its titles or pages are not listed (task F.1.14). */
+  oneRow: boolean;
+  onOneRow: (on: boolean) => void;
 }) {
-  const { block, entry, label, tile, pct, nowPage } = props;
+  const { block, entry, label, tile, pct, nowPage, oneRow, onOneRow } = props;
   const { seconds } = useDashboardView();
   const [open, setOpen] = useState(false);
   const isNow = nowPage !== undefined;
@@ -60,21 +69,20 @@ export function DetailedRow(props: {
     <li>
       <div className={isNow ? "row-box now" : "row-box"}>
         <div className="top-row">
-          {canOpen ? (
-            <button
-              type="button"
-              className="expand"
-              aria-expanded={open}
-              aria-label={`${open ? "Hide" : "Show"} ${noun} of ${label}`}
-              onClick={() => {
-                setOpen((o) => !o);
-              }}
-            >
-              {icons.next}
-            </button>
-          ) : (
-            <span className="expand-space" />
-          )}
+          <Leading
+            canOpen={canOpen}
+            open={open}
+            oneRow={oneRow}
+            label={label}
+            noun={noun}
+            onToggle={() => {
+              setOpen((o) => !o);
+            }}
+            onSplit={() => {
+              onOneRow(false);
+              setOpen(true);
+            }}
+          />
           {tile}
           <span className="top-name" title={label}>
             {label}
@@ -98,10 +106,59 @@ export function DetailedRow(props: {
           <span style={{ width: `${String(pct)}%` }} />
         </div>
       </div>
-      {open && (
-        <Children block={block} entry={entry} nowPage={nowPage ?? null} />
+      {open && !oneRow && (
+        <Children
+          block={block}
+          entry={entry}
+          nowPage={nowPage ?? null}
+          onJoin={() => {
+            onOneRow(true);
+          }}
+        />
       )}
     </li>
+  );
+}
+
+/**
+ * In front of a row: the arrow that opens it, the button that lists its
+ * parts again when it is kept as one row, or nothing.
+ */
+function Leading(props: {
+  canOpen: boolean;
+  open: boolean;
+  oneRow: boolean;
+  label: string;
+  noun: string;
+  onToggle: () => void;
+  onSplit: () => void;
+}) {
+  const { canOpen, open, oneRow, label, noun } = props;
+  if (!canOpen) return <span className="expand-space" />;
+  if (oneRow) {
+    const text = `List the ${noun} of ${label} again`;
+    return (
+      <button
+        type="button"
+        className="expand"
+        aria-label={text}
+        title={text}
+        onClick={props.onSplit}
+      >
+        ＋
+      </button>
+    );
+  }
+  return (
+    <button
+      type="button"
+      className="expand"
+      aria-expanded={open}
+      aria-label={`${open ? "Hide" : "Show"} ${noun} of ${label}`}
+      onClick={props.onToggle}
+    >
+      {icons.next}
+    </button>
   );
 }
 
@@ -111,9 +168,10 @@ function Children(props: {
   entry: TopEntry;
   /** The page in front, when the parent is the row in front. */
   nowPage: string | null;
+  /** Keeps the entry as one row. */
+  onJoin: () => void;
 }) {
-  const { block, entry, nowPage } = props;
-  const { seconds } = useDashboardView();
+  const { block, entry, nowPage, onJoin } = props;
   const [limit, setLimit] = useState(DETAIL_PAGE);
   const { id, key } = entry;
   const query = useMemo(
@@ -130,28 +188,7 @@ function Children(props: {
   }
   return (
     <div className="detail-children">
-      <ul className="top-list">
-        {rows.map((r, i) => {
-          const isNow = nowPage !== null && data.entries[i]?.url === nowPage;
-          return (
-            <li key={r.id} className={nowClass(isNow)}>
-              <div className="top-row">
-                <span
-                  className={r.untitled ? "top-name untitled" : "top-name"}
-                  title={r.hint}
-                >
-                  {r.label}
-                </span>
-                {isNow && <NowPill />}
-                <span className="top-time">{fmt(r.usedMs, seconds)}</span>
-              </div>
-              <div className="top-bar">
-                <span style={{ width: `${String(r.pct)}%` }} />
-              </div>
-            </li>
-          );
-        })}
-      </ul>
+      <ChildRows rows={rows} data={data} nowPage={nowPage} />
       <ShowMore
         shown={rows.length}
         total={data.total}
@@ -159,6 +196,66 @@ function Children(props: {
           setLimit((l) => l + DETAIL_PAGE);
         }}
       />
+      <button type="button" className="detail-join" onClick={onJoin}>
+        Show as one row
+      </button>
     </div>
+  );
+}
+
+/** The pages or titles, the short ones folded into "Other". */
+function ChildRows(props: {
+  rows: DetailRow[];
+  data: Detail;
+  nowPage: string | null;
+}) {
+  const { rows, data, nowPage } = props;
+  const { seconds } = useDashboardView();
+  const [all, setAll] = useState(false);
+  const front = (i: number) =>
+    nowPage !== null && data.entries[i]?.url === nowPage;
+  const { shown, folded } = foldShort(rows, (_, i) => front(i));
+  const listed = all ? rows : shown;
+  const otherMs = folded.reduce((sum, r) => sum + r.usedMs, 0);
+  return (
+    <ul className="top-list">
+      {listed.map((r) => {
+        const isNow = front(rows.indexOf(r));
+        return (
+          <li key={r.id} className={nowClass(isNow)}>
+            <div className="top-row">
+              <span
+                className={r.untitled ? "top-name untitled" : "top-name"}
+                title={r.hint}
+              >
+                {r.label}
+              </span>
+              {isNow && <NowPill />}
+              <span className="top-time">{fmt(r.usedMs, seconds)}</span>
+            </div>
+            <div className="top-bar">
+              <span style={{ width: `${String(r.pct)}%` }} />
+            </div>
+          </li>
+        );
+      })}
+      {folded.length > 0 && (
+        <li>
+          <div className="top-row">
+            <button
+              type="button"
+              className="detail-other"
+              aria-expanded={all}
+              onClick={() => {
+                setAll((a) => !a);
+              }}
+            >
+              {all ? "Fold the short ones" : `Other (${String(folded.length)})`}
+            </button>
+            {!all && <span className="top-time">{fmt(otherMs, seconds)}</span>}
+          </div>
+        </li>
+      )}
+    </ul>
   );
 }

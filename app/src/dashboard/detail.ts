@@ -56,6 +56,27 @@ export function detailRows(detail: Detail | null): DetailRow[] {
   });
 }
 
+/** A page or title used less than this is short. */
+const SHORT_MS = 10_000;
+
+/**
+ * The rows to show and the short ones to fold into one "Other" row (task
+ * F.1.14): only when at least two are short and at least one is not, so that
+ * folding always makes the list shorter and never empties it. `keep` rows
+ * (the page in front) stay.
+ */
+export function foldShort(
+  rows: DetailRow[],
+  keep: (row: DetailRow, index: number) => boolean,
+): { shown: DetailRow[]; folded: DetailRow[] } {
+  const short = (r: DetailRow, i: number) => r.usedMs < SHORT_MS && !keep(r, i);
+  const folded = rows.filter(short);
+  if (folded.length < 2 || folded.length === rows.length) {
+    return { shown: rows, folded: [] };
+  }
+  return { shown: rows.filter((r, i) => !short(r, i)), folded };
+}
+
 /** A bar's length in % of `max`, at least 2 when not empty. */
 function barPct(ms: number, max: number): number {
   return max > 0 && ms > 0 ? Math.max(2, Math.round((ms / max) * 100)) : 0;

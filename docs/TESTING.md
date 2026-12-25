@@ -113,6 +113,10 @@ you saw and about what time. Every problem goes to F.1.
   second, also one without a URL; after 15 s without input no row goes down.
 - [ ] **D6** Just before and after 4 a.m., if you are up. *Expected:* the time
   before 4 belongs to yesterday.
+- [ ] **D8** Type a few lines in Notepad without saving. In *Detailed*, open
+  Notepad. *Expected:* no rows that differ only by `*`; short ones are under
+  "Other (N)", which opens. *Show as one row* removes the list, also after a
+  restart; the **＋** in front of the row brings it back.
 
 ### E. Overlay
 

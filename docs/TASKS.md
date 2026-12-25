@@ -566,6 +566,10 @@ Then the owner reads the guide (no task).
   - [x] **F.1.12 Release 0.5.4** (owner, Dec 24): the two overlay fixes of F.1.8 and F.1.9.
   - [x] **F.1.13 CPU with the windows open** (T.1.4). **Done Dec 25:** not a problem: the 0.3–0.5 % it was compared with is the app process alone, not the whole tree (`docs/PERF.md`, Long run). Fixed: `pnpm longrun` showed a negative CPU when a child process ended between two samples.
     *Done when:* the cause is in `docs/PERF.md`; a test that the sum never goes negative.
+  - [x] **F.1.14 Fewer rows below an app or site** (owner, Dec 25: Notepad puts a note's first line into its title, so every edit is a row). In Detailed: a mark of unsaved changes (`*`, `●`) makes no row of its own; two or more pages or titles under 10 s are folded into "Other (N)"; *Show as one row* keeps an app or site without its list (and brings it back). Only what is shown changes, never what is recorded. §9.2.
+    *Done when:* tests of the mark, the folding and the switch; **manual check** (TESTING.md D8).
+  - [ ] **F.1.15 The overlay takes 1.5–2 s to appear** (owner, Dec 25).
+    *Done when:* the cause is found and the time measured before and after.
 - [x] **F.2 TypeScript 7** (owner, Dec 23; L4). S or M, after F.1. Move from 6.0 to 7: first check that the tools that use TypeScript (`typescript-eslint`, `knip`, Vite) work with it; if one doesn't, record what is missing here and stay on 6.
   *Done when:* `check:all` passes on TypeScript 7, or the blocker is written here.
   **Blocked, stays on 6.0** (checked Dec 25; the *done when* is met by writing it here):

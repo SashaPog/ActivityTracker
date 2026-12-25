@@ -22,6 +22,7 @@ const BROWSER: &str = "browser";
 pub static SETTINGS: &[&dyn AnySetting] = &[
     &DAY_START_HOUR,
     &DASHBOARD_SHOW_SECONDS,
+    &DASHBOARD_ONE_ROW,
     &AFK_DEFAULT_S,
     &AFK_BROWSER_S,
     &AFK_GAME_S,
@@ -93,6 +94,27 @@ pub static DASHBOARD_SHOW_SECONDS: Setting<bool> = Setting {
     default: || true,
     check: any,
 };
+
+/// The top entries (`app:3`, `site:youtube.com`) that Detailed shows as one
+/// row, without their titles or pages (task F.1.14). What is recorded does
+/// not change.
+pub static DASHBOARD_ONE_ROW: Setting<Vec<String>> = Setting {
+    key: "dashboard.one_row",
+    module: CORE,
+    writer: Writer::Ui,
+    default: Vec::new,
+    check: entry_ids,
+};
+
+/// Each id once, in order; a limit so that no page can grow the table.
+fn entry_ids(mut ids: Vec<String>) -> std::result::Result<Vec<String>, &'static str> {
+    if ids.len() > 500 || ids.iter().any(|id| id.len() > 300) {
+        return Err("too many or too long entry ids");
+    }
+    ids.sort();
+    ids.dedup();
+    Ok(ids)
+}
 
 /// The extension popup shows durations with seconds (task 4.7.2).
 pub static POPUP_SHOW_SECONDS: Setting<bool> = Setting {

@@ -122,6 +122,12 @@ mod tests {
         vec![
             case("day_start_hour", json!(4), &["0", "4", "23"], hours),
             case("dashboard.show_seconds", json!(true), BOOL, NO_BOOL),
+            case(
+                "dashboard.one_row",
+                json!([]),
+                &["[]", r#"["app:3","site:youtube.com"]"#],
+                &["[1]", "{}", "null"],
+            ),
             case("popup.show_seconds", json!(true), BOOL, NO_BOOL),
             case("afk.default_s", json!(180), AFK, NO_AFK),
             case("afk.browser_s", json!(300), AFK, NO_AFK),

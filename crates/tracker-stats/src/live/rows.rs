@@ -6,13 +6,13 @@
 
 use tracker_base::live::LivePiece;
 use tracker_base::model::{SampleKey, State};
-use tracker_base::web::title::strip_counter;
 use tracker_store::Result;
 
 use super::names::Names;
 use super::now::top_key;
 use super::{LiveDay, LiveSplit, PieceCtx};
 use crate::counted::Block;
+use crate::detail::shown_title;
 use crate::top::TopKey;
 
 /// Live time of one top entry of a block.
@@ -110,11 +110,7 @@ fn below(
         Some(id) => names.title(id.0)?,
         None => None,
     };
-    let shown = |t: String| match block {
-        Block::Browser => strip_counter(&t).to_owned(),
-        Block::Games | Block::Apps => t,
-    };
-    Ok((None, title.map(shown)))
+    Ok((None, title.map(|t| shown_title(block, &t))))
 }
 
 fn add_row(rows: &mut Vec<LiveRow>, new: LiveRow) {

@@ -43,7 +43,8 @@ const entry: TopEntry = {
   used_ms: 180_000,
 };
 
-const row = (block: "apps" | "games") => (
+const onOneRow = vi.fn();
+const row = (block: "apps" | "games", oneRow = false) => (
   <ul>
     <DetailedRow
       block={block}
@@ -52,6 +53,8 @@ const row = (block: "apps" | "games") => (
       tile={null}
       pct={50}
       nowPage={undefined}
+      oneRow={oneRow}
+      onOneRow={onOneRow}
     />
   </ul>
 );
@@ -64,7 +67,7 @@ describe("DetailedRow", () => {
     expect(screen.queryByRole("button")).toBeNull();
   });
 
-  it("opens an app to its window titles", async () => {
+  const shown = (oneRow = false) =>
     render(
       <DashboardViewProvider
         value={{
@@ -75,13 +78,30 @@ describe("DetailedRow", () => {
           detailed: true,
         }}
       >
-        {row("apps")}
+        {row("apps", oneRow)}
       </DashboardViewProvider>,
     );
+
+  it("opens an app to its window titles", async () => {
+    shown();
     fireEvent.click(screen.getByLabelText("Show window titles of Notepad"));
     expect(await screen.findByText("notes.txt")).toBeDefined();
     expect(
       screen.getByLabelText("Hide window titles of Notepad"),
     ).toBeDefined();
+  });
+
+  it("can be kept as one row, and listed again (F.1.14)", async () => {
+    shown();
+    fireEvent.click(screen.getByLabelText("Show window titles of Notepad"));
+    fireEvent.click(await screen.findByText("Show as one row"));
+    expect(onOneRow).toHaveBeenLastCalledWith(true);
+    cleanup();
+    shown(true);
+    expect(screen.queryByText("notes.txt")).toBeNull();
+    fireEvent.click(
+      screen.getByLabelText("List the window titles of Notepad again"),
+    );
+    expect(onOneRow).toHaveBeenLastCalledWith(false);
   });
 });
