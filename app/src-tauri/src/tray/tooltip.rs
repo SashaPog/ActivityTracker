@@ -215,6 +215,7 @@ mod tests {
             session: None,
             bg_watch: Vec::new(),
             bg_audio: Vec::new(),
+            playing: Vec::new(),
         };
         // 50 min + 1 min stored, 1 min live, 30 s pending.
         assert_eq!(
@@ -254,6 +255,7 @@ mod tests {
             session: None,
             bg_watch: Vec::new(),
             bg_audio: Vec::new(),
+            playing: Vec::new(),
         };
         let text = tooltip_in(&conn, &tz, Some(&snap), t + 5000, None).expect("tooltip");
         assert_eq!(text, "Today: 5 s used · now: Private time");

@@ -12,6 +12,8 @@ export interface TopRow {
    * initial (task 4.6.2). */
   tile: Tile;
   usedMs: number;
+  /** A game's played time. */
+  activeMs: number;
   /** Bar length, % of the largest row (at least 2 when not empty). */
   pct: number;
 }
@@ -74,8 +76,18 @@ export function topRows(
       letter,
       tile: topTile(e, letter),
       usedMs: e.used_ms,
+      activeMs: e.active_ms,
       pct,
     };
   });
   return { rows, more: Math.max(0, top.total - shown.length) };
+}
+
+/** The row with the most used time over several lists, or `null`. */
+export function mostUsed(tops: readonly (Top | null)[]): TopRow | null {
+  const rows = tops.flatMap((t) => topRows(t, 3).rows);
+  return rows.reduce<TopRow | null>(
+    (best, r) => (r.usedMs > (best?.usedMs ?? 0) ? r : best),
+    null,
+  );
 }

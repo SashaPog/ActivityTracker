@@ -20,7 +20,7 @@ pub use counted::{Block, Times, counted, used};
 pub use detail::{DetailEntry, DetailList, stats_block_detail};
 pub use live::{
     LiveBar, LiveBlocks, LiveChild, LiveDay, LiveNow, LiveOverlay, LiveRow, LiveSplit, LiveTotals,
-    NowLabel, live_overlay, live_overlay_with,
+    NowLabel, NowPlaying, live_overlay, live_overlay_with,
 };
 pub use range::{TimeRange, day_of, day_range, days_in, month_range, week_range};
 pub use strip::{StripBar, StripState, day_strip};

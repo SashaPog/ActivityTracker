@@ -227,6 +227,7 @@ mod tests {
             session: None,
             bg_watch: Vec::new(),
             bg_audio: Vec::new(),
+            playing: Vec::new(),
         };
         let json_of = |split| {
             let dto = live_dto_in(&conn, &tz, &snap, split).expect("dto");
@@ -248,7 +249,8 @@ mod tests {
                 "since_ms": t + 3000,
                 "pending_since_ms": t + 3000,
                 "row": {"block": "apps", "key": "private"},
-                "page": null
+                "page": null,
+                "playing": []
             })
         );
         assert_eq!(v["days"][0]["day"], json!("2026-12-09"));

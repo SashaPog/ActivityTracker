@@ -65,6 +65,13 @@ impl SideTrack {
         &self.recent
     }
 
+    /// What plays now: the source of the open segment, unless it went quiet
+    /// before `now_ms`.
+    fn playing(&self, now_ms: i64) -> Option<SampleKey> {
+        let open = self.merger.open()?;
+        (open.end_ms >= now_ms).then_some(open.key)
+    }
+
     /// The time before `t_ms` is stored and settled.
     fn forget_before(&mut self, t_ms: i64) {
         self.recent.retain(|&(_, end)| end > t_ms);
@@ -114,6 +121,12 @@ impl SideTracks {
         &self.audio
     }
 
+    /// What each layer plays at `now_ms`: the watched one first.
+    pub fn playing(&self, now_ms: i64) -> Vec<SampleKey> {
+        let tracks = [&self.watch, &self.audio];
+        tracks.iter().filter_map(|t| t.playing(now_ms)).collect()
+    }
+
     /// The track of a background layer; `None` for `main`.
     pub fn track(&mut self, layer: Layer) -> Option<&mut SideTrack> {
         match layer {
@@ -142,5 +155,39 @@ impl SideTracks {
     pub fn forget_before(&mut self, t_ms: i64) {
         self.watch.forget_before(t_ms);
         self.audio.forget_before(t_ms);
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use tracker_base::model::{AppId, State};
+
+    use super::*;
+
+    const T0: i64 = 1_000_000;
+
+    fn key(layer: Layer) -> SampleKey {
+        SampleKey {
+            layer,
+            state: State::Passive,
+            app_id: Some(AppId(1)),
+            title_id: None,
+            url_id: None,
+            site_id: None,
+            alias_id: None,
+            private: false,
+            away_reason: None,
+        }
+    }
+
+    #[test]
+    fn a_layer_plays_until_its_source_goes_quiet() {
+        let mut side = SideTracks::default();
+        let audio = key(Layer::BgAudio);
+        let track = side.track(Layer::BgAudio).expect("audio");
+        track.push(T0, audio, PassiveReason::AUDIO).expect("sample");
+        let end = track.recent().last().expect("span").1;
+        assert_eq!(side.playing(end), [audio]);
+        assert_eq!(side.playing(end + 1000), []);
     }
 }

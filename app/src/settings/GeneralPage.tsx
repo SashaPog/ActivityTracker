@@ -54,9 +54,40 @@ function SecondsRow() {
   );
 }
 
+/** Brings "How to read this page" back to the dashboard (DS.2.2). */
+function GuideRow() {
+  const { settings, change } = useSettingsStore();
+  const { error, save } = useSave();
+  if (settings === null) return null;
+  const shown = settings["ui.guide"];
+  return (
+    <div className="settings-action">
+      <div>
+        <span className="settings-label">How to read the dashboard</span>
+        <span className="settings-hint">
+          {shown
+            ? "The short guide is on the dashboard now."
+            : "The short guide from the first start."}
+        </span>
+      </div>
+      <button
+        type="button"
+        className="control"
+        disabled={shown}
+        onClick={() => {
+          save(change({ "ui.guide": true }));
+        }}
+      >
+        Show again
+      </button>
+      {error && <p className="error">{error}</p>}
+    </div>
+  );
+}
+
 /**
- * Settings → General: "Start with Windows" (task 3.8) and the dashboard's
- * "Show seconds" (task 4.10.1).
+ * Settings → General: "Start with Windows" (task 3.8), the dashboard's
+ * "Show seconds" (task 4.10.1) and its guide.
  */
 export function GeneralPage() {
   return (
@@ -64,6 +95,7 @@ export function GeneralPage() {
       <h2>General</h2>
       <AutostartRow />
       <SecondsRow />
+      <GuideRow />
     </section>
   );
 }

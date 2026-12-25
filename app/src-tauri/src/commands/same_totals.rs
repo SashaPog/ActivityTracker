@@ -131,6 +131,7 @@ fn snapshot(settled: i64, live: &[(i64, SampleKey, bool)]) -> LiveSnapshot {
         session: None,
         bg_watch: vec![(settled, at)],
         bg_audio: Vec::new(),
+        playing: Vec::new(),
     }
 }
 

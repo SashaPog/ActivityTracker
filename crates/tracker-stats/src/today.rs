@@ -249,6 +249,7 @@ mod tests {
             session: None,
             bg_watch: Vec::new(),
             bg_audio: Vec::new(),
+            playing: Vec::new(),
             current: Some(CurrentFocus {
                 key: key(chrome, Some(m_yt)),
                 since_ms: t(20),
@@ -333,6 +334,7 @@ mod tests {
             session: None,
             bg_watch: Vec::new(),
             bg_audio: Vec::new(),
+            playing: Vec::new(),
             current: Some(CurrentFocus {
                 key: key(chrome, Some(yt)),
                 since_ms: t(0),

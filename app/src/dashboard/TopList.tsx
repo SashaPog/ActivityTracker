@@ -3,7 +3,7 @@ import { formatDuration } from "../format";
 import { SiteTile } from "../site/SiteTile";
 import { NowPill, nowClass } from "./NowPill";
 import { topRows } from "./top";
-import { TOP_SITES } from "./cardQueries";
+import { TOP_ROWS } from "./cardQueries";
 
 /**
  * A block's top entries with bars scaled to the largest, and "+ N more"
@@ -15,14 +15,17 @@ export function TopList({
   noun,
   seconds,
   nowKey,
+  games = false,
 }: {
   top: Top | null;
   noun: string;
+  /** Games show the time played, not the time open. */
+  games?: boolean;
   seconds: boolean;
   /** The row in front (`TopEntry.id`), highlighted. */
   nowKey: string | null;
 }) {
-  const { rows, more } = topRows(top, TOP_SITES);
+  const { rows, more } = topRows(top, TOP_ROWS);
   if (rows.length === 0) return null;
   return (
     <>
@@ -36,7 +39,8 @@ export function TopList({
               </span>
               {r.id === nowKey && <NowPill />}
               <span className="top-time">
-                {formatDuration(r.usedMs, { seconds })}
+                {formatDuration(games ? r.activeMs : r.usedMs, { seconds })}
+                {games && <small> played</small>}
               </span>
             </div>
             <div className="top-bar">

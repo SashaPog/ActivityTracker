@@ -189,8 +189,8 @@ export interface NowText {
   stateLabel: string;
   /** Time with the same app (or alias, private time, desktop, away). */
   durationMs: number;
-  /** "last 40 s pending · no input", or `null`. */
-  pendingMs: number | null;
+  /** What plays beside the window in front. */
+  playing: { watched: boolean; name: string }[];
 }
 
 /** The "Now" bar for `live`, or `null` when nothing is in front. */
@@ -203,10 +203,10 @@ export function nowText(live: Live | null): NowText | null {
     state: now.state,
     stateLabel: STATE_LABELS[now.state],
     durationMs: Math.max(0, live.now_ms - now.since_ms),
-    pendingMs:
-      now.pending_since_ms === null
-        ? null
-        : Math.max(0, live.now_ms - now.pending_since_ms),
+    playing: now.playing.map((p) => ({
+      watched: p.watched,
+      name: p.site ?? nowLabelText(p.label),
+    })),
   };
 }
 

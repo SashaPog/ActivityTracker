@@ -292,7 +292,11 @@ row: NowRow | null,
 /**
  * The page in front (URL), only while the dashboard shows Detailed.
  */
-page: string | null, };
+page: string | null, 
+/**
+ * What plays in the background, the watched one first.
+ */
+playing: Array<NowPlaying>, };
 
 /**
  * Live time of one top entry of a block.
@@ -345,6 +349,19 @@ blocked_by: string | null, };
  * `NowLabel`, because its tuple variants cannot carry a `type` tag.
  */
 export type NowLabel = { "type": "app", name: string, } | { "type": "alias", name: string, } | { "type": "private" } | { "type": "desktop" } | { "type": "away", reason: AwayReason, };
+
+/**
+ * Something that plays beside the window in front, privacy-filtered.
+ */
+export type NowPlaying = { 
+/**
+ * A video that can be seen, else sound only.
+ */
+watched: boolean, label: NowLabel, 
+/**
+ * A browser's tab: its registrable domain.
+ */
+site: string | null, };
 
 /**
  * A dashboard row: its block and its key as the UI keys top entries.
@@ -440,6 +457,7 @@ export type Settings = {
 "day_start_hour": number,
 "dashboard.show_seconds": boolean,
 "dashboard.one_row": string[],
+"ui.guide": boolean,
 "afk.default_s": number,
 "afk.browser_s": number,
 "afk.game_s": number,

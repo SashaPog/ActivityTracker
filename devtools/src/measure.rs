@@ -143,6 +143,7 @@ fn snapshot(key: SampleKey, settled_ms: i64, live_ms: i64) -> LiveSnapshot {
         }],
         bg_watch: Vec::new(),
         bg_audio: Vec::new(),
+        playing: Vec::new(),
         current: Some(CurrentFocus { key, since_ms }),
         session: None,
         pending_since_ms: None,

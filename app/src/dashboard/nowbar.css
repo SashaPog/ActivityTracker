@@ -41,11 +41,18 @@
   font-variant-numeric: tabular-nums;
 }
 
-.now-pending {
+.now-playing {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-4);
   margin-left: auto;
-  color: var(--faint);
-  font-size: var(--font-size-fine);
-  font-variant-numeric: tabular-nums;
+  color: var(--muted);
+}
+
+.now-playing > span {
+  display: flex;
+  align-items: center;
+  gap: 6px;
 }
 
 .trouble {

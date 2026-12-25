@@ -2,11 +2,11 @@ import { useCallback } from "react";
 import { formatDuration } from "../format";
 import { nowText } from "./live";
 import { useLiveSelect } from "./useLive";
+import { icons } from "../shell/icons";
 
 /**
  * The live "Now" bar (task 3.5.1): what is in front, its state and for how
- * long, and the tentative tail while there is no input ("last 40 s
- * pending · no input"), which turns into AFK at the threshold.
+ * long, and on the right what plays in the background (DS.2.2).
  */
 export function NowBar() {
   const t = useLiveSelect(useCallback((s) => nowText(s.live), []));
@@ -26,13 +26,18 @@ export function NowBar() {
       <span className="now-duration">
         {formatDuration(t.durationMs, { seconds: true })}
       </span>
-      {t.pendingMs !== null && (
-        <span
-          className="now-pending"
-          title="Without input this time turns into AFK at the threshold."
-        >
-          last {formatDuration(t.pendingMs, { seconds: true })} pending · no
-          input
+      {t.playing.length > 0 && (
+        <span className="now-playing">
+          {t.playing.map((p) => (
+            <span
+              key={String(p.watched)}
+              title={p.watched ? "Watching" : "Listening"}
+              aria-label={`${p.watched ? "Watching" : "Listening"} ${p.name}`}
+            >
+              {p.watched ? icons.watch : icons.listen}
+              {p.name}
+            </span>
+          ))}
         </span>
       )}
     </section>

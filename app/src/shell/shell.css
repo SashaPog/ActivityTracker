@@ -281,3 +281,14 @@ select.control {
 .control:disabled {
   color: var(--disabled);
 }
+
+.control.primary,
+.control.primary:hover:not(:disabled) {
+  border-color: var(--key);
+  background: var(--key);
+  color: var(--key-text);
+}
+
+.control.primary:hover:not(:disabled) {
+  background: var(--key-hover);
+}

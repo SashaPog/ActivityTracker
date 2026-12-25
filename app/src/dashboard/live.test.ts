@@ -223,7 +223,7 @@ describe("queryUntil and fits", () => {
 describe("nowText", () => {
   const base = live(D, D + 100 * SEC, {});
 
-  it("names the app, its state and time, and the pending tail", () => {
+  it("names the app, its state and time", () => {
     const t = nowText({
       ...base,
       now: {
@@ -234,6 +234,14 @@ describe("nowText", () => {
         pending_since_ms: D + 60 * SEC,
         row: null,
         page: null,
+        playing: [
+          { watched: false, label: { type: "app", name: "Music" }, site: null },
+          {
+            watched: true,
+            label: { type: "app", name: "Google Chrome" },
+            site: "youtube.com",
+          },
+        ],
       },
     });
     expect(t).toEqual({
@@ -242,7 +250,10 @@ describe("nowText", () => {
       state: "active",
       stateLabel: "Active",
       durationMs: 100 * SEC,
-      pendingMs: 40 * SEC,
+      playing: [
+        { watched: false, name: "Music" },
+        { watched: true, name: "youtube.com" },
+      ],
     });
   });
 
@@ -258,6 +269,7 @@ describe("nowText", () => {
           pending_since_ms: null,
           row: null,
           page: null,
+          playing: [],
         },
       })?.label;
     expect(label({ type: "private" })).toBe("Private time");
@@ -280,6 +292,7 @@ describe("nowText", () => {
           pending_since_ms: null,
           row: null,
           page: null,
+          playing: [],
         },
       })?.site;
     expect(site({ type: "app", name: "Google Chrome" })).toBe("youtube.com");
@@ -501,6 +514,7 @@ describe("nowRow (task 4.10.4)", () => {
     pending_since_ms: null,
     row: r,
     page: "https://youtube.com/watch?v=1",
+    playing: [],
   });
 
   it("names the row and page in front on Today only", () => {

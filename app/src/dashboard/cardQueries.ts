@@ -22,8 +22,8 @@ import {
 } from "./withLive";
 import type { CardQuery } from "./useCardStats";
 
-/** Sites listed in the Browser block (task 4.6, mockup). */
-export const TOP_SITES = 4;
+/** Entries a block lists in Compact (SPEC §9.2). */
+export const TOP_ROWS = 3;
 
 /** Asks that run at the same time with the same arguments are one ask. */
 const inFlight = new Map<string, Promise<unknown>>();
@@ -62,16 +62,25 @@ export function blockQuery(block: Block): CardQuery<Blocks, ShownBlockTotals> {
   };
 }
 
-/** The Browser block's top sites, and the one in front if it is listed. */
-export const sitesQuery: CardQuery<Top, { top: Top; current: string | null }> =
-  {
-    fetch: (range, until) =>
-      once("sites", range, until, () =>
-        statsTop(range, "browser", TOP_SITES, until),
-      ),
-    rangeTo: (t) => t.range.to_ms,
-    combine: (top, live) => topWithLive(top, live, "browser"),
-  };
+type TopQuery = CardQuery<Top, { top: Top; current: string | null }>;
+
+const topQuery = (block: Block): TopQuery => ({
+  fetch: (range, until) =>
+    once(`top:${block}`, range, until, () =>
+      statsTop(range, block, TOP_ROWS, until),
+    ),
+  rangeTo: (t) => t.range.to_ms,
+  combine: (top, live) => topWithLive(top, live, block),
+});
+
+const TOP_QUERIES = {
+  browser: topQuery("browser"),
+  games: topQuery("games"),
+  apps: topQuery("apps"),
+};
+
+/** A block's top entries, asked once for its list and the summary. */
+export const blockTopQuery = (block: Block): TopQuery => TOP_QUERIES[block];
 
 export const stripsQuery: CardQuery<Strips, DayStrip[]> = {
   fetch: (range, until) =>

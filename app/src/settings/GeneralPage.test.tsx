@@ -24,7 +24,10 @@ vi.mock("../api", async (importActual) => ({
 }));
 
 beforeEach(() => {
-  mocks.settingsGet.mockResolvedValue({ "dashboard.show_seconds": true });
+  mocks.settingsGet.mockResolvedValue({
+    "dashboard.show_seconds": true,
+    "ui.guide": false,
+  });
   mocks.settingsSet.mockResolvedValue(undefined);
   mocks.autostartGet.mockResolvedValue({ available: true, enabled: false });
   mocks.autostartSet.mockResolvedValue(undefined);
@@ -53,6 +56,18 @@ describe("GeneralPage", () => {
     });
     await vi.waitFor(() => {
       expect(seconds.checked).toBe(false);
+    });
+  });
+
+  it("brings the dashboard's guide back", async () => {
+    page();
+    const again = await screen.findByRole<HTMLButtonElement>("button", {
+      name: "Show again",
+    });
+    fireEvent.click(again);
+    expect(mocks.settingsSet).toHaveBeenCalledWith({ "ui.guide": true });
+    await vi.waitFor(() => {
+      expect(again.disabled).toBe(true);
     });
   });
 

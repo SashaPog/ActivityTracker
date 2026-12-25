@@ -18,41 +18,152 @@
   font-variant-numeric: tabular-nums;
 }
 
-/* Summary card */
+/* Summary */
 
 .summary {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: var(--space-7);
+  container-type: inline-size;
   padding: 26px var(--space-6) var(--space-7);
 }
 
-.summary-total {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-1);
-  min-width: 180px;
+.summary h2 {
+  margin: 0;
+  font-family: var(--font-display);
+  font-size: var(--font-size-heading);
+  font-weight: 500;
+  color: var(--muted);
 }
 
-/* Shrinks with the card so a long live time never wraps (task 3.10.1). */
-.summary {
-  container-type: inline-size;
-}
-
-.summary-total .big {
+/* Shrinks with the section so a long live time never wraps (task 3.10.1). */
+.lead-num {
+  margin: 2px 0 14px;
+  font-family: var(--font-display);
   font-size: min(var(--font-size-summary), 11cqi);
   font-weight: 600;
+  font-variant-numeric: tabular-nums;
   line-height: 1.15;
   letter-spacing: -0.02em;
   color: var(--text-strong);
 }
 
-.summary-states {
-  flex: 1 1 360px;
+.lead-num small {
+  font-size: var(--font-size-title);
+  font-weight: 400;
+  letter-spacing: 0;
+  color: var(--muted);
+}
+
+.most {
+  margin: -8px 0 var(--space-4);
+  font-size: var(--font-size-label);
+  color: var(--muted);
+}
+
+.most b {
+  font-weight: 400;
+  color: var(--text-strong);
+}
+
+/* The states of used time; a row lights up like any other. */
+.sum {
+  width: calc(100% + 20px);
+  margin: 0 -10px;
+  border-collapse: collapse;
+  font-size: var(--font-size-label);
+  font-variant-numeric: tabular-nums;
+}
+
+.sum :is(th, td) {
+  padding: 6px 0;
+  font-weight: 400;
+  text-align: right;
+  white-space: nowrap;
+}
+
+.sum th {
+  padding-left: 10px;
+  text-align: left;
+  border-radius: var(--radius-row) 0 0 var(--radius-row);
+}
+
+.sum th .swatch {
+  display: inline-block;
+  margin-right: 10px;
+}
+
+.sum small {
+  display: block;
+  padding-left: 20px;
+  font-size: var(--font-size-fine);
+  color: var(--muted);
+}
+
+.sum .sum-bar {
+  width: 100%;
+  padding-left: var(--space-6);
+}
+
+.sum-bar span {
+  display: block;
+  min-width: 2px;
+  height: 6px;
+  border-radius: var(--radius-swatch);
+}
+
+.sum td:nth-child(3) {
+  padding-left: var(--space-4);
+}
+
+.sum td.sum-pct {
+  padding: 6px 10px 6px var(--space-4);
+  color: var(--muted);
+  border-radius: 0 var(--radius-row) var(--radius-row) 0;
+}
+
+.sum tr:hover > * {
+  background-color: var(--hover);
+}
+
+.not-counted {
+  margin: var(--space-3) 0 0;
+  font-size: var(--font-size-fine);
+  color: var(--faint);
+}
+
+/* "How to read this page" */
+
+.guide {
+  padding: 26px var(--space-6) var(--space-7);
+}
+
+.guide-head {
   display: flex;
-  flex-direction: column;
-  gap: 14px;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+}
+
+.guide-head h2 {
+  margin: 0;
+  font-family: var(--font-display);
+  font-size: var(--font-size-heading);
+  font-weight: 500;
+}
+
+.guide-parts {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+  gap: var(--space-6);
+  margin-top: var(--space-4);
+}
+
+.guide-parts b {
+  font-weight: 500;
+}
+
+.guide-parts p {
+  margin: var(--space-1) 0 0;
+  font-size: var(--font-size-label);
+  color: var(--muted);
 }
 
 .state-bar {
@@ -70,42 +181,6 @@
 
 .state-bar .seg {
   flex-basis: 0;
-}
-
-/* Time and % never split; when narrow, whole entries wrap alike. */
-.legend {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--space-3) var(--space-6);
-  list-style: none;
-  margin: 0;
-  padding: 0;
-}
-
-.legend li {
-  flex: 1 1 0;
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-}
-
-.legend-name {
-  display: flex;
-  align-items: center;
-  gap: var(--space-2);
-  font-size: var(--font-size-label);
-  color: var(--text-secondary);
-}
-
-.legend-value {
-  white-space: nowrap;
-  font-size: var(--font-size-heading);
-  font-variant-numeric: tabular-nums;
-}
-
-.legend-value .pct {
-  color: var(--muted);
-  font-weight: 400;
 }
 
 .swatch {

@@ -30,7 +30,11 @@ const BUSY_TIMEOUT: Duration = Duration::from_millis(2000);
 pub fn open(path: &Path) -> Result<Connection> {
     let mut conn = Connection::open(path)?;
     configure(&conn)?;
+    let new = schema_version(&conn)? == 0;
     migrate(&mut conn)?;
+    if new {
+        crate::settings::seed_new_database(&conn)?;
+    }
     refresh_kinds(&conn)?;
     Ok(conn)
 }
@@ -116,6 +120,30 @@ mod tests {
             |r| r.get(0),
         )
         .expect("count")
+    }
+
+    /// DS.2.2: a new install shows no seconds; a database that exists keeps
+    /// what it had, saved or not.
+    #[test]
+    fn only_a_new_database_starts_without_seconds() {
+        use crate::settings::DASHBOARD_SHOW_SECONDS as SECONDS;
+        let dir = temp_dir("seconds");
+        let path = dir.join("tracker.db");
+        let conn = open(&path).expect("new");
+        assert!(!SECONDS.read(&conn).expect("read"));
+
+        SECONDS.write(&conn, true).expect("saved by the user");
+        drop(conn);
+        let conn = open(&path).expect("again");
+        assert!(SECONDS.read(&conn).expect("read"));
+
+        conn.execute("DELETE FROM settings", [])
+            .expect("never saved");
+        drop(conn);
+        let conn = open(&path).expect("upgrade");
+        assert!(SECONDS.read(&conn).expect("read"));
+        drop(conn);
+        std::fs::remove_dir_all(&dir).expect("cleanup");
     }
 
     #[test]
@@ -229,17 +257,21 @@ mod tests {
         assert_eq!(sync, 1);
     }
 
+    /// A fresh folder of its own; the test removes it.
+    fn temp_dir(tag: &str) -> std::path::PathBuf {
+        let nanos = std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)
+            .expect("time")
+            .as_nanos();
+        let name = format!("tracker-schema-{tag}-{}-{nanos}", std::process::id());
+        let dir = std::env::temp_dir().join(name);
+        std::fs::create_dir_all(&dir).expect("mkdir");
+        dir
+    }
+
     #[test]
     fn file_db_uses_wal_and_reopens_cleanly() {
-        let dir = std::env::temp_dir().join(format!(
-            "tracker-schema-test-{}-{}",
-            std::process::id(),
-            std::time::SystemTime::now()
-                .duration_since(std::time::UNIX_EPOCH)
-                .expect("time")
-                .as_nanos()
-        ));
-        std::fs::create_dir_all(&dir).expect("mkdir");
+        let dir = temp_dir("wal");
         let path = dir.join("tracker.db");
         {
             let conn = open(&path).expect("open");

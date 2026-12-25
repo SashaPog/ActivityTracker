@@ -23,6 +23,7 @@ pub static SETTINGS: &[&dyn AnySetting] = &[
     &DAY_START_HOUR,
     &DASHBOARD_SHOW_SECONDS,
     &DASHBOARD_ONE_ROW,
+    &UI_GUIDE,
     &AFK_DEFAULT_S,
     &AFK_BROWSER_S,
     &AFK_GAME_S,
@@ -94,6 +95,23 @@ pub static DASHBOARD_SHOW_SECONDS: Setting<bool> = Setting {
     default: || true,
     check: any,
 };
+
+/// "How to read this page" shows on top of the dashboard, until "Got it"
+/// (DS.2.2).
+pub static UI_GUIDE: Setting<bool> = Setting {
+    key: "ui.guide",
+    module: CORE,
+    writer: Writer::Ui,
+    default: || true,
+    check: any,
+};
+
+/// What a database made now starts with, where that is not the default an
+/// older one keeps: no seconds on the dashboard (DS.2.2, SPEC §9.1).
+pub(crate) fn seed_new_database(conn: &Connection) -> Result<()> {
+    DASHBOARD_SHOW_SECONDS.write(conn, false)?;
+    Ok(())
+}
 
 /// The top entries (`app:3`, `site:youtube.com`) that Detailed shows as one
 /// row, without their titles or pages (task F.1.14). What is recorded does

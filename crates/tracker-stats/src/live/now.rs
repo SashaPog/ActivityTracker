@@ -2,7 +2,7 @@
 
 use rusqlite::{Connection, OptionalExtension};
 use tracker_base::live::LiveSnapshot;
-use tracker_base::model::{AwayReason, SampleKey, State};
+use tracker_base::model::{AwayReason, Layer, SampleKey, State};
 use tracker_store::Result;
 
 use super::LiveSplit;
@@ -18,6 +18,17 @@ pub enum NowLabel {
     Private,
     Desktop,
     Away(AwayReason),
+}
+
+/// Something that plays beside the window in front (DS.2.2), privacy-filtered
+/// as the front is.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct NowPlaying {
+    /// A video that can be seen (`bg_watch`), else sound only.
+    pub watched: bool,
+    pub label: NowLabel,
+    /// A browser's tab: its registrable domain.
+    pub site: Option<String>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -37,6 +48,8 @@ pub struct LiveNow {
     /// The page in front (its normalized URL), only when pages are asked
     /// for (Detailed) and never for alias or private time.
     pub page: Option<String>,
+    /// What plays in the background, the watched one first.
+    pub playing: Vec<NowPlaying>,
 }
 
 fn now_label(conn: &Connection, key: &SampleKey) -> Result<NowLabel> {
@@ -134,6 +147,19 @@ fn now_page(
     }
 }
 
+fn now_playing(conn: &Connection, key: &SampleKey) -> Result<NowPlaying> {
+    let label = now_label(conn, key)?;
+    let site = match label {
+        NowLabel::App(_) => now_site(conn, key)?,
+        _ => None,
+    };
+    Ok(NowPlaying {
+        watched: key.layer == Layer::BgWatch,
+        label,
+        site,
+    })
+}
+
 pub(super) fn live_now(
     names: &mut Names<'_>,
     snap: &LiveSnapshot,
@@ -157,5 +183,10 @@ pub(super) fn live_now(
         pending_since_ms: snap.pending_since_ms,
         row,
         page,
+        playing: snap
+            .playing
+            .iter()
+            .map(|k| now_playing(names.conn, k))
+            .collect::<Result<_>>()?,
     }))
 }

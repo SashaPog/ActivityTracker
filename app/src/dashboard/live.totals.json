@@ -150,6 +150,7 @@
         },
         "page": null,
         "pending_since_ms": null,
+        "playing": [],
         "row": {
           "block": "browser",
           "key": "site:youtube.com"
@@ -313,6 +314,7 @@
         },
         "page": null,
         "pending_since_ms": null,
+        "playing": [],
         "row": {
           "block": "apps",
           "key": "app:1"
@@ -541,6 +543,7 @@
         },
         "page": null,
         "pending_since_ms": null,
+        "playing": [],
         "row": {
           "block": "browser",
           "key": "site:youtube.com"

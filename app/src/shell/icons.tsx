@@ -19,6 +19,19 @@ function Icon({ size = 18, children }: { size?: number; children: ReactNode }) {
 }
 
 export const icons = {
+  watch: (
+    <Icon size={15}>
+      <path d="M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12z" />
+      <circle cx="12" cy="12" r="3" />
+    </Icon>
+  ),
+  listen: (
+    <Icon size={15}>
+      <path d="M9 18V5l12-2v13" />
+      <circle cx="6" cy="18" r="3" />
+      <circle cx="18" cy="16" r="3" />
+    </Icon>
+  ),
   dashboard: (
     <Icon>
       <rect x="3" y="3" width="7" height="9" rx="1.5" />

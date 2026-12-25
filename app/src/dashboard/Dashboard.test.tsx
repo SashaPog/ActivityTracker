@@ -1,5 +1,12 @@
 // @vitest-environment jsdom
-import { act, cleanup, render, screen, waitFor } from "@testing-library/react";
+import {
+  act,
+  cleanup,
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+} from "@testing-library/react";
 import {
   afterEach,
   beforeEach,
@@ -36,6 +43,7 @@ interface Db {
   sendLive: null | ((l: unknown) => void);
   detailFlag: Mock<(on: boolean) => void>;
   blockRenders: string[];
+  saved: unknown[];
   /** An api function that answers with what `value` gives, or fails. */
   answer: <T>(value: () => T) => Mock<() => Promise<T>>;
 }
@@ -52,6 +60,7 @@ const db = vi.hoisted((): Db => {
     sendLive: null,
     detailFlag: vi.fn(),
     blockRenders: [],
+    saved: [],
     answer: (value) =>
       vi.fn(() =>
         state.fail ? Promise.reject(state.fail) : Promise.resolve(value()),
@@ -65,6 +74,10 @@ vi.mock("../api", async (importActual) => ({
   statsSummary: db.answer(() => db.summary),
   statsBlocks: db.answer(() => db.blocks),
   statsTop: db.answer(() => db.top),
+  settingsSet: (changes: unknown) => {
+    db.saved.push(changes);
+    return Promise.resolve();
+  },
   statsStrips: db.answer(() => ({ range, days: db.strips })),
   statsBackground: db.answer(() => db.background),
   statsBlockDetail: () => new Promise(() => undefined),
@@ -140,6 +153,7 @@ beforeEach(() => {
   db.modules = [];
   db.sendLive = null;
   db.blockRenders = [];
+  db.saved = [];
 });
 afterEach(() => {
   cleanup();
@@ -150,9 +164,9 @@ describe("Dashboard", () => {
   it("shows the summary, the three blocks and the away time", async () => {
     show();
     const summary = await screen.findByLabelText("Summary");
-    expect(text(summary)).toContain("Used today");
+    expect(text(summary)).toContain("At the PC today");
     expect(text(summary)).toContain("1 h 30 min 0 s");
-    expect(text(summary)).toContain("Away 30 min 0 s, not counted");
+    expect(text(summary)).toContain("Not counted: 30 min 0 s");
     const blocks = await screen.findByLabelText("Blocks");
     await waitFor(() => {
       for (const name of ["Browser", "Games", "Apps"]) {
@@ -161,10 +175,10 @@ describe("Dashboard", () => {
     });
   });
 
-  it('says "Used", not "Used today", for another day', async () => {
+  it('says "this day", not "today", for another day', async () => {
     show({ isCurrent: false });
     const summary = await screen.findByLabelText("Summary");
-    expect(text(summary)).toContain("Used");
+    expect(text(summary)).toContain("At the PC this day");
     expect(text(summary)).not.toContain("today");
   });
 
@@ -235,6 +249,73 @@ describe("Dashboard", () => {
   });
 });
 
+describe("The parts of the dashboard (DS.2.2)", () => {
+  const entry = (id: string, name: string, ms: number): TopEntry => ({
+    id,
+    key: { type: "app", id: Number(id.slice(4)) },
+    name,
+    exe_name: null,
+    ...times(ms),
+  });
+  const four = [
+    entry("app:1", "Editor", 50 * MIN),
+    entry("app:2", "Chat", 20 * MIN),
+    entry("app:3", "Mail", 10 * MIN),
+    entry("app:4", "Notes", 5 * MIN),
+  ];
+
+  it("lists the top 3 in every block, with what is left out", async () => {
+    db.top = { range, entries: four, total: 4 };
+    show();
+    const blocks = await screen.findByLabelText("Blocks");
+    await waitFor(() => {
+      expect(text(blocks)).toContain("+ 1 more apps");
+    });
+    expect(text(blocks)).toContain("+ 1 more games");
+    expect(text(blocks)).toContain("+ 1 more sites");
+    expect(text(blocks)).not.toContain("Notes");
+  });
+
+  it("names what most of the time went to, above the states", async () => {
+    db.top = { range, entries: four, total: 4 };
+    show();
+    const summary = await screen.findByLabelText("Summary");
+    await waitFor(() => {
+      expect(text(summary)).toContain("Most of it: Editor, 50 min 0 s");
+    });
+    const rows = [...summary.querySelectorAll("tr")].map((r) => text(r));
+    expect(rows).toEqual([
+      "Activeyou typed or used the mouse1 h 30 min 0 s100%",
+      "Passivea video or a call, hands off0 s0%",
+      "AFKleft open, nobody there0 s0%",
+    ]);
+  });
+
+  it('shows "How to read this page" until "Got it"', async () => {
+    db.settings = { ...db.settings, "ui.guide": true };
+    show();
+    fireEvent.click(await screen.findByText("Got it"));
+    expect(screen.queryByLabelText("How to read this page")).toBeNull();
+    expect(db.saved).toEqual([{ "ui.guide": false }]);
+  });
+
+  it("names on the Now bar what plays in the background", async () => {
+    show();
+    const live = liveWith({ active_ms: 1000 });
+    if (live.now) {
+      live.now.playing = [
+        { watched: false, label: { type: "app", name: "Spotify" }, site: null },
+      ];
+    }
+    await screen.findByLabelText("Summary");
+    await act(async () => {
+      db.sendLive?.(live);
+      await Promise.resolve();
+    });
+    expect(await screen.findByLabelText("Listening Spotify")).toBeTruthy();
+  });
+});
+
 const liveWith = (apps: Partial<LiveTotals>): Live => {
   const zero: LiveTotals = {
     active_ms: 0,
@@ -266,6 +347,7 @@ const liveWith = (apps: Partial<LiveTotals>): Live => {
       since_ms: 0,
       pending_since_ms: null,
       site: null,
+      playing: [],
     } as unknown as Live["now"],
     trouble: null,
   };

@@ -7,7 +7,7 @@ use tracker_base::model::{AwayReason, State};
 use tracker_stats::Block;
 use tracker_stats::{
     Background as LiveBackground, LiveBar, LiveBlocks, LiveChild, LiveDay, LiveNow, LiveOverlay,
-    LiveRow, LiveTotals, NowLabel, TimeRange,
+    LiveRow, LiveTotals, NowLabel, NowPlaying, TimeRange,
 };
 
 use crate::commands::{StripBarDto, StripStateDto};
@@ -97,6 +97,29 @@ pub struct LiveNowDto {
     pub row: Option<NowRowDto>,
     /// The page in front (URL), only while the dashboard shows Detailed.
     pub page: Option<String>,
+    /// What plays in the background, the watched one first.
+    pub playing: Vec<NowPlayingDto>,
+}
+
+/// Something that plays beside the window in front, privacy-filtered.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+#[cfg_attr(test, derive(ts_rs::TS), ts(rename = "NowPlaying"))]
+pub struct NowPlayingDto {
+    /// A video that can be seen, else sound only.
+    pub watched: bool,
+    pub label: NowLabelDto,
+    /// A browser's tab: its registrable domain.
+    pub site: Option<String>,
+}
+
+impl From<NowPlaying> for NowPlayingDto {
+    fn from(p: NowPlaying) -> Self {
+        Self {
+            watched: p.watched,
+            label: p.label.into(),
+            site: p.site,
+        }
+    }
 }
 
 /// A dashboard row: its block and its key as the UI keys top entries.
@@ -117,6 +140,7 @@ impl From<LiveNow> for LiveNowDto {
             pending_since_ms: n.pending_since_ms,
             row: n.row.map(|(block, key)| NowRowDto { block, key }),
             page: n.page,
+            playing: n.playing.into_iter().map(Into::into).collect(),
         }
     }
 }

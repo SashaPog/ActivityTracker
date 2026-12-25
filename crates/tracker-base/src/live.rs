@@ -46,6 +46,9 @@ pub struct LiveSnapshot {
     /// end)` (task 5.6.1).
     pub bg_watch: Vec<(i64, i64)>,
     pub bg_audio: Vec<(i64, i64)>,
+    /// What plays beside the window in front now, the watched one first; the
+    /// layer of a key says which it is (DS.2.2).
+    pub playing: Vec<SampleKey>,
     pub current: Option<CurrentFocus>,
     /// The current focus's session chain (task 3.12.1): its runs since the
     /// last Away, for the overlay's session rule.

@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
-import { liveSetDetail, settingsGet, type DayKey } from "../api";
+import { liveSetDetail, settingsGet, settingsSet, type DayKey } from "../api";
 import { MANIFESTS } from "../modules";
 import type { RangeKind } from "../range";
 import type { DashboardArea } from "../shell/manifest";
@@ -7,6 +7,7 @@ import { useModules } from "../shell/ModulesContext";
 import { dashboardCards } from "../shell/modules";
 import type { DetailLevel } from "../shell/TopBar";
 import { DashboardViewProvider } from "./DashboardView";
+import { Guide } from "./Guide";
 import { NowBar } from "./NowBar";
 import { TroubleBanner } from "./TroubleBanner";
 import { LiveProvider } from "./useLive";
@@ -15,21 +16,23 @@ import "./blocks.css";
 import "./timeline.css";
 import "./nowbar.css";
 
-/** The areas in order; in Detailed the timeline comes before the blocks. */
-function areasOf(detailed: boolean): DashboardArea[] {
-  return detailed
-    ? ["summary", "timeline", "blocks", "after"]
-    : ["summary", "blocks", "timeline", "after"];
-}
+/** The areas in order. */
+const AREAS: DashboardArea[] = ["summary", "timeline", "blocks", "after"];
 
-/** Settings → General → "Show seconds" (task 4.10.1, default on). */
-function useShowSeconds(): boolean {
-  const [seconds, setSeconds] = useState(true);
+/**
+ * What the dashboard takes from the settings: "Show seconds" (task 4.10.1)
+ * and whether "How to read this page" still shows.
+ */
+function useDashboardSettings() {
+  const [seconds, setSeconds] = useState(false);
+  const [guide, setGuide] = useState(false);
   useEffect(() => {
     let cancelled = false;
     settingsGet().then(
       (s) => {
-        if (!cancelled) setSeconds(s["dashboard.show_seconds"]);
+        if (cancelled) return;
+        setSeconds(s["dashboard.show_seconds"]);
+        setGuide(s["ui.guide"]);
       },
       () => undefined,
     );
@@ -37,7 +40,11 @@ function useShowSeconds(): boolean {
       cancelled = true;
     };
   }, []);
-  return seconds;
+  const dismissGuide = () => {
+    setGuide(false);
+    void settingsSet({ "ui.guide": false }).catch(() => undefined);
+  };
+  return { seconds, guide, dismissGuide };
 }
 
 /** Live time per page only while Detailed is shown (task 4.10). */
@@ -66,7 +73,7 @@ export function Dashboard(props: {
   const { kind, day, isCurrent, level } = props;
   const detailed = level === "detailed";
   useDetailFlag(detailed);
-  const seconds = useShowSeconds();
+  const { seconds, guide, dismissGuide } = useDashboardSettings();
   const isToday = isCurrent && kind === "day";
   const view = useMemo(
     () => ({ kind, day, isToday, seconds, detailed }),
@@ -76,6 +83,7 @@ export function Dashboard(props: {
     <LiveProvider>
       <DashboardViewProvider value={view}>
         <TroubleBanner />
+        {guide && <Guide onDone={dismissGuide} />}
         {isCurrent && <NowBar />}
         <Areas detailed={detailed} />
       </DashboardViewProvider>
@@ -85,7 +93,7 @@ export function Dashboard(props: {
 
 function Areas({ detailed }: { detailed: boolean }) {
   const { modules } = useModules();
-  return areasOf(detailed).map((area) => {
+  return AREAS.map((area) => {
     const cards = dashboardCards(MANIFESTS, modules, area);
     if (cards.length === 0) return null;
     const items = cards.map(({ id, Card, off }) => <Card key={id} off={off} />);

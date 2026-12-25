@@ -27,7 +27,7 @@ mod rows;
 
 use names::Names;
 use now::live_now;
-pub use now::{LiveNow, NowLabel};
+pub use now::{LiveNow, NowLabel, NowPlaying};
 
 /// The live time spans at most a few seconds (or the pending stretch, up to
 /// the 30 min pending cap) and so at most two days; three is a safe cap.
@@ -318,6 +318,7 @@ mod tests {
             session: None,
             bg_watch: Vec::new(),
             bg_audio: Vec::new(),
+            playing: Vec::new(),
             pending_since_ms: None,
         }
     }
@@ -681,5 +682,35 @@ mod tests {
         let mut alias = tab;
         alias.alias_id = Some(AliasId(1));
         assert_eq!(site(alias), None);
+    }
+
+    /// DS.2.2: what plays in the background is named like the front, so an
+    /// alias or private time never shows what is behind it.
+    #[test]
+    fn what_plays_in_the_background_is_named_through_privacy() {
+        let (conn, code, _, _, alias) = db();
+        let layered = |layer, k: SampleKey| SampleKey { layer, ..k };
+        let video = key(State::Passive, Some(code));
+        let hidden = SampleKey {
+            alias_id: Some(AliasId(alias)),
+            ..key(State::Passive, Some(code))
+        };
+        let mut s = snap(Vec::new(), Some(key(State::Active, Some(code))));
+        s.playing = vec![
+            layered(Layer::BgWatch, video),
+            layered(Layer::BgAudio, hidden),
+        ];
+        let live = live_overlay(&conn, &tz(), 4, &s).expect("live");
+        let playing = live.now.expect("front").playing;
+        assert_eq!(
+            playing
+                .iter()
+                .map(|p| (p.watched, p.label.clone()))
+                .collect::<Vec<_>>(),
+            [
+                (true, NowLabel::App("VS Code".into())),
+                (false, NowLabel::Alias("Reading".into()))
+            ]
+        );
     }
 }

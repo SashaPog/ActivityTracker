@@ -304,6 +304,7 @@ impl LiveView {
             pieces: pieces(held, at),
             bg_watch: recent(held.side.watch(), at.settled_ms),
             bg_audio: recent(held.side.audio(), at.settled_ms),
+            playing: held.side.playing(at.now_ms),
             current: focus.map(|f| CurrentFocus {
                 key: f.key,
                 since_ms: f.since_ms,

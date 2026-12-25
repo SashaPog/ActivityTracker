@@ -110,6 +110,9 @@
   --track-strong: #666a73; /* row bars */
   --no-data-hatch: #41444c;
   --hover: rgb(255 255 255 / 8%); /* whatever is under the mouse */
+  --key: #f1f2f4; /* the main button */
+  --key-hover: #ffffff;
+  --key-text: #18191b;
 
   /* Text */
   --text-secondary: #d9dbe0;

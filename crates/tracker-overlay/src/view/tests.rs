@@ -110,6 +110,7 @@ fn snap(t: i64, live: i64, k: SampleKey, pending: bool, since: i64) -> LiveSnaps
         session: None,
         bg_watch: Vec::new(),
         bg_audio: Vec::new(),
+        playing: Vec::new(),
     }
 }
 
@@ -626,6 +627,7 @@ fn overlay_popup_and_dashboard_totals_agree() {
         session: None,
         bg_watch: Vec::new(),
         bg_audio: Vec::new(),
+        playing: Vec::new(),
         pending_since_ms: Some(t(907)),
     };
     let o = overlay_data(&conn, &tz, &snap, None, &mut StoredCache::default()).expect("overlay");

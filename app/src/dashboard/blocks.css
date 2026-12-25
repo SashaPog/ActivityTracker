@@ -106,6 +106,12 @@
 .top-time {
   flex: none;
   white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+
+.top-time small {
+  font-size: var(--font-size-fine);
+  color: var(--muted);
 }
 
 .top-bar {

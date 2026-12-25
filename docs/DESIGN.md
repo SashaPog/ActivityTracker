@@ -22,9 +22,9 @@ The rules of the main window. `docs/design/ds1/` shows them as a clickable proto
 
 **Under the mouse** everything clickable and every row gets `--hover`; what is chosen stays lit. Buttons and segmented controls have a 10px radius and no frame until the mouse is over them (fields one types in keep it); rows 8px. Keyboard focus keeps the `--accent` ring.
 
-**What happens now.** The Now bar: dot, "Now", the app, the state as a plain word, the time; on the right what plays in the background, with an icon *(DS.2.2)*. The row in front: name and time in `--now-text`, bar in `--now`, the word NOW with a pulsing dot (still with `prefers-reduced-motion`); no tint, stripe or glow.
+**What happens now.** The Now bar: dot, "Now", the app, the state as a plain word, the time; on the right what plays in the background, with an icon. The row in front: name and time in `--now-text`, bar in `--now`, the word NOW with a pulsing dot (still with `prefers-reduced-motion`); no tint, stripe or glow.
 
-**States in plain words** *(DS.2.2)*. "you typed or used the mouse", "a video or a call, hands off", "left open, nobody there". AFK is hatched on Ledger's rail *(DS.2.3)* and on the timeline, so color is not the only sign.
+**States in plain words.** "you typed or used the mouse", "a video or a call, hands off", "left open, nobody there". AFK is hatched on Ledger's rail *(DS.2.3)* and on the timeline, so color is not the only sign.
 
 **Window sizes** *(DS.2.3; owner, Dec 22: no unused space in a wide window)*. Width of the window, not of the screen; the smallest is 800, a new window is 1100.
 
@@ -60,6 +60,7 @@ Dark only for now (`color-scheme: dark`). A light theme that follows the system 
 | `--track-strong` | `#666a73` | — | row bars |
 | `--no-data-hatch` | `#41444c` | `#2b303c` | stripes over `--track`: no data on the day strip |
 | `--hover` | white 8 % | — | whatever is under the mouse |
+| `--key`, `--key-hover`, `--key-text` | `#f1f2f4`, `#ffffff`, `#18191b` | — | the main button |
 
 ### Text
 
@@ -108,7 +109,7 @@ The state colors are the same everywhere: summary bar, block bars, legends and t
 
 Font sizes are tokens too, in the main window: `--font-size-fine` 13px, `--font-size-label` 15px, `--font-size-body` 16px, `--font-size-heading` 17px, `--font-size-number` 20px, `--font-size-title` 26px, `--font-size-summary` 60px, `--font-size-micro` 11px (the NOW word). The overlay and popup: fine 12, label 13, body 14, title 30, summary 44, and `--font-size-tiny` 9px (small site tile), `--font-size-micro` 11px (overlay state badge, site tile), `--font-size-clock` 24px (overlay session clock).
 
-The summary bar is 6px high, a block's state bar and the row bars 3px. Segments sit 2px apart.
+The summary table's bars are 6px high, a block's state bar and the row bars 3px. Segments sit 2px apart.
 
 **Top lists in blocks** (tasks 4.6, DS.2.1): rows as under "Rows"; sites show their initial on their color `--site-1..10`, picked from the domain by a hash (task 4.6.2; the same color in the block, Detailed, the popup and the overlay, where it is 14px); "Private time" a lock icon and "Browser pages" a browser-window icon on `--raised`; apps and "No site data" a grey initial (`--raised`, `--text-secondary`); the name (ellipsis) and the time; under each, the bar indented 34px, scaled to the largest row. "+ N more" in `--link`.
 
@@ -129,11 +130,12 @@ Both are bundled from npm (`@fontsource-variable/inter`, `@fontsource-variable/s
 
 - **Sidebar** (220px): logo + "Activity Tracker", then the menu items (icon + label, 40px high). Screens that don't exist yet are disabled. It is fixed to the window height (task 4.10.1): only the main column scrolls, so the tracking box and Pause stay visible on long pages.
 - **Header**: a `--bg` band with the title ("Today", "This week", "This month", or the date for other ranges), the date and "day starts at 04:00" below it, and on the right the Day/Week/Month segmented control, ◀ ▶, "Today", and the Compact/Intermediate/Detailed segmented control.
-- **Summary**: "Used today" with the big used time; away and desktop time below it ("not counted"); the stacked active/passive/AFK bar with a three-column legend (duration + %).
+- **Summary**: "At the PC today", the big used time (its seconds smaller), "Most of it: …", then the states as a table: swatch, name and meaning, a 6px bar, time, %; below, "Not counted: …" in `--faint`.
+- **How to read this page**: a section on top with three hints in columns and the main button "Got it" (`--key`, `--key-text`).
 - **Blocks** (Browser, Games, Apps): icon + title, the number on the right, below it "used" or, for Games, a thin played/passive/AFK bar and "played · open …", then the list. Side by side where there is room.
-- **Now bar** (today only): a `--bg` band, see "What happens now"; on the right in `--faint` "last 40 s pending · no input" while there is shown pending time.
-- **Seconds**: with "Show seconds" on (default, task 4.10.1) every duration shows seconds ("54 min 12 s"); live ones tick. Numbers use `tabular-nums` so they do not shift. In the Browser block's top sites and the Detailed lists only the row of the site in front (and its page in front) ticks (task 4.10).
-- **Pending**: live tentative time shows in `--state-pending` as a fourth part of the summary bar and legend, and at the end of the strip (then "Pending" joins the strip legend). The strip never absorbs a pending bar.
+- **Now bar** (today only): a `--bg` band, see "What happens now".
+- **Seconds**: with "Show seconds" on (task 4.10.1; off in a new database) every duration shows seconds ("54 min 12 s"); live ones tick. Numbers use `tabular-nums` so they do not shift. In the Browser block's top sites and the Detailed lists only the row of the site in front (and its page in front) ticks (task 4.10).
+- **Pending**: live tentative time shows in `--state-pending` as a fourth row of the summary table, and at the end of the strip (then "Pending" joins the strip legend). The strip never absorbs a pending bar.
 - **Now highlight** (task 4.10.4): on Today's day view the row in front (site, page, app, game, alias, Private time) is marked as under "What happens now". In Detailed both the parent and the current child are marked. The row keeps its place.
 - **Background section** (task 5.7): the title (17px/500 display) with "Not counted in used time" in `--muted`; on the right "Watching" and "Listening", label over the value. No state color: it is not used time.
 - **Settings → Tracking → Apps** (task 5.5): per app its name with a "Reset" text button in `--link` once something is changed, below it the labelled controls (kind, seconds, passive), which wrap; inherited seconds show as the placeholder.
