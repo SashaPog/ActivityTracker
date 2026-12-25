@@ -50,14 +50,14 @@ If several fit, the most specific one wins: address, then site, then title, then
 | Where | What it makes |
 | --- | --- |
 | *Privacy* screen, *Add rule* | Any rule. A search in your history fills in the pattern |
-| The extension's popup, *Hide this site* | *Ignore* or *Alias* for the whole site, subdomains too |
+| The extension's popup, *Hide or change this site…* | Opens the app's rule window: a new rule for the whole site, or the rule the site is under, to change or delete it |
 | The tray, *Hide current app…* | *Ignore* for the app you were in last |
 
 Adding a rule never needs the PIN: it only hides more.
 
 ## What was recorded before
 
-A new *Alias* or *Ignore* rule can also clean up the past. Each of the three places lets you choose, and says that it **cannot be undone**: a check box in the form and in the popup, *Yes / No / Cancel* in the tray's box.
+A new *Alias* or *Ignore* rule can also clean up the past. You choose, and it says that it **cannot be undone**: a check box in the rule window, *Yes / No / Cancel* in the tray's box.
 
 | Rule | What happens to yesterday's two hours |
 | --- | --- |

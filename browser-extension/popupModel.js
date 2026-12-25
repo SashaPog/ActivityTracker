@@ -144,18 +144,3 @@ export function hostOf(url) {
     return null;
   }
 }
-
-/** Names that give away what they hide: a copy of the app's (a test keeps them equal). */
-export const TELLING = /secret|private|hidden|porn|adult|dating|casino|bet/i;
-
-/**
- * The site's name as "Hide this site" says it: the app's (without
- * subdomains) if it sent one for this host, else the host without "www.".
- * @param {string} host
- * @param {string | null} site the status's `site.domain`
- */
-export function siteName(host, site) {
-  if (site !== null && (host === site || host.endsWith(`.${site}`)))
-    return site;
-  return host.replace(/^www\./, "");
-}

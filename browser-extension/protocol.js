@@ -96,52 +96,22 @@ export function keepaliveMessage(now) {
   return { t: "keepalive", v: PROTOCOL_VERSION, ts: now };
 }
 
-/** The alias names for the popup's "Alias…" (SPEC §6.6). */
-export function getAliasesMessage() {
-  return { t: "get_aliases", v: PROTOCOL_VERSION };
-}
-
 /**
- * The popup's "Hide this site": a rule for `host`. It goes only to the local
- * app.
- * @param {number} reqId
+ * The popup's "Hide this site": the app opens its rule window for `host`. It
+ * goes only to the local app.
  * @param {string} host
- * @param {"ignore" | "alias"} level
- * @param {{aliasName?: string, applyPast?: boolean}} [choice] `applyPast`:
- *   also hide what is recorded already
  */
-export function quickAddMessage(reqId, host, level, choice = {}) {
-  const { aliasName, applyPast = false } = choice;
-  /** @type {{t: "quick_add", v: number, req_id: number, host: string, level: string, apply_past: boolean, alias_name?: string}} */
-  const msg = {
-    t: "quick_add",
-    v: PROTOCOL_VERSION,
-    req_id: reqId,
-    host,
-    level,
-    apply_past: applyPast,
-  };
-  if (aliasName !== undefined) msg.alias_name = aliasName;
-  return msg;
-}
-
-/** A `quick_add` as the popup asks for it, or `null` if it is not one. */
-function quickAddFrom(/** @type {Record<string, unknown>} */ msg) {
-  const { req_id: id, host, level, alias_name: alias } = msg;
-  if (typeof id !== "number" || typeof host !== "string") return null;
-  return quickAddMessage(id, host, level === "alias" ? "alias" : "ignore", {
-    aliasName: typeof alias === "string" ? alias : undefined,
-    applyPast: msg.apply_past === true,
-  });
+export function openRuleMessage(host) {
+  return { t: "open_rule", v: PROTOCOL_VERSION, host };
 }
 
 /**
- * The message to the app for what the popup's "Hide this site" asks, or
- * `null` for any other message.
+ * The message to the app for what the popup asks, or `null` for any other
+ * message.
  * @param {unknown} msg
  */
 export function popupRequest(msg) {
   if (typeof msg !== "object" || msg === null || !("t" in msg)) return null;
-  if (msg.t === "get_aliases") return getAliasesMessage();
-  return msg.t === "quick_add" ? quickAddFrom({ ...msg }) : null;
+  if (msg.t !== "open_rule" || !("host" in msg)) return null;
+  return typeof msg.host === "string" ? openRuleMessage(msg.host) : null;
 }

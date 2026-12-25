@@ -257,3 +257,24 @@ pub async fn private_mode_get(app: AppHandle) -> CmdResult<bool> {
 pub async fn private_mode_set(app: AppHandle, on: bool) -> CmdResult<()> {
     blocking(app, move |app| crate::quick::set_private_mode(app, on)).await
 }
+
+/// A rule window the dashboard is asked to open ("Hide this site").
+#[derive(Debug, Clone, Serialize)]
+#[cfg_attr(test, derive(ts_rs::TS), ts(rename = "RuleRequest"))]
+pub struct RuleRequestDto {
+    /// The rule the site is under already, to edit instead of adding one.
+    #[cfg_attr(test, ts(type = "number | null"))]
+    pub rule_id: Option<i64>,
+    /// The pattern of a new site rule.
+    pub pattern: String,
+}
+
+/// The waiting rule window, once.
+#[tauri::command]
+pub async fn privacy_take_request(app: AppHandle) -> CmdResult<Option<RuleRequestDto>> {
+    let request = app.state::<crate::quick::Requests>().take();
+    Ok(request.map(|r| RuleRequestDto {
+        rule_id: r.rule.map(|id| id.0),
+        pattern: r.pattern,
+    }))
+}

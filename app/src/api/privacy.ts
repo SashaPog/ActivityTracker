@@ -1,11 +1,14 @@
+import { listen, type UnlistenFn } from "@tauri-apps/api/event";
 import { call, change } from "./error";
-import type {
-  FoundInHistory,
-  MatchType,
-  PinStatus,
-  PrivacyPage,
-  PrivacyRule,
-  RuleInput,
+import {
+  RULE_REQUEST_EVENT,
+  type RuleRequest,
+  type FoundInHistory,
+  type MatchType,
+  type PinStatus,
+  type PrivacyPage,
+  type PrivacyRule,
+  type RuleInput,
 } from "./generated";
 
 /** The rules (none while locked) and the aliases. */
@@ -99,4 +102,16 @@ export function pinSetDetailed(on: boolean): Promise<PinStatus> {
 
 export function pinReset(): Promise<PinStatus> {
   return change("pin_reset");
+}
+
+/** The rule window that "Hide this site" asked for, once. */
+export function privacyTakeRequest(): Promise<RuleRequest | null> {
+  return call("privacy_take_request");
+}
+
+/** Calls `onRequest` when a rule window is waiting. */
+export function onRuleRequest(onRequest: () => void): Promise<UnlistenFn> {
+  return listen(RULE_REQUEST_EVENT, () => {
+    onRequest();
+  });
 }

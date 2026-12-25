@@ -1,3 +1,4 @@
+import { useCallback } from "react";
 import { pinStatus, privacyGet } from "../../api";
 import { usePage } from "../../settings/pageState";
 
@@ -8,10 +9,12 @@ const LOCK_CHECK_MS = 5_000;
 export function usePrivacy() {
   const pin = usePage(pinStatus, { refreshMs: LOCK_CHECK_MS });
   const page = usePage(privacyGet, { reloadOn: pin.value?.unlocked });
-  const reload = () => {
-    pin.reload();
-    page.reload();
-  };
+  const { reload: reloadPin } = pin;
+  const { reload: reloadPage } = page;
+  const reload = useCallback(() => {
+    reloadPin();
+    reloadPage();
+  }, [reloadPin, reloadPage]);
   return {
     pin: pin.value,
     page: page.value,

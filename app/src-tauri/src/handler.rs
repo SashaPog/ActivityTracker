@@ -31,6 +31,7 @@ pub fn commands() -> impl Fn(Invoke<Wry>) -> bool + Send + Sync + 'static {
         commands::apps::apps_list,
         commands::data::data_info,
         commands::privacy::privacy_get,
+        commands::privacy::privacy_take_request,
         commands::privacy::privacy_add,
         commands::privacy::privacy_update,
         commands::privacy::privacy_delete,

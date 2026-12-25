@@ -91,7 +91,7 @@ Never use the database on the main thread. All windows and the tray wait for it.
 
 ## The lock and quick hiding
 
-`lock.rs` holds whether the dashboard is unlocked, in memory only. `quick.rs` is what makes things more private at once: the popup's and the tray's rules, and private mode.
+`lock.rs` holds whether the dashboard is unlocked, in memory only. `quick.rs` is what makes things more private at once: the popup's request for a rule window, the tray's rule, and private mode.
 
 ## Modules
 

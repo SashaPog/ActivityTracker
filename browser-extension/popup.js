@@ -8,7 +8,6 @@ import {
   popupView,
   siteColor,
 } from "./popupModel.js";
-import { createQuickAdd } from "./quickAdd.js";
 import { viewOrOff } from "./switch.js";
 
 const openedMs = Date.now();
@@ -104,9 +103,7 @@ function domainOf(v) {
 
 function render() {
   const v = viewOrOff(last, () => popupView(last, Date.now(), openedMs));
-  const domain = domainOf(v);
-  quickAdd.setSite(domain);
-  renderTile(domain);
+  renderTile(domainOf(v));
   const root = document.querySelector(".popup");
   if (root) root.className = `popup ${v.state}`;
   el("version").textContent = `v${version}`;
@@ -149,7 +146,7 @@ async function ownTabUrl() {
 async function poll() {
   try {
     const url = await ownTabUrl();
-    quickAdd.setHost(hostOf(url));
+    setHost(hostOf(url));
     /** @type {import("./popupModel.js").PopupReply | undefined} */
     const reply = await chrome.runtime.sendMessage({ t: "get_status", url });
     last = reply ?? null;
@@ -159,7 +156,21 @@ async function poll() {
   render();
 }
 
-const quickAdd = createQuickAdd(el);
+/** The host of the popup's tab; none: nothing to hide. */
+let host = /** @type {string | null} */ (null);
+const hide = /** @type {HTMLButtonElement} */ (el("hide"));
+
+function setHost(/** @type {string | null} */ next) {
+  host = next;
+  hide.disabled = next === null;
+}
+
+// The app's window does the rest: it asks for the PIN where one is needed.
+hide.addEventListener("click", () => {
+  void chrome.runtime.sendMessage({ t: "open_rule", host }).then(() => {
+    window.close();
+  });
+});
 
 // A status pushed by the app (pause changed) shows at once.
 chrome.runtime.onMessage.addListener((/** @type {unknown} */ msg) => {

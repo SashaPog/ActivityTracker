@@ -134,8 +134,8 @@ pub fn browser_links(
 /// status then names that tab's site, not whatever is in front.
 pub type StatusFn = dyn Fn(Option<&str>) -> TrackingStatus + Send + Sync;
 
-/// Answers what else the extension asks for (quick add, SPEC §6.6).
-pub type AnswerFn = dyn Fn(&ExtMessage) -> Option<AppMessage> + Send + Sync;
+/// Opens the app's rule window for a host ("Hide this site", SPEC §6.6).
+pub type OpenRuleFn = dyn Fn(&str) + Send + Sync;
 
 struct Conn {
     out: Arc<dyn Outbox>,
@@ -151,7 +151,7 @@ struct Inner {
 pub struct BrowserHub {
     inner: Mutex<Inner>,
     status: Box<StatusFn>,
-    answer: Box<AnswerFn>,
+    open_rule: Box<OpenRuleFn>,
 }
 
 impl std::fmt::Debug for BrowserHub {
@@ -183,17 +183,14 @@ impl BrowserHub {
         Self {
             inner: Mutex::new(Inner::default()),
             status: Box::new(status),
-            answer: Box::new(|_| None),
+            open_rule: Box::new(|_| {}),
         }
     }
 
-    /// The hub that answers requests with `answer`.
+    /// The hub that opens rule windows with `open_rule`.
     #[must_use]
-    pub fn answering(
-        mut self,
-        answer: impl Fn(&ExtMessage) -> Option<AppMessage> + Send + Sync + 'static,
-    ) -> Self {
-        self.answer = Box::new(answer);
+    pub fn opening(mut self, open_rule: impl Fn(&str) + Send + Sync + 'static) -> Self {
+        self.open_rule = Box::new(open_rule);
         self
     }
 
@@ -255,11 +252,8 @@ impl BrowserHub {
             ExtMessage::GetStatus { url } => {
                 out.send(&AppMessage::Status((self.status)(url.as_deref())));
             }
-            _ => {
-                if let Some(reply) = (self.answer)(msg) {
-                    out.send(&reply);
-                }
-            }
+            ExtMessage::OpenRule { host } => (self.open_rule)(host),
+            _ => {}
         }
     }
 
@@ -396,18 +390,18 @@ pub(crate) mod tests {
     }
 
     #[test]
-    fn a_request_gets_the_answer_given_for_it() {
-        let hub = hub().answering(|msg| {
-            matches!(msg, ExtMessage::GetAliases).then(|| AppMessage::Aliases {
-                names: vec!["Reading".into()],
-            })
-        });
+    fn hide_this_site_opens_the_rule_of_its_host() {
+        let asked = Arc::new(Mutex::new(Vec::new()));
+        let seen = Arc::clone(&asked);
+        let hub = hub().opening(move |host| seen.lock().unwrap().push(host.to_owned()));
         let rec = Arc::new(Recorder::default());
         let id = hub.connect(rec.clone(), 0);
         rec.take();
-        hub.on_message(id, &ExtMessage::GetAliases, 1);
+        let host = "reddit.com".to_owned();
+        hub.on_message(id, &ExtMessage::OpenRule { host: host.clone() }, 1);
         hub.on_message(id, &ExtMessage::Keepalive { ts: 1 }, 2);
-        assert!(matches!(&rec.take()[..], [AppMessage::Aliases { names }] if names.len() == 1));
+        assert_eq!(*asked.lock().unwrap(), [host]);
+        assert!(rec.take().is_empty());
     }
 
     #[test]

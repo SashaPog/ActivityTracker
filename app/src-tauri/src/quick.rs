@@ -1,22 +1,28 @@
-//! Making things more private at once (SPEC §6.6): quick add from the
-//! extension's popup and the tray, and private mode. More private never
-//! needs the PIN; turning private mode off does.
+//! Making things more private at once (SPEC §6.6): "Hide this site" of the
+//! extension's popup, "Hide current app" of the tray, and private mode. More
+//! private never needs the PIN; turning private mode off does.
 
 use std::net::IpAddr;
+use std::sync::{Mutex, PoisonError};
 use std::thread;
 
 use jiff::Timestamp;
-use tauri::{AppHandle, Manager};
+use rusqlite::Connection;
+use tauri::{AppHandle, Emitter, Manager};
 use tracker_base::flavour::Flavour;
-use tracker_base::privacy::{Level, MatchType};
+use tracker_base::model::RuleId;
+use tracker_base::privacy::{Level, MatchType, Subject};
 use tracker_base::web::psl::registrable_domain;
-use tracker_browser::protocol::{AppMessage, ExtMessage, QuickAddLevel};
 use tracker_engine::collector::PastChange;
 use tracker_store::repo::{self, RuleInput};
 use tracker_store::settings::PRIVATE_MODE;
 
 use crate::commands::{CmdResult, CommandError};
+use crate::tray::MAIN_WINDOW;
 use crate::{Tracker, lock};
+
+/// Tells the dashboard that a rule window is waiting.
+pub const RULE_REQUEST_EVENT: &str = "rule-request";
 
 /// Adds a rule; it counts from the next sample. With `apply_past` it also
 /// converts what is recorded, which cannot be undone.
@@ -39,6 +45,29 @@ fn add_rule(app: &AppHandle, input: &RuleInput, apply_past: bool) -> CmdResult<(
     Ok(())
 }
 
+/// What the dashboard is asked to open for "Hide this site".
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct RuleRequest {
+    /// The site rule that covers the host already.
+    pub rule: Option<RuleId>,
+    /// The pattern of a new rule: the whole site.
+    pub pattern: String,
+}
+
+/// The request the dashboard has not taken yet.
+#[derive(Debug, Default)]
+pub struct Requests(Mutex<Option<RuleRequest>>);
+
+impl Requests {
+    pub fn take(&self) -> Option<RuleRequest> {
+        self.0.lock().unwrap_or_else(PoisonError::into_inner).take()
+    }
+
+    fn put(&self, request: RuleRequest) {
+        *self.0.lock().unwrap_or_else(PoisonError::into_inner) = Some(request);
+    }
+}
+
 /// The whole site of `host`, its subdomains included (the owner, Dec 25):
 /// `*.reddit.com` for `old.reddit.com`. An address or a bare name stays.
 fn whole_site(host: &str) -> String {
@@ -49,54 +78,44 @@ fn whole_site(host: &str) -> String {
     format!("*.{site}")
 }
 
-/// The rule of the popup's "Hide this site".
-fn site_rule(host: &str, level: QuickAddLevel, alias: Option<&str>) -> RuleInput {
-    let level = match level {
-        QuickAddLevel::Ignore => Level::Ignore,
-        QuickAddLevel::Alias => Level::Alias,
+fn rule_request(conn: &Connection, host: &str) -> CmdResult<RuleRequest> {
+    let subject = Subject {
+        exe: String::new(),
+        title: String::new(),
+        host: Some(host.to_owned()),
+        url: None,
     };
-    RuleInput {
-        match_type: MatchType::Domain,
+    let rules = repo::privacy_rules(conn)?;
+    Ok(RuleRequest {
+        rule: rules.winner(&subject).map(|r| r.id),
         pattern: whole_site(host),
-        level,
-        alias: alias.map(str::to_owned),
-        record_duration: false,
-    }
+    })
 }
 
-fn alias_names(app: &AppHandle) -> CmdResult<Vec<String>> {
-    let tracker = app
-        .try_state::<Tracker>()
-        .ok_or_else(|| CommandError::Internal("tracker not started".into()))?;
-    let names = repo::aliases(&*tracker.live_reader()?)?;
-    Ok(names.into_iter().map(|(_, name)| name).collect())
-}
-
-/// The reply to what the popup asks for, if `msg` is such a request.
-pub fn answer(app: &AppHandle, msg: &ExtMessage) -> Option<AppMessage> {
-    match msg {
-        ExtMessage::QuickAdd {
-            req_id,
-            host,
-            level,
-            alias_name,
-            apply_past,
-        } => {
-            let rule = site_rule(host, *level, alias_name.as_deref());
-            // The reasons of a refusal never quote the input.
-            let error = add_rule(app, &rule, *apply_past)
-                .err()
-                .map(|e| e.to_string());
-            Some(AppMessage::QuickAddResult {
-                req_id: *req_id,
-                ok: error.is_none(),
-                error,
-            })
-        }
-        ExtMessage::GetAliases => Some(AppMessage::Aliases {
-            names: alias_names(app).unwrap_or_default(),
-        }),
-        _ => None,
+/// The popup's "Hide this site": the dashboard opens on the Privacy screen
+/// with the rule window of `host`, which asks for the PIN where needed.
+pub fn open_rule(app: &AppHandle, host: &str) {
+    let found = app.try_state::<Tracker>().map(|tracker| {
+        let conn = tracker.live_reader()?;
+        rule_request(&conn, host)
+    });
+    let request = match found {
+        Some(Ok(request)) => request,
+        Some(Err(e)) => return tracing::error!(error = %e, "rule window not opened"),
+        None => return,
+    };
+    let Some(requests) = app.try_state::<Requests>() else {
+        return;
+    };
+    requests.put(request);
+    let main = app.clone();
+    let shown = app.run_on_main_thread(move || {
+        crate::tray::open_dashboard(&main);
+        // A window that is just being built asks by itself once loaded.
+        let _ = main.emit_to(MAIN_WINDOW, RULE_REQUEST_EVENT, ());
+    });
+    if let Err(e) = shown {
+        tracing::warn!(error = %e, "rule window not shown");
     }
 }
 
@@ -218,16 +237,29 @@ mod tests {
     use super::*;
 
     #[test]
-    fn hide_this_site_hides_the_whole_site() {
-        let rule = site_rule("old.reddit.com", QuickAddLevel::Ignore, None);
-        assert_eq!(rule.match_type, MatchType::Domain);
-        assert_eq!(rule.pattern, "*.reddit.com");
-        assert_eq!(rule.level, Level::Ignore);
-        assert!(!rule.record_duration);
-        let alias = site_rule("www.bbc.co.uk", QuickAddLevel::Alias, Some("News"));
-        assert_eq!(alias.pattern, "*.bbc.co.uk");
-        assert_eq!(alias.alias.as_deref(), Some("News"));
+    fn hide_this_site_offers_the_whole_site() {
+        assert_eq!(whole_site("old.reddit.com"), "*.reddit.com");
+        assert_eq!(whole_site("www.bbc.co.uk"), "*.bbc.co.uk");
         assert_eq!(whole_site("192.168.0.1"), "192.168.0.1");
         assert_eq!(whole_site("localhost"), "localhost");
+    }
+
+    #[test]
+    fn it_opens_the_rule_a_site_is_under_already() {
+        let mut conn = tracker_store::open_in_memory().expect("db");
+        let new = rule_request(&conn, "old.reddit.com").expect("read");
+        assert_eq!(new.rule, None);
+        assert_eq!(new.pattern, "*.reddit.com");
+        let input = RuleInput {
+            match_type: MatchType::Domain,
+            pattern: new.pattern,
+            level: Level::Ignore,
+            alias: None,
+            record_duration: true,
+        };
+        let rule = repo::checked_rule(&conn, &input, None).expect("rule");
+        let id = repo::add_rule(&mut conn, &rule, 0).expect("add");
+        let again = rule_request(&conn, "new.reddit.com").expect("read");
+        assert_eq!(again.rule, Some(id));
     }
 }

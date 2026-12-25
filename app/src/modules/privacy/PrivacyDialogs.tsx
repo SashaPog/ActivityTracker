@@ -88,6 +88,15 @@ function Ask(props: {
   );
 }
 
+/** From the edit box to "Delete this rule?"; none for a new rule. */
+function deleteFrom(editing: Editing, show: (open: Open) => void) {
+  const { id, rule } = editing;
+  if (id === null) return undefined;
+  return () => {
+    show({ box: "delete", rule: { id, ...rule } });
+  };
+}
+
 export function PrivacyDialogs(props: {
   open: Open;
   names: readonly string[];
@@ -95,8 +104,10 @@ export function PrivacyDialogs(props: {
   /** Something changed, with what to say about it. */
   onDone: (note: string | null) => void;
   onClose: () => void;
+  /** Another box in place of this one. */
+  onShow: (open: Open) => void;
 }) {
-  const { open, names, hasPin, onDone, onClose } = props;
+  const { open, names, hasPin, onDone, onClose, onShow } = props;
   const done = () => {
     onDone(null);
   };
@@ -112,6 +123,7 @@ export function PrivacyDialogs(props: {
             );
           }}
           onClose={onClose}
+          onDelete={deleteFrom(open.editing, onShow)}
         />
       );
     case "unlock":

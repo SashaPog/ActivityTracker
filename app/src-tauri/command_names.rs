@@ -11,6 +11,7 @@ pub const COMMANDS: &[&str] = &[
     "browser_status",
     "data_info",
     "privacy_get",
+    "privacy_take_request",
     "privacy_add",
     "privacy_update",
     "privacy_delete",

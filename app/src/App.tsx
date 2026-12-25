@@ -1,6 +1,6 @@
 import "./styles/base.css";
 import "./shell/shell.css";
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { settingsGet, statsCurrentDay, toApiError, type DayKey } from "./api";
 import { Dashboard } from "./dashboard/Dashboard";
 import { SettingsScreen } from "./settings/SettingsScreen";
@@ -11,6 +11,7 @@ import { ModulesProvider } from "./shell/ModulesContext";
 import { Nav } from "./shell/Nav";
 import { TopBar } from "./shell/TopBar";
 import { useDetailLevel, useKeepUnlocked } from "./shell/usePin";
+import { RuleRequestContext, useRuleRequest } from "./shell/useRuleRequest";
 
 const TODAY_REFRESH_MS = 60_000;
 
@@ -24,9 +25,13 @@ function ModuleScreen({ screen }: { screen: Screen }) {
 
 function App() {
   const [screen, setScreen] = useState<Screen>("dashboard");
+  const showPrivacy = useCallback(() => {
+    setScreen("privacy");
+  }, []);
   const [kind, setKind] = useState<RangeKind>("day");
   const { level, choose, prompt } = useDetailLevel();
   useKeepUnlocked();
+  const waiting = useRuleRequest(showPrivacy);
   const [today, setToday] = useState<DayKey | null>(null);
   /** The shown range is the one of `kind` containing `day`. */
   const [day, setDay] = useState<DayKey | null>(null);
@@ -108,7 +113,9 @@ function App() {
             />
           )}
           {screen === "settings" && <SettingsScreen />}
-          <ModuleScreen screen={screen} />
+          <RuleRequestContext value={waiting}>
+            <ModuleScreen screen={screen} />
+          </RuleRequestContext>
           {prompt}
         </div>
       </div>

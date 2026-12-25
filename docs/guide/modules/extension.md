@@ -17,7 +17,6 @@
 | `connection.js`, `reports.js`, `session.js` | The port to the app, what is sent, and the state of the worker |
 | `video.js` | Runs in each page: does a video play that can be seen? |
 | `popup.html`, `popup.js`, `popup.css` | The small window behind the icon |
-| `quickAdd.js` | The popup's [*Hide this site*](../features/privacy-rules.md#writing-a-rule) |
 | `flavour.js` | Prod or dev |
 
 ## From a click to a message

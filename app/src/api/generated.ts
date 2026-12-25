@@ -146,6 +146,7 @@ app_set_kind: { args: { id: number; kind?: AppKind | null }; result: void };
 app_update: { args: { id: number; thresholdS?: number | null; policy?: PassivePolicy | null }; result: void };
 apps_list: { args: undefined; result: Array<AppInfo> };
 data_info: { args: undefined; result: DataInfo };
+privacy_take_request: { args: undefined; result: RuleRequest | null };
 privacy_get: { args: undefined; result: PrivacyPage };
 privacy_add: { args: { rule: RuleInput; applyPast: boolean }; result: number };
 privacy_update: { args: { id: number; rule: RuleInput }; result: void };
@@ -230,6 +231,7 @@ export const ERROR_CODES = ["invalid_argument", "module_off", "pin_required", "d
 export type ErrorCode = (typeof ERROR_CODES)[number];
 
 export const LIVE_EVENT = "live";
+export const RULE_REQUEST_EVENT = "rule-request";
 export const TRACKING_EVENT = "tracking";
 export const OVERLAY_EVENT = "overlay";
 export const OVERLAY_CHANGED_EVENT = "overlay-changed";
@@ -542,6 +544,19 @@ name: string | null, used_ms: number, };
 export type RangeArg = { "kind": "ms", from_ms: number, to_ms: number, } | { "kind": "day", day: string, } | { "kind": "week", day: string, } | { "kind": "month", day: string, };
 
 export type RuleInput = { match_type: MatchType, pattern: string, level: Level, alias: string | null, record_duration: boolean, };
+
+/**
+ * A rule window the dashboard is asked to open ("Hide this site").
+ */
+export type RuleRequest = { 
+/**
+ * The rule the site is under already, to edit instead of adding one.
+ */
+rule_id: number | null, 
+/**
+ * The pattern of a new site rule.
+ */
+pattern: string, };
 
 /**
  * When the overlay's session clock restarts (task 3.12.1).

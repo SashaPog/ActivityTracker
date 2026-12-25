@@ -8,7 +8,7 @@ use tauri::{App, Manager};
 use tracker_base::flavour::Flavour;
 
 use super::{Action, Failure, Step, StepResult, run_all};
-use crate::{Tracker, autostart, browser, live, lock, overlay, startup, tracking, tray};
+use crate::{Tracker, autostart, browser, live, lock, overlay, quick, startup, tracking, tray};
 
 /// Log folder inside `app_local_data_dir` (SPEC §10).
 const LOG_DIR: &str = "logs";
@@ -159,6 +159,7 @@ fn overlay_windows(b: &mut Boot) {
 
 fn live_view(b: &mut Boot) {
     b.app.manage(lock::Lock::default());
+    b.app.manage(quick::Requests::default());
     b.app.manage(live::LiveDetail::default());
     live::spawn_emitter(b.app.handle().clone());
 }

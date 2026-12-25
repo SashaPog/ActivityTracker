@@ -15,7 +15,7 @@ use tracker_stats::Block;
 
 use crate::commands::data::DataInfoDto;
 use crate::commands::pin::PinStatusDto;
-use crate::commands::privacy::{AliasDto, FoundDto, PrivacyDto, RuleArg, RuleDto};
+use crate::commands::privacy::{AliasDto, FoundDto, PrivacyDto, RuleArg, RuleDto, RuleRequestDto};
 use crate::commands::stats::{DetailQuery, TopQuery};
 use crate::commands::{
     AppDto, BackgroundDto, BlocksDto, DaysDto, DetailDto, RailDto, RangeArg, StripsDto, SummaryDto,
@@ -82,6 +82,7 @@ fn settings() -> String {
 fn events() -> String {
     let names = [
         ("LIVE_EVENT", crate::live::LIVE_EVENT),
+        ("RULE_REQUEST_EVENT", crate::quick::RULE_REQUEST_EVENT),
         ("TRACKING_EVENT", crate::tracking::TRACKING_EVENT),
         ("OVERLAY_EVENT", crate::overlay::OVERLAY_EVENT),
         (
@@ -146,7 +147,7 @@ fn generate() -> String {
         BrowserStatusDto, DataInfoDto, DetailDto, LiveDto, ModuleDto, OverlayDto, OverlayStatusDto,
         DetailQuery, RangeArg, StripsDto, SummaryDto, TopDto, TopKeyDto, TopQuery, RailDto, DaysDto,
         TrackingStatusDto, PinStatusDto,
-        PrivacyDto, RuleArg, RuleDto, AliasDto, FoundDto, MatchType, Level,
+        PrivacyDto, RuleRequestDto, RuleArg, RuleDto, AliasDto, FoundDto, MatchType, Level,
     );
     types.decls.insert("Settings".into(), settings());
     types.decls.insert("Commands".into(), commands());

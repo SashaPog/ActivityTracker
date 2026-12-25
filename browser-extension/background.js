@@ -113,7 +113,7 @@ function statusReply(msg) {
  * @param {unknown} msg
  * @param {chrome.runtime.MessageSender} sender
  */
-function onQuickAdd(msg, sender) {
+function onHideSite(msg, sender) {
   if (sender.tab !== undefined) return;
   const request = popupRequest(msg);
   if (request !== null) send(request);
@@ -124,7 +124,7 @@ chrome.runtime.onMessage.addListener(
     const type = messageType(msg);
     if (type === "video") onVideoReport(msg, sender);
     if (type === "get_status") reply(statusReply(msg));
-    onQuickAdd(msg, sender);
+    onHideSite(msg, sender);
     return false;
   },
 );

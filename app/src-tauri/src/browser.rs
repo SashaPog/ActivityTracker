@@ -203,7 +203,7 @@ pub fn init(app: &AppHandle, flavour: Flavour, data_dir: &Path) {
     let status_app = app.clone();
     let quick_app = app.clone();
     let hub = BrowserHub::new(move |url| status(&status_app, url))
-        .answering(move |msg| crate::quick::answer(&quick_app, msg));
+        .opening(move |host| crate::quick::open_rule(&quick_app, host));
     let hub = Arc::new(hub);
     #[cfg(windows)]
     let server = if on {

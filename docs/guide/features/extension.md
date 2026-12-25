@@ -77,7 +77,7 @@ Why a copy? The browser keeps the helper running. A running program can't be rep
 
 A click on the extension's icon shows the site, its time today and your total. If the app isn't running it says so. The popup calculates nothing: it asks the app each second.
 
-*Hide this site* sends the app one message, and the app makes a [privacy rule](privacy-rules.md) for the whole site.
+*Hide or change this site…* sends the app one message, and the app opens its window for a [privacy rule](privacy-rules.md) of that site. The PIN is only ever typed there, not in the browser.
 
 ```admonish warning title="Watch out"
 The extension has to be installed in **each** browser profile, and it needs "Allow in Incognito" to recognize private windows. It comes with the app, not from the web store.

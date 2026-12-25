@@ -6,7 +6,6 @@ import {
   formatDuration,
   hostOf,
   popupView,
-  siteName,
 } from "../../browser-extension/popupModel.js";
 import {
   BACKOFF_MAX_MS,
@@ -14,9 +13,8 @@ import {
   detectBrowser,
   focusNoneMessage,
   getStatusMessage,
-  getAliasesMessage,
+  openRuleMessage,
   popupRequest,
-  quickAddMessage,
   helloMessage,
   incognitoMessage,
   keepaliveMessage,
@@ -644,36 +642,11 @@ describe("quick add (SPEC §6.6)", () => {
     expect(hostOf(undefined)).toBeNull();
   });
 
-  it("names the whole site", () => {
-    expect(siteName("old.reddit.com", "reddit.com")).toBe("reddit.com");
-    expect(siteName("www.example.org", null)).toBe("example.org");
-    expect(siteName("evilreddit.com", "reddit.com")).toBe("evilreddit.com");
-  });
-
-  it("asks the app in its protocol", () => {
-    expect(getAliasesMessage()).toEqual({ t: "get_aliases", v: 1 });
-    expect(quickAddMessage(2, "reddit.com", "ignore")).toEqual({
-      t: "quick_add",
-      v: 1,
-      req_id: 2,
-      host: "reddit.com",
-      level: "ignore",
-      apply_past: false,
-    });
-    const choice = { aliasName: "Reading", applyPast: true };
-    expect(quickAddMessage(3, "a.com", "alias", choice)).toMatchObject({
-      alias_name: "Reading",
-      apply_past: true,
-    });
-  });
-
-  it("passes on only what the popup may ask", () => {
-    expect(popupRequest({ t: "get_aliases" })).toEqual(getAliasesMessage());
-    const ask = { t: "quick_add", req_id: 1, host: "a.com", level: "alias" };
-    expect(popupRequest({ ...ask, alias_name: "B" })).toEqual(
-      quickAddMessage(1, "a.com", "alias", { aliasName: "B" }),
-    );
-    expect(popupRequest({ ...ask, host: 5 })).toBeNull();
+  it("passes on only the request for a rule window", () => {
+    const open = { t: "open_rule", v: 1, host: "reddit.com" };
+    expect(openRuleMessage("reddit.com")).toEqual(open);
+    expect(popupRequest({ t: "open_rule", host: "reddit.com" })).toEqual(open);
+    expect(popupRequest({ t: "open_rule", host: 5 })).toBeNull();
     expect(popupRequest({ t: "get_status" })).toBeNull();
     expect(popupRequest(null)).toBeNull();
   });

@@ -109,13 +109,6 @@ pub struct AudibleTab {
 }
 
 /// Privacy level of a quick-add rule (§6.6).
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(rename_all = "snake_case")]
-pub enum QuickAddLevel {
-    Ignore,
-    Alias,
-}
-
 /// Extension → app (§7.3).
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(tag = "t", rename_all = "snake_case")]
@@ -155,19 +148,9 @@ pub enum ExtMessage {
     Video { playing: bool },
     /// Every 20 s while connected.
     Keepalive { ts: i64 },
-    /// Popup "Hide this site" (phase 6).
-    QuickAdd {
-        req_id: u32,
-        host: String,
-        level: QuickAddLevel,
-        #[serde(default, skip_serializing_if = "Option::is_none")]
-        alias_name: Option<String>,
-        /// Also convert what is recorded already (SPEC §6.3).
-        #[serde(default)]
-        apply_past: bool,
-    },
-    /// Popup: alias names for quick add (phase 6).
-    GetAliases,
+    /// Popup "Hide this site": the app opens its rule window for `host`
+    /// (§6.6).
+    OpenRule { host: String },
     /// The open popup asks for a fresh `status` once a second (task 4.7).
     /// `url`: the active tab of the popup's own window (task 4.7.1), so the
     /// status names that tab's site even though the popup has the focus.
@@ -232,24 +215,9 @@ impl ExtMessage {
                     u
                 }),
             },
-            ExtMessage::QuickAdd {
-                req_id,
-                mut host,
-                level,
-                mut alias_name,
-                apply_past,
-            } => {
+            ExtMessage::OpenRule { mut host } => {
                 cut(&mut host, MAX_URL_CHARS);
-                if let Some(name) = alias_name.as_mut() {
-                    cut(name, MAX_TITLE_CHARS);
-                }
-                ExtMessage::QuickAdd {
-                    req_id,
-                    host,
-                    level,
-                    alias_name,
-                    apply_past,
-                }
+                ExtMessage::OpenRule { host }
             }
             other => other,
         }
@@ -265,8 +233,7 @@ impl ExtMessage {
             ExtMessage::Audible { .. } => "audible",
             ExtMessage::Video { .. } => "video",
             ExtMessage::Keepalive { .. } => "keepalive",
-            ExtMessage::QuickAdd { .. } => "quick_add",
-            ExtMessage::GetAliases => "get_aliases",
+            ExtMessage::OpenRule { .. } => "open_rule",
             ExtMessage::GetStatus { .. } => "get_status",
         }
     }
@@ -320,14 +287,6 @@ pub enum AppMessage {
     Resync,
     /// Tracking status changed, or the popup asked (`get_status`).
     Status(TrackingStatus),
-    QuickAddResult {
-        req_id: u32,
-        ok: bool,
-        #[serde(default, skip_serializing_if = "Option::is_none")]
-        error: Option<String>,
-    },
-    /// Alias names only, never patterns.
-    Aliases { names: Vec<String> },
     /// The Browser module is switched off and the pipe is about to close
     /// (R.15.5). An extension that doesn't know it just sees the pipe close.
     Bye,
@@ -480,21 +439,9 @@ mod tests {
             ExtMessage::Audible { tabs: vec![] },
             ExtMessage::Video { playing: true },
             ExtMessage::Keepalive { ts: 9 },
-            ExtMessage::QuickAdd {
-                req_id: 3,
+            ExtMessage::OpenRule {
                 host: "reddit.com".into(),
-                level: QuickAddLevel::Alias,
-                alias_name: Some("Reading".into()),
-                apply_past: true,
             },
-            ExtMessage::QuickAdd {
-                req_id: 4,
-                host: "reddit.com".into(),
-                level: QuickAddLevel::Ignore,
-                alias_name: None,
-                apply_past: false,
-            },
-            ExtMessage::GetAliases,
             ExtMessage::GetStatus { url: None },
             ExtMessage::GetStatus {
                 url: Some("https://www.youtube.com/watch?v=x".into()),
@@ -525,19 +472,6 @@ mod tests {
             AppMessage::Resync,
             AppMessage::Bye,
             AppMessage::Status(status),
-            AppMessage::QuickAddResult {
-                req_id: 3,
-                ok: false,
-                error: Some("pin".into()),
-            },
-            AppMessage::QuickAddResult {
-                req_id: 4,
-                ok: true,
-                error: None,
-            },
-            AppMessage::Aliases {
-                names: vec!["Reading".into(), "Project B".into()],
-            },
         ]
     }
 

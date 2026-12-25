@@ -9,6 +9,7 @@ import { PrivateModeCard } from "./PrivateModeCard";
 import "./privacy.css";
 import { NEW_RULE, toInput } from "./rules";
 import { NeverRecordedCard, RulesCard } from "./RulesCard";
+import { useAskedRule } from "./useAskedRule";
 import { usePrivacy } from "./usePrivacy";
 
 type Show = (open: Open) => void;
@@ -125,6 +126,7 @@ export function PrivacyScreen() {
   const { pin, page, error, reload } = usePrivacy();
   const [open, setOpen] = useState<Open | null>(null);
   const [note, setNote] = useState<string | null>(null);
+  const giveUp = useAskedRule(page, reload, setOpen);
   if (pin === null || page === null)
     return error === null ? null : <p className="error">{error}</p>;
   const close = () => {
@@ -152,12 +154,16 @@ export function PrivacyScreen() {
           open={open}
           names={page.aliases.map((a) => a.name)}
           hasPin={pin.has_pin}
+          onShow={setOpen}
           onDone={(said) => {
             close();
             setNote(said);
             reload();
           }}
-          onClose={close}
+          onClose={() => {
+            giveUp();
+            close();
+          }}
         />
       )}
     </>

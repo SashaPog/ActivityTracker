@@ -1,7 +1,8 @@
 // @vitest-environment jsdom
 import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import type { PinStatus, PrivacyPage } from "../../api";
+import type { PinStatus, PrivacyPage, RuleRequest } from "../../api";
+import { RuleRequestContext } from "../../shell/useRuleRequest";
 import { PrivacyScreen } from "./PrivacyScreen";
 
 const mocks = vi.hoisted(() => ({
@@ -128,5 +129,32 @@ describe("PrivacyScreen", () => {
     });
     fireEvent.click(box);
     await screen.findByText("Turning private mode off needs your PIN.");
+  });
+
+  const asked = (request: RuleRequest) => (
+    <RuleRequestContext value={{ request, done: () => undefined }}>
+      <PrivacyScreen />
+    </RuleRequestContext>
+  );
+
+  it("opens a new rule for the asked site", async () => {
+    render(asked({ rule_id: null, pattern: "*.reddit.com" }));
+    const field = await screen.findByLabelText<HTMLInputElement>("Pattern");
+    expect(field.value).toBe("*.reddit.com");
+    expect(screen.queryByText("Delete rule…")).toBeNull();
+  });
+
+  it("opens the rule a site is under, to change or delete it", async () => {
+    render(asked({ rule_id: 7, pattern: "*.reddit.com" }));
+    fireEvent.click(await screen.findByText("Delete rule…"));
+    screen.getByLabelText(/Give its past time back/);
+  });
+
+  it("asks for the PIN before a hidden rule is shown", async () => {
+    mocks.pinStatus.mockResolvedValue(status(false));
+    mocks.privacyGet.mockResolvedValue(page(true));
+    render(asked({ rule_id: 7, pattern: "*.reddit.com" }));
+    await screen.findByLabelText("PIN");
+    expect(screen.queryByLabelText("Pattern")).toBeNull();
   });
 });

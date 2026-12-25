@@ -21,8 +21,10 @@ export function RuleForm(props: {
   names: readonly string[];
   onSaved: (converted: number) => void;
   onClose: () => void;
+  /** Only of a stored rule. */
+  onDelete?: () => void;
 }) {
-  const { editing, names, onSaved, onClose } = props;
+  const { editing, names, onSaved, onClose, onDelete } = props;
   const [rule, setRule] = useState(editing.rule);
   const [applyPast, setApplyPast] = useState(true);
   const { error, save } = useSave();
@@ -59,6 +61,11 @@ export function RuleForm(props: {
           />
         )}
         {error && <p className="error">{error}</p>}
+        {onDelete && (
+          <button type="button" className="control" onClick={onDelete}>
+            Delete rule…
+          </button>
+        )}
         <DialogActions action="Save" onClose={onClose} />
       </form>
     </Dialog>

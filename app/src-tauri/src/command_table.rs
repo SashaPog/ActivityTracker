@@ -143,6 +143,7 @@ table! {
     async app_update(id: i64, threshold_s: Option<u32>, policy: Option<PolicyArg>) -> () = commands::apps::app_update;
     async apps_list() -> Vec<commands::AppDto> = commands::apps::apps_list;
     async data_info() -> commands::data::DataInfoDto = commands::data::data_info;
+    async privacy_take_request() -> Option<commands::privacy::RuleRequestDto> = commands::privacy::privacy_take_request;
     async privacy_get() -> commands::privacy::PrivacyDto = commands::privacy::privacy_get;
     async privacy_add(rule: commands::privacy::RuleArg, apply_past: bool) -> u32 = commands::privacy::privacy_add;
     async privacy_update(id: i64, rule: commands::privacy::RuleArg) -> () = commands::privacy::privacy_update;
