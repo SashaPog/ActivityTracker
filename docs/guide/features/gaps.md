@@ -77,7 +77,7 @@ At 16:10:00 the clock is set to 16:05:00. The minutes from 16:05 to 16:10 now ha
 | 16:00:00 | 16:10:00 | active |
 | 16:10:00 | 16:15:00 | active |
 
-Nothing is recorded until the clock is past 16:10:00 again. Five real minutes are lost.
+Nothing is recorded until the clock is past 16:10:00 again. Five real minutes are lost. The dashboard and the tray say so meanwhile, and the dashboard offers **Record again now**: it removes the rows that lie ahead (after a backup) and goes on at once. That is the way out if the clock is right now and was wrong before, for example after a restart, when the app no longer knows of the jump.
 
 ```admonish question title="Why lose time on purpose?"
 Otherwise a day could have more than 24 hours, and each sum would have to deal with overlapping rows. Clocks rarely go back by much. A small loss is the better deal.

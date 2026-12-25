@@ -22,6 +22,9 @@ use crate::commands::{CmdResult, CommandError};
 /// How long to wait for the collector (busy only during a slow write).
 const SNAPSHOT_TIMEOUT: Duration = Duration::from_millis(500);
 
+/// How long the removal of the rows ahead may take.
+const RECORD_AGAIN_TIMEOUT: Duration = Duration::from_secs(10);
+
 pub struct Tracker {
     /// The running sampler/collector threads; taken on exit to flush. Never
     /// locked while waiting for something.
@@ -100,6 +103,24 @@ impl Tracker {
             rt.configure(config);
         }
         Ok(done)
+    }
+
+    /// Backs the database up, then removes the rows that lie ahead of the
+    /// clock so that recording starts again (task F.1.5).
+    pub fn record_again(&self) -> CmdResult<()> {
+        let dir = self
+            .db_path
+            .with_file_name(tracker_store::backup::BACKUP_DIR);
+        let name = tracker_store::backup::backup_name(Some("clock"), jiff::Timestamp::now());
+        tracker_store::backup::backup_to(&self.db_path, &dir, &name)?;
+        let done = lock(&self.runtime)?
+            .as_ref()
+            .is_some_and(|rt| rt.record_again(RECORD_AGAIN_TIMEOUT));
+        if done {
+            Ok(())
+        } else {
+            Err(CommandError::Internal("recording was not restarted".into()))
+        }
     }
 
     /// The collector's snapshot, or `None` if it did not answer in time.

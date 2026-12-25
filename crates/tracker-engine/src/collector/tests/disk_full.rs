@@ -1,6 +1,8 @@
 //! The disk fills up while tracking (task T.1.3): SQLite refuses to grow, the
 //! collector keeps what it could not write and goes on once there is room.
 
+use tracker_base::live::Trouble;
+
 use super::*;
 
 fn pragma(h: &Harness, sql: &str) -> i64 {
@@ -38,9 +40,12 @@ fn a_full_disk_breaks_no_rows_and_tracking_goes_on_after_it() {
     fill_disk(&h);
     let failed = busy_ticks(&mut h, 30, 120);
     assert!(failed > 0, "the disk is not full");
+    let trouble = |h: &Harness| h.collector.live_snapshot().trouble;
+    assert_eq!(trouble(&h), Some(Trouble::WriteFailed));
 
     free_disk(&h);
     assert_eq!(busy_ticks(&mut h, 150, 30), 0);
+    assert_eq!(trouble(&h), None, "gone once a write worked");
     let rows = h.rows();
     // What was stored before stays; only its open end may have moved on.
     let kept = before.len() - 1;

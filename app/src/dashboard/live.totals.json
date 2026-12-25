@@ -159,7 +159,8 @@
         "state": "active"
       },
       "now_ms": 1796786925000,
-      "settled_ms": 1796786880000
+      "settled_ms": 1796786880000,
+      "trouble": null
     },
     "name": "live time of every kind",
     "site_in_front": [
@@ -321,7 +322,8 @@
         "state": "active"
       },
       "now_ms": 1796786790000,
-      "settled_ms": 1796786760000
+      "settled_ms": 1796786760000,
+      "trouble": null
     },
     "name": "rows after the settled point",
     "site_in_front": null,
@@ -548,7 +550,8 @@
         "state": "active"
       },
       "now_ms": 1796781607000,
-      "settled_ms": 1796781596000
+      "settled_ms": 1796781596000,
+      "trouble": null
     },
     "name": "live time across the day start",
     "site_in_front": [

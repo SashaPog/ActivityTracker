@@ -71,6 +71,7 @@ const liveAt = (settled: number): Live => ({
   now_ms: settled,
   days: [],
   now: null,
+  trouble: null,
 });
 
 const mount = (day: string | null = "2026-12-09", enabled = true) =>

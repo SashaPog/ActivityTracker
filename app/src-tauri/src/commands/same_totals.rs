@@ -122,6 +122,7 @@ fn snapshot(settled: i64, live: &[(i64, SampleKey, bool)]) -> LiveSnapshot {
         since_ms: p.start_ms,
     });
     LiveSnapshot {
+        trouble: None,
         settled_ms: settled,
         now_ms: at,
         pieces,

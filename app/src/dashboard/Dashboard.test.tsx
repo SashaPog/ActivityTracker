@@ -267,6 +267,7 @@ const liveWith = (apps: Partial<LiveTotals>): Live => {
       pending_since_ms: null,
       site: null,
     } as unknown as Live["now"],
+    trouble: null,
   };
 };
 

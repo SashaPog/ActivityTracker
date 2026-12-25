@@ -132,6 +132,7 @@ fn front(conn: &Connection) -> Result<(SampleKey, i64)> {
 fn snapshot(key: SampleKey, settled_ms: i64, live_ms: i64) -> LiveSnapshot {
     let since_ms = settled_ms - 10 * 60_000;
     LiveSnapshot {
+        trouble: None,
         settled_ms,
         now_ms: settled_ms + live_ms,
         pieces: vec![LivePiece {

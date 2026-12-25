@@ -71,6 +71,11 @@ you saw and about what time. Every problem goes to F.1.
   back with "Set time automatically". *Expected:* no error, no day over 24 h;
   recording goes on at once, and the 2 minutes are at their real time, with no
   hole and nothing in the future.
+- [ ] **B8** Set the clock forward 1 hour, wait 2 minutes, quit the app, set the
+  clock back, start the app. *Expected:* the dashboard says nothing is being
+  recorded and until when, and so does the tray's tooltip. *Record again now* →
+  *Remove and record*: the message goes, recording goes on, and
+  `backups` holds a new file with `clock` in its name. (Do it on dev.)
 
 ### C. Browser
 
@@ -155,13 +160,15 @@ Task T.1.3. Each has a test; all run in `pnpm check:all`.
 | Clock set forward and back | no overlapping rows, no day over 24 h | `case12_…`, `clock_jump_back_…`, `case15_main_segments_never_overlap` (random) |
 | Damaged database at start | the app says so, changes nothing | `a_damaged_database_names_the_backups` |
 | Full disk at start | the app says so, changes nothing | `a_failed_backup_is_an_error` |
-| Full disk, or a failing write, while running | the app keeps running, no broken rows | `disk_full.rs`, `a_failed_write_loses_nothing_…` |
+| Full disk, or a failing write, while running | the app keeps running, no broken rows, and says so | `disk_full.rs`, `a_failed_write_loses_nothing_…` |
+| Restart with the clock behind stored time | nothing written over it, the app says so and can remove what lies ahead | `ahead.rs` |
 | Hundreds of tabs | only the front tab and the latest list are kept | `hundreds_of_tabs_…`, `a_list_of_tabs_is_cut_…` |
 | Many browser profiles | each speaks only for its own windows | `each_of_many_profiles_…`, `two_profiles_pick_…` |
 | Module switches at random moments | no crash, no overlap, earlier rows unchanged | `module_switches.rs` (random) |
 
 What a full disk does: what can't be written while there is no room stays a
-hole ("No data"), and only the log says so (F.1.5).
+hole ("No data"), and the dashboard and the tray say that nothing is being saved
+(F.1.5).
 
 ## Long runs
 

@@ -112,6 +112,14 @@ impl<S: SegmentStore> Journal<S> {
         Ok(())
     }
 
+    /// Removes the stored time after `t_ms`. Everything has to be written
+    /// before.
+    pub fn cut_after(&mut self, t_ms: i64) -> Result<()> {
+        self.store.cut_after(t_ms)?;
+        self.stored_until_ms = self.stored_until_ms.map(|end| end.min(t_ms));
+        Ok(())
+    }
+
     /// The end of the stored `main` time; `None` before the first write.
     pub fn stored_until_ms(&self) -> Option<i64> {
         self.stored_until_ms
@@ -189,6 +197,14 @@ mod tests {
         }
 
         fn move_segments_back(&mut self, _: i64, _: i64) -> Result<()> {
+            unreachable!("tested over a database")
+        }
+
+        fn stored_end_ms(&mut self) -> Result<Option<i64>> {
+            unreachable!("tested over a database")
+        }
+
+        fn cut_after(&mut self, _: i64) -> Result<()> {
             unreachable!("tested over a database")
         }
     }

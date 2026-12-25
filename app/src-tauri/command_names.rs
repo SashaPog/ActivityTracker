@@ -11,6 +11,7 @@ pub const COMMANDS: &[&str] = &[
     "browser_status",
     "data_info",
     "live_now",
+    "record_again",
     "live_set_detail",
     "modules_get",
     "modules_set",

@@ -64,6 +64,12 @@ pub enum CollectorMsg {
     },
     /// A setting or a rule of an app changed.
     Configure(Config),
+    /// Remove the rows ahead of the clock and record again (task F.1.5);
+    /// the reply says whether it worked.
+    RecordAgain {
+        ts_ms: i64,
+        reply: mpsc::SyncSender<bool>,
+    },
 }
 
 /// Lets an event source talk to the collector: stamps events with the
@@ -174,6 +180,20 @@ impl Runtime {
             };
             let _ = sink.tx.send(msg);
         }
+    }
+
+    /// Ends a "clock behind stored time" trouble by removing the rows that
+    /// lie ahead. False if it failed or nobody answered in `timeout`.
+    pub fn record_again(&self, timeout: Duration) -> bool {
+        let Some(sink) = &self.sink else {
+            return false;
+        };
+        let (reply, answer) = mpsc::sync_channel(1);
+        let msg = CollectorMsg::RecordAgain {
+            ts_ms: self.clock.now_ms(),
+            reply,
+        };
+        sink.tx.send(msg).is_ok() && answer.recv_timeout(timeout) == Ok(true)
     }
 
     /// Tracks by `config` from now on. Storing it is the caller's job, and so

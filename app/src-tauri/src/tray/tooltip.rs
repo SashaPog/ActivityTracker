@@ -4,7 +4,7 @@
 use jiff::tz::TimeZone;
 use rusqlite::Connection;
 use tracker_base::flavour::Flavour;
-use tracker_base::live::LiveSnapshot;
+use tracker_base::live::{LiveSnapshot, Trouble};
 use tracker_base::pause::Pause;
 use tracker_stats::{NowLabel, TodayParts, stats_summary};
 
@@ -37,8 +37,21 @@ pub fn tooltip_in(
     if let Some(p) = pause {
         return Ok(paused_text(used, p, now_ms));
     }
+    if let Some(trouble) = snap.and_then(|s| s.trouble) {
+        return Ok(trouble_text(trouble).to_owned());
+    }
     let now = today.live.and_then(|l| l.now).map(|n| n.label);
     Ok(tooltip_text(used, now.as_ref()))
+}
+
+/// What the tray says while nothing is recorded (task F.1.5).
+pub fn trouble_text(trouble: Trouble) -> &'static str {
+    match trouble {
+        Trouble::WriteFailed => "Not saving: the database can't be written. Open for details.",
+        Trouble::ClockBehind { .. } => {
+            "Not recording: the clock is behind saved time. Open for details."
+        }
+    }
 }
 
 /// "Today: 5 h 12 min used · paused, 12 min left" (or "until resumed").
@@ -177,6 +190,7 @@ mod tests {
         insert(t, t + 120_000, "active");
         let settled = t + 60_000;
         let snap = LiveSnapshot {
+            trouble: None,
             settled_ms: settled,
             now_ms: settled + 90_000,
             pieces: vec![
@@ -223,6 +237,7 @@ mod tests {
         let t = d.from_ms + 60_000;
         let k = key(State::Active, Some(code), true);
         let snap = LiveSnapshot {
+            trouble: None,
             settled_ms: t,
             now_ms: t + 5000,
             pieces: vec![LivePiece {

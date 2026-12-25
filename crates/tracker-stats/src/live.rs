@@ -11,7 +11,7 @@
 
 use jiff::tz::TimeZone;
 use rusqlite::Connection;
-use tracker_base::live::{LivePiece, LiveSnapshot};
+use tracker_base::live::{LivePiece, LiveSnapshot, Trouble};
 use tracker_base::model::{SampleKey, State};
 use tracker_store::Result;
 
@@ -88,6 +88,8 @@ pub struct LiveOverlay {
     pub now_ms: i64,
     pub days: Vec<LiveDay>,
     pub now: Option<LiveNow>,
+    /// Why nothing is being recorded, if so.
+    pub trouble: Option<Trouble>,
 }
 
 impl LiveTotals {
@@ -240,6 +242,7 @@ pub fn live_overlay_with(
         now_ms: snap.now_ms,
         days: out,
         now: live_now(&mut names, snap, split)?,
+        trouble: snap.trouble,
     })
 }
 
@@ -307,6 +310,7 @@ mod tests {
     fn snap(pieces: Vec<LivePiece>, current: Option<SampleKey>) -> LiveSnapshot {
         let now = pieces.last().map_or(0, |p| p.end_ms);
         LiveSnapshot {
+            trouble: None,
             settled_ms: pieces.first().map_or(0, |p| p.start_ms),
             now_ms: now,
             pieces,

@@ -124,6 +124,7 @@ stats_strips: { args: { range: RangeArg; untilMs?: number | null }; result: Stri
 stats_current_day: { args: undefined; result: string };
 live_set_detail: { args: { on: boolean }; result: void };
 live_now: { args: undefined; result: Live | null };
+record_again: { args: undefined; result: void };
 modules_get: { args: undefined; result: Array<ModuleInfo> };
 modules_set: { args: { key: string; on: boolean }; result: Array<ModuleInfo> };
 settings_get: { args: undefined; result: Settings };
@@ -218,7 +219,11 @@ settled_ms: number, now_ms: number,
 /**
  * Live time from `settled_ms` on, per day.
  */
-days: Array<LiveDay>, now: LiveNow | null, };
+days: Array<LiveDay>, now: LiveNow | null, 
+/**
+ * Set while nothing is being recorded.
+ */
+trouble: Trouble | null, };
 
 /**
  * Time in the background layers in a range, in ms (SPEC §8): shown apart,
@@ -533,6 +538,11 @@ export type TopQuery = { range: RangeArg, until_ms: number | null, block: Block,
  * `paused_until_ms` is `null` for a pause until resumed.
  */
 export type TrackingStatus = { paused: boolean, paused_until_ms: number | null, };
+
+/**
+ * Why nothing is being recorded, tagged by `type`.
+ */
+export type Trouble = { "type": "write_failed" } | { "type": "clock_behind", until_ms: number, };
 
 /**
  * One widget: whether it is on, its items by key and (Separate layout) its

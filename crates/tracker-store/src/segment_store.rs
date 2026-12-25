@@ -33,6 +33,10 @@ pub trait SegmentStore {
     /// Moves the segments that start at `from_ms` or later `by_ms` earlier,
     /// on every layer (SPEC §2.3).
     fn move_segments_back(&mut self, from_ms: i64, by_ms: i64) -> Result<()>;
+    /// The end of the last stored `main` segment, `None` without one.
+    fn stored_end_ms(&mut self) -> Result<Option<i64>>;
+    /// Removes the stored time from `t_ms` on, on every layer.
+    fn cut_after(&mut self, t_ms: i64) -> Result<()>;
 }
 
 impl SegmentStore for Connection {
@@ -77,5 +81,13 @@ impl SegmentStore for Connection {
 
     fn move_segments_back(&mut self, from_ms: i64, by_ms: i64) -> Result<()> {
         repo::move_segments_back(self, from_ms, by_ms)
+    }
+
+    fn stored_end_ms(&mut self) -> Result<Option<i64>> {
+        repo::stored_end_ms(self)
+    }
+
+    fn cut_after(&mut self, t_ms: i64) -> Result<()> {
+        repo::cut_after(self, t_ms)
     }
 }

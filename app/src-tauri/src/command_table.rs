@@ -132,6 +132,7 @@ table! {
     async stats_current_day() -> String = commands::stats::stats_current_day;
     sync live_set_detail(on: bool) -> () = live::live_set_detail;
     async live_now() -> Option<live::LiveDto> = live::live_now;
+    async record_again() -> () = live::record_again;
     async modules_get() -> Vec<modules::ModuleDto> = modules::modules_get;
     async modules_set(key: String, on: bool) -> Vec<modules::ModuleDto> = modules::modules_set;
     async settings_get() -> serde_json::Map<String, serde_json::Value> => "Settings" = app_settings::settings_get;

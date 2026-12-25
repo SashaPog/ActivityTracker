@@ -7,6 +7,7 @@ const live = (settled: number): Live => ({
   now_ms: settled,
   days: [],
   now: null,
+  trouble: null,
 });
 
 describe("the live store", () => {

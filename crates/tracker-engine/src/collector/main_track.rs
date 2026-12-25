@@ -31,6 +31,19 @@ impl Default for MainTrack {
     }
 }
 
+/// A track that starts no segment before `floor_ms`.
+pub fn track_after(floor_ms: i64) -> MainTrack {
+    MainTrack {
+        floor_ms,
+        ..MainTrack::default()
+    }
+}
+
+/// The stored time after `t_ms` is gone.
+pub fn forget_after(track: &mut MainTrack, t_ms: i64) {
+    track.floor_ms = track.floor_ms.min(t_ms);
+}
+
 impl MainTrack {
     /// The segment being extended.
     pub fn open(&self) -> Option<&Segment> {

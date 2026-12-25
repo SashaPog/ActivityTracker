@@ -93,6 +93,7 @@ fn key(state: State, app: Option<i64>) -> SampleKey {
 /// front since `since`.
 fn snap(t: i64, live: i64, k: SampleKey, pending: bool, since: i64) -> LiveSnapshot {
     LiveSnapshot {
+        trouble: None,
         settled_ms: t,
         now_ms: t + live,
         pieces: vec![LivePiece {
@@ -601,6 +602,7 @@ fn overlay_popup_and_dashboard_totals_agree() {
         away_reason: None,
     };
     let snap = LiveSnapshot {
+        trouble: None,
         settled_ms: t(900),
         now_ms: t(912),
         pieces: vec![

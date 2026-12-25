@@ -1,5 +1,6 @@
 //! Tests of the collector over an in-memory database and a fake clock.
 
+mod ahead;
 mod disk_full;
 mod module_switches;
 mod recorded;
@@ -988,6 +989,14 @@ impl SegmentStore for CountingStore {
 
     fn move_segments_back(&mut self, from_ms: i64, by_ms: i64) -> Result<()> {
         self.counted(|c| c.move_segments_back(from_ms, by_ms))
+    }
+
+    fn stored_end_ms(&mut self) -> Result<Option<i64>> {
+        self.conn.stored_end_ms()
+    }
+
+    fn cut_after(&mut self, t_ms: i64) -> Result<()> {
+        self.counted(|c| c.cut_after(t_ms))
     }
 }
 

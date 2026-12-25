@@ -16,7 +16,7 @@
 use std::collections::HashMap;
 
 use tracker_base::live::{
-    CurrentFocus, LivePiece, LiveSnapshot, MAX_SESSION_KEEP_MS, SessionBreak, SessionChain,
+    CurrentFocus, LivePiece, LiveSnapshot, MAX_SESSION_KEEP_MS, SessionBreak, SessionChain, Trouble,
 };
 use tracker_base::model::{AliasId, AppId, HEARTBEAT_MS, Layer, SampleKey, Segment, State};
 
@@ -174,6 +174,8 @@ pub struct Held<'a> {
     pub floor_ms: i64,
     /// When this run began to track.
     pub started_ms: i64,
+    /// Why nothing is being recorded, if so.
+    pub trouble: Option<Trouble>,
 }
 
 impl Held<'_> {
@@ -296,6 +298,7 @@ impl LiveView {
         let at = held.bounds();
         let focus = held.open.and(self.focus);
         LiveSnapshot {
+            trouble: held.trouble,
             settled_ms: at.settled_ms,
             now_ms: at.now_ms,
             pieces: pieces(held, at),

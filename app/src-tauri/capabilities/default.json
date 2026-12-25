@@ -15,6 +15,7 @@
     "allow-browser-status",
     "allow-data-info",
     "allow-live-now",
+    "allow-record-again",
     "allow-live-set-detail",
     "allow-modules-get",
     "allow-modules-set",

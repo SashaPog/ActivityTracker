@@ -53,6 +53,12 @@ pub fn live_set_detail(app: AppHandle, on: bool) {
     app.state::<LiveDetail>().set(on);
 }
 
+/// "Record again now" for a clock behind stored time (task F.1.5).
+#[tauri::command]
+pub async fn record_again(app: AppHandle) -> CmdResult<()> {
+    blocking(app, |app| app.state::<Tracker>().record_again()).await
+}
+
 /// The `live` payload right now (task 4.10.1): the dashboard asks for it
 /// when its window opens or gets the focus, so it shows the time not yet
 /// saved at once instead of at the next event. `None` without a tracker.
@@ -196,6 +202,7 @@ mod tests {
         let d = tracker_stats::day_range(&tz, date(2026, 12, 9), 4).expect("day");
         let t = d.from_ms + 3_600_000;
         let snap = LiveSnapshot {
+            trouble: None,
             settled_ms: t,
             now_ms: t + 15_000,
             pieces: vec![

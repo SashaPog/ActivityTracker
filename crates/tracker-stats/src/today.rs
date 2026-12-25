@@ -242,6 +242,7 @@ mod tests {
             pending: false,
         };
         let snap = LiveSnapshot {
+            trouble: None,
             settled_ms: t(30),
             now_ms: t(40),
             pieces: vec![piece(30, 35, gh), piece(35, 40, m_yt)],
@@ -320,6 +321,7 @@ mod tests {
             .expect("insert");
         };
         let snap = |settled: i64, now: i64| LiveSnapshot {
+            trouble: None,
             settled_ms: t(settled),
             now_ms: t(now),
             pieces: vec![LivePiece {

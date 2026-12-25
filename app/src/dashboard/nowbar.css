@@ -57,3 +57,29 @@
   font-size: var(--font-size-fine);
   font-variant-numeric: tabular-nums;
 }
+
+.trouble {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  padding: var(--space-3) var(--space-4);
+  background: var(--card);
+  border: 2px solid var(--danger);
+  border-radius: var(--radius-control);
+  font-size: var(--font-size-body);
+}
+
+.trouble p {
+  margin: 0;
+}
+
+.trouble-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-3);
+}
+
+.trouble-error {
+  color: var(--danger);
+}

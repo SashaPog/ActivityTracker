@@ -88,6 +88,26 @@ pub fn move_segments_back(conn: &Connection, from_ms: i64, by_ms: i64) -> Result
     Ok(())
 }
 
+/// The end of the last `main` segment, `None` without one.
+pub fn stored_end_ms(conn: &Connection) -> Result<Option<i64>> {
+    let end = conn.query_row(
+        "SELECT max(end_ms) FROM segments INDEXED BY seg_layer_end WHERE layer = ?1",
+        [Layer::Main.as_str()],
+        |r| r.get(0),
+    )?;
+    Ok(end)
+}
+
+/// Removes the time from `t_ms` on, on every layer, in one transaction.
+pub fn cut_after(conn: &mut Connection, t_ms: i64) -> Result<()> {
+    let tx = conn.transaction()?;
+    for layer in [Layer::Main, Layer::BgWatch, Layer::BgAudio] {
+        cut_range(&tx, layer, t_ms, i64::MAX)?;
+    }
+    tx.commit()?;
+    Ok(())
+}
+
 /// The rows of a layer (`?1`) overlapping `[?2, ?3)`.
 pub const OVERLAPPING_SQL: &str = "SELECT id, start_ms, end_ms \
      FROM segments INDEXED BY seg_layer_end \

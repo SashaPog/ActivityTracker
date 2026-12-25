@@ -22,6 +22,17 @@ pub struct CurrentFocus {
     pub since_ms: i64,
 }
 
+/// Why nothing is being recorded although tracking is on (task F.1.5).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Trouble {
+    /// The database can't be written, for example on a full disk. What was
+    /// recorded waits in memory.
+    WriteFailed,
+    /// The clock is behind the time already stored: nothing is recorded until
+    /// it passes `until_ms`.
+    ClockBehind { until_ms: i64 },
+}
+
 /// The collector's live state at one moment.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct LiveSnapshot {
@@ -41,6 +52,8 @@ pub struct LiveSnapshot {
     pub session: Option<SessionChain>,
     /// Start of the shown pending time ("last 40 s pending · no input").
     pub pending_since_ms: Option<i64>,
+    /// Set while nothing is being recorded.
+    pub trouble: Option<Trouble>,
 }
 
 /// The longest break a session can be kept over (Settings → Overlay

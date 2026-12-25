@@ -2,6 +2,7 @@
 //! these (`ts_types.rs`).
 
 use serde::Serialize;
+use tracker_base::live::Trouble;
 use tracker_base::model::{AwayReason, State};
 use tracker_stats::Block;
 use tracker_stats::{
@@ -120,6 +121,24 @@ impl From<LiveNow> for LiveNowDto {
     }
 }
 
+/// Why nothing is being recorded, tagged by `type`.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
+#[cfg_attr(test, derive(ts_rs::TS), ts(rename = "Trouble"))]
+#[serde(tag = "type", rename_all = "snake_case")]
+pub enum TroubleDto {
+    WriteFailed,
+    ClockBehind { until_ms: i64 },
+}
+
+impl From<Trouble> for TroubleDto {
+    fn from(t: Trouble) -> Self {
+        match t {
+            Trouble::WriteFailed => TroubleDto::WriteFailed,
+            Trouble::ClockBehind { until_ms } => TroubleDto::ClockBehind { until_ms },
+        }
+    }
+}
+
 /// The `live` event payload.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 #[cfg_attr(test, derive(ts_rs::TS), ts(rename = "Live"))]
@@ -130,6 +149,8 @@ pub struct LiveDto {
     /// Live time from `settled_ms` on, per day.
     pub days: Vec<LiveDayDto>,
     pub now: Option<LiveNowDto>,
+    /// Set while nothing is being recorded.
+    pub trouble: Option<TroubleDto>,
 }
 
 impl From<LiveOverlay> for LiveDto {
@@ -139,6 +160,7 @@ impl From<LiveOverlay> for LiveDto {
             now_ms: o.now_ms,
             days: o.days.into_iter().map(Into::into).collect(),
             now: o.now.map(Into::into),
+            trouble: o.trouble.map(Into::into),
         }
     }
 }

@@ -21,6 +21,7 @@ pub mod away;
 pub mod config;
 pub mod dictionary;
 pub mod gate;
+pub mod health;
 pub mod idle_judge;
 pub mod journal;
 pub mod live;
@@ -42,6 +43,8 @@ use tracker_store::SegmentStore;
 pub use away::AwayFlags;
 pub use config::Config;
 use dictionary::Dictionary;
+use health::Health;
+pub use health::record_again;
 pub use idle_judge::DEFAULT_PASSIVE_CAP_MS;
 use idle_judge::{Evidence, IdleJudge};
 pub use journal::FLUSH_INTERVAL_MS;
@@ -68,6 +71,7 @@ pub struct Collector<S> {
     time: TimeGuard,
     presence: Presence,
     live: LiveView,
+    health: Health,
     /// Wall time of the first heartbeat or pause: until this run writes
     /// something, all stored time lies before it.
     started_ms: Option<i64>,
@@ -77,17 +81,23 @@ pub struct Collector<S> {
 
 impl<S: SegmentStore> Collector<S> {
     /// `stages` is what the modules that are on add to each sample, in this
-    /// order. Without any it records what the sampler saw.
-    pub fn new(store: S, stages: Vec<Box<dyn Stage>>, config: Config) -> Self {
+    /// order. Without any it records what the sampler saw. Nothing new starts
+    /// before the time already stored, also after a restart (SPEC §2.3).
+    pub fn new(mut store: S, stages: Vec<Box<dyn Stage>>, config: Config) -> Self {
+        let stored_end = store.stored_end_ms().unwrap_or_else(|e| {
+            tracing::warn!(error = %e, "end of stored time not read");
+            None
+        });
         Self {
             journal: Journal::new(store),
-            main: MainTrack::default(),
+            main: main_track::track_after(stored_end.unwrap_or(i64::MIN)),
             side: SideTracks::default(),
             dictionary: Dictionary::new(config.allowlist),
             judge: IdleJudge::new(config.passive_cap_h),
             time: TimeGuard::default(),
             presence: Presence::default(),
             live: LiveView::default(),
+            health: Health::default(),
             started_ms: None,
             stages,
         }
@@ -110,6 +120,7 @@ impl<S: SegmentStore> Collector<S> {
     /// processing this heartbeat failed.
     pub fn on_heartbeat(&mut self, hb: &Heartbeat) -> Result<()> {
         let processed = self.process_heartbeat(hb);
+        self.health.note_heartbeat(&processed);
         let flushed = if self.journal.is_due(hb.mono_ms) {
             self.flush()
         } else {
@@ -128,7 +139,7 @@ impl<S: SegmentStore> Collector<S> {
             return Ok(());
         }
         self.close_gap(hb)?;
-        if hb.ts_ms < self.main.floor_ms() {
+        if self.health.drops(hb.ts_ms, self.main.floor_ms()) {
             tracing::debug!("heartbeat before the end of stored time dropped");
             return Ok(());
         }
@@ -310,7 +321,9 @@ impl<S: SegmentStore> Collector<S> {
     /// in another. Returns the last segment of the rewrite.
     fn write(&mut self) -> Result<Option<Segment>> {
         let open = self.side.to_write().chain(self.main.to_write());
-        for w in self.journal.write(open.cloned().collect())? {
+        let written = self.journal.write(open.cloned().collect());
+        self.health.note_write(&written);
+        for w in written? {
             match self.side.track(w.layer) {
                 Some(track) => track.written(w.id, w.end_ms),
                 None => self.main.written(w.id, w.end_ms),
@@ -336,6 +349,7 @@ impl<S: SegmentStore> Collector<S> {
             stored_until_ms: self.journal.stored_until_ms(),
             floor_ms: self.main.floor_ms(),
             started_ms: self.started_ms.unwrap_or(0),
+            trouble: self.health.trouble(),
         })
     }
 }

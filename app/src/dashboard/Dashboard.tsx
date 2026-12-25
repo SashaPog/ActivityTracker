@@ -8,6 +8,7 @@ import { dashboardCards } from "../shell/modules";
 import type { DetailLevel } from "../shell/TopBar";
 import { DashboardViewProvider } from "./DashboardView";
 import { NowBar } from "./NowBar";
+import { TroubleBanner } from "./TroubleBanner";
 import { LiveProvider } from "./useLive";
 import "./cards.css";
 import "./blocks.css";
@@ -74,6 +75,7 @@ export function Dashboard(props: {
   return (
     <LiveProvider>
       <DashboardViewProvider value={view}>
+        <TroubleBanner />
         {isCurrent && <NowBar />}
         <Areas detailed={detailed} />
       </DashboardViewProvider>

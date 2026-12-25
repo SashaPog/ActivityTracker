@@ -90,7 +90,13 @@ function live(settled: number, now: number, t: Partial<LiveTotals>): Live {
     rows: [],
     children: [],
   };
-  return { settled_ms: settled, now_ms: now, days: [day], now: null };
+  return {
+    settled_ms: settled,
+    now_ms: now,
+    days: [day],
+    now: null,
+    trouble: null,
+  };
 }
 
 const used = (q: Queried, l: Live) => withLive(q.stats, l).summary.used_ms;

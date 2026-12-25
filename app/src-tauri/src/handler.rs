@@ -17,6 +17,7 @@ pub fn commands() -> impl Fn(Invoke<Wry>) -> bool + Send + Sync + 'static {
         commands::stats::stats_block_detail,
         live::live_set_detail,
         live::live_now,
+        live::record_again,
         commands::stats::stats_strips,
         commands::stats::stats_current_day,
         modules::modules_get,

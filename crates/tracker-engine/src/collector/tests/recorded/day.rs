@@ -62,6 +62,14 @@ impl SegmentStore for Store {
     fn move_segments_back(&mut self, from_ms: i64, by_ms: i64) -> Result<()> {
         self.db.move_segments_back(from_ms, by_ms)
     }
+
+    fn stored_end_ms(&mut self) -> Result<Option<i64>> {
+        self.db.stored_end_ms()
+    }
+
+    fn cut_after(&mut self, t_ms: i64) -> Result<()> {
+        self.db.cut_after(t_ms)
+    }
 }
 
 /// What the next heartbeats say besides the time.

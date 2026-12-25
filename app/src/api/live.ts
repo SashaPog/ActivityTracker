@@ -24,3 +24,11 @@ export function liveNow(): Promise<Live | null> {
 export function liveSetDetail(on: boolean): Promise<void> {
   return change("live_set_detail", { on });
 }
+
+/**
+ * For a clock behind the stored time (task F.1.5): removes what is stored
+ * after now, backup first, so that recording starts again.
+ */
+export function recordAgain(): Promise<void> {
+  return change("record_again");
+}
