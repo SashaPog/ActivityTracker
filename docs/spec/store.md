@@ -103,7 +103,7 @@ ALTER TABLE urls ADD COLUMN genre_id INTEGER REFERENCES genres(id);       -- lat
 -- category_rules already allows 'genre' since the categories migration below (7.1.1 comes first).
 ```
 
-Planned migration (privacy, §6, decided in 6.0). `privacy_rules` has no rows before it, so it is simply rebuilt:
+Migration 004 (privacy, §6; task 6.1). `privacy_rules` had no rows before it, so it is simply rebuilt. A segment that stores names gets its `activity_id` when it is inserted:
 
 ```sql
 DROP TABLE privacy_rules;
@@ -129,8 +129,8 @@ CREATE TABLE activities (
   title_id INTEGER REFERENCES titles(id)
 );
 CREATE UNIQUE INDEX activity_key ON activities(ifnull(app_id,0), ifnull(site_id,0), ifnull(url_id,0), ifnull(title_id,0));
-ALTER TABLE segments ADD COLUMN activity_id INTEGER REFERENCES activities(id);  -- NULL for alias, private and desktop segments
--- Existing segments get their activity_id in the same migration (batched); see the migration tests of 6.1.
+ALTER TABLE segments ADD COLUMN activity_id INTEGER REFERENCES activities(id);  -- NULL for alias, private, desktop and away segments
+-- Existing segments get their activity_id in the same migration.
 CREATE INDEX seg_activity ON segments(activity_id, start_ms);
 CREATE TABLE hidden_activities (                          -- privacy's result: no row = not Hidden
   activity_id INTEGER PRIMARY KEY REFERENCES activities(id),

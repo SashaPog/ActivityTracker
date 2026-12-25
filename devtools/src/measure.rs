@@ -76,9 +76,9 @@ pub fn grow(conn: &mut Connection, days: i64) -> Result<()> {
     for k in (0..copies).rev() {
         tx.execute(
             "INSERT INTO segments (start_ms, end_ms, layer, state, app_id, title_id, url_id, \
-             site_id, alias_id, addr_hash, private, passive_reason, away_reason) \
+             site_id, alias_id, addr_hash, private, passive_reason, away_reason, activity_id) \
              SELECT start_ms - ?1, end_ms - ?1, layer, state, app_id, title_id, url_id, \
-             site_id, alias_id, addr_hash, private, passive_reason, away_reason FROM seen",
+             site_id, alias_id, addr_hash, private, passive_reason, away_reason, activity_id FROM seen",
             [k * span],
         )?;
     }

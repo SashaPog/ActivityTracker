@@ -4,16 +4,18 @@ use rusqlite::{Connection, params};
 use tracker_base::Error;
 use tracker_base::model::{AwayReason, Layer, Segment, SegmentId};
 
+use super::activities::{ActivityKey, activity_id};
 use crate::Result;
 
 /// Inserts a segment and returns its row id. `seg.id` is ignored.
 pub fn insert_segment(conn: &Connection, seg: &Segment) -> Result<SegmentId> {
     let k = &seg.key;
+    let activity = activity_of(conn, seg)?;
     conn.prepare_cached(
         "INSERT INTO segments (start_ms, end_ms, layer, state, app_id, title_id, url_id, \
          site_id, alias_id, addr_hash, private, passive_reason, away_reason, category_id, \
-         category_manual) \
-         VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14, ?15)",
+         category_manual, activity_id) \
+         VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14, ?15, ?16)",
     )?
     .execute(params![
         seg.start_ms,
@@ -31,8 +33,25 @@ pub fn insert_segment(conn: &Connection, seg: &Segment) -> Result<SegmentId> {
         k.away_reason.map(AwayReason::as_str),
         seg.category_id.map(|i| i.0),
         seg.category_manual,
+        activity,
     ])?;
     Ok(SegmentId(conn.last_insert_rowid()))
+}
+
+/// The activity of a segment that stores names: none for alias, private and
+/// desktop time.
+fn activity_of(conn: &Connection, seg: &Segment) -> Result<Option<i64>> {
+    let k = &seg.key;
+    let Some(app) = k.app_id.filter(|_| k.alias_id.is_none() && !k.private) else {
+        return Ok(None);
+    };
+    let key = ActivityKey {
+        app,
+        site: seg.site_id,
+        url: k.url_id,
+        title: k.title_id,
+    };
+    activity_id(conn, key).map(Some)
 }
 
 /// Stores the grown end of a segment and the passive reasons seen by then.
@@ -133,10 +152,10 @@ pub fn cut_range(conn: &Connection, layer: Layer, from_ms: i64, to_ms: i64) -> R
             conn.prepare_cached(
                 "INSERT INTO segments (start_ms, end_ms, layer, state, app_id, title_id, url_id, \
                  site_id, alias_id, addr_hash, private, passive_reason, away_reason, \
-                 category_id, category_manual) \
+                 category_id, category_manual, activity_id) \
                  SELECT ?1, end_ms, layer, state, app_id, title_id, url_id, site_id, alias_id, \
-                 addr_hash, private, passive_reason, away_reason, category_id, category_manual \
-                 FROM segments WHERE id = ?2",
+                 addr_hash, private, passive_reason, away_reason, category_id, category_manual, \
+                 activity_id FROM segments WHERE id = ?2",
             )?
             .execute(params![to_ms, id])?;
             update_segment_end(conn, SegmentId(id), from_ms)?;

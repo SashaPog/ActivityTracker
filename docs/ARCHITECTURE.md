@@ -74,14 +74,14 @@ The walls between the crates are their manifests, so the compiler rules out cycl
 | `collector` | Heartbeats → stored segments. `Collector` only orders the calls of its parts, see [below](#the-collector). Its tests: `collector/tests.rs`, and 1,000 recorded days in `collector/tests/recorded.rs` ([`QUALITY.md`](QUALITY.md#recorded-days)) |
 | `runtime` | Starts the sampler (`runtime/sampler.rs`) and collector threads, owns the channel and the loop that handles its messages (`runtime/collector_loop.rs`), pause and stop. Knows no Win32: the shell (`sources.rs`) creates the sources and attaches them |
 | `browser` | `protocol`, `hub` (connections), `tabs` (which tab a window shows), `stage` (the browser and video stages, and `SharedTabs`, the state they read), `pipe_server`, `registration` (manifest and HKCU keys) |
-| `db` | `schema` (3 migrations), `repo/` (writes, one file per table), `segment_store` (the trait the collector writes through, and its SQLite side), `settings`, `backup` |
+| `db` | `schema` (4 migrations), `salt` (`salt.bin` and the alias hashes), `repo/` (writes, one file per table), `segment_store` (the trait the collector writes through, and its SQLite side), `settings`, `backup` |
 | `stats` | `counted`: the one definition of what counts (which rows, whether it is used time, which block, whose time), in SQL for stored and in Rust for live time, compared by a test. On it: `range` (days, weeks), `summary`, `blocks`, `top`, `detail`, `strip`, `live` (unstored time per day, and what is in front), `today` (stored + live for the tray, popup and overlay). Tested on a generated year: `tests/large_history.rs` |
 | `overlay` | `settings` (with `widgets` and `legacy`), `view` (widget contents; `view/stored.rs` keeps stored totals between ticks), `place` (positions) |
 | `signals` | Pure logic: `audio`, `gamepad`, `input`, `idle`, `cover`, and `background`, the stage that chooses what the background layers record |
 | `win` | All Win32 code: the sources the sampler reads, `events`, `pipe`, `registry`, `process` with its `process_cache`, message box |
 | `pause`, `flavour`, `logging`, `error` | Pause switch, prod/dev names, rotated log, shared error type. Everything that uses the database returns `tracker_store::StoreError`, which takes the shared one in |
 
-`privacy/` and `categories/` do not exist yet. Their tables and `segments` columns do, since migration 001.
+`categories/` does not exist yet. Its tables and `segments` columns do, since migration 001.
 
 ### The collector
 

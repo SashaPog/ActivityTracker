@@ -8,6 +8,7 @@ pub const DB_FILE: &str = "tracker.db";
 pub mod backup;
 mod error;
 pub mod repo;
+pub mod salt;
 pub mod schema;
 mod segment_store;
 pub mod settings;

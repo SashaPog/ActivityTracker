@@ -4056,10 +4056,12 @@ dependencies = [
 name = "tracker-store"
 version = "0.5.4"
 dependencies = [
+ "getrandom 0.4.4",
  "jiff",
  "rusqlite",
  "serde",
  "serde_json",
+ "sha2",
  "thiserror 2.0.23",
  "tracing",
  "tracker-base",

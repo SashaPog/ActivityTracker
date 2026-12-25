@@ -4,10 +4,12 @@
 //! Lookups go first so the steady state (string already known) does not write.
 //! Statements are prepared through the connection's statement cache.
 
+mod activities;
 mod apps;
 mod names;
 mod segments;
 
+pub use activities::{ActivityKey, activity_id};
 pub use apps::{
     AppInfo, idle_rules, list_apps, refresh_auto_kinds, set_app_idle, set_app_kind,
     set_display_name_if_missing, upsert_app,

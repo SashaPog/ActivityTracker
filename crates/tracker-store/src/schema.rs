@@ -18,6 +18,7 @@ const MIGRATIONS: &[&str] = &[
     include_str!("migrations/001_initial.sql"),
     include_str!("migrations/002_browser_kinds.sql"),
     include_str!("migrations/003_segment_end_index.sql"),
+    include_str!("migrations/004_privacy.sql"),
 ];
 
 /// The schema version this build migrates to.
@@ -159,6 +160,8 @@ mod tests {
             "category_rules",
             "aliases",
             "privacy_rules",
+            "activities",
+            "hidden_activities",
             "segments",
             "settings",
         ] {
@@ -229,6 +232,48 @@ mod tests {
             assert_eq!(kind(exe), expected, "{exe}");
         }
         assert_eq!(kind("code.exe"), "app");
+    }
+
+    /// Task 6.1: from the oldest database (0.1.0, schema 1) and the last
+    /// release (0.5.4, schema 3), segments get their activity and keep all
+    /// else.
+    #[test]
+    fn migration_004_gives_stored_segments_their_activity() {
+        for from in [1, 3] {
+            let mut conn = Connection::open_in_memory().expect("open");
+            for sql in &MIGRATIONS[..from] {
+                conn.execute_batch(sql).expect("old schema");
+            }
+            conn.pragma_update(None, "user_version", from as i64)
+                .expect("version");
+            conn.execute_batch(
+                "INSERT INTO apps (id, exe_name, first_seen_ms) VALUES (1, 'code.exe', 0); \
+                 INSERT INTO titles (id, text) VALUES (1, 'a'), (2, 'b'); \
+                 INSERT INTO aliases (id, name) VALUES (1, 'Reading'); \
+                 INSERT INTO segments (start_ms, end_ms, state, app_id, title_id) VALUES \
+                   (0, 1, 'active', 1, 1), (1, 2, 'afk', 1, 1), (2, 3, 'active', 1, 2), \
+                   (3, 4, 'active', 1, NULL), (4, 5, 'away', NULL, NULL); \
+                 INSERT INTO segments (start_ms, end_ms, state, app_id, private) VALUES \
+                   (5, 6, 'active', 1, 1); \
+                 INSERT INTO segments (start_ms, end_ms, state, app_id, alias_id) VALUES \
+                   (6, 7, 'active', 1, 1);",
+            )
+            .expect("old rows");
+            migrate(&mut conn).expect("migrate");
+
+            let rows: Vec<Option<i64>> = conn
+                .prepare("SELECT activity_id FROM segments ORDER BY start_ms")
+                .and_then(|mut s| s.query_map([], |r| r.get(0))?.collect())
+                .expect("rows");
+            assert_eq!(rows[0], rows[1], "one activity, {from}");
+            assert_ne!(rows[0], rows[2], "another title, {from}");
+            assert!(rows[0].is_some() && rows[2].is_some() && rows[3].is_some());
+            assert_eq!(rows[4..], [None, None, None], "away, private, alias");
+            let n: i64 = conn
+                .query_row("SELECT count(*) FROM activities", [], |r| r.get(0))
+                .expect("count");
+            assert_eq!(n, 3);
+        }
     }
 
     #[test]
@@ -319,8 +364,8 @@ mod tests {
         // alias level requires alias_id
         assert!(
             conn.execute(
-                "INSERT INTO privacy_rules (match_type, pattern_enc, level, created_ms) \
-                 VALUES ('domain', x'00', 'alias', 0)",
+                "INSERT INTO privacy_rules (match_type, pattern, level, created_ms) \
+                 VALUES ('domain', 'a.com', 'alias', 0)",
                 [],
             )
             .is_err()
