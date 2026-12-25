@@ -1,40 +1,58 @@
-/* Block cards */
+/* Block sections */
 
+/* Side by side where there is room; the 1px gap over --border is the line
+   between them, also after a wrap. */
 .blocks {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
-  gap: var(--space-4);
+  display: flex;
+  flex-wrap: wrap;
+  gap: 1px;
+  background: var(--border);
+  border-bottom: 1px solid var(--border);
 }
 
+/* Name on the left, its number on the right, the rest below. */
 .block {
+  flex: 1 1 260px;
+  min-width: 0;
   container-type: inline-size;
-  display: flex;
-  flex-direction: column;
-  gap: 10px;
-  padding: var(--space-5);
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-content: start;
+  align-items: baseline;
+  gap: var(--space-3) var(--space-4);
+  padding: 26px var(--space-6) var(--space-7);
+  border-bottom: 0;
+}
+
+.block > * {
+  grid-column: 1 / -1;
 }
 
 .block h2 {
+  grid-column: 1;
   display: flex;
   align-items: center;
   gap: 10px;
   margin: 0;
-  font-size: var(--font-size-body);
-  font-weight: 400;
-  color: var(--text-secondary);
+  font-family: var(--font-display);
+  font-size: var(--font-size-heading);
+  font-weight: 500;
 }
 
 .block .big {
-  /* Shrinks in narrow cards: "10 h 59 min 59 s" stays on one line. */
-  font-size: min(var(--font-size-title), 12cqi);
+  grid-area: 1 / 2;
+  font-size: var(--font-size-number);
+  font-weight: 500;
+  color: var(--text-secondary);
 }
 
-/* A block's top entries (task 4.6, mockup design-p4-dashboard.html) */
+/* A block's top entries (task 4.6): a 24px tile, the name, the time, a thin
+   bar below. */
 
 .top-list {
   display: flex;
   flex-direction: column;
-  gap: 10px;
+  gap: 14px;
   margin: 0;
   padding: 0;
   list-style: none;
@@ -44,7 +62,24 @@
 .top-list li {
   display: flex;
   flex-direction: column;
-  gap: 5px;
+  gap: 6px;
+}
+
+/* A row, or a Detailed parent's row and bar without its open children: it
+   lights up under the mouse. The padding is taken back by the margin. */
+.row-box,
+.top-list > li:not(:has(.row-box)) {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin: -6px -10px;
+  padding: 6px 10px;
+  border-radius: var(--radius-row);
+}
+
+.row-box:hover,
+.top-list > li:not(:has(.row-box)):hover {
+  background: var(--hover);
 }
 
 .top-row {
@@ -52,6 +87,12 @@
   align-items: center;
   gap: 10px;
   min-width: 0;
+}
+
+.top-list .site-tile {
+  width: 24px;
+  height: 24px;
+  font-size: var(--font-size-fine);
 }
 
 .top-name {
@@ -64,22 +105,19 @@
 
 .top-time {
   flex: none;
-  color: var(--text-secondary);
   white-space: nowrap;
 }
 
 .top-bar {
-  height: 4px;
-  margin-left: 30px;
-  border-radius: var(--radius-pill);
-  background: var(--track);
+  height: 3px;
+  margin-left: 34px;
 }
 
 .top-bar span {
   display: block;
   height: 100%;
   border-radius: var(--radius-pill);
-  background: var(--accent);
+  background: var(--track-strong);
 }
 
 .top-more {
@@ -87,38 +125,15 @@
   color: var(--link);
 }
 
-/* "Now" highlight (task 4.10.4, mockup design-now-highlight.html): the
-   row in front, Today only. The padding is taken back by a negative
-   margin, so the row does not move when it gets or loses the highlight. */
+/* The row in front, Today only (task 4.10.4): its name, time and bar in the
+   "now" violet, and the word NOW. No tint, stripe or glow. */
 
-/* A Detailed parent's row and bar, without its open children. */
-.row-box {
-  display: flex;
-  flex-direction: column;
-  gap: 5px;
-}
-
-.top-list .now {
-  margin: -6px -8px;
-  padding: 6px 8px;
-  border-radius: var(--radius-swatch);
-  background: var(--now-tint);
-  box-shadow: inset 3px 0 0 var(--now);
-}
-
-.top-list .now > .top-row .top-name {
-  font-weight: 700;
-  color: var(--text-strong);
-}
-
-.top-list .now > .top-row .top-time {
-  font-weight: 700;
+.top-list .now > .top-row :is(.top-name, .top-time) {
   color: var(--now-text);
 }
 
 .top-list .now > .top-bar span {
   background: var(--now);
-  box-shadow: 0 0 8px var(--now-glow);
 }
 
 .now-pill {
@@ -126,11 +141,8 @@
   flex: none;
   align-items: center;
   gap: 5px;
-  padding: 2px 7px;
-  border-radius: var(--radius-pill);
-  background: var(--now);
-  color: var(--now-ink);
-  font-size: var(--font-size-fine);
+  color: var(--now-text);
+  font-size: var(--font-size-micro);
   font-weight: 700;
   letter-spacing: 0.06em;
 }
@@ -139,7 +151,7 @@
   width: 6px;
   height: 6px;
   border-radius: var(--radius-pill);
-  background: var(--now-ink);
+  background: var(--now);
   animation: now-pulse 1.4s ease-in-out infinite;
 }
 
@@ -164,11 +176,15 @@
 /* Detailed lite (task 4.9): one block per row, expandable lists */
 
 .blocks.detailed {
-  grid-template-columns: 1fr;
+  flex-direction: column;
+}
+
+.blocks.detailed .block {
+  flex: none;
 }
 
 .detailed-list .top-bar {
-  margin-left: 60px;
+  margin-left: 64px;
 }
 
 .expand,
@@ -190,7 +206,7 @@
 }
 
 .expand:hover {
-  background: var(--raised);
+  background: var(--hover);
   color: var(--text-secondary);
 }
 
@@ -210,7 +226,7 @@
   display: flex;
   flex-direction: column;
   gap: 8px;
-  margin: 4px 0 6px 60px;
+  margin: var(--space-3) 0 6px 64px;
   padding-left: var(--space-3);
   border-left: 1px solid var(--border);
 }

@@ -6,7 +6,7 @@
   align-items: center;
   justify-content: space-between;
   gap: var(--space-4) var(--space-7);
-  padding: var(--space-5) var(--space-6);
+  padding: 26px var(--space-6) var(--space-7);
 }
 
 .background-head {
@@ -19,7 +19,7 @@
   margin: 0;
   font-family: var(--font-display);
   font-size: var(--font-size-heading);
-  font-weight: 600;
+  font-weight: 500;
 }
 
 .background dl {
@@ -31,8 +31,7 @@
 
 .background dd {
   margin: 2px 0 0;
-  font-size: var(--font-size-heading);
-  font-weight: 600;
+  font-size: var(--font-size-label);
   font-variant-numeric: tabular-nums;
   white-space: nowrap;
 }

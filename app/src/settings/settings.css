@@ -1,7 +1,7 @@
 /* Settings */
 
 .settings-card {
-  padding: var(--space-6);
+  padding: 26px var(--space-6) var(--space-7);
   display: flex;
   flex-direction: column;
   gap: var(--space-4);
@@ -11,6 +11,7 @@
   margin: 0;
   font-family: var(--font-display);
   font-size: var(--font-size-heading);
+  font-weight: 500;
 }
 
 .settings-row {
@@ -18,6 +19,17 @@
   align-items: flex-start;
   gap: var(--space-3);
   cursor: pointer;
+}
+
+/* A row under the mouse lights up; the margin takes the padding back. */
+.settings-row {
+  margin: calc(-1 * var(--space-2)) -10px;
+  padding: var(--space-2) 10px;
+  border-radius: var(--radius-row);
+}
+
+.settings-row:hover {
+  background: var(--hover);
 }
 
 .settings-row input {
@@ -85,16 +97,21 @@
 
 /* Settings sub-sections (task 3.12) */
 
+/* A left pane with the pages, the chosen page's sections beside it. */
 .settings-layout {
+  flex: 1 0 auto;
   display: flex;
-  align-items: flex-start;
-  gap: var(--space-6);
+}
+
+.settings-layout > nav {
+  background: var(--bg);
+  border-right: 1px solid var(--border);
 }
 
 .settings-sections {
   list-style: none;
   margin: 0;
-  padding: 0;
+  padding: 10px;
   width: 180px;
   display: flex;
   flex-direction: column;
@@ -109,13 +126,17 @@
   border-radius: var(--radius-control);
   background: transparent;
   color: var(--muted-control);
+  font-size: var(--font-size-label);
   text-align: left;
+}
+
+.settings-section:hover {
+  background: var(--hover);
 }
 
 .settings-section.current {
   background: var(--nav-current);
   color: var(--text-strong);
-  font-weight: 600;
 }
 
 .settings-page {
@@ -123,7 +144,6 @@
   min-width: 0;
   display: flex;
   flex-direction: column;
-  gap: var(--space-5);
 }
 
 .segmented.fit {
@@ -135,7 +155,6 @@
   flex-direction: column;
   gap: var(--space-3);
   padding-top: var(--space-4);
-  border-top: 1px solid var(--border);
 }
 
 .settings-widget-head {

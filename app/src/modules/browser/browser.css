@@ -3,11 +3,9 @@
 .browser-links {
   display: flex;
   flex-direction: column;
-  margin: 0;
+  margin: 0 -10px;
   padding: 0;
   list-style: none;
-  border: 1px solid var(--border);
-  border-radius: var(--radius-control);
 }
 
 .browser-links li {
@@ -15,12 +13,13 @@
   grid-template-columns: minmax(120px, 1fr) 140px minmax(0, 2fr);
   align-items: center;
   gap: var(--space-3);
-  padding: 10px var(--space-4);
+  padding: 10px;
+  border-radius: var(--radius-row);
   font-size: var(--font-size-body);
 }
 
-.browser-links li + li {
-  border-top: 1px solid var(--border);
+.browser-links li:hover {
+  background: var(--hover);
 }
 
 .browser-state {

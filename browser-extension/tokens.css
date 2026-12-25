@@ -55,16 +55,12 @@
   /* "Now" highlight (task 4.10.4): the row in front; nothing else uses
      this violet. */
   --now: #a78bfa;
-  --now-tint: rgb(167 139 250 / 10%);
-  --now-glow: rgb(167 139 250 / 70%);
-  --now-ink: #1a1033;
   --now-text: #d8ccff;
 
   /* Feedback */
   --danger: #ff6b6b;
 
   /* Shape */
-  --radius-card: 16px;
   --radius-control: 10px;
   --radius-control-inner: 7px; /* buttons inside a segmented control */
   --radius-swatch: 3px;
@@ -96,4 +92,43 @@
   --space-6: 24px;
   --space-7: 28px;
   --space-8: 32px;
+}
+
+/*
+ * The main window's look (DS.2, docs/DESIGN.md). The overlay and the popup
+ * keep the values above.
+ */
+:root[data-window="main"] {
+  /* Surfaces */
+  --bg: #1f2023; /* header, left pane, Now bar */
+  --sidebar: #28292d;
+  --card: #18191b; /* sections */
+  --border: #45474d; /* lines between panes and sections */
+  --raised: #3a3c42; /* selected part of a segmented control */
+  --nav-current: #404249;
+  --track: #303237;
+  --track-strong: #666a73; /* row bars */
+  --no-data-hatch: #41444c;
+  --hover: rgb(255 255 255 / 8%); /* whatever is under the mouse */
+
+  /* Text */
+  --text-secondary: #d9dbe0;
+  --muted: #b0b3ba;
+  --muted-control: #babdc4;
+  --faint: #aeb1b9;
+  --disabled: #868e9f;
+
+  /* 3:1 on the lighter track */
+  --state-away: #7b8293;
+
+  /* Shape */
+  --radius-row: 8px;
+
+  /* Type */
+  --font-size-fine: 13px; /* nothing smaller but the NOW word */
+  --font-size-label: 15px;
+  --font-size-body: 16px;
+  --font-size-number: 20px; /* the number of a section */
+  --font-size-title: 26px;
+  --font-size-summary: 60px;
 }

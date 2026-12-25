@@ -1,11 +1,10 @@
 /* Dashboard: cards and the summary. */
 
-/* Cards */
+/* Sections: no cards; a line and the background part them (DS.2). */
 
 .card {
   background: var(--card);
-  border: 1px solid var(--border);
-  border-radius: var(--radius-card);
+  border-bottom: 1px solid var(--border);
 }
 
 .label {
@@ -26,7 +25,7 @@
   flex-wrap: wrap;
   align-items: center;
   gap: var(--space-7);
-  padding: var(--space-6);
+  padding: 26px var(--space-6) var(--space-7);
 }
 
 .summary-total {
@@ -43,7 +42,10 @@
 
 .summary-total .big {
   font-size: min(var(--font-size-summary), 11cqi);
+  font-weight: 600;
+  line-height: 1.15;
   letter-spacing: -0.02em;
+  color: var(--text-strong);
 }
 
 .summary-states {
@@ -56,15 +58,14 @@
 .state-bar {
   display: flex;
   gap: 2px;
-  height: 14px;
-  border-radius: var(--radius-control-inner);
+  height: 6px;
+  border-radius: var(--radius-swatch);
   overflow: hidden;
   background: var(--track);
 }
 
 .state-bar.thin {
-  height: 6px;
-  border-radius: var(--radius-swatch);
+  height: 3px;
 }
 
 .state-bar .seg {
@@ -99,7 +100,6 @@
 .legend-value {
   white-space: nowrap;
   font-size: var(--font-size-heading);
-  font-weight: 600;
   font-variant-numeric: tabular-nums;
 }
 

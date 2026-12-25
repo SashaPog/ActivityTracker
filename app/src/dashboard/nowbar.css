@@ -1,30 +1,30 @@
-/* Now bar (task 3.5.1) */
+/* Now bar (task 3.5.1): a quiet band, the state as a plain word. */
 
 .now-bar {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   gap: var(--space-3);
-  padding: var(--space-3) var(--space-4);
-  background: var(--card);
-  border: 1px solid var(--border);
-  border-radius: var(--radius-control);
-  font-size: var(--font-size-body);
+  padding: 14px var(--space-6);
+  background: var(--bg);
+  border-bottom: 1px solid var(--border);
+  font-size: var(--font-size-label);
 }
 
 .now-dot {
   width: 10px;
   height: 10px;
   border-radius: var(--radius-pill);
-  box-shadow: 0 0 0 4px var(--accent-soft);
 }
 
-.now-label {
+.now-label,
+.now-state {
   color: var(--muted);
 }
 
-.now-name {
-  font-weight: 600;
+.now-name,
+.now-site {
+  font-weight: 500;
 }
 
 /* "Google Chrome · youtube.com" (task 4.6.1) */
@@ -33,17 +33,7 @@
 }
 
 .now-site {
-  font-weight: 600;
   color: var(--link);
-}
-
-.now-state {
-  padding: 2px var(--space-2);
-  border-radius: var(--radius-swatch);
-  background: var(--raised);
-  color: var(--link);
-  font-size: var(--font-size-fine);
-  font-weight: 600;
 }
 
 .now-duration {
@@ -62,6 +52,7 @@
   display: flex;
   flex-direction: column;
   gap: var(--space-2);
+  margin: var(--space-3) var(--space-6);
   padding: var(--space-3) var(--space-4);
   background: var(--card);
   border: 2px solid var(--danger);

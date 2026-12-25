@@ -6,10 +6,15 @@ const tokensText = readFileSync(
   "utf8",
 );
 
-/** Hex tokens of tokens.css by name (colours written as `#rrggbb`). */
-function hexTokens(): Map<string, string> {
+/** Where the main window's values start (DS.2). */
+const [baseText = "", mainText = ""] = tokensText.split(
+  ':root[data-window="main"]',
+);
+
+/** Hex tokens by name (colours written as `#rrggbb`); a later one wins. */
+function hexTokens(text: string): Map<string, string> {
   const map = new Map<string, string>();
-  for (const m of tokensText.matchAll(/(--[\w-]+):\s*(#[0-9a-f]{6})\b/gi)) {
+  for (const m of text.matchAll(/(--[\w-]+):\s*(#[0-9a-f]{6})\b/gi)) {
     map.set(m[1], m[2]);
   }
   return map;
@@ -32,62 +37,83 @@ function contrast(a: string, b: string): number {
   return (hi + 0.05) / (lo + 0.05);
 }
 
-const tokens = hexTokens();
-const color = (name: string) => {
-  const v = tokens.get(name);
-  if (v === undefined) throw new Error(`${name} is not a #rrggbb token`);
-  return v;
-};
+interface Look {
+  name: string;
+  tokens: Map<string, string>;
+  /** Where any text sits. */
+  surfaces: string[];
+  /** Under a chosen control only: the text of `CHOSEN_TEXT` sits there. */
+  chosen: string[];
+}
 
-/** Where text sits. */
-const SURFACES = [
-  "--bg",
-  "--sidebar",
-  "--card",
-  "--raised",
-  "--track",
-  "--nav-current",
+const LOOKS: Look[] = [
+  {
+    name: "overlay and popup",
+    tokens: hexTokens(baseText),
+    surfaces: [
+      "--bg",
+      "--sidebar",
+      "--card",
+      "--raised",
+      "--track",
+      "--nav-current",
+    ],
+    chosen: [],
+  },
+  {
+    name: "main window",
+    tokens: new Map([...hexTokens(baseText), ...hexTokens(mainText)]),
+    surfaces: ["--bg", "--sidebar", "--card"],
+    chosen: ["--raised", "--track", "--nav-current"],
+  },
 ];
 
-describe("contrast of the tokens (SPEC §9, R.17.8)", () => {
-  it("measures a known pair", () => {
-    expect(contrast("#000000", "#ffffff")).toBeCloseTo(21, 0);
-    expect(contrast("#777777", "#ffffff")).toBeGreaterThan(4.4);
+const TEXT = [
+  "--text",
+  "--text-secondary",
+  "--muted",
+  "--muted-control",
+  "--faint",
+  "--accent",
+  "--link",
+  "--danger",
+  "--now-text",
+];
+const CHOSEN_TEXT = ["--text", "--text-strong", "--text-secondary"];
+const SHAPES = [
+  "--state-active",
+  "--state-passive",
+  "--state-afk",
+  "--state-away",
+  "--state-desktop",
+];
+
+it("measures a known pair", () => {
+  expect(contrast("#000000", "#ffffff")).toBeCloseTo(21, 0);
+  expect(contrast("#777777", "#ffffff")).toBeGreaterThan(4.4);
+});
+
+describe.each(LOOKS)("contrast of the tokens, $name (R.17.8)", (look) => {
+  const color = (name: string) => {
+    const v = look.tokens.get(name);
+    if (v === undefined) throw new Error(`${name} is not a #rrggbb token`);
+    return v;
+  };
+  const pairs = [
+    ...TEXT.flatMap((fg) => look.surfaces.map((bg) => [fg, bg])),
+    ...CHOSEN_TEXT.flatMap((fg) => look.chosen.map((bg) => [fg, bg])),
+  ];
+
+  it.each(pairs)("text %s on %s is at least 4.5:1", (fg, bg) => {
+    expect(contrast(color(fg), color(bg))).toBeGreaterThanOrEqual(4.5);
   });
 
-  const TEXT = [
-    "--text",
-    "--text-secondary",
-    "--muted",
-    "--muted-control",
-    "--faint",
-    "--accent",
-    "--link",
-    "--danger",
-    "--now-text",
-  ];
-  for (const fg of TEXT) {
-    for (const bg of SURFACES) {
-      it(`text ${fg} on ${bg} is at least 4.5:1`, () => {
-        expect(contrast(color(fg), color(bg))).toBeGreaterThanOrEqual(4.5);
-      });
-    }
-  }
-
-  const SHAPES = [
-    "--state-active",
-    "--state-passive",
-    "--state-afk",
-    "--state-away",
-    "--state-desktop",
-  ];
-  for (const fg of SHAPES) {
-    for (const bg of ["--track", "--card"]) {
-      it(`shape ${fg} on ${bg} is at least 3:1`, () => {
-        expect(contrast(color(fg), color(bg))).toBeGreaterThanOrEqual(3);
-      });
-    }
-  }
+  const shapes = SHAPES.flatMap((fg) =>
+    ["--track", "--card"].map((bg) => [fg, bg]),
+  );
+  it.each(shapes)("shape %s on %s is at least 3:1", (fg, bg) => {
+    expect(contrast(color(fg), color(bg))).toBeGreaterThanOrEqual(3);
+  });
 
   it("disabled text is at least 3:1 on a card and a raised surface", () => {
     for (const bg of ["--card", "--raised"]) {
