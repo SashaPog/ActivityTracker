@@ -108,7 +108,7 @@ you saw and about what time. Every problem goes to F.1.
   *Expected:* the same details as with the mouse.
 - [ ] **D5** Leave the dashboard open for 5 minutes. *Expected:* today ticks each
   second, nothing jumps back.
-- [ ] **D7** In *Detailed*, open the app in front to its window titles and, in
+- [x] **D7** In *Detailed*, open the app in front to its window titles and, in
   an incognito tab, the Browser block. *Expected:* the row in front ticks each
   second, also one without a URL; after 15 s without input no row goes down.
 - [ ] **D6** Just before and after 4 a.m., if you are up. *Expected:* the time
