@@ -239,19 +239,36 @@ audio_ms: number, };
  */
 export type LiveBlocks = { browser: LiveTotals, games: LiveTotals, apps: LiveTotals, };
 
+/**
+ * Live used time of one page or window title below a top entry.
+ */
+export type LiveChild = { block: Block, 
+/**
+ * The top entry it belongs to.
+ */
+parent: string, 
+/**
+ * A site's page: its normalized URL.
+ */
+url: string | null, 
+/**
+ * Without a URL: the window title, as the list shows it.
+ */
+title: string | null, used_ms: number, };
+
 export type LiveDay = { day: string, range: TimeRange, summary: LiveTotals, blocks: LiveBlocks, 
 /**
  * Live time in the background layers (task 5.6.1).
  */
 background: LiveBackground, bars: Array<StripBar>, 
 /**
- * Browser block sites with live time (task 4.10).
+ * The top entries with live time, in every block.
  */
-sites: Array<LiveRow>, 
+rows: Array<LiveRow>, 
 /**
- * Their pages, only while the dashboard shows Detailed.
+ * Their pages and window titles, only while the dashboard shows Detailed.
  */
-pages: Array<LiveRow>, };
+children: Array<LiveChild>, };
 
 export type LiveNow = { label: NowLabel, 
 /**
@@ -272,16 +289,24 @@ row: NowRow | null,
 page: string | null, };
 
 /**
- * Live used time (incl. pending) of one site or page (task 4.10).
+ * Live time of one top entry of a block.
  */
-export type LiveRow = { 
+export type LiveRow = { block: Block, 
 /**
- * A registrable domain (or `(browser)`, as the Browser block lists
- * it), or a page's normalized URL.
+ * As the UI keys top entries (`TopKey::id`).
  */
-key: string, used_ms: number, 
+key: string, 
 /**
- * The site or page in front now: its row ticks.
+ * Used time, pending included.
+ */
+used_ms: number, 
+/**
+ * The parts of it: tentative time counts as active here, as long as it
+ * is tentative, so that a game's "played" doesn't step back.
+ */
+active_ms: number, afk_ms: number, 
+/**
+ * The row in front: it ticks.
  */
 current: boolean, };
 

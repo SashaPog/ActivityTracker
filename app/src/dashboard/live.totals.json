@@ -85,16 +85,51 @@
               "pending_ms": 0
             }
           },
+          "children": [],
           "day": "2026-12-09",
-          "pages": [],
           "range": {
             "from_ms": 1796781600000,
             "to_ms": 1796868000000
           },
-          "sites": [
+          "rows": [
             {
+              "active_ms": 3000,
+              "afk_ms": 0,
+              "block": "apps",
+              "current": false,
+              "key": "app:1",
+              "used_ms": 3000
+            },
+            {
+              "active_ms": 0,
+              "afk_ms": 2000,
+              "block": "games",
+              "current": false,
+              "key": "app:2",
+              "used_ms": 2000
+            },
+            {
+              "active_ms": 4000,
+              "afk_ms": 0,
+              "block": "apps",
+              "current": false,
+              "key": "alias:1",
+              "used_ms": 4000
+            },
+            {
+              "active_ms": 1000,
+              "afk_ms": 0,
+              "block": "apps",
+              "current": false,
+              "key": "private",
+              "used_ms": 1000
+            },
+            {
+              "active_ms": 14000,
+              "afk_ms": 0,
+              "block": "browser",
               "current": true,
-              "key": "youtube.com",
+              "key": "site:youtube.com",
               "used_ms": 21000
             }
           ],
@@ -244,13 +279,22 @@
               "pending_ms": 0
             }
           },
+          "children": [],
           "day": "2026-12-09",
-          "pages": [],
           "range": {
             "from_ms": 1796781600000,
             "to_ms": 1796868000000
           },
-          "sites": [],
+          "rows": [
+            {
+              "active_ms": 30000,
+              "afk_ms": 0,
+              "block": "apps",
+              "current": true,
+              "key": "app:1",
+              "used_ms": 30000
+            }
+          ],
           "summary": {
             "active_ms": 30000,
             "afk_ms": 0,
@@ -394,16 +438,19 @@
               "pending_ms": 0
             }
           },
+          "children": [],
           "day": "2026-12-08",
-          "pages": [],
           "range": {
             "from_ms": 1796695200000,
             "to_ms": 1796781600000
           },
-          "sites": [
+          "rows": [
             {
+              "active_ms": 4000,
+              "afk_ms": 0,
+              "block": "browser",
               "current": true,
-              "key": "youtube.com",
+              "key": "site:youtube.com",
               "used_ms": 4000
             }
           ],
@@ -459,16 +506,19 @@
               "pending_ms": 0
             }
           },
+          "children": [],
           "day": "2026-12-09",
-          "pages": [],
           "range": {
             "from_ms": 1796781600000,
             "to_ms": 1796868000000
           },
-          "sites": [
+          "rows": [
             {
+              "active_ms": 7000,
+              "afk_ms": 0,
+              "block": "browser",
               "current": true,
-              "key": "youtube.com",
+              "key": "site:youtube.com",
               "used_ms": 7000
             }
           ],

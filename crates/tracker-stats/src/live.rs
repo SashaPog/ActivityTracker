@@ -3,12 +3,11 @@
 //! strip bars, plus what is in front now. The UI adds it to the stats it
 //! queried up to `settled_ms` and never sums raw time itself.
 //!
-//! Privacy: only names leave here, never titles. Private time is "Private
-//! time" with no app; alias time shows the alias name, never the app behind
-//! it (SPEC §6). Live time per site names the registrable domain only; live
-//! time per page (its normalized URL, as the Detailed lists key their rows)
-//! is added only when asked for, while the dashboard shows Detailed (task
-//! 4.10). Neither exists for alias, private or "no extension data" time.
+//! Privacy: private time is "Private time" with no app; alias time shows the
+//! alias name, never the app behind it (SPEC §6). Rows name ids and domains.
+//! Page URLs and window titles leave here only when asked for, while the
+//! dashboard shows Detailed (tasks 4.10, F.1.1), and never for alias or
+//! private time.
 
 use jiff::tz::TimeZone;
 use rusqlite::Connection;
@@ -24,6 +23,7 @@ use super::summary::Background;
 
 mod names;
 mod now;
+mod rows;
 
 use names::Names;
 use now::live_now;
@@ -64,17 +64,7 @@ pub struct LiveBar {
     pub pending: bool,
 }
 
-/// Live used time (incl. pending) of one site or page (task 4.10).
-#[derive(Debug, Clone, PartialEq, Eq, serde::Serialize)]
-#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
-pub struct LiveRow {
-    /// A registrable domain (or `(browser)`, as the Browser block lists
-    /// it), or a page's normalized URL.
-    pub key: String,
-    pub used_ms: i64,
-    /// The site or page in front now: its row ticks.
-    pub current: bool,
-}
+pub use rows::{LiveChild, LiveRow};
 
 /// The live time of one day.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -86,10 +76,10 @@ pub struct LiveDay {
     /// Live time in the background layers (task 5.6.1).
     pub background: Background,
     pub bars: Vec<LiveBar>,
-    /// Browser block sites with live time (task 4.10).
-    pub sites: Vec<LiveRow>,
-    /// Their pages with live time, by URL: only when asked for (Detailed).
-    pub pages: Vec<LiveRow>,
+    /// The top entries with live time, in every block (tasks 4.10, F.1.1).
+    pub rows: Vec<LiveRow>,
+    /// Their pages and window titles: only when asked for (Detailed).
+    pub children: Vec<LiveChild>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -98,21 +88,6 @@ pub struct LiveOverlay {
     pub now_ms: i64,
     pub days: Vec<LiveDay>,
     pub now: Option<LiveNow>,
-}
-
-/// Adds `ms` to the row `key`, marking it current if it is.
-fn add_row(rows: &mut Vec<LiveRow>, key: String, ms: i64, current: bool) {
-    match rows.iter_mut().find(|r| r.key == key) {
-        Some(r) => {
-            r.used_ms += ms;
-            r.current |= current;
-        }
-        None => rows.push(LiveRow {
-            key,
-            used_ms: ms,
-            current,
-        }),
-    }
 }
 
 impl LiveTotals {
@@ -144,9 +119,9 @@ fn strip_state(key: &SampleKey) -> StripState {
     }
 }
 
-/// What a piece adds to: its day, and the sites / pages of the Browser block.
-struct PieceCtx<'a> {
-    /// The key in front now (its site and page rows tick).
+/// What a piece adds to: its day, and the rows of its block.
+pub(crate) struct PieceCtx<'a> {
+    /// The key in front now (its rows tick).
     current: Option<&'a SampleKey>,
     split: LiveSplit,
 }
@@ -172,26 +147,7 @@ fn add_piece(
             Block::Apps => &mut day.blocks.apps,
         };
         totals.add(&p.key, p.pending, ms);
-        // Sites and pages as the Browser block lists them (no alias or
-        // private time: they have no site).
-        let k = &p.key;
-        if block == Block::Browser
-            && !k.private
-            && k.alias_id.is_none()
-            && let Some(site) = k.site_id
-            && let Some(domain) = names.domain(site.0)?
-        {
-            let cur = ctx.current.filter(|c| !c.private && c.alias_id.is_none());
-            let site_current = cur.is_some_and(|c| c.site_id == Some(site));
-            add_row(&mut day.sites, domain, ms, site_current);
-            if ctx.split == LiveSplit::Pages
-                && let Some(url_id) = k.url_id
-                && let Some(url) = names.url(url_id.0)?
-            {
-                let page_current = site_current && cur.is_some_and(|c| c.url_id == Some(url_id));
-                add_row(&mut day.pages, url, ms, page_current);
-            }
-        }
+        rows::add(day, names, ctx, (p, block, ms))?;
     }
     let state = strip_state(&p.key);
     let pending = p.pending && state != StripState::Desktop;
@@ -215,12 +171,13 @@ fn clipped_ms(spans: &[(i64, i64)], range: TimeRange) -> i64 {
     spans.iter().map(inside).filter(|ms| *ms > 0).sum()
 }
 
-/// How far the live time of the Browser block is split.
+/// How far the live time of the blocks' rows is split.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum LiveSplit {
-    /// Per site.
+    /// Per top entry.
     Sites,
-    /// Per site and per page, as Detailed lists them (task 4.10).
+    /// Per top entry and per page or window title, as Detailed lists them
+    /// (tasks 4.10, F.1.1).
     Pages,
 }
 
@@ -270,8 +227,8 @@ pub fn live_overlay_with(
                 audio_ms: clipped_ms(&snap.bg_audio, range),
             },
             bars: Vec::new(),
-            sites: Vec::new(),
-            pages: Vec::new(),
+            rows: Vec::new(),
+            children: Vec::new(),
         };
         for p in &snap.pieces {
             add_piece(&mut live, &mut names, &ctx, p)?;
@@ -493,12 +450,13 @@ mod tests {
         assert!(o.now.is_none());
     }
 
-    /// Task 4.10: live time per site (registrable domain) and, when asked
-    /// for, per page URL; the one in front is marked current. Alias,
-    /// private and "no extension data" time give none.
+    /// Tasks 4.10, F.1.1: live time per top entry and, when asked for, per
+    /// page URL or window title; the entry in front is marked current.
     #[test]
-    fn live_sites_and_pages_follow_the_browser_block() {
+    fn live_rows_follow_the_blocks_lists() {
         let (conn, code, chrome, _, alias) = db();
+        conn.execute("INSERT INTO titles (id, text) VALUES (7, 'main.rs')", [])
+            .expect("title");
         let yt = tracker_store::repo::upsert_site(&conn, "youtube.com").expect("site");
         let m_yt = tracker_store::repo::upsert_site(&conn, "m.youtube.com").expect("site");
         let gh = tracker_store::repo::upsert_site(&conn, "github.com").expect("site");
@@ -533,37 +491,102 @@ mod tests {
             key: tab(yt, v1),
             since_ms: t(10),
         });
-        let row = |k: &str, secs: i64, current: bool| LiveRow {
-            key: k.into(),
-            used_ms: secs * SEC,
-            current,
+        let block = crate::Block::Browser;
+        // (key, used, current)
+        let rows = |o: &LiveOverlay| -> Vec<(String, i64, bool)> {
+            let day = &o.days[0];
+            let of = day.rows.iter().filter(|r| r.block == block);
+            of.map(|r| (r.key.clone(), r.used_ms / SEC, r.current))
+                .collect()
+        };
+        // (parent, page or title, used)
+        let below = |o: &LiveOverlay| -> Vec<(String, Option<String>, i64)> {
+            let day = &o.days[0];
+            let of = day.children.iter().filter(|c| c.block == block);
+            of.map(|c| {
+                let name = c.url.clone().or_else(|| c.title.clone());
+                (c.parent.clone(), name, c.used_ms / SEC)
+            })
+            .collect()
+        };
+        let row = |k: &str, secs: i64, current: bool| (k.to_owned(), secs, current);
+        let child = |parent: &str, name: Option<&str>, secs: i64| {
+            (parent.to_owned(), name.map(str::to_owned), secs)
         };
 
         let o = live_overlay(&conn, &tz(), 4, &s).expect("overlay");
         assert_eq!(
-            o.days[0].sites,
-            [row("github.com", 3, false), row("youtube.com", 6, true)]
+            rows(&o),
+            [
+                row("site:github.com", 3, false),
+                row("no_site", 2, false),
+                row("private", 1, false),
+                row(&format!("alias:{alias}"), 1, false),
+                row("site:youtube.com", 6, true),
+            ]
         );
-        assert!(o.days[0].pages.is_empty(), "pages only when asked for");
+        assert!(o.days[0].children.is_empty(), "only when asked for");
 
         let o = live_overlay_with(&conn, &tz(), 4, &s, LiveSplit::Pages).expect("overlay");
         assert_eq!(
-            o.days[0].pages,
+            below(&o),
             [
-                row("https://github.com/x", 3, false),
-                row("https://m.youtube.com/watch?v=2", 2, false),
-                row("https://youtube.com/watch?v=1", 4, true),
-            ]
+                child("site:github.com", Some("https://github.com/x"), 3),
+                child("no_site", Some("main.rs"), 2),
+                child(
+                    "site:youtube.com",
+                    Some("https://m.youtube.com/watch?v=2"),
+                    2
+                ),
+                child("site:youtube.com", Some("https://youtube.com/watch?v=1"), 4),
+            ],
+            "nothing below private and alias time"
         );
+        // An app's window titles.
+        let apps = &o.days[0].children;
+        assert!(apps.iter().any(|c| c.block == crate::Block::Apps
+            && c.parent == format!("app:{code}")
+            && c.title.as_deref() == Some("main.rs")));
 
-        // Private time in front: nothing is current.
+        // Private time in front: its own row ticks, no site does.
         s.current = Some(CurrentFocus {
             key: private,
             since_ms: t(5),
         });
         let o = live_overlay_with(&conn, &tz(), 4, &s, LiveSplit::Pages).expect("overlay");
-        assert!(o.days[0].sites.iter().all(|r| !r.current));
-        assert!(o.days[0].pages.iter().all(|r| !r.current));
+        let current: Vec<_> = rows(&o).into_iter().filter(|r| r.2).collect();
+        assert_eq!(current, [row("private", 1, true)]);
+    }
+
+    /// Task F.1.1: an app's and a game's live time by state; tentative time
+    /// counts as played until it turns out to be AFK.
+    #[test]
+    fn live_rows_split_used_time_by_state() {
+        let (conn, code, _, game, _) = db();
+        let d = day_range(&tz(), date(2026, 12, 9), 4).expect("day");
+        let t = |s: i64| d.from_ms + 3_600_000 + s * SEC;
+        let s = snap(
+            vec![
+                piece(t(0), t(1), key(State::Passive, Some(game)), false),
+                piece(t(1), t(3), key(State::Afk, Some(game)), false),
+                piece(t(3), t(6), key(State::Active, Some(game)), true),
+                piece(t(6), t(7), key(State::Active, Some(code)), false),
+            ],
+            None,
+        );
+        let o = live_overlay(&conn, &tz(), 4, &s).expect("overlay");
+        let rows: Vec<_> = o.days[0]
+            .rows
+            .iter()
+            .map(|r| (r.key.clone(), r.used_ms, r.active_ms, r.afk_ms))
+            .collect();
+        assert_eq!(
+            rows,
+            [
+                (format!("app:{game}"), 6 * SEC, 3 * SEC, 2 * SEC),
+                (format!("app:{code}"), SEC, SEC, 0),
+            ]
+        );
     }
 
     /// Task 4.10.4: `now.row` names the dashboard row in front with ids

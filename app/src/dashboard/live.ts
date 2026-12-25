@@ -1,14 +1,17 @@
 import type {
   Background,
+  Block,
   Times,
   Blocks,
   Detail,
   DayStrip,
   Live,
   LiveDay,
+  LiveRow,
   Summary,
   TimeRange,
   Top,
+  TopEntry,
 } from "../api";
 import { STATE_LABELS, nowLabelText } from "../format";
 
@@ -89,67 +92,92 @@ export function daysIn(live: Live | null, range: TimeRange): LiveDay[] {
   return (live?.days ?? []).filter((d) => inRange(range, d.range));
 }
 
-/** A row's live time in the range, and whether it is in front now. */
-interface LiveRowTime {
-  ms: number;
-  current: boolean;
-}
+/** The live days of `range`, as far as their rows go. */
+const rowDays = (live: Live | null, range: TimeRange) =>
+  (live?.days ?? []).filter((d) => inRange(range, d.range));
 
-/**
- * Live time per site (`"sites"`) or page (`"pages"`) over the days of
- * `range` (task 4.10), by key.
- */
-function liveRows(
+/** A top entry's live time over the days of `range`, by its id. */
+function liveEntries(
   live: Live | null,
   range: TimeRange,
-  which: "sites" | "pages",
-): Map<string, LiveRowTime> {
-  const out = new Map<string, LiveRowTime>();
-  for (const d of live?.days ?? []) {
-    if (!inRange(range, d.range)) continue;
-    for (const r of d[which]) {
-      const t = out.get(r.key) ?? { ms: 0, current: false };
-      out.set(r.key, { ms: t.ms + r.used_ms, current: t.current || r.current });
+  block: Block,
+): Map<string, LiveRow> {
+  const out = new Map<string, LiveRow>();
+  for (const d of rowDays(live, range)) {
+    for (const r of d.rows) {
+      if (r.block !== block) continue;
+      const t = out.get(r.key);
+      out.set(r.key, t ? addRows(t, r) : r);
     }
   }
   return out;
 }
 
+const addRows = (a: LiveRow, b: LiveRow): LiveRow => ({
+  ...a,
+  used_ms: a.used_ms + b.used_ms,
+  active_ms: a.active_ms + b.active_ms,
+  afk_ms: a.afk_ms + b.afk_ms,
+  current: a.current || b.current,
+});
+
+/** An entry with its live time, state by state. */
+function addLive(e: TopEntry, r: LiveRow): TopEntry {
+  return {
+    ...e,
+    used_ms: e.used_ms + r.used_ms,
+    active_ms: e.active_ms + r.active_ms,
+    passive_ms: e.passive_ms + r.used_ms - r.active_ms - r.afk_ms,
+    afk_ms: e.afk_ms + r.afk_ms,
+  };
+}
+
 /**
- * `top` with the live time of its sites added (task 4.10; precondition:
- * {@link fitsUntil}), and the domain in front, if listed. The order stays
- * as stored: rows do not jump every second.
+ * A block's `top` with the live time of its entries added (tasks 4.10,
+ * F.1.1; precondition: {@link fitsUntil}), and the domain in front, if
+ * listed. The order stays as stored: rows do not jump every second.
  */
 export function topWithLive(
   top: Top,
   live: Live | null,
+  block: Block,
 ): { top: Top; current: string | null } {
-  const rows = liveRows(live, top.range, "sites");
+  const rows = liveEntries(live, top.range, block);
   let current: string | null = null;
   const entries = top.entries.map((e) => {
-    if (e.key.type !== "site") return e;
-    const r = rows.get(e.key.domain);
+    const r = rows.get(e.id);
     if (!r) return e;
-    if (r.current) current = e.key.domain;
-    return { ...e, used_ms: e.used_ms + r.ms };
+    if (r.current && e.key.type === "site") current = e.key.domain;
+    return addLive(e, r);
   });
   return { top: { ...top, entries }, current };
 }
 
-/** `detail` with the live time of its pages added, and the URL in front. */
+/** What a page or window title row is matched by: its URL, else its title. */
+const childName = (c: { url: string | null; title: string | null }) =>
+  JSON.stringify(c.url === null ? [null, c.title] : [c.url]);
+
+/**
+ * `detail`, the rows below the entry `parent` of a block, with their live
+ * time added.
+ */
 export function detailWithLive(
   detail: Detail,
   live: Live | null,
-): { detail: Detail; current: string | null } {
-  const rows = liveRows(live, detail.range, "pages");
-  let current: string | null = null;
+  of: { block: Block; parent: string },
+): Detail {
+  const ms = new Map<string, number>();
+  for (const d of rowDays(live, detail.range)) {
+    for (const c of d.children) {
+      if (c.block !== of.block || c.parent !== of.parent) continue;
+      ms.set(childName(c), (ms.get(childName(c)) ?? 0) + c.used_ms);
+    }
+  }
   const entries = detail.entries.map((e) => {
-    const r = e.url === null ? undefined : rows.get(e.url);
-    if (!r) return e;
-    if (r.current) current = e.url;
-    return { ...e, used_ms: e.used_ms + r.ms };
+    const more = ms.get(childName(e));
+    return more === undefined ? e : { ...e, used_ms: e.used_ms + more };
   });
-  return { detail: { ...detail, entries }, current };
+  return { ...detail, entries };
 }
 
 /** The "Now" bar's text parts. */

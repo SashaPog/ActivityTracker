@@ -102,7 +102,7 @@ export function backgroundWithLive(
  */
 export function withLive(stats: DashboardStats, live: Live | null): ShownStats {
   const { range } = stats.summary;
-  const sites = stats.sites ? topWithLive(stats.sites, live) : null;
+  const sites = stats.sites ? topWithLive(stats.sites, live, "browser") : null;
   const block = (b: Block) =>
     blockWithLive(stats.blocks[b], { block: b, range }, live);
   return {

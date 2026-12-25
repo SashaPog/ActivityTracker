@@ -657,6 +657,6 @@ fn overlay_popup_and_dashboard_totals_agree() {
         "youtube.com",
     )
     .expect("site")
-        + lv.days[0].sites[0].used_ms;
+        + lv.days[0].rows[0].used_ms;
     assert_eq!(Some(("youtube.com".into(), site_row)), p.site);
 }

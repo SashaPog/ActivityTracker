@@ -17,10 +17,10 @@ import type { CardQuery } from "./useCardStats";
 /** A duration, with seconds when the dashboard setting is on (4.10.1). */
 const fmt = (ms: number, seconds: boolean) => formatDuration(ms, { seconds });
 
-/** What the top entry holds, `limit` rows: a site's pages (with live time) or an app's titles. */
+/** What the top entry holds, `limit` rows: a site's pages or an app's titles. */
 function childrenQuery(
   block: Block,
-  entry: TopEntry,
+  { id, key }: Pick<TopEntry, "id" | "key">,
   limit: number,
 ): CardQuery<Detail, Detail> {
   return {
@@ -29,13 +29,11 @@ function childrenQuery(
         range,
         until_ms: until,
         block,
-        key: entry.key,
+        key,
         limit,
       }),
     rangeTo: (d) => d.range.to_ms,
-    // Only a site's pages have live time (by URL).
-    combine: (d, live) =>
-      entry.key.type === "site" ? detailWithLive(d, live).detail : d,
+    combine: (d, live) => detailWithLive(d, live, { block, parent: id }),
   };
 }
 
@@ -117,9 +115,10 @@ function Children(props: {
   const { block, entry, nowPage } = props;
   const { seconds } = useDashboardView();
   const [limit, setLimit] = useState(DETAIL_PAGE);
+  const { id, key } = entry;
   const query = useMemo(
-    () => childrenQuery(block, entry, limit),
-    [block, entry, limit],
+    () => childrenQuery(block, { id, key }, limit),
+    [block, id, key, limit],
   );
   const { value: data, error } = useCard(query, {
     extra: `${entry.id}:${String(limit)}`,

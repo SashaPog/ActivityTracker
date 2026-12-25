@@ -14,6 +14,7 @@ pub(super) struct Names<'c> {
     blocks: HashMap<Option<AppId>, Block>,
     domains: HashMap<i64, Option<String>>,
     urls: HashMap<i64, Option<String>>,
+    titles: HashMap<i64, Option<String>>,
 }
 
 impl<'c> Names<'c> {
@@ -23,6 +24,7 @@ impl<'c> Names<'c> {
             blocks: HashMap::new(),
             domains: HashMap::new(),
             urls: HashMap::new(),
+            titles: HashMap::new(),
         }
     }
 
@@ -61,5 +63,19 @@ impl<'c> Names<'c> {
             .optional()?;
         self.urls.insert(url, u.clone());
         Ok(u)
+    }
+
+    pub(super) fn title(&mut self, title: i64) -> Result<Option<String>> {
+        if let Some(t) = self.titles.get(&title) {
+            return Ok(t.clone());
+        }
+        let t: Option<String> = self
+            .conn
+            .query_row("SELECT text FROM titles WHERE id = ?1", [title], |r| {
+                r.get(0)
+            })
+            .optional()?;
+        self.titles.insert(title, t.clone());
+        Ok(t)
     }
 }

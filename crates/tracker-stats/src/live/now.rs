@@ -93,22 +93,28 @@ fn now_row(names: &mut Names<'_>, key: &SampleKey) -> Result<Option<(Block, Stri
         return Ok(None);
     }
     let block = names.block(key)?;
-    let top_key = if key.private {
-        TopKey::Private
+    Ok(top_key(names, key, block)?.map(|k| (block, k.id())))
+}
+
+/// The top entry the used time of `key` belongs to in `block`, as `used()`
+/// groups the stored time.
+pub(super) fn top_key(
+    names: &mut Names<'_>,
+    key: &SampleKey,
+    block: Block,
+) -> Result<Option<TopKey>> {
+    Ok(if key.private {
+        Some(TopKey::Private)
     } else if let Some(alias) = key.alias_id {
-        TopKey::Alias(alias)
+        Some(TopKey::Alias(alias))
     } else if block == Block::Browser {
-        match key.site_id {
+        Some(match key.site_id {
             Some(site) => names.domain(site.0)?.map_or(TopKey::NoSite, TopKey::Site),
             None => TopKey::NoSite,
-        }
+        })
     } else {
-        match key.app_id {
-            Some(app) => TopKey::App(app),
-            None => return Ok(None),
-        }
-    };
-    Ok(Some((block, top_key.id())))
+        key.app_id.map(TopKey::App)
+    })
 }
 
 /// The page in front: its URL, if it has a site's row and pages are asked for.

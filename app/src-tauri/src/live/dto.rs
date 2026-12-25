@@ -5,8 +5,8 @@ use serde::Serialize;
 use tracker_base::model::{AwayReason, State};
 use tracker_stats::Block;
 use tracker_stats::{
-    Background as LiveBackground, LiveBar, LiveBlocks, LiveDay, LiveNow, LiveOverlay, LiveRow,
-    LiveTotals, NowLabel, TimeRange,
+    Background as LiveBackground, LiveBar, LiveBlocks, LiveChild, LiveDay, LiveNow, LiveOverlay,
+    LiveRow, LiveTotals, NowLabel, TimeRange,
 };
 
 use crate::commands::{StripBarDto, StripStateDto};
@@ -36,10 +36,10 @@ pub struct LiveDayDto {
     /// Live time in the background layers (task 5.6.1).
     pub background: LiveBackground,
     pub bars: Vec<StripBarDto>,
-    /// Browser block sites with live time (task 4.10).
-    pub sites: Vec<LiveRow>,
-    /// Their pages, only while the dashboard shows Detailed.
-    pub pages: Vec<LiveRow>,
+    /// The top entries with live time, in every block.
+    pub rows: Vec<LiveRow>,
+    /// Their pages and window titles, only while the dashboard shows Detailed.
+    pub children: Vec<LiveChild>,
 }
 
 impl From<LiveDay> for LiveDayDto {
@@ -51,8 +51,8 @@ impl From<LiveDay> for LiveDayDto {
             blocks: d.blocks,
             background: d.background,
             bars: d.bars.into_iter().map(Into::into).collect(),
-            sites: d.sites,
-            pages: d.pages,
+            rows: d.rows,
+            children: d.children,
         }
     }
 }

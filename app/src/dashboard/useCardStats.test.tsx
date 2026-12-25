@@ -256,4 +256,18 @@ describe("useCardStats", () => {
     expect(asks).toHaveLength(1);
     expect(result.current.value).toEqual({ used: 1 });
   });
+
+  it("drops an older re-query answered after a newer one (F.1.4)", async () => {
+    const { result } = mount();
+    await answerNext(10);
+    await send(liveAt(D1 + HOUR));
+    const older = asks.splice(0);
+    await send(liveAt(D1 + 2 * HOUR));
+    await answerNext(30);
+    await act(async () => {
+      older[0]?.answer(20);
+      await Promise.resolve();
+    });
+    expect(result.current.value).toEqual({ used: 30 });
+  });
 });

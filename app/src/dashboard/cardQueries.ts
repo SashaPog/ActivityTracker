@@ -70,7 +70,7 @@ export const sitesQuery: CardQuery<Top, { top: Top; current: string | null }> =
         statsTop(range, "browser", TOP_SITES, until),
       ),
     rangeTo: (t) => t.range.to_ms,
-    combine: topWithLive,
+    combine: (top, live) => topWithLive(top, live, "browser"),
   };
 
 export const stripsQuery: CardQuery<Strips, DayStrip[]> = {

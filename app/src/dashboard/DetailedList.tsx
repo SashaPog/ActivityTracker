@@ -10,12 +10,12 @@ import { topRows } from "./top";
 import type { CardQuery } from "./useCardStats";
 import { useLiveSelect } from "./useLive";
 
-/** The block's entries, `limit` of them; sites add their live time. */
+/** The block's entries, `limit` of them, with their live time. */
 function listQuery(block: Block, limit: number): CardQuery<Top, Top> {
   return {
     fetch: (range, until) => statsTop(range, block, limit, until),
     rangeTo: (t) => t.range.to_ms,
-    combine: (t, live) => (block === "browser" ? topWithLive(t, live).top : t),
+    combine: (t, live) => topWithLive(t, live, block).top,
   };
 }
 
@@ -23,7 +23,7 @@ function listQuery(block: Block, limit: number): CardQuery<Top, Top> {
  * Detailed lite (task 4.9, SPEC §9.2): a block's entries for the range,
  * most used first, 20 at a time. Sites open to their pages/videos, apps to
  * their window titles; games show played and AFK time. The list has its own
- * query; sites and pages add their live time (task 4.10), so the one in
+ * query; every row adds its live time (tasks 4.10, F.1.1), so the one in
  * front ticks; with the seconds setting every row shows seconds.
  */
 export function DetailedList({ block }: { block: Block }) {

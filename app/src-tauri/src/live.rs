@@ -1,8 +1,8 @@
 //! Live UI updates (task 3.5.1): while a window is open, a `live` event every
 //! second with the time not yet settled in the database, aggregated by
 //! `tracker_stats::live_overlay` and privacy-filtered there (names
-//! only, never titles; page URLs only while the dashboard shows Detailed,
-//! task 4.10). No snapshots and no events while no window exists.
+//! only; page URLs and window titles only while the dashboard shows Detailed,
+//! tasks 4.10, F.1.1). No snapshots and no events while no window exists.
 
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::mpsc;
@@ -46,8 +46,8 @@ impl LiveDetail {
     }
 }
 
-/// The dashboard shows Detailed (`on`) or not: page URLs are in the `live`
-/// event only while it does.
+/// The dashboard shows Detailed (`on`) or not: page URLs and window titles
+/// are in the `live` event only while it does.
 #[tauri::command(async)]
 pub fn live_set_detail(app: AppHandle, on: bool) {
     app.state::<LiveDetail>().set(on);
@@ -187,7 +187,7 @@ mod tests {
     }
 
     #[test]
-    fn payload_has_names_and_pending_but_no_titles() {
+    fn payload_has_titles_only_for_detailed_and_never_of_private_time() {
         let conn = tracker_store::open_in_memory().expect("db");
         let code = tracker_store::upsert_app(&conn, "code.exe", None, 0).expect("app");
         conn.execute("INSERT INTO titles (text) VALUES ('secret plan.docx')", [])
@@ -221,8 +221,11 @@ mod tests {
             bg_watch: Vec::new(),
             bg_audio: Vec::new(),
         };
-        let dto = live_dto_in(&conn, &tz, &snap, LiveSplit::Pages).expect("dto");
-        let v = serde_json::to_value(&dto).expect("json");
+        let json_of = |split| {
+            let dto = live_dto_in(&conn, &tz, &snap, split).expect("dto");
+            serde_json::to_value(&dto).expect("json")
+        };
+        let v = json_of(LiveSplit::Sites);
         assert!(!v.to_string().contains("secret"), "no titles");
         assert!(
             !v.to_string().contains("code.exe"),
@@ -255,8 +258,13 @@ mod tests {
             ])
         );
         assert_eq!(v["days"][0]["blocks"]["apps"]["pending_ms"], json!(12_000));
-        // Not a browser: no live sites or pages.
-        assert_eq!(v["days"][0]["sites"], json!([]));
-        assert_eq!(v["days"][0]["pages"], json!([]));
+        assert_eq!(v["days"][0]["children"], json!([]));
+        // Detailed asks for the titles: those of the 3 s under the app's own
+        // name, none of the private time.
+        assert_eq!(
+            json_of(LiveSplit::Pages)["days"][0]["children"],
+            json!([{"block": "apps", "parent": format!("app:{}", code.0), "url": null,
+                    "title": "secret plan.docx", "used_ms": 3000}])
+        );
     }
 }

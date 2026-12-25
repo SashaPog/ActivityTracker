@@ -256,8 +256,8 @@ const liveWith = (apps: Partial<LiveTotals>): Live => {
         blocks: { browser: zero, games: zero, apps: totals },
         background: { watch_ms: 0, audio_ms: 0 },
         bars: [],
-        sites: [],
-        pages: [],
+        rows: [],
+        children: [],
       },
     ],
     now: {

@@ -4,6 +4,7 @@ import type {
   Detail,
   Live,
   LiveDay,
+  LiveChild,
   LiveRow,
   LiveTotals,
   Summary,
@@ -86,8 +87,8 @@ function live(settled: number, now: number, t: Partial<LiveTotals>): Live {
     blocks: { browser: zero, games: zero, apps: totals },
     background: { watch_ms: 0, audio_ms: 0 },
     bars: [{ start_ms: settled, end_ms: now, state: "active" }],
-    sites: [],
-    pages: [],
+    rows: [],
+    children: [],
   };
   return { settled_ms: settled, now_ms: now, days: [day], now: null };
 }
@@ -283,9 +284,40 @@ describe("nowText", () => {
 
 // --- Live seconds for sites (task 4.10) ---
 
-function siteLive(settled: number, sites: LiveRow[], pages: LiveRow[]): Live {
+function siteLive(
+  settled: number,
+  rows: LiveRow[],
+  children: LiveChild[],
+): Live {
   const l = live(settled, settled + 10 * SEC, { active_ms: 10 * SEC });
-  return { ...l, days: l.days.map((d) => ({ ...d, sites, pages })) };
+  return { ...l, days: l.days.map((d) => ({ ...d, rows, children })) };
+}
+
+/** A live row of the Browser block, all of it active. */
+function liveRow(key: string, ms: number, current = false): LiveRow {
+  return {
+    block: "browser",
+    key,
+    used_ms: ms,
+    active_ms: ms,
+    afk_ms: 0,
+    current,
+  };
+}
+
+/** Live time of a page or title below `parent`. */
+function liveChild(
+  parent: string,
+  name: { url?: string; title?: string },
+  ms: number,
+): LiveChild {
+  return {
+    block: "browser",
+    parent,
+    url: name.url ?? null,
+    title: name.title ?? null,
+    used_ms: ms,
+  };
 }
 
 /** What Rust makes of a key (`TopKey::id`); fixtures only. */
@@ -325,42 +357,66 @@ const siteTop = (yt: number, gh: number): Top => ({
 });
 
 describe("topWithLive", () => {
-  it("adds each site's live time and marks the one in front", () => {
-    const c = D + HOUR;
+  const add = (top: Top, l: Live) => topWithLive(top, l, "browser");
+  const youtube = (ms: number) => liveRow("site:youtube.com", ms, true);
+
+  it("adds each entry's live time and marks the site in front", () => {
     const l = siteLive(
-      c,
+      D + HOUR,
       [
-        { key: "youtube.com", used_ms: 7 * SEC, current: true },
-        { key: "github.com", used_ms: 3 * SEC, current: false },
-        { key: "unlisted.org", used_ms: SEC, current: false },
+        youtube(7 * SEC),
+        liveRow("site:github.com", 3 * SEC),
+        liveRow("no_site", 2 * SEC),
+        liveRow("site:unlisted.org", SEC),
       ],
       [],
     );
-    const { top, current } = topWithLive(siteTop(10 * MIN, 5 * MIN), l);
+    const { top, current } = add(siteTop(10 * MIN, 5 * MIN), l);
     expect(top.entries.map((e) => e.used_ms)).toEqual([
       10 * MIN + 7 * SEC,
       5 * MIN + 3 * SEC,
-      MIN,
+      MIN + 2 * SEC,
     ]);
     expect(current).toBe("youtube.com");
+  });
+
+  it("splits the live time of an app or game by state (F.1.1)", () => {
+    const top: Top = {
+      range: DAY,
+      total: 1,
+      entries: [topEntry({ type: "app", id: 3 }, MIN)],
+    };
+    const row: LiveRow = {
+      block: "games",
+      key: "app:3",
+      used_ms: 6 * SEC,
+      active_ms: 3 * SEC,
+      afk_ms: 2 * SEC,
+      current: true,
+    };
+    const l = siteLive(D + HOUR, [row], []);
+    expect(topWithLive(top, l, "games").top.entries[0]).toMatchObject({
+      used_ms: MIN + 6 * SEC,
+      active_ms: MIN + 3 * SEC,
+      passive_ms: SEC,
+      afk_ms: 2 * SEC,
+    });
+    // Another block's row of the same id is not this one's.
+    expect(topWithLive(top, l, "apps").top.entries[0]?.used_ms).toBe(MIN);
   });
 
   it("counts nothing twice across a flush", () => {
     // Before the flush: 10 min stored up to c1, 7 s live after it.
     const c1 = D + HOUR;
-    const before = topWithLive(
+    const before = add(
       siteTop(10 * MIN, 0),
-      siteLive(
-        c1,
-        [{ key: "youtube.com", used_ms: 7 * SEC, current: true }],
-        [],
-      ),
+      siteLive(c1, [youtube(7 * SEC)], []),
     );
     // The flush stored those 7 s; 1 s more is live.
     const c2 = c1 + 7 * SEC;
-    const after = topWithLive(
+    const after = add(
       siteTop(10 * MIN + 7 * SEC, 0),
-      siteLive(c2, [{ key: "youtube.com", used_ms: SEC, current: true }], []),
+      siteLive(c2, [youtube(SEC)], []),
     );
     expect(after.top.entries[0]?.used_ms).toBe(
       (before.top.entries[0]?.used_ms ?? 0) + SEC,
@@ -369,48 +425,60 @@ describe("topWithLive", () => {
     expect(fitsUntil(c1, DAY.to_ms, siteLive(c2, [], []))).toBe(false);
   });
 
+  it("never goes down when the settled point moves back (F.1.4)", () => {
+    // 20 s stored up to c, 1 s live after it.
+    const c = D + HOUR;
+    const before = add(siteTop(20 * SEC, 0), siteLive(c, [youtube(SEC)], []));
+    // No input: the pending time starts 8 s before c, so the stored part is
+    // asked for up to there, and the live part holds the rest.
+    const after = add(
+      siteTop(12 * SEC, 0),
+      siteLive(c - 8 * SEC, [youtube(10 * SEC)], []),
+    );
+    expect(after.top.entries[0]?.used_ms).toBeGreaterThanOrEqual(
+      before.top.entries[0]?.used_ms ?? 0,
+    );
+  });
+
   it("adds nothing to a range without the live day", () => {
     const week = { from_ms: D - 7 * 24 * HOUR, to_ms: D };
     const t = { ...siteTop(10 * MIN, 0), range: week };
-    const l = siteLive(
-      D + HOUR,
-      [{ key: "youtube.com", used_ms: 7 * SEC, current: true }],
-      [],
-    );
-    const { top, current } = topWithLive(t, l);
+    const { top, current } = add(t, siteLive(D + HOUR, [youtube(7 * SEC)], []));
     expect(top.entries[0]?.used_ms).toBe(10 * MIN);
     expect(current).toBeNull();
   });
 });
 
 describe("detailWithLive", () => {
-  it("adds live time to pages by URL; untitled-by-URL rows stay still", () => {
-    const detail: Detail = {
-      range: DAY,
-      total: 2,
-      entries: [
-        {
-          title: "Video",
-          url: "https://youtube.com/watch?v=1",
-          used_ms: 4 * MIN,
-        },
-        { title: "Feed", url: null, used_ms: MIN },
-      ].map((e) => ({ ...e, active_ms: e.used_ms, passive_ms: 0, afk_ms: 0 })),
-    };
-    const l = siteLive(
-      D + HOUR,
-      [],
-      [
-        {
-          key: "https://youtube.com/watch?v=1",
-          used_ms: 9 * SEC,
-          current: true,
-        },
-      ],
+  const VIDEO = "https://youtube.com/watch?v=1";
+  const detail: Detail = {
+    range: DAY,
+    total: 2,
+    entries: [
+      { title: "Video", url: VIDEO, used_ms: 4 * MIN },
+      { title: "Feed", url: null, used_ms: MIN },
+    ].map((e) => ({ ...e, active_ms: e.used_ms, passive_ms: 0, afk_ms: 0 })),
+  };
+  const of = { block: "browser", parent: "site:youtube.com" } as const;
+  const used = (children: LiveChild[]) =>
+    detailWithLive(detail, siteLive(D + HOUR, [], children), of).entries.map(
+      (e) => e.used_ms,
     );
-    const { detail: d, current } = detailWithLive(detail, l);
-    expect(d.entries.map((e) => e.used_ms)).toEqual([4 * MIN + 9 * SEC, MIN]);
-    expect(current).toBe("https://youtube.com/watch?v=1");
+
+  it("adds live time to pages by URL and to the others by title (F.1.1)", () => {
+    expect(
+      used([
+        liveChild("site:youtube.com", { url: VIDEO }, 9 * SEC),
+        liveChild("site:youtube.com", { title: "Feed" }, 2 * SEC),
+      ]),
+    ).toEqual([4 * MIN + 9 * SEC, MIN + 2 * SEC]);
+  });
+
+  it("adds nothing of another entry's rows", () => {
+    expect(used([liveChild("app:3", { title: "Feed" }, 2 * SEC)])).toEqual([
+      4 * MIN,
+      MIN,
+    ]);
   });
 });
 
