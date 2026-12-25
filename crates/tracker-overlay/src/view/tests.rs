@@ -84,6 +84,7 @@ fn key(state: State, app: Option<i64>) -> SampleKey {
         url_id: None,
         site_id: None,
         alias_id: None,
+        addr_hash: None,
         private: false,
         away_reason: None,
     }
@@ -599,6 +600,7 @@ fn overlay_popup_and_dashboard_totals_agree() {
         url_id: None,
         site_id: Some(yt),
         alias_id: None,
+        addr_hash: None,
         private: false,
         away_reason: None,
     };

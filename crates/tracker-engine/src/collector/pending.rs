@@ -29,6 +29,8 @@ pub struct PendingRun {
 #[derive(Debug, Default)]
 pub struct Pending {
     runs: Vec<PendingRun>,
+    /// The next sample does not extend the last run.
+    interrupted: bool,
 }
 
 impl Pending {
@@ -50,9 +52,11 @@ impl Pending {
     /// correction puts `ts_ms` before the last run.
     pub fn push(&mut self, ts_ms: i64, key: SampleKey, signal: PassiveReason) {
         let sample_end = ts_ms.saturating_add(HEARTBEAT_MS);
+        let interrupted = std::mem::take(&mut self.interrupted);
         let start_ms = match self.runs.last_mut() {
             Some(last)
-                if last.key == key
+                if !interrupted
+                    && last.key == key
                     && last.signal == signal
                     && ts_ms - last.end_ms <= MERGE_GAP_MS =>
             {
@@ -80,6 +84,11 @@ impl Pending {
             r.start_ms = r.start_ms.max(input_ms);
             r.end_ms > r.start_ms
         });
+    }
+
+    /// Time that is not recorded follows: the runs end here.
+    pub fn interrupt(&mut self) {
+        self.interrupted = true;
     }
 
     /// Forgets all runs; they stay stored as `active` (going away while
@@ -122,6 +131,7 @@ mod tests {
             url_id: None,
             site_id: None,
             alias_id: None,
+            addr_hash: None,
             private: false,
             away_reason: None,
         }

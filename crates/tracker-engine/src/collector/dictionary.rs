@@ -2,12 +2,15 @@
 //! first seen, since segments need their ids.
 
 use tracker_base::draft::Names;
-use tracker_base::model::{AppId, Layer, SampleKey, SiteId, State, TitleId, UrlId};
+use tracker_base::model::{
+    AddrHash, AliasId, AppId, Layer, SampleKey, SiteId, State, TitleId, UrlId,
+};
 use tracker_base::web::title::strip_counter;
 use tracker_base::web::url::{Normalized, QueryAllowlist, normalize};
+use tracker_store::repo::ActivityKey;
 use tracker_store::{Result, SegmentStore};
 
-use super::gate::Cleared;
+use super::gate::{Cleared, Marks};
 
 /// The stored form of cleared names; the default is the desktop.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
@@ -16,6 +19,8 @@ pub struct Ids {
     pub title: Option<TitleId>,
     pub site: Option<SiteId>,
     pub url: Option<UrlId>,
+    pub alias: Option<AliasId>,
+    pub addr_hash: Option<AddrHash>,
     pub private: bool,
 }
 
@@ -28,7 +33,8 @@ impl Ids {
             title_id: self.title,
             url_id: self.url,
             site_id: self.site,
-            alias_id: None,
+            alias_id: self.alias,
+            addr_hash: self.addr_hash,
             private: self.private,
             away_reason: None,
         }
@@ -38,6 +44,7 @@ impl Ids {
 #[derive(Debug)]
 struct Known {
     names: Names<'static>,
+    marks: Marks,
     ids: Ids,
 }
 
@@ -93,7 +100,7 @@ impl Dictionary {
         let Some(cleared) = cleared else {
             return Ok(Ids::default());
         };
-        let names = cleared.names();
+        let (names, marks) = (cleared.names(), cleared.marks());
         let known = match layer {
             Layer::Main => &mut self.main,
             Layer::BgWatch => &mut self.watch,
@@ -101,16 +108,14 @@ impl Dictionary {
         };
         if let Some(known) = known
             && known.names == *names
-            && known.ids.private == cleared.is_private()
+            && known.marks == marks
         {
             return Ok(known.ids);
         }
-        let ids = Ids {
-            private: cleared.is_private(),
-            ..look_up(store, &self.allowlist, names, now_ms)?
-        };
+        let ids = look_up(store, &self.allowlist, names, marks, now_ms)?;
         *known = Some(Known {
             names: names.to_owned(),
+            marks,
             ids,
         });
         Ok(ids)
@@ -121,10 +126,15 @@ fn look_up(
     store: &mut impl SegmentStore,
     allowlist: &QueryAllowlist,
     names: &Names<'_>,
+    marks: Marks,
     now_ms: i64,
 ) -> Result<Ids> {
     let description = names.description.as_deref();
-    let app = store.app_id(&names.exe_name, &names.exe_path, description, now_ms)?;
+    let app = if marks.app_kept {
+        Some(store.app_id(&names.exe_name, &names.exe_path, description, now_ms)?)
+    } else {
+        None
+    };
     // "(170) Song - YouTube" is stored as "Song - YouTube" (task 4.10.3).
     let title = match names.url {
         Some(_) => strip_counter(&names.title),
@@ -143,11 +153,22 @@ fn look_up(
         }
         None => (None, None),
     };
+    if let (Some(app), Some(rule)) = (app, marks.hidden) {
+        let key = ActivityKey {
+            app,
+            site,
+            url,
+            title,
+        };
+        store.mark_hidden(key, rule)?;
+    }
     Ok(Ids {
-        app: Some(app),
+        app,
         title,
         site,
         url,
-        private: false,
+        alias: marks.alias.map(|a| a.id),
+        addr_hash: marks.alias.and_then(|a| a.hash),
+        private: marks.private,
     })
 }

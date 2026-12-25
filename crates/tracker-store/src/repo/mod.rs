@@ -7,14 +7,19 @@
 mod activities;
 mod apps;
 mod names;
+mod privacy;
 mod segments;
 
 pub use activities::{ActivityKey, activity_id};
 pub use apps::{
-    AppInfo, idle_rules, list_apps, refresh_auto_kinds, set_app_idle, set_app_kind,
+    AppInfo, idle_rules, idle_rules_of, list_apps, refresh_auto_kinds, set_app_idle, set_app_kind,
     set_display_name_if_missing, upsert_app,
 };
 pub use names::{upsert_site, upsert_title, upsert_url};
+pub use privacy::{
+    NewRule, add_rule, alias_id, aliases, convert_past, delete_rule, mark_hidden, privacy_rules,
+    recompute_hidden,
+};
 pub use segments::{
     OVERLAPPING_SQL, cut_after, cut_range, insert_segment, move_segments_back, replace_segments,
     stored_end_ms, update_segment_end, write_segments,

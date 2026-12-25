@@ -91,6 +91,8 @@ fn live_payload(
     snap: Option<&LiveSnapshot>,
     split: LiveSplit,
 ) -> Option<LiveDto> {
+    // The dashboard shows Hidden names while it is open (SPEC §6.5).
+    let _revealed = tracker_store::cover::reveal();
     match live_dto_in(conn, &TimeZone::system(), snap?, split) {
         Ok(dto) => Some(dto),
         Err(e) => {
@@ -187,6 +189,7 @@ mod tests {
             url_id: None,
             site_id: None,
             alias_id: None,
+            addr_hash: None,
             private,
             away_reason: None,
         }

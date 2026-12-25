@@ -29,20 +29,23 @@ pub mod main_track;
 pub mod merger;
 pub mod pending;
 pub mod presence;
+mod privacy;
+mod record;
 pub mod side_tracks;
 pub mod state;
 pub mod time_guard;
 
-use tracker_base::draft::{Beside, Draft};
+use tracker_base::draft::Draft;
 use tracker_base::live::LiveSnapshot;
-use tracker_base::model::{AwayReason, Heartbeat, Layer, SampleKey, Segment, State, SystemEvent};
+use tracker_base::model::{AwayReason, Heartbeat, Layer, SampleKey, Segment, SystemEvent};
 use tracker_base::stage::Stage;
 use tracker_store::Result;
 use tracker_store::SegmentStore;
 
 pub use away::AwayFlags;
 pub use config::Config;
-use dictionary::Dictionary;
+use dictionary::{Dictionary, Ids};
+use gate::Cleared;
 use health::Health;
 pub use health::record_again;
 pub use idle_judge::DEFAULT_PASSIVE_CAP_MS;
@@ -55,6 +58,8 @@ use main_track::MainTrack;
 pub use merger::{MERGE_GAP_MS, Merge, Merger};
 pub use pending::{Pending, PendingRun};
 use presence::{AwayChange, Presence};
+pub use privacy::convert_past;
+use record::{beside, judged_front, leave_out, record};
 use side_tracks::SideTracks;
 pub use state::{Eval, Phase, StateMachine};
 pub use time_guard::{CLOCK_JUMP_MS, UNDO_WINDOW_MS, UNKNOWN_AWAY_GAP_MS};
@@ -108,9 +113,9 @@ impl<S: SegmentStore> Collector<S> {
     /// Goes by `config` from the next heartbeat on. What is recorded stays.
     pub fn configure(&mut self, config: Config) {
         self.judge.configure(config.passive_cap_h);
-        // Without the last names: their addresses may be cut differently now.
-        self.dictionary = Dictionary::new(config.policy.allowlist.clone());
         self.policy = config.policy;
+        // Without the last names: their addresses may be cut differently now.
+        self.dictionary = Dictionary::new(self.policy.allowlist.clone());
     }
 
     pub fn store(&self) -> &S {
@@ -154,51 +159,38 @@ impl<S: SegmentStore> Collector<S> {
             stage.run(hb, &mut draft);
         }
         let front = draft.front.take().map(|n| gate::clear(n, &self.policy));
-        let store = &mut self.journal.store;
-        let ids = self
-            .dictionary
-            .ids(store, Layer::Main, front.as_ref(), hb.ts_ms)?;
+        let recorded = front.as_ref().is_none_or(Cleared::is_recorded);
+        let ids = if recorded {
+            let store = &mut self.journal.store;
+            self.dictionary
+                .ids(store, Layer::Main, front.as_ref(), hb.ts_ms)?
+        } else {
+            Ids::default()
+        };
         let evidence = Evidence {
             hb,
-            app: ids.app,
+            front: judged_front(front.as_ref(), ids),
             input_ms: self.presence.input_ms(hb),
             signals: draft.signals,
         };
-        let verdict = self.judge.judge(store, &evidence)?;
+        let verdict = self.judge.judge(&mut self.journal.store, &evidence)?;
         // If it fails, every flush tries it again.
         let rewritten = if verdict.planned {
             self.write().map(|last| self.main.replaced_by(last))
         } else {
             Ok(())
         };
-        let key = ids.key(Layer::Main, verdict.state);
         // After the rewrite, which may have replaced the open segment.
         let ts_ms = self.main.sample_start(hb.ts_ms);
-        if key.state == State::Active {
-            self.judge.add_pending(ts_ms, key, verdict.signal);
+        if recorded {
+            let key = ids.key(Layer::Main, verdict.state);
+            record(self, ts_ms, key, verdict.signal)?;
+        } else {
+            leave_out(self);
         }
-        self.merge(ts_ms, key)?;
-        if key.state == State::Passive {
-            self.main.add_reason(verdict.signal);
-        }
-        let watch = self.push_beside(Layer::BgWatch, draft.watch, ts_ms);
-        let audio = self.push_beside(Layer::BgAudio, draft.audio, ts_ms);
+        let watch = beside(self, Layer::BgWatch, draft.watch, ts_ms);
+        let audio = beside(self, Layer::BgAudio, draft.audio, ts_ms);
         rewritten.and(watch).and(audio)
-    }
-
-    /// Adds what plays beside the window in front to a layer (SPEC §3.3).
-    fn push_beside(&mut self, layer: Layer, beside: Option<Beside<'_>>, ts_ms: i64) -> Result<()> {
-        let Some(Beside { names, reason }) = beside else {
-            return Ok(());
-        };
-        let cleared = gate::clear(names, &self.policy);
-        let store = &mut self.journal.store;
-        let ids = self.dictionary.ids(store, layer, Some(&cleared), ts_ms)?;
-        if let Some(track) = self.side.track(layer) {
-            let closed = track.push(ts_ms, ids.key(layer, State::Passive), reason)?;
-            self.journal.queue(closed);
-        }
-        Ok(())
     }
 
     /// Processes a lock/sleep/disconnect/end-session event or its reverse.

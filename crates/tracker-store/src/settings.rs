@@ -40,6 +40,8 @@ pub static SETTINGS: &[&dyn AnySetting] = &[
     &MODULE_FULLSCREEN,
     &MODULE_GAMEPAD,
     &MODULE_BACKGROUND,
+    &PRIVACY_INCOGNITO,
+    &PRIVATE_MODE,
 ];
 
 /// What the owner chose for each module that has a switch of its own, on
@@ -77,6 +79,33 @@ pub fn module_setting(id: ModuleId) -> Option<&'static Setting<bool>> {
         ModuleId::Overlay => return None,
     })
 }
+
+/// What an incognito window records (SPEC §6.6): `time_only` or
+/// `not_tracked`.
+pub static PRIVACY_INCOGNITO: Setting<String> = Setting {
+    key: "privacy.incognito",
+    module: CORE,
+    writer: Writer::Ui,
+    default: || "time_only".to_owned(),
+    check: incognito,
+};
+
+fn incognito(mode: String) -> std::result::Result<String, &'static str> {
+    match mode.as_str() {
+        "time_only" | "not_tracked" => Ok(mode),
+        _ => Err("must be time_only or not_tracked"),
+    }
+}
+
+/// "Everything now = Private time" (SPEC §6.6). Not written by the settings
+/// command: turning it off early needs the PIN.
+pub static PRIVATE_MODE: Setting<bool> = Setting {
+    key: "tracking.private_mode",
+    module: CORE,
+    writer: Writer::App,
+    default: || false,
+    check: any,
+};
 
 /// The hour the day starts at (SPEC §5.2).
 pub static DAY_START_HOUR: Setting<u32> = Setting {

@@ -4,6 +4,16 @@ use super::ids::{AliasId, AppId, CategoryId, SegmentId, SiteId, TitleId, UrlId};
 use super::state::{AwayReason, Layer, PassiveReason, State};
 use crate::error::{Error, Result};
 
+/// Salted SHA-256 of an address (SPEC §6.4).
+#[derive(Clone, Copy, PartialEq, Eq, Hash)]
+pub struct AddrHash(pub [u8; 32]);
+
+impl std::fmt::Debug for AddrHash {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.write_str("AddrHash(..)")
+    }
+}
+
 /// Identity of a sample after privacy filtering and state evaluation.
 /// Consecutive samples with equal keys merge into one segment (SPEC §3.2).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
@@ -16,6 +26,9 @@ pub struct SampleKey {
     /// The URL's site; always follows `url_id` (SPEC §5).
     pub site_id: Option<SiteId>,
     pub alias_id: Option<AliasId>,
+    /// Of the address an alias rule matched: time of two addresses under one
+    /// alias stays apart.
+    pub addr_hash: Option<AddrHash>,
     /// "Private time" (ignore + record duration, or private mode).
     pub private: bool,
     pub away_reason: Option<AwayReason>,
@@ -32,6 +45,7 @@ impl SampleKey {
             url_id: None,
             site_id: None,
             alias_id: None,
+            addr_hash: None,
             private: false,
             away_reason: Some(reason),
         }
@@ -48,8 +62,6 @@ pub struct Segment {
     pub key: SampleKey,
     /// Denormalized from the url, for fast "top sites".
     pub site_id: Option<SiteId>,
-    /// Hex salted SHA-256; alias segments only.
-    pub addr_hash: Option<String>,
     pub passive_reason: PassiveReason,
     pub category_id: Option<CategoryId>,
     pub category_manual: bool,
@@ -70,7 +82,6 @@ impl Segment {
             end_ms,
             site_id: key.site_id,
             key,
-            addr_hash: None,
             passive_reason: PassiveReason::NONE,
             category_id: None,
             category_manual: false,

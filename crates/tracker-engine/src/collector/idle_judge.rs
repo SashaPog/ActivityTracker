@@ -19,12 +19,51 @@ use super::state::{Phase, StateMachine, idle_state};
 pub const DEFAULT_PASSIVE_CAP_MS: i64 =
     tracker_store::settings::DEFAULT_PASSIVE_CAP_H as i64 * 3_600_000;
 
+/// Which app's idle rules count.
+#[derive(Debug, Clone, Copy)]
+pub enum Front<'a> {
+    Desktop,
+    App(AppId),
+    /// An app whose name privacy keeps out of the database.
+    Unstored {
+        exe_name: &'a str,
+        exe_path: &'a str,
+    },
+}
+
+/// The app the cached rules are of.
+#[derive(Debug, PartialEq, Eq)]
+enum Ruled {
+    Desktop,
+    App(AppId),
+    Unstored(String),
+}
+
+impl Front<'_> {
+    fn is(self, ruled: &Ruled) -> bool {
+        match (self, ruled) {
+            (Front::Desktop, Ruled::Desktop) => true,
+            (Front::App(a), Ruled::App(b)) => a == *b,
+            (Front::Unstored { exe_name, .. }, Ruled::Unstored(b)) => exe_name == b,
+            _ => false,
+        }
+    }
+
+    /// The app id for the log; a name never goes there.
+    fn logged(self) -> Option<i64> {
+        match self {
+            Front::App(app) => Some(app.0),
+            _ => None,
+        }
+    }
+}
+
 /// What the judge needs to know about a sample.
 #[derive(Debug, Clone, Copy)]
 pub struct Evidence<'a> {
     pub hb: &'a Heartbeat,
     /// The app in front.
-    pub app: Option<AppId>,
+    pub front: Front<'a>,
     /// The last input; coming back counts as one.
     pub input_ms: i64,
     /// Every passive signal there is; the app's rules say which count.
@@ -50,7 +89,7 @@ pub struct IdleJudge {
     /// Time that was pending and is stored as `active`, as it should be.
     rewrite: Vec<Segment>,
     /// Rules of the app last in front.
-    rules: Option<(Option<AppId>, IdleRules)>,
+    rules: Option<(Ruled, IdleRules)>,
     passive_cap_ms: i64,
     /// State of the current idle time, for the log; `None` while active.
     logged: Option<State>,
@@ -84,24 +123,31 @@ impl IdleJudge {
     }
 
     /// The idle rules of the app in front; the global ones without one.
-    fn rules(&mut self, store: &mut impl SegmentStore, app: Option<AppId>) -> Result<IdleRules> {
-        match self.rules {
-            Some((known, rules)) if known == app => Ok(rules),
-            _ => {
-                let rules = store.idle_rules(app)?;
-                self.rules = Some((app, rules));
-                Ok(rules)
-            }
+    fn rules(&mut self, store: &mut impl SegmentStore, front: Front<'_>) -> Result<IdleRules> {
+        if let Some((ruled, rules)) = &self.rules
+            && front.is(ruled)
+        {
+            return Ok(*rules);
         }
+        let (ruled, rules) = match front {
+            Front::Desktop => (Ruled::Desktop, store.idle_rules(None)?),
+            Front::App(app) => (Ruled::App(app), store.idle_rules(Some(app))?),
+            Front::Unstored { exe_name, exe_path } => (
+                Ruled::Unstored(exe_name.to_owned()),
+                store.idle_rules_of(exe_name, exe_path)?,
+            ),
+        };
+        self.rules = Some((ruled, rules));
+        Ok(rules)
     }
 
     /// Judges a sample by the rules of the app in front, which `store` has.
     /// Input confirms the pending time before it as `active`; crossing the
     /// threshold plans its rewrite.
     pub fn judge(&mut self, store: &mut impl SegmentStore, e: &Evidence<'_>) -> Result<Verdict> {
-        let rules = self.rules(store, e.app)?;
+        let rules = self.rules(store, e.front)?;
         let verdict = self.decide(e, rules)?;
-        self.log(e.hb, &verdict);
+        self.log(e, &verdict);
         Ok(verdict)
     }
 
@@ -133,6 +179,11 @@ impl IdleJudge {
     /// An `active` sample is pending until the next input.
     pub fn add_pending(&mut self, ts_ms: i64, key: SampleKey, signal: PassiveReason) {
         self.pending.push(ts_ms, key, signal);
+    }
+
+    /// A sample that is not recorded: pending time does not run over it.
+    pub fn leave_out(&mut self) {
+        self.pending.interrupt();
     }
 
     /// Forgets the pending time; it stays `active` (going away while under
@@ -170,14 +221,14 @@ impl IdleJudge {
 
     /// Logs when idle time starts and when it changes between `passive` and
     /// `afk`, with the passive reason bits.
-    fn log(&mut self, hb: &Heartbeat, v: &Verdict) {
-        let exe = || hb.window.as_ref().map_or("<none>", |w| w.exe_name.as_str());
+    fn log(&mut self, e: &Evidence<'_>, v: &Verdict) {
+        let (hb, app) = (e.hb, e.front.logged());
         if v.crossing
             && v.state == State::Afk
             && let Some(synthetic_age_ms) = hb.recent_synthetic_age()
         {
             tracing::info!(
-                exe = exe(),
+                app,
                 idle_ms = v.idle_ms,
                 synthetic_age_ms,
                 "turned AFK with recent synthetic input"
@@ -186,7 +237,7 @@ impl IdleJudge {
         let idle = (v.state != State::Active).then_some(v.state);
         if idle != std::mem::replace(&mut self.logged, idle) && idle.is_some() {
             tracing::info!(
-                exe = exe(),
+                app,
                 state = v.state.as_str(),
                 reasons = v.signal.0,
                 idle_ms = v.idle_ms,
@@ -213,6 +264,7 @@ mod tests {
         url_id: None,
         site_id: None,
         alias_id: None,
+        addr_hash: None,
         private: false,
         away_reason: None,
     };
@@ -237,7 +289,7 @@ mod tests {
         };
         let evidence = Evidence {
             hb: &hb,
-            app: None,
+            front: Front::Desktop,
             input_ms: input_s * 1000,
             signals: PassiveReason::AUDIO,
         };

@@ -168,6 +168,25 @@ pub fn idle_rules(conn: &Connection, app: Option<AppId>) -> Result<IdleRules> {
     })
 }
 
+/// [`idle_rules`] for an app whose name may not be stored: its own rules if
+/// it has a row already, else those of the kind it would get. Writes nothing.
+pub fn idle_rules_of(conn: &Connection, exe_name: &str, exe_path: &str) -> Result<IdleRules> {
+    let exe_name = exe_name.to_lowercase();
+    let known: Option<i64> = conn
+        .prepare_cached("SELECT id FROM apps WHERE exe_name = ?1")?
+        .query_row([&exe_name], |r| r.get(0))
+        .optional()?;
+    if let Some(id) = known {
+        return idle_rules(conn, Some(AppId(id)));
+    }
+    let path = (!exe_path.is_empty()).then_some(exe_path);
+    let kind = AppKind::detect(&exe_name, path);
+    Ok(IdleRules {
+        threshold_ms: i64::from(settings::afk_thresholds(conn)?.for_kind(kind)) * 1000,
+        policy: PassivePolicy::for_kind(kind),
+    })
+}
+
 /// Sets an app's own AFK threshold (seconds, with the limits of the
 /// settings) and passive policy; `None` inherits from its kind. Fails with
 /// [`Error::NotFound`] for an unknown app.

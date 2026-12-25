@@ -4011,6 +4011,7 @@ dependencies = [
  "proptest",
  "rusqlite",
  "tracing",
+ "tracing-subscriber",
  "tracker-base",
  "tracker-browser",
  "tracker-signals",

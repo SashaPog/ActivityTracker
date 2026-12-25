@@ -157,6 +157,7 @@ mod tests {
             url_id: None,
             site_id: None,
             alias_id: None,
+            addr_hash: None,
             private,
             away_reason: None,
         }

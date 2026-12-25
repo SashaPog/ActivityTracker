@@ -8,7 +8,7 @@ use rusqlite::Connection;
 use tracker_base::pause::{Pause, PauseSwitch};
 
 use super::CollectorMsg;
-use crate::collector::{Collector, record_again};
+use crate::collector::{Collector, convert_past, record_again};
 
 pub(super) struct CollectorLoop<'a> {
     collector: Collector<Connection>,
@@ -62,6 +62,11 @@ impl<'a> CollectorLoop<'a> {
                 self.store_pause(Some(pause));
             }
             CollectorMsg::Resume { ts_ms, mono_ms } => self.resume(ts_ms, mono_ms),
+            CollectorMsg::ConvertPast { rules, reply } => {
+                let done = convert_past(&mut self.collector, &rules);
+                let _ = reply.try_send(done.as_ref().ok().copied());
+                log_error("past data not converted", done.map(drop));
+            }
             CollectorMsg::RecordAgain { ts_ms, reply } => {
                 let done = record_again(&mut self.collector, ts_ms);
                 let _ = reply.try_send(done.is_ok());

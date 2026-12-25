@@ -113,6 +113,7 @@ fn front(rng: &mut Rng, names: &Names, state: State) -> SampleKey {
         url_id: None,
         site_id: None,
         alias_id: None,
+        addr_hash: None,
         private: false,
         away_reason: None,
     };

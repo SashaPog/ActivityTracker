@@ -151,6 +151,7 @@ pub fn overlay_data(
     cache: &mut StoredCache,
 ) -> Result<OverlayData> {
     cache.refresh(conn)?;
+    let snap = &*stats::covered(conn, snap)?;
     let today = TodayParts::at(conn, tz, snap.now_ms, Some(snap))?;
     let (summary, blocks) = cache.totals.get(today.stored, || {
         Ok((

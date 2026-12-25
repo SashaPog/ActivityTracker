@@ -1,8 +1,10 @@
 //! The seam between the engine and the database.
 
 use rusqlite::Connection;
-use tracker_base::model::{AppId, IdleRules, Segment, SegmentId, SiteId, TitleId, UrlId};
+use tracker_base::model::{AppId, IdleRules, RuleId, Segment, SegmentId, SiteId, TitleId, UrlId};
 
+use crate::repo::ActivityKey;
+use crate::salt::Salt;
 use crate::{Result, repo};
 
 /// What the engine needs from storage.
@@ -19,6 +21,13 @@ pub trait SegmentStore {
     ) -> Result<AppId>;
     /// How idle time in `app` is judged; `None`: the desktop (SPEC §4.2).
     fn idle_rules(&mut self, app: Option<AppId>) -> Result<IdleRules>;
+    /// The same for an app that may not be stored.
+    fn idle_rules_of(&mut self, exe_name: &str, exe_path: &str) -> Result<IdleRules>;
+    /// A Hidden rule covers the activity that is being recorded.
+    fn mark_hidden(&mut self, key: ActivityKey, rule: RuleId) -> Result<()>;
+    /// Converts the stored time of the Ignore and Alias rules `rules`
+    /// (SPEC §6.3).
+    fn convert_past(&mut self, rules: &[RuleId], salt: &Salt) -> Result<usize>;
     /// Id of a non-empty window title.
     fn title_id(&mut self, text: &str) -> Result<TitleId>;
     /// Ids of a site and, if given, a normalized URL on it (SPEC §5.1).
@@ -57,6 +66,18 @@ impl SegmentStore for Connection {
 
     fn idle_rules(&mut self, app: Option<AppId>) -> Result<IdleRules> {
         repo::idle_rules(self, app)
+    }
+
+    fn idle_rules_of(&mut self, exe_name: &str, exe_path: &str) -> Result<IdleRules> {
+        repo::idle_rules_of(self, exe_name, exe_path)
+    }
+
+    fn mark_hidden(&mut self, key: ActivityKey, rule: RuleId) -> Result<()> {
+        repo::mark_hidden(self, key, rule)
+    }
+
+    fn convert_past(&mut self, rules: &[RuleId], salt: &Salt) -> Result<usize> {
+        repo::convert_past(self, rules, salt)
     }
 
     fn title_id(&mut self, text: &str) -> Result<TitleId> {

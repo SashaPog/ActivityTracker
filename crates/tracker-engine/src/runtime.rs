@@ -25,7 +25,7 @@ use std::time::Duration;
 use rusqlite::Connection;
 use tracker_base::error::Error;
 use tracker_base::live::LiveSnapshot;
-use tracker_base::model::{Clock, Heartbeat, SystemEvent, SystemEventKind};
+use tracker_base::model::{Clock, Heartbeat, RuleId, SystemEvent, SystemEventKind};
 use tracker_base::pause::{Pause, PauseSwitch};
 use tracker_base::source::{HeartbeatSource, SystemEventSink};
 use tracker_base::stage::Stage;
@@ -66,6 +66,12 @@ pub enum CollectorMsg {
     Configure(Config),
     /// Remove the rows ahead of the clock and record again (task F.1.5);
     /// the reply says whether it worked.
+    /// "Apply to past data" of these rules; replies how many segments
+    /// changed, `None` if it failed.
+    ConvertPast {
+        rules: Vec<RuleId>,
+        reply: mpsc::SyncSender<Option<usize>>,
+    },
     RecordAgain {
         ts_ms: i64,
         reply: mpsc::SyncSender<bool>,
@@ -198,6 +204,17 @@ impl Runtime {
 
     /// Tracks by `config` from now on. Storing it is the caller's job, and so
     /// is reading it again after any change ([`Config::read`]).
+    /// Converts the past of these rules (SPEC §6.3). The rules must have
+    /// been configured. `None` if it failed or took longer than `timeout`.
+    pub fn convert_past(&self, rules: Vec<RuleId>, timeout: Duration) -> Option<usize> {
+        let sink = self.sink.as_ref()?;
+        let (reply, answer) = mpsc::sync_channel(1);
+        sink.tx
+            .send(CollectorMsg::ConvertPast { rules, reply })
+            .ok()?;
+        answer.recv_timeout(timeout).ok()?
+    }
+
     pub fn configure(&self, config: Config) {
         if let Some(sink) = &self.sink {
             let _ = sink.tx.send(CollectorMsg::Configure(config));

@@ -8,6 +8,7 @@ use std::sync::Arc;
 
 use rusqlite::Connection;
 use tracker_base::live::LiveSnapshot;
+use tracker_base::model::RuleId;
 use tracker_base::model::{
     AppId, AudioSource, Clock, FakeClock, Heartbeat, IdleRules, PassivePolicy, Segment, SegmentId,
     SiteId, State, SystemEvent, SystemEventKind, TitleId, UrlId, WindowInfo,
@@ -19,6 +20,8 @@ use tracker_browser::hub::{BrowserEvent, BrowserEventKind, ConnId};
 use tracker_browser::protocol::ExtMessage;
 use tracker_browser::stage::SharedTabs;
 use tracker_store::Result;
+use tracker_store::repo::ActivityKey;
+use tracker_store::salt::Salt;
 use tracker_store::{open_in_memory, repo, settings};
 
 use super::super::{T0, modules};
@@ -40,6 +43,18 @@ impl SegmentStore for Store {
 
     fn idle_rules(&mut self, app: Option<AppId>) -> Result<IdleRules> {
         SegmentStore::idle_rules(&mut self.db, app)
+    }
+
+    fn idle_rules_of(&mut self, exe: &str, path: &str) -> Result<IdleRules> {
+        self.db.idle_rules_of(exe, path)
+    }
+
+    fn mark_hidden(&mut self, key: ActivityKey, rule: RuleId) -> Result<()> {
+        SegmentStore::mark_hidden(&mut self.db, key, rule)
+    }
+
+    fn convert_past(&mut self, rules: &[RuleId], salt: &Salt) -> Result<usize> {
+        SegmentStore::convert_past(&mut self.db, rules, salt)
     }
 
     fn title_id(&mut self, text: &str) -> Result<TitleId> {

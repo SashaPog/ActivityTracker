@@ -7,10 +7,14 @@ use jiff::tz::TimeZone;
 use rusqlite::{Connection, OptionalExtension};
 use tracker_base::live::LiveSnapshot;
 use tracker_base::model::State;
+use tracker_base::privacy::Subject;
 use tracker_base::web::psl::registrable_domain;
-use tracker_base::web::url::{BROWSER_SITE, QueryAllowlist, normalize};
+use tracker_base::web::url::QueryAllowlist;
 use tracker_store::Result;
+use tracker_store::repo::privacy_rules;
+use tracker_store::settings::QUERY_ALLOWLIST;
 
+use super::cover::covered;
 use super::top::site_used_ms;
 use super::{
     Blocks, LiveDay, LiveOverlay, Summary, TimeRange, day_of, day_range, live_overlay,
@@ -118,8 +122,7 @@ pub struct TodayStatus {
 /// The site is that of `popup_url` when the popup sent its own tab's URL
 /// (task 4.7.1: the open popup has the focus, so the site in front is not
 /// its tab), else the live site in front (none without a snapshot). Browser
-/// pages and unparsable URLs give no site. Phase 6 applies ignore and alias
-/// rules to `popup_url` here, as to the live label.
+/// pages, unparsable URLs and sites with a privacy rule give no site.
 pub fn today_status(
     conn: &Connection,
     tz: &TimeZone,
@@ -131,7 +134,7 @@ pub fn today_status(
     let used_ms = today.totals(&stats_summary(conn, today.stored)?).used_ms();
     let front_site = today.live.and_then(|l| l.now).and_then(|n| n.site);
     let domain = match popup_url {
-        Some(url) => popup_domain(url),
+        Some(url) => popup_domain(conn, url)?,
         None => front_site,
     };
     let Some(domain) = domain else {
@@ -153,9 +156,16 @@ pub fn today_status(
 
 /// The registrable domain of a tab URL, as tab segments store it (§5.1);
 /// `None` for browser pages and unparsable URLs.
-fn popup_domain(url: &str) -> Option<String> {
-    let n = normalize(url, &QueryAllowlist::default())?;
-    (n.site != BROWSER_SITE).then(|| registrable_domain(&n.site).to_owned())
+fn popup_domain(conn: &Connection, url: &str) -> Result<Option<String>> {
+    let allow = QueryAllowlist::with_setting(QUERY_ALLOWLIST.read(conn)?);
+    // A site with a rule is not named (SPEC §6.3): the popup is on screen.
+    let subject = Subject::of_page("", "", Some(url), &allow);
+    if privacy_rules(conn)?.winner(&subject).is_some() {
+        return Ok(None);
+    }
+    Ok(subject
+        .host
+        .map(|host| registrable_domain(&host).to_owned()))
 }
 
 /// Live used time of `domain` (eTLD+1) in `range`, without away, alias and
@@ -168,6 +178,7 @@ pub fn site_live_ms(
     domain: &str,
 ) -> Result<i64> {
     let mut ms = 0;
+    let snap = &*covered(conn, snap)?;
     let mut stmt = conn.prepare_cached("SELECT domain FROM sites WHERE id = ?1")?;
     for p in &snap.pieces {
         let k = &p.key;
@@ -190,6 +201,8 @@ mod tests {
     use rusqlite::params;
     use tracker_base::live::{CurrentFocus, LivePiece};
     use tracker_base::model::{AppId, Layer, SampleKey, SiteId};
+    use tracker_base::privacy::{Level, MatchType};
+    use tracker_store::repo::{NewRule, add_rule};
     use tracker_store::{open_in_memory, repo::upsert_site, upsert_app};
 
     use super::*;
@@ -209,6 +222,7 @@ mod tests {
             url_id: None,
             site_id: site,
             alias_id: None,
+            addr_hash: None,
             private: false,
             away_reason: None,
         }
@@ -301,6 +315,27 @@ mod tests {
         let s = today_status(&conn, &tz(), t(40), None, Some("https://www.youtube.com/"))
             .expect("status");
         assert_eq!(s.site, Some(("youtube.com".into(), 20 * MIN)));
+    }
+
+    #[test]
+    fn a_popup_site_with_a_rule_is_not_named() {
+        let mut conn = open_in_memory().expect("db");
+        let rule = NewRule {
+            match_type: MatchType::Domain,
+            pattern: "reddit.com".into(),
+            level: Level::Hidden,
+            alias: None,
+            record_duration: false,
+        };
+        add_rule(&mut conn, &rule, 0).expect("rule");
+        let now = 1_765_000_000_000;
+        let site = |url| {
+            today_status(&conn, &tz(), now, None, Some(url))
+                .expect("status")
+                .site
+        };
+        assert_eq!(site("https://reddit.com/r/x"), None);
+        assert!(site("https://docs.rs/serde").is_some());
     }
 
     /// Task 4.10: the popup's and overlay's site time ticks by the second

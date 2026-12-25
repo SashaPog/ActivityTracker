@@ -7,6 +7,7 @@
 
 pub mod blocks;
 pub mod counted;
+mod cover;
 pub mod detail;
 pub mod live;
 pub mod rail;
@@ -18,6 +19,7 @@ pub mod top;
 
 pub use blocks::{Blocks, stats_blocks};
 pub use counted::{Block, Times, counted, used};
+pub use cover::covered;
 pub use detail::{DetailEntry, DetailList, stats_block_detail};
 pub use live::{
     LiveBar, LiveBlocks, LiveChild, LiveDay, LiveNow, LiveOverlay, LiveRow, LiveSplit, LiveTotals,

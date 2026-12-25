@@ -58,6 +58,17 @@ fn popup_seconds(app: &AppHandle) -> bool {
         .unwrap_or(true)
 }
 
+/// Whether everything is recorded as private time (SPEC §6.6).
+fn private_mode(app: &AppHandle) -> bool {
+    let read = |tracker: &crate::Tracker| {
+        let conn = tracker.live_reader().ok()?;
+        tracker_store::settings::PRIVATE_MODE.read(&conn).ok()
+    };
+    app.try_state::<crate::Tracker>()
+        .and_then(|t| read(&t))
+        .unwrap_or(false)
+}
+
 /// The tracking status the extension sees (§7.3); `popup_url` is the
 /// popup's own tab (task 4.7.1).
 fn status(app: &AppHandle, popup_url: Option<&str>) -> TrackingStatus {
@@ -71,16 +82,17 @@ fn status(app: &AppHandle, popup_url: Option<&str>) -> TrackingStatus {
         ),
         None => (None, None),
     };
+    let private_mode = private_mode(app);
     TrackingStatus {
         tracking: pause.is_none(),
         paused_until: match pause {
             Some(Pause::Until(t)) => Some(t),
             _ => None,
         },
-        private_mode: false,
+        private_mode,
         today_used_ms,
-        // Paused: nothing is recorded, so no site is shown.
-        site: if pause.is_none() { site } else { None },
+        // Paused or in private mode no site is recorded, so none is shown.
+        site: site.filter(|_| pause.is_none() && !private_mode),
         app_version: Some(app.package_info().version.to_string()),
         show_seconds: popup_seconds(app),
         video_off: !module_effective(app, ModuleId::Video),

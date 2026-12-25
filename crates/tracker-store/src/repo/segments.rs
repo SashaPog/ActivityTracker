@@ -5,7 +5,7 @@ use tracker_base::Error;
 use tracker_base::model::{AwayReason, Layer, Segment, SegmentId};
 
 use super::activities::{ActivityKey, activity_id};
-use crate::Result;
+use crate::{Result, salt};
 
 /// Inserts a segment and returns its row id. `seg.id` is ignored.
 pub fn insert_segment(conn: &Connection, seg: &Segment) -> Result<SegmentId> {
@@ -27,7 +27,7 @@ pub fn insert_segment(conn: &Connection, seg: &Segment) -> Result<SegmentId> {
         k.url_id.map(|i| i.0),
         seg.site_id.map(|i| i.0),
         k.alias_id.map(|i| i.0),
-        seg.addr_hash,
+        k.addr_hash.map(|h| salt::hex(&h.0)),
         k.private,
         seg.passive_reason.0,
         k.away_reason.map(AwayReason::as_str),
@@ -209,6 +209,7 @@ mod tests {
             url_id: None,
             site_id: None,
             alias_id: None,
+            addr_hash: None,
             private: false,
             away_reason: None,
         };
@@ -259,6 +260,7 @@ mod tests {
             url_id: None,
             site_id: None,
             alias_id: None,
+            addr_hash: None,
             private: false,
             away_reason: None,
         }

@@ -57,6 +57,7 @@ pub fn open_read_only(path: &Path) -> Result<Connection> {
     )?;
     conn.busy_timeout(BUSY_TIMEOUT)?;
     conn.pragma_update(None, "foreign_keys", true)?;
+    crate::cover::register(&conn)?;
     Ok(conn)
 }
 
@@ -78,6 +79,7 @@ pub fn configure(conn: &Connection) -> Result<()> {
     conn.pragma_update(None, "synchronous", "NORMAL")?;
     conn.pragma_update(None, "foreign_keys", true)?;
     conn.busy_timeout(BUSY_TIMEOUT)?;
+    crate::cover::register(conn)?;
     Ok(())
 }
 

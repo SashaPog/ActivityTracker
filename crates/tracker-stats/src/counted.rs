@@ -61,7 +61,8 @@ const LOOK_AHEAD: u32 = 16;
 /// - `state`; `nobody`: no app, alias or private flag. Such time is away or
 ///   desktop time (desktop, shell, a minimized window). The state isn't
 ///   checked here, because that would cost a quarter more per query
-/// - `app_id`, `alias_id`, `private`, `site_id`, `url_id`, `title_id`
+/// - `app_id`, `alias_id`, `private`, `site_id`, `url_id`, `title_id`: as
+///   they may be shown, a Hidden activity under its cover (SPEC §6.3)
 ///
 /// It reads only rows near the range, however long the history is: those
 /// that end after `?1` (`INDEXED BY`, task R.0.6: SQLite can't know that these
@@ -74,8 +75,17 @@ pub fn counted(layer: Layer) -> String {
          SELECT max(s.start_ms, ?1) AS from_ms, min(s.end_ms, ?2) AS to_ms, \
                 min(s.end_ms, ?2) - max(s.start_ms, ?1) AS dur, s.state, \
                 (s.app_id IS NULL AND s.alias_id IS NULL AND NOT s.private) AS nobody, \
-                s.app_id, s.alias_id, s.private, s.site_id, s.url_id, s.title_id \
+                CASE WHEN pr.match_type IS NOT 'app' THEN s.app_id END AS app_id, \
+                CASE WHEN h.activity_id IS NULL THEN s.alias_id ELSE pr.alias_id END AS alias_id, \
+                CASE WHEN h.activity_id IS NULL THEN s.private \
+                     ELSE pr.alias_id IS NULL END AS private, \
+                CASE WHEN h.activity_id IS NULL THEN s.site_id END AS site_id, \
+                CASE WHEN h.activity_id IS NULL THEN s.url_id END AS url_id, \
+                CASE WHEN h.activity_id IS NULL THEN s.title_id END AS title_id \
          FROM segments s INDEXED BY seg_layer_end \
+         LEFT JOIN hidden_activities h \
+                ON h.activity_id = s.activity_id AND NOT revealed() \
+         LEFT JOIN privacy_rules pr ON pr.id = h.rule_id \
          WHERE s.layer = '{layer}' AND s.end_ms > ?1 AND s.start_ms < ?2 \
            AND s.end_ms <= coalesce( \
              (SELECT n.end_ms FROM segments n INDEXED BY seg_layer_start \
@@ -220,6 +230,7 @@ mod tests {
                         state,
                         app_id,
                         alias_id,
+                        addr_hash: None,
                         private,
                         ..SampleKey::away(AwayReason::Lock)
                     };

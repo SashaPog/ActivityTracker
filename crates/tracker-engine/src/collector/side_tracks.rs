@@ -144,6 +144,11 @@ impl SideTracks {
     }
 
     /// The open segments that have to be written.
+    /// Closes the open segment of one layer at `t_ms`.
+    pub fn end(&mut self, layer: Layer, t_ms: i64) -> Option<Segment> {
+        self.track(layer)?.end_at(t_ms)
+    }
+
     pub fn to_write(&self) -> impl Iterator<Item = &Segment> {
         self.watch
             .to_write()
@@ -175,6 +180,7 @@ mod tests {
             url_id: None,
             site_id: None,
             alias_id: None,
+            addr_hash: None,
             private: false,
             away_reason: None,
         }

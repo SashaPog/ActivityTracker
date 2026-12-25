@@ -21,7 +21,7 @@ pub use heartbeat::{
     WindowInfo,
 };
 pub use ids::{AliasId, AppId, CategoryId, RuleId, SegmentId, SiteId, TitleId, UrlId};
-pub use segment::{SampleKey, Segment};
+pub use segment::{AddrHash, SampleKey, Segment};
 pub use state::{AwayReason, Layer, PassiveReason, State};
 pub(crate) use text_enum::db_text_enum;
 

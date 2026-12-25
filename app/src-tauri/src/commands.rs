@@ -45,5 +45,10 @@ async fn query<T: Send + 'static>(
     app: AppHandle,
     run: impl FnOnce(&Connection) -> CmdResult<T> + Send + 'static,
 ) -> CmdResult<T> {
-    blocking(app, |app| run(&*app.state::<Tracker>().stats_reader()?)).await
+    blocking(app, |app| {
+        // The dashboard shows Hidden names while it is open (SPEC §6.5).
+        let _revealed = tracker_store::cover::reveal();
+        run(&*app.state::<Tracker>().stats_reader()?)
+    })
+    .await
 }

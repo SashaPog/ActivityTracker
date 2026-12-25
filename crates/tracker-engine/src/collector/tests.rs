@@ -3,22 +3,26 @@
 mod ahead;
 mod disk_full;
 mod module_switches;
+mod privacy;
 mod recorded;
 
 use jiff::tz::TimeZone;
 use rusqlite::Connection;
 use tracker_base::live::LiveSnapshot;
+use tracker_base::model::RuleId;
 use tracker_base::model::{
     AppId, AppKind, Clock, FakeClock, IdleRules, PassivePolicy, Rect, SiteId, SystemEventKind,
     TitleId, UrlId, WindowInfo,
 };
-use tracker_base::model::{PassiveReason, SegmentId};
+use tracker_base::model::{PassiveReason, SegmentId, State};
 use tracker_base::modules::{ModuleId, ModuleSet};
 use tracker_base::test_support::signals;
 use tracker_browser::hub::BrowserEvent;
 use tracker_browser::stage::{BrowserStage, SharedTabs, VideoStage};
 use tracker_signals::background::Background;
 use tracker_store::open_in_memory;
+use tracker_store::repo::ActivityKey;
+use tracker_store::salt::Salt;
 use tracker_store::{repo, settings};
 
 use super::*;
@@ -963,6 +967,18 @@ impl SegmentStore for CountingStore {
 
     fn idle_rules(&mut self, app: Option<AppId>) -> Result<IdleRules> {
         self.counted(|c| c.idle_rules(app))
+    }
+
+    fn idle_rules_of(&mut self, exe: &str, path: &str) -> Result<IdleRules> {
+        self.counted(|c| c.idle_rules_of(exe, path))
+    }
+
+    fn mark_hidden(&mut self, key: ActivityKey, rule: RuleId) -> Result<()> {
+        self.counted(|c| SegmentStore::mark_hidden(c, key, rule))
+    }
+
+    fn convert_past(&mut self, rules: &[RuleId], salt: &Salt) -> Result<usize> {
+        self.counted(|c| SegmentStore::convert_past(c, rules, salt))
     }
 
     fn title_id(&mut self, text: &str) -> Result<TitleId> {

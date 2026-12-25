@@ -122,6 +122,13 @@ mod tests {
         vec![
             case("day_start_hour", json!(4), &["0", "4", "23"], hours),
             case("dashboard.show_seconds", json!(true), BOOL, NO_BOOL),
+            case(
+                "privacy.incognito",
+                json!("time_only"),
+                &["\"not_tracked\"", "\"time_only\""],
+                &["\"other\"", "true", "null"],
+            ),
+            case("tracking.private_mode", json!(false), BOOL, NO_BOOL),
             case("ui.calm", json!(false), BOOL, NO_BOOL),
             case(
                 "ui.layout",
@@ -350,6 +357,7 @@ mod tests {
                 "modules.fullscreen",
                 "modules.gamepad",
                 "modules.background",
+                "tracking.private_mode",
                 "overlay.items"
             ]
         );

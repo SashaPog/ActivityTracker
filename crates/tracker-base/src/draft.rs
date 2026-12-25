@@ -7,7 +7,7 @@
 use std::borrow::Cow;
 use std::sync::Arc;
 
-use crate::browsers::names_of;
+use crate::browsers::withholds_title;
 use crate::model::{AudioSource, Heartbeat, PassiveReason, WindowInfo};
 
 /// Who is in front or plays beside it, in clear.
@@ -30,12 +30,15 @@ impl<'a> Names<'a> {
     /// The app behind a window; a browser's title is withheld, because it may
     /// be an incognito page's. Only a confirmed tab adds it back.
     pub fn of_window(w: &'a WindowInfo) -> Self {
-        let is_browser = !names_of(&w.exe_name).is_empty();
         Self {
             exe_name: Cow::Borrowed(&w.exe_name),
             exe_path: Cow::Borrowed(&w.exe_path),
             description: w.description.clone(),
-            title: Cow::Borrowed(if is_browser { "" } else { &w.title }),
+            title: Cow::Borrowed(if withholds_title(&w.exe_name) {
+                ""
+            } else {
+                &w.title
+            }),
             url: None,
             incognito: false,
         }

@@ -4,7 +4,7 @@
 //! Runs after the browser stage: where an extension is connected, that one
 //! says which tabs play and takes the browser out of the apps that are heard.
 
-use tracker_base::browsers::names_of;
+use tracker_base::browsers::withholds_title;
 use tracker_base::draft::{Beside, Draft, Names, PlayingTab};
 use tracker_base::model::is_music_url;
 use tracker_base::model::{AudioSource, Heartbeat, MUSIC_EXES, PassiveReason, WindowInfo};
@@ -84,7 +84,7 @@ fn of_tab(tab: PlayingTab<'_>) -> Option<(Beside<'_>, bool)> {
 
 /// An app that is heard, and whether it is watched.
 fn of_app<'a>(src: &'a AudioSource, front: Option<&WindowInfo>) -> (Beside<'a>, bool) {
-    let is_browser = !names_of(&src.exe_name).is_empty();
+    let is_browser = withholds_title(&src.exe_name);
     let may_be_seen = !(is_browser || MUSIC_EXES.contains(&src.exe_name.as_str()));
     let window = src
         .windows

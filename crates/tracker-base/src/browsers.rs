@@ -83,6 +83,15 @@ pub fn names_of(exe_lower: &str) -> &'static [&'static str] {
     by_exe(exe_lower).map_or(&[], |b| b.reports)
 }
 
+/// Firefox and its forks: no extension, so no tab is ever confirmed.
+pub const FIREFOX_EXES: &[&str] = &["firefox.exe", "librewolf.exe", "waterfox.exe", "zen.exe"];
+
+/// Whether a window's title may be an incognito page's and so is not used
+/// (SPEC §6.6).
+pub fn withholds_title(exe_lower: &str) -> bool {
+    by_exe(exe_lower).is_some() || FIREFOX_EXES.contains(&exe_lower)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -97,5 +106,7 @@ mod tests {
             assert_eq!(by_exe(b.exe), Some(b));
         }
         assert!(names_of("firefox.exe").is_empty());
+        assert!(withholds_title("firefox.exe") && withholds_title("chrome.exe"));
+        assert!(!withholds_title("code.exe"));
     }
 }

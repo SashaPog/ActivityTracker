@@ -8,8 +8,8 @@
 //! What it does per level is the table of SPEC §6.3.
 
 use tracker_base::draft::Names;
-use tracker_base::model::{AliasId, RuleId};
-use tracker_base::privacy::{Incognito, Level, Rule, Rules, Subject};
+use tracker_base::model::{AddrHash, AliasId, RuleId};
+use tracker_base::privacy::{Incognito, Level, MatchType, Rule, Rules, Subject};
 use tracker_base::web::url::QueryAllowlist;
 use tracker_store::salt::Salt;
 
@@ -30,7 +30,7 @@ pub struct Policy {
 pub struct Alias {
     pub id: AliasId,
     /// Of the address the rule matched; none for a title rule.
-    pub hash: Option<[u8; 32]>,
+    pub hash: Option<AddrHash>,
 }
 
 /// Names that may be stored, and how.
@@ -48,16 +48,25 @@ pub struct Alias {
 pub struct Cleared<'a> {
     names: Names<'a>,
     recorded: bool,
-    app_kept: bool,
-    private: bool,
-    alias: Option<Alias>,
-    hidden: Option<RuleId>,
+    marks: Marks,
+}
+
+/// How cleared names are stored.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct Marks {
+    /// False: the app may not be stored, nor anything about it.
+    pub app_kept: bool,
+    /// "Private time": only that it is private may be shown.
+    pub private: bool,
+    pub alias: Option<Alias>,
+    /// The Hidden rule that covers these names on screen.
+    pub hidden: Option<RuleId>,
 }
 
 impl<'a> Cleared<'a> {
     /// What may be stored of the names. The exe is always there, for the
     /// idle rules of the app; whether it may be stored says
-    /// [`Self::app_kept`].
+    /// [`Marks::app_kept`].
     pub fn names(&self) -> &Names<'a> {
         &self.names
     }
@@ -67,32 +76,20 @@ impl<'a> Cleared<'a> {
         self.recorded
     }
 
-    pub fn app_kept(&self) -> bool {
-        self.app_kept
-    }
-
-    /// "Private time": only that it is private may be shown.
-    pub fn is_private(&self) -> bool {
-        self.private
-    }
-
-    pub fn alias(&self) -> Option<Alias> {
-        self.alias
-    }
-
-    /// The Hidden rule that covers these names on screen.
-    pub fn hidden_by(&self) -> Option<RuleId> {
-        self.hidden
+    pub fn marks(&self) -> Marks {
+        self.marks
     }
 
     fn all(names: Names<'a>) -> Self {
         Self {
             names,
             recorded: true,
-            app_kept: true,
-            private: false,
-            alias: None,
-            hidden: None,
+            marks: Marks {
+                app_kept: true,
+                private: false,
+                alias: None,
+                hidden: None,
+            },
         }
     }
 
@@ -100,18 +97,17 @@ impl<'a> Cleared<'a> {
     fn bare(mut self) -> Self {
         self.names.title = "".into();
         self.names.url = None;
-        self.hidden = None;
+        self.marks.hidden = None;
         self
     }
 
     /// "Private time" with no app; kept in the database or not.
     fn private_time(names: Names<'a>, recorded: bool) -> Self {
-        Self {
-            recorded,
-            app_kept: false,
-            private: true,
-            ..Self::all(names).bare()
-        }
+        let mut cleared = Self::all(names).bare();
+        cleared.recorded = recorded;
+        cleared.marks.app_kept = false;
+        cleared.marks.private = true;
+        cleared
     }
 }
 
@@ -147,10 +143,11 @@ fn apply_rules<'a>(names: Names<'a>, policy: &Policy) -> Cleared<'a> {
         (Level::Alias, Some(alias)) => aliased(names, rule, alias, &subject, &policy.salt),
         // An alias rule without its alias can't be stored as anything.
         (Level::Alias, None) => Cleared::private_time(names, true),
-        (Level::Hidden, _) => Cleared {
-            hidden: Some(rule.id),
-            ..Cleared::all(names)
-        },
+        (Level::Hidden, _) => {
+            let mut cleared = Cleared::all(names);
+            cleared.marks.hidden = Some(rule.id);
+            cleared
+        }
     }
 }
 
@@ -161,12 +158,13 @@ fn aliased<'a>(
     subject: &Subject,
     salt: &Salt,
 ) -> Cleared<'a> {
-    let hash = subject.address(rule.match_type).map(|a| salt.digest(a));
-    Cleared {
-        app_kept: rule.match_type != tracker_base::privacy::MatchType::App,
-        alias: Some(Alias { id: alias, hash }),
-        ..Cleared::all(names).bare()
-    }
+    let hash = subject
+        .address(rule.match_type)
+        .map(|a| AddrHash(salt.digest(a)));
+    let mut cleared = Cleared::all(names).bare();
+    cleared.marks.app_kept = rule.match_type != MatchType::App;
+    cleared.marks.alias = Some(Alias { id: alias, hash });
+    cleared
 }
 
 /// An incognito window: the browser and the time, or nothing. A rule that
@@ -178,11 +176,9 @@ fn of_incognito(cleared: Cleared<'_>, mode: Incognito) -> Cleared<'_> {
             ..cleared.bare()
         };
     }
-    let private = cleared.alias.is_none();
-    Cleared {
-        private,
-        ..cleared.bare()
-    }
+    let mut cleared = cleared.bare();
+    cleared.marks.private = cleared.marks.alias.is_none();
+    cleared
 }
 
 #[cfg(test)]

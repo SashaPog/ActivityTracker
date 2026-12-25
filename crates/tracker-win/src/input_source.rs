@@ -90,7 +90,7 @@ impl InputSource {
         if injected > 0 {
             self.last_synthetic_ms = Some(ts_ms);
         }
-        self.log_source_change(exe, elevated);
+        self.log_source_change(elevated);
         let (last_input_ms, unmatched) = self.judge(physical, os_ms, ts_ms);
         self.synthetic_stats.add(exe, injected, unmatched);
         self.log_synthetic_stats(mono_ms);
@@ -118,13 +118,14 @@ impl InputSource {
         (last, 1)
     }
 
-    fn log_source_change(&mut self, exe: &str, foreground_elevated: bool) {
+    /// Logs name no app: privacy rules are not known here (SPEC §6).
+    fn log_source_change(&mut self, foreground_elevated: bool) {
         match self.idle_source.update(foreground_elevated) {
             Some(IdleSource::ElevatedForeground) => {
-                tracing::info!(exe = %exe, "elevated foreground: using GetLastInputInfo");
+                tracing::info!("elevated foreground: using GetLastInputInfo");
             }
             Some(IdleSource::RawInput) => {
-                tracing::info!(exe = %exe, "elevated foreground left: using raw input");
+                tracing::info!("elevated foreground left: using raw input");
             }
             None => {}
         }
@@ -136,7 +137,6 @@ impl InputSource {
         };
         for row in rows {
             tracing::info!(
-                exe = %row.exe,
                 injected = row.injected,
                 unmatched = row.unmatched,
                 "synthetic input in the last minute"

@@ -17,6 +17,7 @@ use tracker_store::Result;
 
 use super::TimeRange;
 use super::counted::{Block, is_desktop, is_used};
+use super::cover::covered;
 use super::range::{DayKey, days_in};
 use super::strip::StripState;
 use super::summary::Background;
@@ -211,6 +212,7 @@ pub fn live_overlay_with(
     snap: &LiveSnapshot,
     split: LiveSplit,
 ) -> Result<LiveOverlay> {
+    let snap = &*covered(conn, snap)?;
     let mut names = Names::new(conn);
     let ctx = PieceCtx {
         current: snap.current.as_ref().map(|c| &c.key),
@@ -269,6 +271,7 @@ mod tests {
             url_id: None,
             site_id: None,
             alias_id: None,
+            addr_hash: None,
             private: false,
             away_reason: None,
         }

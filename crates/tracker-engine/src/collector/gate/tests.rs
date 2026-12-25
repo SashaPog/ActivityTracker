@@ -1,4 +1,4 @@
-use tracker_base::model::RuleId;
+use tracker_base::model::{AddrHash, RuleId};
 use tracker_base::privacy::MatchType;
 
 use super::*;
@@ -42,10 +42,10 @@ fn row(c: &Cleared<'_>) -> Row {
     assert_eq!(names.title.is_empty(), names.url.is_none());
     (
         c.is_recorded(),
-        c.app_kept(),
-        c.is_private(),
-        c.alias().is_some(),
-        c.hidden_by().is_some(),
+        c.marks().app_kept,
+        c.marks().private,
+        c.marks().alias.is_some(),
+        c.marks().hidden.is_some(),
         names.url.is_some(),
     )
 }
@@ -95,11 +95,11 @@ fn the_alias_is_remembered_by_the_address_its_rule_matched() {
     ];
     for (match_type, pattern, address) in cases {
         let rules = policy(vec![rule(match_type, pattern, Level::Alias)]);
-        let alias = clear(names(false), &rules).alias().expect("alias");
+        let alias = clear(names(false), &rules).marks().alias.expect("alias");
         assert_eq!(alias.id, AliasId(3));
         assert_eq!(
             alias.hash,
-            address.map(|a| salt.digest(a)),
+            address.map(|a| AddrHash(salt.digest(a))),
             "{match_type:?}"
         );
     }
@@ -131,8 +131,14 @@ fn of_an_incognito_window_only_the_app_is_left() {
     // A rule that keeps less wins.
     let hidden = policy(vec![rule(MatchType::App, "chrome.exe", Level::Hidden)]);
     let cleared = clear(names.clone(), &hidden);
-    assert_eq!((cleared.is_private(), cleared.hidden_by()), (true, None));
+    assert_eq!(
+        (cleared.marks().private, cleared.marks().hidden),
+        (true, None)
+    );
     let aliased = policy(vec![rule(MatchType::App, "chrome.exe", Level::Alias)]);
     let cleared = clear(names, &aliased);
-    assert_eq!((cleared.is_private(), cleared.app_kept()), (false, false));
+    assert_eq!(
+        (cleared.marks().private, cleared.marks().app_kept),
+        (false, false)
+    );
 }

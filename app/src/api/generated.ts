@@ -503,6 +503,7 @@ export type Settings = {
 "afk.game_s": number,
 "afk.passive_cap_h": number,
 "popup.show_seconds": boolean,
+"privacy.incognito": string,
 };
 
 export type SiteToday = { domain: string, today_ms: number, };

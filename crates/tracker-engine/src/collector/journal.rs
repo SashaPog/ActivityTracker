@@ -150,6 +150,9 @@ mod tests {
     use tracker_base::model::{AppId, IdleRules, SampleKey, SiteId, State, TitleId, UrlId};
 
     use super::*;
+    use tracker_base::model::RuleId;
+    use tracker_store::repo::ActivityKey;
+    use tracker_store::salt::Salt;
 
     /// Keeps segments in memory, unless it is told to fail.
     #[derive(Default)]
@@ -165,6 +168,18 @@ mod tests {
 
         fn idle_rules(&mut self, _: Option<AppId>) -> Result<IdleRules> {
             unreachable!("the journal reads no rules")
+        }
+
+        fn idle_rules_of(&mut self, _: &str, _: &str) -> Result<IdleRules> {
+            unreachable!("the journal reads no rules")
+        }
+
+        fn mark_hidden(&mut self, _: ActivityKey, _: RuleId) -> Result<()> {
+            unreachable!("the journal marks nothing")
+        }
+
+        fn convert_past(&mut self, _: &[RuleId], _: &Salt) -> Result<usize> {
+            unreachable!("tested over a database")
         }
 
         fn title_id(&mut self, _: &str) -> Result<TitleId> {
@@ -218,6 +233,7 @@ mod tests {
             url_id: None,
             site_id: None,
             alias_id: None,
+            addr_hash: None,
             private: false,
             away_reason: None,
         };
