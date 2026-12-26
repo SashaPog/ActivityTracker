@@ -1,4 +1,5 @@
 import type { Category, TimelinePiece } from "../../api";
+import { STATE_LABELS } from "../../format";
 import type { Span } from "../../strip/span";
 
 /** What the strips are colored by. */
@@ -14,6 +15,32 @@ export function colorOf(
   if (piece.kind === "private") return "var(--state-desktop)";
   const category = categories.find((c) => c.id === piece.category);
   return category?.color ?? "var(--track-strong)";
+}
+
+const labelOf = (piece: TimelinePiece, categories: Category[]) => {
+  if (piece.kind === "nobody") return STATE_LABELS[piece.state];
+  if (piece.kind === "private") return "Private time";
+  const category = categories.find((c) => c.id === piece.category);
+  return category?.name ?? "Uncategorized";
+};
+
+/** What the colors by category mean: a label and a color for each on show. */
+export function categoryLegend(
+  pieces: TimelinePiece[],
+  categories: Category[],
+): [string, string][] {
+  const found = new Map<string, string>();
+  // The categories first and in their order, then what has none.
+  const order = (p: TimelinePiece) => {
+    const at = categories.findIndex((c) => c.id === p.category);
+    return at < 0 ? categories.length : at;
+  };
+  for (const piece of [...pieces].sort((a, b) => order(a) - order(b)))
+    found.set(
+      labelOf(piece, categories),
+      colorOf(piece, "category", categories),
+    );
+  return [...found];
 }
 
 /** A bar of a strip: one piece, or several too fine to tell apart. */

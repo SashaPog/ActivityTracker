@@ -1,6 +1,13 @@
 import { describe, expect, it } from "vitest";
 import type { TimelinePiece } from "../../api";
-import { activeSpan, bars, colorOf, stretchAt, wholeStretches } from "./pieces";
+import {
+  activeSpan,
+  bars,
+  colorOf,
+  stretchAt,
+  wholeStretches,
+  categoryLegend,
+} from "./pieces";
 
 const piece = (
   start_ms: number,
@@ -71,5 +78,24 @@ describe("timeline pieces", () => {
   it("spans from the first to the last used time", () => {
     expect(activeSpan(pieces)).toEqual({ lo: 0, hi: 7_000 });
     expect(activeSpan([])).toBeNull();
+  });
+});
+
+describe("the legend by category", () => {
+  it("names every color of the strip", () => {
+    const work = { id: 1, parent: null, name: "Work", color: "red" };
+    const pieces = [
+      { kind: "nobody", state: "afk", category: null },
+      { kind: "app", state: "active", category: null },
+      { kind: "site", state: "active", category: 1 },
+      { kind: "private", state: "active", category: null },
+    ] as Parameters<typeof categoryLegend>[0];
+    const found = categoryLegend(pieces, [{ ...work, productivity: 1 }]);
+    expect(found.map(([label]) => label)).toEqual([
+      "Work",
+      "AFK",
+      "Uncategorized",
+      "Private time",
+    ]);
   });
 });

@@ -37,7 +37,8 @@ export function ZoomableStrip(props: {
 }) {
   const { strip, day, label, avoid, onSpan } = props;
   const span = { lo: strip.range.from_ms, hi: strip.range.to_ms };
-  const { ref, handlers } = useGestures({
+  const width = span.hi - span.lo;
+  const { ref, marked, handlers } = useGestures({
     span,
     day,
     onSpan,
@@ -57,6 +58,15 @@ export function ZoomableStrip(props: {
       }}
     >
       <DayStrip strip={strip} label={label} avoid={avoid} />
+      {marked && (
+        <span
+          className="strip-mark"
+          style={{
+            left: `${String(((marked.lo - span.lo) / width) * 100)}%`,
+            width: `${String(((marked.hi - marked.lo) / width) * 100)}%`,
+          }}
+        />
+      )}
     </div>
   );
 }

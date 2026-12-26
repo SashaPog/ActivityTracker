@@ -61,6 +61,11 @@
   height: 16px;
 }
 
+.tl-behind-name {
+  color: var(--muted);
+  font-size: var(--font-size-fine);
+}
+
 .tl-bar,
 .tl-future,
 .tl-picked {

@@ -1,4 +1,4 @@
-import { useEffect, useRef, type PointerEvent } from "react";
+import { useEffect, useRef, useState, type PointerEvent } from "react";
 import { pan, zoomAt, clampSpan, type Span } from "./span";
 
 /** How far the mouse moves before a press is a drag, in px. */
@@ -63,7 +63,7 @@ function useWheel({ span, day, onSpan }: Gestures) {
 export function useGestures(g: Gestures) {
   const ref = useWheel(g);
   const press = useRef<Press | null>(null);
-  const marked = useRef<Span | null>(null);
+  const [marked, setMarked] = useState<Span | null>(null);
   const move = (e: PointerEvent<HTMLDivElement>) => {
     const p = press.current;
     if (p === null) return;
@@ -72,7 +72,7 @@ export function useGestures(g: Gestures) {
     if (!p.dragged) return;
     if (p.marking) {
       const ends = [p.x, e.clientX].map((x) => instantAt(el, x, p.from));
-      marked.current = { lo: Math.min(...ends), hi: Math.max(...ends) };
+      setMarked({ lo: Math.min(...ends), hi: Math.max(...ends) });
     } else {
       const by = instantAt(el, p.x, p.from) - instantAt(el, e.clientX, p.from);
       g.onSpan(pan(p.from, g.day, by));
@@ -83,11 +83,13 @@ export function useGestures(g: Gestures) {
     press.current = null;
     if (p === null) return;
     if (!p.dragged) g.onPick(instantAt(e.currentTarget, e.clientX, g.span));
-    else if (marked.current) g.onSpan(clampSpan(marked.current, g.day));
-    marked.current = null;
+    else if (marked) g.onSpan(clampSpan(marked, g.day));
+    setMarked(null);
   };
   return {
     ref,
+    /** The range being marked with Shift + drag. */
+    marked,
     handlers: {
       onPointerDown: (e: PointerEvent<HTMLDivElement>) => {
         if (e.button !== 0) return;

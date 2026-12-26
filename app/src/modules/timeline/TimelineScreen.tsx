@@ -3,6 +3,7 @@ import "../../settings/settings.css";
 import "./timeline.css";
 import type { TimelinePiece } from "../../api";
 import { MANIFESTS } from "../../modules";
+import { DayPick } from "../../shell/DayPick";
 import { headerText } from "../../shell/header";
 import { RangeContext, type ShownRange } from "../../shell/RangeContext";
 import { RangePicker } from "../../shell/RangePicker";
@@ -28,7 +29,13 @@ function Header(props: {
     <header className="topbar">
       <div className="topbar-title">
         <h1>Timeline</h1>
-        <div className="topbar-sub">{headerText(shown.range).title}</div>
+        <div className="topbar-sub">
+          <DayPick
+            range={shown.range}
+            onDay={shown.onDay}
+            label={headerText(shown.range).title}
+          />
+        </div>
       </div>
       <div className="topbar-controls">
         <RangePicker {...shown} daysOnly />

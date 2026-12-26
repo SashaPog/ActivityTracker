@@ -45,3 +45,8 @@ export function ticks(span: Span, day: Span): number[] {
   for (let t = first; t <= span.hi; t += step) found.push(t);
   return found;
 }
+
+/** The same width, moved so that `t` is a tenth in from the left. */
+export function panTo(span: Span, day: Span, t: number): Span {
+  return pan(span, day, t - span.lo - (span.hi - span.lo) / 10);
+}

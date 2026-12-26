@@ -144,10 +144,22 @@
 }
 
 .strip-zoom {
+  position: relative;
   display: flex;
   flex: 1;
   min-width: 0;
   cursor: grab;
   touch-action: none;
   user-select: none;
+}
+
+/* The range being marked with Shift + drag, on either zoomable strip. */
+.strip-mark {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  box-sizing: border-box;
+  border: 1px solid var(--text-strong);
+  background: color-mix(in srgb, var(--text-strong) 25%, transparent);
+  pointer-events: none;
 }

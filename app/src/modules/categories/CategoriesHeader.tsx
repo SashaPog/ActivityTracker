@@ -1,6 +1,7 @@
 import { use } from "react";
 import { categoriesUndo } from "../../api";
 import { useSave } from "../../settings/pageState";
+import { DayPick } from "../../shell/DayPick";
 import { headerText } from "../../shell/header";
 import { RangeContext } from "../../shell/RangeContext";
 import { RangePicker } from "../../shell/RangePicker";
@@ -31,7 +32,13 @@ export function CategoriesHeader(props: {
       <div className="topbar-title">
         <h1>Categories</h1>
         {range && (
-          <div className="topbar-sub">{headerText(range.range).title}</div>
+          <div className="topbar-sub">
+            <DayPick
+              range={range.range}
+              onDay={range.onDay}
+              label={headerText(range.range).title}
+            />
+          </div>
         )}
         {error && <p className="error">{error}</p>}
       </div>

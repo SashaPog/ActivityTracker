@@ -1,6 +1,6 @@
 import type { Category, TimelinePiece } from "../../api";
 import { STRIP_STATES } from "../../dashboard/strip";
-import type { ColorBy } from "./pieces";
+import { categoryLegend, type ColorBy } from "./pieces";
 
 /** What the colors of the strips mean; "No data" is the hatch. */
 export function Legend({
@@ -12,11 +12,10 @@ export function Legend({
   categories: Category[];
   pieces: TimelinePiece[];
 }) {
-  const used = new Set(pieces.map((p) => p.category));
   const items =
     by === "state"
-      ? STRIP_STATES.map((s) => [s.label, `var(--state-${s.state})`])
-      : categories.filter((c) => used.has(c.id)).map((c) => [c.name, c.color]);
+      ? STRIP_STATES.map((s) => [s.label, `var(--state-${s.state})`] as const)
+      : categoryLegend(pieces, categories);
   return (
     <ul className="tl-legend">
       {items.map(([label, color]) => (

@@ -294,7 +294,29 @@ select.control {
 }
 
 /* The calendar of the range picker, dark as the rest. */
-.control.date {
-  color-scheme: dark;
+.day-pick {
+  position: relative;
+}
+
+.day-pick-button {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
   font: inherit;
+  cursor: pointer;
+}
+
+/* Only there for its calendar, which opens under the date. */
+.day-pick input {
+  position: absolute;
+  inset-block-end: 0;
+  inset-inline-start: 0;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  border: 0;
+  opacity: 0;
+  color-scheme: dark;
+  pointer-events: none;
 }
