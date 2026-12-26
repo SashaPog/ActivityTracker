@@ -1,0 +1,14 @@
+[package]
+name = "tracker-categories"
+description = "Categories and productivity: rules, which one wins, and their results per activity"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+
+[dependencies]
+serde.workspace = true
+tracker-base.workspace = true
+
+[lints]
+workspace = true

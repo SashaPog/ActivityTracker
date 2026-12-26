@@ -4068,6 +4068,14 @@ dependencies = [
 ]
 
 [[package]]
+name = "tracker-categories"
+version = "0.6.0"
+dependencies = [
+ "serde",
+ "tracker-base",
+]
+
+[[package]]
 name = "tracker-engine"
 version = "0.6.0"
 dependencies = [

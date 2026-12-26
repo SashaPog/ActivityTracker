@@ -46,6 +46,7 @@ flowchart LR
 | `crates/tracker-base` | What all share: model, clock, traits, the module table and what is in effect (`modules`), rules for sites and browsers, errors, log file | `thiserror`, `tracing` |
 | `crates/tracker-store` | SQLite: schema, migrations, reads and writes of rows, settings, backup | `tracker-base`, `rusqlite`, `jiff`, `serde` |
 | `crates/tracker-stats` | Queries over the stored segments, live time on top | `tracker-base`, `tracker-store` |
+| `crates/tracker-categories` | Categories and productivity: rules, which one wins, their results per activity | `tracker-base` |
 | `crates/tracker-signals` | The logic behind sound, gamepad, input and covered windows, and the background stage; no Win32 | `tracker-base` |
 | `crates/tracker-win` | All Win32 code; the only crate with `unsafe` (the others forbid it) | `tracker-base`, `tracker-signals`, `windows` |
 | `crates/tracker-browser` | Browser integration: protocol, connections, tabs, the browser and video stages, pipe server, registration | `tracker-base`, `tracker-win` (pipe, registry) |

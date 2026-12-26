@@ -7,8 +7,9 @@ use crate::browsers;
 
 /// App kind (`apps.kind`, SPEC §4.2): picks the AFK threshold and passive
 /// policy defaults and the dashboard block.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Hash)]
 pub enum AppKind {
+    #[default]
     App,
     Browser,
     Game,

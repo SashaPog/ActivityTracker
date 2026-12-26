@@ -1,6 +1,7 @@
 //! Enums stored as text in the database.
 
 /// Generates `as_str` / `parse` for an enum mapped to a DB `TEXT` column.
+#[macro_export]
 macro_rules! db_text_enum {
     ($ty:ident { $($variant:ident => $text:literal),+ $(,)? }) => {
         impl $ty {

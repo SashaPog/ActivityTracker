@@ -45,7 +45,7 @@ Its **action** sets a category, a productivity, or both. No time or weekday cond
 **Which rule wins.** The matching rules are put in this order, and the first wins:
 
 1. Higher `rank` first. Every rule has rank 0; **"Move this rule up"** in a conflict sets the rule's rank to one above the highest rank among the rules it conflicts with. There is no number to type.
-2. The narrower condition: `url_prefix` > `genre` > `domain` (longer suffix first) > `title` > `app` > `app_kind`. At the same condition, a rule with "title contains" beats one without.
+2. The narrower condition: `url_prefix` (longer start first) > `genre` > `domain` (longer suffix first) > `title` > `app` > `app_kind`. At the same condition, a rule with "title contains" beats one without.
 3. The lower id.
 
 **Category** = the category of the first rule in that order that sets one; none → **Uncategorized**.

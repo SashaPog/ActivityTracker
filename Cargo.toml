@@ -2,6 +2,7 @@
 resolver = "3"
 members = [
   "crates/tracker-base",
+  "crates/tracker-categories",
   "crates/tracker-store",
   "crates/tracker-stats",
   "crates/tracker-signals",
