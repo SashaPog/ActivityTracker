@@ -766,6 +766,8 @@ Checked against the new architecture in R.9. It starts after phase 6; its design
   7. Timeline: "By state" goes back to "By category" when the day changes; the choice should be remembered. Cause: the zoom and the coloring live in `TimelineViews.tsx` `Zoomed`, which is keyed by the day.
   8. Timeline: the date picker does not work. There is no calendar anywhere yet, only the arrows and "Today" (`shell/RangePicker.tsx`); the calendar is planned in P.5. Owner (Dec 26): build it with these fixes: a simple calendar to pick one day; week, month and Custom stay in P.5.
   9. The dashboard's strip can be zoomed and dragged as on the Timeline tab (owner, Dec 26).
+  10. Categories: drag and drop onto a category does not work in the tree. Likely cause (not yet checked in the app): the window keeps Tauri's own drag and drop on, which stops the page's on Windows.
+  11. Categories: a rule for a local address added under a new sub-category moved no time in the overview, and the time there did not grow. To reproduce: the dev database holds no rule for that category, and no local address was visited on that day.
   *Done when:* each item is fixed, with a test where it is logic, the spec says what changed (§9), and the owner has checked it.
 - [ ] **7.13 Release 0.7.0** (added in R.9, as 6.7).
   *Done when:* the checklist of `docs/RELEASE.md` is reported point by point.
