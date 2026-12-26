@@ -772,6 +772,8 @@ Checked against the new architecture in R.9. It starts after phase 6; its design
   13. Categories is confusing: give the user **one place** to add rules and make clear how it all works (owner, Dec 26). Approved (owner, Dec 26): rules are added in the Rules tab ("Add rule"); "Move…" in Overview and the rule from the timeline open the same dialog, filled in; it reads as a sentence ("everything from this site counts as …"); its numbers say "the chosen day" and "all history" (14); the screen says that a category is a folder and a rule decides what goes in. Still show the owner the look before it is final.
   14. Rule preview: its times are for all history, while the list behind it shows the chosen day, so the same entry shows two different numbers. The user has to be told which is which.
   15. Categories overview: only the total of a top-level category is seen; its sub-categories cannot be looked at. Cause: the list under a card names a sub-category only when two or more groups have time, and one without time is not listed (`categories/OverviewDetail.tsx`, `overview.ts` `groups`).
+  16. Categories, Uncategorized: apps and sites are one long mixed list, hard to search (owner, Dec 26). Idea to show: apps and sites apart, a search box, the most time first.
+  17. Categories: the list under a card is hard to read (owner, Dec 26): give each sub-category a section of its own with borders, its color and its total. Show the look together with 13; tokens only.
   *Done when:* each item is fixed, with a test where it is logic, the spec says what changed (§9), and the owner has checked it.
 - [ ] **7.13 Release 0.7.0** (added in R.9, as 6.7).
   *Done when:* the checklist of `docs/RELEASE.md` is reported point by point.
