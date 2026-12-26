@@ -63,6 +63,8 @@ const LOOK_AHEAD: u32 = 16;
 ///   checked here, because that would cost a quarter more per query
 /// - `app_id`, `alias_id`, `private`, `site_id`, `url_id`, `title_id`: as
 ///   they may be shown, a Hidden activity under its cover (SPEC §6.3)
+/// - `activity_id`, `stored_alias_id`: as stored, for what does not show a
+///   name, such as the category a Hidden activity keeps
 ///
 /// It reads only rows near the range, however long the history is: those
 /// that end after `?1` (`INDEXED BY`, task R.0.6: SQLite can't know that these
@@ -81,7 +83,8 @@ pub fn counted(layer: Layer) -> String {
                      ELSE pr.alias_id IS NULL END AS private, \
                 CASE WHEN h.activity_id IS NULL THEN s.site_id END AS site_id, \
                 CASE WHEN h.activity_id IS NULL THEN s.url_id END AS url_id, \
-                CASE WHEN h.activity_id IS NULL THEN s.title_id END AS title_id \
+                CASE WHEN h.activity_id IS NULL THEN s.title_id END AS title_id, \
+                s.activity_id, s.alias_id AS stored_alias_id \
          FROM segments s INDEXED BY seg_layer_end \
          LEFT JOIN hidden_activities h \
                 ON h.activity_id = s.activity_id AND NOT revealed() \

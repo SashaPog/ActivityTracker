@@ -4077,6 +4077,7 @@ dependencies = [
  "serde_json",
  "tracing",
  "tracker-base",
+ "tracker-stats",
  "tracker-store",
 ]
 

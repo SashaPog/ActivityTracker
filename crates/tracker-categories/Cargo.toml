@@ -12,6 +12,7 @@ serde.workspace = true
 serde_json.workspace = true
 tracing.workspace = true
 tracker-base.workspace = true
+tracker-stats.workspace = true
 tracker-store.workspace = true
 
 [lints]

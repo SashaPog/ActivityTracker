@@ -17,6 +17,7 @@ mod classify;
 mod model;
 mod preview;
 mod resolve;
+mod stats;
 mod tree;
 
 pub use apply::{save, undo, undo_steps};
@@ -25,4 +26,5 @@ pub use classify::{classify_new, recompute, refresh, stored_subjects, update};
 pub use model::{Category, MatchType, Outcome, Productivity, Rule, Subject};
 pub use preview::{Move, Preview, preview};
 pub use resolve::Rules;
+pub use stats::{CategoryTime, Shares, shares};
 pub use tree::Tree;
