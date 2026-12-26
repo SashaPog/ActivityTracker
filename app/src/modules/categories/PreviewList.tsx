@@ -24,7 +24,7 @@ export function PreviewList({
   if (preview === null) return <p className="settings-note">Counting…</p>;
   const covers = change.kind === "save_rule" && (
     <p className="settings-note">
-      The pattern covers {formatDuration(preview.covers_ms)} of recorded time.
+      Over all days the rule matches {formatDuration(preview.covers_ms)}.
     </p>
   );
   if (preview.moves.length === 0)
@@ -37,6 +37,7 @@ export function PreviewList({
   return (
     <>
       {covers}
+      <p className="settings-note">What moves, over all days:</p>
       <ul className="cats-preview" aria-label="Preview">
         {preview.moves.map((m) => {
           const from = side(page, m, "from");

@@ -24,7 +24,9 @@ function CardButton(props: {
           className="cats-swatch"
           style={{ background: card.color ?? "var(--track-strong)" }}
         />
-        <span className="cats-name">{card.name}</span>
+        <span className="cats-name" title={card.name}>
+          {card.name}
+        </span>
         <span className="settings-hint">{share} %</span>
       </span>
       <b>{formatDuration(card.ms)}</b>

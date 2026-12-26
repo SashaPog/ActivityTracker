@@ -9,7 +9,8 @@ import { RuleDialog } from "./RuleDialog";
 export type Open =
   | { box: "category"; id: number | null; start: CategoryDraft }
   | { box: "delete"; category: Category }
-  | { box: "rule"; start: CategoryRuleDraft }
+  /** `periodMs`: what the entry it was opened from has in the shown range. */
+  | { box: "rule"; start: CategoryRuleDraft; periodMs?: number }
   | { box: "confirm"; confirmed: Confirmed };
 
 export function CategoryDialogs(props: {
@@ -25,7 +26,9 @@ export function CategoryDialogs(props: {
     case "delete":
       return <DeleteCategory category={open.category} {...rest} />;
     case "rule":
-      return <RuleDialog start={open.start} {...rest} />;
+      return (
+        <RuleDialog start={open.start} periodMs={open.periodMs} {...rest} />
+      );
     case "confirm":
       return <ConfirmChange confirmed={open.confirmed} {...rest} />;
   }

@@ -1,10 +1,46 @@
+import type { CSSProperties } from "react";
 import type { CategoriesOverview, CategoriesPage } from "../../api";
 import { formatDuration } from "../../format";
 import type { Open } from "./CategoryDialogs";
-import { cards, groups, type CardKey } from "./overview";
+import { cards, groups, type CardKey, type Group } from "./overview";
 import { OverviewEntry } from "./OverviewEntry";
 import { PerDay } from "./PerDay";
 import { NEW_RULE } from "./rules";
+
+/** One category's own time and what it is made of; it can be folded. */
+function GroupBox(props: {
+  group: Group;
+  page: CategoriesPage;
+  show: (open: Open) => void;
+}) {
+  const { group, page, show } = props;
+  const color = group.color ?? "var(--track-strong)";
+  return (
+    <details
+      open
+      className="cats-group"
+      style={{ "--cat": color } as CSSProperties}
+    >
+      <summary>
+        <span className="cats-name">{group.name}</span>
+        <b className="cats-time">{formatDuration(group.ms)}</b>
+      </summary>
+      {group.entries.length === 0 && (
+        <p className="settings-note">Nothing in this period.</p>
+      )}
+      <ul className="cats-list">
+        {group.entries.map((entry) => (
+          <OverviewEntry
+            key={`${entry.kind} ${entry.name}`}
+            entry={entry}
+            page={page}
+            show={show}
+          />
+        ))}
+      </ul>
+    </details>
+  );
+}
 
 /** What the chosen card holds, and its time day by day. */
 export function OverviewDetail(props: {
@@ -16,7 +52,6 @@ export function OverviewDetail(props: {
   const { page, overview, of, show } = props;
   const card = cards(page, overview).find((c) => c.key === of);
   if (card === undefined) return null;
-  const found = groups(page, overview, of);
   return (
     <section className="card settings-card" aria-label={card.name}>
       <div className="cats-head">
@@ -31,27 +66,12 @@ export function OverviewDetail(props: {
               show({ box: "rule", start: { ...NEW_RULE, category: of } });
             }}
           >
-            Add an app or site
+            Add rule
           </button>
         )}
       </div>
-      {found.length === 0 && (
-        <p className="settings-note">Nothing in this period.</p>
-      )}
-      {found.map((group) => (
-        <div key={group.id}>
-          {found.length > 1 && <h3>{group.name}</h3>}
-          <ul className="cats-list">
-            {group.entries.map((entry) => (
-              <OverviewEntry
-                key={`${entry.kind} ${entry.name}`}
-                entry={entry}
-                page={page}
-                show={show}
-              />
-            ))}
-          </ul>
-        </div>
+      {groups(page, overview, of).map((group) => (
+        <GroupBox key={group.id} group={group} page={page} show={show} />
       ))}
       <PerDay days={overview.days} of={of} />
     </section>

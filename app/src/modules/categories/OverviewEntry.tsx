@@ -72,7 +72,7 @@ export function OverviewEntry(props: {
             aria-label={`Move ${entry.name}`}
             onClick={() => {
               const start = moveDraft(page, ruleFor(entry), entry.category);
-              show({ box: "rule", start });
+              show({ box: "rule", start, periodMs: entry.ms });
             }}
           >
             Move…

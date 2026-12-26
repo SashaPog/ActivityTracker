@@ -72,3 +72,33 @@ export function isComplete(draft: CategoryRuleDraft): boolean {
   const sets = draft.category !== null || draft.productivity !== null;
   return draft.pattern.trim() !== "" && sets;
 }
+
+/** What each kind of condition takes, as words of a sentence. */
+const SUBJECTS: Record<CategoryMatch, (pattern: string) => string> = {
+  app: (p) => `the app ${p}`,
+  domain: (p) => `the site ${p}`,
+  url_prefix: (p) => `pages that start with ${p}`,
+  title: (p) => `windows with “${p}” in the title`,
+  genre: (p) => `videos of the genre ${p}`,
+  app_kind: (p) => `apps of the kind ${p}`,
+};
+
+/** The rule in words; `null` until it says enough. */
+export function ruleSentence(
+  page: CategoriesPage,
+  draft: CategoryRuleDraft,
+): string | null {
+  if (!isComplete(draft)) return null;
+  const narrowed =
+    draft.title_contains && draft.match_type !== "title"
+      ? ` with “${draft.title_contains}” in the title`
+      : "";
+  const subject = SUBJECTS[draft.match_type](draft.pattern.trim()) + narrowed;
+  const level =
+    draft.productivity === null ? null : page.levels[draft.productivity];
+  if (draft.category === null)
+    return `All time of ${subject} is rated ${level ?? ""}.`;
+  const rated = level ? `, rated ${level}` : "";
+  const name = categoryName(page.categories, draft.category);
+  return `All time of ${subject} counts as ${name}${rated}.`;
+}

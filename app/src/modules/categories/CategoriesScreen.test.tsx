@@ -154,7 +154,7 @@ describe("CategoriesScreen", () => {
     ]);
     render(<CategoriesScreen />);
     fireEvent.click(await screen.findByText("Rules", { selector: "button" }));
-    fireEvent.click(screen.getByText("New rule"));
+    fireEvent.click(screen.getByText("Add rule"));
     fireEvent.change(screen.getByLabelText("Find in your history"), {
       target: { value: "exa" },
     });

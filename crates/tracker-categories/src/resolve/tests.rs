@@ -77,6 +77,13 @@ fn the_narrower_condition_wins() {
 }
 
 #[test]
+fn a_local_address_takes_a_site_rule() {
+    let list = rules(vec![rule(1, MatchType::Domain, "localhost", Some(WORK))]);
+    let local = page("http://localhost:3000/x", "localhost", "");
+    assert_eq!(list.resolve(&local).category, Some(WORK));
+}
+
+#[test]
 fn a_longer_site_or_address_beats_a_shorter_one() {
     let list = rules(vec![
         rule(1, MatchType::Domain, "google.com", Some(WORK)),

@@ -54,21 +54,26 @@ function AssignBar(props: {
   );
 }
 
-export function UncategorizedPart(props: {
+const KINDS = [
+  ["app", "Apps"],
+  ["site", "Sites"],
+] as const;
+
+function Entries(props: {
+  title: string;
+  entries: CategoryEntry[];
   page: CategoriesPage;
   show: (open: Open) => void;
+  picked: string[];
+  onCheck: (key: string, on: boolean) => void;
 }) {
-  const { page, show } = props;
-  const { value, error } = useUncategorized(page);
-  const [picked, setPicked] = useState<string[]>([]);
-  const entries = value ?? [];
-  const checked = entries.filter((e) => picked.includes(keyOf(e)));
+  const { title, entries, page, show, picked, onCheck } = props;
+  if (entries.length === 0) return null;
   return (
-    <section className="card settings-card" aria-label="Uncategorized">
-      <h2>Uncategorized</h2>
-      <p className="settings-note">All days, the most time first.</p>
-      <AssignBar page={page} checked={checked} show={show} />
-      {value?.length === 0 && <p>Everything has a category.</p>}
+    <div className="cats-group">
+      <h3>
+        {title} ({entries.length})
+      </h3>
       <ul className="cats-list">
         {entries.map((entry) => (
           <EntryRow
@@ -84,18 +89,59 @@ export function UncategorizedPart(props: {
                 aria-label={`Select ${entry.name}`}
                 checked={picked.includes(keyOf(entry))}
                 onChange={(e) => {
-                  const key = keyOf(entry);
-                  setPicked((now) =>
-                    e.target.checked
-                      ? [...now, key]
-                      : now.filter((k) => k !== key),
-                  );
+                  onCheck(keyOf(entry), e.target.checked);
                 }}
               />
             }
           />
         ))}
       </ul>
+    </div>
+  );
+}
+
+export function UncategorizedPart(props: {
+  page: CategoriesPage;
+  show: (open: Open) => void;
+}) {
+  const { page, show } = props;
+  const { value, error } = useUncategorized(page);
+  const [picked, setPicked] = useState<string[]>([]);
+  const [text, setText] = useState("");
+  const entries = value ?? [];
+  const checked = entries.filter((e) => picked.includes(keyOf(e)));
+  const wanted = text.trim().toLowerCase();
+  const found = entries.filter((e) => e.name.toLowerCase().includes(wanted));
+  const check = (key: string, on: boolean) => {
+    setPicked((now) => (on ? [...now, key] : now.filter((k) => k !== key)));
+  };
+  return (
+    <section className="card settings-card" aria-label="Uncategorized">
+      <h2>Uncategorized</h2>
+      <p className="settings-note">All days, the most time first.</p>
+      <input
+        type="search"
+        className="control"
+        aria-label="Search uncategorized"
+        placeholder="Search an app or a site"
+        value={text}
+        onChange={(e) => {
+          setText(e.target.value);
+        }}
+      />
+      <AssignBar page={page} checked={checked} show={show} />
+      {value?.length === 0 && <p>Everything has a category.</p>}
+      {KINDS.map(([kind, title]) => (
+        <Entries
+          key={kind}
+          title={title}
+          entries={found.filter((e) => e.kind === kind)}
+          page={page}
+          show={show}
+          picked={picked}
+          onCheck={check}
+        />
+      ))}
       {error && <p className="error">{error}</p>}
     </section>
   );

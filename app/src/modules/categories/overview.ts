@@ -55,13 +55,40 @@ export function cards(
 export interface Group {
   id: CardKey;
   name: string;
+  color: string | null;
+  /** Its own time, without its sub-categories'. */
+  ms: number;
   entries: CategoryEntry[];
 }
 
 const cardOf = (e: CategoryEntry): CardKey =>
   e.kind === "private" ? "private" : (e.category ?? "none");
 
-/** The entries of a card by category: its own, then each child's. */
+function ownGroup(
+  page: CategoriesPage,
+  overview: CategoriesOverview,
+  id: CardKey,
+): Group {
+  const entries = overview.entries.filter((e) => cardOf(e) === id);
+  const category = page.categories.find((c) => c.id === id);
+  const counted = overview.categories.find((c) => c.id === id);
+  return {
+    id,
+    name:
+      id === "private"
+        ? "Private time"
+        : categoryName(page.categories, id === "none" ? null : id),
+    color: category?.color ?? null,
+    ms: typeof id === "number" ? (counted?.own_ms ?? 0) : cardMs(overview, id),
+    entries,
+  };
+}
+
+/**
+ * The entries of a card by category: its own, then each sub-category's, those
+ * without time too. The card's own group only when it holds something or is
+ * the only one.
+ */
 export function groups(
   page: CategoriesPage,
   overview: CategoriesOverview,
@@ -70,15 +97,8 @@ export function groups(
   const ids: CardKey[] =
     typeof key === "number" ? family(page.categories, key) : [key];
   return ids
-    .map((id) => ({
-      id,
-      name:
-        id === "private"
-          ? "Private time"
-          : categoryName(page.categories, id === "none" ? null : id),
-      entries: overview.entries.filter((e) => cardOf(e) === id),
-    }))
-    .filter((g) => g.entries.length > 0);
+    .map((id) => ownGroup(page, overview, id))
+    .filter((g) => g.id !== key || ids.length === 1 || g.entries.length > 0);
 }
 
 /** The names of the entries of a card with the most time. */

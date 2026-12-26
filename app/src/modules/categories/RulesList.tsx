@@ -106,7 +106,7 @@ export function RulesList({
             show({ box: "rule", start: NEW_RULE });
           }}
         >
-          New rule
+          Add rule
         </button>
       </div>
       <p className="settings-note">

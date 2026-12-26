@@ -221,7 +221,11 @@ export type CategoryTime = { id: number,
 /**
  * With its sub-categories.
  */
-total_ms: number, };
+total_ms: number, 
+/**
+ * Of this category alone.
+ */
+own_ms: number, };
 
 export type Commands = {
 stats_summary: { args: { range: RangeArg; untilMs?: number | null }; result: Summary };

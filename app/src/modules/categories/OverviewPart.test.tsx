@@ -31,7 +31,7 @@ const page = {
   rules: [],
 } as unknown as CategoriesPage;
 const day = {
-  categories: [{ id: 7, total_ms: 60_000 }],
+  categories: [{ id: 7, total_ms: 60_000, own_ms: 0 }],
   uncategorized_ms: 0,
   private_ms: 0,
 };
@@ -74,6 +74,7 @@ describe("OverviewPart", () => {
     fireEvent.click(screen.getByLabelText("Move example.com"));
     expect(show).toHaveBeenCalledWith({
       box: "rule",
+      periodMs: 60_000,
       start: expect.objectContaining({
         match_type: "domain",
         pattern: "example.com",

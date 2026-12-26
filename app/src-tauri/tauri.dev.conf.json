@@ -6,6 +6,7 @@
     "windows": [
       {
         "create": false,
+        "dragDropEnabled": false,
         "title": "Activity Tracker DEV",
         "width": 1100,
         "height": 720,

@@ -21,7 +21,9 @@
   display: flex;
   align-items: center;
   gap: var(--space-3);
-  padding-block: var(--space-1);
+  /* The same height with buttons and without. */
+  min-height: 36px;
+  padding: var(--space-1) var(--space-2);
   border-radius: var(--radius-row);
 }
 
@@ -74,8 +76,20 @@ input.cats-name {
 .cats-cards {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+  grid-auto-rows: 1fr;
   gap: var(--space-3);
   padding: var(--space-4) var(--space-6);
+}
+
+/* A name that does not fit is cut with "…", never broken inside a word. */
+.cats-card .cats-row {
+  padding: 0;
+}
+
+.cats-card .cats-name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .cats-card {
@@ -125,4 +139,43 @@ input.cats-name {
   height: 112px;
   fill: none;
   stroke-width: 6;
+}
+
+.cats-explain {
+  padding: var(--space-3) var(--space-6) 0;
+}
+
+/* One category, or one kind of entry: framed, with its color at the side. */
+.cats-group {
+  padding: var(--space-2) var(--space-3);
+  border: 1px solid var(--border);
+  border-inline-start: 4px solid var(--cat, var(--border));
+  border-radius: var(--radius-panel);
+}
+
+.cats-group summary {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  padding: var(--space-2);
+  cursor: pointer;
+}
+
+.cats-group h3 {
+  margin: var(--space-2);
+  font-size: var(--font-size-body);
+}
+
+.cats-part {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  margin: 0;
+  padding: var(--space-3);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-panel);
+}
+
+.cats-sentence:empty {
+  display: none;
 }

@@ -43,7 +43,10 @@ const entry = (
   pages: [],
 });
 const overview = {
-  categories: [{ id: 1, total_ms: 90 }],
+  categories: [
+    { id: 1, total_ms: 90, own_ms: 30 },
+    { id: 2, total_ms: 60, own_ms: 60 },
+  ],
   uncategorized_ms: 10,
   private_ms: 0,
   entries: [entry("a", 2, 60), entry("b", 1, 30), entry("c", null, 10)],
@@ -63,6 +66,16 @@ describe("categories overview", () => {
     const ms = found.flatMap((g) => g.entries).reduce((s, e) => s + e.ms, 0);
     expect(ms).toBe(90);
     expect(topNames(found, 1)).toEqual(["a"]);
+  });
+
+  it("lists every sub-category, one without time too", () => {
+    const idle = { ...overview, entries: [entry("b", 1, 30)] };
+    expect(
+      groups(page, idle, 1).map((g) => [g.name, g.entries.length]),
+    ).toEqual([
+      ["Work", 1],
+      ["Programming", 0],
+    ]);
   });
 
   it("moves by the entry's own rule where it has one", () => {

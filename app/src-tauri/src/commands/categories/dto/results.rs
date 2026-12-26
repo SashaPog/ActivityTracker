@@ -132,6 +132,9 @@ pub struct CategoryTimeDto {
     /// With its sub-categories.
     #[cfg_attr(test, ts(type = "number"))]
     pub total_ms: i64,
+    /// Of this category alone.
+    #[cfg_attr(test, ts(type = "number"))]
+    pub own_ms: i64,
 }
 
 impl From<&CategoryTime> for CategoryTimeDto {
@@ -139,6 +142,7 @@ impl From<&CategoryTime> for CategoryTimeDto {
         Self {
             id: c.id.0,
             total_ms: c.total_ms,
+            own_ms: c.own_ms,
         }
     }
 }
