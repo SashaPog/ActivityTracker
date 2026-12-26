@@ -278,6 +278,27 @@ mod tests {
     }
 
     #[test]
+    fn the_test_box_shows_nothing_hidden() {
+        let conn = tracker_store::open_in_memory().expect("db");
+        conn.execute_batch(
+            "INSERT INTO apps (id, exe_name, first_seen_ms) VALUES (1, 'code.exe', 0); \
+             INSERT INTO titles (id, text) VALUES (1, 'secret plan'); \
+             INSERT INTO activities (id, app_id, title_id) VALUES (1, 1, 1); \
+             INSERT INTO privacy_rules (id, match_type, pattern, level, created_ms) \
+                 VALUES (1, 'app', 'code.exe', 'hidden', 0); \
+             INSERT INTO hidden_activities (activity_id, rule_id) VALUES (1, 1);",
+        )
+        .expect("hidden");
+        // It reads the rules only: what it returns holds ids, no names.
+        let got = test_rules(&conn, "code.exe").expect("test");
+        let shown = serde_json::to_string(&got).expect("json");
+        assert!(
+            !shown.contains("secret") && !shown.contains("code"),
+            "{shown}"
+        );
+    }
+
+    #[test]
     fn an_alias_takes_only_a_category_that_exists() {
         let conn = tracker_store::open_in_memory().expect("db");
         let alias = tracker_store::repo::alias_id(&conn, "Reading").expect("alias");

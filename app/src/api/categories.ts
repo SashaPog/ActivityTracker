@@ -2,7 +2,9 @@ import { call, change } from "./error";
 import type {
   CategoriesPage,
   CategoryChange,
+  CategoryEntry,
   CategoryPreview,
+  CategoryRuleTest,
 } from "./generated";
 
 /** The tree, the rules, the level names and what else the screen shows. */
@@ -19,6 +21,21 @@ export function categoriesPreview(
   made: CategoryChange,
 ): Promise<CategoryPreview> {
   return call("categories_preview", { change: made });
+}
+
+/** Restores the rules before the last change; false if there is none. */
+export function categoriesUndo(): Promise<boolean> {
+  return change("categories_undo");
+}
+
+/** Recorded apps and sites that hold `text`, the most time first. */
+export function categoriesSearch(text: string): Promise<CategoryEntry[]> {
+  return call("categories_search", { text });
+}
+
+/** Which rules match an app, an address or a title. */
+export function categoriesTest(text: string): Promise<CategoryRuleTest> {
+  return call("categories_test", { text });
 }
 
 export function categoriesLevels(names: string[]): Promise<void> {

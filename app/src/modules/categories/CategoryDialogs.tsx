@@ -1,12 +1,16 @@
-import type { CategoriesPage, Category } from "../../api";
+import type { CategoriesPage, Category, CategoryRuleDraft } from "../../api";
 import type { CategoryDraft } from "./CategoryFields";
 import { CategoryDialog } from "./CategoryDialog";
+import { ConfirmChange, type Confirmed } from "./ConfirmChange";
 import { DeleteCategory } from "./DeleteCategory";
+import { RuleDialog } from "./RuleDialog";
 
 /** The box that is open over the screen. */
 export type Open =
   | { box: "category"; id: number | null; start: CategoryDraft }
-  | { box: "delete"; category: Category };
+  | { box: "delete"; category: Category }
+  | { box: "rule"; start: CategoryRuleDraft }
+  | { box: "confirm"; confirmed: Confirmed };
 
 export function CategoryDialogs(props: {
   open: Open;
@@ -15,7 +19,14 @@ export function CategoryDialogs(props: {
   onClose: () => void;
 }) {
   const { open, ...rest } = props;
-  if (open.box === "delete")
-    return <DeleteCategory category={open.category} {...rest} />;
-  return <CategoryDialog id={open.id} start={open.start} {...rest} />;
+  switch (open.box) {
+    case "category":
+      return <CategoryDialog id={open.id} start={open.start} {...rest} />;
+    case "delete":
+      return <DeleteCategory category={open.category} {...rest} />;
+    case "rule":
+      return <RuleDialog start={open.start} {...rest} />;
+    case "confirm":
+      return <ConfirmChange confirmed={open.confirmed} {...rest} />;
+  }
 }

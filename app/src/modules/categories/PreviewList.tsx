@@ -22,22 +22,35 @@ export function PreviewList({
   if (change === null) return null;
   if (error) return <p className="error">{error}</p>;
   if (preview === null) return <p className="settings-note">Counting…</p>;
+  const covers = change.kind === "save_rule" && (
+    <p className="settings-note">
+      The pattern covers {formatDuration(preview.covers_ms)} of recorded time.
+    </p>
+  );
   if (preview.moves.length === 0)
-    return <p className="settings-note">No recorded time moves.</p>;
+    return (
+      <>
+        {covers}
+        <p className="settings-note">No recorded time moves.</p>
+      </>
+    );
   return (
-    <ul className="cats-preview" aria-label="Preview">
-      {preview.moves.map((m) => {
-        const from = side(page, m, "from");
-        const to = side(page, m, "to");
-        return (
-          <li key={`${from} ${to}`}>
-            <span>
-              {from} → {to}
-            </span>
-            <span className="cats-time">{formatDuration(m.ms)}</span>
-          </li>
-        );
-      })}
-    </ul>
+    <>
+      {covers}
+      <ul className="cats-preview" aria-label="Preview">
+        {preview.moves.map((m) => {
+          const from = side(page, m, "from");
+          const to = side(page, m, "to");
+          return (
+            <li key={`${from} ${to}`}>
+              <span>
+                {from} → {to}
+              </span>
+              <span className="cats-time">{formatDuration(m.ms)}</span>
+            </li>
+          );
+        })}
+      </ul>
+    </>
   );
 }

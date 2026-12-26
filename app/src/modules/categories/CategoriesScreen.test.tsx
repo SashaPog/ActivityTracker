@@ -9,6 +9,8 @@ const mocks = vi.hoisted(() => ({
   categoriesChange: vi.fn(),
   categoriesPreview: vi.fn(),
   categoriesLevels: vi.fn(),
+  categoriesSearch: vi.fn(),
+  categoriesTest: vi.fn(),
 }));
 vi.mock("../../api", async (importActual) => ({
   ...(await importActual<typeof import("../../api")>()),
@@ -98,5 +100,69 @@ describe("CategoriesScreen", () => {
       "Personal",
       "Distracting",
     ]);
+  });
+
+  it("shows the winner of a test and the other matches", async () => {
+    const rule = {
+      rank: 0,
+      title_contains: null,
+      category: 2,
+      productivity: null,
+      enabled: true,
+    };
+    mocks.categoriesGet.mockResolvedValue({
+      ...page,
+      rules: [
+        { ...rule, id: 1, match_type: "app", pattern: "code.exe" },
+        { ...rule, id: 2, match_type: "title", pattern: "docs" },
+      ],
+    });
+    mocks.categoriesTest.mockResolvedValue({
+      category: 2,
+      productivity: 0,
+      winner: 2,
+      others: [1],
+    });
+    render(<CategoriesScreen />);
+    fireEvent.click(await screen.findByText("Rules", { selector: "button" }));
+    fireEvent.change(screen.getByRole("searchbox", { name: "Test a rule" }), {
+      target: { value: "docs" },
+    });
+    await screen.findByText("Programming · Focus work");
+    screen.getByText("Also matches:");
+  });
+
+  it("fills a new rule from the history and shows what it moves", async () => {
+    mocks.categoriesSearch.mockResolvedValue([
+      {
+        kind: "site",
+        category: null,
+        name: "example.com",
+        value: "example.com",
+        ms: 60_000,
+        rules: [],
+        pages: [],
+      },
+    ]);
+    render(<CategoriesScreen />);
+    fireEvent.click(await screen.findByText("Rules", { selector: "button" }));
+    fireEvent.click(screen.getByText("New rule"));
+    fireEvent.change(screen.getByLabelText("Find in your history"), {
+      target: { value: "exa" },
+    });
+    fireEvent.click(await screen.findByText("example.com"));
+    fireEvent.change(screen.getByLabelText("Category"), {
+      target: { value: "1" },
+    });
+    await screen.findByLabelText("Preview");
+    fireEvent.click(screen.getByText("Save"));
+    expect(mocks.categoriesChange).toHaveBeenCalledWith({
+      kind: "save_rule",
+      rule: expect.objectContaining({
+        match_type: "domain",
+        pattern: "example.com",
+        category: 1,
+      }) as unknown,
+    });
   });
 });

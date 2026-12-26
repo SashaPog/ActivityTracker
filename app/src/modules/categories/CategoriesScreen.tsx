@@ -1,13 +1,34 @@
 import { useState } from "react";
 import "../../settings/settings.css";
 import "./categories.css";
+import type { CategoriesPage } from "../../api";
+import { CategoriesHeader, type Part } from "./CategoriesHeader";
 import { CategoryDialogs, type Open } from "./CategoryDialogs";
+import { RulesList } from "./RulesList";
+import { RulesTest } from "./RulesTest";
 import { TreePart } from "./TreePart";
 import { useCategories } from "./useCategories";
+
+function PartView(props: {
+  part: Part;
+  page: CategoriesPage;
+  show: (open: Open) => void;
+  reload: () => void;
+}) {
+  const { part, ...rest } = props;
+  if (part === "tree") return <TreePart {...rest} />;
+  return (
+    <>
+      <RulesTest page={rest.page} />
+      <RulesList page={rest.page} show={rest.show} />
+    </>
+  );
+}
 
 /** What each piece of time was, and how useful it was (SPEC §9.5). */
 export function CategoriesScreen() {
   const { page, error, reload } = useCategories();
+  const [part, setPart] = useState<Part>("tree");
   const [open, setOpen] = useState<Open | null>(null);
   if (page === null)
     return error === null ? null : <p className="error">{error}</p>;
@@ -16,13 +37,14 @@ export function CategoriesScreen() {
   };
   return (
     <>
-      <header className="topbar">
-        <div className="topbar-title">
-          <h1>Categories</h1>
-        </div>
-      </header>
+      <CategoriesHeader
+        part={part}
+        onPart={setPart}
+        canUndo={page.undo_steps > 0}
+        onUndone={reload}
+      />
       {error && <p className="error">{error}</p>}
-      <TreePart page={page} show={setOpen} reload={reload} />
+      <PartView part={part} page={page} show={setOpen} reload={reload} />
       {open && (
         <CategoryDialogs
           open={open}

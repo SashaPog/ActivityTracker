@@ -61,3 +61,12 @@ input.cats-name {
   color: var(--muted);
   white-space: nowrap;
 }
+
+.cats-pages {
+  padding-inline-start: var(--space-7);
+}
+
+.cats-name.control {
+  justify-content: flex-start;
+  text-align: start;
+}
