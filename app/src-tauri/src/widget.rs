@@ -2,11 +2,19 @@
 //! today at a glance. It has two commands of its own, is opened from the tray
 //! menu, and is destroyed when it loses the focus.
 
+use std::sync::Arc;
+use std::sync::atomic::{AtomicU64, Ordering};
+use std::thread;
+use std::time::{Duration, Instant};
+
 use jiff::Timestamp;
 use jiff::tz::TimeZone;
 use rusqlite::Connection;
 use serde::Serialize;
-use tauri::{AppHandle, Manager, PhysicalPosition, WebviewUrl, WebviewWindowBuilder, WindowEvent};
+use tauri::{
+    AppHandle, Manager, PhysicalPosition, WebviewUrl, WebviewWindow, WebviewWindowBuilder,
+    WindowEvent,
+};
 use tracker_base::live::LiveSnapshot;
 use tracker_stats::{NowLabel, TodayParts, stats_blocks, stats_summary};
 
@@ -124,15 +132,65 @@ fn create(app: &AppHandle) -> tauri::Result<()> {
     if let Some(at) = corner(app) {
         window.set_position(at)?;
     }
+    close_on_blur(app, &window);
     window.show()?;
     window.set_focus()?;
-    let app = app.clone();
-    window.on_window_event(move |event| {
-        if matches!(event, WindowEvent::Focused(false)) {
-            close(&app);
-        }
-    });
+    tracing::info!("widget opened");
     Ok(())
+}
+
+/// How long a lost focus may take to come back.
+const SETTLE: Duration = Duration::from_millis(200);
+/// While the tray menu closes, it takes the focus back from the new window.
+const OPENING: Duration = Duration::from_millis(1000);
+
+#[derive(Debug, PartialEq, Eq)]
+enum Blur {
+    Stay,
+    Refocus,
+    Close,
+}
+
+fn on_blur(since_open: Duration, focused_again: bool) -> Blur {
+    match (focused_again, since_open < OPENING) {
+        (true, _) => Blur::Stay,
+        (false, true) => Blur::Refocus,
+        (false, false) => Blur::Close,
+    }
+}
+
+fn close_on_blur(app: &AppHandle, window: &WebviewWindow) {
+    let opened = Instant::now();
+    let gains = Arc::new(AtomicU64::new(0));
+    let app = app.clone();
+    window.on_window_event(move |event| match event {
+        WindowEvent::Focused(true) => {
+            gains.fetch_add(1, Ordering::Relaxed);
+        }
+        WindowEvent::Focused(false) => {
+            let (app, gains) = (app.clone(), Arc::clone(&gains));
+            let before = gains.load(Ordering::Relaxed);
+            // Off the event loop: it waits.
+            tauri::async_runtime::spawn_blocking(move || {
+                thread::sleep(SETTLE);
+                let again = gains.load(Ordering::Relaxed) != before;
+                settle(&app, on_blur(opened.elapsed(), again));
+            });
+        }
+        _ => {}
+    });
+}
+
+fn settle(app: &AppHandle, blur: Blur) {
+    match blur {
+        Blur::Stay => {}
+        Blur::Refocus => {
+            if let Some(Err(e)) = app.get_webview_window(LABEL).map(|w| w.set_focus()) {
+                tracing::warn!(error = %e, "widget not focused");
+            }
+        }
+        Blur::Close => close(app),
+    }
 }
 
 /// Opens the widget, or brings it forward.
@@ -143,5 +201,18 @@ pub fn open(app: &AppHandle) {
     };
     if let Err(e) = result {
         tracing::warn!(error = %e, "widget not opened");
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_lost_focus_closes_it_only_once_it_is_open_and_stays_lost() {
+        let (soon, later) = (Duration::from_millis(300), Duration::from_secs(5));
+        assert_eq!(on_blur(soon, false), Blur::Refocus);
+        assert_eq!(on_blur(later, true), Blur::Stay);
+        assert_eq!(on_blur(later, false), Blur::Close);
     }
 }
