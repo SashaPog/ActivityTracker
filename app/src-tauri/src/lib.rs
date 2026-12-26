@@ -15,6 +15,7 @@ mod modules;
 mod overlay;
 mod quick;
 mod report_notice;
+mod restart;
 mod settings;
 #[cfg(windows)]
 mod sources;
@@ -46,6 +47,7 @@ pub fn run() {
         startup::error_box(REFUSED_START);
         std::process::exit(1);
     }
+    restart::wait_for_the_old(&context.config().identifier);
     let mut builder = tauri::Builder::default()
         // First, so a second launch only focuses this one (SPEC §1). An
         // autostart launch while running opens nothing.

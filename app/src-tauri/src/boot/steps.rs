@@ -30,7 +30,7 @@ impl Boot<'_> {
 }
 
 /// The steps of the start, in order.
-pub(super) fn steps<'a>() -> [Step<Boot<'a>>; 10] {
+pub(super) fn steps<'a>() -> [Step<Boot<'a>>; 11] {
     use Action::{Do, Try};
     [
         Step {
@@ -72,6 +72,11 @@ pub(super) fn steps<'a>() -> [Step<Boot<'a>>; 10] {
         Step {
             name: "window",
             action: Do(dashboard_window),
+        },
+        // Last: a start that fails must not start again (SPEC §10).
+        Step {
+            name: "restart",
+            action: Do(|_| crate::restart::arm()),
         },
     ]
 }

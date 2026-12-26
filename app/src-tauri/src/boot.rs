@@ -160,7 +160,8 @@ mod tests {
                 "overlay",
                 "live",
                 "tray",
-                "window"
+                "window",
+                "restart"
             ]
         );
     }
