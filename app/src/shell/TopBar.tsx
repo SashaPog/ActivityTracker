@@ -4,12 +4,11 @@ import { headerText, type HeaderRange } from "./header";
 import { RangePicker, type RangeActions } from "./RangePicker";
 
 /** Dashboard detail level (SPEC §9.2). */
-export type DetailLevel = "compact" | "intermediate" | "detailed";
+export type DetailLevel = "compact" | "detailed";
 
 /** Detailed is its lite version (task 4.9) until 7.5. */
 const LEVELS: { level: DetailLevel; label: string; ready: boolean }[] = [
   { level: "compact", label: "Compact", ready: true },
-  { level: "intermediate", label: "Intermediate", ready: true },
   { level: "detailed", label: "Detailed", ready: true },
 ];
 

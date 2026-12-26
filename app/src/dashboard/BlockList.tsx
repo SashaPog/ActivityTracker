@@ -1,6 +1,6 @@
 import { useCallback, type ReactNode } from "react";
 import type { Block, Top } from "../api";
-import { blockTopQuery } from "./cardQueries";
+import { blockTopQuery, TOP_ROWS } from "./cardQueries";
 import { useCard, useDashboardView } from "./DashboardView";
 import { nowRow } from "./live";
 import { TopList } from "./TopList";
@@ -23,7 +23,7 @@ export function BlockList({
   block: Block;
   below?: (top: Top) => ReactNode;
 }) {
-  const { seconds, isToday, rows } = useDashboardView();
+  const { seconds, isToday } = useDashboardView();
   const { value } = useCard(blockTopQuery(block));
   const nowKey = useLiveSelect(
     useCallback(
@@ -43,7 +43,7 @@ export function BlockList({
         games={block === "games"}
         seconds={seconds}
         nowKey={nowKey}
-        limit={rows}
+        limit={TOP_ROWS}
       />
       {below?.(value.top)}
     </>

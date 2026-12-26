@@ -13,6 +13,8 @@ import {
 export interface OwnLevel {
   level: DetailLevel;
   locked: boolean;
+  /** What the dashboard's switch says. */
+  global: DetailLevel;
   /** What the block is always shown as, if set. */
   pinned: DetailLevel | undefined;
   /** Only while the dashboard is in Compact. */
@@ -27,6 +29,7 @@ export const BlockLevelsProvider = Levels.Provider;
 const PLAIN: OwnLevel = {
   level: "compact",
   locked: false,
+  global: "compact",
   pinned: undefined,
   pin: () => undefined,
   unlock: () => undefined,
@@ -106,6 +109,7 @@ export function useBlockLevels(global: DetailLevel) {
     };
     return {
       ...shown,
+      global,
       pinned: pinned[block],
       expand: global === "compact" ? step : undefined,
       pin: (level) => {

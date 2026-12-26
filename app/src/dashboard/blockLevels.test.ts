@@ -2,15 +2,14 @@ import { describe, expect, it } from "vitest";
 import { nextLevel, shownLevel, storedLevels } from "./blockLevels";
 
 describe("block levels", () => {
-  it("steps up one level at a time and back", () => {
-    expect(nextLevel("compact")).toBe("intermediate");
-    expect(nextLevel("intermediate")).toBe("detailed");
+  it("opens the details and goes back", () => {
+    expect(nextLevel("compact")).toBe("detailed");
     expect(nextLevel("detailed")).toBeUndefined();
   });
 
   it("holds details back until they are let through", () => {
     expect(shownLevel("detailed", "compact", false)).toEqual({
-      level: "intermediate",
+      level: "compact",
       locked: true,
     });
     expect(shownLevel("detailed", "compact", true).locked).toBe(false);

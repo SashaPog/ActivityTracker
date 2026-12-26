@@ -6,7 +6,6 @@ export type BlockLevelMap = Partial<Record<Block, DetailLevel>>;
 
 export const LEVEL_NAMES: Record<DetailLevel, string> = {
   compact: "Compact",
-  intermediate: "Intermediate",
   detailed: "Detailed",
 };
 
@@ -21,7 +20,7 @@ export function storedLevels(stored: object): BlockLevelMap {
 /**
  * What a block shows: what a click opened, else what it is always shown as,
  * else the switch. `locked`: details are wanted and not yet let through, so
- * one level less is shown.
+ * Compact is shown.
  */
 export function shownLevel(
   wanted: DetailLevel,
@@ -30,14 +29,13 @@ export function shownLevel(
 ): { level: DetailLevel; locked: boolean } {
   // The switch itself asked for the PIN.
   const locked = wanted === "detailed" && global !== "detailed" && !allowed;
-  return { level: locked ? "intermediate" : wanted, locked };
+  return { level: locked ? "compact" : wanted, locked };
 }
 
 /**
- * The next step of a click on a block's title while the dashboard is in
- * Compact: one level more, and from Detailed back (`undefined`).
+ * What a click on a block's title does while the dashboard is in Compact:
+ * opens the details, and from Detailed goes back (`undefined`).
  */
 export function nextLevel(level: DetailLevel): DetailLevel | undefined {
-  if (level === "compact") return "intermediate";
-  return level === "intermediate" ? "detailed" : undefined;
+  return level === "compact" ? "detailed" : undefined;
 }

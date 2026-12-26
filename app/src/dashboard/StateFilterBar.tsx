@@ -3,7 +3,7 @@ import type { StateOnly } from "./stateFilter";
 
 const CHOICES: (StateOnly | null)[] = [null, "active", "passive", "afk"];
 
-/** Which time the lists of Detailed show (task 7.5). */
+/** Which time the blocks of Detailed show (task 7.5). */
 export function StateFilterBar(props: {
   /** Only Detailed has it. */
   detailed: boolean;
@@ -13,7 +13,7 @@ export function StateFilterBar(props: {
   if (!props.detailed) return null;
   return (
     <div className="state-filter">
-      <span className="label">Lists show</span>
+      <span className="label">Blocks show</span>
       <div className="segmented" role="group" aria-label="State filter">
         {CHOICES.map((c) => (
           <button

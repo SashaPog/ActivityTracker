@@ -16,9 +16,7 @@ export interface DashboardViewState {
   seconds: boolean;
   /** Detailed: the blocks come with their full lists. */
   detailed: boolean;
-  /** Entries of a block's short list: more in Intermediate. */
-  rows?: number;
-  /** Detailed: the lists show only the time in this state (task 7.5). */
+  /** Detailed: the blocks show only the time in this state (task 7.5). */
   only?: StateOnly | null;
 }
 

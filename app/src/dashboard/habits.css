@@ -7,6 +7,18 @@
   padding: var(--space-2) var(--space-6);
 }
 
+.habit {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  padding: var(--space-5) var(--space-6);
+}
+
+.habit h2,
+.habit p {
+  margin: 0;
+}
+
 .habit-list {
   display: flex;
   flex-direction: column;

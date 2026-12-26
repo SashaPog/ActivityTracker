@@ -3,7 +3,7 @@ import type { Block } from "../api";
 import { BlockView } from "./BlockView";
 import { BlockMenu } from "./BlockMenu";
 import { useBlockLevel } from "./useBlockLevels";
-import { blockQuery, MOST_ROWS, TOP_ROWS } from "./cardQueries";
+import { blockQuery } from "./cardQueries";
 import {
   CardError,
   DashboardViewProvider,
@@ -32,7 +32,6 @@ export function BlockCard(props: {
   const view = useDashboardView();
   const own = useBlockLevel(block);
   const detailed = own.level === "detailed";
-  const rows = own.level === "intermediate" ? MOST_ROWS : TOP_ROWS;
   const query = useMemo(() => blockQuery(block), [block]);
   const { value, error } = useCard(query);
   if (value === null) return <CardError error={error} />;
@@ -44,6 +43,7 @@ export function BlockCard(props: {
       totals={value}
       games={games}
       seconds={view.seconds}
+      only={detailed ? view.only : null}
       controls={{
         onExpand: own.expand,
         menu: <BlockMenu title={title} own={own} />,
@@ -54,7 +54,7 @@ export function BlockCard(props: {
           Show details
         </button>
       )}
-      <DashboardViewProvider value={{ ...view, detailed, rows }}>
+      <DashboardViewProvider value={{ ...view, detailed }}>
         {detailed ? (
           <DetailedList block={block} />
         ) : (

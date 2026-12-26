@@ -1,7 +1,8 @@
 import type { ReactNode } from "react";
-import { formatDuration } from "../format";
+import { formatDuration, STATE_LABELS } from "../format";
 import type { ShownBlockTotals } from "./live";
 import { StateBar } from "./StateBar";
+import type { StateOnly } from "./stateFilter";
 import { usedParts } from "./summary";
 
 /**
@@ -15,12 +16,15 @@ export function BlockView(props: {
   games: boolean;
   /** Show seconds (dashboard setting), else minutes. */
   seconds: boolean;
+  /** The one state the number counts, or all of them. */
+  only?: StateOnly | null;
   /** The list under the number. */
   children?: ReactNode;
   /** A click on the title, and the block's menu. */
   controls?: { onExpand?: () => void; menu?: ReactNode };
 }) {
   const { title, icon, totals, games, seconds, children, controls } = props;
+  const { only } = props;
   const fmt = (ms: number) => formatDuration(ms, { seconds });
   return (
     <article className="card block">
@@ -29,6 +33,28 @@ export function BlockView(props: {
         <Title title={title} onExpand={controls?.onExpand} />
         {controls?.menu}
       </h2>
+      {only ? (
+        <>
+          <div className="big">{fmt(totals[`${only}_ms`])}</div>
+          <div className="label plain">{STATE_LABELS[only]} only</div>
+        </>
+      ) : (
+        <AllTime totals={totals} games={games} fmt={fmt} />
+      )}
+      {children}
+    </article>
+  );
+}
+
+/** The number with all states in it. */
+function AllTime(props: {
+  totals: ShownBlockTotals;
+  games: boolean;
+  fmt: (ms: number) => string;
+}) {
+  const { totals, games, fmt } = props;
+  return (
+    <>
       <div className="big">
         {fmt(games ? totals.active_ms : totals.used_ms)}
       </div>
@@ -38,8 +64,7 @@ export function BlockView(props: {
       <div className={games ? "label" : "label plain"}>
         {games ? `played · open ${fmt(totals.used_ms)}` : "used"}
       </div>
-      {children}
-    </article>
+    </>
   );
 }
 

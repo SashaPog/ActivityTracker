@@ -35,7 +35,7 @@ fn block_levels(
     levels: BTreeMap<String, String>,
 ) -> std::result::Result<BTreeMap<String, String>, &'static str> {
     let block = |b: &str| matches!(b, "browser" | "apps" | "games");
-    let level = |l: &str| matches!(l, "compact" | "intermediate" | "detailed");
+    let level = |l: &str| matches!(l, "compact" | "detailed");
     if levels.iter().all(|(b, l)| block(b) && level(l)) {
         Ok(levels)
     } else {
