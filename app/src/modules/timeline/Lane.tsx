@@ -17,7 +17,9 @@ export function Bars({ bars, span }: { bars: Bar[]; span: Span }) {
   return bars.map((b) => (
     <i
       key={b.start_ms}
-      className={`tl-bar ${b.state}`}
+      // No state name here: `.active` and the like are the dashboard's
+      // colors and would paint over `--bar`.
+      className="tl-bar"
       style={
         {
           ...place(b.start_ms, b.end_ms, span),

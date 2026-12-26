@@ -21,6 +21,7 @@ const MIGRATIONS: &[&str] = &[
     include_str!("migrations/004_privacy.sql"),
     include_str!("migrations/005_categories.sql"),
     include_str!("migrations/006_genres.sql"),
+    include_str!("migrations/007_category_colors.sql"),
 ];
 
 /// The schema version this build migrates to.
@@ -210,6 +211,26 @@ mod tests {
             assert_eq!(count("SELECT count(*) FROM category_rules"), 13);
             assert_eq!(count("SELECT count(*) FROM activity_categories"), 0);
         }
+    }
+
+    #[test]
+    fn new_category_colors_leave_the_users_own() {
+        let mut conn = Connection::open_in_memory().expect("open");
+        configure(&conn).expect("configure");
+        for sql in &MIGRATIONS[..6] {
+            conn.execute_batch(sql).expect("old schema");
+        }
+        conn.pragma_update(None, "user_version", 6)
+            .expect("version");
+        conn.execute("UPDATE categories SET color = '#123456' WHERE id = 1", [])
+            .expect("the user's color");
+        migrate(&mut conn).expect("migrate");
+        let color = |id: i64| -> String {
+            let sql = "SELECT color FROM categories WHERE id = ?1";
+            conn.query_row(sql, [id], |r| r.get(0)).expect("color")
+        };
+        assert_eq!(color(1), "#123456");
+        assert_eq!(color(2), "#a78bfa");
     }
 
     #[test]

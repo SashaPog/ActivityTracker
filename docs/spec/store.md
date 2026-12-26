@@ -95,6 +95,8 @@ CREATE INDEX seg_site   ON segments(site_id, start_ms);
 CREATE TABLE settings (key TEXT PRIMARY KEY, value TEXT NOT NULL);   -- JSON values
 ```
 
+Migration 007 (category colors): the seeded categories take colors clear of the state colors (Active, Passive, AFK, away); a color the user changed is kept.
+
 Migration 006 (page genre, §7.6):
 
 ```sql
