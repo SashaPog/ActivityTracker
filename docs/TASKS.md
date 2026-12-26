@@ -774,6 +774,7 @@ Checked against the new architecture in R.9. It starts after phase 6; its design
   15. Categories overview: only the total of a top-level category is seen; its sub-categories cannot be looked at. Cause: the list under a card names a sub-category only when two or more groups have time, and one without time is not listed (`categories/OverviewDetail.tsx`, `overview.ts` `groups`).
   16. Categories, Uncategorized: apps and sites are one long mixed list, hard to search (owner, Dec 26). Idea to show: apps and sites apart, a search box, the most time first.
   17. Categories: the list under a card is hard to read (owner, Dec 26): give each sub-category a section of its own with borders, its color and its total. Show the look together with 13; tokens only.
+  *State (Dec 26):* all 17 built. The cause of 1, 5 and 6: the timeline's main strip had the class `.main`, the window's content area, and was squeezed to nothing; what was seen was the background strip. 11 could not be reproduced (a site rule does take a local address: tested). Left: the owner's check.
   *Done when:* each item is fixed, with a test where it is logic, the spec says what changed (§9), and the owner has checked it.
 - [ ] **7.13 Release 0.7.0** (added in R.9, as 6.7).
   *Done when:* the checklist of `docs/RELEASE.md` is reported point by point.
