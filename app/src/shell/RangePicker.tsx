@@ -1,3 +1,4 @@
+import type { DayKey } from "../api";
 import { isAtOrAfter, type RangeKind } from "../range";
 import type { HeaderRange } from "./header";
 import { icons } from "./icons";
@@ -13,9 +14,11 @@ export interface RangeActions {
   /** Moves by one range: -1 for ◀, +1 for ▶. */
   onStep: (delta: -1 | 1) => void;
   onToday: () => void;
+  /** Shows the day picked in the calendar. */
+  onDay: (day: DayKey) => void;
 }
 
-/** Day, week or month, the two arrows and "Today" (SPEC §9.1). */
+/** Day, week or month, the arrows, a calendar for a day and "Today" (SPEC §9.1). */
 export function RangePicker(
   props: RangeActions & {
     range: HeaderRange;
@@ -23,7 +26,7 @@ export function RangePicker(
     daysOnly?: boolean;
   },
 ) {
-  const { range, onKind, onStep, onToday, daysOnly } = props;
+  const { range, onKind, onStep, onToday, onDay, daysOnly } = props;
   const { kind, day, today } = range;
   const atToday = today !== null && isAtOrAfter(day, kind, today);
   return (
@@ -65,6 +68,19 @@ export function RangePicker(
       >
         {icons.next}
       </button>
+      {kind === "day" && (
+        <input
+          type="date"
+          className="control date"
+          aria-label="Pick a day"
+          value={day}
+          max={today ?? undefined}
+          onChange={(e) => {
+            // Empty while the date is being typed or was cleared.
+            if (e.target.value !== "") onDay(e.target.value);
+          }}
+        />
+      )}
       <button
         type="button"
         className="control"

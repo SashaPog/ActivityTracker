@@ -26,7 +26,11 @@ export function DayStrip({
   /** An element above the strip the tooltip must not cover (the legend). */
   avoid?: RefObject<HTMLElement | null>;
 }) {
-  const shown = useMemo(() => smoothBars(strip.bars), [strip]);
+  // Zoomed in close, every bar is shown as it was.
+  const shown = useMemo(
+    () => (isClose(strip.range) ? strip.bars : smoothBars(strip.bars)),
+    [strip],
+  );
   const el = useStripChart(strip, shown);
   const { tip, tipEl, align, onMove, onLeave, onKeyDown } = useStripTooltip(
     strip,
@@ -65,6 +69,9 @@ export function DayStrip({
     </div>
   );
 }
+
+const isClose = ({ from_ms, to_ms }: DayStripData["range"]) =>
+  to_ms - from_ms <= 3 * 3_600_000;
 
 /** Screen-reader text: total time per state on the strip (exact bars). */
 function rectsSummary(strip: DayStripData): string {

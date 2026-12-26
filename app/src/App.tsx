@@ -87,6 +87,7 @@ function App() {
             setDay(shiftDay(day, kind, delta));
           },
           onToday: () => void loadToday(true, () => false),
+          onDay: setDay,
         };
 
   return (

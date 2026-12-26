@@ -10,6 +10,7 @@ function show(day: string) {
     onKind: vi.fn(),
     onStep: vi.fn(),
     onToday: vi.fn(),
+    onDay: vi.fn(),
     onLevel: vi.fn(),
   };
   const range = {
@@ -30,6 +31,16 @@ describe("TopBar", () => {
     show("2026-12-10");
     expect(button("Next day").disabled).toBe(true);
     expect(button("Today").disabled).toBe(true);
+  });
+
+  it("shows the day picked in the calendar, never one after today", () => {
+    const a = show("2026-12-08");
+    const calendar = screen.getByLabelText<HTMLInputElement>("Pick a day");
+    expect(calendar.max).toBe("2026-12-10");
+    fireEvent.change(calendar, { target: { value: "2026-12-01" } });
+    expect(a.onDay).toHaveBeenCalledWith("2026-12-01");
+    fireEvent.change(calendar, { target: { value: "" } });
+    expect(a.onDay).toHaveBeenCalledTimes(1);
   });
 
   it("steps, jumps to today and picks a range and a level", () => {

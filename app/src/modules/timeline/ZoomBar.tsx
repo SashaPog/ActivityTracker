@@ -1,6 +1,6 @@
 import type { TimelinePiece } from "../../api";
 import { activeSpan, type ColorBy } from "./pieces";
-import { clampSpan, zoomAt, type Span } from "./span";
+import { clampSpan, zoomAt, type Span } from "../../strip/span";
 
 const HOUR_MS = 3_600_000;
 

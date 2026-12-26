@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { TimelinePiece } from "../../api";
-import { activeSpan, bars, colorOf } from "./pieces";
+import { activeSpan, bars, colorOf, stretchAt, wholeStretches } from "./pieces";
 
 const piece = (
   start_ms: number,
@@ -33,10 +33,29 @@ describe("timeline pieces", () => {
     const wide = bars(pieces, { lo: 0, hi: 900_000 }, () => "x");
     expect(wide.map((b) => [b.start_ms, b.end_ms])).toEqual([
       [0, 5_000],
+      [5_000, 6_000],
       [6_000, 7_000],
     ]);
-    expect(wide[0]?.piece.start_ms).toBe(1_500);
-    expect(bars(pieces, { lo: 0, hi: 9_000 }, () => "x")).toHaveLength(3);
+    expect(bars(pieces, { lo: 0, hi: 9_000 }, () => "x")).toHaveLength(4);
+  });
+
+  it("joins one window into one stretch whatever its titles did", () => {
+    const whole = wholeStretches([
+      piece(0, 60_000, { title: "a" }),
+      piece(60_000, 300_000, { title: "b", state: "passive" }),
+      piece(310_000, 320_000, { title: "c" }),
+      piece(320_000, 330_000, { name: "Chat", value: "chat.exe" }),
+      piece(330_000, 340_000),
+    ]);
+    expect(whole.map((s) => [s.name, s.start_ms, s.end_ms])).toEqual([
+      ["Editor", 0, 320_000],
+      ["Chat", 320_000, 330_000],
+      ["Editor", 330_000, 340_000],
+    ]);
+    expect(whole[0]?.title).toBe("b");
+    expect(stretchAt(whole, 100, 0)?.end_ms).toBe(320_000);
+    expect(stretchAt(whole, 341_000, 2_000)?.start_ms).toBe(330_000);
+    expect(stretchAt(whole, 400_000, 2_000)).toBeUndefined();
   });
 
   it("colors by category or by state", () => {

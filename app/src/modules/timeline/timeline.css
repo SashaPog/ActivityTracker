@@ -42,7 +42,18 @@
   background: var(--track);
 }
 
-.tl-lane.main {
+/* The hatch shows where there is no data, as on the dashboard. */
+.tl-lane.front,
+.tl-dot.no-data {
+  background: repeating-linear-gradient(
+    -45deg,
+    var(--track) 0 5px,
+    var(--no-data-hatch) 5px 8px
+  );
+}
+
+/* Not `.main`: that is the class of the window's content area. */
+.tl-lane.front {
   height: 56px;
 }
 
@@ -51,7 +62,8 @@
 }
 
 .tl-bar,
-.tl-away {
+.tl-future,
+.tl-picked {
   position: absolute;
   top: 0;
   bottom: 0;
@@ -61,30 +73,15 @@
   background: var(--bar);
 }
 
-.tl-bar.passive {
-  background: color-mix(in srgb, var(--bar) 55%, var(--track));
+.tl-future {
+  background: var(--track);
 }
 
-.tl-bar.afk {
-  background: repeating-linear-gradient(
-    45deg,
-    var(--state-away) 0 3px,
-    var(--track) 3px 6px
-  );
-}
-
-.tl-bar[data-picked] {
-  outline: 2px solid var(--text-strong);
-  outline-offset: -2px;
-}
-
-.tl-away {
-  overflow: hidden;
-  color: var(--faint);
-  font-size: var(--font-size-fine);
-  line-height: 56px;
-  text-align: center;
-  white-space: nowrap;
+/* The stretch the tooltip is about. */
+.tl-picked {
+  box-sizing: border-box;
+  border: 2px solid var(--text-strong);
+  border-radius: var(--radius-small);
 }
 
 .tl-axis {
@@ -113,6 +110,8 @@
 .tl-tip {
   position: absolute;
   z-index: 1;
+  /* Or the room left of its `left` would squeeze it near the right edge. */
+  width: max-content;
   max-width: 320px;
   padding: var(--space-2) var(--space-3);
   border: 1px solid var(--border);
@@ -121,6 +120,23 @@
   overflow-wrap: anywhere;
   white-space: pre-line;
   pointer-events: none;
+}
+
+.tl-legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2) var(--space-4);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  color: var(--muted);
+  font-size: var(--font-size-fine);
+}
+
+.tl-legend li {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
 }
 
 .tl-empty {

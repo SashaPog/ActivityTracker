@@ -292,3 +292,9 @@ select.control {
 .control.primary:hover:not(:disabled) {
   background: var(--key-hover);
 }
+
+/* The calendar of the range picker, dark as the rest. */
+.control.date {
+  color-scheme: dark;
+  font: inherit;
+}

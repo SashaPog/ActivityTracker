@@ -35,6 +35,7 @@ export function TopBar(p: TopBarProps) {
           onKind={p.onKind}
           onStep={p.onStep}
           onToday={p.onToday}
+          onDay={p.onDay}
         />
         <div className="segmented" role="group" aria-label="Detail level">
           {LEVELS.map(({ level, label, ready }) => (

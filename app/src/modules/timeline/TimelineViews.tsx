@@ -5,7 +5,7 @@ import { nameOf, stretches } from "./groups";
 import { colorOf, type ColorBy } from "./pieces";
 import { StretchRows } from "./StretchRows";
 import { Strips } from "./Strips";
-import type { Span } from "./span";
+import type { Span } from "../../strip/span";
 import { pieceName } from "./text";
 import { ZoomBar } from "./ZoomBar";
 
@@ -17,11 +17,25 @@ interface ViewProps {
   onPick: (piece: TimelinePiece) => void;
 }
 
+const COLOR_KEY = "ui.timeline_color";
+
+/** "By category" or "By state", as it was chosen last. */
+function useColorBy(): [ColorBy, (by: ColorBy) => void] {
+  const [by, setBy] = useState<ColorBy>(() =>
+    localStorage.getItem(COLOR_KEY) === "state" ? "state" : "category",
+  );
+  const choose = (next: ColorBy) => {
+    localStorage.setItem(COLOR_KEY, next);
+    setBy(next);
+  };
+  return [by, choose];
+}
+
 /** The strips with their zoom; the zoom is kept while the day is the same. */
 function Zoomed({ timeline, categories, onPick }: ViewProps) {
   const day = { lo: timeline.range.from_ms, hi: timeline.range.to_ms };
   const [span, setSpan] = useState<Span>(day);
-  const [by, setBy] = useState<ColorBy>("category");
+  const [by, setBy] = useColorBy();
   const colorBy = categories ? by : "state";
   return (
     <>

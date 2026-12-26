@@ -1,5 +1,5 @@
 import type { Category, TimelinePiece } from "../../api";
-import type { Span } from "./span";
+import type { Span } from "../../strip/span";
 
 /** What the strips are colored by. */
 export type ColorBy = "category" | "state";
@@ -22,26 +22,14 @@ export interface Bar {
   end_ms: number;
   color: string;
   state: TimelinePiece["state"];
-  /** The longest piece in it: what a click opens. */
-  piece: TimelinePiece;
 }
 
 /** How many of the smallest gaps fit into the shown width. */
 const FINENESS = 900;
 
-const length = (p: TimelinePiece) => p.end_ms - p.start_ms;
-
-/** Whether a piece of the PC in use lies in `span`. */
-const drawn = (p: TimelinePiece, span: Span) =>
-  p.end_ms > span.lo &&
-  p.start_ms < span.hi &&
-  p.state !== "away" &&
-  p.state !== "desktop";
-
 /**
- * The bars of the pieces in `span`: neighbours of one color and state merge
- * where the gap between them is too small to see at this zoom. Away and
- * desktop time is a gap.
+ * The bars of one layer's pieces in `span`: neighbours of one color and state
+ * merge where the gap between them is too small to see at this zoom.
  */
 export function bars(
   pieces: TimelinePiece[],
@@ -51,25 +39,64 @@ export function bars(
   const gap = (span.hi - span.lo) / FINENESS;
   const found: Bar[] = [];
   for (const piece of pieces) {
-    if (!drawn(piece, span)) continue;
-    const next = { color: color(piece), state: piece.state, piece };
+    if (piece.end_ms <= span.lo || piece.start_ms >= span.hi) continue;
+    const next = { color: color(piece), state: piece.state };
     const last = found[found.length - 1] as Bar | undefined;
     if (
       last?.color === next.color &&
       last.state === next.state &&
       piece.start_ms - last.end_ms < gap
-    ) {
+    )
       last.end_ms = piece.end_ms;
-      if (length(piece) > length(last.piece)) last.piece = piece;
-    } else {
-      found.push({
-        start_ms: piece.start_ms,
-        end_ms: piece.end_ms,
-        ...next,
-      });
-    }
+    else
+      found.push({ start_ms: piece.start_ms, end_ms: piece.end_ms, ...next });
   }
   return found;
+}
+
+/** How long another window or a silence may be inside one stretch. */
+const BREAK_MS = 60_000;
+
+const sameWindow = (a: TimelinePiece, b: TimelinePiece) =>
+  a.kind === b.kind &&
+  a.name === b.name &&
+  a.value === b.value &&
+  (a.kind !== "nobody" || a.state === b.state);
+
+const length = (p: TimelinePiece) => p.end_ms - p.start_ms;
+
+/**
+ * The pieces of one layer joined into whole stretches of one app, site or
+ * alias, whatever its titles and states did. Each is its longest piece with
+ * the start and end of the whole.
+ */
+export function wholeStretches(pieces: TimelinePiece[]): TimelinePiece[] {
+  const found: { longest: TimelinePiece; from: number; to: number }[] = [];
+  for (const piece of pieces) {
+    const last = found[found.length - 1];
+    if (
+      found.length > 0 &&
+      sameWindow(last.longest, piece) &&
+      piece.start_ms - last.to < BREAK_MS
+    ) {
+      last.to = piece.end_ms;
+      if (length(piece) > length(last.longest)) last.longest = piece;
+    } else
+      found.push({ longest: piece, from: piece.start_ms, to: piece.end_ms });
+  }
+  return found.map((s) => ({ ...s.longest, start_ms: s.from, end_ms: s.to }));
+}
+
+/** The stretch at `t`, or one that ends or starts within `slackMs` of it. */
+export function stretchAt(
+  stretches: TimelinePiece[],
+  t: number,
+  slackMs: number,
+): TimelinePiece | undefined {
+  return (
+    stretches.find((s) => t >= s.start_ms && t < s.end_ms) ??
+    stretches.find((s) => t >= s.start_ms - slackMs && t < s.end_ms + slackMs)
+  );
 }
 
 /** From the first to the last time the PC was used, if it was. */

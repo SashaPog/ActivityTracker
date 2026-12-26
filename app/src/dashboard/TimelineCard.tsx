@@ -3,6 +3,8 @@ import type { DayStrip as DayStripData } from "../api";
 import { stripsQuery } from "./cardQueries";
 import { CardError, useCard, useDashboardView } from "./DashboardView";
 import { DayStrip } from "./DayStrip";
+import type { Span } from "../strip/span";
+import { ZoomableStrip, zoomedTicks } from "./ZoomableStrip";
 import {
   dayLabel,
   fitDay,
@@ -11,6 +13,7 @@ import {
   PENDING_STATE,
   STRIP_STATES,
   tickStepHours,
+  type HourTick,
 } from "./strip";
 
 /** Where the "Whole day / Active hours" choice is kept until P.3 moves it
@@ -34,70 +37,127 @@ function saveFit(on: boolean) {
 }
 
 /** `first` and `last` label stay inside the strip; the others are centred. */
-function tickClass(i: number, count: number): string {
-  if (i === 0) return "first";
-  return i === count - 1 ? "last" : "";
+function tickClass(x: number): string {
+  if (x <= 0.02) return "first";
+  return x >= 0.98 ? "last" : "";
 }
 
-/**
- * The day timeline card (SPEC §9.2): one strip for a day, seven mini
- * strips for a week, with a state legend and hour labels. "Active hours"
- * (task 4.8) fits the strips to the tracked span (one span for the week).
- */
-function TimelineView({ days }: { days: DayStripData[] }) {
-  const legend = useRef<HTMLDivElement>(null);
-  const [fit, setFit] = useState(loadFit);
-  if (days.length === 0) return null;
-  const week = days.length > 1;
-  const span = fit ? fitSpan(days) : null;
-  const shown = days.map((d) => fitDay(d, span));
-  const first = shown[0];
-  const ticks = hourTicks(first.range, tickStepHours(first.range));
+function Ticks({ ticks, week }: { ticks: HourTick[]; week: boolean }) {
+  return (
+    <div className="timeline-row">
+      {week && <span className="timeline-day" />}
+      <div className="timeline-ticks" aria-hidden="true">
+        {ticks.map((t) => (
+          <span
+            key={t.label + String(t.x)}
+            className={tickClass(t.x)}
+            style={{ left: `${String(t.x * 100)}%` }}
+          >
+            {t.label}
+          </span>
+        ))}
+      </div>
+    </div>
+  );
+}
+
+function Legend({ days }: { days: DayStripData[] }) {
   const pending = days.some((d) => d.bars.some((b) => b.state === "pending"));
-  const legendStates = pending
-    ? [...STRIP_STATES, PENDING_STATE]
-    : STRIP_STATES;
+  const states = pending ? [...STRIP_STATES, PENDING_STATE] : STRIP_STATES;
+  return (
+    <ul className="timeline-legend">
+      {states.map((s) => (
+        <li key={s.state}>
+          <span className={`swatch ${s.state}`} />
+          {s.label}
+        </li>
+      ))}
+      <li title="The tracker was not running.">
+        <span className="swatch no-data" />
+        No data
+      </li>
+    </ul>
+  );
+}
+
+const SPANS: [boolean, string][] = [
+  [false, "Whole day"],
+  [true, "Active hours"],
+];
+
+/** "Whole day" or "Active hours"; neither is pressed while zoomed. */
+function SpanChoice(props: {
+  fit: boolean;
+  zoomed: boolean;
+  onChoose: (fit: boolean) => void;
+}) {
+  return (
+    <div className="segmented" role="group" aria-label="Strip span">
+      {SPANS.map(([fit, label]) => (
+        <button
+          key={label}
+          type="button"
+          aria-pressed={!props.zoomed && props.fit === fit}
+          title={
+            fit
+              ? "From the first to the last tracked minute, rounded out to the hour"
+              : undefined
+          }
+          onClick={() => {
+            props.onChoose(fit);
+          }}
+        >
+          {label}
+        </button>
+      ))}
+    </div>
+  );
+}
+
+/** The span chosen and, for one day, what it was zoomed to. */
+function useSpans(days: DayStripData[]) {
+  const [fit, setFit] = useState(loadFit);
+  const [zoom, setZoom] = useState<{ day: string; span: Span } | null>(null);
+  const zoomed = days.length === 1 && zoom?.day === days[0].day ? zoom : null;
+  const fitted = fit ? fitSpan(days) : null;
+  const shown = days.map((d) =>
+    zoomed
+      ? { ...d, range: { from_ms: zoomed.span.lo, to_ms: zoomed.span.hi } }
+      : fitDay(d, fitted),
+  );
   const choose = (on: boolean) => {
+    setZoom(null);
     setFit(on);
     saveFit(on);
   };
+  const onSpan = (span: Span) => {
+    setZoom({ day: days[0].day, span });
+  };
+  return { fit, zoomed, shown, choose, onSpan };
+}
+
+/**
+ * The day timeline card (SPEC §9.2): one strip for a day, which zooms and
+ * pans, or seven mini strips for a week, with a state legend and hour
+ * labels. "Active hours" (task 4.8) fits the strips to the tracked span
+ * (one span for the week).
+ */
+function TimelineView({ days }: { days: DayStripData[] }) {
+  const legend = useRef<HTMLDivElement>(null);
+  const { fit, zoomed, shown, choose, onSpan } = useSpans(days);
+  if (days.length === 0) return null;
+  const week = days.length > 1;
+  const whole = { lo: days[0].range.from_ms, hi: days[0].range.to_ms };
+  const range = shown[0].range;
+  const ticks = zoomed
+    ? zoomedTicks(zoomed.span, whole)
+    : hourTicks(range, tickStepHours(range));
   return (
     <section className="card timeline" aria-label="Day timeline">
       <div className="timeline-head" ref={legend}>
         <h2>{week ? "Week timeline" : "Day timeline"}</h2>
-        <ul className="timeline-legend">
-          {legendStates.map((s) => (
-            <li key={s.state}>
-              <span className={`swatch ${s.state}`} />
-              {s.label}
-            </li>
-          ))}
-          <li title="The tracker was not running.">
-            <span className="swatch no-data" />
-            No data
-          </li>
-        </ul>
-        <div className="segmented" role="group" aria-label="Strip span">
-          <button
-            type="button"
-            aria-pressed={!fit}
-            onClick={() => {
-              choose(false);
-            }}
-          >
-            Whole day
-          </button>
-          <button
-            type="button"
-            aria-pressed={fit}
-            title="From the first to the last tracked minute, rounded out to the hour"
-            onClick={() => {
-              choose(true);
-            }}
-          >
-            Active hours
-          </button>
-        </div>
+        <Legend days={days} />
+        <SpanChoice fit={fit} zoomed={zoomed !== null} onChoose={choose} />
       </div>
       <div className={week ? "timeline-rows week" : "timeline-rows"}>
         {shown.map((d) => {
@@ -105,24 +165,21 @@ function TimelineView({ days }: { days: DayStripData[] }) {
           return (
             <div className="timeline-row" key={d.day}>
               {week && <span className="timeline-day">{label}</span>}
-              <DayStrip strip={d} label={label} mini={week} avoid={legend} />
+              {week ? (
+                <DayStrip strip={d} label={label} mini avoid={legend} />
+              ) : (
+                <ZoomableStrip
+                  strip={d}
+                  day={whole}
+                  label={label}
+                  avoid={legend}
+                  onSpan={onSpan}
+                />
+              )}
             </div>
           );
         })}
-        <div className="timeline-row">
-          {week && <span className="timeline-day" />}
-          <div className="timeline-ticks" aria-hidden="true">
-            {ticks.map((t, i) => (
-              <span
-                key={i}
-                className={tickClass(i, ticks.length)}
-                style={{ left: `${String(t.x * 100)}%` }}
-              >
-                {t.label}
-              </span>
-            ))}
-          </div>
-        </div>
+        <Ticks ticks={ticks} week={week} />
       </div>
     </section>
   );

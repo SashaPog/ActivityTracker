@@ -45,6 +45,7 @@ const shown: ShownRange = {
   onKind: vi.fn(),
   onStep: vi.fn(),
   onToday: vi.fn(),
+  onDay: vi.fn(),
 };
 
 beforeEach(() => {
