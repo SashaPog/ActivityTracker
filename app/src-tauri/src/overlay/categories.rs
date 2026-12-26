@@ -11,7 +11,7 @@ use tracker_base::live::LiveSnapshot;
 use tracker_base::modules::ModuleId;
 use tracker_categories::{self as categories, Tree};
 use tracker_overlay::table::TOP_CATEGORIES;
-use tracker_overlay::{CategoryBar, OverlayData};
+use tracker_overlay::{CategoryBar, OverlayData, StoredCache};
 use tracker_stats::TodayParts;
 
 use super::{Overlay, lock};
@@ -70,14 +70,18 @@ fn top(
 }
 
 /// Puts today's top categories into `data`, from stored time.
-pub fn fill(app: &AppHandle, snap: &LiveSnapshot, conn: &Connection, data: &mut OverlayData) {
+pub fn fill(
+    app: &AppHandle,
+    snap: &LiveSnapshot,
+    conn: &Connection,
+    data: &mut OverlayData,
+    cache: &mut StoredCache,
+) {
     if !wanted(app) {
         return;
     }
-    let rows = TodayParts::at(conn, &TimeZone::system(), snap.now_ms, Some(snap)).and_then(|t| {
-        let cache = &app.state::<Overlay>().stored;
-        lock(cache).categories(t.stored, || top(conn, t.stored))
-    });
+    let rows = TodayParts::at(conn, &TimeZone::system(), snap.now_ms, Some(snap))
+        .and_then(|t| cache.categories(t.stored, || top(conn, t.stored)));
     match rows {
         Ok(rows) => data.categories = rows,
         Err(e) => tracing::warn!(error = %e, "overlay categories not read"),

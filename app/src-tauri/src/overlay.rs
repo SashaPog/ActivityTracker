@@ -196,17 +196,20 @@ pub fn prepare(app: &AppHandle, snap: Option<&LiveSnapshot>, conn: &Connection) 
     let data = snap
         .filter(|_| core::should_show(&settings, move_mode, front_game.unwrap_or(true)))
         .and_then(|snap| {
+            let state = app.state::<Overlay>();
+            // Locked once for the whole tick: a second lock would wait for itself.
+            let cache = &mut lock(&state.stored);
             core::overlay_data(
                 conn,
                 &TimeZone::system(),
                 snap,
                 settings.session_keep_ms(),
-                &mut lock(&app.state::<Overlay>().stored),
+                cache,
             )
             .map_err(|e| tracing::warn!(error = %e, "overlay update failed"))
             .ok()
             .map(|mut data| {
-                categories::fill(app, snap, conn, &mut data);
+                categories::fill(app, snap, conn, &mut data, cache);
                 data
             })
         });

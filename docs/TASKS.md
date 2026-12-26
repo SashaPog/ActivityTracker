@@ -775,7 +775,7 @@ Checked against the new architecture in R.9. It starts after phase 6; its design
   16. Categories, Uncategorized: apps and sites are one long mixed list, hard to search (owner, Dec 26). Idea to show: apps and sites apart, a search box, the most time first.
   17. Categories: the list under a card is hard to read (owner, Dec 26): give each sub-category a section of its own with borders, its color and its total. Show the look together with 13; tokens only.
   **Second check (Dec 26), collected; fix when the owner says so, 18 first:**
-  18. **The overlay freezes** with widget D on: it neither updates nor hides. Cause (found in the code): `overlay::prepare` holds the lock of `Overlay::stored` while `categories::fill` takes it again, so the emitter thread deadlocks, with a reader held. Restart is needed.
+  18. **The overlay freezes** with widget D on: it neither updates nor hides. Cause (found in the code): `overlay::prepare` holds the lock of `Overlay::stored` while `categories::fill` takes it again, so the emitter thread deadlocks, with a reader held. Restart is needed. **Fixed:** the tick locks the cache once and hands it on (no test: it needs a running Tauri app); the owner checks.
   19. Timeline: it is not clear what the thin lanes below are, and they cannot be hovered.
   20. Timeline: with keyboard steps and panning left, the tooltip and the frame leave the strip.
   21. The day calendar should sit as the design has it: the date itself in the header ("Day starts at …" under it), not a second date beside the title.
