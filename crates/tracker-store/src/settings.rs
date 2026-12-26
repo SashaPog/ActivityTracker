@@ -17,6 +17,7 @@ use table::{AnySetting, Setting, Writer, any, within};
 
 const CORE: &str = "core";
 const BROWSER: &str = "browser";
+const CATEGORIES: &str = "categories";
 
 /// The settings of this crate.
 pub static SETTINGS: &[&dyn AnySetting] = &[
@@ -46,7 +47,37 @@ pub static SETTINGS: &[&dyn AnySetting] = &[
     &PIN_DETAILED,
     &PIN_FAILURES,
     &PIN_LOCKED_UNTIL_MS,
+    &PRODUCTIVITY_LABELS,
 ];
+
+/// The names of the five productivity levels, from "Focus work" to
+/// "Distracting" (SPEC §5.3): the user renames them, never adds or removes.
+pub static PRODUCTIVITY_LABELS: Setting<Vec<String>> = Setting {
+    key: "categories.productivity_labels",
+    module: CATEGORIES,
+    writer: Writer::App,
+    default: || DEFAULT_PRODUCTIVITY_LABELS.map(str::to_owned).to_vec(),
+    check: five_names,
+};
+
+const DEFAULT_PRODUCTIVITY_LABELS: [&str; 5] = [
+    "Focus work",
+    "Other work",
+    "Neutral",
+    "Personal",
+    "Distracting",
+];
+
+/// Five names of 1 to 40 characters, trimmed.
+fn five_names(names: Vec<String>) -> std::result::Result<Vec<String>, &'static str> {
+    let names: Vec<String> = names.iter().map(|n| n.trim().to_owned()).collect();
+    let fits = |n: &String| !n.is_empty() && n.chars().count() <= 40;
+    if names.len() == DEFAULT_PRODUCTIVITY_LABELS.len() && names.iter().all(fits) {
+        Ok(names)
+    } else {
+        Err("five names of 1 to 40 characters")
+    }
+}
 
 /// What the owner chose for each module that has a switch of its own, on
 /// unless said otherwise, so that an upgrade leaves everything on that was

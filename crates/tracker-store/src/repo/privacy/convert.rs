@@ -118,6 +118,7 @@ fn purge(conn: &Connection, apps: &HashSet<String>) -> Result<()> {
         "DELETE FROM activities WHERE id NOT IN \
              (SELECT activity_id FROM segments WHERE activity_id IS NOT NULL); \
          DELETE FROM hidden_activities WHERE activity_id NOT IN (SELECT id FROM activities); \
+         DELETE FROM activity_categories WHERE activity_id NOT IN (SELECT id FROM activities); \
          DELETE FROM titles WHERE id NOT IN \
              (SELECT title_id FROM segments WHERE title_id IS NOT NULL \
               UNION SELECT title_id FROM activities WHERE title_id IS NOT NULL); \

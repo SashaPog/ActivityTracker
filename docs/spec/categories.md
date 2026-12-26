@@ -1,8 +1,8 @@
 # Categories
 
-Planned; nothing of this is built. Decided in the categories design session (task 7.0, Dec 17–19). Part of the [specification](../SPEC.md).
+Being built in phase 7. Decided in the categories design session (task 7.0, Dec 17–19). Part of the [specification](../SPEC.md).
 
-### 5.3 Categories and productivity (planned)
+### 5.3 Categories and productivity
 
 Two labels on every piece of used time, independent of each other:
 

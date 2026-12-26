@@ -159,6 +159,18 @@ mod tests {
             // The default, not paused, has no JSON of its own: tested below.
             case("tracking.paused_until_ms", json!(null), pauses, &["\"x\""]),
             case("app.last_version", json!(null), versions, &["5"]),
+            case(
+                "categories.productivity_labels",
+                json!([
+                    "Focus work",
+                    "Other work",
+                    "Neutral",
+                    "Personal",
+                    "Distracting"
+                ]),
+                &[r#"["a","b","c","d","e"]"#],
+                &[r#"["a","b","c","d"]"#, r#"["a","b","c","d"," "]"#, "null"],
+            ),
             case("url.query_allowlist", json!({}), lists, &["[1]", "null"]),
         ]
         .into_iter()
@@ -371,6 +383,7 @@ mod tests {
                 "pin.detailed_requires_pin",
                 "pin.failures",
                 "pin.locked_until_ms",
+                "categories.productivity_labels",
                 "overlay.items"
             ]
         );
@@ -382,6 +395,7 @@ mod tests {
             let module = match s.key().split('.').next() {
                 Some("overlay") => "overlay",
                 Some("popup" | "url") => "browser",
+                Some("categories") => "categories",
                 _ => "core",
             };
             assert_eq!(s.module(), module, "{}", s.key());

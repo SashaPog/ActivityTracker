@@ -19,6 +19,7 @@ const MIGRATIONS: &[&str] = &[
     include_str!("migrations/002_browser_kinds.sql"),
     include_str!("migrations/003_segment_end_index.sql"),
     include_str!("migrations/004_privacy.sql"),
+    include_str!("migrations/005_categories.sql"),
 ];
 
 /// The schema version this build migrates to.
@@ -164,6 +165,8 @@ mod tests {
             "privacy_rules",
             "activities",
             "hidden_activities",
+            "category_rule_undo",
+            "activity_categories",
             "segments",
             "settings",
         ] {
@@ -175,6 +178,35 @@ mod tests {
                 )
                 .expect("query");
             assert_eq!(n, 1, "missing table {table}");
+        }
+    }
+
+    /// Task 7.1.1: from the oldest database (0.1.0, schema 1) and the last
+    /// release (0.6.0, schema 4) all data stays, and the seeds arrive.
+    #[test]
+    fn migration_005_keeps_the_data_and_seeds_the_categories() {
+        for from in [1, 4] {
+            let mut conn = Connection::open_in_memory().expect("open");
+            configure(&conn).expect("configure");
+            for sql in &MIGRATIONS[..from] {
+                conn.execute_batch(sql).expect("old schema");
+            }
+            conn.pragma_update(None, "user_version", from as i64)
+                .expect("version");
+            conn.execute_batch(
+                "INSERT INTO apps (id, exe_name, first_seen_ms) VALUES (1, 'code.exe', 0); \
+                 INSERT INTO aliases (name) VALUES ('Reading'); \
+                 INSERT INTO segments (start_ms, end_ms, state, app_id) VALUES (1, 5, 'active', 1);",
+            )
+            .expect("old data");
+            migrate(&mut conn).expect("migrate");
+            let count =
+                |sql: &str| -> i64 { conn.query_row(sql, [], |r| r.get(0)).expect("count") };
+            assert_eq!(count("SELECT count(*) FROM segments WHERE app_id = 1"), 1);
+            assert_eq!(count("SELECT count(*) FROM aliases"), 1);
+            assert_eq!(count("SELECT count(*) FROM categories"), 11);
+            assert_eq!(count("SELECT count(*) FROM category_rules"), 12);
+            assert_eq!(count("SELECT count(*) FROM activity_categories"), 0);
         }
     }
 

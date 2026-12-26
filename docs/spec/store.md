@@ -138,7 +138,7 @@ CREATE TABLE hidden_activities (                          -- privacy's result: n
 );
 ```
 
-Planned migration (categories, §5.3, decided in 7.0; task 7.1.1). `categories` and `category_rules` have no rows in any release before it, so both are rebuilt:
+Migration 005 (categories, §5.3, decided in 7.0; task 7.1.1). `categories` and `category_rules` have no rows in any release before it, so both are rebuilt:
 
 ```sql
 DROP TABLE category_rules;
@@ -200,7 +200,7 @@ Settings keys. No row means the default; a value that is damaged or outside its 
 | Planned: `tracking.private_mode` | §6.6 |
 | Planned: `report.notify` | Default true: the "Weekly report ready" notification (§9.4) |
 | Planned: `privacy.incognito` | `time_only` (default) or `not_tracked` (§6.6) |
-| Planned: `categories.productivity_labels` | JSON array of the five level names, in their fixed order (§5.3); no row = the defaults |
+| `categories.productivity_labels` | JSON array of the five level names, in their fixed order (§5.3); no row = the defaults |
 
 ### 5.4 Backups
 

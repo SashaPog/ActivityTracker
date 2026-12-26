@@ -353,6 +353,10 @@ describe("Ledger and Classic (DS.2.3)", () => {
       await screen.findByLabelText("Summary");
       await waitFor(() => {
         expect(text(screen.getByLabelText("Blocks"))).toContain("Apps");
+        // The hint of an empty Browser block waits for the extension's status.
+        expect(text(screen.getByLabelText("Blocks"))).toContain(
+          "Sites show here",
+        );
       });
       const blocks = screen.getByLabelText("Blocks").children;
       return [
