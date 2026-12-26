@@ -14,6 +14,7 @@
 mod apply;
 mod change;
 mod classify;
+mod entries;
 mod model;
 mod preview;
 mod resolve;
@@ -23,6 +24,7 @@ mod tree;
 pub use apply::{save, undo, undo_steps};
 pub use change::{Change, RuleDraft};
 pub use classify::{classify_new, recompute, refresh, stored_subjects, update};
+pub use entries::{Entry, EntryKind, Page, entries, search};
 pub use model::{Category, MatchType, Outcome, Productivity, Rule, Subject};
 pub use preview::{Move, Preview, preview};
 pub use resolve::Rules;
