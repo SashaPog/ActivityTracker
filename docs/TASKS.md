@@ -759,6 +759,9 @@ Checked against the new architecture in R.9. It starts after phase 6; its design
 - [ ] **7.12.1 Fixes from the owner's check of phase 7** (owner, Dec 26). The owner is still testing: **collect here, fix all together only when the owner says so.**
   1. Timeline strips, zoomed in: some bars stay at the same place on the screen however the strip is dragged. Likely cause (not yet proven by a test): bars are keyed by their start time (`timeline/Lane.tsx`), and two background layers can start at the same moment, so React keeps stale bars.
   2. Categories overview: in a narrow card a long category name breaks inside the word, leaving its last letter alone on the next line.
+  3. Timeline tooltip near the right edge: it is squeezed to one letter per line and runs off the window (`Strips.tsx` `Tip`: `left` and `translateX` in percent leave it no width there).
+  4. Timeline: it should be clear which stretch the tooltip is about (show it on the strip), not only the time and the program below.
+  5. Timeline: one unbroken stretch in one window is split into several sections; it should read as one, with its whole start and end. Likely cause (not yet proven): the drawn bar merges several stored pieces, but the tooltip and the click show only the longest piece (`pieces.ts` `Bar.piece`).
   *Done when:* each item is fixed, with a test where it is logic, and the owner has checked it.
 - [ ] **7.13 Release 0.7.0** (added in R.9, as 6.7).
   *Done when:* the checklist of `docs/RELEASE.md` is reported point by point.
