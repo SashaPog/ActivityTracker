@@ -88,7 +88,7 @@ async fn run<T: Send + 'static>(
 }
 
 /// Whether the categories module is on, with what is new resolved.
-async fn categories(app: &AppHandle) -> CmdResult<bool> {
+pub(super) async fn categories(app: &AppHandle) -> CmdResult<bool> {
     let on = crate::modules::require(app, ModuleId::Categories).is_ok();
     if on {
         blocking(app.clone(), |app| {

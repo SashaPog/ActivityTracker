@@ -1,0 +1,75 @@
+/* The weekly report (SPEC §9.4) */
+
+.report {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-5);
+  overflow-y: auto;
+}
+
+.report-grid {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: stretch;
+  gap: var(--space-5);
+  padding: 0 var(--space-6);
+}
+
+.report-half {
+  flex: 1;
+  min-width: 320px;
+}
+
+.report-wide {
+  flex-basis: 100%;
+}
+
+.report-big {
+  margin: 0;
+  font-size: var(--font-size-number);
+  font-weight: 500;
+}
+
+.report-list {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.report-list li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-3);
+}
+
+.report-swatch {
+  width: var(--space-3);
+  height: var(--space-3);
+  border-radius: var(--radius-swatch);
+}
+
+.report-name {
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.report-day {
+  min-width: 3em;
+  color: var(--muted);
+}
+
+.report-track {
+  display: flex;
+  flex: 1;
+  height: var(--space-3);
+}
+
+.report-track i {
+  height: 100%;
+  background: var(--track-strong);
+}

@@ -3,6 +3,7 @@ resolver = "3"
 members = [
   "crates/tracker-base",
   "crates/tracker-categories",
+  "crates/tracker-reports",
   "crates/tracker-store",
   "crates/tracker-stats",
   "crates/tracker-signals",
@@ -38,6 +39,7 @@ tracker-categories = { path = "crates/tracker-categories" }
 tracker-browser = { path = "crates/tracker-browser" }
 tracker-engine = { path = "crates/tracker-engine" }
 tracker-overlay = { path = "crates/tracker-overlay" }
+tracker-reports = { path = "crates/tracker-reports" }
 tracker-signals = { path = "crates/tracker-signals" }
 tracker-stats = { path = "crates/tracker-stats" }
 tracker-store = { path = "crates/tracker-store" }

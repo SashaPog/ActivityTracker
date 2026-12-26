@@ -1,0 +1,94 @@
+import { useCallback, useState } from "react";
+import "../../settings/settings.css";
+import "./reports.css";
+import { reportGet, type DayKey, type Report } from "../../api";
+import { rangeLabel, shiftDay } from "../../range";
+import { usePage } from "../../settings/pageState";
+import { DetailedReport } from "./DetailedReport";
+import { ShortReport } from "./ShortReport";
+
+/** `week` is `null` for the last finished week. */
+function useReport(week: DayKey | null, detailed: boolean) {
+  const load = useCallback(() => reportGet(week, detailed), [week, detailed]);
+  return usePage<Report>(load);
+}
+
+function Controls(props: {
+  report: Report;
+  detailed: boolean;
+  onWeek: (week: DayKey) => void;
+  onDetailed: (detailed: boolean) => void;
+}) {
+  const { report, detailed } = props;
+  const step = (by: number) => {
+    props.onWeek(shiftDay(report.week, "week", by));
+  };
+  return (
+    <div className="topbar-controls">
+      <button
+        type="button"
+        className="control"
+        aria-label="Older week"
+        disabled={!report.older}
+        onClick={() => {
+          step(-1);
+        }}
+      >
+        ◀
+      </button>
+      <button
+        type="button"
+        className="control"
+        aria-label="Newer week"
+        disabled={!report.newer}
+        onClick={() => {
+          step(1);
+        }}
+      >
+        ▶
+      </button>
+      <div className="segmented" role="group" aria-label="Version">
+        {[false, true].map((full) => (
+          <button
+            key={String(full)}
+            type="button"
+            aria-pressed={full === detailed}
+            onClick={() => {
+              props.onDetailed(full);
+            }}
+          >
+            {full ? "Detailed" : "Short"}
+          </button>
+        ))}
+      </div>
+    </div>
+  );
+}
+
+/** A finished week against the week before (SPEC §9.4). */
+export function ReportsScreen() {
+  const [week, setWeek] = useState<DayKey | null>(null);
+  const [detailed, setDetailed] = useState(false);
+  const { value: report, error } = useReport(week, detailed);
+  if (report === null)
+    return error === null ? null : <p className="error">{error}</p>;
+  return (
+    <div className="report">
+      <header className="topbar">
+        <div className="topbar-title">
+          <h1>Weekly report</h1>
+          <div className="topbar-sub">{rangeLabel(report.week, "week")}</div>
+        </div>
+        <Controls
+          report={report}
+          detailed={detailed}
+          onWeek={setWeek}
+          onDetailed={setDetailed}
+        />
+      </header>
+      {error && <p className="error">{error}</p>}
+      <ShortReport report={report} />
+      {detailed && <DetailedReport report={report} />}
+    </div>
+  );
+}

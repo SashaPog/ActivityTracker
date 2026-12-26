@@ -5,6 +5,7 @@ import { categories } from "./categories/manifest";
 import { core } from "./core/manifest";
 import { overlay } from "./overlay/manifest";
 import { privacy } from "./privacy/manifest";
+import { reports } from "./reports/manifest";
 import { timeline } from "./timeline/manifest";
 
 /**
@@ -19,5 +20,6 @@ export const MANIFESTS: readonly Manifest[] = [
   categories,
   overlay,
   privacy,
+  reports,
   timeline,
 ];

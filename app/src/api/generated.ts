@@ -248,6 +248,7 @@ stats_switches: { args: { range: RangeArg }; result: Switches };
 stats_heatmap: { args: { range: RangeArg }; result: Heatmap };
 stats_game_sessions: { args: { range: RangeArg }; result: GameSessions };
 stats_played: { args: { range: RangeArg }; result: Played };
+report_get: { args: { week?: string | null; detailed: boolean }; result: Report };
 modules_get: { args: undefined; result: Array<ModuleInfo> };
 modules_set: { args: { key: string; on: boolean }; result: Array<ModuleInfo> };
 settings_get: { args: undefined; result: Settings };
@@ -703,6 +704,82 @@ name: string | null, used_ms: number, };
  */
 export type RangeArg = { "kind": "ms", from_ms: number, to_ms: number, } | { "kind": "day", day: string, } | { "kind": "week", day: string, } | { "kind": "month", day: string, };
 
+export type Report = { 
+/**
+ * The Monday.
+ */
+week: string, start_ms: number, end_ms: number, 
+/**
+ * There is data before this week.
+ */
+older: boolean, 
+/**
+ * A later week is finished.
+ */
+newer: boolean, totals: ReportTotals, before: ReportTotals, days: Array<ReportDay>, focus: ReportFocus | null, 
+/**
+ * None with the categories module off.
+ */
+categories: ReportCategories | null, 
+/**
+ * Of the detailed version only.
+ */
+detail: ReportDetail | null, };
+
+export type ReportBlock = { 
+/**
+ * `browser`, `apps` or `games`.
+ */
+block: string, 
+/**
+ * The top 10; games by played (active) time.
+ */
+entries: Array<ReportRow>, };
+
+export type ReportCategories = { 
+/**
+ * The top categories, Uncategorized and Private time, the longest first.
+ */
+categories: Array<ReportRow>, 
+/**
+ * The five productivity levels, "Focus work" first.
+ */
+levels: Array<ReportRow>, 
+/**
+ * Each day's time per level.
+ */
+level_days: number[][], };
+
+export type ReportDay = { day: string, used_ms: number, };
+
+export type ReportDetail = { blocks: Array<ReportBlock>, sessions: Array<ReportSession>, 
+/**
+ * Average used ms: Monday first, then by hour of the clock.
+ */
+heat: number[][], 
+/**
+ * Changes of app or site on each day.
+ */
+switches: number[], };
+
+/**
+ * The longest focus session of the week.
+ */
+export type ReportFocus = { start_ms: number, end_ms: number, name: string, };
+
+/**
+ * Something over the week and over the week before.
+ */
+export type ReportRow = { name: string, 
+/**
+ * Of a category.
+ */
+color: string | null, ms: number, before_ms: number, };
+
+export type ReportSession = { name: string, start_ms: number, end_ms: number, time: ReportTotals, };
+
+export type ReportTotals = { used_ms: number, active_ms: number, passive_ms: number, afk_ms: number, };
+
 export type RuleInput = { match_type: MatchType, pattern: string, level: Level, alias: string | null, record_duration: boolean, };
 
 /**
@@ -743,6 +820,7 @@ export type Settings = {
 "afk.game_s": number,
 "afk.passive_cap_h": number,
 "popup.show_seconds": boolean,
+"report.notify": boolean,
 "privacy.incognito": string,
 };
 

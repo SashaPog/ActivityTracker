@@ -229,6 +229,7 @@ pub fn open_dashboard(app: &AppHandle) {
         Ok(window) => {
             let _ = window.set_focus();
             tracing::info!("dashboard opened");
+            crate::report_notice::check(app);
         }
         Err(e) => tracing::error!(error = %e, "dashboard window failed"),
     }

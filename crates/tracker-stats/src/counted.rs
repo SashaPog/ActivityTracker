@@ -29,7 +29,7 @@ const BLOCK: &str = "CASE a.kind WHEN 'browser' THEN 'browser' WHEN 'game' THEN 
      ELSE 'apps' END";
 
 impl Block {
-    pub(crate) const fn as_str(self) -> &'static str {
+    pub const fn as_str(self) -> &'static str {
         match self {
             Block::Browser => "browser",
             Block::Games => "games",

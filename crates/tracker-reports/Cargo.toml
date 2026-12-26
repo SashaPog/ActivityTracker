@@ -1,0 +1,24 @@
+[package]
+name = "tracker-reports"
+description = "The weekly report: one week against the week before. It only reads."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+
+[features]
+# TypeScript types of what the UI gets. Only the tests of the app turn it on.
+ts = ["dep:ts-rs"]
+
+[dependencies]
+jiff.workspace = true
+rusqlite.workspace = true
+serde.workspace = true
+tracker-base.workspace = true
+tracker-categories.workspace = true
+tracker-stats.workspace = true
+tracker-store.workspace = true
+ts-rs = { workspace = true, optional = true }
+
+[lints]
+workspace = true

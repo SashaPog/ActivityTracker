@@ -2,6 +2,7 @@ import { autostartGet, autostartSet, type Autostart } from "../api";
 import { usePage, useSave } from "./pageState";
 import { useSettingsStore } from "./SettingsStore";
 import { LookCard } from "./LookCard";
+import { ReportRows } from "./ReportRows";
 import { SwitchRow } from "./SwitchRow";
 
 /** "Start with Windows", or why it is not offered (a dev build). */
@@ -66,6 +67,7 @@ export function GeneralPage() {
         <h2>General</h2>
         <AutostartRow />
         <SecondsRow />
+        <ReportRows />
       </section>
       <LookCard />
     </>

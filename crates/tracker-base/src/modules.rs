@@ -18,6 +18,7 @@ pub enum ModuleId {
     Background,
     Overlay,
     Categories,
+    Reports,
 }
 
 /// One row of the table.
@@ -37,11 +38,12 @@ pub struct ModuleDef {
 }
 
 use ModuleId::{
-    Background, Browser, Categories, Fullscreen, Gamepad, Microphone, Overlay, Sound, Video,
+    Background, Browser, Categories, Fullscreen, Gamepad, Microphone, Overlay, Reports, Sound,
+    Video,
 };
 
 /// The table. A module comes after everything it needs.
-pub const TABLE: [ModuleDef; 9] = [
+pub const TABLE: [ModuleDef; 10] = [
     switchable(def(Browser, "browser", "Browser", &[], &[])),
     switchable(def(Video, "video", "Video", &[Browser], &[])),
     switchable(def(Sound, "sound", "Sound", &[], &[Browser])),
@@ -57,6 +59,7 @@ pub const TABLE: [ModuleDef; 9] = [
     )),
     def(Overlay, "overlay", "Overlay", &[], &[Browser]),
     switchable(def(Categories, "categories", "Categories", &[], &[])),
+    switchable(def(Reports, "reports", "Reports", &[], &[Categories])),
 ];
 
 const fn def(
@@ -97,6 +100,7 @@ impl ModuleId {
             Background => &TABLE[6],
             Overlay => &TABLE[7],
             Categories => &TABLE[8],
+            Reports => &TABLE[9],
         }
     }
 

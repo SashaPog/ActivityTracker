@@ -8,7 +8,7 @@ vi.mock("./StatusBox", () => ({ StatusBox: () => null }));
 afterEach(cleanup);
 
 describe("Nav", () => {
-  it("lists the screens, with the later ones greyed out", () => {
+  it("lists the screens, all of them ready", () => {
     render(<Nav current="dashboard" onSelect={() => undefined} />);
     const buttons = screen.getAllByRole<HTMLButtonElement>("button");
     expect(buttons.map((b) => b.textContent)).toEqual([
@@ -22,7 +22,7 @@ describe("Nav", () => {
     expect(buttons.map((b) => b.disabled)).toEqual([
       false,
       false,
-      true,
+      false,
       false,
       false,
       false,

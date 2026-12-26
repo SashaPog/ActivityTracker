@@ -14,6 +14,7 @@ mod lock;
 mod modules;
 mod overlay;
 mod quick;
+mod report_notice;
 mod settings;
 #[cfg(windows)]
 mod sources;
@@ -62,6 +63,7 @@ pub fn run() {
     }
     let app = builder
         .plugin(overlay::shortcut_plugin())
+        .plugin(tauri_plugin_notification::init())
         // The tracker owns this process's keyboard/mouse Raw Input
         // registration (SPEC §2.2.1); tao must not register its own.
         .device_event_filter(tauri::DeviceEventFilter::Always)

@@ -68,6 +68,7 @@
     "allow-stats-heatmap",
     "allow-stats-game-sessions",
     "allow-stats-played",
+    "allow-report-get",
     "allow-stats-top",
     "allow-tracking-pause",
     "allow-tracking-resume",

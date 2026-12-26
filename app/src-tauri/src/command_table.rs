@@ -151,6 +151,7 @@ table! {
     async stats_heatmap(range: RangeArg) -> commands::habits::HeatmapDto = commands::habits::stats_heatmap;
     async stats_game_sessions(range: RangeArg) -> commands::habits::SessionsDto = commands::habits::stats_game_sessions;
     async stats_played(range: RangeArg) -> commands::habits::PlayedDto = commands::habits::stats_played;
+    async report_get(week: Option<String>, detailed: bool) -> tracker_reports::Report = commands::reports::report_get;
     async modules_get() -> Vec<modules::ModuleDto> = modules::modules_get;
     async modules_set(key: String, on: bool) -> Vec<modules::ModuleDto> = modules::modules_set;
     async settings_get() -> serde_json::Map<String, serde_json::Value> => "Settings" = app_settings::settings_get;

@@ -12,9 +12,11 @@ use tracker_base::pause::Pause;
 use crate::Result;
 
 mod look;
+mod report;
 pub mod table;
 
 pub use look::{UI_BLOCK_LEVELS, UI_CALM, UI_LAYOUT};
+pub use report::{REPORT_ANNOUNCED_WEEK, REPORT_NOTIFY};
 
 use table::{AnySetting, Setting, Writer, any, within};
 
@@ -46,6 +48,9 @@ pub static SETTINGS: &[&dyn AnySetting] = &[
     &MODULE_GAMEPAD,
     &MODULE_BACKGROUND,
     &MODULE_CATEGORIES,
+    &MODULE_REPORTS,
+    &REPORT_NOTIFY,
+    &REPORT_ANNOUNCED_WEEK,
     &PRIVACY_INCOGNITO,
     &PRIVATE_MODE,
     &PIN_HASH,
@@ -96,6 +101,7 @@ pub static MODULE_FULLSCREEN: Setting<bool> = module_switch("modules.fullscreen"
 pub static MODULE_GAMEPAD: Setting<bool> = module_switch("modules.gamepad");
 pub static MODULE_BACKGROUND: Setting<bool> = module_switch("modules.background");
 pub static MODULE_CATEGORIES: Setting<bool> = module_switch("modules.categories");
+pub static MODULE_REPORTS: Setting<bool> = module_switch("modules.reports");
 
 const fn module_switch(key: &'static str) -> Setting<bool> {
     Setting {
@@ -118,6 +124,7 @@ pub fn module_setting(id: ModuleId) -> Option<&'static Setting<bool>> {
         ModuleId::Gamepad => &MODULE_GAMEPAD,
         ModuleId::Background => &MODULE_BACKGROUND,
         ModuleId::Categories => &MODULE_CATEGORIES,
+        ModuleId::Reports => &MODULE_REPORTS,
         ModuleId::Overlay => return None,
     })
 }

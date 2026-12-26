@@ -20,6 +20,7 @@ const UI_MODULES = [
   "categories",
   "overlay",
   "privacy",
+  "reports",
   "timeline",
 ];
 

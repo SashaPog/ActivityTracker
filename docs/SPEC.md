@@ -15,7 +15,7 @@ A section number (§) exists once, in the file of this table. Numbers never chan
 | [`spec/app.md`](spec/app.md): window, dashboard, timeline, settings, tray, autostart | 9–9.3, 9.7, 9.8, 9.11 |
 | [`spec/privacy.md`](spec/privacy.md) | 6–6.7, 9.6 |
 | [`spec/categories.md`](spec/categories.md): planned | 5.3, 7.6, 9.5 |
-| [`spec/reports.md`](spec/reports.md): planned | 9.4 |
+| [`spec/reports.md`](spec/reports.md) | 9.4 |
 
 ## 0. Decisions and scope
 

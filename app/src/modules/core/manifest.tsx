@@ -33,13 +33,6 @@ export const core: Manifest = {
       ready: true,
     },
     {
-      screen: "reports",
-      label: "Reports",
-      icon: icons.reports,
-      order: 30,
-      ready: false,
-    },
-    {
       screen: "settings",
       label: "Settings",
       icon: icons.settings,

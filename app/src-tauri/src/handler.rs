@@ -8,13 +8,18 @@ use tauri::ipc::Invoke;
 
 use crate::{autostart, browser, commands, live, modules, overlay, settings, tracking};
 
-/// The categories commands have a list of their own, the others the next.
+/// The categories commands and the statistics have lists of their own, the
+/// others the last.
 pub fn commands() -> impl Fn(Invoke<Wry>) -> bool + Send + Sync + 'static {
     let categories = categories();
+    let stats = stats();
     let core = core();
     move |invoke| {
-        if invoke.message.command().starts_with("categories_") {
+        let name = invoke.message.command();
+        if name.starts_with("categories_") {
             categories(invoke)
+        } else if name.starts_with("stats_") || name.starts_with("report_") {
+            stats(invoke)
         } else {
             core(invoke)
         }
@@ -36,16 +41,13 @@ fn categories() -> impl Fn(Invoke<Wry>) -> bool + Send + Sync + 'static {
     ]
 }
 
-fn core() -> impl Fn(Invoke<Wry>) -> bool + Send + Sync + 'static {
+fn stats() -> impl Fn(Invoke<Wry>) -> bool + Send + Sync + 'static {
     tauri::generate_handler![
         commands::stats::stats_summary,
         commands::stats::stats_background,
         commands::stats::stats_blocks,
         commands::stats::stats_top,
         commands::stats::stats_block_detail,
-        live::live_set_detail,
-        live::live_now,
-        live::record_again,
         commands::stats::stats_strips,
         commands::stats::stats_rail,
         commands::stats::stats_days,
@@ -56,6 +58,15 @@ fn core() -> impl Fn(Invoke<Wry>) -> bool + Send + Sync + 'static {
         commands::habits::stats_heatmap,
         commands::habits::stats_game_sessions,
         commands::habits::stats_played,
+        commands::reports::report_get,
+    ]
+}
+
+fn core() -> impl Fn(Invoke<Wry>) -> bool + Send + Sync + 'static {
+    tauri::generate_handler![
+        live::live_set_detail,
+        live::live_now,
+        live::record_again,
         modules::modules_get,
         modules::modules_set,
         settings::settings_get,

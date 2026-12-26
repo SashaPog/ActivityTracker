@@ -10,6 +10,7 @@ import type {
   GameSessions,
   Heatmap,
   Played,
+  Report,
   Switches,
   Rail,
   RangeArg,
@@ -123,4 +124,12 @@ export function statsGameSessions(range: RangeArg): Promise<GameSessions> {
 
 export function statsPlayed(range: RangeArg): Promise<Played> {
   return call("stats_played", { range });
+}
+
+/** The weekly report of `week`'s week; `null`: the last finished one. */
+export function reportGet(
+  week: DayKey | null,
+  detailed: boolean,
+): Promise<Report> {
+  return call("report_get", { week, detailed });
 }

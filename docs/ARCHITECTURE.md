@@ -36,7 +36,7 @@ flowchart LR
     M <--> H
   end
   L -- "events: live, overlay" --> W[WebView: dashboard, overlay]
-  W -- "invoke (68 commands)" --> M
+  W -- "invoke (69 commands)" --> M
 ```
 
 ## 2. Crates and packages
@@ -196,7 +196,7 @@ The overlay and stats read their own settings from the database when needed. The
 - **Live time** is in a store outside React (`liveStore.ts`, fed by `LiveProvider` from the `live` events, `liveNow` and the window's focus). A card reads from it with `useLiveSelect`: it is drawn again only when what it selected is not `same` (`same.ts`) as before, so a tick draws the cards whose time moved, not all. `withLive.ts` has the adding as one function per part (summary, block, strips, background); the whole `withLive` is the oracle that `live.totals.test.ts` compares to the totals Rust writes.
 - **`SettingsScreen`** lists the pages of the manifests; a page without a component is made of the cards that name it (Tracking). `SettingsProvider` loads the settings once for the cards of a page and saves a change for them (`change`).
 - **Settings pages** share `settings/pageState.ts`: `usePage` (load, reload, refresh, error) and `useSave` (a change and its error), and the rows `SwitchRow` and `SliderField`. A page has no code of its own for saving or errors. A slider saves at each step, so the overlay follows the drag; its number shows the drag until the stored value has caught up.
-- **`Nav.tsx`** goes through the manifests' nav entries; Reports is disabled. The PIN question and the detail level behind it are the shell's (`PinPrompt`, `usePin`), as the top bar and the privacy screen both ask.
+- **`Nav.tsx`** goes through the manifests' nav entries. The PIN question and the detail level behind it are the shell's (`PinPrompt`, `usePin`), as the top bar and the privacy screen both ask.
 - **`overlay/`** is a separate, small bundle that only listens to `overlay` events.
 - **`api/`** holds one typed wrapper per command. Its types (`generated.ts`) are generated from the Rust DTOs.
 
@@ -238,7 +238,7 @@ Privacy therefore has no switch (SPEC §6.7).
 | **Overlay** | – | Browser (site line) | Hotkey, windows, session tracking | Its settings, apart from the switch | Nothing stored |
 | **Categories** | – | – | Resolving activities into categories | Its screen and cards | Kept, not shown |
 
-Reports (phase 7) become a module too; they need nothing and use categories.
+Reports are a module too: they need nothing and use categories; off, the screen and the notification are gone. The report itself is the crate `tracker-reports`, which only reads (over `tracker-stats` and `tracker-categories`).
 
 Sound and Microphone are independent: a call counts with Sound off, and music counts with Microphone off. **Needs** is strict: without it the module is off. **Uses** is optional.
 

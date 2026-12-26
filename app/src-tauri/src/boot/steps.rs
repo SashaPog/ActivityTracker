@@ -170,6 +170,8 @@ fn tray_icon(b: &mut Boot) -> StepResult {
     tray::create(b.app.handle())?;
     // Shows a pause restored from the DB in the tray.
     tracking::sync(b.app.handle());
+    // Also for a start that stays in the tray.
+    crate::report_notice::check(b.app.handle());
     Ok(())
 }
 

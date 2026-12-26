@@ -9,6 +9,7 @@ pub const COMMANDS: &[&str] = &[
     "stats_heatmap",
     "stats_game_sessions",
     "stats_played",
+    "report_get",
     "app_update",
     "apps_list",
     "autostart_get",

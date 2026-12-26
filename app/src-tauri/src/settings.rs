@@ -157,6 +157,13 @@ mod tests {
                 &["[]", r#"["app:3","site:youtube.com"]"#],
                 &["[1]", "{}", "null"],
             ),
+            case("report.notify", json!(true), BOOL, NO_BOOL),
+            case(
+                "report.announced_week",
+                json!(""),
+                &["\"2026-12-07\""],
+                &["1", "null"],
+            ),
             case("popup.show_seconds", json!(true), BOOL, NO_BOOL),
             case("afk.default_s", json!(180), AFK, NO_AFK),
             case("afk.browser_s", json!(300), AFK, NO_AFK),
@@ -385,6 +392,8 @@ mod tests {
                 "modules.gamepad",
                 "modules.background",
                 "modules.categories",
+                "modules.reports",
+                "report.announced_week",
                 "tracking.private_mode",
                 "pin.hash",
                 "pin.detailed_requires_pin",
@@ -403,6 +412,7 @@ mod tests {
                 Some("overlay") => "overlay",
                 Some("popup" | "url") => "browser",
                 Some("categories") => "categories",
+                Some("report") => "reports",
                 _ => "core",
             };
             assert_eq!(s.module(), module, "{}", s.key());

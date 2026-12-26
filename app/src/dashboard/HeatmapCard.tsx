@@ -7,7 +7,7 @@ import "./habits.css";
 const WEEKDAYS = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
 const HOUR_MS = 3_600_000;
 
-function Grid({ days }: { days: number[][] }) {
+export function Grid({ days }: { days: number[][] }) {
   return (
     <table className="heatmap">
       <tbody>
