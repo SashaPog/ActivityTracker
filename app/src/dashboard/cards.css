@@ -175,3 +175,14 @@
 .pending {
   background: var(--state-pending);
 }
+
+.dash-top {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: stretch;
+}
+
+.dash-top > :first-child {
+  flex: 2;
+  min-width: 360px;
+}

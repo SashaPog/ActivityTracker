@@ -36,7 +36,10 @@ export function Classic({ calm, now }: { calm: boolean; now: ReactNode }) {
   return (
     <div className="dash classic" data-calm={calm || undefined}>
       {now}
-      <Area area="summary" />
+      <div className="dash-top">
+        <Area area="summary" />
+        <Area area="categories" />
+      </div>
       <Area area="timeline" />
       <Area area="blocks" />
       <Area area="after" />
@@ -115,6 +118,7 @@ export function Ledger(props: {
         <Area area="summary" />
         {props.now}
         <Area area="blocks" order={LEDGER_BLOCKS} />
+        <Area area="categories" />
         <Area area="after" />
       </div>
     </div>

@@ -14,6 +14,7 @@ import "./blocks.css";
 import "./timeline.css";
 import "./nowbar.css";
 import "./ledger.css";
+import { MOST_ROWS, TOP_ROWS } from "./cardQueries";
 import "./wide.css";
 
 /** From here on what happens now moves into the header (`wide.css`). */
@@ -73,9 +74,10 @@ export function Dashboard(props: {
   const { seconds } = settings;
   const wide = useMediaQuery(WIDE);
   const isToday = isCurrent && kind === "day";
+  const rows = level === "intermediate" ? MOST_ROWS : TOP_ROWS;
   const view = useMemo(
-    () => ({ kind, day, isToday, seconds, detailed }),
-    [kind, day, isToday, seconds, detailed],
+    () => ({ kind, day, isToday, seconds, detailed, rows }),
+    [kind, day, isToday, seconds, detailed, rows],
   );
   const now = isCurrent ? <NowBar /> : null;
   return (

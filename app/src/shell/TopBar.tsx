@@ -5,10 +5,10 @@ import { RangePicker, type RangeActions } from "./RangePicker";
 /** Dashboard detail level (SPEC §9.2). */
 export type DetailLevel = "compact" | "intermediate" | "detailed";
 
-/** Detailed is its lite version (task 4.9); Intermediate comes in 7.4. */
+/** Detailed is its lite version (task 4.9) until 7.5. */
 const LEVELS: { level: DetailLevel; label: string; ready: boolean }[] = [
   { level: "compact", label: "Compact", ready: true },
-  { level: "intermediate", label: "Intermediate", ready: false },
+  { level: "intermediate", label: "Intermediate", ready: true },
   { level: "detailed", label: "Detailed", ready: true },
 ];
 

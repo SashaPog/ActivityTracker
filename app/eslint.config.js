@@ -13,7 +13,15 @@ import tseslint from "typescript-eslint";
 const counted = { skipBlankLines: true, skipComments: true };
 
 /** The UI modules: one folder each in `app/src/modules/` (task R.17.2). */
-const UI_MODULES = ["core", "browser", "background", "overlay", "privacy"];
+const UI_MODULES = [
+  "core",
+  "browser",
+  "background",
+  "categories",
+  "overlay",
+  "privacy",
+  "timeline",
+];
 
 /**
  * A UI module never imports another module; the shell (nav, settings, the

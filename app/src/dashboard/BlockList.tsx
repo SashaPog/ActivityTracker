@@ -23,7 +23,7 @@ export function BlockList({
   block: Block;
   below?: (top: Top) => ReactNode;
 }) {
-  const { seconds, isToday } = useDashboardView();
+  const { seconds, isToday, rows } = useDashboardView();
   const { value } = useCard(blockTopQuery(block));
   const nowKey = useLiveSelect(
     useCallback(
@@ -43,6 +43,7 @@ export function BlockList({
         games={block === "games"}
         seconds={seconds}
         nowKey={nowKey}
+        limit={rows}
       />
       {below?.(value.top)}
     </>

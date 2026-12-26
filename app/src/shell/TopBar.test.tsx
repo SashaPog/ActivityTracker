@@ -43,6 +43,7 @@ describe("TopBar", () => {
     expect(a.onKind).toHaveBeenCalledWith("week");
     fireEvent.click(button("Detailed"));
     expect(a.onLevel).toHaveBeenCalledWith("detailed");
-    expect(button("Intermediate").disabled).toBe(true);
+    fireEvent.click(button("Intermediate"));
+    expect(a.onLevel).toHaveBeenCalledWith("intermediate");
   });
 });

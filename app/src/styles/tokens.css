@@ -115,6 +115,13 @@
   --key-hover: #ffffff;
   --key-text: #18191b;
 
+  /* The five productivity levels, "Focus work" first (SPEC §5.3) */
+  --level-0: rgb(52 211 153);
+  --level-1: rgb(163 230 53);
+  --level-2: rgb(148 163 184);
+  --level-3: rgb(251 146 60);
+  --level-4: rgb(248 113 113);
+
   /* Text */
   --text-secondary: #d9dbe0;
   --muted: #b0b3ba;

@@ -113,3 +113,16 @@ input.cats-name {
   border-radius: var(--radius-pill);
   background: var(--track-strong);
 }
+
+.cats-share {
+  flex: 1;
+  min-width: 280px;
+}
+
+.cats-donut {
+  flex: none;
+  width: 112px;
+  height: 112px;
+  fill: none;
+  stroke-width: 6;
+}

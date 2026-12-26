@@ -31,6 +31,9 @@ import type { CardQuery } from "./useCardStats";
 /** Entries a block lists in Compact (SPEC §9.2). */
 export const TOP_ROWS = 3;
 
+/** And in Intermediate (task 7.4): what the query asks for. */
+export const MOST_ROWS = 5;
+
 /** Asks that run at the same time with the same arguments are one ask. */
 const inFlight = new Map<string, Promise<unknown>>();
 
@@ -73,7 +76,7 @@ type TopQuery = CardQuery<Top, { top: Top; current: string | null }>;
 const topQuery = (block: Block): TopQuery => ({
   fetch: (range, until) =>
     once(`top:${block}`, range, until, () =>
-      statsTop(range, block, TOP_ROWS, until),
+      statsTop(range, block, MOST_ROWS, until),
     ),
   rangeTo: (t) => t.range.to_ms,
   combine: (top, live) => topWithLive(top, live, block),

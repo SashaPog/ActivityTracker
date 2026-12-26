@@ -14,6 +14,8 @@ export interface DashboardViewState {
   seconds: boolean;
   /** Detailed: the blocks come with their full lists. */
   detailed: boolean;
+  /** Entries of a block's short list: more in Intermediate. */
+  rows?: number;
 }
 
 const DashboardViewContext = createContext<DashboardViewState>({
