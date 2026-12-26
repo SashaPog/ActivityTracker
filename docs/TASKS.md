@@ -762,10 +762,11 @@ Checked against the new architecture in R.9. It starts after phase 6; its design
   3. Timeline tooltip near the right edge: it is squeezed to one letter per line and runs off the window (`Strips.tsx` `Tip`: `left` and `translateX` in percent leave it no width there).
   4. Timeline: it should be clear which stretch the tooltip is about (show it on the strip), not only the time and the program below.
   5. Timeline: one unbroken stretch in one window is split into several sections; it should read as one, with its whole start and end. Likely cause (not yet proven): the drawn bar merges several stored pieces, but the tooltip and the click show only the longest piece (`pieces.ts` `Bar.piece`).
-  6. The timeline strip looks different from the dashboard's strip (kind and colors).
+  6. The timeline strips take the look of the dashboard's strip, not the small one of today (owner, Dec 26). "By state" has the dashboard's colors, "By category" the categories' colors.
   7. Timeline: "By state" goes back to "By category" when the day changes; the choice should be remembered. Cause: the zoom and the coloring live in `TimelineViews.tsx` `Zoomed`, which is keyed by the day.
-  8. Timeline: the date picker does not work. There is no calendar anywhere yet, only the arrows and "Today" (`shell/RangePicker.tsx`); the calendar is planned in P.5. To agree with the owner: build it now or leave it to P.5.
-  *Done when:* each item is fixed, with a test where it is logic, and the owner has checked it.
+  8. Timeline: the date picker does not work. There is no calendar anywhere yet, only the arrows and "Today" (`shell/RangePicker.tsx`); the calendar is planned in P.5. Owner (Dec 26): build it with these fixes: a simple calendar to pick one day; week, month and Custom stay in P.5.
+  9. The dashboard's strip can be zoomed and dragged as on the Timeline tab (owner, Dec 26).
+  *Done when:* each item is fixed, with a test where it is logic, the spec says what changed (§9), and the owner has checked it.
 - [ ] **7.13 Release 0.7.0** (added in R.9, as 6.7).
   *Done when:* the checklist of `docs/RELEASE.md` is reported point by point.
 
