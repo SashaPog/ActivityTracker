@@ -70,3 +70,46 @@ input.cats-name {
   justify-content: flex-start;
   text-align: start;
 }
+
+.cats-cards {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+  gap: var(--space-3);
+  padding: var(--space-4) var(--space-6);
+}
+
+.cats-card {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  padding: var(--space-4);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-panel);
+  background: none;
+  color: var(--text);
+  text-align: start;
+}
+
+.cats-card:hover {
+  background: var(--hover);
+}
+
+.cats-card[aria-pressed="true"] {
+  background: var(--picked);
+}
+
+.cats-card b {
+  font-family: var(--font-display);
+  font-size: var(--font-size-number);
+}
+
+.cats-day {
+  min-width: 10em;
+}
+
+.cats-bar {
+  display: block;
+  height: var(--space-2);
+  border-radius: var(--radius-pill);
+  background: var(--track-strong);
+}

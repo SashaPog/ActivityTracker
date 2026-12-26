@@ -1,0 +1,108 @@
+import type {
+  CategoriesOverview,
+  CategoriesPage,
+  CategoryDay,
+  CategoryEntry,
+} from "../../api";
+import type { Picked } from "./entries";
+import { NEW_RULE, toDraft } from "./rules";
+import { categoryName, childrenOf, family } from "./tree";
+
+/** A top-level category, or what has none, or "Private time". */
+export type CardKey = number | "none" | "private";
+
+export interface Card {
+  key: CardKey;
+  name: string;
+  /** The category's color; the other two have none of their own. */
+  color: string | null;
+  ms: number;
+}
+
+/** The time of a card in a range or in one day of it. */
+export function cardMs(
+  of: CategoriesOverview | CategoryDay,
+  key: CardKey,
+): number {
+  if (key === "none") return of.uncategorized_ms;
+  if (key === "private") return of.private_ms;
+  return of.categories.find((c) => c.id === key)?.total_ms ?? 0;
+}
+
+/** The cards, the most time first; the last two only with time. */
+export function cards(
+  page: CategoriesPage,
+  overview: CategoriesOverview,
+): Card[] {
+  const roots: Card[] = childrenOf(page.categories, null).map((c) => ({
+    key: c.id,
+    name: c.name,
+    color: c.color,
+    ms: cardMs(overview, c.id),
+  }));
+  const extra = (["none", "private"] as const).map((key) => ({
+    key,
+    name: key === "none" ? "Uncategorized" : "Private time",
+    color: null,
+    ms: cardMs(overview, key),
+  }));
+  return [...roots, ...extra.filter((c) => c.ms > 0)].sort(
+    (a, b) => b.ms - a.ms,
+  );
+}
+
+/** What one category itself holds, under its name. */
+export interface Group {
+  id: CardKey;
+  name: string;
+  entries: CategoryEntry[];
+}
+
+const cardOf = (e: CategoryEntry): CardKey =>
+  e.kind === "private" ? "private" : (e.category ?? "none");
+
+/** The entries of a card by category: its own, then each child's. */
+export function groups(
+  page: CategoriesPage,
+  overview: CategoriesOverview,
+  key: CardKey,
+): Group[] {
+  const ids: CardKey[] =
+    typeof key === "number" ? family(page.categories, key) : [key];
+  return ids
+    .map((id) => ({
+      id,
+      name:
+        id === "private"
+          ? "Private time"
+          : categoryName(page.categories, id === "none" ? null : id),
+      entries: overview.entries.filter((e) => cardOf(e) === id),
+    }))
+    .filter((g) => g.entries.length > 0);
+}
+
+/** The names of the entries of a card with the most time. */
+export function topNames(found: Group[], count: number): string[] {
+  return found
+    .flatMap((g) => g.entries)
+    .sort((a, b) => b.ms - a.ms)
+    .slice(0, count)
+    .map((e) => e.name);
+}
+
+/** "Move…": the entry's own rule to change, or a new one for it. */
+export function moveDraft(
+  page: CategoriesPage,
+  picked: Picked,
+  category: number | null,
+) {
+  const own = page.rules.find(
+    (r) =>
+      r.match_type === picked.match_type &&
+      r.pattern.toLowerCase() === picked.pattern.toLowerCase() &&
+      r.title_contains === null,
+  );
+  return own === undefined
+    ? { ...NEW_RULE, ...picked, category }
+    : toDraft(own);
+}

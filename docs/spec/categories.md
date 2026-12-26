@@ -116,7 +116,7 @@ The genre YouTube gives a video (its category: "Music", "Gaming", "Education", �
 - **Category rules.** Condition `genre`, pattern = genre name, case-insensitive exact match, applied only when the URL has a genre. The order is in §5.3.2.
 - **Language.** If YouTube reports localized category names, rules match whatever text is stored. The rule test box (§9.5) shows a URL's stored genre, so users can see the exact text.
 
-### 9.5 Categories screen (planned)
+### 9.5 Categories screen
 
 Two parts (owner, Dec 22): **Overview** (opens first) shows where the time went; **Edit** holds the tree, the rules and Uncategorized.
 

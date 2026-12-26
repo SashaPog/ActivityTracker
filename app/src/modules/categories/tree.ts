@@ -6,7 +6,7 @@ export interface Placed {
   depth: number;
 }
 
-function childrenOf(all: Category[], parent: number | null): Category[] {
+export function childrenOf(all: Category[], parent: number | null): Category[] {
   return all.filter((c) => c.parent === parent);
 }
 

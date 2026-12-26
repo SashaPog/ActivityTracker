@@ -1,9 +1,14 @@
+import { use } from "react";
 import { categoriesUndo } from "../../api";
 import { useSave } from "../../settings/pageState";
+import { headerText } from "../../shell/header";
+import { RangeContext } from "../../shell/RangeContext";
+import { RangePicker } from "../../shell/RangePicker";
 
-export type Part = "tree" | "rules" | "uncategorized";
+export type Part = "overview" | "tree" | "rules" | "uncategorized";
 
 const PARTS: [Part, string][] = [
+  ["overview", "Overview"],
   ["tree", "Tree"],
   ["rules", "Rules"],
   ["uncategorized", "Uncategorized"],
@@ -18,13 +23,20 @@ export function CategoriesHeader(props: {
 }) {
   const { part, onPart, canUndo, onUndone } = props;
   const { error, save } = useSave();
+  const shown = use(RangeContext);
+  // Only the overview follows the dashboard's range.
+  const range = part === "overview" ? shown : null;
   return (
     <header className="topbar">
       <div className="topbar-title">
         <h1>Categories</h1>
+        {range && (
+          <div className="topbar-sub">{headerText(range.range).title}</div>
+        )}
         {error && <p className="error">{error}</p>}
       </div>
       <div className="topbar-controls">
+        {range && <RangePicker {...range} />}
         {canUndo && (
           <button
             type="button"

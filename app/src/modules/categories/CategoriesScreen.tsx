@@ -4,6 +4,7 @@ import "./categories.css";
 import type { CategoriesPage } from "../../api";
 import { CategoriesHeader, type Part } from "./CategoriesHeader";
 import { CategoryDialogs, type Open } from "./CategoryDialogs";
+import { OverviewPart } from "./OverviewPart";
 import { RulesList } from "./RulesList";
 import { RulesTest } from "./RulesTest";
 import { TreePart } from "./TreePart";
@@ -17,6 +18,8 @@ function PartView(props: {
   reload: () => void;
 }) {
   const { part, ...rest } = props;
+  if (part === "overview")
+    return <OverviewPart page={rest.page} show={rest.show} />;
   if (part === "tree") return <TreePart {...rest} />;
   if (part === "uncategorized")
     return <UncategorizedPart page={rest.page} show={rest.show} />;
@@ -31,7 +34,7 @@ function PartView(props: {
 /** What each piece of time was, and how useful it was (SPEC §9.5). */
 export function CategoriesScreen() {
   const { page, error, reload } = useCategories();
-  const [part, setPart] = useState<Part>("tree");
+  const [part, setPart] = useState<Part>("overview");
   const [open, setOpen] = useState<Open | null>(null);
   if (page === null)
     return error === null ? null : <p className="error">{error}</p>;

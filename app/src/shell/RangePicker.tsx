@@ -1,0 +1,70 @@
+import { isAtOrAfter, type RangeKind } from "../range";
+import type { HeaderRange } from "./header";
+import { icons } from "./icons";
+
+const KINDS: { kind: RangeKind; label: string }[] = [
+  { kind: "day", label: "Day" },
+  { kind: "week", label: "Week" },
+  { kind: "month", label: "Month" },
+];
+
+export interface RangeActions {
+  onKind: (k: RangeKind) => void;
+  /** Moves by one range: -1 for ◀, +1 for ▶. */
+  onStep: (delta: -1 | 1) => void;
+  onToday: () => void;
+}
+
+/** Day, week or month, the two arrows and "Today" (SPEC §9.1). */
+export function RangePicker(props: RangeActions & { range: HeaderRange }) {
+  const { range, onKind, onStep, onToday } = props;
+  const { kind, day, today } = range;
+  const atToday = today !== null && isAtOrAfter(day, kind, today);
+  return (
+    <>
+      <div className="segmented" role="group" aria-label="Range">
+        {KINDS.map(({ kind: k, label }) => (
+          <button
+            key={k}
+            type="button"
+            aria-pressed={k === kind}
+            onClick={() => {
+              onKind(k);
+            }}
+          >
+            {label}
+          </button>
+        ))}
+      </div>
+      <button
+        type="button"
+        className="control icon"
+        aria-label={`Previous ${kind}`}
+        onClick={() => {
+          onStep(-1);
+        }}
+      >
+        {icons.prev}
+      </button>
+      <button
+        type="button"
+        className="control icon"
+        aria-label={`Next ${kind}`}
+        disabled={atToday}
+        onClick={() => {
+          onStep(1);
+        }}
+      >
+        {icons.next}
+      </button>
+      <button
+        type="button"
+        className="control"
+        disabled={atToday}
+        onClick={onToday}
+      >
+        Today
+      </button>
+    </>
+  );
+}

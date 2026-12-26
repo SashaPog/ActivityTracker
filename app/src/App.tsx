@@ -9,6 +9,7 @@ import { MANIFESTS } from "./modules";
 import type { Screen } from "./shell/manifest";
 import { ModulesProvider } from "./shell/ModulesContext";
 import { Nav } from "./shell/Nav";
+import { RangeContext, type ShownRange } from "./shell/RangeContext";
 import { TopBar } from "./shell/TopBar";
 import { useDetailLevel, useKeepUnlocked } from "./shell/usePin";
 import { RuleRequestContext, useRuleRequest } from "./shell/useRuleRequest";
@@ -76,6 +77,18 @@ function App() {
     };
   }, []);
 
+  const shown: ShownRange | null =
+    day === null
+      ? null
+      : {
+          range: { kind, day, today, dayStartHour },
+          onKind: setKind,
+          onStep: (delta) => {
+            setDay(shiftDay(day, kind, delta));
+          },
+          onToday: () => void loadToday(true, () => false),
+        };
+
   return (
     <ModulesProvider>
       <div className="shell">
@@ -92,18 +105,8 @@ function App() {
               }
               level={level}
               header={(now) =>
-                day && (
-                  <TopBar
-                    range={{ kind, day, today, dayStartHour }}
-                    level={level}
-                    now={now}
-                    onKind={setKind}
-                    onStep={(delta) => {
-                      setDay(shiftDay(day, kind, delta));
-                    }}
-                    onToday={() => void loadToday(true, () => false)}
-                    onLevel={choose}
-                  />
+                shown && (
+                  <TopBar {...shown} level={level} now={now} onLevel={choose} />
                 )
               }
               onOpenDay={(d) => {
@@ -114,7 +117,9 @@ function App() {
           )}
           {screen === "settings" && <SettingsScreen />}
           <RuleRequestContext value={waiting}>
-            <ModuleScreen screen={screen} />
+            <RangeContext value={shown}>
+              <ModuleScreen screen={screen} />
+            </RangeContext>
           </RuleRequestContext>
           {prompt}
         </div>

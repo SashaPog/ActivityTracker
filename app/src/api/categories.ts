@@ -5,6 +5,8 @@ import type {
   CategoryEntry,
   CategoryPreview,
   CategoryRuleTest,
+  CategoriesOverview,
+  RangeArg,
 } from "./generated";
 
 /** The tree, the rules, the level names and what else the screen shows. */
@@ -31,6 +33,13 @@ export function categoriesUndo(): Promise<boolean> {
 /** Recorded apps and sites that hold `text`, the most time first. */
 export function categoriesSearch(text: string): Promise<CategoryEntry[]> {
   return call("categories_search", { text });
+}
+
+/** Time by category in a range, and what each holds. */
+export function categoriesOverview(
+  range: RangeArg,
+): Promise<CategoriesOverview> {
+  return call("categories_overview", { range });
 }
 
 /** Apps and sites with no category, the most time first. */

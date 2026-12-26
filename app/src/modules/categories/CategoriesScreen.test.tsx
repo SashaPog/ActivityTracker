@@ -64,9 +64,14 @@ afterEach(() => {
   vi.clearAllMocks();
 });
 
+const openTree = async () => {
+  fireEvent.click(await screen.findByText("Tree", { selector: "button" }));
+};
+
 describe("CategoriesScreen", () => {
   it("asks where the time goes and shows what moves before deleting", async () => {
     render(<CategoriesScreen />);
+    await openTree();
     fireEvent.click(await screen.findByLabelText("Delete Programming"));
     expect(mocks.categoriesChange).not.toHaveBeenCalled();
     await screen.findByText(/Programming \(Focus work\) → Work/);
@@ -80,6 +85,7 @@ describe("CategoriesScreen", () => {
 
   it("adds a category inside another, and renames a level", async () => {
     render(<CategoriesScreen />);
+    await openTree();
     fireEvent.click(await screen.findByLabelText("Add inside Work"));
     fireEvent.change(screen.getByLabelText("Name"), {
       target: { value: "Writing" },
