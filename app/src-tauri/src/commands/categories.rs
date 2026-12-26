@@ -301,6 +301,8 @@ mod tests {
         conn.execute_batch(
             "INSERT INTO sites (id, domain) VALUES (1, 'youtube.com'); \
              INSERT INTO genres (id, name) VALUES (1, 'Music'); \
+             INSERT INTO category_rules (match_type, pattern, category_id) \
+                 VALUES ('genre', 'Music', 9); \
              INSERT INTO urls (id, site_id, url, genre_id) \
                  VALUES (1, 1, 'https://youtube.com/watch?v=x', 1);",
         )

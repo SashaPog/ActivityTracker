@@ -6,7 +6,7 @@ import type {
 } from "../../api";
 import { categoryName } from "./tree";
 
-export const MATCH_LABELS: Record<CategoryMatch, string> = {
+const MATCH_LABELS: Record<CategoryMatch, string> = {
   app: "App",
   domain: "Site",
   url_prefix: "Address starts with",
@@ -14,6 +14,16 @@ export const MATCH_LABELS: Record<CategoryMatch, string> = {
   genre: "Genre",
   app_kind: "App kind",
 };
+
+/**
+ * What a rule can be made to look at. Genre is not offered while genres are
+ * switched off (task P.6); a rule that has it keeps it.
+ */
+export function matchChoices(current: CategoryMatch): [string, string][] {
+  return Object.entries(MATCH_LABELS).filter(
+    ([type]) => type !== "genre" || current === "genre",
+  );
+}
 
 export const PATTERN_HINTS: Record<CategoryMatch, string> = {
   app: "code.exe",

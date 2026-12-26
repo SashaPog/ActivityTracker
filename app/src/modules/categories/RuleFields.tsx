@@ -4,7 +4,7 @@ import type {
   CategoryRuleDraft,
 } from "../../api";
 import { CategorySelect, LevelSelect } from "./CategoryFields";
-import { MATCH_LABELS, PATTERN_HINTS } from "./rules";
+import { matchChoices, PATTERN_HINTS } from "./rules";
 
 interface Fields {
   rule: CategoryRuleDraft;
@@ -24,7 +24,7 @@ export function ConditionFields({ rule, onChange }: Fields) {
             onChange({ match_type: e.target.value as CategoryMatch });
           }}
         >
-          {Object.entries(MATCH_LABELS).map(([type, label]) => (
+          {matchChoices(rule.match_type).map(([type, label]) => (
             <option key={type} value={type}>
               {label}
             </option>
