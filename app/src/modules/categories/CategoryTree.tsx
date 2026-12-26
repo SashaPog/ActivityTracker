@@ -5,6 +5,7 @@ import { canMove, placed } from "./tree";
 
 export interface TreeActions {
   onAdd: (parent: number | null) => void;
+  onDefaultColors: () => void;
   onEdit: (category: Category) => void;
   onDelete: (category: Category) => void;
   onMove: (id: number, parent: number | null) => void;
@@ -129,15 +130,24 @@ export function CategoryTree({
     <section className="card settings-card" aria-label="Categories">
       <div className="cats-head">
         <h2 {...top}>Categories</h2>
-        <button
-          type="button"
-          className="control"
-          onClick={() => {
-            actions.onAdd(null);
-          }}
-        >
-          New category
-        </button>
+        <span className="settings-inline">
+          <button
+            type="button"
+            className="control"
+            onClick={actions.onDefaultColors}
+          >
+            Default colors
+          </button>
+          <button
+            type="button"
+            className="control"
+            onClick={() => {
+              actions.onAdd(null);
+            }}
+          >
+            New category
+          </button>
+        </span>
       </div>
       <ul className="cats-list">
         {placed(page.categories).map(({ category, depth }) => (

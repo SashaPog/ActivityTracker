@@ -39,6 +39,9 @@ export function TreePart(props: {
           onAdd: (parent) => {
             show(newCategory(page, parent));
           },
+          onDefaultColors: () => {
+            save(categoriesChange({ kind: "reset_colors" }), reload);
+          },
           onEdit: (c) => {
             show({ box: "category", id: c.id, start: c });
           },

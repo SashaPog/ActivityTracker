@@ -126,3 +126,22 @@ export function moveDraft(
     ? { ...NEW_RULE, ...picked, category }
     : toDraft(own);
 }
+
+const KINDS = [
+  ["app", "Apps"],
+  ["site", "Sites"],
+  ["alias", "Aliases"],
+  ["private", ""],
+] as const;
+
+/**
+ * A group's entries under their headings: apart by kind where nothing sorted
+ * them yet, else one list without a heading.
+ */
+export function byKind(group: Group): [string, CategoryEntry[]][] {
+  if (group.id !== "none") return [["", group.entries]];
+  return KINDS.map(([kind, title]): [string, CategoryEntry[]] => [
+    title,
+    group.entries.filter((e) => e.kind === kind),
+  ]).filter(([, entries]) => entries.length > 0);
+}

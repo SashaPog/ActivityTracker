@@ -60,6 +60,31 @@ pub enum Change {
         id: i64,
         others: Vec<i64>,
     },
+    /// The seeded categories take their first colors again.
+    ResetColors,
+}
+
+/// The seeded categories' colors (migration 007), by id.
+const DEFAULT_COLORS: [(i64, &str); 11] = [
+    (1, "#8b5cf6"),
+    (2, "#a78bfa"),
+    (3, "#c4b5fd"),
+    (4, "#a3e635"),
+    (5, "#16a34a"),
+    (6, "#f472b6"),
+    (7, "#fb7185"),
+    (8, "#e879f9"),
+    (9, "#f9a8d4"),
+    (10, "#ef4444"),
+    (11, "#b08968"),
+];
+
+fn reset_colors(categories: &mut [Category]) {
+    for category in categories {
+        if let Some((_, color)) = DEFAULT_COLORS.iter().find(|d| d.0 == category.id.0) {
+            category.color = (*color).to_owned();
+        }
+    }
 }
 
 fn invalid(key: &'static str, reason: &'static str) -> tracker_store::StoreError {
@@ -132,6 +157,10 @@ impl Tree {
             Change::SaveRules(drafts) => drafts.iter().try_for_each(|d| self.save_rule(d, allow)),
             Change::DeleteRule(id) => self.delete_rule(*id),
             Change::MoveRuleUp { id, others } => self.move_rule_up(*id, others),
+            Change::ResetColors => {
+                reset_colors(&mut self.categories);
+                Ok(())
+            }
         }
     }
 

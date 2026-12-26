@@ -2,7 +2,7 @@ import type { CSSProperties } from "react";
 import type { CategoriesOverview, CategoriesPage } from "../../api";
 import { formatDuration } from "../../format";
 import type { Open } from "./CategoryDialogs";
-import { cards, groups, type CardKey, type Group } from "./overview";
+import { byKind, cards, groups, type CardKey, type Group } from "./overview";
 import { OverviewEntry } from "./OverviewEntry";
 import { PerDay } from "./PerDay";
 import { NEW_RULE } from "./rules";
@@ -28,16 +28,21 @@ function GroupBox(props: {
       {group.entries.length === 0 && (
         <p className="settings-note">Nothing in this period.</p>
       )}
-      <ul className="cats-list">
-        {group.entries.map((entry) => (
-          <OverviewEntry
-            key={`${entry.kind} ${entry.name}`}
-            entry={entry}
-            page={page}
-            show={show}
-          />
-        ))}
-      </ul>
+      {byKind(group).map(([title, entries]) => (
+        <div key={title}>
+          {title && <h3>{title}</h3>}
+          <ul className="cats-list">
+            {entries.map((entry) => (
+              <OverviewEntry
+                key={`${entry.kind} ${entry.value} ${entry.name}`}
+                entry={entry}
+                page={page}
+                show={show}
+              />
+            ))}
+          </ul>
+        </div>
+      ))}
     </details>
   );
 }

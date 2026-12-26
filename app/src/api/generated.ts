@@ -159,7 +159,7 @@ export type CategoryAlias = { id: number, name: string, category: number | null,
 /**
  * A change to the tree or the rules.
  */
-export type CategoryChange = { "kind": "add_category", parent: number | null, name: string, color: string, productivity: number, } | { "kind": "edit_category", id: number, name: string, color: string, productivity: number, } | { "kind": "move_category", id: number, parent: number | null, index: number, } | { "kind": "delete_category", id: number, to: number | null, } | { "kind": "save_rule", rule: CategoryRuleDraft, } | { "kind": "save_rules", rules: Array<CategoryRuleDraft>, } | { "kind": "delete_rule", id: number, } | { "kind": "move_rule_up", id: number, others: number[], };
+export type CategoryChange = { "kind": "add_category", parent: number | null, name: string, color: string, productivity: number, } | { "kind": "edit_category", id: number, name: string, color: string, productivity: number, } | { "kind": "move_category", id: number, parent: number | null, index: number, } | { "kind": "delete_category", id: number, to: number | null, } | { "kind": "save_rule", rule: CategoryRuleDraft, } | { "kind": "save_rules", rules: Array<CategoryRuleDraft>, } | { "kind": "delete_rule", id: number, } | { "kind": "move_rule_up", id: number, others: number[], } | { "kind": "reset_colors" };
 
 /**
  * A rule that loses against one that says otherwise.

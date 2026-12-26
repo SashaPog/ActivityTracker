@@ -137,6 +137,7 @@ pub enum ChangeArg {
         #[cfg_attr(test, ts(type = "number[]"))]
         others: Vec<i64>,
     },
+    ResetColors,
 }
 
 impl From<ChangeArg> for Change {
@@ -179,6 +180,7 @@ impl From<ChangeArg> for Change {
             }
             ChangeArg::DeleteRule { id } => Self::DeleteRule(id),
             ChangeArg::MoveRuleUp { id, others } => Self::MoveRuleUp { id, others },
+            ChangeArg::ResetColors => Self::ResetColors,
         }
     }
 }

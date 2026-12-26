@@ -4,7 +4,7 @@ import type {
   CategoriesPage,
   CategoryEntry,
 } from "../../api";
-import { cards, groups, moveDraft, topNames } from "./overview";
+import { byKind, cards, groups, moveDraft, topNames } from "./overview";
 
 const cat = (id: number, parent: number | null, name: string) => ({
   id,
@@ -76,6 +76,13 @@ describe("categories overview", () => {
       ["Work", 1],
       ["Programming", 0],
     ]);
+  });
+
+  it("sets apart what nothing sorted yet, by kind", () => {
+    const site = { ...entry("d", null, 5), kind: "site" as const };
+    const mixed = { ...overview, entries: [entry("c", null, 10), site] };
+    const [none] = groups(page, mixed, "none");
+    expect(byKind(none).map(([title]) => title)).toEqual(["Apps", "Sites"]);
   });
 
   it("moves by the entry's own rule where it has one", () => {

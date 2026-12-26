@@ -141,3 +141,15 @@ fn categories_move_in_order_and_never_into_themselves() {
     let ids: Vec<i64> = children.iter().map(|c| c.1.0).collect();
     assert_eq!(ids, [7, 2, 3]);
 }
+
+/// The list in `change.rs` says what the migrations seed.
+#[test]
+fn default_colors_bring_the_seeded_ones_back() {
+    let seeds = seeded();
+    let mut tree = seeded();
+    for category in &mut tree.categories {
+        category.color = "#000000".into();
+    }
+    apply(&mut tree, Change::ResetColors).expect("reset");
+    assert_eq!(tree.categories, seeds.categories);
+}
