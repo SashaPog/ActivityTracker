@@ -41,6 +41,8 @@ pub struct Tab {
     pub url: String,
     pub title: String,
     pub audible: bool,
+    /// YouTube's category of the video shown, if the extension says one.
+    pub genre: Option<String>,
     /// App time it arrived.
     pub received_ms: i64,
 }
@@ -111,6 +113,7 @@ impl Instance {
                 url,
                 title,
                 audible,
+                genre,
                 ..
             } => {
                 self.last = Some(Last::Tab(Tab {
@@ -118,6 +121,7 @@ impl Instance {
                     url: url.clone(),
                     title: title.clone(),
                     audible: *audible,
+                    genre: genre.clone(),
                     received_ms: at_ms,
                 }));
             }

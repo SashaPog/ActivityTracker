@@ -23,6 +23,8 @@ pub const MAX_FRAME: usize = 1024 * 1024;
 /// characters), and a list of tabs to this many: it is data from outside, and
 /// the strings reach the database.
 pub const MAX_TITLE_CHARS: usize = 512;
+/// A YouTube category name.
+const MAX_GENRE_CHARS: usize = 64;
 pub const MAX_URL_CHARS: usize = 2048;
 pub const MAX_AUDIBLE_TABS: usize = 256;
 
@@ -167,10 +169,17 @@ fn cut(s: &mut String, max: usize) {
     }
 }
 
+fn cut_genre(genre: &mut Option<String>) {
+    if let Some(genre) = genre {
+        cut(genre, MAX_GENRE_CHARS);
+    }
+}
+
 impl AudibleTab {
     fn limited(mut self) -> Self {
         cut(&mut self.url, MAX_URL_CHARS);
         cut(&mut self.title, MAX_TITLE_CHARS);
+        cut_genre(&mut self.genre);
         self
     }
 }
@@ -188,8 +197,9 @@ impl ExtMessage {
                 mut url,
                 mut title,
                 audible,
-                genre,
+                mut genre,
             } => {
+                cut_genre(&mut genre);
                 cut(&mut url, MAX_URL_CHARS);
                 cut(&mut title, MAX_TITLE_CHARS);
                 ExtMessage::Tab {

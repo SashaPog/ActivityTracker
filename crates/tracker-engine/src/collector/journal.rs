@@ -208,6 +208,10 @@ mod tests {
             unreachable!("the journal looks up no names")
         }
 
+        fn url_genre(&mut self, _: UrlId, _: &str) -> Result<()> {
+            unreachable!("the journal looks up no names")
+        }
+
         fn write_segments(&mut self, segs: &[Segment]) -> Result<Vec<SegmentId>> {
             if self.fail {
                 return Err(tracker_base::Error::Invariant("disk full".into()).into());

@@ -95,7 +95,7 @@ CREATE INDEX seg_site   ON segments(site_id, start_ms);
 CREATE TABLE settings (key TEXT PRIMARY KEY, value TEXT NOT NULL);   -- JSON values
 ```
 
-Planned migration (page genre, §7.6):
+Migration 006 (page genre, §7.6):
 
 ```sql
 CREATE TABLE genres (id INTEGER PRIMARY KEY, name TEXT NOT NULL UNIQUE);  -- as the site reports it, e.g. 'Music'

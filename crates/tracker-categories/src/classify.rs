@@ -4,6 +4,7 @@
 
 use std::collections::HashMap;
 
+use rusqlite::types::FromSql;
 use rusqlite::{Connection, TransactionBehavior, params};
 use tracker_base::model::CategoryId;
 use tracker_store::Result;
@@ -37,6 +38,7 @@ impl From<&Outcome> for Stored {
 /// Every stored activity with what rules look at. Only what the privacy gate
 /// stored has one.
 pub fn stored_subjects(conn: &Connection) -> Result<Vec<(i64, Subject)>> {
+    let mut genres = activity_genres(conn)?;
     let subjects = stored_activities(conn)?.into_iter();
     Ok(subjects
         .map(|(id, names, kind)| {
@@ -46,11 +48,29 @@ pub fn stored_subjects(conn: &Connection) -> Result<Vec<(i64, Subject)>> {
                 title: names.title,
                 host: names.host,
                 url: names.url,
-                genre: None,
+                genre: genres.remove(&id),
             };
             (id, subject)
         })
         .collect())
+}
+
+/// The genre of each activity whose address has one.
+fn activity_genres(conn: &Connection) -> Result<HashMap<i64, String>> {
+    by_id(
+        conn,
+        "SELECT a.id, g.name FROM activities a \
+         JOIN urls u ON u.id = a.url_id JOIN genres g ON g.id = u.genre_id",
+    )
+}
+
+/// The rows of a query of an id and a value, by the id.
+pub(crate) fn by_id<T: FromSql>(conn: &Connection, sql: &str) -> Result<HashMap<i64, T>> {
+    let rows = conn
+        .prepare_cached(sql)?
+        .query_map([], |r| Ok((r.get(0)?, r.get(1)?)))?
+        .collect::<rusqlite::Result<_>>()?;
+    Ok(rows)
 }
 
 pub(crate) fn stored_outcomes(conn: &Connection) -> Result<HashMap<i64, Stored>> {

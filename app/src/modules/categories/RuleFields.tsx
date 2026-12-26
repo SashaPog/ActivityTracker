@@ -24,14 +24,11 @@ export function ConditionFields({ rule, onChange }: Fields) {
             onChange({ match_type: e.target.value as CategoryMatch });
           }}
         >
-          {Object.entries(MATCH_LABELS)
-            // Genres come with task 7.10.
-            .filter(([type]) => type !== "genre")
-            .map(([type, label]) => (
-              <option key={type} value={type}>
-                {label}
-              </option>
-            ))}
+          {Object.entries(MATCH_LABELS).map(([type, label]) => (
+            <option key={type} value={type}>
+              {label}
+            </option>
+          ))}
         </select>
       </label>
       <label className="settings-field">

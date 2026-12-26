@@ -218,6 +218,8 @@ pub struct RuleTestDto {
     pub winner: Option<i64>,
     #[cfg_attr(test, ts(type = "number[]"))]
     pub others: Vec<i64>,
+    /// Stored for the address typed (SPEC §7.6).
+    pub genre: Option<String>,
 }
 
 impl From<&Outcome> for RuleTestDto {
@@ -227,6 +229,7 @@ impl From<&Outcome> for RuleTestDto {
             productivity: o.productivity.level(),
             winner: o.winner,
             others: o.others.clone(),
+            genre: None,
         }
     }
 }

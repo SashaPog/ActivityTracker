@@ -206,7 +206,11 @@ export type CategoryRuleDraft = { id: number | null, match_type: CategoryMatch, 
 /**
  * What the test box shows.
  */
-export type CategoryRuleTest = { category: number | null, productivity: number, winner: number | null, others: number[], };
+export type CategoryRuleTest = { category: number | null, productivity: number, winner: number | null, others: number[], 
+/**
+ * Stored for the address typed (SPEC §7.6).
+ */
+genre: string | null, };
 
 /**
  * A category and a productivity level.

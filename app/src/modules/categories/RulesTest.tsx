@@ -30,6 +30,9 @@ function Result({
           {category} · {level}
         </b>
       </p>
+      {result.genre !== null && (
+        <p className="settings-note">YouTube calls it: {result.genre}</p>
+      )}
       {others.length > 0 && (
         <>
           <p className="settings-note">Also matches:</p>

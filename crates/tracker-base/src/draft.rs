@@ -22,6 +22,8 @@ pub struct Names<'a> {
     /// Of the tab or window; empty when there is none to store.
     pub title: Cow<'a, str>,
     pub url: Option<Cow<'a, str>>,
+    /// Of the video at `url` (SPEC §7.6).
+    pub genre: Option<Cow<'a, str>>,
     /// An incognito window: the gate lets only the app through.
     pub incognito: bool,
 }
@@ -40,6 +42,7 @@ impl<'a> Names<'a> {
                 &w.title
             }),
             url: None,
+            genre: None,
             incognito: false,
         }
     }
@@ -52,6 +55,7 @@ impl<'a> Names<'a> {
             description: self.description.clone(),
             title: Cow::Owned(self.title.to_string()),
             url: self.url.as_ref().map(|u| Cow::Owned(u.to_string())),
+            genre: self.genre.as_ref().map(|u| Cow::Owned(u.to_string())),
             incognito: self.incognito,
         }
     }

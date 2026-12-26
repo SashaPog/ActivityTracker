@@ -4,6 +4,7 @@
 // this is rebuilt by `connect` and the app's `resync`.
 
 import { BACKOFF_MIN_MS } from "./protocol.js";
+import { Genres } from "./genres.js";
 import { VideoPages } from "./videoPages.js";
 
 export const session = {
@@ -22,6 +23,7 @@ export const session = {
   /** The app said it is switched off (the Browser module), until it is back. */
   switchedOff: false,
   videoPages: new VideoPages(),
+  genres: new Genres(),
   /** The last focus report sent on this port (`reportKey`). */
   /** @type {string | null} */
   lastReport: null,

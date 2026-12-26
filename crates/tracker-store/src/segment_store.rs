@@ -32,6 +32,8 @@ pub trait SegmentStore {
     fn title_id(&mut self, text: &str) -> Result<TitleId>;
     /// Ids of a site and, if given, a normalized URL on it (SPEC §5.1).
     fn url_ids(&mut self, site: &str, url: Option<&str>) -> Result<(SiteId, Option<UrlId>)>;
+    /// The video at `url` has this genre (SPEC §7.6).
+    fn url_genre(&mut self, url: UrlId, genre: &str) -> Result<()>;
     /// Writes `segs` in one transaction: a segment with an id has its end
     /// updated, one without is inserted. Returns their ids in order; on error
     /// nothing is written.
@@ -90,6 +92,10 @@ impl SegmentStore for Connection {
             .map(|u| repo::upsert_url(self, site_id, u))
             .transpose()?;
         Ok((site_id, url_id))
+    }
+
+    fn url_genre(&mut self, url: UrlId, genre: &str) -> Result<()> {
+        repo::set_url_genre(self, url, genre)
     }
 
     fn write_segments(&mut self, segs: &[Segment]) -> Result<Vec<SegmentId>> {

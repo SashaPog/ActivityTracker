@@ -95,7 +95,8 @@ export function focusReport(win, tab, popupOpen, now) {
 export function reportKey(msg) {
   if (!msg) return null;
   if (msg.t !== "tab") return msg.t;
-  return [msg.window_id, msg.tab_id, msg.url, msg.title].join("\u0000");
+  const genre = "genre" in msg ? msg.genre : "";
+  return [msg.window_id, msg.tab_id, msg.url, msg.title, genre].join("\u0000");
 }
 
 /**

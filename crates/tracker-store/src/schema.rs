@@ -20,6 +20,7 @@ const MIGRATIONS: &[&str] = &[
     include_str!("migrations/003_segment_end_index.sql"),
     include_str!("migrations/004_privacy.sql"),
     include_str!("migrations/005_categories.sql"),
+    include_str!("migrations/006_genres.sql"),
 ];
 
 /// The schema version this build migrates to.
@@ -205,7 +206,8 @@ mod tests {
             assert_eq!(count("SELECT count(*) FROM segments WHERE app_id = 1"), 1);
             assert_eq!(count("SELECT count(*) FROM aliases"), 1);
             assert_eq!(count("SELECT count(*) FROM categories"), 11);
-            assert_eq!(count("SELECT count(*) FROM category_rules"), 12);
+            // With the genre rule that 006 adds.
+            assert_eq!(count("SELECT count(*) FROM category_rules"), 13);
             assert_eq!(count("SELECT count(*) FROM activity_categories"), 0);
         }
     }

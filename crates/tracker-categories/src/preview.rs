@@ -9,6 +9,7 @@ use tracker_base::web::url::QueryAllowlist;
 use tracker_store::Result;
 
 use crate::change::Change;
+use crate::classify::by_id;
 use crate::classify::{Stored, stored_outcomes, stored_subjects};
 use crate::model::Productivity;
 use crate::tree::Tree;
@@ -33,14 +34,11 @@ pub struct Preview {
 
 /// Time of the `main` layer of each activity, over all history.
 fn activity_times(conn: &Connection) -> Result<HashMap<i64, i64>> {
-    let rows = conn
-        .prepare_cached(
-            "SELECT activity_id, sum(end_ms - start_ms) FROM segments \
-             WHERE layer = 'main' AND activity_id IS NOT NULL GROUP BY activity_id",
-        )?
-        .query_map([], |r| Ok((r.get(0)?, r.get(1)?)))?
-        .collect::<rusqlite::Result<_>>()?;
-    Ok(rows)
+    by_id(
+        conn,
+        "SELECT activity_id, sum(end_ms - start_ms) FROM segments \
+         WHERE layer = 'main' AND activity_id IS NOT NULL GROUP BY activity_id",
+    )
 }
 
 /// Time of each alias's category, which its segments take (SPEC §5.3.1).

@@ -6,6 +6,7 @@
 
 mod activities;
 mod apps;
+mod genres;
 mod names;
 mod privacy;
 mod segments;
@@ -15,6 +16,7 @@ pub use apps::{
     AppInfo, idle_rules, idle_rules_of, list_apps, refresh_auto_kinds, set_app_idle, set_app_kind,
     set_display_name_if_missing, upsert_app,
 };
+pub use genres::set_url_genre;
 pub use names::{upsert_site, upsert_title, upsert_url};
 pub use privacy::{
     Found, NewRule, PastChange, RuleInput, add_rule, alias_id, aliases, change_past, checked_rule,

@@ -9,7 +9,7 @@ use dto::{CategoryAliasDto, CategoryDayDto, CategoryDto, CategoryRuleDto, Confli
 
 use jiff::Timestamp;
 use jiff::tz::TimeZone;
-use rusqlite::Connection;
+use rusqlite::{Connection, OptionalExtension};
 use tauri::{AppHandle, Manager};
 use tracker_base::model::{AliasId, AppKind, CategoryId};
 use tracker_base::modules::ModuleId;
@@ -247,12 +247,30 @@ fn subject_of(text: &str, allow: &QueryAllowlist) -> Subject {
     subject
 }
 
-/// The test box of the rules. It reads only the rules, never the history, so
-/// it can't show a Hidden name.
+/// The genre stored for an address that was typed. Never of a Hidden one.
+fn stored_genre(conn: &Connection, url: &str) -> CmdResult<Option<String>> {
+    let sql = "SELECT g.name FROM urls u JOIN genres g ON g.id = u.genre_id \
+         WHERE u.url = ?1 AND NOT EXISTS (SELECT 1 FROM activities a \
+             JOIN hidden_activities h ON h.activity_id = a.id WHERE a.url_id = u.id)";
+    let mut stmt = conn
+        .prepare_cached(sql)
+        .map_err(tracker_store::StoreError::from)?;
+    let found = stmt.query_row([url], |r| r.get(0)).optional();
+    Ok(found.map_err(tracker_store::StoreError::from)?)
+}
+
+/// The test box of the rules. Of the history it reads only the genre of the
+/// address typed, so it can't show a Hidden name.
 fn test_rules(conn: &Connection, text: &str) -> CmdResult<RuleTestDto> {
-    let subject = subject_of(text, &allow(conn)?);
+    let mut subject = subject_of(text, &allow(conn)?);
+    if let Some(url) = &subject.url {
+        subject.genre = stored_genre(conn, url)?;
+    }
     let outcome = Tree::load(conn)?.matcher().resolve(&subject);
-    Ok(RuleTestDto::from(&outcome))
+    Ok(RuleTestDto {
+        genre: subject.genre,
+        ..RuleTestDto::from(&outcome)
+    })
 }
 
 #[tauri::command]
@@ -275,6 +293,23 @@ mod tests {
         let title = got("a plain title");
         assert_eq!(title.category, None);
         assert_eq!(title.productivity, Productivity::Neutral.level());
+    }
+
+    #[test]
+    fn the_test_box_knows_the_genre_of_a_stored_address() {
+        let conn = tracker_store::open_in_memory().expect("db");
+        conn.execute_batch(
+            "INSERT INTO sites (id, domain) VALUES (1, 'youtube.com'); \
+             INSERT INTO genres (id, name) VALUES (1, 'Music'); \
+             INSERT INTO urls (id, site_id, url, genre_id) \
+                 VALUES (1, 1, 'https://youtube.com/watch?v=x', 1);",
+        )
+        .expect("fixture");
+        let got = test_rules(&conn, "youtube.com/watch?v=x").expect("test");
+        assert_eq!(
+            (got.genre.as_deref(), got.category),
+            (Some("Music"), Some(9))
+        );
     }
 
     #[test]

@@ -97,6 +97,7 @@ impl<'a> Cleared<'a> {
     fn bare(mut self) -> Self {
         self.names.title = "".into();
         self.names.url = None;
+        self.names.genre = None;
         self.marks.hidden = None;
         self
     }

@@ -66,6 +66,10 @@ impl SegmentStore for Store {
         self.db.url_ids(site, url)
     }
 
+    fn url_genre(&mut self, url: UrlId, genre: &str) -> Result<()> {
+        self.db.url_genre(url, genre)
+    }
+
     fn write_segments(&mut self, segs: &[Segment]) -> Result<Vec<SegmentId>> {
         self.db.write_segments(segs)
     }

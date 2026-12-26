@@ -30,7 +30,9 @@ export async function sendActiveTab(onlyChanges = false) {
       win.type === "devtools"
         ? []
         : await chrome.tabs.query({ active: true, windowId: win.id });
-    const msg = focusReport(win, tab ?? null, session.popups > 0, Date.now());
+    const msg = session.genres.tagReport(
+      focusReport(win, tab ?? null, session.popups > 0, Date.now()),
+    );
     const key = reportKey(msg);
     if (!msg || (onlyChanges && key === session.lastReport)) return;
     session.lastReport = key;
@@ -58,6 +60,7 @@ export async function sendAudible() {
       if (tab) tabs.push(tab);
     }
     const msg = audibleMessage(tabs, videoTabs);
+    msg.tabs = msg.tabs.map((t) => session.genres.tag(t));
     const key = JSON.stringify(msg.tabs);
     if (!session.port || key === session.lastAudible) return;
     session.lastAudible = key;
