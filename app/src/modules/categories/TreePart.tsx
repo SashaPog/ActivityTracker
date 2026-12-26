@@ -2,7 +2,9 @@ import { categoriesChange, type CategoriesPage } from "../../api";
 import { useSave } from "../../settings/pageState";
 import type { Open } from "./CategoryDialogs";
 import { CategoryTree } from "./CategoryTree";
+import { DragSources } from "./DragSources";
 import { LevelsCard } from "./LevelsCard";
+import { NEW_RULE } from "./rules";
 
 const NEUTRAL = 2;
 
@@ -43,6 +45,10 @@ export function TreePart(props: {
           onDelete: (category) => {
             show({ box: "delete", category });
           },
+          onDropRule: (picked, category) => {
+            const start = { ...NEW_RULE, ...picked, category };
+            show({ box: "rule", start });
+          },
           onMove: (id, parent) => {
             save(
               categoriesChange({
@@ -54,6 +60,12 @@ export function TreePart(props: {
               reload,
             );
           },
+        }}
+      />
+      <DragSources
+        page={page}
+        onPick={(picked) => {
+          show({ box: "rule", start: { ...NEW_RULE, ...picked } });
         }}
       />
       <LevelsCard levels={page.levels} onChanged={reload} />

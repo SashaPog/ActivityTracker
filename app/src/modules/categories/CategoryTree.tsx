@@ -1,5 +1,6 @@
 import { useState, type DragEvent } from "react";
 import type { CategoriesPage, Category } from "../../api";
+import { DRAGGED_ENTRY, type Picked } from "./entries";
 import { canMove, placed } from "./tree";
 
 export interface TreeActions {
@@ -7,22 +8,43 @@ export interface TreeActions {
   onEdit: (category: Category) => void;
   onDelete: (category: Category) => void;
   onMove: (id: number, parent: number | null) => void;
+  /** An app, a site or a page was dropped on a category. */
+  onDropRule: (picked: Picked, category: number) => void;
 }
 
 /** The type of the drag data: the id of a dragged category. */
 const DRAGGED = "application/x-category";
 
-/** The props that let a dragged category be dropped into `parent`. */
+/** What was dropped on `parent`: a category to move, or an entry. */
+function drop(
+  e: DragEvent,
+  categories: Category[],
+  actions: TreeActions,
+  parent: number | null,
+) {
+  const entry = e.dataTransfer.getData(DRAGGED_ENTRY);
+  if (entry !== "") {
+    if (parent !== null)
+      actions.onDropRule(JSON.parse(entry) as Picked, parent);
+    return;
+  }
+  const id = Number(e.dataTransfer.getData(DRAGGED));
+  if (canMove(categories, id, parent)) actions.onMove(id, parent);
+}
+
+/** The props that let something be dropped into `parent`. */
 function useDrop(
   categories: Category[],
-  onMove: TreeActions["onMove"],
+  actions: TreeActions,
   parent: number | null,
 ) {
   const [over, setOver] = useState(false);
+  const takes = (type: string) =>
+    type === DRAGGED || (type === DRAGGED_ENTRY && parent !== null);
   return {
     "data-over": over || undefined,
     onDragOver: (e: DragEvent) => {
-      if (!e.dataTransfer.types.includes(DRAGGED)) return;
+      if (!e.dataTransfer.types.some(takes)) return;
       e.preventDefault();
       setOver(true);
     },
@@ -32,8 +54,7 @@ function useDrop(
     onDrop: (e: DragEvent) => {
       e.preventDefault();
       setOver(false);
-      const id = Number(e.dataTransfer.getData(DRAGGED));
-      if (canMove(categories, id, parent)) onMove(id, parent);
+      drop(e, categories, actions, parent);
     },
   };
 }
@@ -45,7 +66,7 @@ function Row(props: {
   actions: TreeActions;
 }) {
   const { category, depth, page, actions } = props;
-  const drop = useDrop(page.categories, actions.onMove, category.id);
+  const into = useDrop(page.categories, actions, category.id);
   const { name } = category;
   return (
     <li
@@ -55,7 +76,7 @@ function Row(props: {
       onDragStart={(e) => {
         e.dataTransfer.setData(DRAGGED, String(category.id));
       }}
-      {...drop}
+      {...into}
     >
       <i className="cats-swatch" style={{ background: category.color }} />
       <span className="cats-name">{name}</span>
@@ -103,7 +124,7 @@ export function CategoryTree({
   page: CategoriesPage;
   actions: TreeActions;
 }) {
-  const top = useDrop(page.categories, actions.onMove, null);
+  const top = useDrop(page.categories, actions, null);
   return (
     <section className="card settings-card" aria-label="Categories">
       <div className="cats-head">

@@ -7,6 +7,7 @@ import { CategoryDialogs, type Open } from "./CategoryDialogs";
 import { RulesList } from "./RulesList";
 import { RulesTest } from "./RulesTest";
 import { TreePart } from "./TreePart";
+import { UncategorizedPart } from "./UncategorizedPart";
 import { useCategories } from "./useCategories";
 
 function PartView(props: {
@@ -17,6 +18,8 @@ function PartView(props: {
 }) {
   const { part, ...rest } = props;
   if (part === "tree") return <TreePart {...rest} />;
+  if (part === "uncategorized")
+    return <UncategorizedPart page={rest.page} show={rest.show} />;
   return (
     <>
       <RulesTest page={rest.page} />

@@ -1,11 +1,12 @@
 import { categoriesUndo } from "../../api";
 import { useSave } from "../../settings/pageState";
 
-export type Part = "tree" | "rules";
+export type Part = "tree" | "rules" | "uncategorized";
 
 const PARTS: [Part, string][] = [
   ["tree", "Tree"],
   ["rules", "Rules"],
+  ["uncategorized", "Uncategorized"],
 ];
 
 export function CategoriesHeader(props: {

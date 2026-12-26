@@ -11,6 +11,7 @@ const mocks = vi.hoisted(() => ({
   categoriesLevels: vi.fn(),
   categoriesSearch: vi.fn(),
   categoriesTest: vi.fn(),
+  categoriesUncategorized: vi.fn(),
 }));
 vi.mock("../../api", async (importActual) => ({
   ...(await importActual<typeof import("../../api")>()),
@@ -43,6 +44,7 @@ const page: CategoriesPage = {
 
 beforeEach(() => {
   mocks.categoriesGet.mockResolvedValue(page);
+  mocks.categoriesUncategorized.mockResolvedValue([]);
   mocks.categoriesChange.mockResolvedValue(undefined);
   mocks.categoriesLevels.mockResolvedValue(undefined);
   mocks.categoriesPreview.mockResolvedValue({
@@ -164,5 +166,32 @@ describe("CategoriesScreen", () => {
         category: 1,
       }) as unknown,
     });
+  });
+
+  it("assigns the checked entries, each by a rule", async () => {
+    const entry = { category: null, ms: 60_000, rules: [], pages: [] };
+    mocks.categoriesUncategorized.mockResolvedValue([
+      { ...entry, kind: "site", name: "example.com", value: "example.com" },
+      { ...entry, kind: "app", name: "Editor", value: "editor.exe" },
+    ]);
+    render(<CategoriesScreen />);
+    fireEvent.click(
+      await screen.findByText("Uncategorized", { selector: "button" }),
+    );
+    fireEvent.click(await screen.findByLabelText("Select example.com"));
+    fireEvent.click(screen.getByLabelText("Select Editor"));
+    fireEvent.change(screen.getByLabelText("Category"), {
+      target: { value: "1" },
+    });
+    fireEvent.click(screen.getByText("Assign selected"));
+    screen.getByText("Make 2 rules?");
+    fireEvent.click(screen.getByText("Save", { selector: "[type=submit]" }));
+    const made = mocks.categoriesChange.mock.calls[0]?.[0] as {
+      rules: { match_type: string; category: number }[];
+    };
+    expect(made.rules.map((r) => [r.match_type, r.category])).toEqual([
+      ["domain", 1],
+      ["app", 1],
+    ]);
   });
 });
