@@ -756,6 +756,10 @@ Checked against the new architecture in R.9. It starts after phase 6; its design
   *Note (Dec 26):* the switch is built and tested; no reliable way to recognize the program was found (SPEC §2.2.1). The owner dropped the list (Dec 26): the switch is enough.
 - [x] **7.12 Overlay widget D "Categories"** (owner request after 3.11; §9.10, after 7.1). A fourth overlay widget next to C: the day's top categories with bars (as the category share in 7.4, from the queries of 7.1.4), items toggleable like the other widgets. One entry in the widget table and one component (R.18); not offered while categories are off. C "Blocks" stays as it is. *Mockup:* `#overlay`.
   *Done when:* view-model tests (top N, private and alias time in their categories without names, empty day) and **manual check:** D shown alone and with C, combined and separate.
+- [ ] **7.12.1 Fixes from the owner's check of phase 7** (owner, Dec 26). The owner is still testing: **collect here, fix all together only when the owner says so.**
+  1. Timeline strips, zoomed in: some bars stay at the same place on the screen however the strip is dragged. Likely cause (not yet proven by a test): bars are keyed by their start time (`timeline/Lane.tsx`), and two background layers can start at the same moment, so React keeps stale bars.
+  2. Categories overview: in a narrow card a long category name breaks inside the word, leaving its last letter alone on the next line.
+  *Done when:* each item is fixed, with a test where it is logic, and the owner has checked it.
 - [ ] **7.13 Release 0.7.0** (added in R.9, as 6.7).
   *Done when:* the checklist of `docs/RELEASE.md` is reported point by point.
 
