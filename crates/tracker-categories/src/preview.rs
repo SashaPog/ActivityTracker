@@ -27,6 +27,8 @@ pub struct Preview {
     pub moves: Vec<Move>,
     /// How many activities move, also those without time of their own.
     pub activities: usize,
+    /// The time that the saved rules match, whether they win or not.
+    pub covers_ms: i64,
 }
 
 /// Time of the `main` layer of each activity, over all history.
@@ -110,6 +112,34 @@ fn alias_moves(
     Ok(())
 }
 
+/// The ids of the rules that are new or changed.
+fn saved_rules(before: &Tree, after: &Tree) -> Vec<i64> {
+    let new = after.rules.iter().filter(|r| !before.rules.contains(r));
+    new.map(|r| r.id).collect()
+}
+
+/// Which rules lose against a rule that says otherwise, as `(loser, winner)`:
+/// where "Move this rule up" means something.
+pub fn conflicts(conn: &Connection) -> Result<Vec<(i64, i64)>> {
+    let tree = Tree::load(conn)?;
+    let rules = tree.matcher();
+    let category = |id: i64| tree.rules.iter().find(|r| r.id == id)?.category;
+    let mut found = BTreeMap::new();
+    for (_, subject) in stored_subjects(conn)? {
+        let outcome = rules.resolve(&subject);
+        let Some(winner) = outcome.winner else {
+            continue;
+        };
+        let won = category(winner);
+        for loser in outcome.others {
+            if category(loser).is_some_and(|c| Some(c) != won) && won.is_some() {
+                found.insert(loser, winner);
+            }
+        }
+    }
+    Ok(found.into_iter().collect())
+}
+
 pub fn preview(conn: &Connection, change: &Change, allow: &QueryAllowlist) -> Result<Preview> {
     let before = Tree::load(conn)?;
     let mut after = before.clone();
@@ -117,23 +147,29 @@ pub fn preview(conn: &Connection, change: &Change, allow: &QueryAllowlist) -> Re
     let (old_rules, new_rules) = (before.matcher(), after.matcher());
     let stored = stored_outcomes(conn)?;
     let times = activity_times(conn)?;
+    let saved = saved_rules(&before, &after);
     let mut moves = Moves::default();
-    let mut activities = 0;
+    let (mut activities, mut covers_ms) = (0, 0);
     for (activity, subject) in stored_subjects(conn)? {
         // One not resolved yet would be resolved by the rules of today.
         let old = stored
             .get(&activity)
             .copied()
             .unwrap_or_else(|| Stored::from(&old_rules.resolve(&subject)));
-        let new = Stored::from(&new_rules.resolve(&subject));
+        let outcome = new_rules.resolve(&subject);
+        let ms = times.get(&activity).copied().unwrap_or(0);
+        let mut matched = outcome.winner.iter().chain(&outcome.others);
+        covers_ms += ms * i64::from(matched.any(|id| saved.contains(id)));
+        let new = Stored::from(&outcome);
         let from = (old.category, old.productivity);
         let to = (new.category, new.productivity);
         activities += usize::from(from != to);
-        moves.add(from, to, times.get(&activity).copied().unwrap_or(0));
+        moves.add(from, to, ms);
     }
     alias_moves(conn, &before, &after, change, &mut moves)?;
     Ok(Preview {
         moves: moves.sorted(),
         activities,
+        covers_ms,
     })
 }

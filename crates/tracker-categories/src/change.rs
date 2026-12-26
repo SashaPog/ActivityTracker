@@ -52,6 +52,8 @@ pub enum Change {
         to: Option<CategoryId>,
     },
     SaveRule(RuleDraft),
+    /// Several at once, as assigning several entries does.
+    SaveRules(Vec<RuleDraft>),
     DeleteRule(i64),
     /// "Move this rule up": above the rules it conflicts with.
     MoveRuleUp {
@@ -126,6 +128,8 @@ impl Tree {
             Change::MoveCategory { id, parent, index } => self.move_category(*id, *parent, *index),
             Change::DeleteCategory { id, to } => self.delete_category(*id, *to),
             Change::SaveRule(draft) => self.save_rule(draft, allow),
+            // A failed one leaves nothing to write.
+            Change::SaveRules(drafts) => drafts.iter().try_for_each(|d| self.save_rule(d, allow)),
             Change::DeleteRule(id) => self.delete_rule(*id),
             Change::MoveRuleUp { id, others } => self.move_rule_up(*id, others),
         }

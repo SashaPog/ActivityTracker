@@ -135,6 +135,16 @@ table! {
     sync live_set_detail(on: bool) -> () = live::live_set_detail;
     async live_now() -> Option<live::LiveDto> = live::live_now;
     async record_again() -> () = live::record_again;
+    async categories_get() -> commands::categories::CategoriesDto = commands::categories::categories_get;
+    async categories_change(change: commands::categories::ChangeArg) -> () = commands::categories::categories_change;
+    async categories_preview(change: commands::categories::ChangeArg) -> commands::categories::PreviewDto = commands::categories::categories_preview;
+    async categories_undo() -> bool = commands::categories::categories_undo;
+    async categories_levels(names: Vec<String>) -> () = commands::categories::categories_levels;
+    async categories_alias(alias: i64, category: Option<i64>) -> () = commands::categories::categories_alias;
+    async categories_overview(range: RangeArg) -> commands::categories::OverviewDto = commands::categories::categories_overview;
+    async categories_search(text: String) -> Vec<commands::categories::EntryDto> = commands::categories::categories_search;
+    async categories_uncategorized() -> Vec<commands::categories::EntryDto> = commands::categories::categories_uncategorized;
+    async categories_test(text: String) -> commands::categories::RuleTestDto = commands::categories::categories_test;
     async modules_get() -> Vec<modules::ModuleDto> = modules::modules_get;
     async modules_set(key: String, on: bool) -> Vec<modules::ModuleDto> = modules::modules_set;
     async settings_get() -> serde_json::Map<String, serde_json::Value> => "Settings" = app_settings::settings_get;

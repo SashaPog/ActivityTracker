@@ -1,12 +1,14 @@
 import { aliasDelete, aliasRename, type Alias } from "../../api";
 import { useSave } from "../../settings/pageState";
+import { AliasCategory, useAliasCategories } from "./AliasCategory";
 
 /** One alias: its name is changed in place. */
 function AliasRow(props: {
   alias: Alias;
   save: (change: Promise<void>) => void;
+  categories: ReturnType<typeof useAliasCategories>;
 }) {
-  const { alias, save } = props;
+  const { alias, save, categories } = props;
   const rename = (name: string) => {
     if (name.trim() !== alias.name) save(aliasRename(alias.id, name));
   };
@@ -24,6 +26,9 @@ function AliasRow(props: {
           if (e.key === "Enter") rename(e.currentTarget.value);
         }}
       />
+      {categories && (
+        <AliasCategory id={alias.id} name={alias.name} page={categories} />
+      )}
       <button
         type="button"
         className="control"
@@ -44,6 +49,7 @@ export function AliasesCard(props: {
 }) {
   const { aliases, onChanged } = props;
   const { error, save } = useSave();
+  const categories = useAliasCategories();
   return (
     <section className="card settings-card" aria-label="Aliases">
       <h2>Aliases</h2>
@@ -54,6 +60,7 @@ export function AliasesCard(props: {
             // A new name gives a new field.
             key={`${String(a.id)} ${a.name}`}
             alias={a}
+            categories={categories}
             save={(change) => {
               save(change, onChanged);
             }}

@@ -26,7 +26,7 @@ pub use change::{Change, RuleDraft};
 pub use classify::{classify_new, recompute, refresh, stored_subjects, update};
 pub use entries::{Entry, EntryKind, Page, entries, search};
 pub use model::{Category, MatchType, Outcome, Productivity, Rule, Subject};
-pub use preview::{Move, Preview, preview};
+pub use preview::{Move, Preview, conflicts, preview};
 pub use resolve::Rules;
 pub use stats::{CategoryTime, Shares, shares};
 pub use tree::Tree;

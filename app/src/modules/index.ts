@@ -1,6 +1,7 @@
 import type { Manifest } from "../shell/manifest";
 import { background } from "./background/manifest";
 import { browser } from "./browser/manifest";
+import { categories } from "./categories/manifest";
 import { core } from "./core/manifest";
 import { overlay } from "./overlay/manifest";
 import { privacy } from "./privacy/manifest";
@@ -14,6 +15,7 @@ export const MANIFESTS: readonly Manifest[] = [
   core,
   browser,
   background,
+  categories,
   overlay,
   privacy,
 ];

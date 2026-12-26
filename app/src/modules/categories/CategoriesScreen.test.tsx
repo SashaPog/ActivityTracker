@@ -1,0 +1,102 @@
+// @vitest-environment jsdom
+import { cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import type { CategoriesPage } from "../../api";
+import { CategoriesScreen } from "./CategoriesScreen";
+
+const mocks = vi.hoisted(() => ({
+  categoriesGet: vi.fn(),
+  categoriesChange: vi.fn(),
+  categoriesPreview: vi.fn(),
+  categoriesLevels: vi.fn(),
+}));
+vi.mock("../../api", async (importActual) => ({
+  ...(await importActual<typeof import("../../api")>()),
+  ...mocks,
+}));
+
+const page: CategoriesPage = {
+  categories: [
+    {
+      id: 1,
+      parent: null,
+      name: "Work",
+      color: "#000001",
+      productivity: 1,
+    },
+    {
+      id: 2,
+      parent: 1,
+      name: "Programming",
+      color: "#000002",
+      productivity: 0,
+    },
+  ],
+  rules: [],
+  levels: ["Focus work", "Other work", "Neutral", "Personal", "Distracting"],
+  undo_steps: 0,
+  aliases: [],
+  conflicts: [],
+};
+
+beforeEach(() => {
+  mocks.categoriesGet.mockResolvedValue(page);
+  mocks.categoriesChange.mockResolvedValue(undefined);
+  mocks.categoriesLevels.mockResolvedValue(undefined);
+  mocks.categoriesPreview.mockResolvedValue({
+    moves: [
+      {
+        from: { category: 2, level: 0 },
+        to: { category: 1, level: 1 },
+        ms: 7_200_000,
+      },
+    ],
+    activities: 4,
+    covers_ms: 0,
+  });
+});
+afterEach(() => {
+  cleanup();
+  vi.clearAllMocks();
+});
+
+describe("CategoriesScreen", () => {
+  it("asks where the time goes and shows what moves before deleting", async () => {
+    render(<CategoriesScreen />);
+    fireEvent.click(await screen.findByLabelText("Delete Programming"));
+    expect(mocks.categoriesChange).not.toHaveBeenCalled();
+    await screen.findByText(/Programming \(Focus work\) → Work/);
+    fireEvent.click(screen.getByText("Delete", { selector: "[type=submit]" }));
+    expect(mocks.categoriesChange).toHaveBeenCalledWith({
+      kind: "delete_category",
+      id: 2,
+      to: 1,
+    });
+  });
+
+  it("adds a category inside another, and renames a level", async () => {
+    render(<CategoriesScreen />);
+    fireEvent.click(await screen.findByLabelText("Add inside Work"));
+    fireEvent.change(screen.getByLabelText("Name"), {
+      target: { value: "Writing" },
+    });
+    fireEvent.click(screen.getByText("Save"));
+    expect(mocks.categoriesChange).toHaveBeenCalledWith({
+      kind: "add_category",
+      parent: 1,
+      name: "Writing",
+      color: "#000001",
+      productivity: 1,
+    });
+    const level = screen.getByLabelText("Name of level 3");
+    fireEvent.change(level, { target: { value: "So-so" } });
+    fireEvent.blur(level);
+    expect(mocks.categoriesLevels).toHaveBeenCalledWith([
+      "Focus work",
+      "Other work",
+      "So-so",
+      "Personal",
+      "Distracting",
+    ]);
+  });
+});

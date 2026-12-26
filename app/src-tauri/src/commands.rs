@@ -11,6 +11,7 @@ use crate::Tracker;
 
 pub mod apps;
 mod args;
+pub mod categories;
 pub mod data;
 mod error;
 pub mod pin;

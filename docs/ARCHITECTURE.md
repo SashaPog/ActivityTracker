@@ -36,7 +36,7 @@ flowchart LR
     M <--> H
   end
   L -- "events: live, overlay" --> W[WebView: dashboard, overlay]
-  W -- "invoke (28 commands)" --> M
+  W -- "invoke (62 commands)" --> M
 ```
 
 ## 2. Crates and packages
@@ -196,7 +196,7 @@ The overlay and stats read their own settings from the database when needed. The
 - **Live time** is in a store outside React (`liveStore.ts`, fed by `LiveProvider` from the `live` events, `liveNow` and the window's focus). A card reads from it with `useLiveSelect`: it is drawn again only when what it selected is not `same` (`same.ts`) as before, so a tick draws the cards whose time moved, not all. `withLive.ts` has the adding as one function per part (summary, block, strips, background); the whole `withLive` is the oracle that `live.totals.test.ts` compares to the totals Rust writes.
 - **`SettingsScreen`** lists the pages of the manifests; a page without a component is made of the cards that name it (Tracking). `SettingsProvider` loads the settings once for the cards of a page and saves a change for them (`change`).
 - **Settings pages** share `settings/pageState.ts`: `usePage` (load, reload, refresh, error) and `useSave` (a change and its error), and the rows `SwitchRow` and `SliderField`. A page has no code of its own for saving or errors. A slider saves at each step, so the overlay follows the drag; its number shows the drag until the stored value has caught up.
-- **`Nav.tsx`** goes through the manifests' nav entries; Timeline, Reports and Categories are disabled. The PIN question and the detail level behind it are the shell's (`PinPrompt`, `usePin`), as the top bar and the privacy screen both ask.
+- **`Nav.tsx`** goes through the manifests' nav entries; Timeline and Reports are disabled. The PIN question and the detail level behind it are the shell's (`PinPrompt`, `usePin`), as the top bar and the privacy screen both ask.
 - **`overlay/`** is a separate, small bundle that only listens to `overlay` events.
 - **`api/`** holds one typed wrapper per command. Its types (`generated.ts`) are generated from the Rust DTOs.
 
@@ -208,7 +208,7 @@ Features are wired by direct calls, not registered anywhere. These are the place
 |---|---|
 | Signal sources | `PassiveSources` (`tracker-win`, `passive.rs`) and `Heartbeat` (`model/heartbeat.rs`); a yes/no signal is one more bit of `signals` |
 | Services | A step of `boot/steps.rs`, and `apply` of the module host (`modules.rs`) |
-| Commands | `generate_handler!` (`handler.rs`); each also in `command_names.rs`, from which the build makes its permission, and in the capability of the window that uses it. Tests compare the three |
+| Commands | `generate_handler!` (`handler.rs`: the categories commands in a list of their own); each also in `command_names.rs`, from which the build makes its permission, and in the capability of the window that uses it. Tests compare the three |
 | Kinds, states, layers | Enums in `model/` and `CHECK` constraints in migration 001 |
 | Overlay widgets | One entry in the widget table (`tracker-overlay/src/table.rs`: items, rows, default place, module); what its items show is a small `fill` function. Settings, placing, the payload and the Widgets card read the table. In the UI: one component per widget in `src/overlay/widgets/`, listed in its `index.ts`; the panel widths arrive with the content as CSS variables |
 | Dashboard cards, settings pages, navigation | The manifests of the UI modules (`app/src/modules/`) |

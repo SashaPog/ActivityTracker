@@ -115,7 +115,7 @@ fn the_preview_says_what_saving_then_does_and_undo_takes_it_back() {
     let allow = QueryAllowlist::default();
 
     let found = preview(&conn, &change, &allow).expect("preview");
-    assert_eq!(found.activities, 1);
+    assert_eq!((found.activities, found.covers_ms), (1, 60));
     let moves: Vec<_> = found
         .moves
         .iter()
@@ -130,6 +130,17 @@ fn the_preview_says_what_saving_then_does_and_undo_takes_it_back() {
     assert!(undo(&mut conn).expect("undo"));
     assert_eq!(category_of(&conn, jira), None);
     assert!(!undo(&mut conn).expect("no more"));
+}
+
+#[test]
+fn a_rule_that_loses_to_another_category_is_a_conflict() {
+    let mut conn = db();
+    recorded(&conn, "code.exe", "Jira board", 60);
+    save_it(&mut conn, &title_rule("jira", WORK));
+    let found = crate::conflicts(&conn).expect("conflicts");
+    let code = Tree::load(&conn).expect("tree").rules[0].id;
+    assert_eq!(found.len(), 1);
+    assert_eq!(found[0].0, code, "the app rule loses to the title rule");
 }
 
 #[test]

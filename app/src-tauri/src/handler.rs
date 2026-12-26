@@ -8,7 +8,35 @@ use tauri::ipc::Invoke;
 
 use crate::{autostart, browser, commands, live, modules, overlay, settings, tracking};
 
+/// The categories commands have a list of their own, the others the next.
 pub fn commands() -> impl Fn(Invoke<Wry>) -> bool + Send + Sync + 'static {
+    let categories = categories();
+    let core = core();
+    move |invoke| {
+        if invoke.message.command().starts_with("categories_") {
+            categories(invoke)
+        } else {
+            core(invoke)
+        }
+    }
+}
+
+fn categories() -> impl Fn(Invoke<Wry>) -> bool + Send + Sync + 'static {
+    tauri::generate_handler![
+        commands::categories::categories_get,
+        commands::categories::categories_change,
+        commands::categories::categories_preview,
+        commands::categories::categories_undo,
+        commands::categories::categories_levels,
+        commands::categories::categories_alias,
+        commands::categories::categories_overview,
+        commands::categories::categories_search,
+        commands::categories::categories_uncategorized,
+        commands::categories::categories_test,
+    ]
+}
+
+fn core() -> impl Fn(Invoke<Wry>) -> bool + Send + Sync + 'static {
     tauri::generate_handler![
         commands::stats::stats_summary,
         commands::stats::stats_background,
@@ -79,12 +107,15 @@ mod tests {
     mod command_names;
     use command_names::COMMANDS;
 
-    /// The names in the `generate_handler!` above.
+    /// The names in the `generate_handler!` lists above.
     fn registered() -> BTreeSet<&'static str> {
         let source = include_str!("handler.rs");
-        let (_, list) = source.split_once("generate_handler![").expect("list");
-        let (list, _) = list.split_once(']').expect("end of the list");
-        let paths = list.split(',').map(str::trim).filter(|p| !p.is_empty());
+        let (code, _) = source.split_once("#[cfg(test)]").expect("tests");
+        let lists = code.split("generate_handler![").skip(1);
+        let paths = lists
+            .flat_map(|l| l.split_once(']').expect("end of the list").0.split(','))
+            .map(str::trim)
+            .filter(|p| !p.is_empty());
         paths.map(|p| p.rsplit("::").next().unwrap_or(p)).collect()
     }
 

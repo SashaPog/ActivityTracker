@@ -125,6 +125,100 @@ extension_dir: string | null,
  */
 popup_show_seconds: boolean, };
 
+/**
+ * Used time of a range by category and productivity.
+ */
+export type CategoriesOverview = { categories: Array<CategoryTime>, uncategorized_ms: number, private_ms: number, 
+/**
+ * Time of each level, "Focus work" first.
+ */
+levels: number[], total_ms: number, entries: Array<CategoryEntry>, 
+/**
+ * For a range of two days or more, each day up to today.
+ */
+days: Array<CategoryDay>, };
+
+export type CategoriesPage = { 
+/**
+ * By parent, then by their place among the siblings.
+ */
+categories: Array<Category>, rules: Array<CategoryRule>, 
+/**
+ * The names of the five productivity levels.
+ */
+levels: Array<string>, undo_steps: number, aliases: Array<CategoryAlias>, conflicts: Array<CategoryConflict>, };
+
+export type Category = { id: number, parent: number | null, name: string, color: string, 
+/**
+ * The default level, 0 to 4.
+ */
+productivity: number, };
+
+export type CategoryAlias = { id: number, name: string, category: number | null, };
+
+/**
+ * A change to the tree or the rules.
+ */
+export type CategoryChange = { "kind": "add_category", parent: number | null, name: string, color: string, productivity: number, } | { "kind": "edit_category", id: number, name: string, color: string, productivity: number, } | { "kind": "move_category", id: number, parent: number | null, index: number, } | { "kind": "delete_category", id: number, to: number | null, } | { "kind": "save_rule", rule: CategoryRuleDraft, } | { "kind": "save_rules", rules: Array<CategoryRuleDraft>, } | { "kind": "delete_rule", id: number, } | { "kind": "move_rule_up", id: number, others: number[], };
+
+/**
+ * A rule that loses against one that says otherwise.
+ */
+export type CategoryConflict = { rule: number, loses_to: number, };
+
+export type CategoryDay = { day: string, categories: Array<CategoryTime>, uncategorized_ms: number, private_ms: number, };
+
+export type CategoryEntry = { kind: EntryKind, category: number | null, name: string, 
+/**
+ * The exe or the domain; empty for alias and private time.
+ */
+value: string, ms: number, rules: number[], pages: Array<CategoryPage>, };
+
+/**
+ * What a category rule looks at.
+ */
+export type CategoryMatch = "app_kind" | "app" | "title" | "domain" | "genre" | "url_prefix";
+
+/**
+ * Used time that changes its category or its productivity.
+ */
+export type CategoryMove = { ms: number, from: CategorySide, to: CategorySide, };
+
+export type CategoryPage = { title: string, url: string | null, ms: number, };
+
+export type CategoryPreview = { 
+/**
+ * The most time first.
+ */
+moves: Array<CategoryMove>, activities: number, 
+/**
+ * The recorded time that the saved rules match.
+ */
+covers_ms: number, };
+
+export type CategoryRule = { id: number, rank: number, match_type: CategoryMatch, pattern: string, title_contains: string | null, category: number | null, productivity: number | null, enabled: boolean, };
+
+/**
+ * A rule as typed.
+ */
+export type CategoryRuleDraft = { id: number | null, match_type: CategoryMatch, pattern: string, title_contains: string | null, category: number | null, productivity: number | null, enabled: boolean, };
+
+/**
+ * What the test box shows.
+ */
+export type CategoryRuleTest = { category: number | null, productivity: number, winner: number | null, others: number[], };
+
+/**
+ * A category and a productivity level.
+ */
+export type CategorySide = { category: number | null, level: number, };
+
+export type CategoryTime = { id: number, 
+/**
+ * With its sub-categories.
+ */
+total_ms: number, };
+
 export type Commands = {
 stats_summary: { args: { range: RangeArg; untilMs?: number | null }; result: Summary };
 stats_background: { args: { range: RangeArg; untilMs?: number | null }; result: Background };
@@ -138,6 +232,16 @@ stats_current_day: { args: undefined; result: string };
 live_set_detail: { args: { on: boolean }; result: void };
 live_now: { args: undefined; result: Live | null };
 record_again: { args: undefined; result: void };
+categories_get: { args: undefined; result: CategoriesPage };
+categories_change: { args: { change: CategoryChange }; result: void };
+categories_preview: { args: { change: CategoryChange }; result: CategoryPreview };
+categories_undo: { args: undefined; result: boolean };
+categories_levels: { args: { names: Array<string> }; result: void };
+categories_alias: { args: { alias: number; category?: number | null }; result: void };
+categories_overview: { args: { range: RangeArg }; result: CategoriesOverview };
+categories_search: { args: { text: string }; result: Array<CategoryEntry> };
+categories_uncategorized: { args: undefined; result: Array<CategoryEntry> };
+categories_test: { args: { text: string }; result: CategoryRuleTest };
 modules_get: { args: undefined; result: Array<ModuleInfo> };
 modules_set: { args: { key: string; on: boolean }; result: Array<ModuleInfo> };
 settings_get: { args: undefined; result: Settings };
@@ -226,6 +330,8 @@ url: string | null, active_ms: number, passive_ms: number, afk_ms: number, used_
  * What `stats_block_detail` asks for: what one top entry holds.
  */
 export type DetailQuery = { range: RangeArg, until_ms: number | null, block: Block, key: TopKey, limit: number, };
+
+export type EntryKind = "app" | "site" | "alias" | "private";
 
 export const ERROR_CODES = ["invalid_argument", "module_off", "pin_required", "db", "internal"] as const;
 export type ErrorCode = (typeof ERROR_CODES)[number];

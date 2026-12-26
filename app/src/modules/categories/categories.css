@@ -1,0 +1,63 @@
+/* The categories screen. */
+
+.cats-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+}
+
+.cats-list,
+.cats-preview {
+  display: flex;
+  flex-direction: column;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.cats-row {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  padding-block: var(--space-1);
+  border-radius: var(--radius-row);
+}
+
+.cats-row:hover {
+  background: var(--hover);
+}
+
+.cats-row[data-over],
+.cats-head [data-over] {
+  background: var(--picked);
+}
+
+.cats-swatch {
+  flex: none;
+  width: var(--space-4);
+  height: var(--space-4);
+  border-radius: var(--radius-small);
+}
+
+.cats-name {
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+input.cats-name {
+  justify-content: flex-start;
+}
+
+.cats-preview li {
+  display: flex;
+  justify-content: space-between;
+  gap: var(--space-4);
+}
+
+.cats-time {
+  color: var(--muted);
+  white-space: nowrap;
+}
