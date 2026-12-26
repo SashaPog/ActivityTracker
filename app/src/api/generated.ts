@@ -569,6 +569,11 @@ site: string | null, };
 export type NowRow = { block: Block, key: string, };
 
 /**
+ * One category in widget D.
+ */
+export type OverlayCategory = { name: string, color: string | null, ms: number, share: number, };
+
+/**
  * The `overlay` event payload for one window.
  */
 export type OverlayPayload = { opacity: number, move_mode: boolean, 
@@ -996,7 +1001,7 @@ on: Array<string>,
  * The panel's height in logical px: the window is sized from the same
  * number.
  */
-height: number, label: NowLabel | null, site: string | null, state: FocusState | null, session_ms: number | null, session_afk_ms: number | null, bar: TodayStates | null, 
+height: number, categories: Array<OverlayCategory> | null, label: NowLabel | null, site: string | null, state: FocusState | null, session_ms: number | null, session_afk_ms: number | null, bar: TodayStates | null, 
 /**
  * Today's used and AFK time.
  */

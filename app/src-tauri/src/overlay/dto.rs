@@ -8,7 +8,8 @@ use tracker_overlay::place::{
     MOVE_BAR, MOVE_INSET, PANEL_MIN_WIDTH, STACK_GAP, WIDTH, widget_size,
 };
 use tracker_overlay::{
-    self as core, AppLine, Content, OverlayData, OverlaySettings, Panel, PanelPlan, Widgets,
+    self as core, AppLine, CategoryBar, Content, OverlayData, OverlaySettings, Panel, PanelPlan,
+    Widgets,
 };
 use tracker_stats::Today;
 
@@ -128,6 +129,7 @@ pub(crate) struct WidgetDto {
     today: TodayPartsDto,
     #[serde(flatten)]
     blocks: BlockPartsDto,
+    categories: Option<Vec<CategoryBarDto>>,
 }
 
 /// What is in front and its session.
@@ -181,10 +183,35 @@ impl WidgetDto {
                 app_line: c.app_line.map(Into::into),
             },
             blocks: BlockPartsDto {
-                browser_ms: c.browser_ms,
-                games_ms: c.games_ms,
-                apps_ms: c.apps_ms,
+                browser_ms: c.blocks.browser_ms,
+                games_ms: c.blocks.games_ms,
+                apps_ms: c.blocks.apps_ms,
             },
+            categories: c
+                .categories
+                .map(|rows| rows.into_iter().map(Into::into).collect()),
+        }
+    }
+}
+
+/// One category in widget D.
+#[derive(Debug, Clone, Serialize)]
+#[cfg_attr(test, derive(ts_rs::TS), ts(rename = "OverlayCategory"))]
+struct CategoryBarDto {
+    name: String,
+    color: Option<String>,
+    #[cfg_attr(test, ts(type = "number"))]
+    ms: i64,
+    share: u8,
+}
+
+impl From<CategoryBar> for CategoryBarDto {
+    fn from(c: CategoryBar) -> Self {
+        Self {
+            name: c.name,
+            color: c.color,
+            ms: c.ms,
+            share: c.share,
         }
     }
 }
@@ -290,6 +317,7 @@ mod tests {
                 games_ms: 4,
                 apps_ms: 6,
             },
+            categories: Vec::new(),
             app_line: Some(AppLine {
                 label: NowLabel::App("Space Game".into()),
                 game: true,
@@ -305,7 +333,7 @@ mod tests {
         let mut j = json!({
             "id": null, "on": [], "height": null, "label": null, "site": null, "state": null,
             "session_ms": null, "session_afk_ms": null, "bar": null, "used_ms": null,
-            "afk_ms": null, "browser_ms": null, "games_ms": null, "apps_ms": null,
+            "afk_ms": null, "browser_ms": null, "games_ms": null, "apps_ms": null, "categories": null,
             "app_line": null
         });
         for (k, v) in set.as_object().expect("object") {

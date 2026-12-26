@@ -95,3 +95,39 @@ fn hidden_time_keeps_its_category() {
     let got = shares(&conn, ALL).expect("shares");
     assert_eq!((time(&got, PROG).1, got.private_ms), (100, 20));
 }
+
+#[test]
+fn the_top_rows_keep_the_largest_and_name_no_app() {
+    let conn = db();
+    let all = shares(&conn, ALL).expect("shares");
+    let tree = Tree::load(&conn).expect("tree").categories;
+    let rows = top(&all, &tree, 3);
+    // Work (with code), Uncategorized (the unknown app and the alias without
+    // a category), Learning (the alias time).
+    assert_eq!(
+        rows.iter()
+            .map(|r| (r.name.as_str(), r.ms))
+            .collect::<Vec<_>>(),
+        [("Work", 100), ("Uncategorized", 45), ("Learning", 30)]
+    );
+    assert_eq!(rows.first().map(|r| r.share), Some(51));
+    let every = top(&all, &tree, 10);
+    assert!(every.iter().any(|r| r.name == "Private time" && r.ms == 20));
+    for r in &every {
+        assert!(!["Reading", "Other", "code.exe", "x.exe"].contains(&r.name.as_str()));
+    }
+}
+
+#[test]
+fn an_empty_day_has_no_top_rows() {
+    let conn = db();
+    let none = TimeRange {
+        from_ms: 100_000,
+        to_ms: 200_000,
+    };
+    let empty = shares(&conn, none).expect("shares");
+    assert_eq!(
+        top(&empty, &Tree::load(&conn).expect("tree").categories, 3),
+        []
+    );
+}

@@ -2,6 +2,7 @@ import type { ComponentType } from "react";
 import type { WidgetPayload } from "../../api";
 import { Blocks } from "./Blocks";
 import { Card } from "./Card";
+import { Categories } from "./Categories";
 import { Pill } from "./Pill";
 
 /**
@@ -11,4 +12,9 @@ import { Pill } from "./Pill";
  */
 export const WIDGET_VIEWS: Partial<
   Record<string, ComponentType<{ w: WidgetPayload }>>
-> = { pill: Pill, card: Card, blocks: Blocks };
+> = {
+  pill: Pill,
+  card: Card,
+  blocks: Blocks,
+  categories: Categories,
+};

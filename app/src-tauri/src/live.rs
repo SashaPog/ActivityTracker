@@ -155,6 +155,9 @@ pub fn spawn_emitter(app: AppHandle) {
                     continue;
                 };
                 let snap = tracker.snapshot();
+                if overlay {
+                    crate::overlay::categories::resolve_new(&app);
+                }
                 let (payload, prepared) = {
                     let Ok(conn) = tracker.live_reader() else {
                         continue;

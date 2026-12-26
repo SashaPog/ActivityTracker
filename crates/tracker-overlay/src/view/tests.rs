@@ -502,6 +502,7 @@ fn sample() -> OverlayData {
             games_ms: 160 * MIN,
             apps_ms: 60 * MIN,
         },
+        categories: Vec::new(),
         app_line: Some(AppLine {
             label: NowLabel::App("Space Game".into()),
             game: true,
@@ -557,7 +558,12 @@ fn widgets_show_only_their_items() {
 
     let b = content_of("blocks", &d, &[]);
     assert_eq!(
-        (b.browser_ms, b.games_ms, b.apps_ms, b.used_ms),
+        (
+            b.blocks.browser_ms,
+            b.blocks.games_ms,
+            b.blocks.apps_ms,
+            b.used_ms
+        ),
         (
             Some(72 * MIN),
             Some(160 * MIN),
@@ -566,7 +572,10 @@ fn widgets_show_only_their_items() {
         )
     );
     let b = content_of("blocks", &d, &["app", "browser"]);
-    assert_eq!((b.label, b.session_ms, b.browser_ms), (None, None, None));
+    assert_eq!(
+        (b.label, b.session_ms, b.blocks.browser_ms),
+        (None, None, None)
+    );
 }
 
 /// Task 4.10.2: for one snapshot the overlay and the popup show the same

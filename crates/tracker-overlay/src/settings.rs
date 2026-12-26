@@ -261,7 +261,7 @@ mod tests {
         assert_eq!(s.opacity, 85);
         assert_eq!(s.auto_hide, AutoHide::Off);
         assert_eq!(s.widgets.on_in_order(), ["card"], "only B");
-        assert_eq!(s.widgets.order, ["pill", "card", "blocks"]);
+        assert_eq!(s.widgets.order, ["pill", "card", "blocks", "categories"]);
         assert!(
             s.widgets
                 .get("card")
@@ -356,10 +356,13 @@ mod tests {
             ..OverlaySettings::default()
         };
         let stored = save(&mut conn, s).expect("save");
-        assert_eq!(stored.widgets.order, ["card", "blocks", "pill"]);
+        assert_eq!(
+            stored.widgets.order,
+            ["card", "blocks", "pill", "categories"]
+        );
         set(&conn, WIDGETS.key, r#"{"order":[],"pill":{"on":true}}"#);
         let w = load(&conn).expect("load").widgets;
-        assert_eq!(w.order, ["pill", "card", "blocks"]);
+        assert_eq!(w.order, ["pill", "card", "blocks", "categories"]);
         assert_eq!(w.on_in_order(), ["pill", "card"]);
         assert!(
             w.get("pill").is_some_and(|p| p.item_on("afk")),

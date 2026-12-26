@@ -84,6 +84,25 @@ const fn item(
     }
 }
 
+/// How many categories widget D lists.
+pub const TOP_CATEGORIES: usize = 3;
+
+const APP_AND_SESSION: ItemDef = item(
+    "app",
+    "App and session",
+    Role::Header,
+    &[18],
+    content::who_and_session,
+);
+
+const TODAY_USED: ItemDef = item(
+    "today",
+    "Today used",
+    Role::Total,
+    &[16],
+    content::today_used,
+);
+
 /// The widgets, in their default order.
 pub static WIDGETS: &[WidgetDef] = &[
     WidgetDef {
@@ -162,23 +181,32 @@ pub static WIDGETS: &[WidgetDef] = &[
         default_corner: Corner::TopRight,
         shape: Shape::Rows { gap: 8 },
         items: &[
-            item(
-                "app",
-                "App and session",
-                Role::Header,
-                &[18],
-                content::who_and_session,
-            ),
+            APP_AND_SESSION,
             item("browser", "Browser", Role::Free, &[23], content::browser),
             item("games", "Games", Role::Free, &[23], content::games),
             item("apps", "Apps", Role::Free, &[23], content::apps),
+            TODAY_USED,
+        ],
+    },
+    WidgetDef {
+        id: "categories",
+        name: "D · Categories",
+        hint: "Today's top three categories with their shares.",
+        window: "overlay-categories",
+        module: Some(ModuleId::Categories),
+        default_on: false,
+        default_corner: Corner::TopRight,
+        shape: Shape::Rows { gap: 8 },
+        items: &[
+            APP_AND_SESSION,
             item(
-                "today",
-                "Today used",
-                Role::Total,
-                &[16],
-                content::today_used,
+                "top",
+                "Top categories",
+                Role::Free,
+                &[23; TOP_CATEGORIES],
+                content::categories,
             ),
+            TODAY_USED,
         ],
     },
 ];

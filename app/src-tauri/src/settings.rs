@@ -208,7 +208,9 @@ mod tests {
             json!({"app": true, "browser": true, "games": true, "apps": true, "today": true});
         let corner = json!({"type": "corner", "corner": "top_right"});
         let widgets = json!({
-            "order": ["pill", "card", "blocks"],
+            "order": ["pill", "card", "blocks", "categories"],
+            "categories": {"on": false, "items": {"app": true, "top": true, "today": true},
+                           "position": corner},
             "pill": {"on": false, "items": item, "position": corner},
             "card": {"on": true, "items": card, "position": corner},
             "blocks": {"on": false, "items": blocks, "position": corner},
@@ -307,6 +309,18 @@ mod tests {
         }
     }
 
+    /// Widgets added after 0.5.0 join what it stored, turned off.
+    fn with_new_widgets(stored: &mut Value) -> bool {
+        let Some(order) = stored["order"].as_array_mut() else {
+            return false;
+        };
+        order.push(json!("categories"));
+        stored["categories"] = json!({"on": false,
+            "items": {"app": true, "top": true, "today": true},
+            "position": {"type": "corner", "corner": "top_right"}});
+        true
+    }
+
     #[test]
     fn what_0_5_0_stored_is_read_and_written_unchanged() {
         let conn = open_in_memory().expect("db");
@@ -315,10 +329,13 @@ mod tests {
             for &old in c.stored {
                 put(&conn, c.key, old);
                 let value = s.read_json(&conn).expect("read");
-                let expected: Value = serde_json::from_str(old).expect("json");
+                let mut expected: Value = serde_json::from_str(old).expect("json");
+                let grown = c.key == "overlay.widgets" && with_new_widgets(&mut expected);
                 assert_eq!(value, expected, "{} = {old}", c.key);
                 s.write_json(&conn, value).expect("write");
-                assert_eq!(raw(&conn, c.key).as_deref(), Some(old), "{}", c.key);
+                if !grown {
+                    assert_eq!(raw(&conn, c.key).as_deref(), Some(old), "{}", c.key);
+                }
             }
         }
     }

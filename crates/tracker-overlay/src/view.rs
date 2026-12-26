@@ -63,6 +63,18 @@ pub struct OverlayData {
     pub today: Today,
     pub blocks: BlockUse,
     pub app_line: Option<AppLine>,
+    /// Today's top categories. The app fills them: the overlay knows no
+    /// categories.
+    pub categories: Vec<CategoryBar>,
+}
+
+/// One category in widget D.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct CategoryBar {
+    pub name: String,
+    pub color: Option<String>,
+    pub ms: i64,
+    pub share: u8,
 }
 
 /// Whether the app in front is a `game`-kind app (whatever its privacy), for
@@ -164,6 +176,7 @@ pub fn overlay_data(
         today: today.totals(&summary),
         blocks: today.blocks(&blocks),
         app_line: None,
+        categories: Vec::new(),
     };
     let now = today.live.as_ref().and_then(|l| l.now.as_ref());
     let (Some(now), Some(front)) = (now, snap.current) else {

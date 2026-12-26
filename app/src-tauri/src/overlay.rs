@@ -27,6 +27,7 @@ use tracker_base::live::LiveSnapshot;
 use tracker_base::modules::ModuleSet;
 use tracker_overlay::{self as core, Monitor, OverlayData, OverlaySettings, PanelPlan, Placement};
 
+pub mod categories;
 pub mod change;
 mod dto;
 mod screen;
@@ -204,6 +205,10 @@ pub fn prepare(app: &AppHandle, snap: Option<&LiveSnapshot>, conn: &Connection) 
             )
             .map_err(|e| tracing::warn!(error = %e, "overlay update failed"))
             .ok()
+            .map(|mut data| {
+                categories::fill(app, snap, conn, &mut data);
+                data
+            })
         });
     Prepared {
         settings,

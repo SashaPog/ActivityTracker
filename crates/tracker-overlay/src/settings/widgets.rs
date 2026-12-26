@@ -318,7 +318,7 @@ mod tests {
         }
     }
 
-    fn order(ids: [&str; 3]) -> Vec<String> {
+    fn order<const N: usize>(ids: [&str; N]) -> Vec<String> {
         ids.map(str::to_owned).to_vec()
     }
 
@@ -370,7 +370,7 @@ mod tests {
             "card":{"on":true,"items":{"game":false,"extra":true}},"gone":{"on":true}}"#;
         let w: StoredWidgets = serde_json::from_str(json).expect("json");
         let w = w.0.normalize();
-        assert_eq!(w.order, order(["card", "blocks", "pill"]));
+        assert_eq!(w.order, order(["card", "blocks", "pill", "categories"]));
         assert!(!w.item("card", "app_today"), "the old name moves");
         assert!(w.item("card", "today") && w.item("pill", "afk"));
         let out = serde_json::to_string(&StoredWidgets(w.clone())).expect("json");

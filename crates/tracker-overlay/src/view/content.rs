@@ -5,7 +5,7 @@
 use tracker_base::model::State;
 use tracker_stats::{NowLabel, Today};
 
-use super::{AppLine, OverlayData};
+use super::{AppLine, CategoryBar, OverlayData};
 
 /// What a widget shows. `None` is an item turned off or one that does not
 /// apply (no session on Desktop or Away).
@@ -22,10 +22,17 @@ pub struct Content {
     /// Today's used and AFK time (all apps).
     pub used_ms: Option<i64>,
     pub afk_ms: Option<i64>,
+    pub blocks: BlockContent,
+    pub app_line: Option<AppLine>,
+    pub categories: Option<Vec<CategoryBar>>,
+}
+
+/// Today's used time of each block.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub struct BlockContent {
     pub browser_ms: Option<i64>,
     pub games_ms: Option<i64>,
     pub apps_ms: Option<i64>,
-    pub app_line: Option<AppLine>,
 }
 
 /// What an item does: puts its data in the content.
@@ -71,13 +78,17 @@ pub fn app_today(c: &mut Content, d: &OverlayData) {
 }
 
 pub fn browser(c: &mut Content, d: &OverlayData) {
-    c.browser_ms = Some(d.blocks.browser_ms);
+    c.blocks.browser_ms = Some(d.blocks.browser_ms);
 }
 
 pub fn games(c: &mut Content, d: &OverlayData) {
-    c.games_ms = Some(d.blocks.games_ms);
+    c.blocks.games_ms = Some(d.blocks.games_ms);
 }
 
 pub fn apps(c: &mut Content, d: &OverlayData) {
-    c.apps_ms = Some(d.blocks.apps_ms);
+    c.blocks.apps_ms = Some(d.blocks.apps_ms);
+}
+
+pub fn categories(c: &mut Content, d: &OverlayData) {
+    c.categories = Some(d.categories.clone());
 }

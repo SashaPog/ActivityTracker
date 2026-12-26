@@ -15,7 +15,8 @@ pub use settings::{
 };
 pub use table::{ItemDef, Role, Shape, WIDGETS, WidgetDef};
 pub use view::{
-    AppLine, Content, Front, OverlayData, StoredCache, front_is_game, overlay_data, widget_content,
+    AppLine, CategoryBar, Content, Front, OverlayData, StoredCache, front_is_game, overlay_data,
+    widget_content,
 };
 
 /// Whether the overlay windows should exist now: enabled, and in Move mode,

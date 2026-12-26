@@ -3,6 +3,7 @@ import { cleanup, render } from "@testing-library/react";
 import { afterEach, describe, expect, it } from "vitest";
 import type { WidgetPayload } from "../../api";
 import { Card } from "./Card";
+import { Categories } from "./Categories";
 import { Pill } from "./Pill";
 
 afterEach(cleanup);
@@ -23,6 +24,7 @@ const empty: WidgetPayload = {
   browser_ms: null,
   games_ms: null,
   apps_ms: null,
+  categories: null,
 };
 
 const chrome: WidgetPayload = {
@@ -64,5 +66,30 @@ describe("overlay widgets", () => {
     expect(view.container.textContent).toContain("Chrome · ");
     expect(view.container.textContent).toMatch(/At the PC today\s·\s1\sh/);
     expect(view.container.querySelectorAll(".ov-bar > div")).toHaveLength(2);
+  });
+});
+
+describe("widget D", () => {
+  it("lists the categories with their shares", () => {
+    const shown = text(
+      <Categories
+        w={{
+          ...empty,
+          id: "categories",
+          categories: [
+            { name: "Work", color: "#4c8dff", ms: 3_600_000, share: 75 },
+            { name: "Private time", color: null, ms: 1_200_000, share: 25 },
+          ],
+        }}
+      />,
+    );
+    expect(shown).toContain("Work75 %");
+    expect(shown).toContain("Private time25 %");
+  });
+
+  it("names itself on an empty day", () => {
+    expect(text(<Categories w={{ ...empty, categories: [] }} />)).toBe(
+      "Categories",
+    );
   });
 });

@@ -9,6 +9,8 @@ use tracker_base::model::{AliasId, AppId, Layer, SampleKey, State};
 use tracker_stats::{self as stats, Blocks, Summary, TimeRange};
 use tracker_store::Result;
 
+use super::CategoryBar;
+
 /// Time of one identity in a range: used (incl. pending), active, AFK.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
 pub(super) struct IdTime {
@@ -129,9 +131,26 @@ pub struct StoredCache {
     pub(super) session: Memo<(TimeRange, Identity), IdTime>,
     pub(super) day: Memo<(TimeRange, Identity), IdTime>,
     pub(super) site: Memo<(TimeRange, String), i64>,
+    categories: Option<(TimeRange, Vec<CategoryBar>)>,
 }
 
 impl StoredCache {
+    /// The categories of `range`, asked for again only when it moves.
+    pub fn categories(
+        &mut self,
+        range: TimeRange,
+        query: impl FnOnce() -> Result<Vec<CategoryBar>>,
+    ) -> Result<Vec<CategoryBar>> {
+        if let Some((r, rows)) = &self.categories
+            && *r == range
+        {
+            return Ok(rows.clone());
+        }
+        let rows = query()?;
+        self.categories = Some((range, rows.clone()));
+        Ok(rows)
+    }
+
     /// Empties the cache if another connection changed the database.
     pub(super) fn refresh(&mut self, conn: &Connection) -> Result<()> {
         let version: i64 = conn

@@ -123,5 +123,46 @@ pub fn shares(conn: &Connection, range: TimeRange) -> Result<Shares> {
     Ok(out)
 }
 
+/// One row of a short list of the categories.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct TopRow {
+    pub name: String,
+    /// `None` for Uncategorized and Private time.
+    pub color: Option<String>,
+    pub ms: i64,
+    /// Whole percent of all used time.
+    pub share: u8,
+}
+
+/// The `count` rows with the most time: the top-level categories (their
+/// sub-categories included), Uncategorized and Private time.
+pub fn top(shares: &Shares, categories: &[Category], count: usize) -> Vec<TopRow> {
+    let row = |name: &str, color: Option<&String>, ms: i64| TopRow {
+        name: name.to_owned(),
+        color: color.cloned(),
+        ms,
+        share: percent(ms, shares.total_ms),
+    };
+    let roots = shares.categories.iter().filter_map(|t| {
+        let c = categories.iter().find(|c| c.id == t.id)?;
+        c.parent
+            .is_none()
+            .then(|| row(&c.name, Some(&c.color), t.total_ms))
+    });
+    let rest = [
+        row("Uncategorized", None, shares.uncategorized_ms),
+        row("Private time", None, shares.private_ms),
+    ];
+    let mut rows: Vec<TopRow> = roots.chain(rest).filter(|r| r.ms > 0).collect();
+    rows.sort_by_key(|r| std::cmp::Reverse(r.ms));
+    rows.truncate(count);
+    rows
+}
+
+fn percent(part: i64, whole: i64) -> u8 {
+    let rounded = (part.max(0) * 100 + whole / 2) / whole.max(1);
+    u8::try_from(rounded.min(100)).unwrap_or(100)
+}
+
 #[cfg(test)]
 mod tests;
