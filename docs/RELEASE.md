@@ -66,6 +66,23 @@ setup (`/S`) is safe there: it does not start the app.
 
 ### Results
 
+**0.6.0** (Dec 26, 2026): **not checked on a fresh account.** Phase 6
+(privacy), the new look and the F.1 fixes; migration 004.
+
+| Check | Result |
+|---|---|
+| `check:all`, 1 `release:check` | passed |
+| 2 fresh account, 3 first run, 5 extension setup text | **not checked** |
+| 4 copy of a 0.5.4 database, and the same with the schema of 0.5.0, opened by the 0.6.0 code | passed: 18 days, 14 989 rows; every day's totals and every old column of every row equal to what 0.5.4's own code gives |
+| 4 copy of a 0.5.4 database, opened by a release build with its own identifier | passed: backup made, migrated to schema 4, integrity ok. In the log only the pipe and hotkey that the running dev app held |
+| 4 setup over an installed older release, "Start with Windows" | **not checked:** on the owner's prod, waits for the owner |
+| 4 databases recorded by 0.3.0 | **not checked:** none are left |
+| 6 CHANGELOG | passed |
+| full `pnpm perf run` | **not run** |
+
+The release build for check 4 takes the dev native host name, so it rewrites
+where the dev extension's host points; the next `pnpm tauri dev` sets it back.
+
 **0.5.4** (Dec 24, 2026): **not checked on a fresh account.** Overlay fixes
 only, no migration and no change to the installer.
 

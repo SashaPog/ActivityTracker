@@ -2,6 +2,46 @@
 
 One entry per release (SPEC §10.1). Versions are `0.<phase>.<n>`.
 
+## 0.6.0 (2026-12-26)
+
+Privacy, and a new look.
+
+After the update: click reload (↻) on "Activity Tracker" in
+`chrome://extensions`, in each Chrome profile. Your data stays. This version
+changes the database, so 0.5.x cannot open it any more; a copy of the old one
+is made in `backups\` first.
+
+**Privacy**
+
+- Rules for an app, a site, an address or a window title: **Ignore** (not
+  recorded), **Alias** (kept only under a name you choose) or **Hidden** (kept,
+  shown only after your PIN).
+- A rule can also rewrite what is already recorded. This cannot be undone,
+  except that deleting an Alias rule of a site or address can give its past
+  time back to the site.
+- An optional PIN protects the rules and hidden names.
+- **Private mode** (tray and dashboard) records nothing but the time.
+- "Hide current app" in the tray, and "Hide or change this site…" in the
+  extension, which opens the rule window of the app.
+- You choose whether incognito windows count as time or not at all. Firefox
+  window titles are no longer stored.
+
+**Look**
+
+- A new design. Settings has a second layout ("Ledger") and a calm mode.
+- The summary is a table with "Most of it", every block shows its top 3, and
+  seconds are off for a new install.
+
+**Fixes**
+
+- Every row of Detailed counts up live, and the row in front no longer goes
+  back in time.
+- Fewer rows below an app or site: unsaved-change marks and very short titles
+  no longer make rows of their own.
+- The app says when nothing can be recorded, and never writes over time already
+  stored after the clock was changed.
+- The overlay appears faster.
+
 ## 0.5.4 (2026-12-24)
 
 Overlay fixes.
