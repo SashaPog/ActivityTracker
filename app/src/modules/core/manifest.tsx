@@ -10,6 +10,7 @@ import { AppRulesCard } from "../../settings/AppRulesCard";
 import { DataPage } from "../../settings/DataPage";
 import { GeneralPage } from "../../settings/GeneralPage";
 import { ModulesPage } from "../../settings/ModulesPage";
+import { InputCard } from "../../settings/InputCard";
 import { PassiveCard } from "../../settings/PassiveCard";
 import { icons } from "../../shell/icons";
 import type { Manifest } from "../../shell/manifest";
@@ -56,6 +57,7 @@ export const core: Manifest = {
   settingsCards: [
     { id: "passive", page: "tracking", order: 20, Card: PassiveCard },
     { id: "app-rules", page: "tracking", order: 30, Card: AppRulesCard },
+    { id: "input", page: "tracking", order: 40, Card: InputCard },
   ],
   cards: [
     { id: "summary", area: "summary", order: 10, Card: SummaryCard },

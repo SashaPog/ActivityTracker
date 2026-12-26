@@ -100,6 +100,16 @@ impl Heartbeat {
             .map_or(self.last_input_ms, |g| g.max(self.last_input_ms))
     }
 
+    /// This heartbeat with synthetic input counted as keyboard or mouse
+    /// input (the "trust synthetic input" setting).
+    #[must_use]
+    pub fn with_synthetic_as_input(&self) -> Self {
+        let mut trusted = self.clone();
+        let synthetic = self.last_synthetic_ms.unwrap_or(self.last_input_ms);
+        trusted.last_input_ms = self.last_input_ms.max(synthetic);
+        trusted
+    }
+
     /// The age of the synthetic input if it is recent enough to mention when
     /// time turns AFK; `None` otherwise.
     pub fn recent_synthetic_age(&self) -> Option<i64> {

@@ -168,6 +168,7 @@ mod tests {
             case("afk.default_s", json!(180), AFK, NO_AFK),
             case("afk.browser_s", json!(300), AFK, NO_AFK),
             case("afk.game_s", json!(60), AFK, NO_AFK),
+            case("afk.trust_synthetic", json!(false), BOOL, NO_BOOL),
             case("afk.passive_cap_h", json!(3), &["1", "3", "24"], caps),
             // The default, not paused, has no JSON of its own: tested below.
             case("tracking.paused_until_ms", json!(null), pauses, &["\"x\""]),

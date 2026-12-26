@@ -825,6 +825,7 @@ export type Settings = {
 "afk.browser_s": number,
 "afk.game_s": number,
 "afk.passive_cap_h": number,
+"afk.trust_synthetic": boolean,
 "popup.show_seconds": boolean,
 "report.notify": boolean,
 "privacy.incognito": string,

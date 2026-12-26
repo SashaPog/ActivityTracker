@@ -136,7 +136,8 @@ struct SideWindow { hwnd: isize, monitor: isize, area: i64, title: String }
   - The heartbeat carries `last_synthetic_ms` (the latest injected or unmatched input). When the collector turns time AFK (the crossing tick) and synthetic input was seen in the 60 s before it, it logs `turned AFK with recent synthetic input` with the exe, the idle time and the age of the synthetic input.
 - **Jitter.** The `GetLastInputInfo` wall time is recomputed every tick from two clocks of different resolution, so the same input reads a few ms differently. The sampler keeps the previous wall time while `dwTime` is unchanged, so the state machine does not see new input every tick.
 - **Gamepad** stays a separate source (XInput, §2.2 table); Raw Input is not used for it.
-- **Known limits** (accepted): input through remote desktop tools (TeamViewer, AnyDesk, Parsec) and the on-screen keyboard is usually injected, so it does not count; touch and pen input is not registered. A "trust synthetic input" setting and a per-app exception list are planned.
+- **Known limits** (accepted): input through remote desktop tools (TeamViewer, AnyDesk, Parsec) and the on-screen keyboard is usually injected, so it does not count unless "trust synthetic input" (`afk.trust_synthetic`, Settings → Tracking, default off) is on: then injected and unmatched input counts as keyboard and mouse input, everywhere. Touch and pen input is not registered.
+- **Why there is no per-app exception list (task 7.11).** Raw Input says only that input has no device, not which program made it (the low-level hooks add an "injected" flag and no more). The window in front does not tell either: the on-screen keyboard never comes to the front, and a remote desktop tool types into whatever is in front. "The program is running" fails too, since remote desktop tools run as a service all day, so it would trust a game's made-up input whenever one is installed.
 
 ### 2.3 Gap and clock handling
 

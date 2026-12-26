@@ -53,6 +53,8 @@ struct Harness<S = Connection> {
     /// What the extensions say; only used with [`modules`].
     tabs: SharedTabs,
     last_input_ms: i64,
+    /// Every following heartbeat has synthetic input.
+    synthetic: bool,
     /// Passive signals of the following heartbeats.
     audio: bool,
     fullscreen: bool,
@@ -93,6 +95,7 @@ impl<S: SegmentStore> Harness<S> {
             collector: Collector::new(store, Vec::new(), Config::default()),
             tabs: SharedTabs::default(),
             last_input_ms: T0,
+            synthetic: false,
             audio: false,
             fullscreen: false,
             mic: false,
@@ -127,7 +130,7 @@ impl<S: SegmentStore> Harness<S> {
             window: window.cloned(),
             last_input_ms: self.last_input_ms,
             last_gamepad_ms: None,
-            last_synthetic_ms: None,
+            last_synthetic_ms: self.synthetic.then_some(ts_ms),
             signals: self.signals(),
             modules: self.modules,
             audible_others: self.others.clone(),
@@ -683,6 +686,23 @@ fn case18_the_passive_cap_ends_passive_and_input_starts_over() {
             st(3701, 3706, "active", 0),
         ]
     );
+}
+
+#[test]
+fn synthetic_input_keeps_the_time_active_only_when_trusted() {
+    for (trust_synthetic, last) in [(false, "afk"), (true, "active")] {
+        let mut h = Harness::new();
+        h.collector.configure(Config {
+            trust_synthetic,
+            ..Config::default()
+        });
+        let w = window("remote.exe", "x");
+        h.tick(Some(&w), true);
+        h.synthetic = true;
+        h.ticks(600, Some(&w), false);
+        let states = h.states();
+        assert_eq!(states.last().map(|s| s.2.as_str()), Some(last));
+    }
 }
 
 #[test]

@@ -21,6 +21,8 @@ pub struct Presence {
     paused: bool,
     /// Coming back counts as input at this time.
     input_floor_ms: i64,
+    /// Input that a program made counts as the user's (SPEC §2.2.1).
+    pub trust_synthetic: bool,
 }
 
 impl Default for Presence {
@@ -29,11 +31,24 @@ impl Default for Presence {
             away: AwayFlags::new(),
             paused: false,
             input_floor_ms: i64::MIN,
+            trust_synthetic: false,
         }
     }
 }
 
 impl Presence {
+    pub fn new(trust_synthetic: bool) -> Self {
+        Self {
+            trust_synthetic,
+            ..Self::default()
+        }
+    }
+
+    /// `hb` with synthetic input counted as input, if it is trusted.
+    pub fn as_trusted(&self, hb: &Heartbeat) -> Option<Heartbeat> {
+        self.trust_synthetic.then(|| hb.with_synthetic_as_input())
+    }
+
     /// Why the user is away; `None` while present.
     pub fn away_reason(&self) -> Option<AwayReason> {
         self.away.reason()

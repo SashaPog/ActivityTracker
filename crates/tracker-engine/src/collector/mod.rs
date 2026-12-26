@@ -103,7 +103,7 @@ impl<S: SegmentStore> Collector<S> {
             policy: config.policy,
             judge: IdleJudge::new(config.passive_cap_h),
             time: TimeGuard::default(),
-            presence: Presence::default(),
+            presence: Presence::new(config.trust_synthetic),
             live: LiveView::default(),
             health: Health::default(),
             started_ms: None,
@@ -114,6 +114,7 @@ impl<S: SegmentStore> Collector<S> {
     /// Goes by `config` from the next heartbeat on. What is recorded stays.
     pub fn configure(&mut self, config: Config) {
         self.judge.configure(config.passive_cap_h);
+        self.presence.trust_synthetic = config.trust_synthetic;
         self.policy = config.policy;
         // Without the last names: their addresses may be cut differently now.
         self.dictionary = Dictionary::new(self.policy.allowlist.clone());
@@ -128,6 +129,8 @@ impl<S: SegmentStore> Collector<S> {
     /// Every [`FLUSH_INTERVAL_MS`] the batched writes are flushed, even if
     /// processing this heartbeat failed.
     pub fn on_heartbeat(&mut self, hb: &Heartbeat) -> Result<()> {
+        let trusted = self.presence.as_trusted(hb);
+        let hb = trusted.as_ref().unwrap_or(hb);
         let processed = self.process_heartbeat(hb);
         self.health.note_heartbeat(&processed);
         let flushed = if self.journal.is_due(hb.mono_ms) {

@@ -36,6 +36,7 @@ pub static SETTINGS: &[&dyn AnySetting] = &[
     &AFK_BROWSER_S,
     &AFK_GAME_S,
     &PASSIVE_CAP_H,
+    &AFK_TRUST_SYNTHETIC,
     &PAUSED_UNTIL_MS,
     &LAST_VERSION,
     &POPUP_SHOW_SECONDS,
@@ -266,6 +267,15 @@ pub static PASSIVE_CAP_H: Setting<u32> = Setting {
     check: |h| within(h, 1..=24, "must be 1-24"),
 };
 pub const DEFAULT_PASSIVE_CAP_H: u32 = 3;
+
+/// Input that a program made counts as the user's (SPEC §2.2.1).
+pub static AFK_TRUST_SYNTHETIC: Setting<bool> = Setting {
+    key: "afk.trust_synthetic",
+    module: CORE,
+    writer: Writer::Ui,
+    default: || false,
+    check: any,
+};
 
 /// Seconds without input before time is idle (SPEC §4.2): apps and the
 /// desktop, browsers, games.
