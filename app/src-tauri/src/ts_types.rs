@@ -76,7 +76,9 @@ fn settings() -> String {
             Value::String(_) => "string",
             // The only list so far holds ids.
             Value::Array(_) => "string[]",
-            other => panic!("no TypeScript type for {}: {other}", s.key()),
+            // The only map so far: a word per name.
+            Value::Object(_) => "{ [name: string]: string }",
+            other @ Value::Null => panic!("no TypeScript type for {}: {other}", s.key()),
         };
         decl.push_str(&format!("\"{}\": {ts},\n", s.key()));
     }

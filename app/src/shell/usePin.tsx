@@ -25,39 +25,46 @@ export function useKeepUnlocked() {
 }
 
 /**
- * The detail level, which asks for the PIN before "Detailed" when that is
- * set. `prompt` is the question while it is open.
+ * Asks for the PIN before something that shows details, when that is set.
+ * `prompt` is the question while it is open.
  */
-export function useDetailLevel() {
-  const [level, setLevel] = useState<DetailLevel>("compact");
-  const [asking, setAsking] = useState(false);
-  const choose = (next: DetailLevel) => {
-    if (next !== "detailed") {
-      setLevel(next);
-      return;
-    }
+export function useDetailGate() {
+  const [waiting, setWaiting] = useState<{ then: () => void } | null>(null);
+  const gate = (then: () => void) => {
     pinStatus().then(
       (s) => {
-        if (s.detailed_requires_pin && !s.unlocked) setAsking(true);
-        else setLevel(next);
+        if (s.detailed_requires_pin && !s.unlocked) setWaiting({ then });
+        else then();
       },
       // Rust refuses the details itself.
-      () => {
-        setLevel(next);
-      },
+      then,
     );
   };
-  const prompt = asking && (
+  const prompt = waiting && (
     <PinPrompt
       reason="Window titles and pages are behind your PIN."
       onUnlocked={() => {
-        setAsking(false);
-        setLevel("detailed");
+        setWaiting(null);
+        waiting.then();
       }}
       onClose={() => {
-        setAsking(false);
+        setWaiting(null);
       }}
     />
   );
+  return { gate, prompt };
+}
+
+/** The detail level of the dashboard's switch. */
+export function useDetailLevel() {
+  const [level, setLevel] = useState<DetailLevel>("compact");
+  const { gate, prompt } = useDetailGate();
+  const choose = (next: DetailLevel) => {
+    if (next === "detailed") {
+      gate(() => {
+        setLevel(next);
+      });
+    } else setLevel(next);
+  };
   return { level, choose, prompt };
 }

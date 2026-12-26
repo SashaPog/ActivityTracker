@@ -32,9 +32,9 @@ Blocks: **Browser**, **Games**, **Apps**, plus summary cards (Active/Passive/AFK
 - **Now highlight** (mockup `design/design-now-highlight.html`): on Today's day view the row of what is in front (site, page, app, game, alias or "Private time") is highlighted in the Browser block's top sites and in the Detailed lists; in Detailed both the parent (youtube.com) and the current child (its video) are marked (window titles have no live identity, so an app's child is not). Rust names the row in `live.now.row` / `now.page`, so the highlight does not blink at the 10 s saves. Nothing on desktop or away, or on other days and ranges.
 - **Order** (owner, Dec 22): Classic, at every level: Now bar, summary (beside categories, planned), day strip, the three blocks, background. Ledger, which has no day strip (its rail is it): summary, Now bar, Browser, Apps, Games, categories, background.
 - **Now bar** (today only): a state-colored dot, "Now", what is in front (and the site), the state, the time; on the right what plays in the background, each with an icon (Watching, Listening): the site of a browser's tab, else the name, with alias and Private time as everywhere.
-- Planned: in Compact, clicking a block expands **only that block** one level (Compact → Intermediate → Detailed). The expansion is session-only.
-- **Per-block levels** (planned): each block has a "⋯ → Always show as …" menu that stores `ui.block_levels[block]`. The global switch sets the default for blocks without an override.
-- **PIN:** if `pin.detailed_requires_pin`, any switch to Detailed (global or block) prompts for the PIN unless the session is unlocked.
+- While the switch is on Compact, a click on a block's title expands **only that block** one level (Compact → Intermediate → Detailed → back). The expansion lasts until the switch moves or the screen is left.
+- **Per-block levels**: each block has a "⋯ → Always show as …" menu that stores `ui.block_levels[block]`. The global switch sets the default for blocks without an override ("What the switch says" removes it).
+- **PIN:** if `pin.detailed_requires_pin`, any switch to Detailed (global or block) prompts for the PIN unless the session is unlocked. A block stored as Detailed shows Intermediate and a "Show details" button until the PIN is given.
 - Alias and private segments render as their alias name or "Private time" at every level. In Detailed, alias entries cannot be expanded (nothing is stored below them).
 
 ### 9.3 Timeline screen

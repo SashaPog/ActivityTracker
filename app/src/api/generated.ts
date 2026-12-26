@@ -737,6 +737,7 @@ export type Settings = {
 "dashboard.one_row": string[],
 "ui.layout": string,
 "ui.calm": boolean,
+"ui.block_levels": { [name: string]: string },
 "afk.default_s": number,
 "afk.browser_s": number,
 "afk.game_s": number,

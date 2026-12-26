@@ -7,6 +7,7 @@ import { Classic, Ledger } from "./Layouts";
 import { NowBar } from "./NowBar";
 import type { StateOnly } from "./stateFilter";
 import { StateFilterBar } from "./StateFilterBar";
+import { BlockLevelsProvider, useBlockLevels } from "./useBlockLevels";
 import { TroubleBanner } from "./TroubleBanner";
 import { useDashboardSettings } from "./useDashboardSettings";
 import { LiveProvider } from "./useLive";
@@ -71,7 +72,8 @@ export function Dashboard(props: {
 }) {
   const { kind, day, isCurrent, level } = props;
   const detailed = level === "detailed";
-  useDetailFlag(detailed);
+  const blocks = useBlockLevels(level);
+  useDetailFlag(blocks.anyDetailed);
   const settings = useDashboardSettings();
   const { seconds } = settings;
   const wide = useMediaQuery(WIDE);
@@ -87,15 +89,22 @@ export function Dashboard(props: {
   return (
     <LiveProvider>
       <DashboardViewProvider value={view}>
-        {props.header?.(wide ? now : null)}
-        <TroubleBanner />
-        <StateFilterBar detailed={detailed} only={state} onChange={setState} />
-        <Design
-          settings={settings}
-          now={wide ? null : now}
-          today={props.today ?? null}
-          onOpenDay={props.onOpenDay ?? (() => undefined)}
-        />
+        <BlockLevelsProvider value={blocks.levels}>
+          {props.header?.(wide ? now : null)}
+          <TroubleBanner />
+          <StateFilterBar
+            detailed={detailed}
+            only={state}
+            onChange={setState}
+          />
+          <Design
+            settings={settings}
+            now={wide ? null : now}
+            today={props.today ?? null}
+            onOpenDay={props.onOpenDay ?? (() => undefined)}
+          />
+        </BlockLevelsProvider>
+        {blocks.prompt}
       </DashboardViewProvider>
     </LiveProvider>
   );

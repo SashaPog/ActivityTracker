@@ -288,3 +288,61 @@
   color: var(--text-secondary);
   text-decoration: underline;
 }
+
+/* A block's own level (task 7.6) */
+
+.blocks:has(.detailed-list) {
+  flex-wrap: wrap;
+}
+
+.block:has(.detailed-list) {
+  flex-basis: 100%;
+}
+
+.block-title {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+}
+
+.block-menu {
+  position: relative;
+  font-size: var(--font-size-label);
+}
+
+.block-menu summary {
+  padding: 0 var(--space-2);
+  color: var(--faint);
+  list-style: none;
+  cursor: pointer;
+}
+
+.block-menu > div {
+  position: absolute;
+  z-index: 2;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  padding: var(--space-3);
+  border: 1px solid var(--track-strong);
+  border-radius: var(--radius-swatch);
+  background: var(--card);
+  white-space: nowrap;
+}
+
+.block-menu button {
+  padding: var(--space-1) var(--space-2);
+  border: 0;
+  background: none;
+  color: var(--text-secondary);
+  font: inherit;
+  text-align: start;
+  cursor: pointer;
+}
+
+.block-menu button[aria-pressed="true"] {
+  color: var(--accent);
+}

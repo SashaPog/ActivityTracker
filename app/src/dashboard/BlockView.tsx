@@ -17,14 +17,17 @@ export function BlockView(props: {
   seconds: boolean;
   /** The list under the number. */
   children?: ReactNode;
+  /** A click on the title, and the block's menu. */
+  controls?: { onExpand?: () => void; menu?: ReactNode };
 }) {
-  const { title, icon, totals, games, seconds, children } = props;
+  const { title, icon, totals, games, seconds, children, controls } = props;
   const fmt = (ms: number) => formatDuration(ms, { seconds });
   return (
     <article className="card block">
       <h2>
         {icon}
-        {title}
+        <Title title={title} onExpand={controls?.onExpand} />
+        {controls?.menu}
       </h2>
       <div className="big">
         {fmt(games ? totals.active_ms : totals.used_ms)}
@@ -37,5 +40,19 @@ export function BlockView(props: {
       </div>
       {children}
     </article>
+  );
+}
+
+function Title(props: { title: string; onExpand?: () => void }) {
+  if (!props.onExpand) return props.title;
+  return (
+    <button
+      type="button"
+      className="block-title"
+      title="Show more, or less again, of this block"
+      onClick={props.onExpand}
+    >
+      {props.title}
+    </button>
   );
 }

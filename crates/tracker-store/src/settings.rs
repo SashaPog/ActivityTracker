@@ -11,7 +11,10 @@ use tracker_base::pause::Pause;
 
 use crate::Result;
 
+mod look;
 pub mod table;
+
+pub use look::{UI_BLOCK_LEVELS, UI_CALM, UI_LAYOUT};
 
 use table::{AnySetting, Setting, Writer, any, within};
 
@@ -26,6 +29,7 @@ pub static SETTINGS: &[&dyn AnySetting] = &[
     &DASHBOARD_ONE_ROW,
     &UI_LAYOUT,
     &UI_CALM,
+    &UI_BLOCK_LEVELS,
     &AFK_DEFAULT_S,
     &AFK_BROWSER_S,
     &AFK_GAME_S,
@@ -196,31 +200,6 @@ pub static DASHBOARD_SHOW_SECONDS: Setting<bool> = Setting {
     module: CORE,
     writer: Writer::Ui,
     default: || true,
-    check: any,
-};
-
-/// Which design the dashboard has (SPEC §9.1).
-pub static UI_LAYOUT: Setting<String> = Setting {
-    key: "ui.layout",
-    module: CORE,
-    writer: Writer::Ui,
-    default: || "classic".to_owned(),
-    check: layout,
-};
-
-fn layout(name: String) -> std::result::Result<String, &'static str> {
-    match name.as_str() {
-        "ledger" | "classic" => Ok(name),
-        _ => Err("must be ledger or classic"),
-    }
-}
-
-/// The calm mode: the numbers stay, the extras go (SPEC §9.1).
-pub static UI_CALM: Setting<bool> = Setting {
-    key: "ui.calm",
-    module: CORE,
-    writer: Writer::Ui,
-    default: || false,
     check: any,
 };
 

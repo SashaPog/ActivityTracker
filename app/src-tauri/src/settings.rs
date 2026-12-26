@@ -140,6 +140,12 @@ mod tests {
             ),
             case("ui.calm", json!(false), BOOL, NO_BOOL),
             case(
+                "ui.block_levels",
+                json!({}),
+                &["{}", r#"{"browser":"compact","games":"detailed"}"#],
+                &[r#"{"other":"compact"}"#, r#"{"games":"all"}"#, "[]"],
+            ),
+            case(
                 "ui.layout",
                 json!("classic"),
                 &["\"ledger\"", "\"classic\""],
