@@ -12,6 +12,9 @@ use tracker_store::{Result, SegmentStore};
 /// heartbeat time (SPEC §3.2).
 pub const FLUSH_INTERVAL_MS: u64 = 10_000;
 
+/// While writing fails, closed segments are kept only this long (SPEC §10).
+pub const UNWRITTEN_LIMIT_MS: i64 = 10 * 60_000;
+
 /// Where an open segment was stored, and up to when.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct Written {
@@ -65,7 +68,8 @@ impl<S: SegmentStore> Journal<S> {
 
     /// Writes what is queued and the `open` segments in one transaction, and
     /// tells where the open ones are now. Nothing to write: no transaction.
-    /// On error the queue is kept and retried by the next call.
+    /// On error the queue is kept and retried by the next call, without what
+    /// is older than [`UNWRITTEN_LIMIT_MS`].
     pub fn write(&mut self, open: Vec<Segment>) -> Result<Vec<Written>> {
         let closed = self.queued.len();
         self.queued.extend(open);
@@ -73,7 +77,7 @@ impl<S: SegmentStore> Journal<S> {
             return Ok(Vec::new());
         }
         let ids = self.store.write_segments(&self.queued);
-        let ids = ids.inspect_err(|_| self.queued.truncate(closed))?;
+        let ids = ids.inspect_err(|_| self.keep_after_failure(closed))?;
         let batch = std::mem::take(&mut self.queued);
         self.note_stored(&batch);
         let open = batch.iter().zip(ids).skip(closed);
@@ -84,6 +88,19 @@ impl<S: SegmentStore> Journal<S> {
                 end_ms: seg.end_ms,
             })
             .collect())
+    }
+
+    /// Leaves the `closed` first segments queued, less those that ended too
+    /// long before the newest end of the batch.
+    fn keep_after_failure(&mut self, closed: usize) {
+        let newest = self.queued.iter().map(|s| s.end_ms).max().unwrap_or(0);
+        self.queued.truncate(closed);
+        self.queued
+            .retain(|s| s.end_ms > newest - UNWRITTEN_LIMIT_MS);
+        let dropped = closed - self.queued.len();
+        if dropped > 0 {
+            tracing::warn!(segments = dropped, "unwritten time given up");
+        }
     }
 
     /// Replaces the stored time covered by `segs` with them, in one
@@ -271,6 +288,21 @@ mod tests {
         j.write(Vec::new()).expect("write");
         j.write(Vec::new()).expect("nothing to write");
         assert_eq!(j.store.rows, [(0, 10), (10, 40)]);
+    }
+
+    #[test]
+    fn a_store_that_fails_for_long_keeps_the_last_ten_minutes() {
+        let mut j = Journal::new(FakeStore::default());
+        j.store.fail = true;
+        let minute = 60_000;
+        for i in 0..30 {
+            j.queue([seg(Layer::Main, i * minute, (i + 1) * minute)]);
+            assert!(j.write(Vec::new()).is_err());
+        }
+        assert_eq!(j.queued().len(), 10);
+        j.store.fail = false;
+        j.write(Vec::new()).expect("write");
+        assert_eq!(j.store.rows[0], (20 * minute, 21 * minute));
     }
 
     #[test]

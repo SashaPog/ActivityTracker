@@ -286,7 +286,7 @@ The collector and state machine are pure. Tests feed scripted heartbeats with a 
 - **Robustness:**
   - Every panic is logged with its thread, place and message before the app ends (`logging::log_panics`). The message is cut before any value it quotes, and a formatted message of unknown form is replaced by its length, since it may hold a title.
   - Planned: a panic in a source thread is caught, and that source restarts after 5 s with its signal treated as "unknown" (falls back to false). Today release builds abort on any panic.
-  - A failed DB write is kept in memory and tried again at the next flush (§3.2). Planned: a limit of 10 min of segments; today there is none.
+  - A failed DB write is kept in memory and tried again at the next flush (§3.2). While it keeps failing, closed segments older than 10 min are given up (their count is logged).
 - **Logging:** `tracing` at info level to `logs/tracker.log` in the app data dir, timestamps in local time with the UTC offset (`2026-12-09T01:03:39.435+02:00`). Size-based rotation: when the next write would push the file past 2 MB it becomes `tracker.1.log` (older files shift up), keeping at most 5 files; the oldest is deleted. A write is never split, so one oversized event may exceed the cap. Debug builds also log to stderr. If the log file cannot be opened, the app runs on without it.
   - **Never log window titles, URLs or rule patterns.** Allowed: ids, lengths, counts, states, exe names, error codes. (Planned: exe names of ignored or aliased apps are left out, §6.)
   - A test scans every `tracing` call in all crates and fails if one mentions a title or URL.
