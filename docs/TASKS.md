@@ -785,6 +785,11 @@ Checked against the new architecture in R.9. It starts after phase 6; its design
   25. Reports: all grey, without the design's colors; names break inside words; the game sessions are a wall of text.
   26. The tray widget appears for a split second and closes.
   27. Dashboard, Categories card: "Uncategorized" breaks inside the word in a narrow window (as in 2 and 25: fix names everywhere at once).
+  28. YouTube genre: a music video did not count as Music, and the dev database holds no genre for any video. Retest after reloading the dev extension and the tab (the plan did not say to); if still none, find out why. The owner doubts that genres are a good basis: investigate how reliable YouTube's category is before building more on it.
+  29. Compact and Intermediate look the same (top 3 against top 5): the owner sees no point. To decide.
+  30. Detailed: "Focus sessions" and "Switching between apps" have no padding, the layout is broken.
+  31. The state filter changes only the lists, the blocks' numbers stay: confusing. To decide: categories and productivity per block and per state, whether some blocks are hidden for Passive and AFK, one day strip for every level or not.
+  32. The "⋯" menu of a block stays open until clicked again, across the levels, several at once. "What the switch says" is unclear: "Default", naming the level.
   The check of trust-synthetic-input was badly described (real mouse clicks are Active anyway): needs another way to send input.
   *State (Dec 26):* all 17 built. The cause of 1, 5 and 6: the timeline's main strip had the class `.main`, the window's content area, and was squeezed to nothing; what was seen was the background strip. 11 could not be reproduced (a site rule does take a local address: tested). Left: the owner's check.
   *Done when:* each item is fixed, with a test where it is logic, the spec says what changed (§9), and the owner has checked it.
