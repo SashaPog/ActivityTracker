@@ -790,6 +790,11 @@ Checked against the new architecture in R.9. It starts after phase 6; its design
   30. Detailed: "Focus sessions" and "Switching between apps" have no padding, the layout is broken.
   31. The state filter changes only the lists, the blocks' numbers stay: confusing. To decide: categories and productivity per block and per state, whether some blocks are hidden for Passive and AFK, one day strip for every level or not.
   32. The "⋯" menu of a block stays open until clicked again, across the levels, several at once. "What the switch says" is unclear: "Default", naming the level.
+  **Decided by the owner (Dec 26)**, to build with the fixes:
+  - 28: still no genre after reloading the extension and the tab. Genres leave 0.7.0 (remove or switch off what ships, keep applied migrations) and are looked into later, P.6.
+  - 29: remove Intermediate; Compact and Detailed stay (the per-block menu too).
+  - 31: the state filter changes the blocks' numbers as well as the lists. Categories and productivity stay in the shared cards only, not per block. One day strip for every level.
+  - Still open: whether a block with nothing under the chosen state is hidden.
   The check of trust-synthetic-input was badly described (real mouse clicks are Active anyway): needs another way to send input.
   *State (Dec 26):* all 17 built. The cause of 1, 5 and 6: the timeline's main strip had the class `.main`, the window's content area, and was squeezed to nothing; what was seen was the background strip. 11 could not be reproduced (a site rule does take a local address: tested). Left: the owner's check.
   *Done when:* each item is fixed, with a test where it is logic, the spec says what changed (§9), and the owner has checked it.
@@ -809,6 +814,7 @@ Checked against the new architecture in R.9. It starts after phase 6; its design
   *Done when:* **manual check:** on a clean Windows 10 and 11 user account without admin rights, the installer and the ZIP both run with no setup; uninstall with "delete data" leaves no data dir or HKCU keys; the AV scan result is recorded in `docs/RELEASE.md`.
 
 - [ ] **P.5 Date picker** (owner, Dec 19). The range picker gets a calendar: a click on the date opens a month view to pick a day, a week or a month at once, besides ◀ ▶ (§9.1); and the range Custom with a first and a last day, also in the statistics commands (owner, Dec 22). Days without data are dimmed; days after today can't be picked. *Mockup:* a click on the date.
+- [ ] **P.6 YouTube genre, investigate** (owner, Dec 26; 7.12.1 item 28). The genre of 7.10 never reached the database in the owner's check, also after the extension was reloaded. Find why, and whether YouTube's category (chosen by the uploader) is reliable enough to sort by at all; then the owner decides whether it comes back.
   *Done when:* component tests (pick a day, a week, a month; no future day); **manual check:** jump to a day three weeks back in two clicks.
 ## Phase 8: Post-MVP (to be detailed before starting)
 
