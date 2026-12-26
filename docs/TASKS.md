@@ -769,6 +769,8 @@ Checked against the new architecture in R.9. It starts after phase 6; its design
   10. Categories: drag and drop onto a category does not work in the tree. Likely cause (not yet checked in the app): the window keeps Tauri's own drag and drop on, which stops the page's on Windows.
   11. Categories: a rule for a local address added under a new sub-category moved no time in the overview, and the time there did not grow. To reproduce: the dev database holds no rule for that category, and no local address was visited on that day.
   12. Categories overview: the list under the cards looks broken. Its text and the highlighted row touch the left edge with no padding and no section around them; the rows have different heights (a row without buttons, such as an alias, is lower); the cards of the two rows differ in height too.
+  13. Categories is confusing: give the user **one place** to add rules and make clear how it all works (owner, Dec 26). A design change: show the owner a proposal before it is built.
+  14. Rule preview: its times are for all history, while the list behind it shows the chosen day, so the same entry shows two different numbers. The user has to be told which is which.
   *Done when:* each item is fixed, with a test where it is logic, the spec says what changed (§9), and the owner has checked it.
 - [ ] **7.13 Release 0.7.0** (added in R.9, as 6.7).
   *Done when:* the checklist of `docs/RELEASE.md` is reported point by point.
