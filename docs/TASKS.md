@@ -794,7 +794,7 @@ Checked against the new architecture in R.9. It starts after phase 6; its design
   - 28: still no genre after reloading the extension and the tab. Genres leave 0.7.0 (remove or switch off what ships, keep applied migrations) and are looked into later, P.6.
   - 29: remove Intermediate; Compact and Detailed stay (the per-block menu too).
   - 31: the state filter changes the blocks' numbers as well as the lists. Categories and productivity stay in the shared cards only, not per block. One day strip for every level.
-  - Still open: whether a block with nothing under the chosen state is hidden.
+  - A block with nothing under the chosen state stays in place, showing 0 and "Nothing in this range".
   The check of trust-synthetic-input was badly described (real mouse clicks are Active anyway): needs another way to send input.
   *State (Dec 26):* all 17 built. The cause of 1, 5 and 6: the timeline's main strip had the class `.main`, the window's content area, and was squeezed to nothing; what was seen was the background strip. 11 could not be reproduced (a site rule does take a local address: tested). Left: the owner's check.
   *Done when:* each item is fixed, with a test where it is logic, the spec says what changed (§9), and the owner has checked it.
