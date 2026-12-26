@@ -44,6 +44,7 @@ Limits and reasons are in `docs/QUALITY.md`; the checks enforce most of them.
 ## Privacy
 - Privacy rules apply before storage. Never log titles, URLs or rule patterns (ids and lengths only).
 - No network calls, telemetry, remote fonts or CDNs.
+- **No real data in the repo** (it is public): never use a site, address, window title or name from the prod or dev database, logs or the owner's screenshots in tests, fixtures, docs or commit messages. Use made-up or well-known examples (`example.com`, `reddit.com`).
 
 ## Git
 - One commit per task, with its docs; the message starts with the task number (`2.5: overlap invariant property test`).

@@ -709,6 +709,7 @@ Checked against the new architecture in R.9. It starts after the design sessions
   *Done when:* a test converts and gives back; **manual check:** delete such a rule with the switch on, and past days show the site again.
 - [x] **6.6.3 "Hide this site" is the app's rule window** (the owner, Dec 26): the popup's own form is gone; its button opens the dashboard on Privacy with "Add rule" for the site, or the edit window of the rule the site is under (delete and time back from there).
   *Done when:* tests of the request and the screen; **manual check:** from the popup add an alias, press the button again, change or delete it.
+- [x] **6.7.1 No real data in the repo** (the owner, Dec 26): a rule in `CLAUDE.md`, after a site from the dev database got into a test.
 - [x] **6.7 Release 0.6.0** (added in R.9: phases 3–5 ended with one). Per `docs/RELEASE.md`.
   *Done when:* the checklist is reported point by point; the totals of past days are the same before and after the upgrade.
 
