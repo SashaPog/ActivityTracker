@@ -1,6 +1,6 @@
 import type { ReportRow } from "../../api";
 import { formatDuration } from "../../format";
-import { delta } from "./delta";
+import { Change } from "./Change";
 
 /** A card of names with their time and how it changed. */
 export function Rows(props: {
@@ -8,8 +8,11 @@ export function Rows(props: {
   rows: ReportRow[];
   /** The color of a row, where the data has none. */
   color?: (i: number) => string;
+  /** A bar under each row, against the longest. */
+  bars?: boolean;
 }) {
-  const { title, rows, color } = props;
+  const { title, rows, color, bars } = props;
+  const most = Math.max(1, ...rows.map((r) => r.ms));
   return (
     <section className="card settings-card report-half" aria-label={title}>
       <h2>{title}</h2>
@@ -25,7 +28,12 @@ export function Rows(props: {
             )}
             <span className="report-name">{r.name}</span>
             <span>{formatDuration(r.ms)}</span>
-            <span className="label">{delta(r.ms, r.before_ms)}</span>
+            <Change ms={r.ms} before={r.before_ms} />
+            {bars && (
+              <span className="report-under">
+                <i style={{ width: `${String((r.ms * 100) / most)}%` }} />
+              </span>
+            )}
           </li>
         ))}
       </ul>

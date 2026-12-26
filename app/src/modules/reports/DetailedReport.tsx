@@ -18,28 +18,50 @@ const BLOCKS: Record<string, string> = {
   games: "Games · played, top 10",
 };
 
+const SESSION_HEADS = ["When", "Game", "Open", "Played", "Passive", "AFK"];
+
+function SessionRow({ session: s }: { session: ReportSession }) {
+  const day = new Date(s.start_ms).toLocaleDateString("sv");
+  const times = [
+    s.end_ms - s.start_ms,
+    s.time.active_ms,
+    s.time.passive_ms,
+    s.time.afk_ms,
+  ];
+  return (
+    <tr>
+      <td className="report-day">
+        {weekday(day)} {localTime(s.start_ms)}–{localTime(s.end_ms)}
+      </td>
+      <td>{s.name}</td>
+      {times.map((ms, i) => (
+        <td key={SESSION_HEADS[i + 2]}>{formatDuration(ms)}</td>
+      ))}
+    </tr>
+  );
+}
+
 function Sessions({ sessions }: { sessions: ReportSession[] }) {
   return (
     <section className="card settings-card report-wide" aria-label="Sessions">
       <h2>Game sessions</h2>
       {sessions.length === 0 && <p className="label">No games this week.</p>}
-      <ul className="report-list">
-        {sessions.map((s) => (
-          <li key={`${s.name} ${String(s.start_ms)}`}>
-            <span className="report-day">
-              {weekday(new Date(s.start_ms).toLocaleDateString("sv"))}{" "}
-              {localTime(s.start_ms)}–{localTime(s.end_ms)}
-            </span>
-            <span className="report-name">{s.name}</span>
-            <span>
-              open {formatDuration(s.end_ms - s.start_ms)} · played{" "}
-              {formatDuration(s.time.active_ms)} · passive{" "}
-              {formatDuration(s.time.passive_ms)} · AFK{" "}
-              {formatDuration(s.time.afk_ms)}
-            </span>
-          </li>
-        ))}
-      </ul>
+      {sessions.length > 0 && (
+        <table className="report-table">
+          <thead>
+            <tr>
+              {SESSION_HEADS.map((head) => (
+                <th key={head}>{head}</th>
+              ))}
+            </tr>
+          </thead>
+          <tbody>
+            {sessions.map((s) => (
+              <SessionRow key={`${s.name} ${String(s.start_ms)}`} session={s} />
+            ))}
+          </tbody>
+        </table>
+      )}
     </section>
   );
 }
@@ -104,7 +126,12 @@ export function DetailedReport({ report }: { report: Report }) {
   return (
     <div className="report-grid">
       {detail.blocks.map((b) => (
-        <Rows key={b.block} title={BLOCKS[b.block] ?? ""} rows={b.entries} />
+        <Rows
+          key={b.block}
+          title={BLOCKS[b.block] ?? ""}
+          rows={b.entries}
+          bars
+        />
       ))}
       <Sessions sessions={detail.sessions} />
       {categories && (

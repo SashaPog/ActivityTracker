@@ -19,6 +19,7 @@
 
 .cats-row {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   gap: var(--space-3);
   /* The same height with buttons and without. */
@@ -43,9 +44,10 @@
   border-radius: var(--radius-small);
 }
 
+/* A short name is not squeezed: the rest of its row goes to the next line. */
 .cats-name {
-  flex: 1;
-  min-width: 0;
+  flex: 1 1 8em;
+  min-width: 8em;
   overflow-wrap: anywhere;
 }
 
@@ -87,6 +89,7 @@ input.cats-name {
 }
 
 .cats-card .cats-name {
+  min-width: 0;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;

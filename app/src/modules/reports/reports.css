@@ -52,10 +52,60 @@
   border-radius: var(--radius-swatch);
 }
 
+/* It keeps its words: what does not fit goes to the next line instead. */
 .report-name {
-  flex: 1;
-  min-width: 0;
-  overflow-wrap: anywhere;
+  flex: 1 1 8em;
+  overflow-wrap: break-word;
+}
+
+.report-delta {
+  color: var(--muted);
+  font-size: var(--font-size-fine);
+}
+
+.report-delta.good {
+  color: var(--state-passive);
+}
+
+.report-delta.bad {
+  color: var(--danger);
+}
+
+.report-under {
+  flex-basis: 100%;
+  height: var(--space-1);
+}
+
+.report-under i,
+.report-track i[data-best][data-best] {
+  display: block;
+  height: 100%;
+  border-radius: var(--radius-pill);
+  background: var(--accent);
+}
+
+.report-table {
+  border-collapse: collapse;
+  text-align: end;
+}
+
+.report-table th {
+  color: var(--faint);
+  font-size: var(--font-size-fine);
+  font-weight: 400;
+}
+
+.report-table :is(th, td) {
+  padding: var(--space-1) var(--space-3);
+  border-block-end: 1px solid var(--border);
+}
+
+.report-table :is(th, td):nth-child(-n + 2) {
+  text-align: start;
+}
+
+.report-table tbody tr:hover {
+  background: var(--hover);
 }
 
 .report-day {
@@ -71,5 +121,6 @@
 
 .report-track i {
   height: 100%;
-  background: var(--track-strong);
+  border-radius: var(--radius-pill);
+  background: color-mix(in srgb, var(--accent) 45%, var(--track));
 }

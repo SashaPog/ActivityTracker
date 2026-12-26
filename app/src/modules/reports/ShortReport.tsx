@@ -2,7 +2,7 @@ import type { Report } from "../../api";
 import { localTime } from "../../dashboard/strip";
 import { formatDuration, STATE_LABELS } from "../../format";
 import { rangeLabel } from "../../range";
-import { delta } from "./delta";
+import { Change } from "./Change";
 import { Rows } from "./Rows";
 
 /** "Mon" of a day. */
@@ -20,16 +20,20 @@ function Totals({ report }: { report: Report }) {
       <h2>Used this week</h2>
       <p className="report-big">{formatDuration(totals.used_ms)}</p>
       <p className="label">
-        {delta(totals.used_ms, before.used_ms)} vs the week before
+        <Change ms={totals.used_ms} before={before.used_ms} /> vs the week
+        before
       </p>
       <ul className="report-list">
         {states.map((s) => (
           <li key={s}>
+            <i className={`report-swatch ${s}`} />
             <span className="report-name">{STATE_LABELS[s]}</span>
             <span>{formatDuration(totals[`${s}_ms`])}</span>
-            <span className="label">
-              {delta(totals[`${s}_ms`], before[`${s}_ms`])}
-            </span>
+            <Change
+              ms={totals[`${s}_ms`]}
+              before={before[`${s}_ms`]}
+              lessIsBetter={s === "afk"}
+            />
           </li>
         ))}
       </ul>
@@ -48,7 +52,10 @@ function Days({ report }: { report: Report }) {
           <li key={d.day}>
             <span className="report-day">{weekday(d.day)}</span>
             <span className="report-track">
-              <i style={{ width: `${String((d.used_ms * 100) / most)}%` }} />
+              <i
+                data-best={d.day === best?.day || undefined}
+                style={{ width: `${String((d.used_ms * 100) / most)}%` }}
+              />
             </span>
             <span>{formatDuration(d.used_ms)}</span>
           </li>
