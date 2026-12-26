@@ -4,6 +4,11 @@
 pub const COMMANDS: &[&str] = &[
     "app_set_kind",
     "stats_timeline",
+    "stats_focus",
+    "stats_switches",
+    "stats_heatmap",
+    "stats_game_sessions",
+    "stats_played",
     "app_update",
     "apps_list",
     "autostart_get",

@@ -6,6 +6,11 @@ import type {
   Days,
   Detail,
   DetailQuery,
+  Focus,
+  GameSessions,
+  Heatmap,
+  Played,
+  Switches,
   Rail,
   RangeArg,
   Strips,
@@ -98,4 +103,24 @@ export function statsCurrentDay(): Promise<DayKey> {
 /** The segments of a day with their names, every layer. */
 export function statsTimeline(range: RangeArg): Promise<Timeline> {
   return call("stats_timeline", { range });
+}
+
+export function statsFocus(range: RangeArg): Promise<Focus> {
+  return call("stats_focus", { range });
+}
+
+export function statsSwitches(range: RangeArg): Promise<Switches> {
+  return call("stats_switches", { range });
+}
+
+export function statsHeatmap(range: RangeArg): Promise<Heatmap> {
+  return call("stats_heatmap", { range });
+}
+
+export function statsGameSessions(range: RangeArg): Promise<GameSessions> {
+  return call("stats_game_sessions", { range });
+}
+
+export function statsPlayed(range: RangeArg): Promise<Played> {
+  return call("stats_played", { range });
 }

@@ -17,6 +17,7 @@ use crate::commands::categories::{
     CategoriesDto, ChangeArg, EntryDto, OverviewDto, PreviewDto, RuleTestDto,
 };
 use crate::commands::data::DataInfoDto;
+use crate::commands::habits::{FocusDto, HeatmapDto, PlayedDto, SessionsDto, SwitchesDto};
 use crate::commands::pin::PinStatusDto;
 use crate::commands::privacy::{AliasDto, FoundDto, PrivacyDto, RuleArg, RuleDto, RuleRequestDto};
 use crate::commands::stats::{DetailQuery, TopQuery};
@@ -152,7 +153,7 @@ fn generate() -> String {
         DetailQuery, RangeArg, StripsDto, SummaryDto, TopDto, TopKeyDto, TopQuery, RailDto, DaysDto,
         TrackingStatusDto, PinStatusDto,
         PrivacyDto, RuleRequestDto, RuleArg, RuleDto, AliasDto, FoundDto, MatchType, Level,
-        TimelineDto, CategoriesDto, ChangeArg, EntryDto, OverviewDto, PreviewDto, RuleTestDto,
+        FocusDto, HeatmapDto, PlayedDto, SessionsDto, SwitchesDto, TimelineDto, CategoriesDto, ChangeArg, EntryDto, OverviewDto, PreviewDto, RuleTestDto,
     );
     types.decls.insert("Settings".into(), settings());
     types.decls.insert("Commands".into(), commands());

@@ -14,6 +14,7 @@ mod args;
 pub mod categories;
 pub mod data;
 mod error;
+pub mod habits;
 pub mod pin;
 pub mod privacy;
 mod results;

@@ -1,10 +1,12 @@
-import { useEffect, useMemo, type ReactNode } from "react";
+import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { liveSetDetail, type DayKey } from "../api";
 import type { RangeKind } from "../range";
 import type { DetailLevel } from "../shell/TopBar";
 import { DashboardViewProvider } from "./DashboardView";
 import { Classic, Ledger } from "./Layouts";
 import { NowBar } from "./NowBar";
+import type { StateOnly } from "./stateFilter";
+import { StateFilterBar } from "./StateFilterBar";
 import { TroubleBanner } from "./TroubleBanner";
 import { useDashboardSettings } from "./useDashboardSettings";
 import { LiveProvider } from "./useLive";
@@ -75,9 +77,11 @@ export function Dashboard(props: {
   const wide = useMediaQuery(WIDE);
   const isToday = isCurrent && kind === "day";
   const rows = level === "intermediate" ? MOST_ROWS : TOP_ROWS;
+  const [state, setState] = useState<StateOnly | null>(null);
+  const only = detailed ? state : null;
   const view = useMemo(
-    () => ({ kind, day, isToday, seconds, detailed, rows }),
-    [kind, day, isToday, seconds, detailed, rows],
+    () => ({ kind, day, isToday, seconds, detailed, rows, only }),
+    [kind, day, isToday, seconds, detailed, rows, only],
   );
   const now = isCurrent ? <NowBar /> : null;
   return (
@@ -85,6 +89,7 @@ export function Dashboard(props: {
       <DashboardViewProvider value={view}>
         {props.header?.(wide ? now : null)}
         <TroubleBanner />
+        <StateFilterBar detailed={detailed} only={state} onChange={setState} />
         <Design
           settings={settings}
           now={wide ? null : now}

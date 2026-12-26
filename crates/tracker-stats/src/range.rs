@@ -50,7 +50,7 @@ fn check_hour(day_start_hour: u32) -> Result<()> {
     }
 }
 
-fn out_of_range() -> Error {
+pub(crate) fn out_of_range() -> Error {
     Error::Invariant("date out of the supported range".into())
 }
 

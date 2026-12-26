@@ -243,6 +243,11 @@ categories_search: { args: { text: string }; result: Array<CategoryEntry> };
 categories_uncategorized: { args: undefined; result: Array<CategoryEntry> };
 categories_test: { args: { text: string }; result: CategoryRuleTest };
 stats_timeline: { args: { range: RangeArg }; result: Timeline };
+stats_focus: { args: { range: RangeArg }; result: Focus };
+stats_switches: { args: { range: RangeArg }; result: Switches };
+stats_heatmap: { args: { range: RangeArg }; result: Heatmap };
+stats_game_sessions: { args: { range: RangeArg }; result: GameSessions };
+stats_played: { args: { range: RangeArg }; result: Played };
 modules_get: { args: undefined; result: Array<ModuleInfo> };
 modules_set: { args: { key: string; on: boolean }; result: Array<ModuleInfo> };
 settings_get: { args: undefined; result: Settings };
@@ -286,6 +291,15 @@ overlay_ready: { args: undefined; result: void };
 };
 
 export type Corner = "top_left" | "top_right" | "bottom_left" | "bottom_right";
+
+/**
+ * How many of something there were in an hour or on a day.
+ */
+export type Count = { 
+/**
+ * "09:00", or a day.
+ */
+label: string, count: number, };
 
 /**
  * The Data page of Settings (SPEC §9.7): where the database is, how big
@@ -343,12 +357,28 @@ export const TRACKING_EVENT = "tracking";
 export const OVERLAY_EVENT = "overlay";
 export const OVERLAY_CHANGED_EVENT = "overlay-changed";
 
+export type Focus = { 
+/**
+ * In the order they began.
+ */
+sessions: Array<Run>, average_ms: number, longest_ms: number, days: Array<Count>, };
+
 /**
  * Activity state (SPEC §4.1).
  */
 export type FocusState = "active" | "passive" | "afk" | "away";
 
 export type FoundInHistory = { match_type: MatchType, pattern: string, };
+
+export type GameSession = { run: Run, active_ms: number, passive_ms: number, afk_ms: number, };
+
+export type GameSessions = { sessions: Array<GameSession>, };
+
+export type Heatmap = { 
+/**
+ * Average used ms: Monday first, then by hour of the clock.
+ */
+days: number[][], };
 
 export type ItemInfo = { key: string, label: string, };
 
@@ -614,6 +644,29 @@ unlocked: boolean,
  */
 locked_until_ms: number | null, detailed_requires_pin: boolean, };
 
+export type Played = { stretches: Array<PlayedRow>, sources: Array<PlayedRow>, };
+
+/**
+ * One stretch of a day, or one source over a longer range.
+ */
+export type PlayedRow = { 
+/**
+ * A visible video; else sound only.
+ */
+watching: boolean, name: string, title: string | null, ms: number, 
+/**
+ * Of a stretch of a day; else 0.
+ */
+start_ms: number, end_ms: number, 
+/**
+ * Of a source of a longer range; else 0.
+ */
+days: number, 
+/**
+ * A stretch that is still playing.
+ */
+playing: boolean, };
+
 /**
  * The privacy screen.
  */
@@ -664,6 +717,11 @@ rule_id: number | null,
  * The pattern of a new site rule.
  */
 pattern: string, };
+
+/**
+ * Something done for a while.
+ */
+export type Run = { start_ms: number, end_ms: number, name: string, };
 
 /**
  * When the overlay's session clock restarts (task 3.12.1).
@@ -722,6 +780,16 @@ desktop_ms: number,
  * Used time (SPEC §8): active + passive + AFK.
  */
 used_ms: number, };
+
+export type Switches = { total: number, 
+/**
+ * Per hour of used time.
+ */
+per_hour: number, 
+/**
+ * By hour of a day, or by day of a longer range.
+ */
+by: Array<Count>, };
 
 /**
  * A half-open UTC range `[from_ms, to_ms)` in epoch ms.

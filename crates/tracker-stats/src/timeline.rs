@@ -19,6 +19,8 @@ pub enum Owner {
     App {
         exe: String,
         name: String,
+        /// Of kind `game`.
+        game: bool,
     },
     Site {
         domain: String,
@@ -60,6 +62,7 @@ fn owner(r: &Row<'_>) -> rusqlite::Result<Owner> {
         (false, None, None, Some(exe)) => Owner::App {
             name: display.unwrap_or_else(|| exe.clone()),
             exe,
+            game: r.get(14)?,
         },
         (false, None, None, None) => Owner::Nobody,
     })
@@ -108,7 +111,8 @@ fn layer_pieces(conn: &Connection, range: TimeRange, layer: Layer) -> Result<Vec
         "WITH {} \
          SELECT c.from_ms, c.to_ms, c.state, c.nobody, a.exe_name, a.display_name, \
                 ifnull(a.kind = 'browser', 0), s.domain, al.name, c.private, u.url, t.text, \
-                c.activity_id, c.stored_alias_id \
+                c.activity_id, c.stored_alias_id, \
+                ifnull(a.kind = 'game', 0) \
          FROM counted c {NAMED} \
          ORDER BY c.from_ms, c.to_ms",
         counted(layer)

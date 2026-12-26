@@ -3,6 +3,8 @@ import type { DayKey } from "../api";
 import type { RangeKind } from "../range";
 import { useCardStats, type CardQuery, type CardRange } from "./useCardStats";
 
+import type { StateOnly } from "./stateFilter";
+
 /** What every card of the dashboard shares: the range and how to show it. */
 export interface DashboardViewState {
   kind: RangeKind;
@@ -16,6 +18,8 @@ export interface DashboardViewState {
   detailed: boolean;
   /** Entries of a block's short list: more in Intermediate. */
   rows?: number;
+  /** Detailed: the lists show only the time in this state (task 7.5). */
+  only?: StateOnly | null;
 }
 
 const DashboardViewContext = createContext<DashboardViewState>({

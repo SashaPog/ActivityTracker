@@ -35,3 +35,29 @@
   font-variant-numeric: tabular-nums;
   white-space: nowrap;
 }
+
+.played {
+  display: flex;
+  flex-basis: 100%;
+  flex-direction: column;
+  gap: var(--space-1);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.played li {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-3);
+}
+
+.played-when {
+  color: var(--muted);
+}
+
+.played-name {
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}

@@ -31,6 +31,12 @@ function Area({ area, order }: { area: DashboardArea; order?: string[] }) {
   );
 }
 
+/** The cards that only Detailed has. */
+function DetailArea() {
+  const { detailed } = useDashboardView();
+  return detailed ? <Area area="detail" /> : null;
+}
+
 /** One flow: now, the summary, the day strip, the blocks, the background. */
 export function Classic({ calm, now }: { calm: boolean; now: ReactNode }) {
   return (
@@ -42,6 +48,7 @@ export function Classic({ calm, now }: { calm: boolean; now: ReactNode }) {
       </div>
       <Area area="timeline" />
       <Area area="blocks" />
+      <DetailArea />
       <Area area="after" />
     </div>
   );
@@ -118,6 +125,7 @@ export function Ledger(props: {
         <Area area="summary" />
         {props.now}
         <Area area="blocks" order={LEDGER_BLOCKS} />
+        <DetailArea />
         <Area area="categories" />
         <Area area="after" />
       </div>

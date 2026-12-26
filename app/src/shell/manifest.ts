@@ -36,7 +36,7 @@ export interface SettingsCardEntry {
 
 /** Where a dashboard card goes; the dashboard knows the areas, not the cards. */
 export type DashboardArea =
-  "summary" | "categories" | "blocks" | "timeline" | "after";
+  "summary" | "categories" | "blocks" | "detail" | "timeline" | "after";
 
 export interface DashboardCardEntry {
   id: string;

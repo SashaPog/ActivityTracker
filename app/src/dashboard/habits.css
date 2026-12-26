@@ -1,0 +1,74 @@
+/* The cards that only Detailed has. */
+
+.state-filter {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  padding: var(--space-2) var(--space-6);
+}
+
+.habit-list {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.habit-list li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-3);
+}
+
+.habit-when {
+  min-width: 7em;
+  color: var(--muted);
+}
+
+.habit-name {
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.habit-track {
+  flex: 1;
+  height: var(--space-2);
+}
+
+.habit-track i {
+  display: block;
+  height: 100%;
+  border-radius: var(--radius-pill);
+  background: var(--track-strong);
+}
+
+.heatmap {
+  width: 100%;
+  table-layout: fixed;
+  border-spacing: 2px;
+}
+
+.heatmap th {
+  color: var(--faint);
+  font-size: var(--font-size-fine);
+  font-weight: 400;
+  text-align: start;
+}
+
+.heatmap tbody th {
+  width: 3em;
+}
+
+.heatmap td {
+  height: var(--space-5);
+  border-radius: var(--radius-swatch);
+  background: var(--track);
+}
+
+.heatmap td[data-used] {
+  background: var(--accent);
+}

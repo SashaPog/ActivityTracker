@@ -9,6 +9,7 @@ import { ShowMore } from "./ShowMore";
 import { topRows } from "./top";
 import type { CardQuery } from "./useCardStats";
 import { useLiveSelect } from "./useLive";
+import { FILTER_LIMIT, inState } from "./stateFilter";
 import { useOneRow } from "./useOneRow";
 
 /** The block's entries, `limit` of them, with their live time. */
@@ -28,10 +29,13 @@ function listQuery(block: Block, limit: number): CardQuery<Top, Top> {
  * front ticks; with the seconds setting every row shows seconds.
  */
 export function DetailedList({ block }: { block: Block }) {
-  const { isToday } = useDashboardView();
+  const { isToday, only } = useDashboardView();
   const [limit, setLimit] = useState(DETAIL_PAGE);
-  const query = useMemo(() => listQuery(block, limit), [block, limit]);
-  const { value: top, error } = useCard(query, { extra: String(limit) });
+  // One state can put other entries first: then all of them are asked for.
+  const asked = only ? FILTER_LIMIT : limit;
+  const query = useMemo(() => listQuery(block, asked), [block, asked]);
+  const { value, error } = useCard(query, { extra: String(asked) });
+  const top = value && inState(value, only);
   const { oneRow, setOneRow } = useOneRow();
   // The row in front, highlighted (Today only, task 4.10.4).
   const now = useLiveSelect(

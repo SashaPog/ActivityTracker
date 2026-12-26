@@ -18,6 +18,7 @@ import { CardError, useCard, useDashboardView } from "./DashboardView";
 import { detailWithLive } from "./live";
 import { NowPill, nowClass } from "./NowPill";
 import { ShowMore } from "./ShowMore";
+import { FILTER_LIMIT, inState } from "./stateFilter";
 import type { CardQuery } from "./useCardStats";
 
 /** A duration, with seconds when the dashboard setting is on (4.10.1). */
@@ -60,7 +61,7 @@ export function DetailedRow(props: {
   onOneRow: (on: boolean) => void;
 }) {
   const { block, entry, label, tile, pct, nowPage, oneRow, onOneRow } = props;
-  const { seconds } = useDashboardView();
+  const { seconds, only } = useDashboardView();
   const [open, setOpen] = useState(false);
   const isNow = nowPage !== undefined;
   const canOpen = block !== "games" && expandable(entry.key);
@@ -89,7 +90,7 @@ export function DetailedRow(props: {
           </span>
           {isNow && <NowPill />}
           <span className="top-time">
-            {block === "games" ? (
+            {block === "games" && !only ? (
               <>
                 {fmt(entry.active_ms, seconds)} played
                 <span className="detail-afk">
@@ -172,16 +173,20 @@ function Children(props: {
   onJoin: () => void;
 }) {
   const { block, entry, nowPage, onJoin } = props;
+  const { only } = useDashboardView();
   const [limit, setLimit] = useState(DETAIL_PAGE);
+  const asked = only ? FILTER_LIMIT : limit;
   const { id, key } = entry;
   const query = useMemo(
-    () => childrenQuery(block, { id, key }, limit),
-    [block, id, key, limit],
+    () => childrenQuery(block, { id, key }, asked),
+    [block, id, key, asked],
   );
-  const { value: data, error } = useCard(query, {
-    extra: `${entry.id}:${String(limit)}`,
+  const { value, error } = useCard(query, {
+    extra: `${entry.id}:${String(asked)}`,
   });
-  if (data === null) return <CardError error={error} />;
+  if (value === null) return <CardError error={error} />;
+  const filtered = inState(value, only);
+  const data = { ...filtered, entries: filtered.entries.slice(0, limit) };
   const rows = detailRows(data);
   if (rows.length === 0) {
     return <p className="label detail-children">Nothing stored below this.</p>;

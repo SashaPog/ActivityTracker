@@ -5,6 +5,7 @@ import {
   useDashboardView,
 } from "../../dashboard/DashboardView";
 import { formatDuration } from "../../format";
+import { PlayedList } from "./PlayedList";
 import "./background.css";
 
 /**
@@ -13,7 +14,7 @@ import "./background.css";
  * there only while the range holds old time.
  */
 export function BackgroundCard({ off }: { off: boolean }) {
-  const { seconds } = useDashboardView();
+  const { seconds, detailed } = useDashboardView();
   const { value, error } = useCard(backgroundQuery);
   if (value === null) return <CardError error={error} />;
   const { watch_ms, audio_ms } = value;
@@ -36,6 +37,7 @@ export function BackgroundCard({ off }: { off: boolean }) {
           <dd>{fmt(audio_ms)}</dd>
         </div>
       </dl>
+      {detailed && <PlayedList />}
     </section>
   );
 }

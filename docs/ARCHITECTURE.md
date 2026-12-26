@@ -36,7 +36,7 @@ flowchart LR
     M <--> H
   end
   L -- "events: live, overlay" --> W[WebView: dashboard, overlay]
-  W -- "invoke (63 commands)" --> M
+  W -- "invoke (68 commands)" --> M
 ```
 
 ## 2. Crates and packages

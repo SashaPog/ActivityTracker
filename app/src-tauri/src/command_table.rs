@@ -146,6 +146,11 @@ table! {
     async categories_uncategorized() -> Vec<commands::categories::EntryDto> = commands::categories::categories_uncategorized;
     async categories_test(text: String) -> commands::categories::RuleTestDto = commands::categories::categories_test;
     async stats_timeline(range: RangeArg) -> commands::timeline::TimelineDto = commands::timeline::stats_timeline;
+    async stats_focus(range: RangeArg) -> commands::habits::FocusDto = commands::habits::stats_focus;
+    async stats_switches(range: RangeArg) -> commands::habits::SwitchesDto = commands::habits::stats_switches;
+    async stats_heatmap(range: RangeArg) -> commands::habits::HeatmapDto = commands::habits::stats_heatmap;
+    async stats_game_sessions(range: RangeArg) -> commands::habits::SessionsDto = commands::habits::stats_game_sessions;
+    async stats_played(range: RangeArg) -> commands::habits::PlayedDto = commands::habits::stats_played;
     async modules_get() -> Vec<modules::ModuleDto> = modules::modules_get;
     async modules_set(key: String, on: bool) -> Vec<modules::ModuleDto> = modules::modules_set;
     async settings_get() -> serde_json::Map<String, serde_json::Value> => "Settings" = app_settings::settings_get;

@@ -1,0 +1,70 @@
+import { statsFocus, type Focus, type Run } from "../api";
+import { formatDuration } from "../format";
+import { rangeLabel } from "../range";
+import { CountBars } from "./CountBars";
+import { CardError, useDashboardView } from "./DashboardView";
+import { localTime } from "./strip";
+import { useRangeQuery } from "./useRangeQuery";
+import "./habits.css";
+
+/** How many of the longest a longer range lists. */
+const LONGEST = 3;
+
+function Sessions({ runs, dated }: { runs: Run[]; dated: boolean }) {
+  return (
+    <ul className="habit-list">
+      {runs.map((r) => (
+        <li key={r.start_ms}>
+          <span className="habit-when">
+            {dated &&
+              `${rangeLabel(new Date(r.start_ms).toLocaleDateString("sv"), "day")}, `}
+            {localTime(r.start_ms)}–{localTime(r.end_ms)}
+          </span>
+          <span className="habit-name">{r.name}</span>
+          <span>{formatDuration(r.end_ms - r.start_ms)}</span>
+        </li>
+      ))}
+    </ul>
+  );
+}
+
+function Summary({ focus }: { focus: Focus }) {
+  const longest = [...focus.sessions]
+    .sort((a, b) => b.end_ms - b.start_ms - (a.end_ms - a.start_ms))
+    .slice(0, LONGEST);
+  return (
+    <>
+      <p>
+        {focus.sessions.length} sessions · average{" "}
+        {formatDuration(focus.average_ms)} · longest{" "}
+        {formatDuration(focus.longest_ms)}
+      </p>
+      <CountBars counts={focus.days} name="Sessions per day" />
+      <Sessions runs={longest} dated />
+    </>
+  );
+}
+
+function Body({ focus, day }: { focus: Focus; day: boolean }) {
+  if (focus.sessions.length === 0)
+    return <p className="label">None in this period.</p>;
+  if (day) return <Sessions runs={focus.sessions} dated={false} />;
+  return <Summary focus={focus} />;
+}
+
+/** Long stretches on one thing (SPEC §8). */
+export function FocusCard() {
+  const { kind } = useDashboardView();
+  const { value, error } = useRangeQuery(statsFocus);
+  if (value === null) return <CardError error={error} />;
+  return (
+    <section className="card habit" aria-label="Focus sessions">
+      <h2>Focus sessions</h2>
+      <p className="label">
+        At least 25 minutes on one category or app, without a break over 30 s
+        and without going AFK.
+      </p>
+      <Body focus={value} day={kind === "day"} />
+    </section>
+  );
+}

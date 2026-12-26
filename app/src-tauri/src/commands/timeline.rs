@@ -67,7 +67,7 @@ pub struct TimelineDto {
 /// The kind, the name and the value of a piece.
 fn named(owner: Owner) -> (KindDto, String, String) {
     match owner {
-        Owner::App { exe, name } => (KindDto::App, name, exe),
+        Owner::App { exe, name, .. } => (KindDto::App, name, exe),
         Owner::Site { domain } => (KindDto::Site, domain.clone(), domain),
         Owner::Alias { name } => (KindDto::Alias, name, String::new()),
         Owner::Private => (KindDto::Private, "Private time".into(), String::new()),

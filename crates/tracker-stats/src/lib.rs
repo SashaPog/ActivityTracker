@@ -9,7 +9,10 @@ pub mod blocks;
 pub mod counted;
 mod cover;
 pub mod detail;
+pub mod habits;
+pub mod heatmap;
 pub mod live;
+pub mod played;
 pub mod rail;
 pub mod range;
 pub mod strip;
@@ -22,6 +25,10 @@ pub use blocks::{Blocks, stats_blocks};
 pub use counted::{Block, Times, counted, used};
 pub use cover::covered;
 pub use detail::{DetailEntry, DetailList, stats_block_detail};
+pub use habits::{
+    FOCUS_MIN_MS, GameSession, Run, focus_sessions, game_sessions, owner_name, switches,
+};
+pub use heatmap::{Heat, heatmap};
 pub use live::{
     LiveBar, LiveBlocks, LiveChild, LiveDay, LiveNow, LiveOverlay, LiveRow, LiveSplit, LiveTotals,
     NowLabel, NowPlaying, live_overlay, live_overlay_with,
