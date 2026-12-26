@@ -120,6 +120,7 @@ use crate::commands::stats::{DetailQuery, TopQuery};
 use crate::commands::{AppKindArg, PolicyArg, RangeArg};
 use crate::{
     autostart, browser, commands, live, modules, overlay, settings as app_settings, tracking,
+    widget,
 };
 
 table! {
@@ -152,6 +153,8 @@ table! {
     async stats_game_sessions(range: RangeArg) -> commands::habits::SessionsDto = commands::habits::stats_game_sessions;
     async stats_played(range: RangeArg) -> commands::habits::PlayedDto = commands::habits::stats_played;
     async report_get(week: Option<String>, detailed: bool) -> tracker_reports::Report = commands::reports::report_get;
+    async widget_today() -> widget::Today = widget::widget_today;
+    async widget_close(dashboard: bool) -> () = widget::widget_close;
     async modules_get() -> Vec<modules::ModuleDto> = modules::modules_get;
     async modules_set(key: String, on: bool) -> Vec<modules::ModuleDto> = modules::modules_set;
     async settings_get() -> serde_json::Map<String, serde_json::Value> => "Settings" = app_settings::settings_get;

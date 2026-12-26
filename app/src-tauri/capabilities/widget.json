@@ -1,0 +1,7 @@
+{
+  "$schema": "../gen/schemas/desktop-schema.json",
+  "identifier": "widget",
+  "description": "Capability for the tray widget (SPEC §9.8): today's numbers, and closing itself",
+  "windows": ["widget"],
+  "permissions": ["allow-widget-today", "allow-widget-close"]
+}

@@ -1,0 +1,73 @@
+/* The tray widget (SPEC §9.8): 320 x 220. */
+
+body {
+  margin: 0;
+  background: var(--card);
+  color: var(--text-secondary);
+  font-family: var(--font-body);
+  font-size: var(--font-size-label);
+  overflow: hidden;
+  user-select: none;
+}
+
+.widget {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  padding: var(--space-5);
+}
+
+.widget header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.widget h1 {
+  margin: 0;
+  font-size: var(--font-size-label);
+  font-weight: 500;
+  color: var(--muted);
+}
+
+.widget button {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--accent);
+  font: inherit;
+  cursor: pointer;
+}
+
+.widget-big {
+  font-size: var(--font-size-number);
+  font-weight: 500;
+}
+
+.widget-states {
+  display: flex;
+  gap: var(--space-3);
+  color: var(--muted);
+}
+
+.widget-blocks {
+  display: flex;
+  justify-content: space-between;
+  margin: 0;
+}
+
+.widget-blocks dt {
+  color: var(--faint);
+}
+
+.widget-blocks dd {
+  margin: 0;
+}
+
+.widget-now {
+  margin: 0;
+  color: var(--muted);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}

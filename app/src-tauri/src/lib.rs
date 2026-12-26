@@ -24,6 +24,7 @@ mod tracking;
 mod tray;
 #[cfg(test)]
 mod ts_types;
+mod widget;
 
 use tauri::{Manager, RunEvent, WindowEvent};
 use tracker_base::flavour::Flavour;

@@ -155,7 +155,7 @@ fn generate() -> String {
         DetailQuery, RangeArg, StripsDto, SummaryDto, TopDto, TopKeyDto, TopQuery, RailDto, DaysDto,
         TrackingStatusDto, PinStatusDto,
         PrivacyDto, RuleRequestDto, RuleArg, RuleDto, AliasDto, FoundDto, MatchType, Level,
-        tracker_reports::Report, FocusDto, HeatmapDto, PlayedDto, SessionsDto, SwitchesDto, TimelineDto, CategoriesDto, ChangeArg, EntryDto, OverviewDto, PreviewDto, RuleTestDto,
+        crate::widget::Today, tracker_reports::Report, FocusDto, HeatmapDto, PlayedDto, SessionsDto, SwitchesDto, TimelineDto, CategoriesDto, ChangeArg, EntryDto, OverviewDto, PreviewDto, RuleTestDto,
     );
     types.decls.insert("Settings".into(), settings());
     types.decls.insert("Commands".into(), commands());

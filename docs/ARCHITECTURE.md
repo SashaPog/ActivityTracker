@@ -36,7 +36,7 @@ flowchart LR
     M <--> H
   end
   L -- "events: live, overlay" --> W[WebView: dashboard, overlay]
-  W -- "invoke (69 commands)" --> M
+  W -- "invoke (71 commands)" --> M
 ```
 
 ## 2. Crates and packages
@@ -54,7 +54,7 @@ flowchart LR
 | `crates/tracker-engine` | Collector and its threads | `tracker-base`, `tracker-store`; only its tests use `tracker-browser`, `tracker-signals` and `tracker-stats` |
 | `native-host` | stdio ⇄ pipe relay | `tracker-browser` only; no SQLite |
 | `app/src-tauri` | Tauri shell: commands, tray, windows, live emitter, browser registration, the PIN lock (`lock.rs`), quick add and private mode (`quick.rs`) | The crates above, Tauri 2 and 3 plugins (single instance, autostart, global shortcut) |
-| `app/src` | React UI, two entries: `index.html` (dashboard, settings) and `overlay.html` | Tauri API, ECharts |
+| `app/src` | React UI, three entries: `index.html` (dashboard, settings), `overlay.html` and `widget.html` (the tray widget) | Tauri API, ECharts |
 | `browser-extension` | MV3 extension, plain JS | Nothing; has its own copy of `tokens.css` |
 | `devtools` | `copy-prod-db`, `pnpm db:measure`, `pnpm perf`; not shipped | The crates above |
 

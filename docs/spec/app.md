@@ -67,13 +67,13 @@ Sub-sections in a list on the left of the page, one page each; the first is open
 - **Left click** opens the dashboard; the menu is on right click. Resume is enabled only while paused; picking a Pause length while paused changes how long.
 - **Menu:**
   - Open dashboard
-  - Show widget (planned)
+  - Show widget
   - Pause ▸ 15 min / 30 min / 1 h / until resumed
   - Resume
   - Private mode (toggle; off needs the PIN, §6.5)
   - Hide current app… (§6.6)
   - Quit
-- **Widget** (planned): a small frameless always-on-top window (320 × 220) near the tray, showing the Compact view of today. It closes on blur and is destroyed on close.
+- **Widget**: a small frameless always-on-top window (320 × 220) in the bottom right corner of the primary monitor, showing today at a glance: used time, active / passive / AFK, the three blocks and what is in front (names only; hidden apps and sites stay covered), every second. "Open dashboard" opens the dashboard; it closes on blur or Escape and is destroyed on close. It has its own page (`widget.html`) and two commands (`widget_today`, `widget_close`).
 
 ### 9.11 Autostart
 

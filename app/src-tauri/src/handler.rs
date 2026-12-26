@@ -6,7 +6,7 @@
 use tauri::Wry;
 use tauri::ipc::Invoke;
 
-use crate::{autostart, browser, commands, live, modules, overlay, settings, tracking};
+use crate::{autostart, browser, commands, live, modules, overlay, settings, tracking, widget};
 
 /// The categories commands and the statistics have lists of their own, the
 /// others the last.
@@ -67,6 +67,8 @@ fn core() -> impl Fn(Invoke<Wry>) -> bool + Send + Sync + 'static {
         live::live_set_detail,
         live::live_now,
         live::record_again,
+        widget::widget_today,
+        widget::widget_close,
         modules::modules_get,
         modules::modules_set,
         settings::settings_get,
@@ -195,6 +197,9 @@ mod tests {
         let ready = "overlay_ready";
         dashboard.remove(end_move);
         dashboard.remove(ready);
+        let widgets = BTreeSet::from(["widget_close", "widget_today"]);
+        dashboard.retain(|c| !widgets.contains(c));
+        assert_eq!(allowed(&app, "widget"), widgets);
         assert_eq!(allowed(&app, "main"), dashboard);
         for label in ["overlay", "overlay-pill"] {
             let overlays = BTreeSet::from([end_move, ready]);

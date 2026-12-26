@@ -15,6 +15,7 @@ export default defineConfig(() => ({
       input: {
         main: resolve(import.meta.dirname, "index.html"),
         overlay: resolve(import.meta.dirname, "overlay.html"),
+        widget: resolve(import.meta.dirname, "widget.html"),
       },
     },
   },

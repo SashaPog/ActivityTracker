@@ -34,6 +34,7 @@ use tooltip::{tooltip_in, with_label};
 
 mod id {
     pub const OPEN: &str = "open";
+    pub const WIDGET: &str = "widget";
     pub const PAUSE_15: &str = "pause_15";
     pub const PAUSE_30: &str = "pause_30";
     pub const PAUSE_60: &str = "pause_60";
@@ -78,6 +79,7 @@ fn menu(app: &AppHandle) -> tauri::Result<(Menu<Wry>, MenuItem<Wry>, CheckMenuIt
         app,
         &[
             &item(id::OPEN, "Open dashboard", true)?,
+            &item(id::WIDGET, "Show widget", true)?,
             &separator,
             &pause,
             &resume,
@@ -176,6 +178,7 @@ fn pause_for(app: &AppHandle, minutes: Option<u32>) {
 fn on_menu_event(app: &AppHandle, event: MenuEvent) {
     match event.id().as_ref() {
         id::OPEN => open_dashboard(app),
+        id::WIDGET => crate::widget::open(app),
         id::PAUSE_15 => pause_for(app, Some(15)),
         id::PAUSE_30 => pause_for(app, Some(30)),
         id::PAUSE_60 => pause_for(app, Some(60)),

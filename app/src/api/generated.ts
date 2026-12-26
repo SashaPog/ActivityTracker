@@ -249,6 +249,8 @@ stats_heatmap: { args: { range: RangeArg }; result: Heatmap };
 stats_game_sessions: { args: { range: RangeArg }; result: GameSessions };
 stats_played: { args: { range: RangeArg }; result: Played };
 report_get: { args: { week?: string | null; detailed: boolean }; result: Report };
+widget_today: { args: undefined; result: WidgetToday };
+widget_close: { args: { dashboard: boolean }; result: void };
 modules_get: { args: undefined; result: Array<ModuleInfo> };
 modules_set: { args: { key: string; on: boolean }; result: Array<ModuleInfo> };
 settings_get: { args: undefined; result: Settings };
@@ -994,6 +996,23 @@ height: number, label: NowLabel | null, site: string | null, state: FocusState |
  * Today's used and AFK time.
  */
 used_ms: number | null, afk_ms: number | null, app_line: AppLine | null, browser_ms: number | null, games_ms: number | null, apps_ms: number | null, };
+
+/**
+ * Today, live time included. Names only, never titles.
+ */
+export type WidgetToday = { used_ms: number, 
+/**
+ * Active, passive, AFK.
+ */
+state_ms: number[], 
+/**
+ * Browser, Apps, Games.
+ */
+block_ms: number[], 
+/**
+ * What is in front: a name, "Private time", "Desktop" or "Away".
+ */
+now: string | null, };
 
 /**
  * The widgets and their order (stacking order in Combined, and at a shared
