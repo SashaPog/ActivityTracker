@@ -133,6 +133,7 @@ fn database(b: &mut Boot) -> StepResult {
         Tracker::start(&b.db_path()).map_err(|e| Failure::Database(startup::Step::Open, e))?;
     record_version(&tracker, &b.version);
     b.app.manage(tracker);
+    crate::categories::refresh_in_background(b.app.handle());
     Ok(())
 }
 

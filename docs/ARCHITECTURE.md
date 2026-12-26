@@ -46,7 +46,7 @@ flowchart LR
 | `crates/tracker-base` | What all share: model, clock, traits, the module table and what is in effect (`modules`), rules for sites and browsers, errors, log file | `thiserror`, `tracing` |
 | `crates/tracker-store` | SQLite: schema, migrations, reads and writes of rows, settings, backup | `tracker-base`, `rusqlite`, `jiff`, `serde` |
 | `crates/tracker-stats` | Queries over the stored segments, live time on top | `tracker-base`, `tracker-store` |
-| `crates/tracker-categories` | Categories and productivity: rules, which one wins, their results per activity | `tracker-base` |
+| `crates/tracker-categories` | Categories and productivity: rules, which one wins, their results per activity, changes with preview and undo | `tracker-base`, `tracker-store`, `rusqlite` |
 | `crates/tracker-signals` | The logic behind sound, gamepad, input and covered windows, and the background stage; no Win32 | `tracker-base` |
 | `crates/tracker-win` | All Win32 code; the only crate with `unsafe` (the others forbid it) | `tracker-base`, `tracker-signals`, `windows` |
 | `crates/tracker-browser` | Browser integration: protocol, connections, tabs, the browser and video stages, pipe server, registration | `tracker-base`, `tracker-win` (pipe, registry) |
@@ -83,7 +83,7 @@ The walls between the crates are their manifests, so the compiler rules out cycl
 | `win` | All Win32 code: the sources the sampler reads, `events`, `pipe`, `registry`, `process` with its `process_cache`, message box |
 | `pause`, `flavour`, `logging`, `error` | Pause switch, prod/dev names, rotated log, shared error type. Everything that uses the database returns `tracker_store::StoreError`, which takes the shared one in |
 
-`categories/` does not exist yet. Its tables and `segments` columns do, since migration 001.
+`categories` is `tracker-categories` (tables of migration 005). It reads the stored activities and never takes part in recording: it resolves what is new when something reads categories. `segments.category_id` stays unused.
 
 ### The collector
 
@@ -236,8 +236,9 @@ Privacy therefore has no switch (SPEC §6.7).
 | **Gamepad** | – | – | Polling | – | Nothing of its own |
 | **Background layers** | Sound | Browser (tabs) | Listing other windows; both layers | Background card, for ranges without such data | Shown for past days |
 | **Overlay** | – | Browser (site line) | Hotkey, windows, session tracking | Its settings, apart from the switch | Nothing stored |
+| **Categories** | – | – | Resolving activities into categories | Its screen and cards | Kept, not shown |
 
-Categories and reports (phase 7) become modules too; reports need nothing and use categories.
+Reports (phase 7) become a module too; they need nothing and use categories.
 
 Sound and Microphone are independent: a call counts with Sound off, and music counts with Microphone off. **Needs** is strict: without it the module is off. **Uses** is optional.
 

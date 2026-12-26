@@ -92,6 +92,7 @@ fn under(host: &str, domain: &str) -> bool {
 
 impl Rules {
     pub fn new(mut rules: Vec<Rule>, defaults: HashMap<CategoryId, Productivity>) -> Self {
+        rules.retain(|r| r.enabled);
         rules.sort_by_key(precedence);
         Self {
             rules: rules.into_iter().map(Ready::new).collect(),

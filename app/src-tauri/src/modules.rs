@@ -104,6 +104,8 @@ fn apply(app: &AppHandle, steps: &[Step]) {
             ModuleId::Browser => crate::browser::switch(app, step.on),
             // The extension learns it from the status and stops watching.
             ModuleId::Video if !browser_off => crate::browser::broadcast_status(app),
+            // What was recorded while it was off.
+            ModuleId::Categories if step.on => crate::categories::refresh_in_background(app),
             _ => {}
         }
     }

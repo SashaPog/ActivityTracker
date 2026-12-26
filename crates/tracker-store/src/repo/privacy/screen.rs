@@ -161,8 +161,8 @@ pub fn covered_ms(conn: &Connection, match_type: MatchType, typed: &str) -> Resu
         .collect::<rusqlite::Result<_>>()?;
     Ok(stored_activities(conn)?
         .into_iter()
-        .filter(|(_, subject)| rule.matches(subject))
-        .filter_map(|(activity, _)| times.get(&activity))
+        .filter(|(_, subject, _)| rule.matches(subject))
+        .filter_map(|(activity, _, _)| times.get(&activity))
         .sum())
 }
 

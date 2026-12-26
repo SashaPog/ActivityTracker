@@ -59,8 +59,9 @@ The result names the winning rule and all other rules that matched; the rule tes
 
 | Moment | What happens |
 | --- | --- |
-| A new activity is written | The collector resolves it with the rules it got in its `Config` (as app rules, R.13.2), where the names are known. The privacy gate stores the result only with what it stores. |
-| A rule is saved, changed, moved or deleted | **Preview first:** computed in memory, nothing written: which activities move, old → new, in hours, over all history. On save, `activity_categories` is recomputed in the background, in batches. **Undo** restores the rule set before the change and recomputes; the last 20 rule sets are kept (`category_rule_undo`). |
+| A new activity is written | It is resolved the next time categories are read (a card, the overlay, the report), from the stored names. So only what the privacy gate stored is ever looked at, and the collector knows nothing of categories. |
+| The app starts, the module is switched on, an app's kind changes | Every activity is resolved again, in the background; only changed rows are written. |
+| A rule is saved, changed, moved or deleted | **Preview first:** computed in memory, nothing written: which activities move, old → new, in hours, over all history. On save, `activity_categories` is recomputed in the background, in batches. **Undo** restores the rule set before the change and recomputes; the last 20 rule sets are kept (`category_rule_undo`). Deleting a category empties them: an older set may name it. |
 | A genre arrives or changes | The activities of that URL are recomputed. |
 | The categories module is off | Nothing is resolved; new activities get no row in `activity_categories`. Switched on again, every activity without a row is resolved. |
 

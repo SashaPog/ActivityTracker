@@ -2,7 +2,7 @@
 //! rule covers. Patterns are never logged.
 
 use rusqlite::{Connection, params};
-use tracker_base::model::{AliasId, RuleId};
+use tracker_base::model::{AliasId, AppKind, RuleId};
 use tracker_base::privacy::{Level, MatchType, Rule, Rules, Subject};
 use tracker_base::web::url::BROWSER_SITE;
 
@@ -152,10 +152,10 @@ pub fn mark_hidden(conn: &Connection, key: ActivityKey, rule: RuleId) -> Result<
 }
 
 /// The stored activities with their names, as rules match them.
-fn stored_activities(conn: &Connection) -> Result<Vec<(i64, Subject)>> {
+pub fn stored_activities(conn: &Connection) -> Result<Vec<(i64, Subject, AppKind)>> {
     let rows = conn
         .prepare(
-            "SELECT v.id, a.exe_name, t.text, s.domain, u.url \
+            "SELECT v.id, a.exe_name, t.text, s.domain, u.url, a.kind \
              FROM activities v \
              JOIN apps a ON a.id = v.app_id \
              LEFT JOIN titles t ON t.id = v.title_id \
@@ -165,6 +165,7 @@ fn stored_activities(conn: &Connection) -> Result<Vec<(i64, Subject)>> {
         .query_map([], |r| {
             let title: Option<String> = r.get(2)?;
             let site: Option<String> = r.get(3)?;
+            let kind: String = r.get(5)?;
             Ok((
                 r.get(0)?,
                 Subject {
@@ -173,6 +174,8 @@ fn stored_activities(conn: &Connection) -> Result<Vec<(i64, Subject)>> {
                     host: site.filter(|s| s != BROWSER_SITE),
                     url: r.get(4)?,
                 },
+                // A CHECK constraint keeps the column to the known kinds.
+                AppKind::parse(&kind).unwrap_or_default(),
             ))
         })?
         .collect::<rusqlite::Result<_>>()?;
@@ -190,7 +193,7 @@ pub fn recompute_hidden(conn: &Connection) -> Result<()> {
     }
     let mut insert =
         conn.prepare("INSERT INTO hidden_activities (activity_id, rule_id) VALUES (?1, ?2)")?;
-    for (activity, subject) in stored_activities(conn)? {
+    for (activity, subject, _) in stored_activities(conn)? {
         let hidden = rules
             .iter()
             .find(|r| r.level == Level::Hidden && r.matches(&subject));

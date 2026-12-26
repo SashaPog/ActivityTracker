@@ -378,6 +378,7 @@ mod tests {
                 "modules.fullscreen",
                 "modules.gamepad",
                 "modules.background",
+                "modules.categories",
                 "tracking.private_mode",
                 "pin.hash",
                 "pin.detailed_requires_pin",

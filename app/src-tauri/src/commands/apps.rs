@@ -103,7 +103,15 @@ pub async fn app_update(
 /// automatic detection (SPEC §4.2).
 #[tauri::command]
 pub async fn app_set_kind(app: AppHandle, id: i64, kind: Option<AppKindArg>) -> CmdResult<()> {
-    change(app, move |conn| set_app_kind_in(conn, id, kind)).await
+    blocking(app, move |app| {
+        let tracker = app.state::<Tracker>();
+        tracker.change(|conn| {
+            set_app_kind_in(conn, id, kind)?;
+            // A rule may look at the kind.
+            Ok(tracker_categories::refresh(conn)?)
+        })
+    })
+    .await
 }
 
 #[cfg(test)]

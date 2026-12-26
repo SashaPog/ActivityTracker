@@ -27,6 +27,7 @@ jiff.workspace = true
 thiserror.workspace = true
 tracker-base.workspace = true
 tracker-browser.workspace = true
+tracker-categories.workspace = true
 tracker-engine.workspace = true
 tracker-overlay.workspace = true
 tracker-signals.workspace = true

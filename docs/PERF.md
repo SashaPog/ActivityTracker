@@ -429,6 +429,24 @@ So with a year of history the overlay's queries take 0.14 ms per second on
 average instead of 136 ms. The overlay keeps its stored totals and queries
 them again when the settled point moves (SPEC §9.10).
 
+## Categories (task 7.1.3, 2026-12-26)
+
+Release build on the owner's PC, a database file with 50,000 activities and
+200 rules (`cargo test --release -p tracker-categories -- --ignored
+--nocapture`). Budget (SPEC §5.3.3): under 1 s, no write transaction over
+50 ms.
+
+| What | Time |
+| --- | --- |
+| First classification of 50,000 activities | 308 ms |
+| Saving a rule that moves all of them | 356 ms |
+| Preview of a change | 304 ms |
+| The check that nothing is new | 9 ms |
+
+Rows are written 2,000 per transaction, so the 25 transactions of a full
+recompute take about 10 ms each. The collector is not involved: it writes its
+segments between them.
+
 ## Day strip smoothing (task R.17.4, S3, P6, 2026-12-23)
 
 `smoothBars` (`app/src/dashboard/smooth.ts`) makes the coarser bars that the strip draws. The first version looked at every bar again for each short bar it absorbed, so a busy day was slow (a square of the number of bars). Now the bars are in a linked list and the short ones in a queue, which costs about n log n.

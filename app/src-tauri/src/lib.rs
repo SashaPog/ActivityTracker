@@ -4,6 +4,7 @@
 mod autostart;
 mod boot;
 mod browser;
+mod categories;
 #[cfg(test)]
 mod command_table;
 mod commands;

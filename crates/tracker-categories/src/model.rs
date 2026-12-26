@@ -62,19 +62,35 @@ impl Productivity {
     }
 }
 
+/// One category of the tree.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Category {
+    pub id: CategoryId,
+    pub parent: Option<CategoryId>,
+    pub name: String,
+    /// `#rrggbb`.
+    pub color: String,
+    pub productivity: Productivity,
+    /// Its place among its siblings.
+    pub sort: i64,
+}
+
 /// One rule. Its patterns are as stored: lowercase exe names and domains,
 /// normalized URL starts.
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Rule {
     pub id: i64,
     pub match_type: MatchType,
     pub pattern: String,
     /// Narrows the rule, case-insensitively.
     pub title_contains: Option<String>,
+    #[serde(with = "category_id")]
     pub category: Option<CategoryId>,
     pub productivity: Option<Productivity>,
     /// "Move this rule up"; 0 for most.
     pub rank: i64,
+    /// A rule that is off matches nothing.
+    pub enabled: bool,
 }
 
 /// One activity, as rules see it.
@@ -101,4 +117,18 @@ pub struct Outcome {
     pub winner: Option<i64>,
     /// The other rules that match, in the order of precedence.
     pub others: Vec<i64>,
+}
+
+/// The id types of `tracker-base` have no serde of their own.
+mod category_id {
+    use serde::{Deserialize, Deserializer, Serialize, Serializer};
+    use tracker_base::model::CategoryId;
+
+    pub fn serialize<S: Serializer>(id: &Option<CategoryId>, s: S) -> Result<S::Ok, S::Error> {
+        id.map(|i| i.0).serialize(s)
+    }
+
+    pub fn deserialize<'de, D: Deserializer<'de>>(d: D) -> Result<Option<CategoryId>, D::Error> {
+        Ok(Option::<i64>::deserialize(d)?.map(CategoryId))
+    }
 }

@@ -21,7 +21,7 @@ pub(super) fn reset_privacy(conn: &mut Connection, salt: &Salt) -> Result<usize>
             .query_map([], |r| Ok((r.get(0)?, r.get(1)?)))?
             .collect::<rusqlite::Result<_>>()?;
         let mut changed = 0;
-        for (activity, subject) in stored_activities(tx)? {
+        for (activity, subject, _) in stored_activities(tx)? {
             let mark = marks.get(&activity).map(|&id| RuleId(id));
             if let Some(rule) = mark.and_then(|id| rules.iter().find(|r| r.id == id)) {
                 changed += of_activities(tx, activity, &subject, rule, salt)?;

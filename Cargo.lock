@@ -20,6 +20,7 @@ dependencies = [
  "tracing-subscriber",
  "tracker-base",
  "tracker-browser",
+ "tracker-categories",
  "tracker-engine",
  "tracker-overlay",
  "tracker-signals",
@@ -4071,8 +4072,12 @@ dependencies = [
 name = "tracker-categories"
 version = "0.6.0"
 dependencies = [
+ "rusqlite",
  "serde",
+ "serde_json",
+ "tracing",
  "tracker-base",
+ "tracker-store",
 ]
 
 [[package]]

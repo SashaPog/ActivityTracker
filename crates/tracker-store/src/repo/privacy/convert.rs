@@ -26,7 +26,7 @@ pub(super) fn convert_past(conn: &mut Connection, ids: &[RuleId], salt: &Salt) -
         let rules = privacy_rules(tx)?;
         let chosen = |r: &Rule| ids.contains(&r.id) && r.level != Level::Hidden;
         let mut changed = 0;
-        for (activity, subject) in stored_activities(tx)? {
+        for (activity, subject, _) in stored_activities(tx)? {
             if let Some(rule) = rules.winner(&subject).filter(|r| chosen(r)) {
                 changed += of_activities(tx, activity, &subject, rule, salt)?;
             }

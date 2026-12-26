@@ -41,6 +41,7 @@ pub static SETTINGS: &[&dyn AnySetting] = &[
     &MODULE_FULLSCREEN,
     &MODULE_GAMEPAD,
     &MODULE_BACKGROUND,
+    &MODULE_CATEGORIES,
     &PRIVACY_INCOGNITO,
     &PRIVATE_MODE,
     &PIN_HASH,
@@ -90,6 +91,7 @@ pub static MODULE_MICROPHONE: Setting<bool> = module_switch("modules.microphone"
 pub static MODULE_FULLSCREEN: Setting<bool> = module_switch("modules.fullscreen");
 pub static MODULE_GAMEPAD: Setting<bool> = module_switch("modules.gamepad");
 pub static MODULE_BACKGROUND: Setting<bool> = module_switch("modules.background");
+pub static MODULE_CATEGORIES: Setting<bool> = module_switch("modules.categories");
 
 const fn module_switch(key: &'static str) -> Setting<bool> {
     Setting {
@@ -111,6 +113,7 @@ pub fn module_setting(id: ModuleId) -> Option<&'static Setting<bool>> {
         ModuleId::Fullscreen => &MODULE_FULLSCREEN,
         ModuleId::Gamepad => &MODULE_GAMEPAD,
         ModuleId::Background => &MODULE_BACKGROUND,
+        ModuleId::Categories => &MODULE_CATEGORIES,
         ModuleId::Overlay => return None,
     })
 }

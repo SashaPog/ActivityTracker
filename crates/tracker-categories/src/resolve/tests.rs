@@ -17,6 +17,7 @@ fn rule(id: i64, match_type: MatchType, pattern: &str, category: Option<Category
         category,
         productivity: None,
         rank: 0,
+        enabled: true,
     }
 }
 
