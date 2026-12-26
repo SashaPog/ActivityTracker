@@ -1,4 +1,5 @@
 import type { ComponentType, ReactNode } from "react";
+import type { TimelinePiece } from "../api";
 
 /** The left nav's screens (SPEC §9.1). */
 export type Screen =
@@ -47,6 +48,15 @@ export interface DashboardCardEntry {
   Card: ComponentType<{ off: boolean }>;
 }
 
+/** What can be done with a piece of the timeline (SPEC §9.3). */
+export interface PieceAction {
+  id: string;
+  label: string;
+  order: number;
+  /** The dialog the button opens. */
+  Dialog: ComponentType<{ piece: TimelinePiece; onClose: () => void }>;
+}
+
 /** What one UI module adds to the app (ARCHITECTURE §8). */
 export interface Manifest {
   /** The key of the Rust module (`ModuleInfo.key`); none: always on. */
@@ -55,4 +65,5 @@ export interface Manifest {
   settingsPages?: SettingsPageEntry[];
   settingsCards?: SettingsCardEntry[];
   cards?: DashboardCardEntry[];
+  pieceActions?: PieceAction[];
 }

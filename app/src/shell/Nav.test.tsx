@@ -21,7 +21,7 @@ describe("Nav", () => {
     ]);
     expect(buttons.map((b) => b.disabled)).toEqual([
       false,
-      true,
+      false,
       true,
       false,
       false,

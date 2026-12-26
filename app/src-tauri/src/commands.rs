@@ -20,6 +20,7 @@ mod results;
 #[cfg(test)]
 mod same_totals;
 pub mod stats;
+pub mod timeline;
 
 pub use args::{AppDto, AppKindArg, PolicyArg, RangeArg};
 #[cfg(test)]

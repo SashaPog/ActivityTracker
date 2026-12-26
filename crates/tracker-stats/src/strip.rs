@@ -28,7 +28,7 @@ pub enum StripState {
 }
 
 impl StripState {
-    fn from_row(state: &str, nobody: bool) -> Result<Self> {
+    pub(crate) fn from_row(state: &str, nobody: bool) -> Result<Self> {
         Ok(match (state, nobody) {
             ("away", _) => StripState::Away,
             (_, true) => StripState::Desktop,

@@ -37,7 +37,7 @@ Blocks: **Browser**, **Games**, **Apps**, plus summary cards (Active/Passive/AFK
 - **PIN:** if `pin.detailed_requires_pin`, any switch to Detailed (global or block) prompts for the PIN unless the session is unlocked.
 - Alias and private segments render as their alias name or "Private time" at every level. In Detailed, alias entries cannot be expanded (nothing is stored below them).
 
-### 9.3 Timeline screen (planned)
+### 9.3 Timeline screen
 
 - **Views** (owner, Dec 22): *Strips* (below) and *As a list* in both designs; Ledger opens with the *Day book*: a row per stretch in Morning, Afternoon and Evening, each part with its total, longer stretches taller, grouped by category, app and site, or every window; a stretch counts where it starts. A click opens the same side panel as in the strips.
 - Day view: one horizontal strip per layer.

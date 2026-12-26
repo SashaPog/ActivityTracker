@@ -10,6 +10,7 @@ import type {
   RangeArg,
   Strips,
   Summary,
+  Timeline,
   Top,
 } from "./generated";
 
@@ -92,4 +93,9 @@ export function statsDays(
 
 export function statsCurrentDay(): Promise<DayKey> {
   return call("stats_current_day");
+}
+
+/** The segments of a day with their names, every layer. */
+export function statsTimeline(range: RangeArg): Promise<Timeline> {
+  return call("stats_timeline", { range });
 }

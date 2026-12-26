@@ -14,6 +14,7 @@ pub mod rail;
 pub mod range;
 pub mod strip;
 pub mod summary;
+pub mod timeline;
 pub mod today;
 pub mod top;
 
@@ -29,6 +30,7 @@ pub use rail::{BackgroundSpan, Rail, RailItem, Stretch, day_rail};
 pub use range::{TimeRange, day_of, day_range, days_in, month_range, week_range};
 pub use strip::{StripBar, StripState, day_strip};
 pub use summary::{Background, Summary, stats_background, stats_summary};
+pub use timeline::{Owner, Piece, timeline};
 pub use today::{BlockUse, Today, TodayParts, TodayStatus, site_live_ms, today_status};
 pub use top::{TopEntry, TopKey, site_used_ms, stats_top};
 

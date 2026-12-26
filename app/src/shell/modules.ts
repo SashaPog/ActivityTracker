@@ -4,6 +4,7 @@ import type {
   DashboardCardEntry,
   Manifest,
   NavEntry,
+  PieceAction,
   SettingsCardEntry,
   SettingsPageEntry,
 } from "./manifest";
@@ -38,6 +39,14 @@ export function navEntries(
   modules: ModuleInfo[],
 ): NavEntry[] {
   return fromActive(all, modules, (m) => m.nav);
+}
+
+/** The buttons for a piece of the timeline, of the modules that run. */
+export function pieceActions(
+  all: readonly Manifest[],
+  modules: ModuleInfo[],
+): PieceAction[] {
+  return fromActive(all, modules, (m) => m.pieceActions);
 }
 
 /** The Settings pages; `modules` also tells a page whether it is worth showing. */

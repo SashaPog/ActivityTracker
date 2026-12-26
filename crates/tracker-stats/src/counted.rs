@@ -49,6 +49,14 @@ impl FromSql for Block {
     }
 }
 
+/// What a row `c` of [`counted`] names: its app `a`, site `s`, page `u`,
+/// title `t` and alias `al`, each if it has one.
+pub const NAMED: &str = "LEFT JOIN apps a ON a.id = c.app_id \
+     LEFT JOIN sites s ON s.id = c.site_id \
+     LEFT JOIN urls u ON u.id = c.url_id \
+     LEFT JOIN titles t ON t.id = c.title_id \
+     LEFT JOIN aliases al ON al.id = c.alias_id";
+
 /// How many rows after a range are looked at to find where reading can stop.
 /// The segments of a layer don't overlap, so one would do; the others are for
 /// rows written while the PC's clock was wrong.

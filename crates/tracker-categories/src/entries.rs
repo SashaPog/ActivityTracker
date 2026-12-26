@@ -10,6 +10,7 @@ use std::collections::HashMap;
 use rusqlite::{Connection, Row};
 use tracker_base::model::{CategoryId, Layer};
 use tracker_base::web::url::BROWSER_SITE;
+use tracker_stats::counted::NAMED;
 use tracker_stats::{TimeRange, counted};
 use tracker_store::Result;
 
@@ -93,12 +94,7 @@ fn found(conn: &Connection, range: TimeRange) -> Result<Vec<Found>> {
                 CASE WHEN c.activity_id IS NULL THEN own.category_id \
                      ELSE ac.category_id END AS resolved, \
                 ac.rule_id, sum(c.dur) \
-         FROM counted c \
-         LEFT JOIN apps a ON a.id = c.app_id \
-         LEFT JOIN sites s ON s.id = c.site_id \
-         LEFT JOIN urls u ON u.id = c.url_id \
-         LEFT JOIN titles t ON t.id = c.title_id \
-         LEFT JOIN aliases al ON al.id = c.alias_id \
+         FROM counted c {NAMED} \
          LEFT JOIN aliases own ON own.id = c.stored_alias_id \
          LEFT JOIN activity_categories ac ON ac.activity_id = c.activity_id \
          WHERE c.state != 'away' AND NOT c.nobody \

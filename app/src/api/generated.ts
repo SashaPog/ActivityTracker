@@ -242,6 +242,7 @@ categories_overview: { args: { range: RangeArg }; result: CategoriesOverview };
 categories_search: { args: { text: string }; result: Array<CategoryEntry> };
 categories_uncategorized: { args: undefined; result: Array<CategoryEntry> };
 categories_test: { args: { text: string }; result: CategoryRuleTest };
+stats_timeline: { args: { range: RangeArg }; result: Timeline };
 modules_get: { args: undefined; result: Array<ModuleInfo> };
 modules_set: { args: { key: string; on: boolean }; result: Array<ModuleInfo> };
 settings_get: { args: undefined; result: Settings };
@@ -726,6 +727,22 @@ used_ms: number, };
  * A half-open UTC range `[from_ms, to_ms)` in epoch ms.
  */
 export type TimeRange = { from_ms: number, to_ms: number, };
+
+export type Timeline = { range: TimeRange, pieces: Array<TimelinePiece>, };
+
+export type TimelineKind = "app" | "site" | "alias" | "private" | "nobody";
+
+export type TimelineLayer = "main" | "bg_watch" | "bg_audio";
+
+export type TimelinePiece = { start_ms: number, end_ms: number, layer: TimelineLayer, state: StripState, kind: TimelineKind, name: string, 
+/**
+ * The exe or the domain; empty for the other kinds.
+ */
+value: string, title: string | null, url: string | null, 
+/**
+ * `null` with the categories module off, and for time without names.
+ */
+category: number | null, level: number | null, };
 
 /**
  * One block's time per state in ms.

@@ -3,6 +3,7 @@
 
 pub const COMMANDS: &[&str] = &[
     "app_set_kind",
+    "stats_timeline",
     "app_update",
     "apps_list",
     "autostart_get",

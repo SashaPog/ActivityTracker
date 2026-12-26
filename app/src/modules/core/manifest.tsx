@@ -29,13 +29,6 @@ export const core: Manifest = {
       ready: true,
     },
     {
-      screen: "timeline",
-      label: "Timeline",
-      icon: icons.timeline,
-      order: 20,
-      ready: false,
-    },
-    {
       screen: "reports",
       label: "Reports",
       icon: icons.reports,

@@ -1,0 +1,174 @@
+/* The timeline screen. */
+
+.tl-layout {
+  display: flex;
+  align-items: flex-start;
+}
+
+.tl-main {
+  flex: 1;
+  min-width: 0;
+}
+
+.tl-main > .segmented,
+.tl-main > .settings-inline {
+  padding: var(--space-3) var(--space-6);
+}
+
+.tl-panel {
+  width: 280px;
+  flex: none;
+  overflow-wrap: anywhere;
+}
+
+.tl-panel dl,
+.tl-panel dd {
+  margin: 0;
+}
+
+.tl-lanes {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  cursor: grab;
+  touch-action: none;
+  user-select: none;
+}
+
+.tl-lane {
+  position: relative;
+  overflow: hidden;
+  border-radius: var(--radius-strip);
+  background: var(--track);
+}
+
+.tl-lane.main {
+  height: 56px;
+}
+
+.tl-lane.behind {
+  height: 16px;
+}
+
+.tl-bar,
+.tl-away {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+}
+
+.tl-bar {
+  background: var(--bar);
+}
+
+.tl-bar.passive {
+  background: color-mix(in srgb, var(--bar) 55%, var(--track));
+}
+
+.tl-bar.afk {
+  background: repeating-linear-gradient(
+    45deg,
+    var(--state-away) 0 3px,
+    var(--track) 3px 6px
+  );
+}
+
+.tl-bar[data-picked] {
+  outline: 2px solid var(--text-strong);
+  outline-offset: -2px;
+}
+
+.tl-away {
+  overflow: hidden;
+  color: var(--faint);
+  font-size: var(--font-size-fine);
+  line-height: 56px;
+  text-align: center;
+  white-space: nowrap;
+}
+
+.tl-axis {
+  position: relative;
+  height: var(--space-6);
+  overflow: hidden;
+  color: var(--faint);
+  font-size: var(--font-size-fine);
+}
+
+.tl-axis span {
+  position: absolute;
+}
+
+.tl-strips {
+  position: relative;
+}
+
+.tl-grid {
+  position: absolute;
+  inset: 0;
+  background-image: linear-gradient(90deg, var(--border) 1px, transparent 1px);
+  pointer-events: none;
+}
+
+.tl-tip {
+  position: absolute;
+  z-index: 1;
+  max-width: 320px;
+  padding: var(--space-2) var(--space-3);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-control);
+  background: var(--bg);
+  overflow-wrap: anywhere;
+  white-space: pre-line;
+  pointer-events: none;
+}
+
+.tl-empty {
+  padding: var(--space-6);
+}
+
+.tl-list {
+  display: flex;
+  flex-direction: column;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.tl-row {
+  width: 100%;
+  justify-content: flex-start;
+  gap: var(--space-3);
+  text-align: start;
+}
+
+.tl-row[data-tall="1"] {
+  min-height: 52px;
+}
+
+.tl-row[data-tall="2"] {
+  min-height: 64px;
+}
+
+.tl-row[data-tall="3"] {
+  min-height: 76px;
+}
+
+.tl-row[data-tall="4"],
+.tl-row[data-tall="5"],
+.tl-row[data-tall="6"] {
+  min-height: 96px;
+}
+
+.tl-dot {
+  flex: none;
+  width: var(--space-3);
+  height: var(--space-3);
+  border-radius: var(--radius-swatch);
+}
+
+.tl-name {
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}

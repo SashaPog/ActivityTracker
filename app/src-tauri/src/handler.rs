@@ -50,6 +50,7 @@ fn core() -> impl Fn(Invoke<Wry>) -> bool + Send + Sync + 'static {
         commands::stats::stats_rail,
         commands::stats::stats_days,
         commands::stats::stats_current_day,
+        commands::timeline::stats_timeline,
         modules::modules_get,
         modules::modules_set,
         settings::settings_get,

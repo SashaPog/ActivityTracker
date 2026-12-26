@@ -5,6 +5,7 @@ import { categories } from "./categories/manifest";
 import { core } from "./core/manifest";
 import { overlay } from "./overlay/manifest";
 import { privacy } from "./privacy/manifest";
+import { timeline } from "./timeline/manifest";
 
 /**
  * Every UI module. Nav, Settings and the dashboard go through this list;
@@ -18,4 +19,5 @@ export const MANIFESTS: readonly Manifest[] = [
   categories,
   overlay,
   privacy,
+  timeline,
 ];

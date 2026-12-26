@@ -145,6 +145,7 @@ table! {
     async categories_search(text: String) -> Vec<commands::categories::EntryDto> = commands::categories::categories_search;
     async categories_uncategorized() -> Vec<commands::categories::EntryDto> = commands::categories::categories_uncategorized;
     async categories_test(text: String) -> commands::categories::RuleTestDto = commands::categories::categories_test;
+    async stats_timeline(range: RangeArg) -> commands::timeline::TimelineDto = commands::timeline::stats_timeline;
     async modules_get() -> Vec<modules::ModuleDto> = modules::modules_get;
     async modules_set(key: String, on: bool) -> Vec<modules::ModuleDto> = modules::modules_set;
     async settings_get() -> serde_json::Map<String, serde_json::Value> => "Settings" = app_settings::settings_get;

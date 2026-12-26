@@ -16,26 +16,34 @@ export interface RangeActions {
 }
 
 /** Day, week or month, the two arrows and "Today" (SPEC §9.1). */
-export function RangePicker(props: RangeActions & { range: HeaderRange }) {
-  const { range, onKind, onStep, onToday } = props;
+export function RangePicker(
+  props: RangeActions & {
+    range: HeaderRange;
+    /** Only days: no choice of week or month. */
+    daysOnly?: boolean;
+  },
+) {
+  const { range, onKind, onStep, onToday, daysOnly } = props;
   const { kind, day, today } = range;
   const atToday = today !== null && isAtOrAfter(day, kind, today);
   return (
     <>
-      <div className="segmented" role="group" aria-label="Range">
-        {KINDS.map(({ kind: k, label }) => (
-          <button
-            key={k}
-            type="button"
-            aria-pressed={k === kind}
-            onClick={() => {
-              onKind(k);
-            }}
-          >
-            {label}
-          </button>
-        ))}
-      </div>
+      {!daysOnly && (
+        <div className="segmented" role="group" aria-label="Range">
+          {KINDS.map(({ kind: k, label }) => (
+            <button
+              key={k}
+              type="button"
+              aria-pressed={k === kind}
+              onClick={() => {
+                onKind(k);
+              }}
+            >
+              {label}
+            </button>
+          ))}
+        </div>
+      )}
       <button
         type="button"
         className="control icon"
