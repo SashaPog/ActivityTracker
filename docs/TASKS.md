@@ -790,6 +790,7 @@ Checked against the new architecture in R.9. It starts after phase 6; its design
   30. Detailed: "Focus sessions" and "Switching between apps" have no padding, the layout is broken.
   31. The state filter changes only the lists, the blocks' numbers stay: confusing. To decide: categories and productivity per block and per state, whether some blocks are hidden for Passive and AFK, one day strip for every level or not.
   32. The "⋯" menu of a block stays open until clicked again, across the levels, several at once. "What the switch says" is unclear: "Default", naming the level.
+  33. Timeline, "By category": a rule made from a stretch seemed not to recolor it, and the strip looks like "By state". The rule did apply (dev database, read-only). Cause, likely: the seeded category colors are close to the state colors (Work and Programming blues against Active; others near Passive), so change the seeds (a new migration that leaves colors the user changed).
   **Decided by the owner (Dec 26)**, to build with the fixes:
   - 28: still no genre after reloading the extension and the tab. Genres leave 0.7.0 (remove or switch off what ships, keep applied migrations) and are looked into later, P.6.
   - 29: remove Intermediate; Compact and Detailed stay (the per-block menu too).
