@@ -20,12 +20,12 @@ export function Rows(props: {
       <ul className="report-list">
         {rows.map((r, i) => (
           <li key={r.name}>
-            {(r.color ?? color) && (
-              <i
-                className="report-swatch"
-                style={{ background: r.color ?? color?.(i) }}
-              />
-            )}
+            <i
+              className="report-swatch"
+              style={{
+                background: r.color ?? color?.(i) ?? "var(--track-strong)",
+              }}
+            />
             <span className="report-name">{r.name}</span>
             <span>{formatDuration(r.ms)}</span>
             <Change ms={r.ms} before={r.before_ms} />

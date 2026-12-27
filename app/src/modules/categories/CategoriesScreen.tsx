@@ -52,7 +52,7 @@ export function CategoriesScreen() {
       {error && <p className="error">{error}</p>}
       <p className="settings-note cats-explain">
         A category is a folder for your time; a rule decides what goes into it.
-        Add rules under Rules, or with “Move…” next to an app or site.
+        Add rules under Edit → Rules, or with “Move…” next to an app or site.
       </p>
       <PartView part={part} page={page} show={setOpen} reload={reload} />
       {open && (

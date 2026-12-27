@@ -30,6 +30,14 @@ function CardButton(props: {
         <span className="settings-hint">{share} %</span>
       </span>
       <b>{formatDuration(card.ms)}</b>
+      <span className="cats-share-line" aria-hidden="true">
+        <i
+          style={{
+            width: `${String(share)}%`,
+            background: card.color ?? "var(--track-strong)",
+          }}
+        />
+      </span>
       <span className="settings-hint">{top || "Nothing in this period"}</span>
     </button>
   );

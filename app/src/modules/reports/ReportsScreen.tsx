@@ -4,6 +4,7 @@ import "./reports.css";
 import { reportGet, type DayKey, type Report } from "../../api";
 import { rangeLabel, shiftDay } from "../../range";
 import { usePage } from "../../settings/pageState";
+import { icons } from "../../shell/icons";
 import { DetailedReport } from "./DetailedReport";
 import { ShortReport } from "./ShortReport";
 
@@ -34,7 +35,7 @@ function Controls(props: {
           step(-1);
         }}
       >
-        ◀
+        {icons.prev}
       </button>
       <button
         type="button"
@@ -45,7 +46,7 @@ function Controls(props: {
           step(1);
         }}
       >
-        ▶
+        {icons.next}
       </button>
       <div className="segmented" role="group" aria-label="Version">
         {[false, true].map((full) => (

@@ -64,7 +64,11 @@ afterEach(() => {
   vi.clearAllMocks();
 });
 
+const openEdit = async () => {
+  fireEvent.click(await screen.findByText("Edit categories and rules"));
+};
 const openTree = async () => {
+  await openEdit();
   fireEvent.click(await screen.findByText("Tree", { selector: "button" }));
 };
 
@@ -132,6 +136,7 @@ describe("CategoriesScreen", () => {
       others: [1],
     });
     render(<CategoriesScreen />);
+    await openEdit();
     fireEvent.click(await screen.findByText("Rules", { selector: "button" }));
     fireEvent.change(screen.getByRole("searchbox", { name: "Test a rule" }), {
       target: { value: "docs" },
@@ -153,6 +158,7 @@ describe("CategoriesScreen", () => {
       },
     ]);
     render(<CategoriesScreen />);
+    await openEdit();
     fireEvent.click(await screen.findByText("Rules", { selector: "button" }));
     fireEvent.click(screen.getByText("Add rule"));
     fireEvent.change(screen.getByLabelText("Find in your history"), {
@@ -181,6 +187,7 @@ describe("CategoriesScreen", () => {
       { ...entry, kind: "app", name: "Editor", value: "editor.exe" },
     ]);
     render(<CategoriesScreen />);
+    await openEdit();
     fireEvent.click(
       await screen.findByText("Uncategorized", { selector: "button" }),
     );

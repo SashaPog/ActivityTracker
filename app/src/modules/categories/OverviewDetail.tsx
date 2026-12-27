@@ -60,13 +60,18 @@ export function OverviewDetail(props: {
   return (
     <section className="card settings-card" aria-label={card.name}>
       <div className="cats-head">
-        <h2>
-          {card.name} · {formatDuration(card.ms)}
+        <h2 className="cats-title">
+          <i
+            className="cats-swatch"
+            style={{ background: card.color ?? "var(--track-strong)" }}
+          />
+          {card.name}
+          <span className="settings-hint">{formatDuration(card.ms)}</span>
         </h2>
         {typeof of === "number" && (
           <button
             type="button"
-            className="control"
+            className="control primary"
             onClick={() => {
               show({ box: "rule", start: { ...NEW_RULE, category: of } });
             }}
@@ -74,6 +79,11 @@ export function OverviewDetail(props: {
             Add rule
           </button>
         )}
+      </div>
+      <div className="cats-entry cats-columns" aria-hidden="true">
+        <span>App or site</span>
+        <span>Why it is here</span>
+        <span>Time</span>
       </div>
       {groups(page, overview, of).map((group) => (
         <GroupBox key={group.id} group={group} page={page} show={show} />
