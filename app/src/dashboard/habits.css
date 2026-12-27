@@ -78,6 +78,8 @@
 .heatmap td {
   height: var(--space-5);
   padding: 0;
+  border-radius: var(--radius-swatch);
+  background: var(--track);
 }
 
 .heatmap td i {
