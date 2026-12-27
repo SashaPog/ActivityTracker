@@ -41,7 +41,7 @@
 .tl-lanes {
   display: flex;
   flex-direction: column;
-  gap: var(--space-2);
+  gap: var(--space-4);
   cursor: grab;
   touch-action: none;
   user-select: none;
@@ -73,6 +73,17 @@
   height: 16px;
 }
 
+/* The rows of one layer are one block under one name. */
+.tl-lane.behind + .tl-lane.behind {
+  border-top-left-radius: 0;
+  border-top-right-radius: 0;
+}
+
+.tl-lane.behind:has(+ .tl-lane.behind) {
+  border-bottom-left-radius: 0;
+  border-bottom-right-radius: 0;
+}
+
 /* The lanes' names stand left of them; the strip keeps its own width, so
    the axis and the tooltip line up with it. */
 .tl-strips {
@@ -82,7 +93,7 @@
 .tl-row-lane {
   display: flex;
   flex-direction: column;
-  gap: var(--space-1);
+  gap: 1px;
   position: relative;
 }
 
