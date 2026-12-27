@@ -107,11 +107,16 @@
     align-content: start;
   }
 
-  .settings-page > :nth-child(even) {
-    border-left: 1px solid var(--border);
+  .settings-page > * {
+    box-shadow: -1px 0 0 var(--border);
   }
 
-  .settings-page > :last-child:nth-child(odd) {
+  /* The Look card is tall: two cards stand beside it. */
+  .settings-page > :has(.looks) {
+    grid-row: span 2;
+  }
+
+  .settings-page > :last-child:nth-child(odd):not(:has(.looks) ~ *) {
     grid-column: 1 / -1;
   }
 }

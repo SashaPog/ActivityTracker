@@ -827,6 +827,7 @@ Checked against the new architecture in R.9. It starts after phase 6; its design
   - [x] A window closes on a click outside it (owner, Dec 27).
   - [x] Game sessions window: by date or longest first; short ones hidden, adjustable.
   - [x] Background window: in order, listening, watching, by site and app.
+  - [ ] Settings, every page, as the design (owner, Dec 27): rows with the control at the right; General in three cards; Overlay as Overlay, Widgets, Session with lists to pick from; AFK first in Tracking; Data and About; a line under each module; Passive and Background no longer fall apart in a wide window.
   - Kept from the dev app and written into `docs/DESIGN.md` (which wins over the mockup): Compact and Detailed only; "Blocks show"; the strip's zoom and Shift-drag; named background lanes; framed sub-categories, the explanation line, one "Add rule" dialog, Uncategorized by kind; "Default colors".
   - Not here, they are tasks of their own: the Custom range (P.5), the light theme (P.2), settings search, reset and more settings (P.3). "How to read this page" stays removed (DS.2.5).
   *Done when:* UI tests pass; `pnpm check:all`; **manual check:** every screen beside the mockup.

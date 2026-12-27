@@ -1,6 +1,7 @@
 import { isOn } from "../shell/modules";
 import { useModules } from "../shell/ModulesContext";
 import { useSave } from "./pageState";
+import { SettingRow } from "./SettingRow";
 import { useSettingsStore } from "./SettingsStore";
 import { SwitchRow } from "./SwitchRow";
 
@@ -19,15 +20,13 @@ export function ReportRows() {
   const reports = isOn(modules, "reports");
   return (
     <>
-      <label className="settings-row">
-        <span>
-          <span className="settings-label">A day starts at</span>
-          <span className="settings-hint">
-            Time before it counts for the day before. The week starts on Monday
-            at this hour.
-          </span>
-        </span>
+      <SettingRow
+        label="The day starts at"
+        hint="Time before it belongs to the day before. The week starts on Monday at this hour."
+      >
         <select
+          className="control"
+          aria-label="The day starts at"
           value={settings.day_start_hour}
           onChange={(e) => {
             save(change({ day_start_hour: Number(e.target.value) }));
@@ -39,7 +38,7 @@ export function ReportRows() {
             </option>
           ))}
         </select>
-      </label>
+      </SettingRow>
       {reports && (
         <SwitchRow
           label="Notify when the weekly report is ready"

@@ -1,7 +1,8 @@
 import type { OverlaySettings, OverlayStatus } from "../../api";
+import { SettingRow } from "../../settings/SettingRow";
 import { CornerPicker } from "./CornerPicker";
 
-/** The line under the Move button, by what the overlay is doing. */
+/** The line under "Position", by what the overlay is doing. */
 function moveHint(status: OverlayStatus, separate: boolean): string {
   if (status.move_mode) {
     return "Drag the panels where you want them, then click Done on one (or press Esc).";
@@ -19,8 +20,8 @@ const LAYOUT_HINTS = {
     "The widgets that are on are stacked in one panel, in the order below, and move together.",
 };
 
-/** Settings → Overlay → Layout: one panel or one each, and where they go. */
-export function LayoutCard(props: {
+/** Settings → Overlay: one panel or one each, and where they go. */
+export function LayoutRows(props: {
   status: OverlayStatus;
   save: (next: OverlaySettings) => void;
   onMove: () => void;
@@ -30,33 +31,23 @@ export function LayoutCard(props: {
   const separate = s.layout === "separate";
   const anyOn = s.widgets.order.some((id) => s.widgets.widgets[id].on);
   return (
-    <section className="card settings-card" aria-label="Layout">
-      <h2>Layout</h2>
-      <div className="segmented fit" role="group" aria-label="Layout">
-        <button
-          type="button"
-          aria-pressed={!separate}
-          onClick={() => {
-            save({ ...s, layout: "combined" });
+    <>
+      <SettingRow label="Layout" hint={LAYOUT_HINTS[s.layout]}>
+        <select
+          className="control"
+          aria-label="Layout"
+          value={s.layout}
+          onChange={(e) => {
+            const layout = separate ? "combined" : "separate";
+            if (e.target.value === layout) save({ ...s, layout });
           }}
         >
-          Combined
-        </button>
-        <button
-          type="button"
-          aria-pressed={separate}
-          onClick={() => {
-            save({ ...s, layout: "separate" });
-          }}
-        >
-          Separate
-        </button>
-      </div>
-      <span className="settings-hint">
-        {separate ? LAYOUT_HINTS.separate : LAYOUT_HINTS.combined}
-      </span>
-      {!separate && (
-        <div className="settings-inline">
+          <option value="combined">Combined</option>
+          <option value="separate">Separate</option>
+        </select>
+      </SettingRow>
+      <SettingRow label="Position" hint={moveHint(status, separate)}>
+        {!separate && (
           <CornerPicker
             label="Corner"
             position={s.position}
@@ -64,9 +55,7 @@ export function LayoutCard(props: {
               save({ ...s, position: { type: "corner", corner } });
             }}
           />
-        </div>
-      )}
-      <div className="settings-inline">
+        )}
         <button
           type="button"
           className="control"
@@ -76,8 +65,7 @@ export function LayoutCard(props: {
         >
           {status.move_mode ? "Moving…" : "Move"}
         </button>
-        <span className="settings-hint">{moveHint(status, separate)}</span>
-      </div>
-    </section>
+      </SettingRow>
+    </>
   );
 }

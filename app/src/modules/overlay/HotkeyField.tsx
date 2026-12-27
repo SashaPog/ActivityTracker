@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { hotkeyFromEvent } from "../../overlay/view";
+import { SettingRow } from "../../settings/SettingRow";
 
 /** The overlay's hotkey: click, then press the new shortcut (Esc cancels). */
 export function HotkeyField(props: {
@@ -26,9 +27,15 @@ export function HotkeyField(props: {
   };
 
   return (
-    <div className="settings-field">
-      <span className="settings-label">Hotkey</span>
-      <div className="settings-inline">
+    <>
+      <SettingRow
+        label="Hotkey"
+        hint={
+          capturing
+            ? "Ctrl, Alt or Win plus a letter, digit or F-key. Esc cancels."
+            : "Click to change."
+        }
+      >
         <button
           type="button"
           className="control hotkey"
@@ -43,17 +50,12 @@ export function HotkeyField(props: {
         >
           {capturing ? "Press a shortcut…" : hotkey}
         </button>
-        <span className="settings-hint">
-          {capturing
-            ? "Ctrl, Alt or Win plus a letter, digit or F-key. Esc cancels."
-            : "Click to change."}
-        </span>
-      </div>
+      </SettingRow>
       {error && (
         <p className="settings-warning" role="alert">
           {error}
         </p>
       )}
-    </div>
+    </>
   );
 }

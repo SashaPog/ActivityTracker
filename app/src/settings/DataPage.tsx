@@ -1,6 +1,7 @@
 import { dataInfo } from "../api";
 import { formatBytes } from "../format";
 import { usePage } from "./pageState";
+import { SettingRow } from "./SettingRow";
 
 /** Settings → Data: where the database is and how big (SPEC §9.7). */
 export function DataPage() {
@@ -10,14 +11,15 @@ export function DataPage() {
     <section className="card settings-card" aria-label="Data">
       <h2>Data</h2>
       {info && (
-        <dl className="settings-facts">
-          <dt>Database</dt>
-          <dd className="settings-path">{info.db_path}</dd>
-          <dt>Size</dt>
-          <dd>{formatBytes(info.db_bytes)}</dd>
-          <dt>Version</dt>
-          <dd>{info.version}</dd>
-        </dl>
+        <>
+          <SettingRow
+            label="Database"
+            hint={<span className="settings-path">{info.db_path}</span>}
+          >
+            {formatBytes(info.db_bytes)}
+          </SettingRow>
+          <SettingRow label="Version">{info.version}</SettingRow>
+        </>
       )}
       <p className="settings-note">
         Everything stays on this PC. Nothing is sent anywhere.

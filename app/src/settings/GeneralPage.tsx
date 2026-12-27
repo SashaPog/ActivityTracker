@@ -64,10 +64,13 @@ export function GeneralPage() {
   return (
     <>
       <LookCard />
-      <section className="card settings-card" aria-label="General">
-        <h2>General</h2>
+      <section className="card settings-card" aria-label="Start and display">
+        <h2>Start and display</h2>
         <AutostartRow />
         <SecondsRow />
+      </section>
+      <section className="card settings-card" aria-label="Days and reports">
+        <h2>Days and reports</h2>
         <ReportRows />
       </section>
     </>

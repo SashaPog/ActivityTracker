@@ -55,7 +55,7 @@ export const core: Manifest = {
     { id: "about", label: "About", order: 60, Page: AboutPage },
   ],
   settingsCards: [
-    { id: "passive", page: "tracking", order: 20, Card: PassiveCard },
+    { id: "passive", page: "tracking", order: 5, Card: PassiveCard },
     { id: "input", page: "tracking", order: 40, Card: InputCard },
   ],
   cards: [

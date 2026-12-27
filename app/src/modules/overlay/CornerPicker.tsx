@@ -7,7 +7,7 @@ const CORNERS: { corner: Corner; label: string }[] = [
   { corner: "bottom_right", label: "Bottom right" },
 ];
 
-/** Four buttons, one per screen corner; none pressed for a place set by hand. */
+/** The screen corner, or that the place was set by hand. */
 export function CornerPicker({
   position,
   onPick,
@@ -17,21 +17,23 @@ export function CornerPicker({
   onPick: (c: Corner) => void;
   label: string;
 }) {
-  const current = position.type === "corner" ? position.corner : null;
+  const current = position.type === "corner" ? position.corner : "custom";
   return (
-    <div className="segmented" role="group" aria-label={label}>
+    <select
+      className="control"
+      aria-label={label}
+      value={current}
+      onChange={(e) => {
+        const picked = CORNERS.find((c) => c.corner === e.target.value);
+        if (picked) onPick(picked.corner);
+      }}
+    >
+      {current === "custom" && <option value="custom">Placed by hand</option>}
       {CORNERS.map((c) => (
-        <button
-          key={c.corner}
-          type="button"
-          aria-pressed={current === c.corner}
-          onClick={() => {
-            onPick(c.corner);
-          }}
-        >
+        <option key={c.corner} value={c.corner}>
           {c.label}
-        </button>
+        </option>
       ))}
-    </div>
+    </select>
   );
 }

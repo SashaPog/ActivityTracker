@@ -25,7 +25,11 @@
 .browser-state {
   display: flex;
   align-items: center;
+  justify-self: start;
   gap: 6px;
+  padding: 2px var(--space-3);
+  border-radius: var(--radius-pill);
+  background: var(--raised);
   font-size: var(--font-size-label);
   color: var(--muted-control);
 }
@@ -64,4 +68,18 @@
   padding-left: var(--space-5);
   font-size: var(--font-size-label);
   color: var(--text-secondary);
+}
+
+.browser-host {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+}
+
+.browser-id {
+  font-size: var(--font-size-fine);
+  color: var(--muted);
+  overflow-wrap: anywhere;
 }

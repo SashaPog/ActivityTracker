@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { SettingRow } from "./SettingRow";
 
 /**
  * A slider that saves at every step, so what it controls (the overlay)
@@ -12,7 +13,7 @@ export function SliderField(props: {
   min: number;
   max: number;
   step: number;
-  /** The text after the label for the value shown, e.g. "80%". */
+  /** The value as shown beside the slider, e.g. "80 %". */
   format: (value: number) => string;
   onCommit: (value: number) => void;
 }) {
@@ -26,12 +27,10 @@ export function SliderField(props: {
   const shown = draft ?? value;
 
   return (
-    <label className="settings-field">
-      <span className="settings-label">
-        {label} {format(shown)}
-      </span>
+    <SettingRow label={label} hint={hint}>
       <input
         type="range"
+        aria-label={label}
         min={min}
         max={max}
         step={step}
@@ -46,7 +45,7 @@ export function SliderField(props: {
           setDraft(null);
         }}
       />
-      {hint !== undefined && <span className="settings-hint">{hint}</span>}
-    </label>
+      <span className="settings-unit">{format(shown)}</span>
+    </SettingRow>
   );
 }

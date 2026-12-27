@@ -74,8 +74,8 @@ At 20:40 the overlay shows, depending on the setting:
 
 | Rule | Session | Why |
 | --- | --- | --- |
-| Keep for 5 min (default) | **37 min** | The break was short, so the session goes on. The 3 browser minutes aren't counted |
-| Restart on switch | **7 min** | Each change starts anew |
+| Keep it through short breaks, 5 min (default) | **37 min** | The break was short, so the session goes on. The 3 browser minutes aren't counted |
+| On every switch | **7 min** | Each change starts anew |
 
 AFK doesn't end a session, away always does.
 

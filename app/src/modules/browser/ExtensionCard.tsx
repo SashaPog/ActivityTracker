@@ -56,11 +56,10 @@ function NativeHost({ status }: { status: BrowserStatus }) {
     });
   };
   return (
-    <dl className="settings-facts">
-      <dt>Extension ID</dt>
-      <dd className="settings-path">{status.extension_id}</dd>
-      <dt>Native host</dt>
-      <dd>
+    <>
+      <div className="browser-host">
+        <span className="browser-id">Extension ID {status.extension_id}</span>
+        {done && <span className="settings-hint inline">Done.</span>}
         <button
           type="button"
           className="control"
@@ -69,15 +68,14 @@ function NativeHost({ status }: { status: BrowserStatus }) {
         >
           Re-register native host
         </button>
-        {done && <span className="settings-hint inline"> Done.</span>}
-        {status.register_error && (
-          <p className="settings-warning">
-            Last registration failed: {status.register_error}
-          </p>
-        )}
-        {error && <p className="error">{error}</p>}
-      </dd>
-    </dl>
+      </div>
+      {status.register_error && (
+        <p className="settings-warning">
+          Last registration failed: {status.register_error}
+        </p>
+      )}
+      {error && <p className="error">{error}</p>}
+    </>
   );
 }
 
@@ -141,13 +139,13 @@ export function BrowserExtensionCard() {
         <>
           <BrowserList status={status} now={page.loadedAt} />
           <NativeHost status={status} />
+          <InstallSteps dir={status.extension_dir} />
           <SwitchRow
             label="Show seconds in the popup"
             hint="The site and today's times tick every second while the popup is open. Off: whole minutes."
             checked={status.popup_show_seconds}
             onChange={setPopupSeconds}
           />
-          <InstallSteps dir={status.extension_dir} />
         </>
       )}
       <p className="settings-note">

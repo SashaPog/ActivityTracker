@@ -5,6 +5,7 @@ import { settingsCards, settingsPages } from "../shell/modules";
 import { SettingsProvider } from "./SettingsStore";
 import "./settings.css";
 import "./tracking.css";
+import "./rows.css";
 
 /**
  * The Settings screen (SPEC §9.7): the pages of the modules' manifests in a

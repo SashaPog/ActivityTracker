@@ -1,7 +1,8 @@
 import { modulesSet } from "../api";
 import { useModules } from "../shell/ModulesContext";
-import { moduleNote } from "./moduleNote";
+import { moduleHint } from "./moduleNote";
 import { useSave } from "./pageState";
+import { SettingRow } from "./SettingRow";
 import { SwitchRow } from "./SwitchRow";
 
 /**
@@ -24,13 +25,16 @@ export function ModulesPage() {
         <SwitchRow
           key={m.key}
           label={m.name}
-          hint={moduleNote(m)}
+          hint={moduleHint(m)}
           checked={m.chosen}
           onChange={(on) => {
             save(modulesSet(m.key, on), setModules);
           }}
         />
       ))}
+      <SettingRow label="Privacy" hint="Part of the core.">
+        <span className="settings-badge">always on</span>
+      </SettingRow>
       {error && <p className="error">{error}</p>}
     </section>
   );

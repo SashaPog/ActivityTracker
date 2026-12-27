@@ -44,7 +44,9 @@ describe("SessionRule", () => {
   it("saves the rule and the minutes, kept within 1-30", () => {
     const save = vi.fn();
     render(<SessionRule s={s} save={save} />);
-    fireEvent.click(screen.getByLabelText("Restart on switch"));
+    fireEvent.change(screen.getByRole("combobox"), {
+      target: { value: "restart" },
+    });
     expect(save).toHaveBeenLastCalledWith({ ...s, session_rule: "restart" });
     fireEvent.change(screen.getByRole("spinbutton"), {
       target: { value: "90" },

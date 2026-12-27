@@ -80,9 +80,6 @@ function WidgetRow(props: {
                   );
                 }}
               />
-              {w.position.type === "custom" && (
-                <span className="settings-hint">Placed by hand</span>
-              )}
             </div>
           )}
         </div>

@@ -90,7 +90,7 @@ describe("OverlayPage", () => {
     mocks.overlayGet.mockResolvedValue(status({ ...settings, enabled: false }));
     render(<OverlayPage />);
     await screen.findByLabelText("Overlay");
-    expect(screen.queryByLabelText("Showing")).toBeNull();
+    expect(screen.queryByText("Shown now")).toBeNull();
     expect(screen.queryByLabelText("Widgets")).toBeNull();
   });
 
@@ -120,7 +120,7 @@ describe("OverlayPage", () => {
       opacity: 60,
     });
     // The number shows the drag at once, before the stored value follows.
-    expect(screen.getByText("Opacity 60%")).toBeTruthy();
+    expect(screen.getByText("60 %")).toBeTruthy();
   });
 
   it("turns a widget on and moves one down", async () => {

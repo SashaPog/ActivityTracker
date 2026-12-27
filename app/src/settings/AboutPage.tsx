@@ -21,14 +21,13 @@ export function AboutPage() {
   };
 
   return (
-    <section className="card settings-card" aria-label="About">
-      <h2>About</h2>
-      <dl className="settings-facts">
-        <dt>Version</dt>
-        <dd>{info?.version ?? "…"}</dd>
-        <dt>License</dt>
-        <dd>MIT License, © 2026 Pohranychnyi Oleksandr</dd>
-      </dl>
+    <section className="card settings-card settings-about" aria-label="About">
+      <h2>Activity Tracker</h2>
+      <p className="settings-note">
+        Version {info?.version ?? "…"} · MIT License, © 2026 Pohranychnyi
+        Oleksandr
+      </p>
+      <p>Tracks focused attention on this PC. All data stays local.</p>
       <p className="settings-note">
         Activity Tracker contains open source software and fonts by others,
         under their own licenses.

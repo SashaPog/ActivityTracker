@@ -6,10 +6,9 @@ import {
   overlaySet,
   type OverlaySettings,
 } from "../../api";
-import { SwitchRow } from "../../settings/SwitchRow";
 import { usePage } from "../../settings/pageState";
-import { LayoutCard } from "./LayoutCard";
-import { ShowingCard } from "./ShowingCard";
+import { MainCard } from "./MainCard";
+import { SessionRule } from "./SessionRule";
 import { WidgetsCard } from "./WidgetsCard";
 
 /** Settings → Overlay (SPEC §9.7, §9.10). */
@@ -35,29 +34,18 @@ export function OverlayPage() {
 
   return (
     <>
-      <section className="card settings-card" aria-label="Overlay">
-        <h2>Overlay</h2>
-        <SwitchRow
-          label="Show the overlay"
-          hint="Small always-on-top panels over any window. Clicks go through them and they never take focus. Works over windowed and borderless games; exclusive fullscreen is not supported, so switch those games to borderless. Off: no hotkey is registered."
-          checked={s.enabled}
-          onChange={(enabled) => {
-            saveSettings({ ...s, enabled });
-          }}
-        />
-        {error && <p className="error">{error}</p>}
-      </section>
+      <MainCard
+        status={status}
+        save={saveSettings}
+        error={error}
+        onMove={() => {
+          save(overlayMoveStart(), setValue);
+        }}
+      />
       {s.enabled && (
         <>
-          <ShowingCard status={status} save={saveSettings} />
-          <LayoutCard
-            status={status}
-            save={saveSettings}
-            onMove={() => {
-              save(overlayMoveStart(), setValue);
-            }}
-          />
           <WidgetsCard s={s} widgets={status.widgets} save={saveSettings} />
+          <SessionRule s={s} save={saveSettings} />
         </>
       )}
     </>

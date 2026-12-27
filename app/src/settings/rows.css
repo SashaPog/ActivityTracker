@@ -1,0 +1,98 @@
+/* Settings rows and their fields, as in the prototype (DS.1). */
+
+.settings-card {
+  gap: var(--space-4);
+}
+
+.settings-hint,
+.settings-note {
+  font-size: var(--font-size-fine);
+}
+
+.settings-row {
+  align-items: center;
+  gap: var(--space-4);
+  margin: calc(-1 * var(--space-2)) -10px;
+  padding: var(--space-4) 10px;
+}
+
+.settings-row.plain {
+  cursor: default;
+}
+
+.settings-control {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: var(--space-2);
+}
+
+/* The span that holds the name takes the room; the controls keep theirs. */
+.settings-row > span.settings-control {
+  flex: none;
+  max-width: 60%;
+}
+
+.settings-control .control {
+  min-height: 34px;
+  border-color: var(--border);
+}
+
+.settings-control input {
+  margin: 0;
+}
+
+.settings-control input[type="range"] {
+  width: 160px;
+  accent-color: var(--accent);
+}
+
+.settings-control input[type="number"].control {
+  width: 84px;
+  justify-content: flex-start;
+}
+
+.settings-unit {
+  min-width: 2ch;
+  font-size: var(--font-size-fine);
+  color: var(--muted);
+}
+
+/* About: in the middle. */
+.settings-about {
+  align-items: center;
+  text-align: center;
+  gap: var(--space-3);
+}
+
+.settings-about h2 {
+  font-size: var(--font-size-title);
+}
+
+.settings-about p {
+  margin: 0;
+}
+
+.settings-about .license-text {
+  align-self: stretch;
+  text-align: left;
+}
+
+/* The overlay's widgets: the switch first, the items as chips, like a badge. */
+.settings-widget-head .settings-row {
+  flex: 1;
+  flex-direction: row-reverse;
+}
+
+.settings-badge,
+.settings-widget .settings-items .settings-chip {
+  padding: 2px var(--space-3);
+  border-radius: var(--radius-pill);
+  background: var(--raised);
+  font-size: var(--font-size-fine);
+}
+
+.settings-widget-body {
+  padding-left: 52px;
+}
