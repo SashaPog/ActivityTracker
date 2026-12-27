@@ -13,7 +13,7 @@ function CardButton(props: {
   return (
     <button
       type="button"
-      className="cats-card"
+      className="cats-card framed"
       aria-pressed={chosen}
       onClick={() => {
         onChoose(card.key);

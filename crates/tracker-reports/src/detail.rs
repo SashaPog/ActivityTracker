@@ -9,7 +9,7 @@ use tracker_stats::{
 };
 use tracker_store::Result;
 
-use crate::model::{ReportBlock, ReportDetail, ReportRow, ReportSession, ReportTotals};
+use crate::model::{ReportBlock, ReportDetail, ReportRow, ReportSession, ReportTotals, RowKind};
 use crate::{Request, Weeks};
 
 /// Entries of a block in the report.
@@ -29,6 +29,15 @@ fn name(entry: &TopEntry) -> String {
     }
 }
 
+fn kind(key: &TopKey) -> RowKind {
+    match key {
+        TopKey::App(_) | TopKey::Alias(_) => RowKind::App,
+        TopKey::Site(_) => RowKind::Site,
+        TopKey::Private => RowKind::Private,
+        TopKey::NoSite => RowKind::NoSite,
+    }
+}
+
 fn block(conn: &Connection, weeks: &Weeks, block: Block) -> Result<ReportBlock> {
     let before: HashMap<String, i64> = stats_top(conn, weeks.before, block, ALL)?
         .entries
@@ -43,6 +52,7 @@ fn block(conn: &Connection, weeks: &Weeks, block: Block) -> Result<ReportBlock> 
             color: None,
             ms: e.used_ms(),
             before_ms: before.get(&e.key.id()).copied().unwrap_or(0),
+            kind: Some(kind(&e.key)),
         })
         .collect();
     Ok(ReportBlock {

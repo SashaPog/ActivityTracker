@@ -41,7 +41,7 @@ const ORDERS = [
   ["length", "Longest first"],
 ] as const;
 
-function Rows(props: {
+export function SessionRows(props: {
   name: string;
   sessions: GameSession[];
   dated: boolean;
@@ -65,7 +65,7 @@ function Hidden({ count, minutes }: { count: number; minutes: number }) {
 }
 
 /** Every session, in the window: by date or by length, short ones hidden. */
-function AllSessions(props: {
+export function AllSessions(props: {
   name: string;
   sessions: GameSession[];
   dated: boolean;
@@ -99,7 +99,7 @@ function AllSessions(props: {
           </select>
         </label>
       </div>
-      <Rows name={props.name} sessions={shown} dated={props.dated} />
+      <SessionRows name={props.name} sessions={shown} dated={props.dated} />
       <Hidden count={hidden} minutes={minutes} />
     </>
   );
@@ -118,7 +118,7 @@ export function GameSessions({ name }: { name: string }) {
   const dated = kind !== "day";
   return (
     <div className="detail-children">
-      <Rows name={name} sessions={shown} dated={dated} />
+      <SessionRows name={name} sessions={shown} dated={dated} />
       <Hidden count={listed.hidden} minutes={minutes} />
       <MoreList
         label={more > 0 ? `+ ${String(more)} more sessions` : "Sort and filter"}

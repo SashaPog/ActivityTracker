@@ -324,3 +324,14 @@ select.control {
   border-left: 1px solid var(--border);
   border-radius: 0;
 }
+
+/* A thing that stands on its own inside a page: a card of categories, a
+   game's sessions. */
+.framed {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  padding: var(--space-4);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-panel);
+}

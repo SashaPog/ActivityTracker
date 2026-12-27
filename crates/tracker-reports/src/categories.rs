@@ -23,6 +23,7 @@ fn row(name: &str, color: Option<&str>, ms: i64, before_ms: i64) -> ReportRow {
         color: color.map(str::to_owned),
         ms,
         before_ms,
+        kind: None,
     }
 }
 

@@ -7,9 +7,11 @@ export function Change(props: {
   lessIsBetter?: boolean;
 }) {
   const { ms, before, lessIsBetter } = props;
+  const { amount, percent } = delta(ms, before);
   return (
     <span className={`report-delta ${deltaTone(ms, before, lessIsBetter)}`}>
-      {delta(ms, before)}
+      {amount}
+      {percent && <small> {percent}</small>}
     </span>
   );
 }

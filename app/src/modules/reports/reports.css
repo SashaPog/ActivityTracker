@@ -1,5 +1,10 @@
 /* The weekly report (SPEC §9.4) */
 
+/* The week's arrows stand with Short and Detailed, at the right. */
+.report .topbar-controls {
+  margin-left: auto;
+}
+
 .report {
   display: flex;
   flex-direction: column;
@@ -7,21 +12,65 @@
   overflow-y: auto;
 }
 
+/* Panes and lines, as the short report: three blocks, the sessions across,
+   then two by two. */
 .report-grid {
+  display: grid;
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+  flex: none;
+  margin-top: calc(-1 * var(--space-5));
+}
+
+.report-grid > * {
+  min-width: 0;
+  margin: 0;
+  padding: var(--space-5) var(--space-6) var(--space-6);
+  border-bottom: 1px solid var(--border);
+}
+
+.report-grid > .report-third {
+  grid-column: span 2;
+}
+
+.report-grid > .report-half {
+  grid-column: span 3;
+}
+
+.report-grid > .report-wide {
+  grid-column: 1 / -1;
+}
+
+.report-third + .report-third,
+.report-half + .report-half {
+  border-left: 1px solid var(--border);
+}
+
+/* Two by two: the first of the second pair starts a row. */
+.report-grid > .report-half:nth-last-child(2) {
+  border-left: 0;
+}
+
+.report-grid h2 {
   display: flex;
-  flex-wrap: wrap;
-  align-items: stretch;
-  gap: var(--space-5);
-  padding: 0 var(--space-6);
+  align-items: center;
+  gap: var(--space-2);
+  margin: 0 0 var(--space-3);
+  font-family: var(--font-display);
+  font-size: var(--font-size-heading);
+  font-weight: 500;
 }
 
-.report-half {
-  flex: 1;
-  min-width: 320px;
+.report-grid h2 svg {
+  width: var(--space-4);
+  height: var(--space-4);
+  color: var(--muted);
 }
 
-.report-wide {
-  flex-basis: 100%;
+.report-faint {
+  color: var(--faint);
+  font-family: var(--font-body);
+  font-size: var(--font-size-fine);
+  font-weight: 400;
 }
 
 .report-big {
@@ -30,20 +79,57 @@
   font-weight: 500;
 }
 
-.report-list {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-2);
+.report-rows,
+.report-top,
+.report-games,
+.report-legend {
   margin: 0;
   padding: 0;
   list-style: none;
 }
 
-.report-list li {
-  display: flex;
-  flex-wrap: wrap;
+.report-rows {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto auto;
   align-items: center;
+  gap: var(--space-2) var(--space-3);
+}
+
+.report-rows li {
+  display: contents;
+}
+
+.report-rows .report-delta {
+  justify-self: end;
+}
+
+.report-top {
+  display: flex;
+  flex-direction: column;
   gap: var(--space-3);
+}
+
+/* The badge, the name, the time, the change; the bar under the last three. */
+.report-top li {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto auto;
+  align-items: center;
+  gap: var(--space-1) var(--space-3);
+}
+
+.report-top .report-under {
+  grid-column: 2 / -1;
+}
+
+.report-under {
+  height: var(--space-1);
+}
+
+.report-under i {
+  display: block;
+  height: 100%;
+  border-radius: var(--radius-pill);
+  background: var(--track-strong);
 }
 
 .report-swatch {
@@ -52,10 +138,10 @@
   border-radius: var(--radius-swatch);
 }
 
-/* It keeps its words: what does not fit goes to the next line instead. */
 .report-name {
-  flex: 1 1 8em;
-  overflow-wrap: break-word;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .report-delta {
@@ -71,57 +157,96 @@
   color: var(--danger);
 }
 
-.report-under {
-  flex-basis: 100%;
-  height: var(--space-1);
+/* A session says all of itself, on two lines if it must. */
+.report-games .top-name {
+  white-space: normal;
 }
 
-.report-under i {
-  display: block;
-  height: 100%;
-  border-radius: var(--radius-pill);
-  background: var(--accent);
+.report-games {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(380px, 1fr));
+  align-items: start;
+  gap: var(--space-5);
 }
 
-.report-table {
-  border-collapse: collapse;
-  text-align: end;
+.report-game-head {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
 }
 
-.report-table th {
-  color: var(--faint);
-  font-size: var(--font-size-fine);
-  font-weight: 400;
+.report-game-head .report-name {
+  flex: 1;
 }
 
-.report-table :is(th, td) {
-  padding: var(--space-1) var(--space-3);
-  border-block-end: 1px solid var(--border);
+.report-columns {
+  display: flex;
+  gap: var(--space-3);
+  height: 160px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
 }
 
-.report-table :is(th, td):nth-child(-n + 2) {
-  text-align: start;
-}
-
-.report-table tbody tr:hover {
-  background: var(--hover);
-}
-
-.report-day {
-  min-width: 3em;
-  color: var(--muted);
-}
-
-.report-track {
+.report-columns li {
   display: flex;
   flex: 1;
-  height: var(--space-3);
+  flex-direction: column;
+  align-items: center;
+  gap: var(--space-1);
+  min-width: 0;
+  color: var(--muted);
+  font-size: var(--font-size-fine);
+  white-space: nowrap;
 }
 
-.report-track i {
-  height: 100%;
-  border-radius: var(--radius-pill);
-  background: color-mix(in srgb, var(--accent) 45%, var(--track));
+.report-column {
+  display: flex;
+  flex: 1;
+  align-items: flex-end;
+  width: 100%;
+}
+
+.report-fill,
+.report-stack {
+  display: flex;
+  width: 100%;
+  min-height: 2px;
+  border-radius: var(--radius-control);
+  background: var(--track-strong);
+}
+
+/* The first level is at the bottom. */
+.report-stack {
+  overflow: hidden;
+  flex-direction: column-reverse;
+  gap: 1px;
+  background: none;
+}
+
+.report-legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-3);
+  margin-top: var(--space-3);
+}
+
+.report-legend li {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+/* A narrow block gives the name its room: the change goes under the time. */
+.report-third {
+  container-type: inline-size;
+}
+
+@container (max-width: 340px) {
+  .report-top .report-delta {
+    grid-column: 3 / -1;
+    justify-self: end;
+  }
 }
 
 /* The short report: panes and lines, no gaps between them. */
@@ -255,6 +380,14 @@
   }
 
   .weekly > :nth-child(odd):not(:first-child) {
+    border-left: 0;
+  }
+
+  .report-grid > * {
+    grid-column: 1 / -1;
+  }
+
+  .report-grid > * + * {
     border-left: 0;
   }
 }

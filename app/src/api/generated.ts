@@ -861,11 +861,20 @@ export type ReportRow = { name: string,
 /**
  * Of a category.
  */
-color: string | null, ms: number, before_ms: number, };
+color: string | null, ms: number, before_ms: number, 
+/**
+ * What a row of a block names, for its badge; none for a category.
+ */
+kind: RowKind | null, };
 
 export type ReportSession = { name: string, start_ms: number, end_ms: number, time: ReportTotals, };
 
 export type ReportTotals = { used_ms: number, active_ms: number, passive_ms: number, afk_ms: number, };
+
+/**
+ * What a row of a block is. A site's name is its domain.
+ */
+export type RowKind = "app" | "site" | "private" | "no_site";
 
 export type RuleInput = { match_type: MatchType, pattern: string, level: Level, alias: string | null, record_duration: boolean, };
 

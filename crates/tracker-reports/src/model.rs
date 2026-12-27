@@ -13,6 +13,19 @@ pub struct ReportRow {
     pub ms: i64,
     #[cfg_attr(feature = "ts", ts(type = "number"))]
     pub before_ms: i64,
+    /// What a row of a block names, for its badge; none for a category.
+    pub kind: Option<RowKind>,
+}
+
+/// What a row of a block is. A site's name is its domain.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
+#[serde(rename_all = "snake_case")]
+pub enum RowKind {
+    App,
+    Site,
+    Private,
+    NoSite,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]

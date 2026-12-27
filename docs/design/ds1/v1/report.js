@@ -71,7 +71,13 @@
   }
 
   function detailed(rep) {
-    const sessions = DS.gameSessions(rep.days).map((g) => `<tr><td>${DS.DAYS[DS.weekday(g.iso)]} ${DS.hhmm(g.s)}–${DS.hhmm(g.e)}</td><td>${DS.esc(DS.apps[g.app].name)}</td><td>${DS.fmt(g.e - g.s)}</td><td>${DS.fmt(g.a)}</td><td>${DS.fmt(g.p)}</td><td>${DS.fmt(g.k)}</td></tr>`).join("");
+    const byGame = new Map();
+    for (const g of DS.gameSessions(rep.days)) byGame.set(g.app, [...(byGame.get(g.app) || []), g]);
+    const sessions = [...byGame].map(([app, list]) => {
+      const rows = [...list].sort((a, b) => b.e - b.s - (a.e - a.s)).slice(0, 3)
+        .map((g) => `<li class="rep-row"><span class="grow">${DS.DAYS[DS.weekday(g.iso)]} ${DS.hhmm(g.s)}–${DS.hhmm(g.e)} <span class="faint">played ${DS.fmt(g.a)} · AFK ${DS.fmt(g.k)}</span></span><b>${DS.fmt(g.e - g.s)}</b></li>`).join("");
+      return `<div class="card"><h3>${DS.esc(DS.apps[app].name)} <span class="faint">${list.length} session${list.length === 1 ? "" : "s"}</span></h3><ul class="rep-list">${rows}</ul><button class="btn ghost">All ${list.length} session${list.length === 1 ? "" : "s"}</button></div>`;
+    }).join("");
     const sw = rep.days.map((iso) => DS.switchesPerHour(iso).reduce((a, b) => a + b, 0));
     const swMax = Math.max(...sw, 1);
     const perDayLevels = rep.days.map((iso) => DS.totals([iso]).levels);
@@ -82,7 +88,7 @@
          <div class="legend inline">${DS.levels.map((n, i) => `<span class="lg-name"><i class="sw" style="background:var(--level-${i})"></i>${n}</span>`).join("")}</div></section></div>`
       : "";
     return `${short(rep)}<div class="grid g3">${blockTop(rep, "browser", "Browser")}${blockTop(rep, "apps", "Apps")}${blockTop(rep, "games", "Games")}</div>
-      <section class="card"><h2 class="card-title">${DS.icon("games")}Game sessions</h2><table class="table"><thead><tr><th>When</th><th>Game</th><th>Open</th><th>Played</th><th>Passive</th><th>AFK</th></tr></thead><tbody>${sessions || '<tr><td colspan="6" class="muted">No games this week.</td></tr>'}</tbody></table></section>
+      <section class="card"><h2 class="card-title">${DS.icon("games")}Game sessions <span class="faint">longest first</span></h2>${sessions ? `<div class="grid g3">${sessions}</div>` : '<p class="muted">No games this week.</p>'}</section>
       ${cats}<div class="grid g2"><section class="card"><h2 class="card-title">${DS.icon("calendar")}Hours of the week</h2>${V.heatmap(rep.days)}</section>
       <section class="card"><h2 class="card-title">${DS.icon("swap")}Context switches per day</h2><div class="daybars small">${sw.map((n, d) => `<div class="db"><span class="db-v">${n}</span><i style="--h:${n / swMax}"></i><span class="db-d">${DS.DAYS[d]}</span></div>`).join("")}</div></section></div>`;
   }

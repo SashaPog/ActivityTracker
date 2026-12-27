@@ -71,6 +71,9 @@
   text-align: start;
 }
 
+/* The head row sets the columns: without this the weekday names get the
+   width of an hour and run into the squares. */
+.heatmap thead th:first-child,
 .heatmap tbody th {
   width: 3em;
 }
