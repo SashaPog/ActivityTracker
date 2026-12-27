@@ -26,11 +26,9 @@ export function TopBar(p: TopBarProps) {
     <header className="topbar">
       <div className="topbar-title">
         <h1>{title}</h1>
-        {sub && (
-          <div className="topbar-sub">
-            <DayPick range={p.range} onPick={pickRange(p)} label={sub} />
-          </div>
-        )}
+        <div className="topbar-sub">
+          <DayPick range={p.range} onPick={pickRange(p)} label={sub} />
+        </div>
       </div>
       <div className="topbar-controls">
         <RangePicker

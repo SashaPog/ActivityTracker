@@ -19,15 +19,25 @@ describe("headerText", () => {
     });
   });
 
-  it("names a past day, and lets a past month be its own title", () => {
+  it("names a past range and keeps the date under it", () => {
     expect(text("2026-12-08", "day").title).toBe("Yesterday");
     expect(text("2026-12-04", "day")).toEqual({
       title: "Fri 4 Dec",
       sub: "Fri, 4 Dec 2026",
     });
+    expect(text("2026-12-01", "week")).toEqual({
+      title: "Last week",
+      sub: "30 Nov – 6 Dec 2026",
+    });
+    expect(text("2026-11-24", "week").title).toBe("Week 48");
+    expect(text("2026-11-09", "month")).toEqual({
+      title: "Last month",
+      sub: "November 2026",
+    });
+    expect(text("2026-10-09", "month").title).toBe("October");
     expect(text("2026-11-09", "month", null)).toEqual({
-      title: "November 2026",
-      sub: "",
+      title: "November",
+      sub: "November 2026",
     });
   });
 });

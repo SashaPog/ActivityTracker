@@ -1,5 +1,12 @@
 import type { DayKey } from "../api";
-import { containsDay, rangeLabel, shiftDay, type RangeKind } from "../range";
+import {
+  containsDay,
+  rangeLabel,
+  rangeStart,
+  shiftDay,
+  type RangeKind,
+} from "../range";
+import { weekNumber } from "./monthWeeks";
 
 const CURRENT: Record<RangeKind, string> = {
   day: "Today",
@@ -37,9 +44,26 @@ function pastDay(day: DayKey, today: DayKey | null, locale?: string): string {
   }).format(new Date(`${day}T00:00:00Z`));
 }
 
+/** A past week's title: "Last week", else "Week 49". */
+function pastWeek(day: DayKey, today: DayKey | null): string {
+  if (today !== null && containsDay(day, "week", shiftDay(today, "week", -1)))
+    return "Last week";
+  return `Week ${String(weekNumber(rangeStart(day, "week")))}`;
+}
+
+/** A past month's title: "Last month", else its name, "October". */
+function pastMonth(day: DayKey, today: DayKey | null, locale?: string): string {
+  if (today !== null && containsDay(day, "month", shiftDay(today, "month", -1)))
+    return "Last month";
+  return new Intl.DateTimeFormat(locale, {
+    month: "long",
+    timeZone: "UTC",
+  }).format(new Date(`${day}T00:00:00Z`));
+}
+
 /**
  * The header's title and the date under it (SPEC §9.1): "Today" over "Wed, 9
- * Dec 2026". A past week or month is its own title, with nothing under it.
+ * Dec 2026". Every range has both, so the calendar is always there.
  */
 export function headerText(
   { day, kind, today }: HeaderRange,
@@ -49,5 +73,6 @@ export function headerText(
   const current = today !== null && containsDay(day, kind, today);
   if (current) return { title: CURRENT[kind], sub: label };
   if (kind === "day") return { title: pastDay(day, today, locale), sub: label };
-  return { title: label, sub: "" };
+  if (kind === "week") return { title: pastWeek(day, today), sub: label };
+  return { title: pastMonth(day, today, locale), sub: label };
 }
