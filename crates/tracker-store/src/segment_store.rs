@@ -1,7 +1,9 @@
 //! The seam between the engine and the database.
 
 use rusqlite::Connection;
-use tracker_base::model::{AppId, IdleRules, RuleId, Segment, SegmentId, SiteId, TitleId, UrlId};
+use tracker_base::model::{
+    AppId, CountPart, IdleRules, RuleId, Segment, SegmentId, SiteId, TitleId, UrlId,
+};
 
 use crate::repo::ActivityKey;
 use crate::repo::PastChange;
@@ -22,6 +24,14 @@ pub trait SegmentStore {
     ) -> Result<AppId>;
     /// Whether `app` is a game, by detection or by the user (SPEC §4.2).
     fn is_game(&mut self, app: AppId) -> Result<bool>;
+    /// Whether the block and allow lists of `part` let the app, and the site
+    /// it shows, count (SPEC §4.2).
+    fn may_count(
+        &mut self,
+        part: CountPart,
+        app: Option<AppId>,
+        site: Option<SiteId>,
+    ) -> Result<bool>;
     /// How idle time in `app` is judged; `None`: the desktop (SPEC §4.2).
     fn idle_rules(&mut self, app: Option<AppId>) -> Result<IdleRules>;
     /// The same for an app that may not be stored.
@@ -70,6 +80,15 @@ impl SegmentStore for Connection {
 
     fn is_game(&mut self, app: AppId) -> Result<bool> {
         repo::is_game(self, app)
+    }
+
+    fn may_count(
+        &mut self,
+        part: CountPart,
+        app: Option<AppId>,
+        site: Option<SiteId>,
+    ) -> Result<bool> {
+        repo::may_count(self, part, app, site)
     }
 
     fn idle_rules(&mut self, app: Option<AppId>) -> Result<IdleRules> {

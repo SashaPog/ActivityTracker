@@ -169,7 +169,9 @@ pub fn settled_at(stored_ms: i64, pending_ms: Option<i64>) -> i64 {
 
 #[cfg(test)]
 mod tests {
-    use tracker_base::model::{AppId, IdleRules, SampleKey, SiteId, State, TitleId, UrlId};
+    use tracker_base::model::{
+        AppId, CountPart, IdleRules, SampleKey, SiteId, State, TitleId, UrlId,
+    };
 
     use super::*;
     use tracker_base::model::RuleId;
@@ -187,6 +189,10 @@ mod tests {
     impl SegmentStore for FakeStore {
         fn app_id(&mut self, _: &str, _: &str, _: Option<&str>, _: i64) -> Result<AppId> {
             unreachable!("the journal looks up no names")
+        }
+
+        fn may_count(&mut self, _: CountPart, _: Option<AppId>, _: Option<SiteId>) -> Result<bool> {
+            Ok(true)
         }
 
         fn is_game(&mut self, _: AppId) -> Result<bool> {

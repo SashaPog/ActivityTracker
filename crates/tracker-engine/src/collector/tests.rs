@@ -8,18 +8,20 @@ mod recorded;
 
 use jiff::tz::TimeZone;
 use rusqlite::Connection;
+use std::sync::Arc;
 use tracker_base::live::LiveSnapshot;
 use tracker_base::model::RuleId;
 use tracker_base::model::{
     AppId, AppKind, Clock, FakeClock, IdleRules, Rect, SiteId, SystemEventKind, TitleId, UrlId,
     WindowInfo,
 };
-use tracker_base::model::{PassiveReason, SegmentId, State};
+use tracker_base::model::{CountList, CountPart, PassiveReason, SegmentId, State};
 use tracker_base::modules::{ModuleId, ModuleSet};
 use tracker_base::test_support::signals;
 use tracker_browser::hub::BrowserEvent;
 use tracker_browser::stage::{BrowserStage, SharedTabs};
 use tracker_signals::background::Background;
+use tracker_store::Listed;
 use tracker_store::open_in_memory;
 use tracker_store::repo::ActivityKey;
 use tracker_store::salt::Salt;
@@ -717,6 +719,42 @@ fn the_default_cap_is_three_hours() {
 }
 
 #[test]
+fn a_blocked_app_is_never_passive() {
+    let mut h = Harness::new();
+    let w = window("vlc.exe", "x");
+    h.audio = true;
+    h.tick(Some(&w), true);
+    let conn = h.collector.store();
+    repo::add_listed(
+        conn,
+        CountPart::Passive,
+        CountList::Block,
+        Listed::App(AppId(1)),
+    )
+    .expect("add");
+    repo::set_working_list(conn, CountPart::Passive, Some(CountList::Block)).expect("on");
+    h.ticks(300, Some(&w), false);
+    assert_eq!(h.states().last().expect("row").2, "afk");
+}
+
+#[test]
+fn the_background_lists_choose_what_is_recorded_beside() {
+    let code = window("code.exe", "x");
+    let others: Arc<[AudioSource]> = [source("vlc.exe", &[])].into();
+    for (list, rows) in [(CountList::Block, 0), (CountList::Allow, 1)] {
+        let mut h = Harness::with_modules();
+        let conn = h.collector.store();
+        let vlc = repo::upsert_app(conn, "vlc.exe", None, 0).expect("app");
+        let part = CountPart::Background;
+        repo::add_listed(conn, part, list, Listed::App(vlc)).expect("add");
+        repo::set_working_list(conn, part, Some(list)).expect("on");
+        h.others = others.clone();
+        h.ticks(20, Some(&code), true);
+        assert_eq!(h.bg_rows().len(), rows, "{list:?}");
+    }
+}
+
+#[test]
 fn policy_none_ignores_every_signal_and_is_picked_up_while_running() {
     let mut h = Harness::with_modules();
     let w = window("vlc.exe", "x");
@@ -980,6 +1018,15 @@ impl SegmentStore for CountingStore {
         now_ms: i64,
     ) -> Result<AppId> {
         self.counted(|c| c.app_id(exe_name, exe_path, description, now_ms))
+    }
+
+    fn may_count(
+        &mut self,
+        part: CountPart,
+        app: Option<AppId>,
+        site: Option<SiteId>,
+    ) -> Result<bool> {
+        self.counted(|c| c.may_count(part, app, site))
     }
 
     fn is_game(&mut self, app: AppId) -> Result<bool> {

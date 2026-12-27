@@ -8,11 +8,11 @@ use std::sync::Arc;
 
 use rusqlite::Connection;
 use tracker_base::live::LiveSnapshot;
-use tracker_base::model::RuleId;
 use tracker_base::model::{
     AppId, AudioSource, Clock, FakeClock, Heartbeat, IdleRules, Segment, SegmentId, SiteId, State,
     SystemEvent, SystemEventKind, TitleId, UrlId, WindowInfo,
 };
+use tracker_base::model::{CountPart, RuleId};
 use tracker_base::modules::ModuleSet;
 use tracker_base::test_support::rng::Rng;
 use tracker_base::test_support::signals;
@@ -40,6 +40,15 @@ struct Store {
 impl SegmentStore for Store {
     fn app_id(&mut self, exe: &str, path: &str, text: Option<&str>, now_ms: i64) -> Result<AppId> {
         self.db.app_id(exe, path, text, now_ms)
+    }
+
+    fn may_count(
+        &mut self,
+        part: CountPart,
+        app: Option<AppId>,
+        site: Option<SiteId>,
+    ) -> Result<bool> {
+        self.db.may_count(part, app, site)
     }
 
     fn is_game(&mut self, app: AppId) -> Result<bool> {

@@ -83,11 +83,12 @@ pub fn remove_listed(
 }
 
 /// Whether the lists of `part` let the app, and the site it shows, count. A
-/// list names either; with no list working everything counts.
+/// list names either; with no list working everything counts. What is not
+/// stored is in no list.
 pub fn may_count(
     conn: &Connection,
     part: CountPart,
-    app: AppId,
+    app: Option<AppId>,
     site: Option<SiteId>,
 ) -> Result<bool> {
     let Some(list) = working_list(conn, part)? else {
@@ -99,7 +100,12 @@ pub fn may_count(
              WHERE part = ?1 AND list = ?2 AND (app_id = ?3 OR site_id = ?4))",
         )?
         .query_row(
-            params![part.as_str(), list.as_str(), app.0, site.map(|s| s.0)],
+            params![
+                part.as_str(),
+                list.as_str(),
+                app.map(|a| a.0),
+                site.map(|s| s.0)
+            ],
             |r| r.get(0),
         )?;
     Ok(listed == (list == CountList::Allow))
@@ -117,12 +123,12 @@ mod tests {
         let other = repo::upsert_app(&conn, "editor.exe", None, 0).expect("app");
         let part = CountPart::Background;
         add_listed(&conn, part, CountList::Block, Listed::App(app)).expect("add");
-        let may = |id| may_count(&conn, part, id, None).expect("may");
+        let may = |id| may_count(&conn, part, Some(id), None).expect("may");
         assert!(may(app), "the list is off");
 
         set_working_list(&conn, part, Some(CountList::Block)).expect("on");
         assert!(!may(app) && may(other));
-        assert!(may_count(&conn, CountPart::Passive, app, None).expect("may"));
+        assert!(may_count(&conn, CountPart::Passive, Some(app), None).expect("may"));
 
         add_listed(&conn, part, CountList::Allow, Listed::App(other)).expect("add");
         set_working_list(&conn, part, Some(CountList::Allow)).expect("on");

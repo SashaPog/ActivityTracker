@@ -2,7 +2,7 @@
 //! beside it.
 
 use tracker_base::draft::Beside;
-use tracker_base::model::{Layer, PassiveReason, SampleKey, State};
+use tracker_base::model::{CountPart, Layer, PassiveReason, SampleKey, State};
 use tracker_store::{Result, SegmentStore};
 
 use super::Collector;
@@ -64,6 +64,9 @@ fn one_beside<S: SegmentStore>(
     }
     let store = &mut c.journal.store;
     let ids = c.dictionary.ids(store, layer, Some(&cleared), ts_ms)?;
+    if !store.may_count(CountPart::Background, ids.app, ids.site)? {
+        return Ok(());
+    }
     // A game is played, not watched or listened to beside something else.
     if let Some(app) = ids.app
         && store.is_game(app)?
@@ -75,6 +78,19 @@ fn one_beside<S: SegmentStore>(
         c.journal.queue(closed);
     }
     Ok(())
+}
+
+/// The signals of a sample that the passive lists let count for what is in
+/// front.
+pub(super) fn counted_signals(
+    store: &mut impl SegmentStore,
+    ids: Ids,
+    signals: PassiveReason,
+) -> Result<PassiveReason> {
+    if signals.is_empty() || store.may_count(CountPart::Passive, ids.app, ids.site)? {
+        return Ok(signals);
+    }
+    Ok(PassiveReason::NONE)
 }
 
 /// Whose idle rules count for `front`, stored under `ids`.

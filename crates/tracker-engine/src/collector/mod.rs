@@ -59,7 +59,7 @@ pub use merger::{MERGE_GAP_MS, Merge, Merger};
 pub use pending::{Pending, PendingRun};
 use presence::{AwayChange, Presence};
 pub use privacy::change_past;
-use record::{beside, judged_front, leave_out, record};
+use record::{beside, counted_signals, judged_front, leave_out, record};
 use side_tracks::SideTracks;
 pub use state::{Eval, Phase, StateMachine};
 pub use time_guard::{CLOCK_JUMP_MS, UNDO_WINDOW_MS, UNKNOWN_AWAY_GAP_MS};
@@ -175,7 +175,7 @@ impl<S: SegmentStore> Collector<S> {
             hb,
             front: judged_front(front.as_ref(), ids),
             input_ms: self.presence.input_ms(hb),
-            signals: draft.signals,
+            signals: counted_signals(&mut self.journal.store, ids, draft.signals)?,
         };
         let verdict = self.judge.judge(&mut self.journal.store, &evidence)?;
         // If it fails, every flush tries it again.
