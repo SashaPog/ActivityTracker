@@ -111,15 +111,18 @@ export function DetailedRow(props: {
   );
 }
 
-/** A row's time: a game's played and AFK, else the used time. */
+/** A row's time: the used time, and for a game how much of it was played. */
 function RowTime({ block, entry }: { block: Block; entry: TopEntry }) {
   const { seconds, only } = useDashboardView();
-  if (block !== "games" || only)
-    return <span className="top-time">{fmt(entry.used_ms, seconds)}</span>;
   return (
     <span className="top-time">
-      {fmt(entry.active_ms, seconds)} played
-      <span className="detail-afk"> · AFK {fmt(entry.afk_ms, seconds)}</span>
+      {fmt(entry.used_ms, seconds)}
+      {block === "games" && !only && (
+        <span className="detail-afk">
+          {" "}
+          · played {fmt(entry.active_ms, seconds)}
+        </span>
+      )}
     </span>
   );
 }

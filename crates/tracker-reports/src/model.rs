@@ -64,7 +64,7 @@ pub struct ReportCategories {
 pub struct ReportBlock {
     /// `browser`, `apps` or `games`.
     pub block: String,
-    /// The top 10; games by played (active) time.
+    /// The top 10, by used time.
     pub entries: Vec<ReportRow>,
 }
 

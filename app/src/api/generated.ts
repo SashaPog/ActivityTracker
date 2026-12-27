@@ -27,11 +27,7 @@ export type AppKind = "app" | "browser" | "game" | "system";
 /**
  * What is in front and its time today (task 3.12.1).
  */
-export type AppLine = { label: NowLabel, 
-/**
- * A game: `used_ms` is played time.
- */
-game: boolean, used_ms: number, afk_ms: number, site: SiteToday | null, };
+export type AppLine = { label: NowLabel, used_ms: number, afk_ms: number, site: SiteToday | null, };
 
 /**
  * When the overlay hides by itself.
@@ -755,7 +751,7 @@ export type ReportBlock = {
  */
 block: string, 
 /**
- * The top 10; games by played (active) time.
+ * The top 10, by used time.
  */
 entries: Array<ReportRow>, };
 

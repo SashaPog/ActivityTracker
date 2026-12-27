@@ -60,10 +60,10 @@ const row = (block: "apps" | "games", oneRow = false) => (
 );
 
 describe("DetailedRow", () => {
-  it("shows played and AFK time for a game, which opens to its sessions", () => {
+  it("shows a game's whole time and how much was played; it opens to sessions", () => {
     const view = render(row("games"));
     expect(view.container.textContent).toContain("played");
-    expect(view.container.textContent).toContain("AFK");
+    expect(view.container.textContent).toMatch(/3\smin/);
     expect(
       screen.getByRole("button", { name: "Show sessions of Notepad" }),
     ).toBeTruthy();

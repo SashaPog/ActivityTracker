@@ -823,7 +823,7 @@ Checked against the new architecture in R.9. It starts after phase 6; its design
   - [x] When you use the PC as the design: "average of N days", the shade key, hours from the day start on top; empty cells stay visible (owner, Dec 27).
   - [x] Detailed: Browser and Apps are no longer squeezed while their lists load (owner's video, Dec 27).
   - Later (owner, Dec 27): screens should open faster, above all a month on the dashboard; measure the queries first.
-  - Open (owner, Dec 27): the same numbers everywhere. The Games block's big number is the played (active) time, every other total is used time (active + passive + AFK).
+  - [x] The same numbers everywhere (owner, Dec 27): every big number is used time, the Games block, game rows, reports and the overlay too; played, passive and AFK are said below or beside it.
   - Kept from the dev app and written into `docs/DESIGN.md` (which wins over the mockup): Compact and Detailed only; "Blocks show"; the strip's zoom and Shift-drag; named background lanes; framed sub-categories, the explanation line, one "Add rule" dialog, Uncategorized by kind; "Default colors".
   - Not here, they are tasks of their own: the Custom range (P.5), the light theme (P.2), settings search, reset and more settings (P.3). "How to read this page" stays removed (DS.2.5).
   *Done when:* UI tests pass; `pnpm check:all`; **manual check:** every screen beside the mockup.

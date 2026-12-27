@@ -17,8 +17,7 @@ Days, definitions and live time. Crate `tracker-stats`. Part of the [specificati
 | --- | --- |
 | Desktop time | `main` time, away excluded, with no app, no alias and not private: the desktop, the taskbar or a minimized window (§3.1). It is **not** in active / passive / AFK or used time, nor in any block or top list; `stats_summary` reports it apart as `desktop_ms` and the dashboard shows it next to Away. |
 | Used time | **the** total everywhere (summary, blocks, top entries): `main` time in states active + passive + afk. Away and desktop time are excluded. The summary's active / passive / AFK parts and their percentages always add up to it (there is no separate "tracked" total). |
-| Played time (games) | active only |
-| Open time (games) | the word the Games block uses for a game's used time ("played 1 h · open 1 h 30 min") |
+| Played time (games) | active only; never the main number: every total, the Games block and reports included, is used time |
 | Top apps / sites / games | group by `app_id` / `site_id` (eTLD+1) / app with kind `game`; alias segments grouped by `alias_id` and shown under the alias name |
 | Top entries (`stats_top`) | `main` layer, away excluded; ranked by used time, then active time, then name. Each entry reports its active, passive and AFK time and their sum, used time. Private segments form one "Private time" entry; desktop time is not listed. The **Apps** block covers apps of kind `app` or `system`; alias and private segments fall in the block of their app's kind (no app → Apps). |
 | Block totals (`stats_blocks`) | `main` layer, away excluded: active, passive and AFK time and their sum (used time) per dashboard block, by the focused app's kind: **Browser** = `browser`, **Games** = `game`, **Apps** = everything else. Alias and private segments count in their app's block (no app → Apps); desktop time is in no block. Backs the Compact big numbers (§9.2). |

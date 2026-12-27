@@ -198,7 +198,6 @@ fn front_session_today_and_blocks() {
         v.app_line,
         Some(AppLine {
             label: NowLabel::App("VS Code".into()),
-            game: false,
             used_ms: 10 * MIN + 30 * SEC,
             afk_ms: 2 * MIN + 30 * SEC,
             site: None,
@@ -383,7 +382,7 @@ fn pending_time_is_used_but_in_no_state() {
 }
 
 #[test]
-fn game_in_front_shows_its_played_and_afk_today() {
+fn game_in_front_shows_its_time_and_afk_today() {
     let d = db();
     let t0 = day_start();
     seg(&d.conn, t0..t0 + 30 * MIN, "active", Some(d.game), false);
@@ -416,8 +415,7 @@ fn game_in_front_shows_its_played_and_afk_today() {
         v.app_line,
         Some(AppLine {
             label: NowLabel::App("Space Game".into()),
-            game: true,
-            used_ms: 30 * MIN + 10 * SEC,
+            used_ms: 35 * MIN + 10 * SEC,
             afk_ms: 5 * MIN,
             site: None,
         })
@@ -442,10 +440,9 @@ fn alias_and_private_hide_the_app_and_the_game() {
         v.front.map(|f| f.label),
         Some(NowLabel::Alias("Reading".into()))
     );
-    // The line names the alias, with the alias's time only: not a game.
+    // The line names the alias, with the alias's time only.
     let line = v.app_line.expect("line");
     assert_eq!(line.label, NowLabel::Alias("Reading".into()));
-    assert!(!line.game);
     assert_eq!(line.used_ms, 5 * SEC);
     assert!(
         front_is_game(&d.conn, &s).expect("kind"),
@@ -460,7 +457,7 @@ fn alias_and_private_hide_the_app_and_the_game() {
     assert_eq!(f.label, NowLabel::Private);
     assert_eq!(f.session_ms, Some(5 * SEC));
     let line = v.app_line.expect("line");
-    assert_eq!((line.label, line.game), (NowLabel::Private, false));
+    assert_eq!(line.label, NowLabel::Private);
     assert_eq!(line.used_ms, 5 * SEC);
 }
 
@@ -505,7 +502,6 @@ fn sample() -> OverlayData {
         categories: Vec::new(),
         app_line: Some(AppLine {
             label: NowLabel::App("Space Game".into()),
-            game: true,
             used_ms: 125 * MIN,
             afk_ms: 35 * MIN,
             site: None,

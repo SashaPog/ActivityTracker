@@ -17,7 +17,6 @@ const text = (parts: TextPart[] | null) =>
 function line(p: Partial<AppLine>): AppLine {
   return {
     label: { type: "app", name: "VS Code" },
-    game: false,
     used_ms: 120 * MIN,
     afk_ms: 5 * MIN,
     site: null,
@@ -48,12 +47,11 @@ describe("explicit labels (task 4.7.2)", () => {
   it("games, aliases and private time", () => {
     const game = line({
       label: { type: "app", name: "Aion 2" },
-      game: true,
       used_ms: 125 * MIN,
       afk_ms: 3 * MIN,
     });
     expect(text(appLineParts(game, false).main)).toBe(
-      "Aion 2 · played 2 h 5 min · AFK 3 min",
+      "Aion 2 · 2 h 5 min · AFK 3 min",
     );
     expect(
       text(

@@ -15,7 +15,7 @@ import "../../dashboard/habits.css";
 const BLOCKS: Record<string, string> = {
   browser: "Browser · top 10",
   apps: "Apps · top 10",
-  games: "Games · played, top 10",
+  games: "Games, top 10",
 };
 
 const SESSION_HEADS = ["When", "Game", "Open", "Played", "Passive", "AFK"];

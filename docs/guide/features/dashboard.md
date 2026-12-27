@@ -47,7 +47,7 @@ The dashboard says:
 - **At the PC today: 3 h 45 min.** That is everything except desktop and away.
 - Active 2 h 50 min, passive 40 min, AFK 15 min. Together again 3 h 45 min.
 - Blocks: Apps 2 h 10 min, Browser 1 h 00 min, Games 35 min. Together again 3 h 45 min.
-- Games shows "played 30 min" as its big number, with "open 35 min" beside it.
+- Games shows its whole time as the big number, like the others, and below it how much was played, passive and AFK.
 
 Each way of splitting gives the same total. That is a rule for the whole app, and tests check it.
 

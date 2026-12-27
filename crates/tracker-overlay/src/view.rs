@@ -48,8 +48,6 @@ pub struct Front {
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct AppLine {
     pub label: NowLabel,
-    /// A `game`-kind app under its own name: `used_ms` is played time.
-    pub game: bool,
     pub used_ms: i64,
     pub afk_ms: i64,
     /// The site (eTLD+1) and its used time today.
@@ -130,11 +128,9 @@ impl Tick<'_> {
             stored_identity(self.conn, stored, key)
         })?;
         let t = day + live_identity(self.snap, self.today.range, key);
-        let game = matches!(self.now.label, NowLabel::App(_)) && is_game(self.conn, key.app_id)?;
         Ok(AppLine {
             label: self.now.label.clone(),
-            game,
-            used_ms: if game { t.active } else { t.used },
+            used_ms: t.used,
             afk_ms: t.afk,
             site: self.site(cache)?,
         })

@@ -6,7 +6,7 @@ import type { StateOnly } from "./stateFilter";
 import { usedParts } from "./summary";
 
 /**
- * A block's big number: used time, or for Games played (active) time with
+ * A block's big number: used time, and for Games what it was made of with
  * the open (used) time beside it (owner's choice, task 3.5.2).
  */
 export function BlockView(props: {
@@ -62,15 +62,13 @@ function AllTime(props: {
   const { totals, games, fmt, about = "used" } = props;
   return (
     <>
-      <div className="big">
-        {fmt(games ? totals.active_ms : totals.used_ms)}
-      </div>
+      <div className="big">{fmt(totals.used_ms)}</div>
       {games && totals.used_ms > 0 && (
         <StateBar thin parts={usedParts(totals, { active: "Played" })} />
       )}
       <div className={games ? "label" : "label plain"}>
         {games
-          ? `Time you really played; the game was open for ${fmt(totals.used_ms)}`
+          ? `Played ${fmt(totals.active_ms)} · passive ${fmt(totals.passive_ms)} · AFK ${fmt(totals.afk_ms)}`
           : about}
       </div>
     </>

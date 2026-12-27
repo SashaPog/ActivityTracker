@@ -20,15 +20,6 @@ const ALL: u32 = 10_000;
 
 const BLOCKS: [Block; 3] = [Block::Browser, Block::Apps, Block::Games];
 
-/// What an entry counts in its block: games are played, not left open.
-fn counted(block: Block, entry: &TopEntry) -> i64 {
-    if block == Block::Games {
-        entry.active_ms
-    } else {
-        entry.used_ms()
-    }
-}
-
 fn name(entry: &TopEntry) -> String {
     match (&entry.name, &entry.key) {
         (Some(name), _) => name.clone(),
@@ -42,7 +33,7 @@ fn block(conn: &Connection, weeks: &Weeks, block: Block) -> Result<ReportBlock> 
     let before: HashMap<String, i64> = stats_top(conn, weeks.before, block, ALL)?
         .entries
         .iter()
-        .map(|e| (e.key.id(), counted(block, e)))
+        .map(|e| (e.key.id(), e.used_ms()))
         .collect();
     let entries = stats_top(conn, weeks.range, block, TOP)?
         .entries
@@ -50,7 +41,7 @@ fn block(conn: &Connection, weeks: &Weeks, block: Block) -> Result<ReportBlock> 
         .map(|e| ReportRow {
             name: name(e),
             color: None,
-            ms: counted(block, e),
+            ms: e.used_ms(),
             before_ms: before.get(&e.key.id()).copied().unwrap_or(0),
         })
         .collect();

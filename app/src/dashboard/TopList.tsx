@@ -23,7 +23,6 @@ export function TopList({
   noun,
   seconds,
   nowKey,
-  games = false,
   limit = TOP_ROWS,
   moreList,
 }: {
@@ -32,8 +31,6 @@ export function TopList({
   moreList?: (label: string) => ReactNode;
   top: Top | null;
   noun: string;
-  /** Games show the time played, not the time open. */
-  games?: boolean;
   seconds: boolean;
   /** The row in front (`TopEntry.id`), highlighted. */
   nowKey: string | null;
@@ -52,8 +49,7 @@ export function TopList({
               </span>
               {r.id === nowKey && <NowPill />}
               <span className="top-time">
-                {formatDuration(games ? r.activeMs : r.usedMs, { seconds })}
-                {games && <small> played</small>}
+                {formatDuration(r.usedMs, { seconds })}
               </span>
             </div>
             <div className="top-bar">

@@ -12,8 +12,6 @@ export interface TopRow {
    * initial (task 4.6.2). */
   tile: Tile;
   usedMs: number;
-  /** A game's played time. */
-  activeMs: number;
   /** Bar length, % of the largest row (at least 2 when not empty). */
   pct: number;
 }
@@ -78,7 +76,6 @@ export function topRows(
       letter,
       tile: topTile(e, letter),
       usedMs: e.used_ms,
-      activeMs: e.active_ms,
       pct,
     };
   });

@@ -49,7 +49,7 @@ export function whoParts(
 
 /**
  * The app-today line (tasks 3.12.1, 4.7.2): "Chrome · 8 min · AFK 0 s";
- * games "Aion 2 · played 2 h 5 min · AFK 3 min"; browsers add the site
+ * a game the same way; browsers add the site
  * line "youtube.com · 7 min". The label says whose time it is, so no
  * line reads like another.
  */
@@ -57,7 +57,7 @@ export function appLineParts(
   l: AppLine,
   seconds: boolean,
 ): { main: TextPart[]; site: TextPart[] | null } {
-  const used = `${l.game ? "played " : ""}${dur(l.used_ms, seconds)}`;
+  const used = dur(l.used_ms, seconds);
   return {
     main: [
       { text: labelName(l.label), fit: "name" },

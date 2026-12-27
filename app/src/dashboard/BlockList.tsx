@@ -18,7 +18,6 @@ function AllTop({ block }: { block: Block }) {
     <TopList
       top={value}
       noun={NOUNS[block]}
-      games={block === "games"}
       seconds={seconds}
       nowKey={null}
       limit={FILTER_LIMIT}
@@ -54,7 +53,6 @@ export function BlockList({
       <TopList
         top={value.top}
         noun={NOUNS[block]}
-        games={block === "games"}
         seconds={seconds}
         nowKey={nowKey}
         limit={TOP_ROWS}

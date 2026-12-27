@@ -41,8 +41,6 @@ impl From<Today> for TodayDto {
 #[cfg_attr(test, derive(ts_rs::TS), ts(rename = "AppLine"))]
 pub(crate) struct AppLineDto {
     label: NowLabelDto,
-    /// A game: `used_ms` is played time.
-    game: bool,
     used_ms: i64,
     afk_ms: i64,
     site: Option<SiteTodayDto>,
@@ -59,7 +57,6 @@ impl From<AppLine> for AppLineDto {
     fn from(l: AppLine) -> Self {
         Self {
             label: l.label.into(),
-            game: l.game,
             used_ms: l.used_ms,
             afk_ms: l.afk_ms,
             site: l
@@ -320,7 +317,6 @@ mod tests {
             categories: Vec::new(),
             app_line: Some(AppLine {
                 label: NowLabel::App("Space Game".into()),
-                game: true,
                 used_ms: 7,
                 afk_ms: 1,
                 site: None,
@@ -391,7 +387,7 @@ mod tests {
                         "label": {"type": "private"}, "state": "active", "session_ms": 5000})),
                     widget_json(json!({"id": "card", "on": ["today", "app_today"], "height": 92,
                         "used_ms": 13, "afk_ms": 2,
-                        "app_line": {"label": {"type": "app", "name": "Space Game"}, "game": true,
+                        "app_line": {"label": {"type": "app", "name": "Space Game"},
                                      "used_ms": 7, "afk_ms": 1, "site": null}}))
                 ]
             })
