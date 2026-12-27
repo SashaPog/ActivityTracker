@@ -178,7 +178,10 @@
   container: counts / inline-size;
 }
 
+/* The hidden legend is absolute: without this it sits against the page and
+   stretches the whole window past its bottom. */
 .signal-checks {
+  position: relative;
   display: flex;
   flex-wrap: wrap;
   align-items: center;
