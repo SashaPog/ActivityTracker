@@ -1,5 +1,35 @@
 /* Settings → Passive and Background (task 7.12.4). */
 
+.cnt-page {
+  display: flex;
+  flex-direction: column;
+}
+
+.cnt-intro,
+.cnt-note {
+  margin: 0;
+  padding: var(--space-3) var(--space-6) 0;
+  color: var(--muted);
+}
+
+.cnt-intro {
+  font-size: var(--font-size-body);
+}
+
+.cnt-note {
+  font-size: var(--font-size-fine);
+}
+
+.cnt-tabs {
+  padding: var(--space-3) var(--space-6);
+  border-bottom: 1px solid var(--border);
+}
+
+.cnt-tabs .segmented {
+  flex-wrap: wrap;
+  margin: 0;
+}
+
 .cnt-bar {
   display: flex;
   flex-wrap: wrap;
@@ -8,30 +38,73 @@
   margin: 0;
 }
 
+.cnt-bar .control {
+  min-height: 34px;
+  border-color: var(--border);
+}
+
+/* The table is wider than the card's text by the rows' own padding. */
 .cnt-table {
-  width: 100%;
+  width: calc(100% + 20px);
+  margin-inline: -10px;
   border-collapse: collapse;
+  font-size: var(--font-size-label);
 }
 
 .cnt-table th {
+  padding: 0 10px var(--space-2);
+  border-bottom: 1px solid var(--border);
   font-size: var(--font-size-fine);
   font-weight: 500;
   color: var(--muted);
   text-align: left;
 }
 
-.cnt-table th,
 .cnt-table td {
-  padding: var(--space-2) var(--space-3) var(--space-2) 0;
-  border-bottom: 1px solid var(--border);
+  padding: var(--space-3) 10px;
 }
 
-.cnt-table select {
+.cnt-table tbody tr:hover > * {
+  background: var(--hover);
+}
+
+.cnt-table td:first-child {
+  border-radius: var(--radius-row) 0 0 var(--radius-row);
+}
+
+.cnt-table td:last-child {
+  border-radius: 0 var(--radius-row) var(--radius-row) 0;
+}
+
+.cnt-table .control {
+  min-height: 34px;
   max-width: 100%;
+  border-color: var(--border);
 }
 
 .cnt-name {
   overflow-wrap: anywhere;
+}
+
+.cnt-named {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.cnt-named .site-tile {
+  width: 24px;
+  height: 24px;
+  font-size: var(--font-size-fine);
+}
+
+.cnt-dot {
+  display: inline-block;
+  width: 9px;
+  height: 9px;
+  margin-right: var(--space-2);
+  border-radius: var(--radius-swatch);
+  background: var(--state-passive);
 }
 
 .cnt-actions {
@@ -68,18 +141,6 @@
   border-left: 3px solid var(--accent);
 }
 
-.cnt-rules {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-3);
-  margin: 0;
-}
-
-.cnt-rules dd {
-  margin: 0;
-  color: var(--muted);
-}
-
 /* Narrow: each row becomes a small block with the column's name. */
 @container counts (max-width: 640px) {
   .cnt-table:not(.cnt-short),
@@ -100,8 +161,7 @@
   }
 
   .cnt-table:not(.cnt-short) td {
-    padding: 3px 0;
-    border: 0;
+    padding: 3px 10px;
   }
 
   .cnt-table td[data-label]::before {

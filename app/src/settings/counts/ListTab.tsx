@@ -8,6 +8,7 @@ import {
   type CountPart,
   type Counts,
 } from "../../api";
+import { EntryName } from "./EntryName";
 import { LongTable } from "./LongTable";
 import { LIST_NAMES, PARTS } from "./text";
 
@@ -36,7 +37,7 @@ export function ListTab(props: Props) {
       ) : (
         <LongTable
           title={title}
-          head={["Name", ""]}
+          head={[PARTS[part].means[list], ""]}
           short={SHORT}
           rows={rows.map((e) => (
             <Row key={`${e.kind}-${String(e.id)}`} entry={e} {...props} />
@@ -118,7 +119,9 @@ function AddName({ part, list, counts, save }: Props) {
 function Row({ part, list, save, entry }: Props & { entry: CountEntry }) {
   return (
     <tr>
-      <td className="cnt-name">{entry.name}</td>
+      <td className="cnt-name">
+        <EntryName name={entry.name} site={entry.kind === "site"} />
+      </td>
       <td className="cnt-actions">
         <button
           type="button"

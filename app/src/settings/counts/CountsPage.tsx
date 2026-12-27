@@ -37,26 +37,30 @@ function CountsPage({ part }: { part: CountPart }) {
   };
 
   return (
-    <>
-      <p className="settings-note">{PARTS[part].intro}</p>
-      <div
-        className="segmented fit"
-        role="group"
-        aria-label={PARTS[part].title}
-      >
-        {TABS[part].map(([id, label]) => (
-          <button
-            key={id}
-            type="button"
-            aria-pressed={tab === id}
-            onClick={() => {
-              setTab(id);
-            }}
-          >
-            {label}
-            {counts?.working === id && " (on)"}
-          </button>
-        ))}
+    // One child of the page, so a wide window does not put its parts
+    // side by side.
+    <div className="cnt-page">
+      <p className="cnt-intro">{PARTS[part].intro}</p>
+      <div className="cnt-tabs">
+        <div
+          className="segmented fit"
+          role="group"
+          aria-label={PARTS[part].title}
+        >
+          {TABS[part].map(([id, label]) => (
+            <button
+              key={id}
+              type="button"
+              aria-pressed={tab === id}
+              onClick={() => {
+                setTab(id);
+              }}
+            >
+              {label}
+              {counts?.working === id && " (on)"}
+            </button>
+          ))}
+        </div>
       </div>
       {page.error && <p className="error">{page.error}</p>}
       {tab === "apps" && <AppsTab />}
@@ -67,7 +71,7 @@ function CountsPage({ part }: { part: CountPart }) {
       {counts && (tab === "block" || tab === "allow") && (
         <ListTab key={tab} {...{ part, counts, save }} list={tab} />
       )}
-    </>
+    </div>
   );
 }
 

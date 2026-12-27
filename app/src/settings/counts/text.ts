@@ -15,6 +15,8 @@ export interface PartText {
   /** What the time column of "Seen lately" is. */
   column: string;
   hints: Record<CountList, string>;
+  /** The heading over a list's names: what being in it means. */
+  means: Record<CountList, string>;
   /** What the allow list loses. */
   warning: string;
 }
@@ -39,6 +41,7 @@ export const PARTS: Record<CountPart, PartText> = {
         "Everything can be passive except what is in this list. What is in it is AFK when you are idle.",
       allow: "Only what is in this list can be passive.",
     },
+    means: { block: "Never passive", allow: "Can be passive" },
     warning:
       "Everything that is not in the allow list becomes AFK when you are idle, and AFK is not used time. Past time is not changed.",
   },
@@ -62,6 +65,7 @@ export const PARTS: Record<CountPart, PartText> = {
       block: "Everything is recorded except what is in this list.",
       allow: "Only what is in this list is recorded.",
     },
+    means: { block: "Not recorded", allow: "Recorded" },
     warning:
       "A new app or site is not recorded until you add it to the allow list. Its background time is lost and can't be restored.",
   },

@@ -11,6 +11,7 @@ import { usePage } from "../pageState";
 import { SecondsField } from "../SecondsField";
 import { useSettingsStore } from "../SettingsStore";
 import { SignalChecks } from "../SignalChecks";
+import { EntryName } from "./EntryName";
 import { LongTable } from "./LongTable";
 
 const SHORT = 8;
@@ -95,7 +96,7 @@ function Row(props: { app: AppInfo; save: (change: Promise<void>) => void }) {
   return (
     <tr>
       <td className="cnt-name" title={app.exe_name}>
-        {app.name}
+        <EntryName name={app.name} />
       </td>
       <td data-label="Kind">
         <select

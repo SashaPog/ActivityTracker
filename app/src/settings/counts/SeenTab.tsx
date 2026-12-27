@@ -5,6 +5,7 @@ import {
   type Counts,
   type CountSeen,
 } from "../../api";
+import { EntryName } from "./EntryName";
 import { LongTable } from "./LongTable";
 import { LIST_NAMES, PARTS, sameEntry, seenGroups, seenText } from "./text";
 
@@ -23,10 +24,10 @@ export function SeenTab({ part, counts, save }: Props) {
   const groups = seenGroups(counts.seen);
   return (
     <>
-      <p className="settings-note">
+      <p className="cnt-note">
         What was recorded lately. Adding to a list does not turn the list on.
       </p>
-      {groups.length === 0 && <p className="settings-note">Nothing yet.</p>}
+      {groups.length === 0 && <p className="cnt-note">Nothing yet.</p>}
       {groups.map(([title, rows]) => (
         <section key={title} className="card settings-card" aria-label={title}>
           <h2>{title}</h2>
@@ -48,8 +49,13 @@ function SeenRow({ part, counts, save, seen }: Props & { seen: CountSeen }) {
   const { entry } = seen;
   return (
     <tr>
-      <td className="cnt-name">{entry.name}</td>
-      <td data-label={PARTS[part].column}>{seenText(seen)}</td>
+      <td className="cnt-name">
+        <EntryName name={entry.name} site={entry.kind === "site"} />
+      </td>
+      <td data-label={PARTS[part].column}>
+        <span className="cnt-dot" aria-hidden="true" />
+        {seenText(seen)}
+      </td>
       <td className="cnt-actions">
         {LISTS.map((list) => {
           const has = counts[list].some((e) => sameEntry(e, entry));
