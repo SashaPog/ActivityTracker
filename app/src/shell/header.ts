@@ -1,6 +1,5 @@
 import type { DayKey } from "../api";
-import { dayStartHint } from "../format";
-import { containsDay, rangeLabel, type RangeKind } from "../range";
+import { containsDay, rangeLabel, shiftDay, type RangeKind } from "../range";
 
 const CURRENT: Record<RangeKind, string> = {
   day: "Today",
@@ -14,23 +13,30 @@ export interface HeaderRange {
   kind: RangeKind;
   /** `null` until the current day is known. */
   today: DayKey | null;
-  /** `day_start_hour`, `null` until known. */
-  dayStartHour: number | null;
+}
+
+/** A past day's title: "Yesterday", else "Fri, 18 Dec". */
+function pastDay(day: DayKey, today: DayKey | null, locale?: string): string {
+  if (today !== null && day === shiftDay(today, "day", -1)) return "Yesterday";
+  return new Intl.DateTimeFormat(locale, {
+    weekday: "short",
+    day: "numeric",
+    month: "short",
+    timeZone: "UTC",
+  }).format(new Date(`${day}T00:00:00Z`));
 }
 
 /**
- * The header's title and subline: "Today" over "Wed, 9 Dec 2026 · day starts
- * at 04:00" for the current range, else the range label as the title with
- * only the hint below. The hint is left out for midnight.
+ * The header's title and the date under it (SPEC §9.1): "Today" over "Wed, 9
+ * Dec 2026". A past week or month is its own title, with nothing under it.
  */
 export function headerText(
-  { day, kind, today, dayStartHour }: HeaderRange,
+  { day, kind, today }: HeaderRange,
   locale?: string,
 ): { title: string; sub: string } {
   const label = rangeLabel(day, kind, locale);
   const current = today !== null && containsDay(day, kind, today);
-  const hint = dayStartHour === null ? null : dayStartHint(dayStartHour);
-  const parts = current ? [label] : [];
-  if (hint) parts.push(parts.length > 0 ? hint.toLowerCase() : hint);
-  return { title: current ? CURRENT[kind] : label, sub: parts.join(" · ") };
+  if (current) return { title: CURRENT[kind], sub: label };
+  if (kind === "day") return { title: pastDay(day, today, locale), sub: label };
+  return { title: label, sub: "" };
 }

@@ -36,7 +36,7 @@ export function CategoriesHeader(props: {
             <DayPick
               range={range.range}
               onDay={range.onDay}
-              label={headerText(range.range).title}
+              label={headerText(range.range).sub}
             />
           </div>
         )}

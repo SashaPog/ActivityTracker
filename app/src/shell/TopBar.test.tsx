@@ -17,7 +17,6 @@ function show(day: string) {
     kind: "day" as const,
     day,
     today: "2026-12-10",
-    dayStartHour: 4,
   };
   render(<TopBar range={range} level="compact" {...actions} />);
   return actions;

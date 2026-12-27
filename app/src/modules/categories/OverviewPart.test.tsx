@@ -17,7 +17,6 @@ const shown: ShownRange = {
     kind: "week",
     day: "2026-12-10",
     today: "2026-12-10",
-    dayStartHour: 4,
   },
   onKind: vi.fn(),
   onStep: vi.fn(),

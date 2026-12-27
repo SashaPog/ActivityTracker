@@ -1,9 +1,10 @@
 import { useRef } from "react";
 import type { DayKey } from "../api";
 import type { HeaderRange } from "./header";
+import { icons } from "./icons";
 
 /**
- * The header's date, which opens a calendar to pick a day (SPEC §9.1). With a
+ * The date under the header's title, which opens a calendar to pick a day (SPEC §9.1). With a
  * week or a month shown it is plain text.
  */
 export function DayPick(props: {
@@ -26,7 +27,8 @@ export function DayPick(props: {
           if (calendar && "showPicker" in calendar) calendar.showPicker();
         }}
       >
-        {label} <span aria-hidden="true">▾</span>
+        {icons.calendar}
+        {label}
       </button>
       <input
         ref={input}

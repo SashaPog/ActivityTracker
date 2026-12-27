@@ -802,6 +802,16 @@ Checked against the new architecture in R.9. It starts after phase 6; its design
   *State (Dec 26, evening):* 19–35 built too (28 as switched off, 33 checked by the owner); 23 needed no code: the owner's dev run had started before the setting. The owner checks.
   *State (Dec 26):* all 17 built. The cause of 1, 5 and 6: the timeline's main strip had the class `.main`, the window's content area, and was squeezed to nothing; what was seen was the background strip. 11 could not be reproduced (a site rule does take a local address: tested). Left: the owner's check.
   *Done when:* each item is fixed, with a test where it is logic, the spec says what changed (§9), and the owner has checked it.
+- [ ] **7.12.2 Dev matches the DS.1 design** (owner, Dec 27). Compared screen by screen: `ds1/v1` (Classic, calm off) against the dev window. One commit per step.
+  - [x] Header: the date with a calendar icon under the title opens the calendar (no ▾ on the title, no "day starts at"); Timeline is titled "Timeline · Today".
+  - [ ] Dashboard: the categories donut beside its list with percents and "What is inside"; the day strip with the legend under it and "Open timeline"; the blocks' explanation lines; Detailed with Browser and Apps side by side, Games under them, the productivity bar, focus sessions beside switching (upright bars), the background list with tiles.
+  - [ ] Timeline: Strips / As a list in the tool row, lane names left of the lanes, the legend's passive and AFK marks, the "Click a bar" panel.
+  - [ ] Reports: the main number beside upright day bars, the states in columns, categories and productivity with changes in a column, two tiles (focus session, most-used day).
+  - [ ] Categories: "Overview / Edit categories and rules" tabs, cards with a bar, the columns App or site, Why it is here, Time.
+  - [ ] Privacy, Settings, sidebar: the header line and Unlock, switches instead of check boxes, Look first, the lock beside Privacy, the Pause button.
+  - Kept from the dev app and written into `docs/DESIGN.md` (which wins over the mockup): Compact and Detailed only; "Blocks show"; the strip's zoom and Shift-drag; named background lanes; framed sub-categories, the explanation line, one "Add rule" dialog, Uncategorized by kind; "Default colors".
+  - Not here, they are tasks of their own: the Custom range (P.5), the light theme (P.2), settings search, reset and more settings (P.3). "How to read this page" stays removed (DS.2.5).
+  *Done when:* UI tests pass; `pnpm check:all`; **manual check:** every screen beside the mockup.
 - [ ] **7.13 Release 0.7.0** (added in R.9, as 6.7).
   *Done when:* the checklist of `docs/RELEASE.md` is reported point by point.
 

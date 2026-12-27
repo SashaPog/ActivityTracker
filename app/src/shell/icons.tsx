@@ -19,6 +19,12 @@ function Icon({ size = 18, children }: { size?: number; children: ReactNode }) {
 }
 
 export const icons = {
+  calendar: (
+    <Icon size={14}>
+      <rect x="3" y="5" width="18" height="16" rx="2" />
+      <path d="M3 10h18M8 3v4M16 3v4" />
+    </Icon>
+  ),
   watch: (
     <Icon size={15}>
       <path d="M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12z" />

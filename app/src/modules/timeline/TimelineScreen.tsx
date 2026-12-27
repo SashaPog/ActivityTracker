@@ -28,12 +28,12 @@ function Header(props: {
   return (
     <header className="topbar">
       <div className="topbar-title">
-        <h1>Timeline</h1>
+        <h1>Timeline · {headerText(shown.range).title}</h1>
         <div className="topbar-sub">
           <DayPick
             range={shown.range}
             onDay={shown.onDay}
-            label={headerText(shown.range).title}
+            label={headerText(shown.range).sub}
           />
         </div>
       </div>

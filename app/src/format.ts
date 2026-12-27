@@ -78,15 +78,6 @@ export function percentShares(parts: readonly number[]): number[] {
   );
 }
 
-/**
- * The hint shown next to a day when days do not start at midnight
- * (SPEC §5.2): "Day starts at 04:00". `null` for midnight.
- */
-export function dayStartHint(hour: number): string | null {
-  if (hour === 0) return null;
-  return `Day starts at ${String(hour).padStart(2, "0")}:00`;
-}
-
 const AWAY_LABELS = {
   lock: "Locked",
   sleep: "Asleep",

@@ -1,6 +1,5 @@
 import { describe, expect, it } from "vitest";
 import {
-  dayStartHint,
   formatBytes,
   formatDuration,
   percentShares,
@@ -79,14 +78,6 @@ describe("splitUnits", () => {
     expect(splitUnits([90_000, 90_000], 60_000)).toEqual([120_000, 60_000]);
     expect(splitUnits([0, 0], 1000)).toEqual([0, 0]);
     expect(splitUnits([-5, 3000], 1000)).toEqual([0, 3000]);
-  });
-});
-
-describe("dayStartHint", () => {
-  it("names the hour unless days start at midnight", () => {
-    expect(dayStartHint(4)).toBe("Day starts at 04:00");
-    expect(dayStartHint(12)).toBe("Day starts at 12:00");
-    expect(dayStartHint(0)).toBeNull();
   });
 });
 

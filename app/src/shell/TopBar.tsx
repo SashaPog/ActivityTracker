@@ -25,10 +25,12 @@ export function TopBar(p: TopBarProps) {
   return (
     <header className="topbar">
       <div className="topbar-title">
-        <h1>
-          <DayPick range={p.range} onDay={p.onDay} label={title} />
-        </h1>
-        {sub && <div className="topbar-sub">{sub}</div>}
+        <h1>{title}</h1>
+        {sub && (
+          <div className="topbar-sub">
+            <DayPick range={p.range} onDay={p.onDay} label={sub} />
+          </div>
+        )}
       </div>
       {p.now}
       <div className="topbar-controls">

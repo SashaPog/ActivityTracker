@@ -1,7 +1,7 @@
 import "./styles/base.css";
 import "./shell/shell.css";
 import { useCallback, useEffect, useState } from "react";
-import { settingsGet, statsCurrentDay, toApiError, type DayKey } from "./api";
+import { statsCurrentDay, toApiError, type DayKey } from "./api";
 import { Dashboard } from "./dashboard/Dashboard";
 import { SettingsScreen } from "./settings/SettingsScreen";
 import { containsDay, shiftDay, type RangeKind } from "./range";
@@ -37,7 +37,6 @@ function App() {
   /** The shown range is the one of `kind` containing `day`. */
   const [day, setDay] = useState<DayKey | null>(null);
   const [error, setError] = useState<string | null>(null);
-  const [dayStartHour, setDayStartHour] = useState<number | null>(null);
 
   /** Today per Rust (it honours `day_start_hour`); `show` also moves there. */
   const loadToday = (show: boolean, isCancelled: () => boolean) =>
@@ -59,14 +58,6 @@ function App() {
     let cancelled = false;
     const isCancelled = () => cancelled;
     void loadToday(true, isCancelled);
-    void settingsGet().then(
-      (s) => {
-        if (!cancelled) setDayStartHour(s.day_start_hour);
-      },
-      (e: unknown) => {
-        if (!cancelled) setError(toApiError(e).message);
-      },
-    );
     const id = setInterval(
       () => void loadToday(false, isCancelled),
       TODAY_REFRESH_MS,
@@ -81,7 +72,7 @@ function App() {
     day === null
       ? null
       : {
-          range: { kind, day, today, dayStartHour },
+          range: { kind, day, today },
           onKind: setKind,
           onStep: (delta) => {
             setDay(shiftDay(day, kind, delta));

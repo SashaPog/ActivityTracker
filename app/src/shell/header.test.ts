@@ -1,59 +1,31 @@
 import { describe, expect, it } from "vitest";
 import { headerText } from "./header";
 
+const text = (
+  day: string,
+  kind: "day" | "week" | "month",
+  today: string | null = "2026-12-09",
+) => headerText({ day, kind, today }, "en-GB");
+
 describe("headerText", () => {
   it("names the current range and puts the date under it", () => {
-    expect(
-      headerText(
-        {
-          day: "2026-12-09",
-          kind: "day",
-          today: "2026-12-09",
-          dayStartHour: 4,
-        },
-        "en-GB",
-      ),
-    ).toEqual({
+    expect(text("2026-12-09", "day")).toEqual({
       title: "Today",
-      sub: "Wed, 9 Dec 2026 · day starts at 04:00",
+      sub: "Wed, 9 Dec 2026",
     });
-    expect(
-      headerText(
-        {
-          day: "2026-12-07",
-          kind: "week",
-          today: "2026-12-09",
-          dayStartHour: 0,
-        },
-        "en-GB",
-      ),
-    ).toEqual({
+    expect(text("2026-12-07", "week")).toEqual({
       title: "This week",
       sub: "7 Dec – 13 Dec 2026",
     });
   });
 
-  it("uses the date as the title for other ranges", () => {
-    expect(
-      headerText(
-        {
-          day: "2026-12-08",
-          kind: "day",
-          today: "2026-12-09",
-          dayStartHour: 4,
-        },
-        "en-GB",
-      ),
-    ).toEqual({
-      title: "Tue, 8 Dec 2026",
-      sub: "Day starts at 04:00",
+  it("names a past day, and lets a past month be its own title", () => {
+    expect(text("2026-12-08", "day").title).toBe("Yesterday");
+    expect(text("2026-12-04", "day")).toEqual({
+      title: "Fri 4 Dec",
+      sub: "Fri, 4 Dec 2026",
     });
-    expect(
-      headerText(
-        { day: "2026-11-09", kind: "month", today: null, dayStartHour: null },
-        "en-GB",
-      ),
-    ).toEqual({
+    expect(text("2026-11-09", "month", null)).toEqual({
       title: "November 2026",
       sub: "",
     });
