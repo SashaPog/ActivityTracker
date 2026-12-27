@@ -107,18 +107,31 @@ describe("rows", () => {
 
   it("needs a second row only where two sources overlap", () => {
     const found = rows([
-      sound(0, 100, "Music"),
-      sound(50, 80, "Chat"),
-      sound(100, 200, "Music"),
+      sound(0, 100_000, "Music"),
+      sound(50_000, 80_000, "Chat"),
+      sound(100_000, 200_000, "Music"),
       sound(300_000, 400_000, "Chat"),
     ]);
     expect(found.map((row) => row.map((p) => [p.name, p.start_ms]))).toEqual([
       [
         ["Music", 0],
-        ["Music", 100],
+        ["Music", 100_000],
         ["Chat", 300_000],
       ],
-      [["Chat", 50]],
+      [["Chat", 50_000]],
+    ]);
+  });
+
+  it("keeps one row when one source hands over to the next", () => {
+    const found = rows([
+      sound(0, 60_000, "Video"),
+      sound(55_000, 200_000, "Music"),
+    ]);
+    expect(found.map((row) => row.map((p) => [p.name, p.end_ms]))).toEqual([
+      [
+        ["Video", 55_000],
+        ["Music", 200_000],
+      ],
     ]);
   });
 });

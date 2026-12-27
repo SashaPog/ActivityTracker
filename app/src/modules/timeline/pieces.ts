@@ -137,6 +137,25 @@ export function activeSpan(pieces: TimelinePiece[]): Span | null {
 }
 
 /**
+ * A source that stops is still counted for some seconds. So much shared with
+ * the next one is a hand-over, not two at once.
+ */
+const HANDOVER_MS = 10_000;
+
+/** Whether `next` can follow `last` in one row of the timeline. */
+const follows = (last: TimelinePiece, next: TimelinePiece) =>
+  last.end_ms <= next.start_ms ||
+  (last.end_ms - next.start_ms <= HANDOVER_MS && next.end_ms > last.end_ms);
+
+/** Adds a piece to a row; what it takes over from ends where it begins. */
+function follow(row: TimelinePiece[], next: TimelinePiece) {
+  const last = row[row.length - 1];
+  if (last.end_ms > next.start_ms)
+    row[row.length - 1] = { ...last, end_ms: next.start_ms };
+  row.push(next);
+}
+
+/**
  * The pieces of a background layer, in time order, split so that none in a
  * row overlap: a second row holds only what played at the same time as the
  * first. A source stays in its row while it goes on.
@@ -144,15 +163,13 @@ export function activeSpan(pieces: TimelinePiece[]): Span | null {
 export function rows(pieces: TimelinePiece[]): TimelinePiece[][] {
   const found: TimelinePiece[][] = [];
   for (const piece of pieces) {
-    const free = found.filter(
-      (row) => row[row.length - 1].end_ms <= piece.start_ms,
-    );
+    const free = found.filter((row) => follows(row[row.length - 1], piece));
     const goesOn = free.find((row) => {
       const last = row[row.length - 1];
       return sameWindow(last, piece) && piece.start_ms - last.end_ms < BREAK_MS;
     });
     const row = goesOn ?? (free.length > 0 ? free[0] : undefined);
-    if (row) row.push(piece);
+    if (row) follow(row, piece);
     else found.push([piece]);
   }
   return found;
