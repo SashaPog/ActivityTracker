@@ -6,7 +6,7 @@ use tauri::{AppHandle, Manager};
 use tracker_base::model::{AppId, PassivePolicy};
 use tracker_base::privacy::MatchType;
 
-use super::{AppDto, AppKindArg, CmdResult, PolicyArg, blocking, query};
+use super::{AppDto, AppKindArg, CmdResult, SignalsArg, blocking, query};
 use crate::Tracker;
 use crate::lock;
 
@@ -23,9 +23,9 @@ pub(super) fn update_app_in(
     conn: &Connection,
     id: i64,
     threshold_s: Option<u32>,
-    policy: Option<PolicyArg>,
+    signals: Option<SignalsArg>,
 ) -> CmdResult<()> {
-    tracker_store::set_app_idle(conn, AppId(id), threshold_s, policy.map(Into::into))?;
+    tracker_store::set_app_idle(conn, AppId(id), threshold_s, signals.map(Into::into))?;
     Ok(())
 }
 
@@ -48,9 +48,9 @@ pub(super) fn apps_in(conn: &Connection, now_ms: i64, all: bool) -> CmdResult<Ve
             kind_manual: a.kind_manual,
             auto_kind: a.auto_kind.into(),
             threshold_s: a.threshold_s,
-            policy: a.policy.map(Into::into),
+            signals: a.signals.map(Into::into),
             default_threshold_s: afk.for_kind(a.kind),
-            default_policy: PassivePolicy::for_kind(a.kind).into(),
+            default_signals: PassivePolicy::default_signals(a.kind).into(),
         })
         .collect())
 }
@@ -73,7 +73,7 @@ async fn change(
     blocking(app, |app| app.state::<Tracker>().change(|conn| store(conn))).await
 }
 
-/// Every seen app with its kind, threshold and policy, most used first.
+/// Every seen app with its kind, threshold and signals, most used first.
 #[tauri::command]
 pub async fn apps_list(app: AppHandle) -> CmdResult<Vec<AppDto>> {
     let handle = app.clone();
@@ -84,17 +84,17 @@ pub async fn apps_list(app: AppHandle) -> CmdResult<Vec<AppDto>> {
     .await
 }
 
-/// Sets an app's own AFK threshold and passive policy; `null` uses its
+/// Sets an app's own AFK threshold and passive signals; `null` uses its
 /// kind's. It counts at once.
 #[tauri::command]
 pub async fn app_update(
     app: AppHandle,
     id: i64,
     threshold_s: Option<u32>,
-    policy: Option<PolicyArg>,
+    signals: Option<SignalsArg>,
 ) -> CmdResult<()> {
     change(app, move |conn| {
-        update_app_in(conn, id, threshold_s, policy)
+        update_app_in(conn, id, threshold_s, signals)
     })
     .await
 }
@@ -153,20 +153,25 @@ mod tests {
         tracker_store::settings::AFK_GAME_S
             .write(&conn, 90)
             .expect("threshold");
-        let policy: PolicyArg = serde_json::from_value(json!("none")).expect("policy");
-        update_app_in(&conn, aion.0, Some(30), Some(policy)).expect("update");
+        let signals: SignalsArg = serde_json::from_value(json!({
+            "sound": false, "video": false, "fullscreen": false, "mic": false
+        }))
+        .expect("signals");
+        update_app_in(&conn, aion.0, Some(30), Some(signals)).expect("update");
         assert_eq!(
             serde_json::to_value(apps_in(&conn, 0, true).expect("apps")).expect("json"),
             json!([{
                 "id": aion.0, "name": "aion2.exe", "exe_name": "aion2.exe",
                 "kind": "game", "kind_manual": false, "auto_kind": "game",
-                "threshold_s": 30, "policy": "none",
-                "default_threshold_s": 90, "default_policy": "mic_only"
+                "threshold_s": 30,
+                "signals": {"sound": false, "video": false, "fullscreen": false, "mic": false},
+                "default_threshold_s": 90,
+                "default_signals": {"sound": false, "video": true, "fullscreen": false, "mic": true}
             }])
         );
         update_app_in(&conn, aion.0, None, None).expect("inherit");
         let app = apps_in(&conn, 0, true).expect("apps").remove(0);
-        assert_eq!((app.threshold_s, app.policy), (None, None));
+        assert_eq!((app.threshold_s, app.signals), (None, None));
         for bad in [0, 29, 1801] {
             let e = update_app_in(&conn, aion.0, Some(bad), None).expect_err("range");
             assert_eq!(e.code(), "invalid_argument");

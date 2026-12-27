@@ -6,6 +6,7 @@
 
 mod activities;
 mod apps;
+mod counts;
 mod genres;
 mod names;
 mod privacy;
@@ -16,6 +17,7 @@ pub use apps::{
     AppInfo, idle_rules, idle_rules_of, is_game, list_apps, refresh_auto_kinds, set_app_idle,
     set_app_kind, set_display_name_if_missing, upsert_app,
 };
+pub use counts::{Listed, add_listed, may_count, remove_listed, set_working_list, working_list};
 pub use genres::set_url_genre;
 pub use names::{upsert_site, upsert_title, upsert_url};
 pub use privacy::{

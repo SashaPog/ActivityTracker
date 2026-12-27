@@ -11,13 +11,13 @@ export type AppInfo = { id: number, name: string, exe_name: string, kind: AppKin
  */
 auto_kind: AppKind, 
 /**
- * Its own threshold and policy; `null` uses the defaults below.
+ * Its own threshold and signals; `null` uses the defaults below.
  */
-threshold_s: number | null, policy: PassivePolicy | null, 
+threshold_s: number | null, signals: PassiveSignals | null, 
 /**
  * What its kind gives.
  */
-default_threshold_s: number, default_policy: PassivePolicy, };
+default_threshold_s: number, default_signals: PassiveSignals, };
 
 /**
  * An app kind (`apps.kind`, SPEC §4.2) as the UI sends and gets it.
@@ -260,7 +260,7 @@ modules_set: { args: { key: string; on: boolean }; result: Array<ModuleInfo> };
 settings_get: { args: undefined; result: Settings };
 settings_set: { args: { changes: Partial<Settings> }; result: void };
 app_set_kind: { args: { id: number; kind?: AppKind | null }; result: void };
-app_update: { args: { id: number; thresholdS?: number | null; policy?: PassivePolicy | null }; result: void };
+app_update: { args: { id: number; thresholdS?: number | null; signals?: PassiveSignals | null }; result: void };
 apps_list: { args: undefined; result: Array<AppInfo> };
 data_info: { args: undefined; result: DataInfo };
 privacy_take_request: { args: undefined; result: RuleRequest | null };
@@ -648,9 +648,9 @@ widgets: Array<WidgetInfo>,
 hotkey_error: string | null, move_mode: boolean, };
 
 /**
- * A passive policy (`apps.passive_policy`, SPEC §4.2).
+ * The signals that keep an app passive (`apps.passive_signals`, SPEC §4.2).
  */
-export type PassivePolicy = "all" | "mic_only" | "none";
+export type PassiveSignals = { sound: boolean, video: boolean, fullscreen: boolean, mic: boolean, };
 
 /**
  * What the UI needs to know about the PIN.

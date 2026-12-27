@@ -124,7 +124,7 @@ describe("app rules", () => {
     invokeMock.mockResolvedValue(null);
     await appUpdate(7, 30, null);
     expect(invokeMock.mock.calls).toEqual([
-      ["app_update", { id: 7, thresholdS: 30, policy: null }],
+      ["app_update", { id: 7, thresholdS: 30, signals: null }],
     ]);
   });
 });

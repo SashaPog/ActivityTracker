@@ -158,7 +158,7 @@ Seams that are traits: `HeartbeatSource` and `SystemEventSink` (`source.rs`), `S
 2. The time guard drops late samples and finds gaps and clock changes; presence knows away and pause.
 3. The heartbeat becomes a `Draft`: who is in front, which passive signals there are. A browser's title is withheld. Then the stages add what they know: the browser stage the tab that the window shows (`BrowserTabs::attribute`) and the tabs that play, the video stage its signal, the background stage what each background layer records. Only names that passed the gate get an id.
 4. The idle judge compares idle time with the app's threshold. Until it is crossed, samples count as active and are also kept as *pending*.
-5. On crossing, the pending time is rewritten as `passive` or `afk` in one transaction. If that fails, the next write that works does it. The signals are sound, fullscreen, microphone and a playing video, filtered by the app's policy and the passive cap.
+5. On crossing, the pending time is rewritten as `passive` or `afk` in one transaction. If that fails, the next write that works does it. The signals are sound, fullscreen, microphone and a playing video, filtered by the app's ticked signals, the lists and the passive cap.
 6. The merger extends the open segment or closes it. Background layers are recorded separately.
 7. Every 10 s the batch is written in one transaction.
 

@@ -11,14 +11,14 @@ use rusqlite::Connection;
 use tracker_base::live::LiveSnapshot;
 use tracker_base::model::RuleId;
 use tracker_base::model::{
-    AppId, AppKind, Clock, FakeClock, IdleRules, PassivePolicy, Rect, SiteId, SystemEventKind,
-    TitleId, UrlId, WindowInfo,
+    AppId, AppKind, Clock, FakeClock, IdleRules, Rect, SiteId, SystemEventKind, TitleId, UrlId,
+    WindowInfo,
 };
 use tracker_base::model::{PassiveReason, SegmentId, State};
 use tracker_base::modules::{ModuleId, ModuleSet};
 use tracker_base::test_support::signals;
 use tracker_browser::hub::BrowserEvent;
-use tracker_browser::stage::{BrowserStage, SharedTabs, VideoStage};
+use tracker_browser::stage::{BrowserStage, SharedTabs};
 use tracker_signals::background::Background;
 use tracker_store::open_in_memory;
 use tracker_store::repo::ActivityKey;
@@ -69,7 +69,6 @@ struct Harness<S = Connection> {
 fn modules(tabs: &SharedTabs) -> Vec<Box<dyn Stage>> {
     vec![
         Box::new(BrowserStage::new(tabs.clone())),
-        Box::new(VideoStage::new(tabs.clone())),
         Box::<Background>::default(),
     ]
 }
@@ -566,16 +565,17 @@ fn case7_game_with_an_open_mic_is_passive() {
 }
 
 #[test]
-fn case16_a_silent_video_is_passive_whatever_is_in_front() {
-    for (w, threshold) in [
-        (chrome("Song - YouTube"), 300),
-        (window("code.exe", "x"), 180),
-        (window("aion2.exe", "Game"), 60),
+fn case16_a_silent_video_is_passive_only_for_the_window_it_plays_in() {
+    let url = "https://www.youtube.com/watch?v=a";
+    for (w, threshold, state, reason) in [
+        (chrome("Song - YouTube"), 300, "passive", 8),
+        (window("code.exe", "x"), 180, "afk", 0),
+        (window("aion2.exe", "Game"), 60, "afk", 0),
     ] {
         let mut h = Harness::with_modules();
         h.hello();
-        h.tab("https://www.youtube.com/watch?v=a", "Song - YouTube");
-        h.video(true);
+        h.tab(url, "Song - YouTube");
+        h.front_video(url, "Song - YouTube", true);
         h.tick(Some(&w), true);
         h.ticks(threshold - 1, Some(&w), false);
         assert_eq!(
@@ -585,12 +585,8 @@ fn case16_a_silent_video_is_passive_whatever_is_in_front() {
             w.exe_name
         );
         h.ticks(10, Some(&w), false);
-        assert_eq!(
-            h.states(),
-            [st(0, threshold as i64 + 10, "passive", 8)],
-            "{}",
-            w.exe_name
-        );
+        let last = h.states().last().cloned().expect("row");
+        assert_eq!((last.2.as_str(), last.3), (state, reason), "{}", w.exe_name);
     }
 }
 
@@ -603,7 +599,7 @@ fn seven_minutes_of_muted_video_in_the_focused_tab_are_passive() {
     h.hello();
     h.tab("https://www.youtube.com/watch?v=a", "Song - YouTube");
     h.ticks(10, Some(&w), true); // last input at 9 s
-    h.video(true);
+    h.front_video("https://www.youtube.com/watch?v=a", "Song - YouTube", true);
     for _ in 0..21 {
         h.browser(BrowserEventKind::Message(ExtMessage::Keepalive { ts: 0 }));
         h.ticks(20, Some(&w), false);
@@ -616,14 +612,14 @@ fn seven_minutes_of_muted_video_in_the_focused_tab_are_passive() {
     );
 }
 
-/// Task 5.4.1, the owner's failed check 3: the browser on the other
-/// monitor reports `focus_none`, its video goes on.
+/// Owner, Dec 27: a video makes only the window it plays in passive. The
+/// browser on the other monitor reports `focus_none`, its video goes on.
 #[test]
-fn a_video_in_a_window_without_focus_is_passive_for_the_app_in_front() {
+fn a_video_elsewhere_does_not_keep_the_app_in_front_passive() {
     let mut h = Harness::with_modules();
     h.hello();
     h.tab("https://www.youtube.com/watch?v=a", "Song - YouTube");
-    h.video(true);
+    h.front_video("https://www.youtube.com/watch?v=a", "Song - YouTube", true);
     h.ticks(10, Some(&chrome("Song - YouTube")), true);
     h.browser(BrowserEventKind::Message(ExtMessage::FocusNone { ts: 0 }));
     let w = window("rustrover64.exe", "x");
@@ -633,8 +629,10 @@ fn a_video_in_a_window_without_focus_is_passive_for_the_app_in_front() {
         h.states(),
         [
             st(0, 10, "active", 0),
+            // The video left beside: recorded in the background.
+            st(10, 225, "passive", 8),
             st(10, 14, "active", 0),
-            st(14, 225, "passive", 8),
+            st(14, 225, "afk", 0),
         ]
     );
 }
@@ -645,11 +643,12 @@ fn case17_a_paused_fullscreen_video_is_afk() {
     let w = chrome("Song - YouTube");
     h.hello();
     h.tab("https://www.youtube.com/watch?v=a", "Song - YouTube");
-    h.video(true);
+    let url = "https://www.youtube.com/watch?v=a";
+    h.front_video(url, "Song - YouTube", true);
     // A background tab's music (process audio) does not count either.
     (h.fullscreen, h.audio) = (true, true);
     h.ticks(400, Some(&w), false);
-    h.video(false);
+    h.front_video(url, "Song - YouTube", false);
     h.ticks(100, Some(&w), false);
     assert_eq!(
         h.states(),
@@ -721,19 +720,17 @@ fn the_default_cap_is_three_hours() {
 fn policy_none_ignores_every_signal_and_is_picked_up_while_running() {
     let mut h = Harness::with_modules();
     let w = window("vlc.exe", "x");
-    h.hello();
-    h.video(true);
     (h.audio, h.mic, h.fullscreen) = (true, true, true);
     h.ticks(200, Some(&w), false);
     h.collector
         .store()
-        .execute("UPDATE apps SET passive_policy = 'none'", [])
+        .execute("UPDATE apps SET passive_signals = 0", [])
         .expect("policy");
     h.reconfigure();
     h.ticks(20, Some(&w), false);
     let states = h.states();
     assert_eq!(states.len(), 2, "{states:?}");
-    assert_eq!((states[0].2.as_str(), states[0].3), ("passive", 15));
+    assert_eq!((states[0].2.as_str(), states[0].3), ("passive", 7));
     assert_eq!(states[0].1, states[1].0);
     assert_eq!(states[1].0, 200, "at once: {states:?}");
     assert_eq!(states[1].2, "afk");
@@ -825,7 +822,7 @@ fn each_changed_rule_counts_from_the_next_sample_on() {
         repo::set_app_kind(db, AppId(1), Some(AppKind::Game)).expect("its kind");
     });
     is_afk_at_once(200, true, |db| {
-        repo::set_app_idle(db, AppId(1), None, Some(PassivePolicy::None)).expect("its policy");
+        repo::set_app_idle(db, AppId(1), None, Some(PassiveReason::NONE)).expect("its policy");
     });
     is_afk_at_once(3700, true, |db| {
         settings::PASSIVE_CAP_H.write(db, 1).expect("the cap");
@@ -2156,10 +2153,10 @@ fn background_goes_on_while_pending_and_after_the_threshold() {
     }
 }
 
-/// The owner's case (task 5.6.1): idle in another app, a video can be
-/// seen: passive from the threshold of the app in front on, and watched.
+/// Idle in another app while a video can be seen: it is watched, and the
+/// app in front is AFK (owner, Dec 27).
 #[test]
-fn a_visible_video_is_watched_and_makes_idle_time_passive() {
+fn a_video_beside_is_watched_and_leaves_idle_time_afk() {
     let mut h = with_chrome();
     let code = window("code.exe", "x");
     h.video(true);
@@ -2169,7 +2166,7 @@ fn a_visible_video_is_watched_and_makes_idle_time_passive() {
     let state = |h: &Harness| h.collector.main.open().map(|s| s.key.state);
     assert_eq!(state(&h), Some(State::Active), "pending until 180 s");
     h.ticks(30, Some(&code), false);
-    assert_eq!(state(&h), Some(State::Passive));
+    assert_eq!(state(&h), Some(State::Afk));
     assert_eq!(layers(&h.bg_rows()), [("bg_watch", 1, 202)]);
 }
 
@@ -2827,6 +2824,18 @@ impl Harness {
             audible: false,
             genre: None,
         }));
+    }
+
+    /// The video of the tab in front starts or stops, as the extension says
+    /// it: the profile's flag, and the tab in its list.
+    fn front_video(&mut self, url: &str, title: &str, playing: bool) {
+        self.video(playing);
+        let tabs: &[_] = if playing {
+            &[((1, url, title), false, true)]
+        } else {
+            &[]
+        };
+        self.playing(tabs);
     }
 
     fn web_rows(&mut self) -> Vec<WebRow> {

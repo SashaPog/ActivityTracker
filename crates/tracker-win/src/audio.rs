@@ -10,18 +10,18 @@ use tracker_signals::audio::{Focused, Hearing, Parents, Sound, same_family};
 use windows::Win32::Foundation::{CloseHandle, S_OK};
 use windows::Win32::Media::Audio::Endpoints::IAudioMeterInformation;
 use windows::Win32::Media::Audio::{
-    AudioSessionStateActive, EDataFlow, ERole, IAudioSessionControl2, IAudioSessionManager2,
-    IMMDeviceEnumerator, MMDeviceEnumerator, eCapture, eCommunications, eConsole, eRender,
+    AudioSessionStateActive, IMMDeviceEnumerator, MMDeviceEnumerator, eCapture, eCommunications,
+    eConsole, eRender,
 };
 use windows::Win32::System::Com::{
-    CLSCTX_ALL, COINIT_MULTITHREADED, CoCreateInstance, CoInitializeEx, CoTaskMemFree,
-    CoUninitialize,
+    CLSCTX_ALL, COINIT_MULTITHREADED, CoCreateInstance, CoInitializeEx, CoUninitialize,
 };
 use windows::Win32::System::Diagnostics::ToolHelp::{
     CreateToolhelp32Snapshot, PROCESSENTRY32W, Process32FirstW, Process32NextW, TH32CS_SNAPPROCESS,
 };
 use windows::core::{Interface, Result};
 
+use super::audio_endpoint::Endpoint;
 use super::process::ProcessResolver;
 
 /// How often the sessions are listed again.
@@ -72,57 +72,6 @@ impl Drop for ComGuard {
     }
 }
 
-/// The session manager of a default endpoint, kept while the default device
-/// stays the same.
-struct Endpoint {
-    flow: EDataFlow,
-    role: ERole,
-    current: Option<(Vec<u16>, IAudioSessionManager2)>,
-}
-
-impl Endpoint {
-    const fn new(flow: EDataFlow, role: ERole) -> Self {
-        Self {
-            flow,
-            role,
-            current: None,
-        }
-    }
-
-    /// The sessions on the default device now. An error when there is no
-    /// such device.
-    fn sessions(&mut self, devices: &IMMDeviceEnumerator) -> Result<Vec<IAudioSessionControl2>> {
-        // SAFETY: COM calls on a live interface; results are owned wrappers.
-        let device = unsafe { devices.GetDefaultAudioEndpoint(self.flow, self.role) }?;
-        // SAFETY: `GetId` returns a NUL-terminated string allocated with
-        // CoTaskMemAlloc; it is copied, then freed exactly once.
-        let id = unsafe {
-            let raw = device.GetId()?;
-            let id = raw.as_wide().to_vec();
-            CoTaskMemFree(Some(raw.0.cast()));
-            id
-        };
-        let manager = match &self.current {
-            Some((known, m)) if *known == id => m.clone(),
-            _ => {
-                // SAFETY: as above; no activation parameters.
-                let m: IAudioSessionManager2 = unsafe { device.Activate(CLSCTX_ALL, None) }?;
-                self.current = Some((id, m.clone()));
-                m
-            }
-        };
-        // SAFETY: COM calls on live interfaces; indexes are below the count.
-        unsafe {
-            let list = manager.GetSessionEnumerator()?;
-            let n = list.GetCount()?;
-            // A session that vanishes meanwhile is skipped.
-            Ok((0..n)
-                .filter_map(|i| list.GetSession(i).ok()?.cast().ok())
-                .collect())
-        }
-    }
-}
-
 /// One render session of a process.
 struct RenderSession {
     pid: u32,
@@ -137,7 +86,8 @@ pub struct AudioSessions {
     /// The default microphone and the default one for calls (usually the
     /// same device).
     capture: [Endpoint; 2],
-    mic_active: bool,
+    /// The processes that record now, with their paths (empty if unknown).
+    recording: Vec<(u32, String)>,
     sessions: Vec<RenderSession>,
     hearing: Hearing,
     parents: Parents,
@@ -163,7 +113,7 @@ impl AudioSessions {
                 Endpoint::new(eCapture, eConsole),
                 Endpoint::new(eCapture, eCommunications),
             ],
-            mic_active: false,
+            recording: Vec::new(),
             sessions: Vec::new(),
             hearing: Hearing::default(),
             parents: Parents::new(),
@@ -192,7 +142,11 @@ impl AudioSessions {
             if listen.sound {
                 self.list_sessions();
             }
-            self.mic_active = listen.mic && self.read_mic();
+            self.recording = if listen.mic {
+                self.read_mic()
+            } else {
+                Vec::new()
+            };
         }
         for s in &self.sessions {
             // SAFETY: COM call on a live interface. A dead session reports
@@ -212,7 +166,7 @@ impl AudioSessions {
     }
 
     fn release_capture(&mut self) {
-        self.mic_active = false;
+        self.recording.clear();
         if self.capture.iter().any(|c| c.current.is_some()) {
             self.capture.iter_mut().for_each(|c| c.current = None);
             self.next_sessions = 0;
@@ -256,19 +210,38 @@ impl AudioSessions {
 
     /// Whether some app is recording, as of the last listing.
     pub fn mic_active(&self) -> bool {
-        self.mic_active
+        !self.recording.is_empty()
     }
 
-    fn read_mic(&mut self) -> bool {
-        self.capture.iter_mut().any(|endpoint| {
+    /// Whether the process family of `window` records: the call is its own.
+    pub fn records(&mut self, window: &WindowInfo, mono_ms: u64) -> bool {
+        self.parents(mono_ms);
+        let focused = focused(window);
+        self.recording
+            .iter()
+            .any(|(pid, path)| same_family(focused, *pid, path, &self.parents))
+    }
+
+    fn read_mic(&mut self) -> Vec<(u32, String)> {
+        let mut found = Vec::new();
+        for endpoint in &mut self.capture {
             // No microphone is normal: no signal, nothing logged.
-            endpoint.sessions(&self.devices).is_ok_and(|list| {
-                list.iter().any(|s| {
-                    // SAFETY: COM call on a live interface.
-                    unsafe { s.GetState() }.is_ok_and(|st| st == AudioSessionStateActive)
-                })
-            })
-        })
+            let Ok(list) = endpoint.sessions(&self.devices) else {
+                continue;
+            };
+            for s in list {
+                // SAFETY: COM calls on a live interface.
+                let (state, pid) = unsafe { (s.GetState(), s.GetProcessId()) };
+                if !state.is_ok_and(|st| st == AudioSessionStateActive) {
+                    continue;
+                }
+                // A session of no one process still says that someone records.
+                let pid = pid.unwrap_or_default();
+                let path = self.processes.get(pid).map(|p| p.exe_path.clone());
+                found.push((pid, path.unwrap_or_default()));
+            }
+        }
+        found
     }
 
     /// Whether any process is audible.

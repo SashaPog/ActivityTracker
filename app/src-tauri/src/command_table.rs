@@ -117,7 +117,7 @@ macro_rules! table {
 }
 
 use crate::commands::stats::{DetailQuery, TopQuery};
-use crate::commands::{AppKindArg, PolicyArg, RangeArg};
+use crate::commands::{AppKindArg, RangeArg, SignalsArg};
 use crate::{
     autostart, browser, commands, live, modules, overlay, settings as app_settings, tracking,
     widget,
@@ -160,7 +160,7 @@ table! {
     async settings_get() -> serde_json::Map<String, serde_json::Value> => "Settings" = app_settings::settings_get;
     async settings_set(changes: serde_json::Map<String, serde_json::Value> => "Partial<Settings>") -> () = app_settings::settings_set;
     async app_set_kind(id: i64, kind: Option<AppKindArg>) -> () = commands::apps::app_set_kind;
-    async app_update(id: i64, threshold_s: Option<u32>, policy: Option<PolicyArg>) -> () = commands::apps::app_update;
+    async app_update(id: i64, threshold_s: Option<u32>, signals: Option<SignalsArg>) -> () = commands::apps::app_update;
     async apps_list() -> Vec<commands::AppDto> = commands::apps::apps_list;
     async data_info() -> commands::data::DataInfoDto = commands::data::data_info;
     async privacy_take_request() -> Option<commands::privacy::RuleRequestDto> = commands::privacy::privacy_take_request;

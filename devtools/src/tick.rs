@@ -10,7 +10,7 @@ use tracker_base::modules::ModuleSet;
 use tracker_base::stage::Stage;
 use tracker_browser::hub::{BrowserEvent, BrowserEventKind, ConnId};
 use tracker_browser::protocol::ExtMessage;
-use tracker_browser::stage::{BrowserStage, SharedTabs, VideoStage};
+use tracker_browser::stage::{BrowserStage, SharedTabs};
 use tracker_engine::collector::{Collector, Config};
 use tracker_signals::background::Background;
 use tracker_store::Result;
@@ -107,7 +107,6 @@ pub fn collector_tick() -> Result<Duration> {
     let tabs = SharedTabs::default();
     let stages: Vec<Box<dyn Stage>> = vec![
         Box::new(BrowserStage::new(tabs.clone())),
-        Box::new(VideoStage::new(tabs.clone())),
         Box::<Background>::default(),
     ];
     let mut collector: Collector<Connection> =

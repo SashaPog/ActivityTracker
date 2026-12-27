@@ -23,6 +23,7 @@ const MIGRATIONS: &[&str] = &[
     include_str!("migrations/006_genres.sql"),
     include_str!("migrations/007_category_colors.sql"),
     include_str!("migrations/008_no_genre_rule.sql"),
+    include_str!("migrations/009_what_counts.sql"),
 ];
 
 /// The schema version this build migrates to.

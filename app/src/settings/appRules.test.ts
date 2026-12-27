@@ -10,9 +10,9 @@ const app = (over: Partial<AppInfo>): AppInfo => ({
   kind_manual: false,
   auto_kind: "game",
   threshold_s: null,
-  policy: null,
+  signals: null,
   default_threshold_s: 60,
-  default_policy: "mic_only",
+  default_signals: { sound: false, video: true, fullscreen: false, mic: true },
   ...over,
 });
 
@@ -30,11 +30,22 @@ describe("parseAfkSeconds", () => {
 });
 
 describe("isCustomized", () => {
-  it("is true once the kind, threshold or policy was set", () => {
+  it("is true once the kind, threshold or signals were set", () => {
     expect(isCustomized(app({}))).toBe(false);
     expect(isCustomized(app({ kind_manual: true }))).toBe(true);
     expect(isCustomized(app({ threshold_s: 30 }))).toBe(true);
-    expect(isCustomized(app({ policy: "none" }))).toBe(true);
+    expect(
+      isCustomized(
+        app({
+          signals: {
+            sound: false,
+            video: false,
+            fullscreen: false,
+            mic: false,
+          },
+        }),
+      ),
+    ).toBe(true);
   });
 });
 

@@ -103,9 +103,7 @@ fn silent_video(modules: ModuleSet) -> (Vec<(i64, i64, String, u8)>, usize) {
     h.modules = modules;
     h.hello();
     h.tab("https://film.example/", "Film");
-    h.browser(BrowserEventKind::Message(ExtMessage::Video {
-        playing: true,
-    }));
+    h.front_video("https://film.example/", "Film", true);
     let w = chrome("Film");
     h.ticks(20, Some(&w), true);
     h.ticks(400, Some(&w), false);

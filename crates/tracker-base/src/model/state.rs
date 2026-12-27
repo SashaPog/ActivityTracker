@@ -52,8 +52,13 @@ impl PassiveReason {
     pub const AUDIO: Self = Self(1);
     pub const FULLSCREEN: Self = Self(2);
     pub const MIC: Self = Self(4);
-    /// A video playing in a visible browser tab (SPEC §4.2.1).
+    /// A video playing in the window in front (SPEC §4.2.1).
     pub const VIDEO: Self = Self(8);
+    /// An app other than the one in front records: a call elsewhere. It
+    /// counts only for a game, as [`Self::MIC`], and is never stored.
+    pub const CALL_ELSEWHERE: Self = Self(16);
+    /// Every signal that is stored.
+    pub const ALL: Self = Self(15);
 
     pub const fn contains(self, other: Self) -> bool {
         self.0 & other.0 == other.0

@@ -114,7 +114,7 @@ struct SideWindow { hwnd: isize, monitor: isize, area: i64, title: String }
 | Keyboard/mouse input | Raw Input (`RegisterRawInputDevices`, `WM_INPUT`); fallback `GetLastInputInfo` | Only input from a physical device counts. See 2.2.1. |
 | Gamepad | XInput (`XInputGetState`, packet number change = input; sticks with a deadzone, triggers > 30; a held button or drift inside the deadzone is not new input, letting go is) | Poll connected slots every tick; re-probe disconnected slots every 5 s, at most one per tick (probing an empty slot is slow). XInput works for background processes; Windows.Gaming.Input (gilrs default backend) may not. DirectInput-only pads: planned for after the MVP, via gilrs. |
 | Audio | Core Audio: `IMMDeviceEnumerator` → default render endpoint → `IAudioSessionManager2` → sessions → `IAudioSessionControl2::GetProcessId` + `IAudioMeterInformation::GetPeakValue` | See 2.4. Re-enumerate sessions every 2 s; read peak meters every tick. |
-| Microphone | Same, on the default **capture** endpoints (console and communications role): any session in `AudioSessionStateActive`, checked every 2 s | Global signal (a call in Discord counts while another app is focused). |
+| Microphone | Same, on the default **capture** endpoints (console and communications role): any session in `AudioSessionStateActive`, checked every 2 s | A call counts for the app that holds it (the recording process is of the family of the window in front), and for a game wherever it is held (§4.2). |
 | Fullscreen | `MonitorFromWindow` + `GetMonitorInfoW`; window rect (`DwmGetWindowAttribute(DWMWA_EXTENDED_FRAME_BOUNDS)`) equals the monitor rect, ±2 px | Shell classes excluded. A maximized window with a caption or sizing border is not fullscreen: on a monitor without a taskbar it covers everything too. Not used for a browser tab the extension reports (§4.2.1). |
 | Video | the extension's `video` message (§7.3): a content script sees the page's `<video>` elements | Browsers with the extension only. See 4.2.1. |
 | Lock/unlock | `WTSRegisterSessionNotification` on a hidden top-level window (never shown): `WTS_SESSION_LOCK/UNLOCK`, `WTS_CONSOLE_DISCONNECT/CONNECT`, `WTS_REMOTE_DISCONNECT/CONNECT` | Runs on the system-events thread with its own message loop. Not a message-only window: those do not receive the `WM_POWERBROADCAST` and end-session broadcasts. |
@@ -191,22 +191,22 @@ Video: §4.2.1 (`spec/browser.md`).
 | State | Meaning |
 | --- | --- |
 | `active` | input within the threshold (provisional until confirmed, see 4.3) |
-| `passive` | no input for ≥ threshold, but a passive signal allowed by the app's policy is present (audio, fullscreen, mic, or a video playing in a visible browser tab, §4.2.1), and the last input is at most the passive cap ago |
+| `passive` | no input for ≥ threshold, but a passive signal allowed by the app's policy is present (audio, fullscreen, mic, or a video playing in the window in front, §4.2.1), and the last input is at most the passive cap ago |
 | `afk` | no input for ≥ threshold and no allowed passive signal, or the passive cap is exceeded |
 | `away` | locked, asleep, shut down, or console disconnected |
 
-### 4.2 Thresholds and passive policy
+### 4.2 Thresholds and passive signals
 
 Resolution order for the focused app: per-app setting → app kind default → global default.
 
-| Kind | AFK threshold (default) | Passive policy (default) |
+| Kind | AFK threshold (default) | Signals that keep it passive (default) |
 | --- | --- | --- |
-| global / `app` | 180 s | `all` (audio, fullscreen, mic, video) |
-| `browser` | 300 s | `all` (tab audio when the extension is connected) |
-| `game` | 60 s | `mic_only` (mic, video) |
+| global / `app` | 180 s | sound, video, fullscreen, mic |
+| `browser` | 300 s | sound, video, fullscreen, mic (tab audio when the extension is connected) |
+| `game` | 60 s | mic, video |
 
-- Allowed range is 30–1800 s, for the settings (`afk.default_s`, `afk.browser_s`, `afk.game_s`) and per-app values (`apps.afk_threshold_s`, `apps.passive_policy`; NULL inherits from the kind). The desktop (no app) uses the global threshold.
-- A change of a setting, or of an app's kind, threshold or policy, counts from the next sample on (§1). Stored states are not rewritten.
+- Allowed range is 30–1800 s, for the settings (`afk.default_s`, `afk.browser_s`, `afk.game_s`) and per-app values (`apps.afk_threshold_s`, `apps.passive_signals`; NULL inherits from the kind). The desktop (no app) uses the global threshold.
+- A change of a setting, or of an app's kind, threshold or signals, counts from the next sample on (§1). Stored states are not rewritten.
 - Game rule: a focused game playing audio or running fullscreen with no input is **AFK**, not passive. Only an active call (mic) makes it `passive`, so "played" time is `active` only.
 - App kind (`apps.kind`) is automatic unless the user set it (`kind_manual = 1`); nothing automatic ever overrides a manual kind.
   - `browser`: a built-in exe list (chrome, msedge, brave, vivaldi, opera, chromium).
@@ -215,7 +215,9 @@ Resolution order for the focused app: per-app setting → app kind default → g
   - `app`: everything else. `system` is only set by hand.
   - Detection runs when an app is first recorded, when its path changes, and on every database open. On open it upgrades automatic `app` kinds (so apps recorded before a rule existed pick it up) and turns automatic `game` kinds of known tools back into `app`. It never changes a manual kind. The lists live in `browsers.rs` (`BROWSERS`) and `model/app.rs` (`GAME_EXES`, `GAME_DIRS`, `NON_GAME_DIRS`, `NON_GAME_EXES`).
   - **Manual override:** `app_set_kind(id, kind)` stores the kind with `kind_manual = 1`; `kind: null` hands the app back to detection. The Settings UI is the Apps card (§9.7).
-- Policy values: `all | mic_only | none`. A playing video (§4.2.1) counts under `all` and `mic_only` (it is never the focused game's own), not under `none`.
+- **Each app's signals** can be chosen: any of sound, video, fullscreen and mic; none of them means it is never passive (7.12.4; before, `all | mic_only | none`).
+- **Whose signal** (owner, Dec 27): sound is the front app's own; a video counts in the window it plays in (§4.2.1); a call counts for the app that holds it, and for a game wherever it is held.
+- **Lists** (7.12.4): passive time and the background (§3.3) each have a block list and an allow list of apps and sites, and at most one list of a part works. With the block list what is in it does not count; with the allow list only what is in it counts. A list is turned on by the user; adding to it does not. Past time is not changed.
 - **Passive cap:** when the last input is more than N hours ago, idle time is `afk` whatever the signals (all of them, also mic and audio). Setting `afk.passive_cap_h` (whole hours 1–24, default 3; Settings → Tracking), applied at once. Time before the cap stays `passive`; it is not rewritten.
 
 ### 4.3 Transitions (per tick)
@@ -265,7 +267,7 @@ The collector and state machine are pure. Tests feed scripted heartbeats with a 
 13. Per-app threshold override beats kind default.
 14. Background layer does not alter main segments, and goes on through pending, passive and AFK time.
 15. Invariant: no overlapping `main` segments after any sequence (property test with `proptest`).
-16. No input, video playing (no audio, not fullscreen), browser or another app focused → passive; also with a game focused.
+16. No input, video playing (no audio, not fullscreen) in the window in front → passive; in another window → AFK.
 17. Video paused, no input, fullscreen browser tab → AFK.
 18. Passive longer than the cap since the last input → AFK from the cap on; new input → active.
 

@@ -17,9 +17,10 @@ pub mod settings;
 
 pub use error::{Result, StoreError};
 pub use repo::{
-    AppInfo, cut_range, insert_segment, list_apps, refresh_auto_kinds, replace_segments,
-    set_app_idle, set_app_kind, set_display_name_if_missing, update_segment_end, upsert_app,
-    upsert_site, upsert_title, upsert_url, write_segments,
+    AppInfo, Listed, add_listed, cut_range, insert_segment, list_apps, may_count,
+    refresh_auto_kinds, remove_listed, replace_segments, set_app_idle, set_app_kind,
+    set_display_name_if_missing, set_working_list, update_segment_end, upsert_app, upsert_site,
+    upsert_title, upsert_url, working_list, write_segments,
 };
 pub use schema::{SCHEMA_VERSION, migrate, open, open_in_memory, open_read_only};
 pub use segment_store::SegmentStore;

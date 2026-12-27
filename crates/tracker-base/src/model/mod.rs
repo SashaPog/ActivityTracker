@@ -12,8 +12,8 @@ mod state;
 mod text_enum;
 
 pub use app::{
-    AppKind, GAME_DIRS, GAME_EXES, IdleRules, MUSIC_EXES, MUSIC_HOSTS, NON_GAME_DIRS,
-    NON_GAME_EXES, PassivePolicy, is_music_url,
+    AppKind, CountList, CountPart, GAME_DIRS, GAME_EXES, IdleRules, MUSIC_EXES, MUSIC_HOSTS,
+    NON_GAME_DIRS, NON_GAME_EXES, PassivePolicy, is_music_url,
 };
 pub use clock::{Clock, FakeClock, SystemClock};
 pub use heartbeat::{

@@ -1,4 +1,4 @@
-import type { AppInfo, AppKind, PassivePolicy } from "../api";
+import type { AppInfo, AppKind, PassiveSignals } from "../api";
 
 /** The allowed AFK thresholds, in seconds (SPEC §4.2). */
 export const MIN_AFK_S = 30;
@@ -11,11 +11,13 @@ export const KIND_LABELS: Record<AppKind, string> = {
   system: "System",
 };
 
-export const POLICY_LABELS: Record<PassivePolicy, string> = {
-  all: "All signals",
-  mic_only: "Mic and video only",
-  none: "Never passive",
-};
+/** The signals in the order they are ticked, with their names. */
+export const SIGNALS: [keyof PassiveSignals, string][] = [
+  ["sound", "Sound"],
+  ["video", "Video"],
+  ["fullscreen", "Fullscreen"],
+  ["mic", "Mic"],
+];
 
 /**
  * A typed threshold as whole seconds, moved into 30–1800; `null` when the
@@ -29,7 +31,7 @@ export function parseAfkSeconds(text: string): number | null {
 
 /** The user changed something about this app. */
 export function isCustomized(app: AppInfo): boolean {
-  return app.kind_manual || app.threshold_s !== null || app.policy !== null;
+  return app.kind_manual || app.threshold_s !== null || app.signals !== null;
 }
 
 /** The apps whose name or exe contains `query`, in the given order. */

@@ -66,3 +66,24 @@
 .app-rules-controls select {
   max-width: 100%;
 }
+
+.signal-checks {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-1) var(--space-4);
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.signal-checks legend {
+  font-size: var(--font-size-fine);
+  color: var(--muted);
+}
+
+.app-rules-controls .signal-checks label {
+  flex-direction: row;
+  align-items: center;
+  color: var(--text);
+}

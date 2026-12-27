@@ -6,7 +6,7 @@ use std::sync::Arc;
 use tracker_base::model::{Clock, SystemClock};
 use tracker_base::modules::ModuleSwitch;
 use tracker_base::stage::Stage;
-use tracker_browser::stage::{BrowserStage, SharedTabs, VideoStage};
+use tracker_browser::stage::{BrowserStage, SharedTabs};
 use tracker_engine::runtime::{Runtime, TICK_MS};
 use tracker_signals::background::Background;
 use tracker_signals::input::PhysicalInput;
@@ -18,7 +18,6 @@ use tracker_win::{SystemEventsThread, Win32HeartbeatSource};
 fn stages(tabs: &SharedTabs) -> Vec<Box<dyn Stage>> {
     vec![
         Box::new(BrowserStage::new(tabs.clone())),
-        Box::new(VideoStage::new(tabs.clone())),
         Box::<Background>::default(),
     ]
 }

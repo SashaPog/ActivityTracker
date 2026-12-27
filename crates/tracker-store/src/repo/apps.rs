@@ -2,7 +2,7 @@
 
 use rusqlite::{Connection, OptionalExtension, params};
 use tracker_base::Error;
-use tracker_base::model::{AppId, AppKind, IdleRules, PassivePolicy};
+use tracker_base::model::{AppId, AppKind, IdleRules, PassivePolicy, PassiveReason};
 
 use crate::Result;
 use crate::settings::{self, MAX_AFK_S, MIN_AFK_S};
@@ -153,17 +153,20 @@ pub fn is_game(conn: &Connection, app: AppId) -> Result<bool> {
 /// and policy, else its kind's (the `afk.*` settings). Without an app (the
 /// desktop) the global ones.
 pub fn idle_rules(conn: &Connection, app: Option<AppId>) -> Result<IdleRules> {
-    type Row = (String, Option<u32>, Option<String>);
-    let (kind, threshold, policy) = match app {
+    type Row = (String, Option<u32>, Option<u8>);
+    let (kind, threshold, signals) = match app {
         None => (AppKind::App, None, None),
         Some(app) => {
-            let (kind, threshold, policy): Row = conn
+            let (kind, threshold, signals): Row = conn
                 .prepare_cached(
-                    "SELECT kind, afk_threshold_s, passive_policy FROM apps WHERE id = ?1",
+                    "SELECT kind, afk_threshold_s, passive_signals FROM apps WHERE id = ?1",
                 )?
                 .query_row([app.0], |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?)))?;
-            let policy = policy.as_deref().map(PassivePolicy::parse).transpose()?;
-            (AppKind::parse(&kind)?, threshold, policy)
+            (
+                AppKind::parse(&kind)?,
+                threshold,
+                signals.map(PassiveReason),
+            )
         }
     };
     let threshold_s = match threshold {
@@ -172,7 +175,7 @@ pub fn idle_rules(conn: &Connection, app: Option<AppId>) -> Result<IdleRules> {
     };
     Ok(IdleRules {
         threshold_ms: i64::from(threshold_s) * 1000,
-        policy: policy.unwrap_or(PassivePolicy::for_kind(kind)),
+        policy: PassivePolicy::new(kind, signals),
     })
 }
 
@@ -191,18 +194,18 @@ pub fn idle_rules_of(conn: &Connection, exe_name: &str, exe_path: &str) -> Resul
     let kind = AppKind::detect(&exe_name, path);
     Ok(IdleRules {
         threshold_ms: i64::from(settings::afk_thresholds(conn)?.for_kind(kind)) * 1000,
-        policy: PassivePolicy::for_kind(kind),
+        policy: PassivePolicy::new(kind, None),
     })
 }
 
 /// Sets an app's own AFK threshold (seconds, with the limits of the
-/// settings) and passive policy; `None` inherits from its kind. Fails with
+/// settings) and passive signals; `None` inherits from its kind. Fails with
 /// [`Error::NotFound`] for an unknown app.
 pub fn set_app_idle(
     conn: &Connection,
     app: AppId,
     threshold_s: Option<u32>,
-    policy: Option<PassivePolicy>,
+    signals: Option<PassiveReason>,
 ) -> Result<()> {
     let threshold_s = threshold_s
         .map(settings::check_afk_s)
@@ -212,12 +215,8 @@ pub fn set_app_idle(
             reason,
         })?;
     let updated = conn
-        .prepare_cached("UPDATE apps SET afk_threshold_s = ?1, passive_policy = ?2 WHERE id = ?3")?
-        .execute(params![
-            threshold_s,
-            policy.map(PassivePolicy::as_str),
-            app.0
-        ])?;
+        .prepare_cached("UPDATE apps SET afk_threshold_s = ?1, passive_signals = ?2 WHERE id = ?3")?
+        .execute(params![threshold_s, signals.map(|s| s.0), app.0])?;
     if updated == 0 {
         return Err(Error::NotFound("app").into());
     }
@@ -234,9 +233,9 @@ pub struct AppInfo {
     pub kind_manual: bool,
     /// What detection says, whatever the user set.
     pub auto_kind: AppKind,
-    /// Its own threshold and policy; `None` inherits from the kind.
+    /// Its own threshold and signals; `None` inherits from the kind.
     pub threshold_s: Option<u32>,
-    pub policy: Option<PassivePolicy>,
+    pub signals: Option<PassiveReason>,
 }
 
 /// Every seen app; the most used since `since_ms` first (`main` layer),
@@ -250,12 +249,12 @@ pub fn list_apps(conn: &Connection, since_ms: i64) -> Result<Vec<AppInfo>> {
         String,
         bool,
         Option<u32>,
-        Option<String>,
+        Option<u8>,
     );
     let rows: Vec<Row> = conn
         .prepare_cached(
             "SELECT a.id, a.exe_name, a.exe_path, a.display_name, a.kind, a.kind_manual, \
-                    a.afk_threshold_s, a.passive_policy \
+                    a.afk_threshold_s, a.passive_signals \
              FROM apps a LEFT JOIN ( \
                  SELECT app_id, SUM(end_ms - start_ms) AS used FROM segments \
                  WHERE layer = 'main' AND start_ms >= ?1 GROUP BY app_id \
@@ -278,7 +277,7 @@ pub fn list_apps(conn: &Connection, since_ms: i64) -> Result<Vec<AppInfo>> {
         .collect::<rusqlite::Result<_>>()?;
     rows.into_iter()
         .map(
-            |(id, exe_name, path, display_name, kind, kind_manual, threshold_s, policy)| {
+            |(id, exe_name, path, display_name, kind, kind_manual, threshold_s, signals)| {
                 Ok(AppInfo {
                     id: AppId(id),
                     auto_kind: AppKind::detect(&exe_name, path.as_deref()),
@@ -287,7 +286,7 @@ pub fn list_apps(conn: &Connection, since_ms: i64) -> Result<Vec<AppInfo>> {
                     kind: AppKind::parse(&kind)?,
                     kind_manual,
                     threshold_s,
-                    policy: policy.as_deref().map(PassivePolicy::parse).transpose()?,
+                    signals: signals.map(PassiveReason),
                 })
             },
         )
@@ -296,6 +295,7 @@ pub fn list_apps(conn: &Connection, since_ms: i64) -> Result<Vec<AppInfo>> {
 
 #[cfg(test)]
 mod tests {
+    const MIC_ONLY: PassiveReason = PassiveReason(12);
     use tracker_base::model::{AwayReason, Segment};
 
     use super::super::{count, write_segments};
@@ -432,32 +432,32 @@ mod tests {
         let conn = open_in_memory().expect("open");
         let rules = |app| {
             let r = idle_rules(&conn, app).expect("rules");
-            (r.threshold_ms / 1000, r.policy)
+            (r.threshold_ms / 1000, r.policy.allowed)
         };
         let code = upsert_app(&conn, "code.exe", None, T0).expect("code");
         let chrome = upsert_app(&conn, "chrome.exe", None, T0).expect("chrome");
         let game = upsert_app(&conn, "aion2.exe", None, T0).expect("game");
-        assert_eq!(rules(None), (180, PassivePolicy::All));
-        assert_eq!(rules(Some(code)), (180, PassivePolicy::All));
-        assert_eq!(rules(Some(chrome)), (300, PassivePolicy::All));
-        assert_eq!(rules(Some(game)), (60, PassivePolicy::MicOnly));
+        assert_eq!(rules(None), (180, PassiveReason::ALL));
+        assert_eq!(rules(Some(code)), (180, PassiveReason::ALL));
+        assert_eq!(rules(Some(chrome)), (300, PassiveReason::ALL));
+        assert_eq!(rules(Some(game)), (60, MIC_ONLY));
 
         // The settings move the kinds; an app's own values beat them.
         settings::AFK_DEFAULT_S.write(&conn, 100).expect("default");
         settings::AFK_BROWSER_S.write(&conn, 200).expect("browser");
         settings::AFK_GAME_S.write(&conn, 90).expect("game");
         set_app_idle(&conn, code, Some(40), None).expect("threshold");
-        set_app_idle(&conn, chrome, None, Some(PassivePolicy::None)).expect("policy");
-        assert_eq!(rules(None), (100, PassivePolicy::All));
-        assert_eq!(rules(Some(code)), (40, PassivePolicy::All));
-        assert_eq!(rules(Some(chrome)), (200, PassivePolicy::None));
-        assert_eq!(rules(Some(game)), (90, PassivePolicy::MicOnly));
+        set_app_idle(&conn, chrome, None, Some(PassiveReason::NONE)).expect("policy");
+        assert_eq!(rules(None), (100, PassiveReason::ALL));
+        assert_eq!(rules(Some(code)), (40, PassiveReason::ALL));
+        assert_eq!(rules(Some(chrome)), (200, PassiveReason::NONE));
+        assert_eq!(rules(Some(game)), (90, MIC_ONLY));
 
         // A kind set by hand brings its defaults; clearing inherits again.
         set_app_kind(&conn, code, Some(AppKind::Game)).expect("kind");
-        assert_eq!(rules(Some(code)), (40, PassivePolicy::MicOnly));
+        assert_eq!(rules(Some(code)), (40, MIC_ONLY));
         set_app_idle(&conn, code, None, None).expect("clear");
-        assert_eq!(rules(Some(code)), (90, PassivePolicy::MicOnly));
+        assert_eq!(rules(Some(code)), (90, MIC_ONLY));
         assert!(matches!(
             set_app_idle(&conn, AppId(999), None, None),
             Err(StoreError::Base(Error::NotFound(_)))
@@ -472,7 +472,7 @@ mod tests {
         upsert_app(&conn, "a.exe", None, T0).expect("a");
         let game = upsert_app(&conn, "aion2.exe", None, T0).expect("game");
         set_app_kind(&conn, game, Some(AppKind::App)).expect("kind");
-        set_app_idle(&conn, game, Some(30), Some(PassivePolicy::MicOnly)).expect("idle");
+        set_app_idle(&conn, game, Some(30), Some(MIC_ONLY)).expect("idle");
         let key = |app| SampleKey {
             state: State::Active,
             app_id: Some(app),
@@ -492,10 +492,10 @@ mod tests {
         assert_eq!((apps[0].kind, apps[0].kind_manual), (AppKind::App, true));
         assert_eq!(apps[0].auto_kind, AppKind::Game);
         assert_eq!(
-            (apps[0].threshold_s, apps[0].policy),
-            (Some(30), Some(PassivePolicy::MicOnly))
+            (apps[0].threshold_s, apps[0].signals),
+            (Some(30), Some(MIC_ONLY))
         );
-        assert_eq!((apps[1].threshold_s, apps[1].policy), (None, None));
+        assert_eq!((apps[1].threshold_s, apps[1].signals), (None, None));
     }
 
     #[test]

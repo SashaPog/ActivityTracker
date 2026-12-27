@@ -4,6 +4,7 @@
 #![cfg(windows)]
 
 pub mod audio;
+mod audio_endpoint;
 pub mod background;
 pub mod dialog;
 pub mod events;

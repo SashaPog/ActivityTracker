@@ -69,7 +69,11 @@ impl PassiveSources {
             seen.signals |= PassiveReason::AUDIO;
         }
         if audio.mic_active() {
-            seen.signals |= PassiveReason::MIC;
+            seen.signals |= if window.is_some_and(|w| audio.records(w, mono_ms)) {
+                PassiveReason::MIC
+            } else {
+                PassiveReason::CALL_ELSEWHERE
+            };
         }
         if on.contains(ModuleId::Background) {
             seen.audible_others = self.background.sample(audio, window, mono_ms);
@@ -173,6 +177,7 @@ mod tests {
                 let seen = sources.sample(on, None, 0, 2_000 * tick);
                 assert!(sound || !seen.signals.contains(PassiveReason::AUDIO));
                 assert!(mic || !seen.signals.contains(PassiveReason::MIC));
+                assert!(mic || !seen.signals.contains(PassiveReason::CALL_ELSEWHERE));
                 assert!(sound || seen.audible_others.is_empty());
             }
         }

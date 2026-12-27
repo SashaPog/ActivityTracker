@@ -28,9 +28,9 @@ const app = (id: number, name: string, over: Partial<AppInfo> = {}) => ({
   kind_manual: false,
   auto_kind: "app",
   threshold_s: null,
-  policy: null,
+  signals: null,
   default_threshold_s: 180,
-  default_policy: "all",
+  default_signals: { sound: true, video: true, fullscreen: true, mic: true },
   ...over,
 });
 
@@ -71,13 +71,29 @@ describe("AppRulesCard", () => {
   });
 
   it("offers Reset only for a changed app, and clears all of it", async () => {
-    await show([app(1, "Code"), app(2, "Aion", { policy: "none" })]);
+    await show([
+      app(1, "Code"),
+      app(2, "Aion", {
+        signals: { sound: false, video: false, fullscreen: false, mic: false },
+      }),
+    ]);
     expect(screen.queryByLabelText("Reset Code")).toBeNull();
     fireEvent.click(screen.getByLabelText("Reset Aion"));
     await waitFor(() => {
       expect(api.appUpdate).toHaveBeenCalledWith(2, null, null);
     });
     expect(api.appSetKind).toHaveBeenCalledWith(2, null);
+  });
+
+  it("keeps the other ticks when one changes", async () => {
+    await show([app(1, "Code")]);
+    fireEvent.click(screen.getByLabelText("Fullscreen"));
+    expect(api.appUpdate).toHaveBeenCalledWith(1, null, {
+      sound: true,
+      video: true,
+      fullscreen: false,
+      mic: true,
+    });
   });
 
   it("shows 20 apps at first, more on request, and searches all", async () => {

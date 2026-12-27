@@ -9,7 +9,7 @@ use tracker_base::modules::ModuleId;
 use tracker_base::stage::Stage;
 
 use crate::hub::BrowserEvent;
-use crate::tabs::{Attribution, BrowserTabs};
+use crate::tabs::{Attribution, BrowserTabs, VIDEO_HOLD_MS};
 
 /// What the extensions last reported: written by the pipe's threads, read by
 /// the stages. Only the latest state is kept, so nothing piles up while
@@ -31,11 +31,41 @@ impl SharedTabs {
 
 /// Adds the tab in front and the tabs that play beside it.
 #[derive(Debug)]
-pub struct BrowserStage(SharedTabs);
+pub struct BrowserStage {
+    shared: SharedTabs,
+    /// The tab in front whose video played last, and when.
+    front_video: Option<(i64, i64)>,
+}
 
 impl BrowserStage {
-    pub fn new(tabs: SharedTabs) -> Self {
-        Self(tabs)
+    pub fn new(shared: SharedTabs) -> Self {
+        Self {
+            shared,
+            front_video: None,
+        }
+    }
+
+    /// Whether a video plays in the window in front (SPEC §4.2.1). The tab
+    /// says so, and for [`VIDEO_HOLD_MS`] after it stops, so the gap between
+    /// two videos does not split the time. Where no tab is told (incognito,
+    /// a page without site data), any video of the browser may be the one.
+    fn video_in_front(
+        &mut self,
+        tabs: &BrowserTabs,
+        w: &WindowInfo,
+        tab: Option<i64>,
+        now_ms: i64,
+    ) -> bool {
+        let Some(id) = tab else {
+            return w.chromium_frame && tabs.speaks_for(&w.exe_name) && tabs.video_playing(now_ms);
+        };
+        let mut playing = tabs.playing_tabs(now_ms);
+        if playing.any(|p| p.video && p.tab.tab_id == id) {
+            self.front_video = Some((id, now_ms));
+            return true;
+        }
+        self.front_video
+            .is_some_and(|(tab, at)| tab == id && now_ms - at <= VIDEO_HOLD_MS)
     }
 }
 
@@ -45,7 +75,8 @@ impl Stage for BrowserStage {
         if !hb.modules.contains(ModuleId::Browser) {
             return;
         }
-        let mut tabs = self.0.lock();
+        let shared = self.shared.clone();
+        let mut tabs = shared.lock();
         if let Some(w) = &hb.window {
             tabs.note_app(&w.exe_name, &w.exe_path, w.description.as_ref());
         }
@@ -59,26 +90,12 @@ impl Stage for BrowserStage {
         // counts only for its video.
         let sound = hb.modules.contains(ModuleId::Sound);
         let front_tab = front.and_then(|w| show_front(&tabs, w, (hb.ts_ms, sound), draft));
-        add_playing(&tabs, hb, (front_tab, sound), draft);
-    }
-}
-
-/// A video that plays in a visible tab is a passive signal, whatever is in
-/// front.
-#[derive(Debug)]
-pub struct VideoStage(SharedTabs);
-
-impl VideoStage {
-    pub fn new(tabs: SharedTabs) -> Self {
-        Self(tabs)
-    }
-}
-
-impl Stage for VideoStage {
-    fn run<'a>(&mut self, hb: &'a Heartbeat, draft: &mut Draft<'a>) {
-        if hb.modules.contains(ModuleId::Video) && self.0.lock().video_playing(hb.ts_ms) {
+        let video = hb.modules.contains(ModuleId::Video)
+            && front.is_some_and(|w| self.video_in_front(&tabs, w, front_tab, hb.ts_ms));
+        if video {
             draft.signals |= PassiveReason::VIDEO;
         }
+        add_playing(&tabs, hb, (front_tab, sound), draft);
     }
 }
 

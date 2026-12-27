@@ -2,7 +2,7 @@
 //! TypeScript types are generated from these (`ts_types.rs`).
 
 use serde::{Deserialize, Serialize};
-use tracker_base::model::{AppKind, PassivePolicy};
+use tracker_base::model::{AppKind, PassiveReason};
 
 /// A stats range (SPEC §9.9): explicit `{from_ms, to_ms}`, or the day, week
 /// or month containing a `DayKey` (`"YYYY-MM-DD"`), resolved in the local
@@ -50,32 +50,41 @@ impl From<AppKind> for AppKindArg {
     }
 }
 
-/// A passive policy (`apps.passive_policy`, SPEC §4.2).
+/// The signals that keep an app passive (`apps.passive_signals`, SPEC §4.2).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
-#[cfg_attr(test, derive(ts_rs::TS), ts(rename = "PassivePolicy"))]
-#[serde(rename_all = "snake_case")]
-pub enum PolicyArg {
-    All,
-    MicOnly,
-    None,
+#[cfg_attr(test, derive(ts_rs::TS), ts(rename = "PassiveSignals"))]
+pub struct SignalsArg {
+    pub sound: bool,
+    pub video: bool,
+    pub fullscreen: bool,
+    pub mic: bool,
 }
 
-impl From<PolicyArg> for PassivePolicy {
-    fn from(p: PolicyArg) -> Self {
-        match p {
-            PolicyArg::All => PassivePolicy::All,
-            PolicyArg::MicOnly => PassivePolicy::MicOnly,
-            PolicyArg::None => PassivePolicy::None,
-        }
+impl SignalsArg {
+    fn flags(self) -> [(bool, PassiveReason); 4] {
+        [
+            (self.sound, PassiveReason::AUDIO),
+            (self.video, PassiveReason::VIDEO),
+            (self.fullscreen, PassiveReason::FULLSCREEN),
+            (self.mic, PassiveReason::MIC),
+        ]
     }
 }
 
-impl From<PassivePolicy> for PolicyArg {
-    fn from(p: PassivePolicy) -> Self {
-        match p {
-            PassivePolicy::All => PolicyArg::All,
-            PassivePolicy::MicOnly => PolicyArg::MicOnly,
-            PassivePolicy::None => PolicyArg::None,
+impl From<SignalsArg> for PassiveReason {
+    fn from(s: SignalsArg) -> Self {
+        let ticked = s.flags().into_iter().filter(|(on, _)| *on);
+        ticked.fold(PassiveReason::NONE, |all, (_, bit)| all | bit)
+    }
+}
+
+impl From<PassiveReason> for SignalsArg {
+    fn from(r: PassiveReason) -> Self {
+        Self {
+            sound: r.contains(PassiveReason::AUDIO),
+            video: r.contains(PassiveReason::VIDEO),
+            fullscreen: r.contains(PassiveReason::FULLSCREEN),
+            mic: r.contains(PassiveReason::MIC),
         }
     }
 }
@@ -91,10 +100,10 @@ pub struct AppDto {
     pub kind_manual: bool,
     /// What "Automatic" gives.
     pub auto_kind: AppKindArg,
-    /// Its own threshold and policy; `null` uses the defaults below.
+    /// Its own threshold and signals; `null` uses the defaults below.
     pub threshold_s: Option<u32>,
-    pub policy: Option<PolicyArg>,
+    pub signals: Option<SignalsArg>,
     /// What its kind gives.
     pub default_threshold_s: u32,
-    pub default_policy: PolicyArg,
+    pub default_signals: SignalsArg,
 }

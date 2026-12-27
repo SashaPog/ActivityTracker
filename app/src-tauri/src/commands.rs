@@ -24,7 +24,7 @@ mod same_totals;
 pub mod stats;
 pub mod timeline;
 
-pub use args::{AppDto, AppKindArg, PolicyArg, RangeArg};
+pub use args::{AppDto, AppKindArg, RangeArg, SignalsArg};
 #[cfg(test)]
 pub use error::CODES as ERROR_CODES;
 pub use error::CommandError;

@@ -5,21 +5,15 @@ import {
   appUpdate,
   type AppInfo,
   type AppKind,
-  type PassivePolicy,
 } from "../api";
-import {
-  filterApps,
-  isCustomized,
-  KIND_LABELS,
-  POLICY_LABELS,
-} from "./appRules";
+import { filterApps, isCustomized, KIND_LABELS } from "./appRules";
+import { SignalChecks } from "./SignalChecks";
 import { usePage } from "./pageState";
 import { SecondsField } from "./SecondsField";
 import { useSettingsStore } from "./SettingsStore";
 
 const PAGE = 20;
-const KINDS: AppKind[] = ["app", "browser", "game", "system"];
-const POLICIES: PassivePolicy[] = ["all", "mic_only", "none"];
+const KINDS: AppKind[] = ["app", "browser", "game"];
 
 /**
  * Settings → Tracking → Apps (task 5.5, SPEC §4.2): each seen app's kind,
@@ -147,30 +141,16 @@ function AppRow(props: {
             value={app.threshold_s}
             placeholder={app.default_threshold_s}
             onSave={(s) => {
-              save(appUpdate(app.id, s, app.policy));
+              save(appUpdate(app.id, s, app.signals));
             }}
           />
         </label>
-        <label>
-          Passive
-          <select
-            className="control"
-            value={app.policy ?? "default"}
-            onChange={(e) => {
-              const policy = POLICIES.find((p) => p === e.target.value) ?? null;
-              save(appUpdate(app.id, app.threshold_s, policy));
-            }}
-          >
-            <option value="default">
-              Default ({POLICY_LABELS[app.default_policy]})
-            </option>
-            {POLICIES.map((p) => (
-              <option key={p} value={p}>
-                {POLICY_LABELS[p]}
-              </option>
-            ))}
-          </select>
-        </label>
+        <SignalChecks
+          app={app}
+          onChange={(signals) => {
+            save(appUpdate(app.id, app.threshold_s, signals));
+          }}
+        />
       </div>
     </li>
   );

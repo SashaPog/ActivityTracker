@@ -251,7 +251,7 @@ impl IdleJudge {
 mod tests {
     use std::sync::Arc;
 
-    use tracker_base::model::{Layer, PassivePolicy};
+    use tracker_base::model::{AppKind, Layer, PassivePolicy};
 
     use super::*;
     use tracker_base::modules::ModuleSet;
@@ -271,7 +271,7 @@ mod tests {
 
     const RULES: IdleRules = IdleRules {
         threshold_ms: 10_000,
-        policy: PassivePolicy::All,
+        policy: PassivePolicy::new(AppKind::App, None),
     };
 
     /// A sample at `now_s` with the last input at `input_s` and sound.

@@ -163,34 +163,64 @@ fn normalize_path(path: &str) -> String {
     path.to_lowercase().replace('/', r"\")
 }
 
-/// Which passive signals count for an app (`apps.passive_policy`, SPEC §4.2).
+/// Which passive signals count for an app (SPEC §4.2).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
-pub enum PassivePolicy {
-    All,
-    /// Not the app's own sound and fullscreen: a game always has both.
-    MicOnly,
-    None,
+pub struct PassivePolicy {
+    /// The signals its idle time may be passive for.
+    pub allowed: PassiveReason,
+    /// A call counts wherever it is held: a game is played while talking.
+    pub any_call: bool,
 }
 
 impl PassivePolicy {
-    /// The default of an app kind.
-    pub const fn for_kind(kind: AppKind) -> Self {
+    /// The signals of an app kind, unless the user chose others. A game
+    /// always plays sound and fills the screen, so those say nothing.
+    pub const fn default_signals(kind: AppKind) -> PassiveReason {
         match kind {
-            AppKind::App | AppKind::System | AppKind::Browser => PassivePolicy::All,
-            AppKind::Game => PassivePolicy::MicOnly,
+            AppKind::App | AppKind::System | AppKind::Browser => PassiveReason::ALL,
+            AppKind::Game => PassiveReason(PassiveReason::MIC.0 | PassiveReason::VIDEO.0),
         }
     }
 
-    /// The part of `signals` that counts. A video (SPEC §4.2.1) plays in a
-    /// browser, never in the app `MicOnly` is for, so it counts there too.
-    pub fn filter(self, signals: PassiveReason) -> PassiveReason {
-        match self {
-            PassivePolicy::All => signals,
-            PassivePolicy::MicOnly => signals & (PassiveReason::MIC | PassiveReason::VIDEO),
-            PassivePolicy::None => PassiveReason::NONE,
+    /// The policy of an app of `kind` with the user's own `signals`, if any.
+    pub const fn new(kind: AppKind, signals: Option<PassiveReason>) -> Self {
+        let allowed = match signals {
+            Some(signals) => signals,
+            None => Self::default_signals(kind),
+        };
+        Self {
+            allowed,
+            any_call: matches!(kind, AppKind::Game),
         }
     }
+
+    /// The part of `signals` that counts.
+    pub fn filter(self, mut signals: PassiveReason) -> PassiveReason {
+        if self.any_call && signals.contains(PassiveReason::CALL_ELSEWHERE) {
+            signals |= PassiveReason::MIC;
+        }
+        signals & self.allowed
+    }
 }
+
+/// What the block and allow lists are about.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub enum CountPart {
+    Passive,
+    Background,
+}
+
+/// Which of a part's two lists.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub enum CountList {
+    /// What is in it does not count.
+    Block,
+    /// Only what is in it counts.
+    Allow,
+}
+
+db_text_enum!(CountPart { Passive => "passive", Background => "background" });
+db_text_enum!(CountList { Block => "block", Allow => "allow" });
 
 /// How idle time in an app is judged (SPEC §4.2).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -200,4 +230,3 @@ pub struct IdleRules {
 }
 
 db_text_enum!(AppKind { App => "app", Browser => "browser", Game => "game", System => "system" });
-db_text_enum!(PassivePolicy { All => "all", MicOnly => "mic_only", None => "none" });

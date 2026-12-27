@@ -32,6 +32,19 @@ const TABS: &[(&str, &str)] = &[
 /// Two Chrome profiles and Edge.
 const CONNS: &[ConnId] = &[1, 2, 3];
 
+/// A tab with a silent video.
+fn video_tab(conn: ConnId, (url, title): (&str, &str)) -> AudibleTab {
+    AudibleTab {
+        window_id: 1,
+        tab_id: tab_id(conn, url),
+        url: url.into(),
+        title: title.into(),
+        audible: false,
+        video: true,
+        genre: None,
+    }
+}
+
 /// A title only incognito and unconfirmed windows have; never stored.
 const SECRET: &str = "Secret page";
 
@@ -303,7 +316,8 @@ impl Day {
 
     fn browse_connected(&mut self, conn: ConnId) {
         match self.rng.range(0, 99) {
-            0..=54 => {
+            0..=4 => self.film_stops(conn),
+            5..=54 => {
                 let title = self.report_tab(conn);
                 self.senses.window = Some(browser_window(conn, title));
             }
@@ -387,19 +401,37 @@ impl Day {
 
     // ---- Sound and video ---------------------------------------------------
 
-    /// Starts or stops a video. Idle time after one that just stopped is
-    /// passive for a few seconds more.
+    /// Starts or stops a video.
     fn set_video(&mut self, playing: bool) {
         let conn = *self.rng.pick(CONNS);
         self.connect(conn);
         self.message(conn, ExtMessage::Video { playing });
-        let s = &self.senses;
-        let other_signal = s.audio || s.fullscreen || s.mic;
-        if playing || other_signal || self.state() != Some(State::Passive) {
-            return;
-        }
+        // Which tab it is: any of them, so the one in front among them.
+        let tabs = if playing {
+            TABS.iter().map(|&t| video_tab(conn, t)).collect()
+        } else {
+            Vec::new()
+        };
+        self.message(conn, ExtMessage::Audible { tabs });
+    }
+
+    /// The video of the tab in front is watched past the threshold, then
+    /// stops: idle time stays passive for a few seconds more.
+    fn film_stops(&mut self, conn: ConnId) {
+        let title = self.report_tab(conn);
+        self.senses.window = Some(browser_window(conn, title));
+        (self.senses.audio, self.senses.fullscreen, self.senses.mic) = (false, false, false);
+        let tab = TABS.iter().find(|t| t.1 == title).expect("a known tab");
+        let tabs = vec![video_tab(conn, *tab)];
+        self.message(conn, ExtMessage::Video { playing: true });
+        self.message(conn, ExtMessage::Audible { tabs });
+        self.tick(true);
+        self.ticks(310, false);
+        let watched = self.state() == Some(State::Passive);
+        self.message(conn, ExtMessage::Video { playing: false });
+        self.message(conn, ExtMessage::Audible { tabs: Vec::new() });
         self.tick(false);
-        let held = self.state() == Some(State::Passive);
+        let held = watched && self.state() == Some(State::Passive);
         self.ticks(7, false);
         let over = self.state() == Some(State::Afk);
         self.saw_if(

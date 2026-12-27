@@ -20,8 +20,16 @@ CREATE TABLE apps (
   kind          TEXT NOT NULL DEFAULT 'app' CHECK (kind IN ('app','browser','game','system')),
   kind_manual   INTEGER NOT NULL DEFAULT 0,
   afk_threshold_s INTEGER,                     -- NULL = inherit
-  passive_policy  TEXT CHECK (passive_policy IN ('all','mic_only','none')),
+  passive_policy  TEXT CHECK (passive_policy IN ('all','mic_only','none')),  -- not read since 009
+  passive_signals INTEGER,                     -- bits: 1 sound, 2 fullscreen, 4 mic, 8 video; NULL = inherit
   first_seen_ms INTEGER NOT NULL
+);
+-- The block and allow lists of passive time and the background (§4.2).
+CREATE TABLE count_lists (
+  part    TEXT NOT NULL CHECK (part IN ('passive','background')),
+  list    TEXT NOT NULL CHECK (list IN ('block','allow')),
+  app_id  INTEGER REFERENCES apps(id) ON DELETE CASCADE,
+  site_id INTEGER REFERENCES sites(id) ON DELETE CASCADE   -- exactly one of the two
 );
 CREATE TABLE titles (id INTEGER PRIMARY KEY, text TEXT NOT NULL UNIQUE);
 CREATE TABLE sites  (id INTEGER PRIMARY KEY, domain TEXT NOT NULL UNIQUE);   -- registrable host, lowercase, no 'www.'

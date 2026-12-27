@@ -10,8 +10,8 @@ use rusqlite::Connection;
 use tracker_base::live::LiveSnapshot;
 use tracker_base::model::RuleId;
 use tracker_base::model::{
-    AppId, AudioSource, Clock, FakeClock, Heartbeat, IdleRules, PassivePolicy, Segment, SegmentId,
-    SiteId, State, SystemEvent, SystemEventKind, TitleId, UrlId, WindowInfo,
+    AppId, AudioSource, Clock, FakeClock, Heartbeat, IdleRules, Segment, SegmentId, SiteId, State,
+    SystemEvent, SystemEventKind, TitleId, UrlId, WindowInfo,
 };
 use tracker_base::modules::ModuleSet;
 use tracker_base::test_support::rng::Rng;
@@ -143,8 +143,8 @@ impl Day {
         }
         if rng.chance(20) {
             let slack = repo::upsert_app(&db, "slack.exe", None, T0).expect("app");
-            let policy = Some(PassivePolicy::None);
-            repo::set_app_idle(&db, slack, Some(45), policy).expect("rules");
+            let none = Some(tracker_base::model::PassiveReason::NONE);
+            repo::set_app_idle(&db, slack, Some(45), none).expect("rules");
         }
         let store = Store {
             db,
