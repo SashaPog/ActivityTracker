@@ -4,7 +4,7 @@ import "./timeline.css";
 import type { CategoriesPage, TimelinePiece } from "../../api";
 import { MANIFESTS } from "../../modules";
 import { DayPick } from "../../shell/DayPick";
-import { headerText } from "../../shell/header";
+import { headerText, pickRange } from "../../shell/header";
 import { RangeContext, type ShownRange } from "../../shell/RangeContext";
 import { RangePicker } from "../../shell/RangePicker";
 import { Panel } from "./Panel";
@@ -25,7 +25,12 @@ function Header({ shown }: { shown: ShownRange }) {
       <div className="topbar-title">
         <h1>Timeline · {title}</h1>
         <div className="topbar-sub">
-          <DayPick range={shown.range} onDay={shown.onDay} label={sub} />
+          <DayPick
+            range={shown.range}
+            onPick={pickRange(shown)}
+            label={sub}
+            daysOnly
+          />
         </div>
       </div>
       <div className="topbar-controls">

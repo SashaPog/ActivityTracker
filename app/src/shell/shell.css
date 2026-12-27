@@ -310,20 +310,6 @@ select.control {
   cursor: pointer;
 }
 
-/* Only there for its calendar, which opens under the date. */
-.day-pick input {
-  position: absolute;
-  inset-block-end: 0;
-  inset-inline-start: 0;
-  width: 1px;
-  height: 1px;
-  padding: 0;
-  border: 0;
-  opacity: 0;
-  color-scheme: dark;
-  pointer-events: none;
-}
-
 .status-box .split-button {
   border: 1px solid var(--border);
   border-radius: var(--radius-control);

@@ -15,6 +15,17 @@ export interface HeaderRange {
   today: DayKey | null;
 }
 
+/** Shows the range of `kind` that holds `day`: the calendar's pick. */
+export function pickRange(actions: {
+  onKind: (kind: RangeKind) => void;
+  onDay: (day: DayKey) => void;
+}): (day: DayKey, kind: RangeKind) => void {
+  return (day, kind) => {
+    actions.onKind(kind);
+    actions.onDay(day);
+  };
+}
+
 /** A past day's title: "Yesterday", else "Fri, 18 Dec". */
 function pastDay(day: DayKey, today: DayKey | null, locale?: string): string {
   if (today !== null && day === shiftDay(today, "day", -1)) return "Yesterday";

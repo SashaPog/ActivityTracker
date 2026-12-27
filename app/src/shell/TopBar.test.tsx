@@ -5,6 +5,11 @@ import { TopBar } from "./TopBar";
 
 afterEach(cleanup);
 
+vi.mock("../api", async (importActual) => ({
+  ...(await importActual<typeof import("../api")>()),
+  statsDays: vi.fn(() => Promise.resolve({ days: [] })),
+}));
+
 function show(day: string) {
   const actions = {
     onKind: vi.fn(),
@@ -32,14 +37,26 @@ describe("TopBar", () => {
     expect(button("Today").disabled).toBe(true);
   });
 
-  it("shows the day picked in the calendar, never one after today", () => {
+  it("picks a day, a week or the month in the calendar, never later", () => {
     const a = show("2026-12-08");
-    const calendar = screen.getByLabelText<HTMLInputElement>("Pick a day");
-    expect(calendar.max).toBe("2026-12-10");
-    fireEvent.change(calendar, { target: { value: "2026-12-01" } });
-    expect(a.onDay).toHaveBeenCalledWith("2026-12-01");
-    fireEvent.change(calendar, { target: { value: "" } });
-    expect(a.onDay).toHaveBeenCalledTimes(1);
+    const open = () => {
+      fireEvent.click(
+        screen.getByRole("button", { name: /open the calendar/ }),
+      );
+    };
+    open();
+    expect(button("Fri, Dec 11, 2026").disabled).toBe(true);
+    fireEvent.click(button("Tue, Dec 1, 2026"));
+    expect(a.onDay).toHaveBeenLastCalledWith("2026-12-01");
+    expect(a.onKind).toHaveBeenLastCalledWith("day");
+    open();
+    fireEvent.click(button("Week 49"));
+    expect(a.onDay).toHaveBeenLastCalledWith("2026-11-30");
+    expect(a.onKind).toHaveBeenLastCalledWith("week");
+    open();
+    fireEvent.click(button("December 2026"));
+    expect(a.onKind).toHaveBeenLastCalledWith("month");
+    expect(screen.queryByRole("dialog")).toBeNull();
   });
 
   it("steps, jumps to today and picks a range and a level", () => {

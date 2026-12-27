@@ -10,6 +10,7 @@ import {
 } from "../api";
 import { PauseMenu } from "./PauseMenu";
 import { statusView } from "./status";
+import { useDismiss } from "./useDismiss";
 
 /** How often "N min left" is recomputed during a timed pause. */
 const TICK_MS = 10_000;
@@ -61,29 +62,6 @@ function useTrackingStatus() {
   }, [timed]);
 
   return { status, afk, now, error, setError };
-}
-
-/** Closes the menu on a click outside `ref` or Escape. */
-function useDismiss(
-  open: boolean,
-  ref: React.RefObject<HTMLElement | null>,
-  close: () => void,
-) {
-  useEffect(() => {
-    if (!open) return;
-    const onDown = (e: PointerEvent) => {
-      if (!ref.current?.contains(e.target as Node)) close();
-    };
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key === "Escape") close();
-    };
-    document.addEventListener("pointerdown", onDown);
-    document.addEventListener("keydown", onKey);
-    return () => {
-      document.removeEventListener("pointerdown", onDown);
-      document.removeEventListener("keydown", onKey);
-    };
-  }, [open, ref, close]);
 }
 
 /**

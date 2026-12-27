@@ -1,6 +1,6 @@
 import type { ReactNode } from "react";
 import { DayPick } from "./DayPick";
-import { headerText, type HeaderRange } from "./header";
+import { headerText, pickRange, type HeaderRange } from "./header";
 import { RangePicker, type RangeActions } from "./RangePicker";
 
 /** Dashboard detail level (SPEC §9.2). */
@@ -28,7 +28,7 @@ export function TopBar(p: TopBarProps) {
         <h1>{title}</h1>
         {sub && (
           <div className="topbar-sub">
-            <DayPick range={p.range} onDay={p.onDay} label={sub} />
+            <DayPick range={p.range} onPick={pickRange(p)} label={sub} />
           </div>
         )}
       </div>
