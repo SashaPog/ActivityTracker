@@ -1,5 +1,6 @@
 import { statsHeatmap } from "../api";
 import { formatDuration } from "../format";
+import { icons } from "../shell/icons";
 import { CardError, useDashboardView } from "./DashboardView";
 import { useRangeQuery } from "./useRangeQuery";
 import "./habits.css";
@@ -7,54 +8,80 @@ import "./habits.css";
 const WEEKDAYS = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
 const HOUR_MS = 3_600_000;
 
-export function Grid({ days }: { days: number[][] }) {
+/** The shades of the key under the grid, from a few minutes to the hour. */
+const KEY = [0.15, 0.4, 0.7, 1];
+
+/** A cell's strength: the longer in that hour, the brighter. */
+const shade = (ms: number) => 0.15 + 0.85 * Math.min(1, ms / HOUR_MS);
+
+const twoDigits = (hour: number) => String(hour).padStart(2, "0");
+
+/** Weekdays by hour, the hours from `start` as the tracker's day has them. */
+export function Grid({ days, start }: { days: number[][]; start: number }) {
+  const order = Array.from({ length: 24 }, (_, i) => (i + start) % 24);
   return (
-    <table className="heatmap">
-      <tbody>
-        {days.map((hours, weekday) => (
-          <tr key={WEEKDAYS[weekday]}>
-            <th scope="row">{WEEKDAYS[weekday]}</th>
-            {hours.map((ms, hour) => {
-              const said = `${WEEKDAYS[weekday] ?? ""} ${String(hour)}:00: ${formatDuration(ms)}`;
-              return (
-                <td
-                  key={hour}
-                  title={said}
-                  aria-label={said}
-                  style={{
-                    opacity: ms === 0 ? undefined : 0.2 + (0.8 * ms) / HOUR_MS,
-                  }}
-                  data-used={ms > 0 || undefined}
-                />
-              );
-            })}
+    <>
+      <table className="heatmap">
+        <thead>
+          <tr>
+            <th />
+            {order
+              .filter((_, i) => i % 3 === 0)
+              .map((hour) => (
+                <th key={hour} colSpan={3} scope="colgroup">
+                  {twoDigits(hour)}
+                </th>
+              ))}
           </tr>
-        ))}
-      </tbody>
-      <tfoot>
-        <tr>
-          <th />
-          {[0, 6, 12, 18].map((hour) => (
-            <th key={hour} colSpan={6} scope="colgroup">
-              {hour}:00
-            </th>
+        </thead>
+        <tbody>
+          {days.map((hours, weekday) => (
+            <tr key={WEEKDAYS[weekday]}>
+              <th scope="row">{WEEKDAYS[weekday]}</th>
+              {order.map((hour) => {
+                const ms = hours[hour] ?? 0;
+                const said = `${WEEKDAYS[weekday] ?? ""} ${twoDigits(hour)}:00: ${formatDuration(ms)}`;
+                return (
+                  <td key={hour} title={said} aria-label={said}>
+                    {ms > 0 && <i style={{ opacity: shade(ms) }} />}
+                  </td>
+                );
+              })}
+            </tr>
           ))}
-        </tr>
-      </tfoot>
-    </table>
+        </tbody>
+      </table>
+      <p className="heatmap-key">
+        a few minutes
+        {KEY.map((opacity) => (
+          <i key={opacity} style={{ opacity }} />
+        ))}
+        the whole hour
+      </p>
+    </>
   );
 }
 
 function Heat() {
   const { value, error } = useRangeQuery(statsHeatmap);
   if (value === null) return <CardError error={error} />;
+  const days = value.days_with_data;
   return (
     <section className="card habit" aria-label="When you use the PC">
-      <h2>When you use the PC</h2>
+      <div className="habit-head">
+        <h2>
+          {icons.calendar}
+          When you use the PC
+        </h2>
+        <span className="label">
+          average of {days} {days === 1 ? "day" : "days"}
+        </span>
+      </div>
       <p className="label">
-        The average of each hour of each weekday, over the days with data.
+        The brighter a square, the more you used the PC in that hour. Averages
+        over the days with data.
       </p>
-      <Grid days={value.days} />
+      <Grid days={value.days} start={value.day_start_hour} />
     </section>
   );
 }

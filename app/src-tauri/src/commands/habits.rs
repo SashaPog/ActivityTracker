@@ -160,9 +160,11 @@ pub async fn stats_switches(app: AppHandle, range: RangeArg) -> CmdResult<Switch
 #[tauri::command]
 pub async fn stats_heatmap(app: AppHandle, range: RangeArg) -> CmdResult<HeatmapDto> {
     run(app, range, |_, read| {
-        let heat = stats::heatmap(&read.tz, &read.pieces, read.hour)?;
+        let (heat, days) = stats::heatmap(&read.tz, &read.pieces, read.hour)?;
         Ok(HeatmapDto {
             days: heat.iter().map(|day| day.to_vec()).collect(),
+            day_start_hour: read.hour,
+            days_with_data: u32::try_from(days).unwrap_or(u32::MAX),
         })
     })
     .await

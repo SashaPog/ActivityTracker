@@ -33,9 +33,11 @@ fn weekday(day: DayKey) -> usize {
     usize::try_from(day.weekday().to_monday_zero_offset()).unwrap_or_default()
 }
 
+/// The averages, and how many days had data.
+///
 /// A day of the tracker (it starts at `day_start_hour`) is a weekday's, also
 /// in its hours after midnight.
-pub fn heatmap(tz: &TimeZone, pieces: &[Piece], day_start_hour: u32) -> Result<Heat> {
+pub fn heatmap(tz: &TimeZone, pieces: &[Piece], day_start_hour: u32) -> Result<(Heat, usize)> {
     let mut heat: Heat = [[0; HOURS]; WEEKDAYS];
     let mut days = BTreeSet::new();
     let used = pieces.iter().filter(|p| {
@@ -62,7 +64,7 @@ pub fn heatmap(tz: &TimeZone, pieces: &[Piece], day_start_hour: u32) -> Result<H
         let count = i64::try_from(count.max(1)).unwrap_or(1);
         row.iter_mut().for_each(|cell| *cell /= count);
     }
-    Ok(heat)
+    Ok((heat, days.len()))
 }
 
 #[cfg(test)]
@@ -101,7 +103,8 @@ mod tests {
             // 01:00 on Thursday's clock is still Wednesday.
             piece(start(9) + 21 * HOUR, start(9) + 22 * HOUR),
         ];
-        let heat = heatmap(&tz, &pieces, 4).expect("heat");
+        let (heat, days) = heatmap(&tz, &pieces, 4).expect("heat");
+        assert_eq!(days, 2);
         assert_eq!(heat[2][9], 3 * HOUR / 4);
         assert_eq!(heat[2][10], HOUR / 4);
         assert_eq!(heat[2][1], HOUR / 2);

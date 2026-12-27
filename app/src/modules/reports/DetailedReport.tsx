@@ -109,7 +109,7 @@ function Habits({ report, detail }: { report: Report; detail: ReportDetail }) {
     <>
       <section className="card habit report-half" aria-label="Hours">
         <h2>Hours of the week</h2>
-        <Grid days={detail.heat} />
+        <Grid days={detail.heat} start={new Date(report.start_ms).getHours()} />
       </section>
       <section className="card habit report-half" aria-label="Switches">
         <h2>Switches between apps per day</h2>

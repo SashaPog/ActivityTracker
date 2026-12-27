@@ -111,6 +111,10 @@ pub struct HeatmapDto {
     /// Average used ms: Monday first, then by hour of the clock.
     #[cfg_attr(test, ts(type = "number[][]"))]
     pub days: Vec<Vec<i64>>,
+    /// The hour a day of the tracker starts at.
+    pub day_start_hour: u32,
+    /// How many days of the range had data.
+    pub days_with_data: u32,
 }
 
 #[derive(Debug, Clone, Serialize)]

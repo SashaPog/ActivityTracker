@@ -61,7 +61,7 @@
 .heatmap {
   width: 100%;
   table-layout: fixed;
-  border-spacing: 2px;
+  border-spacing: 3px;
 }
 
 .heatmap th {
@@ -77,11 +77,31 @@
 
 .heatmap td {
   height: var(--space-5);
-  border-radius: var(--radius-swatch);
-  background: var(--track);
+  padding: 0;
 }
 
-.heatmap td[data-used] {
+.heatmap td i {
+  display: block;
+  width: 100%;
+  height: 100%;
+  border-radius: var(--radius-swatch);
+  background: var(--accent);
+}
+
+.heatmap-key {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: var(--space-1);
+  margin: 0;
+  color: var(--faint);
+  font-size: var(--font-size-fine);
+}
+
+.heatmap-key i {
+  width: var(--space-4);
+  height: var(--space-3);
+  border-radius: var(--radius-swatch);
   background: var(--accent);
 }
 

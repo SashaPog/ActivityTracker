@@ -389,7 +389,15 @@ export type Heatmap = {
 /**
  * Average used ms: Monday first, then by hour of the clock.
  */
-days: number[][], };
+days: number[][], 
+/**
+ * The hour a day of the tracker starts at.
+ */
+day_start_hour: number, 
+/**
+ * How many days of the range had data.
+ */
+days_with_data: number, };
 
 export type ItemInfo = { key: string, label: string, };
 

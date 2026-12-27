@@ -96,7 +96,7 @@ pub(crate) fn of(
     days: &[(DayKey, TimeRange)],
     pieces: &[Piece],
 ) -> Result<ReportDetail> {
-    let heat = heatmap(&request.tz, pieces, request.day_start_hour)?;
+    let (heat, _) = heatmap(&request.tz, pieces, request.day_start_hour)?;
     Ok(ReportDetail {
         blocks: BLOCKS
             .iter()
