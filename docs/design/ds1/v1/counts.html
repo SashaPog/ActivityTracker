@@ -1,0 +1,120 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>What counts (proposal, task 7.12.4)</title>
+    <link rel="stylesheet" href="../shared/fonts.css" />
+    <link rel="stylesheet" href="../../../../app/src/styles/tokens.css" />
+    <style>
+      body { margin: 0; padding: 32px; background: var(--bg); color: var(--text); font: 14px/1.5 var(--font-body); }
+      main { max-width: 880px; margin: 0 auto; }
+      h1, h2 { font-family: var(--font-display); margin: 24px 0 8px; }
+      p, .muted { color: var(--muted); margin: 4px 0 12px; }
+      .bar { display: flex; gap: 12px; flex-wrap: wrap; align-items: center; margin: 12px 0; }
+      .seg { display: inline-flex; border: 1px solid var(--border); border-radius: var(--radius-control); padding: 3px; }
+      .seg button { background: none; border: 0; color: var(--muted-control); padding: 5px 12px; border-radius: var(--radius-control-inner); font: inherit; cursor: pointer; }
+      .seg button[aria-pressed="true"] { background: var(--raised); color: var(--text-strong); }
+      input, select { background: var(--card); color: var(--text); border: 1px solid var(--border); border-radius: var(--radius-control); padding: 6px 10px; font: inherit; }
+      input[type="number"] { width: 6em; }
+      table { width: 100%; border-collapse: collapse; }
+      th, td { text-align: left; padding: 8px; border-bottom: 1px solid var(--border); }
+      th { color: var(--faint); font-weight: 500; }
+      .warn { border: 1px solid var(--state-afk); border-radius: var(--radius-control); padding: 10px 14px; margin: 12px 0; }
+      .warn[hidden] { display: none; }
+      .dot { display: inline-block; width: 9px; height: 9px; border-radius: var(--radius-swatch); background: var(--state-passive); margin-right: 6px; }
+      .off { opacity: 0.5; }
+    </style>
+  </head>
+  <body>
+    <main>
+      <h1>What counts</h1>
+      <p>What is recorded in the background, and what keeps time passive when you don't touch anything. Changes count for new time only.</p>
+
+      <div class="bar"><span class="seg" id="page"></span></div>
+      <ul class="muted" id="rules"></ul>
+
+      <div id="lists">
+        <div class="bar">
+          <span>Which list works:</span>
+          <span class="seg" id="mode"></span>
+          <input placeholder="Search apps and sites" />
+          <span class="seg" id="filter"></span>
+        </div>
+        <p id="hint"></p>
+        <div class="warn" id="warn" hidden></div>
+        <table>
+          <thead><tr><th>App or site</th><th id="where">Where it went, last 7 days</th><th id="action"></th></tr></thead>
+          <tbody id="rows"></tbody>
+        </table>
+      </div>
+
+      <h2>Apps (replaces the tall list in Settings)</h2>
+      <div class="bar">
+        <input placeholder="Search apps" />
+        <span class="seg"><button aria-pressed="true">All</button><button aria-pressed="false">Changed by me</button><button aria-pressed="false">Games</button></span>
+      </div>
+      <table>
+        <thead><tr><th>App</th><th>Kind</th><th>Idle after, s</th><th>Passive when</th></tr></thead>
+        <tbody id="apps"></tbody>
+      </table>
+    </main>
+    <script>
+      const SECTIONS = {
+        Background: {
+          rules: ["On screen: it can be heard and its window can be seen beside the one in front.", "Sound only: it can be heard and can't be seen. Music is always here.", "Never: games and the window in front."],
+          where: "Where it went, last 7 days",
+          items: [["Spotify", "app", "Sound only · 12 h"], ["Discord", "app", "On screen · 6 h, Sound only · 2 h"], ["youtube.com", "site", "On screen · 3 h, Sound only · 1 h"], ["VLC", "app", "On screen · 40 min"], ["reddit.com", "site", "Sound only · 5 min"]],
+          block: ["Don't record", "Everything is recorded except what you tick."],
+          allow: ["Record", "Only what you tick is recorded."],
+          warn: "Allow list: a new app or site is not recorded until you tick it here. Its background time is lost and can't be restored.",
+        },
+        Passive: {
+          rules: ["Sound of the app in front (not for games).", "A video in the window in front. A video elsewhere doesn't count.", "Fullscreen (not for games).", "Microphone: for the app that holds the call, and for games."],
+          where: "Passive time, last 7 days",
+          items: [["youtube.com", "site", "Video · 5 h"], ["Spotify", "app", "Sound · 2 h"], ["Discord", "app", "Microphone · 1 h"], ["example.com", "site", "Video · 20 min"], ["VLC", "app", "Video · 15 min"]],
+          block: ["Never passive", "Everything can be passive except what you tick. Ticked ones become AFK when you are idle."],
+          allow: ["Can be passive", "Only what you tick can be passive."],
+          warn: "Allow list: everything you don't tick becomes AFK when you are idle, and AFK is not used time. Past time is not changed.",
+        },
+      };
+      const APPS = [["AION2", "Game", 60, "Mic and video"], ["Google Chrome", "Browser", 180, "All signals"], ["Discord", "App", 180, "All signals"], ["RustRover", "App", 180, "All signals"], ["Spotify", "App", 180, "All signals"]];
+      const state = { page: "Background", mode: { Background: "Block list", Passive: "Block list" }, filter: "All", ticked: { Background: {}, Passive: {} } };
+      const $ = (id) => document.getElementById(id);
+      const seg = (id, names, current, pick) => {
+        $(id).replaceChildren(...names.map((n) => {
+          const b = document.createElement("button");
+          b.textContent = n;
+          b.setAttribute("aria-pressed", String(n === current));
+          b.onclick = () => { pick(n); draw(); };
+          return b;
+        }));
+      };
+      function draw() {
+        const s = SECTIONS[state.page], allow = state.mode[state.page] === "Allow list";
+        // Each mode keeps its own ticks.
+        const key = state.mode[state.page];
+        const ticks = (state.ticked[state.page][key] ??= {});
+        seg("page", Object.keys(SECTIONS), state.page, (n) => (state.page = n));
+        seg("mode", ["Block list", "Allow list"], key, (n) => (state.mode[state.page] = n));
+        seg("filter", ["All", "In the list", "Apps", "Sites"], state.filter, (n) => (state.filter = n));
+        $("rules").innerHTML = s.rules.map((r) => `<li>${r}</li>`).join("");
+        const [action, hint] = allow ? s.allow : s.block;
+        $("action").textContent = action;
+        $("hint").textContent = hint + " Each list is kept; only the chosen one works.";
+        $("where").textContent = s.where;
+        $("warn").textContent = s.warn;
+        $("warn").hidden = !allow;
+        const shown = s.items.filter(([name, kind]) => ({ All: true, "In the list": ticks[name], Apps: kind === "app", Sites: kind === "site" })[state.filter]);
+        $("rows").replaceChildren(...shown.map(([name, kind, went]) => {
+          const tr = document.createElement("tr");
+          const off = allow ? !ticks[name] : ticks[name];
+          tr.innerHTML = `<td>${name} <span class="muted">${kind}</span></td><td class="${off ? "off" : ""}"><span class="dot"></span>${off ? (state.page === "Background" ? "Not recorded" : "AFK when idle") : went}</td><td><input type="checkbox" aria-label="${action}: ${name}" ${ticks[name] ? "checked" : ""}></td>`;
+          tr.querySelector("input").onchange = (e) => { ticks[name] = e.target.checked; draw(); };
+          return tr;
+        }));
+      }
+      $("apps").innerHTML = APPS.map(([name, kind, idle, signals]) => `<tr><td>${name}</td><td><select><option>Automatic (${kind})</option></select></td><td><input type="number" placeholder="${idle}"></td><td><select><option>Default (${signals})</option></select></td></tr>`).join("");
+      draw();
+    </script>
+  </body>
+</html>
