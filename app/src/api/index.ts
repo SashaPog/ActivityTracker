@@ -13,3 +13,4 @@ export type * from "./generated";
 export * from "./privacy";
 export * from "./categories";
 export * from "./widget";
+export * from "./counts";

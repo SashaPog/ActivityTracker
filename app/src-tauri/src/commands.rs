@@ -12,6 +12,7 @@ use crate::Tracker;
 pub mod apps;
 mod args;
 pub mod categories;
+pub mod counts;
 pub mod data;
 mod error;
 pub mod habits;
@@ -34,6 +35,14 @@ pub use results::{
 };
 
 pub type CmdResult<T> = Result<T, CommandError>;
+
+/// A change the tracker goes by.
+async fn change(
+    app: AppHandle,
+    store: impl FnOnce(&Connection) -> CmdResult<()> + Send + 'static,
+) -> CmdResult<()> {
+    blocking(app, |app| app.state::<Tracker>().change(|conn| store(conn))).await
+}
 
 /// Runs work with the database, the registry or files on a thread of its
 /// own, so that the windows and the tray go on meanwhile.

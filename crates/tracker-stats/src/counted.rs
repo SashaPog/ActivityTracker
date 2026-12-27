@@ -92,7 +92,7 @@ pub fn counted(layer: Layer) -> String {
                 CASE WHEN h.activity_id IS NULL THEN s.site_id END AS site_id, \
                 CASE WHEN h.activity_id IS NULL THEN s.url_id END AS url_id, \
                 CASE WHEN h.activity_id IS NULL THEN s.title_id END AS title_id, \
-                s.activity_id, s.alias_id AS stored_alias_id \
+                s.activity_id, s.alias_id AS stored_alias_id, s.passive_reason \
          FROM segments s INDEXED BY seg_layer_end \
          LEFT JOIN hidden_activities h \
                 ON h.activity_id = s.activity_id AND NOT revealed() \

@@ -72,6 +72,8 @@ describe("SettingsScreen", () => {
       "General",
       "Overlay",
       "Tracking",
+      "Passive",
+      "Background",
       "Data",
       "About",
     ]);

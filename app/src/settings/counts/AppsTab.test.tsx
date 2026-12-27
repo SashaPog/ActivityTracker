@@ -7,16 +7,16 @@ import {
   waitFor,
 } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import type { AppInfo } from "../api";
-import { AppRulesCard } from "./AppRulesCard";
+import type { AppInfo } from "../../api";
+import { AppsTab } from "./AppsTab";
 
 const api = vi.hoisted(() => ({
   appsList: vi.fn(),
   appSetKind: vi.fn(() => Promise.resolve()),
   appUpdate: vi.fn(() => Promise.resolve()),
 }));
-vi.mock("../api", async (importActual) => ({
-  ...(await importActual<typeof import("../api")>()),
+vi.mock("../../api", async (importActual) => ({
+  ...(await importActual<typeof import("../../api")>()),
   ...api,
 }));
 
@@ -39,11 +39,11 @@ const field = (name: string) =>
 
 async function show(apps: unknown[]) {
   api.appsList.mockResolvedValue(apps);
-  render(<AppRulesCard />);
+  render(<AppsTab />);
   await waitFor(() => {
     expect(api.appsList).toHaveBeenCalled();
   });
-  await screen.findByRole("list");
+  await screen.findByRole("table");
 }
 
 beforeEach(() => {
@@ -51,7 +51,7 @@ beforeEach(() => {
 });
 afterEach(cleanup);
 
-describe("AppRulesCard", () => {
+describe("AppsTab", () => {
   it("saves typed seconds on Enter, moved into the allowed range", async () => {
     await show([app(1, "Code")]);
     fireEvent.change(field("Code"), { target: { value: "5" } });
@@ -70,40 +70,28 @@ describe("AppRulesCard", () => {
     expect(api.appUpdate).toHaveBeenCalledWith(1, null, null);
   });
 
-  it("offers Reset only for a changed app, and clears all of it", async () => {
-    await show([
-      app(1, "Code"),
-      app(2, "Aion", {
-        signals: { sound: false, video: false, fullscreen: false, mic: false },
-      }),
-    ]);
-    expect(screen.queryByLabelText("Reset Code")).toBeNull();
-    fireEvent.click(screen.getByLabelText("Reset Aion"));
-    await waitFor(() => {
-      expect(api.appUpdate).toHaveBeenCalledWith(2, null, null);
-    });
-    expect(api.appSetKind).toHaveBeenCalledWith(2, null);
+  it("offers Default only for chosen signals, and goes back to the kind's", async () => {
+    const none = { sound: false, video: false, fullscreen: false, mic: false };
+    await show([app(1, "Code"), app(2, "Aion", { signals: none })]);
+    expect(screen.queryByLabelText("Default signals of Code")).toBeNull();
+    fireEvent.click(screen.getByLabelText("Default signals of Aion"));
+    expect(api.appUpdate).toHaveBeenCalledWith(2, null, null);
   });
 
-  it("keeps the other ticks when one changes", async () => {
-    await show([app(1, "Code")]);
-    fireEvent.click(screen.getByLabelText("Fullscreen"));
-    expect(api.appUpdate).toHaveBeenCalledWith(1, null, {
-      sound: true,
-      video: true,
-      fullscreen: false,
-      mic: true,
+  it("shows 8 apps at first, the rest in a window, and filters", async () => {
+    const many = Array.from({ length: 10 }, (_, i) =>
+      app(i, `App${String(i)}`),
+    );
+    await show([...many, app(20, "Aion", { kind: "game" })]);
+    expect(screen.getAllByRole("row")).toHaveLength(9);
+    fireEvent.click(screen.getByText("+ 3 more"));
+    expect(screen.getByRole("dialog")).toBeDefined();
+    fireEvent.click(screen.getByText("Close"));
+    fireEvent.click(screen.getByText("Games"));
+    expect(screen.getAllByRole("row")).toHaveLength(2);
+    fireEvent.change(screen.getByLabelText("Search apps and games"), {
+      target: { value: "code" },
     });
-  });
-
-  it("shows 20 apps at first, more on request, and searches all", async () => {
-    await show(Array.from({ length: 25 }, (_, i) => app(i, `App${String(i)}`)));
-    expect(screen.getAllByRole("listitem")).toHaveLength(20);
-    fireEvent.click(screen.getByText(/Show 5 more/));
-    expect(screen.getAllByRole("listitem")).toHaveLength(25);
-    fireEvent.change(screen.getByLabelText("Search apps"), {
-      target: { value: "app24" },
-    });
-    expect(screen.getAllByRole("listitem")).toHaveLength(1);
+    expect(screen.getByText("Nothing matches.")).toBeDefined();
   });
 });

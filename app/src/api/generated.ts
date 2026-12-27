@@ -262,6 +262,10 @@ settings_set: { args: { changes: Partial<Settings> }; result: void };
 app_set_kind: { args: { id: number; kind?: AppKind | null }; result: void };
 app_update: { args: { id: number; thresholdS?: number | null; signals?: PassiveSignals | null }; result: void };
 apps_list: { args: undefined; result: Array<AppInfo> };
+counts_get: { args: { part: CountPart }; result: Counts };
+counts_turn: { args: { part: CountPart; list?: CountList | null }; result: void };
+counts_change: { args: { changeOf: CountListed }; result: void };
+counts_add: { args: { part: CountPart; list: CountList; name: string }; result: void };
 data_info: { args: undefined; result: DataInfo };
 privacy_take_request: { args: undefined; result: RuleRequest | null };
 privacy_get: { args: undefined; result: PrivacyPage };
@@ -307,6 +311,64 @@ export type Count = {
  * "09:00", or a day.
  */
 label: string, count: number, };
+
+/**
+ * An app or a site, as the lists name it.
+ */
+export type CountEntry = { kind: CountKind, id: number, name: string, };
+
+/**
+ * What a thing's passive time was mostly for, or where its background time
+ * mostly was.
+ */
+export type CountHow = "mic" | "video" | "sound" | "fullscreen" | "on_screen" | "sound_only";
+
+/**
+ * Which block of the page a thing is in.
+ */
+export type CountKind = "app" | "site" | "game";
+
+/**
+ * `block` or `allow`.
+ */
+export type CountList = "block" | "allow";
+
+/**
+ * One thing put into a list, or taken out of it.
+ */
+export type CountListed = { part: CountPart, list: CountList, 
+/**
+ * A site, or else an app.
+ */
+site: boolean, id: number, 
+/**
+ * Put in, or taken out.
+ */
+listed: boolean, };
+
+/**
+ * `passive` or `background`.
+ */
+export type CountPart = "passive" | "background";
+
+export type CountSeen = { entry: CountEntry, how: CountHow, ms: number, };
+
+/**
+ * One part's page.
+ */
+export type Counts = { 
+/**
+ * The list that works; `null`: everything goes by the rules.
+ */
+working: CountList | null, block: Array<CountEntry>, allow: Array<CountEntry>, 
+/**
+ * Of the last 7 days, the longest first.
+ */
+seen: Array<CountSeen>, 
+/**
+ * The names of the apps that can be added by typing.
+ */
+apps: Array<string>, };
 
 /**
  * The Data page of Settings (SPEC §9.7): where the database is, how big

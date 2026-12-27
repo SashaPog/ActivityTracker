@@ -116,6 +116,7 @@ macro_rules! table {
     };
 }
 
+use crate::commands::counts::{ListArg, ListedArg, PartArg};
 use crate::commands::stats::{DetailQuery, TopQuery};
 use crate::commands::{AppKindArg, RangeArg, SignalsArg};
 use crate::{
@@ -162,6 +163,10 @@ table! {
     async app_set_kind(id: i64, kind: Option<AppKindArg>) -> () = commands::apps::app_set_kind;
     async app_update(id: i64, threshold_s: Option<u32>, signals: Option<SignalsArg>) -> () = commands::apps::app_update;
     async apps_list() -> Vec<commands::AppDto> = commands::apps::apps_list;
+    async counts_get(part: PartArg) -> commands::counts::CountsDto = commands::counts::counts_get;
+    async counts_turn(part: PartArg, list: Option<ListArg>) -> () = commands::counts::counts_turn;
+    async counts_change(change_of: ListedArg) -> () = commands::counts::counts_change;
+    async counts_add(part: PartArg, list: ListArg, name: String) -> () = commands::counts::counts_add;
     async data_info() -> commands::data::DataInfoDto = commands::data::data_info;
     async privacy_take_request() -> Option<commands::privacy::RuleRequestDto> = commands::privacy::privacy_take_request;
     async privacy_get() -> commands::privacy::PrivacyDto = commands::privacy::privacy_get;

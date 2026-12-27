@@ -15,6 +15,7 @@ pub mod live;
 pub mod played;
 pub mod rail;
 pub mod range;
+pub mod seen;
 pub mod strip;
 pub mod summary;
 pub mod timeline;
@@ -36,6 +37,7 @@ pub use live::{
 };
 pub use rail::{BackgroundSpan, Rail, RailItem, Stretch, day_rail};
 pub use range::{TimeRange, day_of, day_range, days_in, month_range, week_range};
+pub use seen::{How, Seen, seen};
 pub use strip::{StripBar, StripState, day_strip};
 pub use summary::{Background, Summary, stats_background, stats_summary};
 pub use timeline::{Owner, Piece, timeline};
@@ -79,6 +81,7 @@ pub(crate) mod fixture {
         pub alias: Option<i64>,
         pub site: Option<i64>,
         pub private: bool,
+        pub reason: u8,
     }
 
     impl Seg {
@@ -92,6 +95,7 @@ pub(crate) mod fixture {
                 alias: None,
                 site: None,
                 private: false,
+                reason: 0,
             }
         }
         pub fn app(mut self, id: i64) -> Self {
@@ -114,6 +118,10 @@ pub(crate) mod fixture {
             self.private = true;
             self
         }
+        pub fn reason(mut self, bits: u8) -> Self {
+            self.reason = bits;
+            self
+        }
         pub fn layer(mut self, layer: &'static str) -> Self {
             self.layer = layer;
             self
@@ -122,8 +130,9 @@ pub(crate) mod fixture {
             let away_reason = (self.state == "away").then_some("lock");
             conn.execute(
                 "INSERT INTO segments \
-                 (start_ms, end_ms, layer, state, app_id, alias_id, private, away_reason, site_id) \
-                 VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9)",
+                 (start_ms, end_ms, layer, state, app_id, alias_id, private, away_reason, site_id, \
+                  passive_reason) \
+                 VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10)",
                 params![
                     self.start,
                     self.end,
@@ -133,7 +142,8 @@ pub(crate) mod fixture {
                     self.alias,
                     self.private,
                     away_reason,
-                    self.site
+                    self.site,
+                    self.reason
                 ],
             )
             .expect("insert segment");

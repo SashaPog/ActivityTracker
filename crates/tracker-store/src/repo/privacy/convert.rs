@@ -128,11 +128,12 @@ fn purge(conn: &Connection, apps: &HashSet<String>) -> Result<()> {
          DELETE FROM sites WHERE id NOT IN \
              (SELECT site_id FROM segments WHERE site_id IS NOT NULL \
               UNION SELECT site_id FROM activities WHERE site_id IS NOT NULL \
-              UNION SELECT site_id FROM urls);",
+              UNION SELECT site_id FROM urls \
+              UNION SELECT site_id FROM count_lists WHERE site_id IS NOT NULL);",
     )?;
     let mut drop_app = conn.prepare(
         "DELETE FROM apps WHERE exe_name = ?1 AND kind_manual = 0 \
-           AND afk_threshold_s IS NULL AND passive_policy IS NULL \
+           AND afk_threshold_s IS NULL AND passive_signals IS NULL \
            AND id NOT IN (SELECT app_id FROM segments WHERE app_id IS NOT NULL)",
     )?;
     for exe in apps {

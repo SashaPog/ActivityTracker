@@ -6,9 +6,8 @@ use tauri::{AppHandle, Manager};
 use tracker_base::model::{AppId, PassivePolicy};
 use tracker_base::privacy::MatchType;
 
-use super::{AppDto, AppKindArg, CmdResult, SignalsArg, blocking, query};
-use crate::Tracker;
-use crate::lock;
+use super::{AppDto, AppKindArg, CmdResult, SignalsArg, blocking, change, query};
+use crate::{Tracker, lock};
 
 pub(super) fn set_app_kind_in(
     conn: &Connection,
@@ -63,14 +62,6 @@ fn ruled_apps(conn: &Connection) -> CmdResult<Vec<String>> {
         .filter(|r| r.match_type == MatchType::App)
         .map(|r| r.pattern.clone())
         .collect())
-}
-
-/// A change the tracker goes by.
-async fn change(
-    app: AppHandle,
-    store: impl FnOnce(&Connection) -> CmdResult<()> + Send + 'static,
-) -> CmdResult<()> {
-    blocking(app, |app| app.state::<Tracker>().change(|conn| store(conn))).await
 }
 
 /// Every seen app with its kind, threshold and signals, most used first.

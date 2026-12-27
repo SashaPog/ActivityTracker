@@ -52,6 +52,28 @@ impl Listed {
     }
 }
 
+/// What a list holds, in the order it was added.
+pub fn listed(conn: &Connection, part: CountPart, list: CountList) -> Result<Vec<Listed>> {
+    let mut stmt = conn.prepare_cached(
+        "SELECT app_id, site_id FROM count_lists WHERE part = ?1 AND list = ?2 ORDER BY rowid",
+    )?;
+    let rows = stmt.query_map(params![part.as_str(), list.as_str()], |r| {
+        let app: Option<i64> = r.get(0)?;
+        match app {
+            Some(id) => Ok(Listed::App(AppId(id))),
+            None => Ok(Listed::Site(SiteId(r.get(1)?))),
+        }
+    })?;
+    Ok(rows.collect::<rusqlite::Result<_>>()?)
+}
+
+/// The domain of a stored site.
+pub fn site_domain(conn: &Connection, site: SiteId) -> Result<String> {
+    Ok(conn
+        .prepare_cached("SELECT domain FROM sites WHERE id = ?1")?
+        .query_row([site.0], |r| r.get(0))?)
+}
+
 /// Puts `entry` into a list; once is enough.
 pub fn add_listed(
     conn: &Connection,
@@ -129,6 +151,14 @@ mod tests {
         set_working_list(&conn, part, Some(CountList::Block)).expect("on");
         assert!(!may(app) && may(other));
         assert!(may_count(&conn, CountPart::Passive, Some(app), None).expect("may"));
+
+        let site = repo::upsert_site(&conn, "example.com").expect("site");
+        add_listed(&conn, part, CountList::Block, Listed::Site(site)).expect("add");
+        assert_eq!(
+            listed(&conn, part, CountList::Block).expect("listed"),
+            [Listed::App(app), Listed::Site(site)]
+        );
+        assert_eq!(site_domain(&conn, site).expect("domain"), "example.com");
 
         add_listed(&conn, part, CountList::Allow, Listed::App(other)).expect("add");
         set_working_list(&conn, part, Some(CountList::Allow)).expect("on");

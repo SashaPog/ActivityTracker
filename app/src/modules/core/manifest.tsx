@@ -5,7 +5,7 @@ import { SummaryCard } from "../../dashboard/SummaryCard";
 import { SwitchesCard } from "../../dashboard/SwitchesCard";
 import { TimelineCard } from "../../dashboard/TimelineCard";
 import { AboutPage } from "../../settings/AboutPage";
-import { AppRulesCard } from "../../settings/AppRulesCard";
+import { PassivePage } from "../../settings/counts/CountsPage";
 import { DataPage } from "../../settings/DataPage";
 import { GeneralPage } from "../../settings/GeneralPage";
 import { ModulesPage } from "../../settings/ModulesPage";
@@ -43,6 +43,7 @@ export const core: Manifest = {
   settingsPages: [
     { id: "general", label: "General", order: 10, Page: GeneralPage },
     { id: "tracking", label: "Tracking", order: 30 },
+    { id: "passive", label: "Passive", order: 32, Page: PassivePage },
     {
       id: "modules",
       label: "Modules",
@@ -55,7 +56,6 @@ export const core: Manifest = {
   ],
   settingsCards: [
     { id: "passive", page: "tracking", order: 20, Card: PassiveCard },
-    { id: "app-rules", page: "tracking", order: 30, Card: AppRulesCard },
     { id: "input", page: "tracking", order: 40, Card: InputCard },
   ],
   cards: [

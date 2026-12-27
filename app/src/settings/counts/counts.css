@@ -1,0 +1,142 @@
+/* Settings → Passive and Background (task 7.12.4). */
+
+.cnt-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-3);
+  margin: 0;
+}
+
+.cnt-table {
+  width: 100%;
+  border-collapse: collapse;
+}
+
+.cnt-table th {
+  font-size: var(--font-size-fine);
+  font-weight: 500;
+  color: var(--muted);
+  text-align: left;
+}
+
+.cnt-table th,
+.cnt-table td {
+  padding: var(--space-2) var(--space-3) var(--space-2) 0;
+  border-bottom: 1px solid var(--border);
+}
+
+.cnt-table select {
+  max-width: 100%;
+}
+
+.cnt-name {
+  overflow-wrap: anywhere;
+}
+
+.cnt-actions {
+  text-align: right;
+}
+
+.cnt-actions .show-more + .show-more {
+  margin-left: var(--space-4);
+}
+
+.cnt-actions .show-more:disabled {
+  color: var(--muted);
+  cursor: default;
+  text-decoration: none;
+}
+
+.cnt-status {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: center;
+  gap: var(--space-3);
+  padding: var(--space-3) var(--space-4);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-control);
+}
+
+.cnt-status.on {
+  border-color: var(--accent);
+}
+
+.cnt-warning {
+  padding-left: var(--space-3);
+  border-left: 3px solid var(--accent);
+}
+
+.cnt-rules {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  margin: 0;
+}
+
+.cnt-rules dd {
+  margin: 0;
+  color: var(--muted);
+}
+
+/* Narrow: each row becomes a small block with the column's name. */
+@container counts (max-width: 640px) {
+  .cnt-table:not(.cnt-short),
+  .cnt-table:not(.cnt-short) tbody,
+  .cnt-table:not(.cnt-short) tr,
+  .cnt-table:not(.cnt-short) td {
+    display: block;
+    width: 100%;
+  }
+
+  .cnt-table:not(.cnt-short) thead {
+    display: none;
+  }
+
+  .cnt-table:not(.cnt-short) tr {
+    padding: var(--space-3) 0;
+    border-bottom: 1px solid var(--border);
+  }
+
+  .cnt-table:not(.cnt-short) td {
+    padding: 3px 0;
+    border: 0;
+  }
+
+  .cnt-table td[data-label]::before {
+    content: attr(data-label) ": ";
+    color: var(--muted);
+  }
+
+  .cnt-table:not(.cnt-short) .cnt-actions {
+    text-align: left;
+  }
+}
+
+.settings-page,
+.dialog-list {
+  container: counts / inline-size;
+}
+
+.signal-checks {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-1) var(--space-4);
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.signal-checks label {
+  display: inline-flex;
+  gap: var(--space-1);
+  align-items: center;
+  color: var(--text);
+}
+
+.signal-checks legend {
+  position: absolute;
+  clip-path: inset(50%);
+}

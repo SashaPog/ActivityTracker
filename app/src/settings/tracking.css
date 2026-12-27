@@ -1,4 +1,4 @@
-/* Settings → Tracking: thresholds and apps (task 5.5) */
+/* Settings → Tracking: thresholds (task 5.5) */
 
 .control.seconds {
   width: 84px;
@@ -14,76 +14,3 @@
 }
 
 /* Two lines per app: name and Reset, then the controls (they wrap). */
-.app-rules {
-  display: flex;
-  flex-direction: column;
-  margin: 0;
-  padding: 0;
-  list-style: none;
-}
-
-.app-rules li {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-2);
-  margin: 0 -10px;
-  padding: var(--space-3) 10px;
-  border-radius: var(--radius-row);
-}
-
-.app-rules li:hover {
-  background: var(--hover);
-}
-
-.app-rules-head {
-  display: flex;
-  justify-content: space-between;
-  gap: var(--space-3);
-}
-
-.app-rules-name {
-  min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.app-rules-controls {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--space-2) var(--space-4);
-}
-
-.app-rules-controls label {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-1);
-  max-width: 100%;
-  font-size: var(--font-size-fine);
-  color: var(--muted);
-}
-
-.app-rules-controls select {
-  max-width: 100%;
-}
-
-.signal-checks {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: var(--space-1) var(--space-4);
-  margin: 0;
-  padding: 0;
-  border: 0;
-}
-
-.signal-checks legend {
-  font-size: var(--font-size-fine);
-  color: var(--muted);
-}
-
-.app-rules-controls .signal-checks label {
-  flex-direction: row;
-  align-items: center;
-  color: var(--text);
-}
