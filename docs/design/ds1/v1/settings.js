@@ -13,7 +13,7 @@
     mBrowser: true, mVideo: true, mSound: true, mMic: true, mFull: true, mPad: true, mBg: true, mOverlay: true, mReports: true,
   };
   S.set = Object.assign({}, DEF, S.set);
-  const PAGES = [["general", "General"], ["overlay", "Overlay"], ["tracking", "Tracking"], ["modules", "Modules"], ["data", "Data"], ["about", "About"]];
+  const PAGES = [["general", "General"], ["overlay", "Overlay"], ["tracking", "Tracking"], ["passive", "Passive"], ["background", "Background"], ["modules", "Modules"], ["data", "Data"], ["about", "About"]];
 
   /* One setting row: label, help, control, and "Reset" once changed. */
   function row(key, label, help, control) {
@@ -61,15 +61,11 @@
   }
 
   function tracking() {
-    const apps = Object.values(DS.apps).filter((a) => a.kind !== "browser");
-    const appRows = apps.map((a) => `<div class="app-rule"><b>${a.name}</b> <span class="faint mono">${a.exe}</span><div class="row"><label class="field">Kind<select><option>Automatic (${a.kind === "game" ? "Game" : "App"})</option><option>App</option><option>Game</option></select></label>
-      <label class="field">AFK after<input type="number" placeholder="${a.kind === "game" ? S.set.afkGames : S.set.afkApps}" style="width:90px"></label><label class="field">Passive<select><option>Default (sound counts)</option><option>Always passive</option><option>Never passive</option></select></label></div></div>`).join("");
     const browsers = DS.browsers.map((b) => `<tr><td><b>${b.name}</b></td><td><span class="chip ${b.state === "Connected" ? "ok" : ""}"><i class="dot ${b.state === "Connected" ? "" : "paused"}"></i>${b.state}</span></td>
       <td class="faint">${b.state === "Connected" ? `last message ${b.age} ago · v${b.ver}` : b.reg ? "host key registered" : "host key not registered"}</td></tr>`).join("");
     return `<section class="card"><h2 class="card-title">AFK</h2>
       ${row("afkApps", "Apps", "No input for this long counts as AFK.", num("afkApps", "s", 30, 3600))}${row("afkBrowser", "Browsers", "", num("afkBrowser", "s", 30, 3600))}${row("afkGames", "Games", "", num("afkGames", "s", 30, 3600))}
       ${row("passiveCap", "Passive limit", "Sound or video without input counts as passive at most this long.", num("passiveCap", "h", 1, 24))}</section>
-      <section class="card"><div class="card-head"><h2 class="card-title">Apps</h2><span class="grow"></span><input type="search" placeholder="Search apps"></div>${appRows}<button class="link-btn">Show 20 more</button></section>
       <section class="card"><h2 class="card-title">${DS.icon("browser")}Browser extension</h2><table class="table">${browsers}</table>
       <div class="row" style="margin-top:12px"><span class="faint">Extension ID <span class="mono">kfjgjb…pbncfa</span></span><span class="grow"></span><button class="btn">Re-register native host</button></div>
       <ol class="steps"><li>Open <span class="mono">chrome://extensions</span> and turn on Developer mode</li><li>Load unpacked → <span class="mono">C:\\Users\\…\\Activity Tracker\\browser-extension</span></li><li>Allow access on all websites; reload the extension after an update</li></ol>
@@ -97,7 +93,9 @@
   }
 
   function render() {
-    const pages = { general, overlay, tracking, modules, data, about };
+    const passive = () => V.countsPage("passive");
+    const background = () => V.countsPage("background");
+    const pages = { general, overlay, tracking, passive, background, modules, data, about };
     const q = (S.setQuery || "").toLowerCase();
     const body = q ? PAGES.filter(([k]) => k !== "about").map(([k, l]) => `<h3 class="set-group">${l}</h3>${pages[k]()}`).join("") : pages[S.setPage]();
     return `<header class="topbar"><div><h1 class="title">Settings</h1></div><div class="controls"><input type="search" data-set-q placeholder="Search settings" value="${DS.esc(S.setQuery || "")}" style="width:240px"><button class="btn" data-act="set-reset-all">Reset all to defaults</button></div></header>

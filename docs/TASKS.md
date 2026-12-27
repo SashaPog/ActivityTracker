@@ -835,7 +835,7 @@ Checked against the new architecture in R.9. It starts after phase 6; its design
   - The timeline shows a second row only where sources of a layer overlap; the Now bar, the background card and its window name every source.
   - Only new time: what was not recorded before cannot be restored.
   *Done when:* tests cover two sources at once (recording, totals, rows); `pnpm check:all`; **manual check:** music and a video together.
-- [ ] **7.12.4 What counts: passive and background are shown and can be chosen** (owner, Dec 27). Mockup first (`docs/design/ds1/v1/counts.html`), code after the owner approves it.
+- [ ] **7.12.4 What counts: passive and background are shown and can be chosen** (owner, Dec 27). Mockup first (`docs/design/ds1`, Settings → Passive and Background), code after the owner approves it.
   - A video makes only the app that plays it passive, while it is in front. A video elsewhere no longer does.
   - The microphone counts for the app that holds the call, and for games.
   - A settings page for Background and Passive: the rules in plain words, what went where, a block list and an allow list kept apart, one of them working; the allow list warns what it loses.

@@ -1,0 +1,29 @@
+/* Settings → Passive and Background (task 7.12.4). */
+.cnt { container-type: inline-size; display: flex; flex-direction: column; }
+.main .cnt-note, .cnt-tabs { padding: 12px var(--side, var(--space-6)) 0; margin: 0; }
+.cnt-tabs { padding-bottom: 12px; border-bottom: 1px solid var(--border); }
+.cnt-tabs .seg { flex-wrap: wrap; }
+.cnt-bar { display: flex; flex-wrap: wrap; gap: var(--space-3); margin: var(--space-3) 0; }
+.cnt-name { display: inline-flex; align-items: center; gap: var(--space-2); white-space: nowrap; }
+.cnt-dot { display: inline-block; width: 9px; height: 9px; border-radius: var(--radius-swatch); background: var(--state-passive); margin-right: var(--space-2); }
+.cnt-actions { text-align: right; }
+.cnt-actions .link-btn + .link-btn { margin-left: var(--space-4); }
+.cnt-actions .link-btn:disabled { color: var(--muted); cursor: default; }
+.cnt-checks { display: flex; flex-wrap: wrap; align-items: center; gap: 6px var(--space-4); }
+.cnt-check { display: inline-flex; align-items: center; gap: 5px; white-space: nowrap; cursor: pointer; }
+.cnt-check input { accent-color: var(--accent); }
+.cnt-table input[type="number"] { width: 84px; }
+.cnt-status { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: var(--space-3); border: 1px solid var(--border); border-radius: var(--radius-control); padding: var(--space-3) var(--space-4); margin: var(--space-3) 0; }
+.cnt-status.on { border-color: var(--accent); }
+
+/* Narrow: each row becomes a small block with the column's name. */
+@container (max-width: 720px) {
+  .cnt-table, .cnt-table tbody, .cnt-table tr, .cnt-table td { display: block; width: 100%; }
+  .cnt-table thead { display: none; }
+  .cnt-table tr { padding: var(--space-3) 0; border-bottom: 1px solid var(--border); }
+  .main .cnt-table td { border: 0; padding: 3px 0; }
+  .cnt-table td[data-label]::before { content: attr(data-label) ": "; color: var(--muted); }
+  .cnt-actions { text-align: left; }
+}
+.dialog .cnt-actions { white-space: nowrap; }
+.dialog:has(.cnt-table, .cnt-list) { width: min(860px, 94vw); }
