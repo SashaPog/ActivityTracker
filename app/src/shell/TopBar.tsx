@@ -32,7 +32,6 @@ export function TopBar(p: TopBarProps) {
           </div>
         )}
       </div>
-      {p.now}
       <div className="topbar-controls">
         <RangePicker
           range={p.range}
@@ -41,6 +40,7 @@ export function TopBar(p: TopBarProps) {
           onToday={p.onToday}
           onDay={p.onDay}
         />
+        {p.now}
         <div className="segmented" role="group" aria-label="Detail level">
           {LEVELS.map(({ level, label, ready }) => (
             <button

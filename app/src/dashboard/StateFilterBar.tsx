@@ -24,10 +24,14 @@ export function StateFilterBar(props: {
               props.onChange(c);
             }}
           >
+            {c && <span className={`swatch ${c}`} />}
             {c ? STATE_LABELS[c] : "All time"}
           </button>
         ))}
       </div>
+      <span className="state-hint">
+        Choose a state to see what its time was spent on.
+      </span>
     </div>
   );
 }

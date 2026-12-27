@@ -89,8 +89,13 @@
     flex-direction: row;
   }
 
-  .blocks.detailed .block {
+  .blocks.detailed .block:has(.detailed-list) {
     flex: 1 1 420px;
+  }
+
+  .blocks.detailed .block.games {
+    order: 1;
+    flex-basis: 100%;
   }
 
   .settings-page {

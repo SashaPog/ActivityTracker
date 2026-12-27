@@ -15,12 +15,12 @@ function Sessions({ runs, dated }: { runs: Run[]; dated: boolean }) {
     <ul className="habit-list">
       {runs.map((r) => (
         <li key={r.start_ms}>
+          <span className="habit-name">{r.name}</span>
           <span className="habit-when">
             {dated &&
               `${rangeLabel(new Date(r.start_ms).toLocaleDateString("sv"), "day")}, `}
             {localTime(r.start_ms)}–{localTime(r.end_ms)}
           </span>
-          <span className="habit-name">{r.name}</span>
           <span>{formatDuration(r.end_ms - r.start_ms)}</span>
         </li>
       ))}
@@ -58,8 +58,11 @@ export function FocusCard() {
   const { value, error } = useRangeQuery(statsFocus);
   if (value === null) return <CardError error={error} />;
   return (
-    <section className="card habit" aria-label="Focus sessions">
-      <h2>Focus sessions</h2>
+    <section className="card habit pair" aria-label="Focus sessions">
+      <div className="habit-head">
+        <h2>Focus sessions</h2>
+        <span className="label">{value.sessions.length} in this period</span>
+      </div>
       <p className="label">
         At least 25 minutes on one category or app, without a break over 30 s
         and without going AFK.

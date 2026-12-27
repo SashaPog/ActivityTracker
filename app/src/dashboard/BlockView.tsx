@@ -27,7 +27,7 @@ export function BlockView(props: {
   const { only } = props;
   const fmt = (ms: number) => formatDuration(ms, { seconds });
   return (
-    <article className="card block">
+    <article className={games ? "card block games" : "card block"}>
       <h2>
         {icon}
         <Title title={title} onExpand={controls?.onExpand} />
@@ -39,20 +39,27 @@ export function BlockView(props: {
           <div className="label plain">{STATE_LABELS[only]} only</div>
         </>
       ) : (
-        <AllTime totals={totals} games={games} fmt={fmt} />
+        <AllTime about={ABOUT[title]} totals={totals} games={games} fmt={fmt} />
       )}
       {children}
     </article>
   );
 }
 
+/** What each block's number counts, in plain words (hidden by calm mode). */
+const ABOUT: Record<string, string> = {
+  Browser: "Sites you had open in front",
+  Apps: "Programs you worked in",
+};
+
 /** The number with all states in it. */
 function AllTime(props: {
+  about?: string;
   totals: ShownBlockTotals;
   games: boolean;
   fmt: (ms: number) => string;
 }) {
-  const { totals, games, fmt } = props;
+  const { totals, games, fmt, about = "used" } = props;
   return (
     <>
       <div className="big">
@@ -62,7 +69,9 @@ function AllTime(props: {
         <StateBar thin parts={usedParts(totals, { active: "Played" })} />
       )}
       <div className={games ? "label" : "label plain"}>
-        {games ? `played · open ${fmt(totals.used_ms)}` : "used"}
+        {games
+          ? `Time you really played; the game was open for ${fmt(totals.used_ms)}`
+          : about}
       </div>
     </>
   );

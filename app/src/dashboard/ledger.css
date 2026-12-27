@@ -193,7 +193,7 @@
 /* Calm mode (DS.2.4): the numbers stay, the extras go. Never a time that is
    not shown elsewhere. */
 
-.dash[data-calm] :is(.sum small, .block .label.plain) {
+.dash[data-calm] :is(.sum small, .block .label.plain, .state-hint) {
   display: none;
 }
 

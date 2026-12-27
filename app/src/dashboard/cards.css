@@ -197,3 +197,7 @@
   font-size: var(--font-size-label);
   cursor: pointer;
 }
+
+.dash-top > * + * {
+  border-left: 1px solid var(--border);
+}

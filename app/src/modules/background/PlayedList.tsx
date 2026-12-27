@@ -4,9 +4,18 @@ import { useDashboardView } from "../../dashboard/DashboardView";
 import { localTime } from "../../dashboard/strip";
 import { useRangeQuery } from "../../dashboard/useRangeQuery";
 import { formatDuration } from "../../format";
+import { icons } from "../../shell/icons";
+import { siteTile, type Tile } from "../../site/badge";
+import { SiteTile } from "../../site/SiteTile";
 
 /** Rows shown before "+ N more". */
 const SHOWN = 6;
+
+/** A domain gets its site's colored letter, anything else a grey one. */
+function tileOf(name: string): Tile {
+  if (/^[\w-]+(\.[\w-]+)+$/.test(name)) return siteTile(name);
+  return { kind: "letter", letter: name.slice(0, 1).toUpperCase() };
+}
 
 function Row({ row, day }: { row: PlayedRow; day: boolean }) {
   return (
@@ -17,15 +26,17 @@ function Row({ row, day }: { row: PlayedRow; day: boolean }) {
           {row.playing ? "now" : localTime(row.end_ms)}
         </span>
       )}
+      <SiteTile tile={tileOf(row.name)} />
       <span className="played-name">
         {row.name}
-        {row.title && <span className="label"> · {row.title}</span>}
+        {row.title && <span className="label">{row.title}</span>}
       </span>
-      <span className="label">
+      <span className="played-kind label">
+        {row.watching ? icons.watch : icons.listen}
         {row.watching ? "Watching" : "Listening"}
         {!day && ` · ${String(row.days)} days`}
       </span>
-      <span>{formatDuration(row.ms)}</span>
+      <span className="played-time">{formatDuration(row.ms)}</span>
     </li>
   );
 }

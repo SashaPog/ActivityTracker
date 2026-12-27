@@ -84,3 +84,89 @@
 .heatmap td[data-used] {
   background: var(--accent);
 }
+
+.dash-detail {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  flex: none;
+}
+
+.dash-detail > * {
+  grid-column: 1 / -1;
+  border-bottom: 1px solid var(--border);
+}
+
+.habit-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--space-3);
+}
+
+.habit-stats {
+  display: flex;
+  gap: var(--space-6);
+  margin: 0;
+}
+
+.habit-stats dd {
+  margin: 0;
+  font-size: var(--font-size-heading);
+}
+
+.columns {
+  display: flex;
+  align-items: flex-end;
+  gap: 4px;
+  height: 90px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.columns li {
+  display: flex;
+  flex: 1;
+  align-items: flex-end;
+  height: 100%;
+}
+
+.columns i {
+  display: block;
+  width: 100%;
+  min-height: 2px;
+  border-radius: var(--radius-swatch);
+  background: var(--accent);
+}
+
+.columns-ends {
+  display: flex;
+  justify-content: space-between;
+  color: var(--muted);
+  font-size: var(--font-size-fine);
+}
+
+@media (min-width: 1080px) {
+  .dash-detail {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .dash-detail > .pair {
+    grid-column: auto;
+  }
+
+  .dash-detail > .pair + .pair {
+    border-left: 1px solid var(--border);
+  }
+}
+
+.state-filter button {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.state-hint {
+  color: var(--muted);
+  font-size: var(--font-size-fine);
+}

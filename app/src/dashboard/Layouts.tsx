@@ -34,7 +34,11 @@ function Area({ area, order }: { area: DashboardArea; order?: string[] }) {
 /** The cards that only Detailed has. */
 function DetailArea() {
   const { detailed } = useDashboardView();
-  return detailed ? <Area area="detail" /> : null;
+  return detailed ? (
+    <div className="dash-detail">
+      <Area area="detail" />
+    </div>
+  ) : null;
 }
 
 /** One flow: now, the summary, the day strip, the blocks, the background. */

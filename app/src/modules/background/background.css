@@ -48,16 +48,44 @@
 
 .played li {
   display: flex;
-  flex-wrap: wrap;
+  align-items: center;
   gap: var(--space-3);
+  padding: var(--space-1) 0;
 }
 
 .played-when {
+  flex: none;
+  min-width: 8em;
   color: var(--muted);
+  font-variant-numeric: tabular-nums;
+}
+
+.played .site-tile {
+  flex: none;
+  width: 24px;
+  height: 24px;
+  font-size: var(--font-size-fine);
 }
 
 .played-name {
+  display: flex;
   flex: 1;
+  flex-direction: column;
   min-width: 0;
   overflow-wrap: anywhere;
+}
+
+.played-kind {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: 6px;
+  min-width: 8em;
+}
+
+.played-time {
+  flex: none;
+  min-width: 6em;
+  text-align: end;
+  font-variant-numeric: tabular-nums;
 }
