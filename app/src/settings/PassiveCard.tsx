@@ -23,10 +23,8 @@ export function PassiveCard() {
     <section className="card settings-card" aria-label="Tracking">
       <h2>Passive and AFK</h2>
       <p className="settings-note">
-        Without input, time counts as Passive while a video plays in a visible
-        browser tab, the app in front plays sound or is fullscreen, or the
-        microphone is in use. In games only a video or the microphone counts.
-        Otherwise it is AFK.
+        Without input, time counts as Passive while something keeps it so, and
+        as AFK otherwise. What does is under Passive on the left.
       </p>
       {settings !== null && (
         <div className="settings-field">

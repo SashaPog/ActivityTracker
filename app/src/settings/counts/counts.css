@@ -114,8 +114,7 @@
   }
 }
 
-.settings-page,
-.dialog-list {
+.cnt {
   container: counts / inline-size;
 }
 

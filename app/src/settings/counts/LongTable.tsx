@@ -13,18 +13,20 @@ export function LongTable(props: {
 }) {
   const { title, head, rows, short } = props;
   const table = (shown: ReactNode[]) => (
-    <table className={head.length > 2 ? "cnt-table" : "cnt-table cnt-short"}>
-      <thead>
-        <tr>
-          {head.map((h, i) => (
-            <th key={i} scope="col">
-              {h}
-            </th>
-          ))}
-        </tr>
-      </thead>
-      <tbody>{shown}</tbody>
-    </table>
+    <div className="cnt">
+      <table className={head.length > 2 ? "cnt-table" : "cnt-table cnt-short"}>
+        <thead>
+          <tr>
+            {head.map((h, i) => (
+              <th key={i} scope="col">
+                {h}
+              </th>
+            ))}
+          </tr>
+        </thead>
+        <tbody>{shown}</tbody>
+      </table>
+    </div>
   );
   return (
     <>
