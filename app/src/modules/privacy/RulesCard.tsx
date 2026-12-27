@@ -1,4 +1,9 @@
 import type { PrivacyRule } from "../../api";
+import { IconButton } from "../../shell/IconButton";
+import { icons } from "../../shell/icons";
+import { Tag } from "../../shell/Tag";
+import { letterTile } from "../../site/badge";
+import { SiteTile } from "../../site/SiteTile";
 import { LEVEL_LABELS, neverRecorded, TYPE_LABELS } from "./rules";
 import { TestBox } from "./TestBox";
 
@@ -7,42 +12,61 @@ export interface RuleActions {
   onDelete: (rule: PrivacyRule) => void;
 }
 
-/** The buttons of one rule. */
-function RowButtons({
+/** What is kept of the time of an ignored thing. */
+function kept(rule: PrivacyRule): string {
+  if (rule.level !== "ignore") return "—";
+  return rule.record_duration ? "as Private time" : "nothing";
+}
+
+function RuleRow({
   rule,
   onEdit,
   onDelete,
 }: RuleActions & { rule: PrivacyRule }) {
   return (
-    <span className="privacy-buttons">
-      <button
-        type="button"
-        className="control"
-        aria-label={`Edit ${rule.pattern}`}
-        onClick={() => {
-          onEdit(rule);
-        }}
-      >
-        Edit
-      </button>
-      <button
-        type="button"
-        className="control"
-        aria-label={`Delete ${rule.pattern}`}
-        onClick={() => {
-          onDelete(rule);
-        }}
-      >
-        Delete
-      </button>
-    </span>
+    <tr>
+      <td>{TYPE_LABELS[rule.match_type]}</td>
+      <td className="mono">{rule.pattern}</td>
+      <td>
+        <Tag tone={rule.level}>{LEVEL_LABELS[rule.level]}</Tag>
+      </td>
+      <td>{rule.alias ?? "—"}</td>
+      <td>{kept(rule)}</td>
+      <td>
+        <IconButton
+          label={`Edit ${rule.pattern}`}
+          icon={icons.edit}
+          onClick={() => {
+            onEdit(rule);
+          }}
+        />
+        <IconButton
+          label={`Delete ${rule.pattern}`}
+          icon={icons.trash}
+          onClick={() => {
+            onDelete(rule);
+          }}
+        />
+      </td>
+    </tr>
   );
 }
 
-function detail(rule: PrivacyRule): string {
-  if (rule.level === "ignore")
-    return rule.record_duration ? "kept as Private time" : "not recorded";
-  return rule.alias === null ? "" : `shown as “${rule.alias}”`;
+function Head({ onAdd }: { onAdd: () => void }) {
+  return (
+    <div className="table-head">
+      <h2>Rules</h2>
+      <span className="settings-hint">
+        most specific wins: address › site › title › app; then Ignore › Alias ›
+        Hidden
+      </span>
+      <span className="grow" />
+      <button type="button" className="control primary" onClick={onAdd}>
+        {icons.plus}
+        Add rule
+      </button>
+    </div>
+  );
 }
 
 /** The rules, without those of the apps never recorded. */
@@ -53,29 +77,33 @@ export function RulesCard(
   const shown = rules.filter((r) => !neverRecorded(r));
   return (
     <section className="card settings-card" aria-label="Rules">
-      <div className="privacy-head">
-        <h2>Rules</h2>
-        <button type="button" className="control primary" onClick={onAdd}>
-          Add rule
-        </button>
-      </div>
-      <p className="settings-note">
-        The most specific wins: address, site, title, app; then Ignore, Alias,
-        Hidden.
-      </p>
+      <Head onAdd={onAdd} />
       <TestBox />
       {shown.length === 0 && <p className="settings-note">No rules yet.</p>}
-      <ul className="privacy-list">
-        {shown.map((r) => (
-          <li key={r.id}>
-            <span className="settings-hint">{TYPE_LABELS[r.match_type]}</span>
-            <span className="privacy-pattern">{r.pattern}</span>
-            <span>{LEVEL_LABELS[r.level]}</span>
-            <span className="settings-hint">{detail(r)}</span>
-            <RowButtons rule={r} onEdit={onEdit} onDelete={onDelete} />
-          </li>
-        ))}
-      </ul>
+      {shown.length > 0 && (
+        <table className="data-table">
+          <thead>
+            <tr>
+              <th>Match</th>
+              <th>Pattern</th>
+              <th>Level</th>
+              <th>Shown as</th>
+              <th>Time kept</th>
+              <th />
+            </tr>
+          </thead>
+          <tbody>
+            {shown.map((r) => (
+              <RuleRow
+                key={r.id}
+                rule={r}
+                onEdit={onEdit}
+                onDelete={onDelete}
+              />
+            ))}
+          </tbody>
+        </table>
+      )}
     </section>
   );
 }
@@ -89,9 +117,11 @@ export function NeverRecordedCard(props: {
   const apps = rules.filter(neverRecorded);
   return (
     <section className="card settings-card" aria-label="Apps never recorded">
-      <div className="privacy-head">
+      <div className="table-head">
         <h2>Apps never recorded</h2>
+        <span className="grow" />
         <button type="button" className="control" onClick={onAdd}>
+          {icons.plus}
           Add app
         </button>
       </div>
@@ -99,18 +129,18 @@ export function NeverRecordedCard(props: {
       <ul className="privacy-list">
         {apps.map((r) => (
           <li key={r.id}>
-            <span className="privacy-pattern">{r.pattern}</span>
-            <span className="settings-hint">{detail(r)}</span>
-            <button
-              type="button"
-              className="control"
-              aria-label={`Delete ${r.pattern}`}
+            <SiteTile tile={letterTile(r.pattern)} />
+            <span className="privacy-pattern mono">{r.pattern}</span>
+            <span className="settings-hint">
+              {r.record_duration ? "kept as Private time" : "no trace"}
+            </span>
+            <IconButton
+              label={`Delete ${r.pattern}`}
+              icon={icons.trash}
               onClick={() => {
                 onDelete(r);
               }}
-            >
-              Delete
-            </button>
+            />
           </li>
         ))}
       </ul>

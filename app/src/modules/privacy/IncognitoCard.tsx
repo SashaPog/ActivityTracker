@@ -22,22 +22,24 @@ export function IncognitoCard() {
   return (
     <section className="card settings-card" aria-label="Incognito windows">
       <h2>Incognito windows</h2>
-      {MODES.map(([mode, label, hint]) => (
-        <label className="settings-row" key={mode}>
-          <input
-            type="radio"
-            name="incognito"
-            checked={value?.["privacy.incognito"] === mode}
-            onChange={() => {
-              choose(mode);
-            }}
-          />
-          <span>
-            <span className="settings-label">{label}</span>
-            <span className="settings-hint">{hint}</span>
-          </span>
-        </label>
-      ))}
+      <div className="privacy-modes">
+        {MODES.map(([mode, label, hint]) => (
+          <label className="framed privacy-mode" key={mode}>
+            <input
+              type="radio"
+              name="incognito"
+              checked={value?.["privacy.incognito"] === mode}
+              onChange={() => {
+                choose(mode);
+              }}
+            />
+            <span>
+              <span className="settings-label">{label}</span>
+              <span className="settings-hint">{hint}</span>
+            </span>
+          </label>
+        ))}
+      </div>
       {error && <p className="error">{error}</p>}
     </section>
   );

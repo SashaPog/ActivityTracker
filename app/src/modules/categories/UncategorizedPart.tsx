@@ -32,7 +32,7 @@ function AssignBar(props: {
   const { page, checked, show } = props;
   const [category, setCategory] = useState<number | null>(null);
   return (
-    <div className="settings-inline">
+    <div className="settings-inline cats-assign">
       <CategorySelect
         label="Category"
         value={category}
@@ -42,7 +42,7 @@ function AssignBar(props: {
       />
       <button
         type="button"
-        className="control"
+        className="control primary"
         disabled={category === null || checked.length === 0}
         onClick={() => {
           if (category !== null) show(assignment(checked, category));
@@ -70,7 +70,7 @@ function Entries(props: {
   const { title, entries, page, show, picked, onCheck } = props;
   if (entries.length === 0) return null;
   return (
-    <div className="cats-group">
+    <div className="cats-kind">
       <h3>
         {title} ({entries.length})
       </h3>
@@ -117,8 +117,12 @@ export function UncategorizedPart(props: {
   };
   return (
     <section className="card settings-card" aria-label="Uncategorized">
-      <h2>Uncategorized</h2>
-      <p className="settings-note">All days, the most time first.</p>
+      <div className="table-head">
+        <h2>Uncategorized</h2>
+        <span className="settings-hint">All days, the most time first.</span>
+        <span className="grow" />
+        <AssignBar page={page} checked={checked} show={show} />
+      </div>
       <input
         type="search"
         className="control"
@@ -129,7 +133,6 @@ export function UncategorizedPart(props: {
           setText(e.target.value);
         }}
       />
-      <AssignBar page={page} checked={checked} show={show} />
       {value?.length === 0 && <p>Everything has a category.</p>}
       {KINDS.map(([kind, title]) => (
         <Entries

@@ -14,8 +14,33 @@ const EDIT_PARTS: [Part, string][] = [
   ["uncategorized", "Uncategorized"],
 ];
 
-/** "Overview" or "Edit", and in Edit which of its parts. */
-function Tabs({ part, onPart }: { part: Part; onPart: (part: Part) => void }) {
+type TabsProps = { part: Part; onPart: (part: Part) => void };
+
+/** Which part of "Edit" is shown. */
+function EditTabs({ part, onPart }: TabsProps) {
+  if (part === "overview") return null;
+  return (
+    <div className="cats-subtabs">
+      <div className="segmented" role="group" aria-label="Edit">
+        {EDIT_PARTS.map(([key, label]) => (
+          <button
+            key={key}
+            type="button"
+            aria-pressed={key === part}
+            onClick={() => {
+              onPart(key);
+            }}
+          >
+            {label}
+          </button>
+        ))}
+      </div>
+    </div>
+  );
+}
+
+/** "Overview" or "Edit". */
+function Tabs({ part, onPart }: TabsProps) {
   const editing = part !== "overview";
   const tabs: [boolean, string, Part][] = [
     [!editing, "Overview", "overview"],
@@ -37,22 +62,6 @@ function Tabs({ part, onPart }: { part: Part; onPart: (part: Part) => void }) {
           </button>
         ))}
       </div>
-      {editing && (
-        <div className="segmented" role="group" aria-label="Edit">
-          {EDIT_PARTS.map(([key, label]) => (
-            <button
-              key={key}
-              type="button"
-              aria-pressed={key === part}
-              onClick={() => {
-                onPart(key);
-              }}
-            >
-              {label}
-            </button>
-          ))}
-        </div>
-      )}
     </div>
   );
 }
@@ -83,9 +92,19 @@ export function CategoriesHeader(props: {
               />
             </div>
           )}
+          {!range && (
+            <div className="topbar-sub">
+              A category is a folder for your time; a rule decides what goes
+              into it.
+            </div>
+          )}
           {error && <p className="error">{error}</p>}
         </div>
-        <div className="topbar-controls">
+        <div
+          className={
+            range ? "topbar-controls" : "topbar-controls cats-controls"
+          }
+        >
           {range && <RangePicker {...range} />}
           {canUndo && (
             <button
@@ -101,6 +120,7 @@ export function CategoriesHeader(props: {
         </div>
       </header>
       <Tabs part={part} onPart={onPart} />
+      <EditTabs part={part} onPart={onPart} />
     </>
   );
 }

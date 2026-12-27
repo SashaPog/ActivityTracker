@@ -116,17 +116,6 @@ input.cats-name {
   font-size: var(--font-size-number);
 }
 
-.cats-day {
-  min-width: 10em;
-}
-
-.cats-bar {
-  display: block;
-  height: var(--space-2);
-  border-radius: var(--radius-pill);
-  background: var(--track-strong);
-}
-
 .cats-share {
   display: flex;
   flex-direction: column;
@@ -218,11 +207,7 @@ input.cats-name {
   list-style: none;
 }
 
-.cats-explain {
-  padding: var(--space-3) var(--space-6) 0;
-}
-
-/* One category, or one kind of entry: framed, with its color at the side. */
+/* One category: framed, with its color at the side. */
 .cats-group {
   padding: var(--space-2) var(--space-3);
   border: 1px solid var(--border);
@@ -255,38 +240,6 @@ input.cats-name {
 
 .cats-sentence:empty {
   display: none;
-}
-
-/* "Overview" and "Edit": words with a line under the chosen one. */
-.cats-tabs {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
-  gap: var(--space-3);
-  padding: 0 var(--space-6);
-  border-bottom: 1px solid var(--border);
-}
-
-.cats-tab-row {
-  display: flex;
-  gap: var(--space-4);
-}
-
-.cats-tab-row button {
-  padding: var(--space-3) var(--space-3);
-  border: 0;
-  border-bottom: 2px solid transparent;
-  background: none;
-  color: var(--muted);
-  font: inherit;
-  font-weight: 500;
-  cursor: pointer;
-}
-
-.cats-tab-row button[aria-pressed="true"] {
-  border-bottom-color: var(--accent);
-  color: var(--text);
 }
 
 .cats-share-line {
@@ -383,4 +336,14 @@ input.cats-name {
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
+}
+
+.cats-add svg {
+  margin-inline-end: var(--space-2);
+}
+
+/* A week: each day is named under its column. */
+.cats-each span {
+  flex: 1;
+  text-align: center;
 }

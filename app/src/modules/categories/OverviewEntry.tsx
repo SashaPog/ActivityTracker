@@ -1,21 +1,14 @@
 import { useState } from "react";
 import type { CategoriesPage, CategoryEntry } from "../../api";
 import { formatDuration } from "../../format";
-import { letterTile, siteTile, type Tile } from "../../site/badge";
 import { SiteTile } from "../../site/SiteTile";
 import type { Open } from "./CategoryDialogs";
-import { ruleFor } from "./entries";
+import { ruleFor, tileOf } from "./entries";
 import { moveDraft } from "./overview";
 import { ruleCondition, toDraft } from "./rules";
 
 /** Most pages or titles listed under an entry. */
 const PAGES = 20;
-
-function tileOf(entry: CategoryEntry): Tile {
-  if (entry.kind === "site") return siteTile(entry.name);
-  if (entry.kind === "private") return { kind: "private" };
-  return letterTile(entry.name);
-}
 
 /** Why an entry is where it is: its rules, each of which can be edited. */
 function Why(props: {

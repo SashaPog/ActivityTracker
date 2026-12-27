@@ -1,7 +1,9 @@
 import { useState, type ReactNode } from "react";
 import type { CategoriesPage, CategoryEntry, CategoryPage } from "../../api";
 import { formatDuration } from "../../format";
-import { dragged, ruleFor, type Picked } from "./entries";
+import { SiteTile } from "../../site/SiteTile";
+import { Tag } from "../../shell/Tag";
+import { dragged, ruleFor, tileOf, type Picked } from "./entries";
 import { categoryName } from "./tree";
 
 /** Most pages of a site that are listed under it. */
@@ -55,18 +57,19 @@ export function EntryRow(props: {
     <li>
       <div className="cats-row" {...dragged(ruleFor(entry))}>
         {lead}
+        <SiteTile tile={tileOf(entry)} />
         <button
           type="button"
-          className="control cats-name"
+          className="cats-entry-name cats-name"
           onClick={() => {
             onPick(ruleFor(entry));
           }}
         >
           {entry.name}
         </button>
-        <span className="settings-hint">
-          {categoryName(page.categories, entry.category)}
-        </span>
+        {entry.category !== null && (
+          <Tag>{categoryName(page.categories, entry.category)}</Tag>
+        )}
         <span className="cats-time">{formatDuration(entry.ms)}</span>
         {pages.length > 0 && (
           <button

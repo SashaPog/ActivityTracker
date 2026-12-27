@@ -1,6 +1,7 @@
 import { pinSetDetailed, type PinStatus } from "../../api";
 import { useSave } from "../../settings/pageState";
 import { SwitchRow } from "../../settings/SwitchRow";
+import { icons } from "../../shell/icons";
 
 /** What the screen is asked to do about the PIN. */
 export type PinStep = "set" | "remove" | "reset";
@@ -26,7 +27,7 @@ export function PinCard(props: {
   if (!status.has_pin)
     return (
       <section className="card settings-card" aria-label="PIN">
-        <h2>PIN</h2>
+        <h2 className="privacy-title">{icons.privacy}PIN</h2>
         <p className="settings-warning">
           No PIN is set: anyone at this PC can open these rules and see Hidden
           time.
@@ -36,7 +37,7 @@ export function PinCard(props: {
     );
   return (
     <section className="card settings-card" aria-label="PIN">
-      <h2>PIN</h2>
+      <h2 className="privacy-title">{icons.privacy}PIN</h2>
       <div className="settings-inline">
         {button("set", "Change PIN")}
         {button("remove", "Remove PIN")}
@@ -58,7 +59,10 @@ export function PinCard(props: {
 export function ThreatModel() {
   return (
     <details className="card settings-card privacy-threat">
-      <summary>What this protects, and what not</summary>
+      <summary>
+        {icons.shield}
+        What this protects, and what not
+      </summary>
       <p>
         It protects against someone browsing this dashboard on this PC while a
         PIN is set.

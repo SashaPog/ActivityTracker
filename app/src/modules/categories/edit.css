@@ -1,0 +1,134 @@
+/* The tabs of the categories screen and what "Edit" shows. */
+
+/* "Overview" and "Edit": words with a line under the chosen one. */
+.cats-tabs {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+  padding: 0 var(--space-6);
+  border-bottom: 1px solid var(--border);
+}
+
+.cats-tab-row {
+  display: flex;
+  gap: var(--space-4);
+}
+
+.cats-tab-row button {
+  padding: var(--space-3) var(--space-3);
+  border: 0;
+  border-bottom: 2px solid transparent;
+  background: none;
+  color: var(--muted);
+  font: inherit;
+  font-weight: 500;
+  cursor: pointer;
+}
+
+.cats-tab-row button[aria-pressed="true"] {
+  border-bottom-color: var(--accent);
+  color: var(--text);
+}
+
+.cats-subtabs {
+  display: flex;
+  padding: var(--space-3) var(--space-6);
+  border-bottom: 1px solid var(--border);
+}
+
+/* The tree on the left; what is dragged onto it, and the levels, beside. */
+.cats-layout {
+  display: grid;
+  grid-template-columns: minmax(0, 4fr) minmax(0, 3fr);
+  align-items: start;
+}
+
+.cats-layout > div {
+  border-inline-start: 1px solid var(--border);
+}
+
+@media (max-width: 1099px) {
+  .cats-layout {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .cats-layout > div {
+    border-inline-start: 0;
+  }
+}
+
+.cats-node {
+  flex-wrap: nowrap;
+}
+
+.cats-node .cats-name {
+  min-width: 0;
+}
+
+.cats-handle {
+  display: flex;
+  color: var(--faint);
+  cursor: grab;
+}
+
+.cats-node .cats-time {
+  min-width: 7em;
+  text-align: end;
+}
+
+.cats-menu {
+  position: relative;
+  display: flex;
+}
+
+.cats-menu-list {
+  position: absolute;
+  z-index: 1;
+  inset-block-start: 100%;
+  inset-inline-end: 0;
+  display: flex;
+  flex-direction: column;
+  padding: var(--space-1);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-control);
+  background: var(--raised);
+  white-space: nowrap;
+}
+
+.cats-entry-name {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: start;
+  cursor: pointer;
+}
+
+.cats-sets {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+
+.cats-kind h3 {
+  margin: var(--space-2) 0;
+  color: var(--muted);
+  font-size: var(--font-size-label);
+  font-weight: 500;
+}
+
+.cats-assign label {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  gap: var(--space-3);
+}
+
+/* With no range to choose, what is left stands at the far end. */
+.topbar-controls.cats-controls {
+  justify-content: flex-end;
+  margin-inline-start: auto;
+}

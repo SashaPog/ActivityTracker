@@ -72,6 +72,7 @@
 
   /* Type */
   --font-body: "Inter Variable", "Segoe UI", system-ui, sans-serif;
+  --font-mono: ui-monospace, "Cascadia Mono", Consolas, monospace;
   --font-display: "Space Grotesk Variable", "Segoe UI", system-ui, sans-serif;
   --font-size-tiny: 9px; /* small site tile letter */
   --font-size-micro: 11px; /* overlay state badge, site tile letter */

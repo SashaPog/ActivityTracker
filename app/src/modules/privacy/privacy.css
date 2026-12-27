@@ -1,13 +1,5 @@
 /* The privacy screen. */
 
-.privacy-head {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
-  gap: var(--space-3);
-}
-
 .privacy-list,
 .privacy-found {
   display: flex;
@@ -37,15 +29,6 @@
   overflow-wrap: anywhere;
 }
 
-input.privacy-pattern {
-  justify-content: flex-start;
-}
-
-.privacy-buttons {
-  display: flex;
-  gap: var(--space-1);
-}
-
 .privacy-found .control {
   width: 100%;
   justify-content: flex-start;
@@ -58,6 +41,10 @@ input.privacy-pattern {
 }
 
 .privacy-threat summary {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  font-weight: 500;
   cursor: pointer;
 }
 
@@ -92,4 +79,60 @@ input.privacy-pattern {
 .privacy-lock {
   display: flex;
   color: var(--now);
+}
+
+.topbar-controls.privacy-unlocked {
+  justify-content: flex-end;
+  margin-inline-start: auto;
+}
+
+/* Two by two, parted by lines. */
+.privacy-pair {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+.privacy-pair > * + * {
+  border-inline-start: 1px solid var(--border);
+}
+
+@media (max-width: 1099px) {
+  .privacy-pair {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .privacy-pair > * + * {
+    border-inline-start: 0;
+  }
+}
+
+.privacy-alias {
+  flex: 1;
+  min-width: 8em;
+  max-width: 260px;
+  justify-content: flex-start;
+}
+
+.privacy-title {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+}
+
+.privacy-modes {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+  gap: var(--space-3);
+}
+
+.privacy-mode {
+  flex-direction: row;
+  align-items: flex-start;
+  gap: var(--space-3);
+  cursor: pointer;
+}
+
+.privacy-mode:has(:checked) {
+  border-color: var(--accent);
+  background: var(--picked);
 }

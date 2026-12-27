@@ -76,7 +76,8 @@ describe("CategoriesScreen", () => {
   it("asks where the time goes and shows what moves before deleting", async () => {
     render(<CategoriesScreen />);
     await openTree();
-    fireEvent.click(await screen.findByLabelText("Delete Programming"));
+    fireEvent.click(await screen.findByLabelText("Programming options"));
+    fireEvent.click(screen.getByText("Delete…"));
     expect(mocks.categoriesChange).not.toHaveBeenCalled();
     await screen.findByText(/Programming \(Focus work\) → Work/);
     fireEvent.click(screen.getByText("Delete", { selector: "[type=submit]" }));
@@ -90,7 +91,8 @@ describe("CategoriesScreen", () => {
   it("adds a category inside another, and renames a level", async () => {
     render(<CategoriesScreen />);
     await openTree();
-    fireEvent.click(await screen.findByLabelText("Add inside Work"));
+    fireEvent.click(await screen.findByLabelText("Work options"));
+    fireEvent.click(screen.getByText("Add inside"));
     fireEvent.change(screen.getByLabelText("Name"), {
       target: { value: "Writing" },
     });

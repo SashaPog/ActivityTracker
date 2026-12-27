@@ -122,8 +122,9 @@ describe("PrivacyScreen", () => {
     const { ApiError } = await import("../../api");
     mocks.privateModeSet.mockRejectedValue(new ApiError("pin_required", "no"));
     render(<PrivacyScreen />);
-    const box =
-      await screen.findByLabelText<HTMLInputElement>(/Private mode is on/);
+    const box = await screen.findByRole<HTMLInputElement>("checkbox", {
+      name: /Private mode/,
+    });
     await vi.waitFor(() => {
       expect(box.checked).toBe(true);
     });

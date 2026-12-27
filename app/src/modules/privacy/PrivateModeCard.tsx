@@ -31,9 +31,8 @@ export function PrivateModeCard() {
   const shown = failed ?? error;
   return (
     <section className="card settings-card" aria-label="Private mode">
-      <h2>Private mode</h2>
       <SwitchRow
-        label="Private mode is on"
+        label={<h2>Private mode</h2>}
         hint="Everything from now on is recorded as “Private time” only, also what plays in the background."
         checked={value === true}
         onChange={set}

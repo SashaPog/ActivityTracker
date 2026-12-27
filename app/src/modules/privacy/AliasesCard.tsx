@@ -1,5 +1,7 @@
 import { aliasDelete, aliasRename, type Alias } from "../../api";
 import { useSave } from "../../settings/pageState";
+import { IconButton } from "../../shell/IconButton";
+import { icons } from "../../shell/icons";
 import { AliasCategory, useAliasCategories } from "./AliasCategory";
 
 /** One alias: its name is changed in place. */
@@ -15,7 +17,7 @@ function AliasRow(props: {
   return (
     <li>
       <input
-        className="control privacy-pattern"
+        className="control privacy-alias"
         aria-label={`Name of ${alias.name}`}
         defaultValue={alias.name}
         maxLength={100}
@@ -29,16 +31,13 @@ function AliasRow(props: {
       {categories && (
         <AliasCategory id={alias.id} name={alias.name} page={categories} />
       )}
-      <button
-        type="button"
-        className="control"
-        aria-label={`Delete ${alias.name}`}
+      <IconButton
+        label={`Delete ${alias.name}`}
+        icon={icons.trash}
         onClick={() => {
           save(aliasDelete(alias.id));
         }}
-      >
-        Delete
-      </button>
+      />
     </li>
   );
 }

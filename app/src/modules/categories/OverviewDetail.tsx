@@ -1,6 +1,7 @@
 import type { CSSProperties } from "react";
 import type { CategoriesOverview, CategoriesPage } from "../../api";
 import { formatDuration } from "../../format";
+import { icons } from "../../shell/icons";
 import type { Open } from "./CategoryDialogs";
 import { byKind, cards, groups, type CardKey, type Group } from "./overview";
 import { OverviewEntry } from "./OverviewEntry";
@@ -71,11 +72,12 @@ export function OverviewDetail(props: {
         {typeof of === "number" && (
           <button
             type="button"
-            className="control primary"
+            className="control primary cats-add"
             onClick={() => {
               show({ box: "rule", start: { ...NEW_RULE, category: of } });
             }}
           >
+            {icons.plus}
             Add rule
           </button>
         )}
@@ -88,7 +90,11 @@ export function OverviewDetail(props: {
       {groups(page, overview, of).map((group) => (
         <GroupBox key={group.id} group={group} page={page} show={show} />
       ))}
-      <PerDay days={overview.days} of={of} />
+      <PerDay
+        days={overview.days}
+        of={of}
+        color={card.color ?? "var(--track-strong)"}
+      />
     </section>
   );
 }

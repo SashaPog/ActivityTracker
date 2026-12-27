@@ -1,3 +1,4 @@
+import { letterTile, siteTile, type Tile } from "../../site/badge";
 import type { CategoryEntry, CategoryRuleDraft } from "../../api";
 
 /** What a pick or a drop of an entry fills in. */
@@ -22,4 +23,11 @@ export function dragged(picked: Picked) {
       e.dataTransfer.setData(DRAGGED_ENTRY, JSON.stringify(picked));
     },
   };
+}
+
+/** An entry's badge. */
+export function tileOf(entry: CategoryEntry): Tile {
+  if (entry.kind === "site") return siteTile(entry.name);
+  if (entry.kind === "private") return { kind: "private" };
+  return letterTile(entry.name);
 }

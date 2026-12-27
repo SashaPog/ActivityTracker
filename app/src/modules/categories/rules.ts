@@ -6,7 +6,7 @@ import type {
 } from "../../api";
 import { categoryName } from "./tree";
 
-const MATCH_LABELS: Record<CategoryMatch, string> = {
+export const MATCH_LABELS: Record<CategoryMatch, string> = {
   app: "App",
   domain: "Site",
   url_prefix: "Address starts with",

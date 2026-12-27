@@ -1,7 +1,12 @@
 import { useState, type DragEvent } from "react";
 import type { CategoriesPage, Category } from "../../api";
+import { formatDuration } from "../../format";
+import { icons } from "../../shell/icons";
+import { Tag } from "../../shell/Tag";
 import { DRAGGED_ENTRY, type Picked } from "./entries";
+import { RowMenu } from "./RowMenu";
 import { canMove, placed } from "./tree";
+import { useWeekTimes } from "./useWeekTimes";
 
 export interface TreeActions {
   onAdd: (parent: number | null) => void;
@@ -65,55 +70,51 @@ function Row(props: {
   depth: number;
   page: CategoriesPage;
   actions: TreeActions;
+  ms: number;
 }) {
-  const { category, depth, page, actions } = props;
+  const { category, depth, page, actions, ms } = props;
   const into = useDrop(page.categories, actions, category.id);
-  const { name } = category;
+  const { name, id, productivity } = category;
   return (
     <li
-      className="cats-row"
-      style={{ paddingLeft: `calc(${String(depth)} * var(--space-7))` }}
+      className="cats-row cats-node"
+      style={{ paddingLeft: `calc(${String(depth)} * var(--space-6))` }}
       draggable
       onDragStart={(e) => {
-        e.dataTransfer.setData(DRAGGED, String(category.id));
+        e.dataTransfer.setData(DRAGGED, String(id));
       }}
       {...into}
     >
+      <span className="cats-handle">{icons.drag}</span>
       <i className="cats-swatch" style={{ background: category.color }} />
       <span className="cats-name">{name}</span>
-      <span className="settings-hint">
-        {page.levels[category.productivity]}
-      </span>
-      <button
-        type="button"
-        className="control"
-        aria-label={`Add inside ${name}`}
-        onClick={() => {
-          actions.onAdd(category.id);
-        }}
-      >
-        Add
-      </button>
-      <button
-        type="button"
-        className="control"
-        aria-label={`Edit ${name}`}
-        onClick={() => {
-          actions.onEdit(category);
-        }}
-      >
-        Edit
-      </button>
-      <button
-        type="button"
-        className="control"
-        aria-label={`Delete ${name}`}
-        onClick={() => {
-          actions.onDelete(category);
-        }}
-      >
-        Delete
-      </button>
+      <Tag color={`var(--level-${String(productivity)})`}>
+        {page.levels[productivity]}
+      </Tag>
+      <span className="cats-time">{formatDuration(ms)}</span>
+      <RowMenu
+        label={`${name} options`}
+        items={[
+          [
+            "Add inside",
+            () => {
+              actions.onAdd(id);
+            },
+          ],
+          [
+            "Edit",
+            () => {
+              actions.onEdit(category);
+            },
+          ],
+          [
+            "Delete…",
+            () => {
+              actions.onDelete(category);
+            },
+          ],
+        ]}
+      />
     </li>
   );
 }
@@ -126,28 +127,30 @@ export function CategoryTree({
   actions: TreeActions;
 }) {
   const top = useDrop(page.categories, actions, null);
+  const times = useWeekTimes(page);
   return (
     <section className="card settings-card" aria-label="Categories">
-      <div className="cats-head">
+      <div className="table-head cats-head">
         <h2 {...top}>Categories</h2>
-        <span className="settings-inline">
-          <button
-            type="button"
-            className="control"
-            onClick={actions.onDefaultColors}
-          >
-            Default colors
-          </button>
-          <button
-            type="button"
-            className="control"
-            onClick={() => {
-              actions.onAdd(null);
-            }}
-          >
-            New category
-          </button>
-        </span>
+        <span className="settings-hint">time this week</span>
+        <span className="grow" />
+        <button
+          type="button"
+          className="control"
+          onClick={actions.onDefaultColors}
+        >
+          Default colors
+        </button>
+        <button
+          type="button"
+          className="control"
+          onClick={() => {
+            actions.onAdd(null);
+          }}
+        >
+          {icons.plus}
+          New category
+        </button>
       </div>
       <ul className="cats-list">
         {placed(page.categories).map(({ category, depth }) => (
@@ -157,12 +160,14 @@ export function CategoryTree({
             depth={depth}
             page={page}
             actions={actions}
+            ms={times.get(category.id) ?? 0}
           />
         ))}
       </ul>
       <p className="settings-note">
         Drag a category onto another to move it inside, or onto the heading to
-        put it at the top level.
+        put it at the top level. Drop an app or a site from the right to make a
+        rule.
       </p>
     </section>
   );

@@ -111,6 +111,44 @@ export const icons = {
       <path d="M8 21h8" />
     </Icon>
   ),
+  plus: (
+    <Icon size={15}>
+      <path d="M12 5v14M5 12h14" />
+    </Icon>
+  ),
+  edit: (
+    <Icon size={15}>
+      <path d="M4 20h4L19 9l-4-4L4 16zM14 6l4 4" />
+    </Icon>
+  ),
+  trash: (
+    <Icon size={15}>
+      <path d="M5 7h14M10 7V4h4v3M7 7l1 13h8l1-13" />
+    </Icon>
+  ),
+  drag: (
+    <Icon size={14}>
+      <path
+        d="M9 6h.01M15 6h.01M9 12h.01M15 12h.01M9 18h.01M15 18h.01"
+        strokeLinecap="round"
+        strokeWidth="3"
+      />
+    </Icon>
+  ),
+  dots: (
+    <Icon size={16}>
+      <path
+        d="M5 12h.01M12 12h.01M19 12h.01"
+        strokeLinecap="round"
+        strokeWidth="3"
+      />
+    </Icon>
+  ),
+  shield: (
+    <Icon size={16}>
+      <path d="M12 3l8 3v6c0 5-4 8-8 9-4-1-8-4-8-9V6z" />
+    </Icon>
+  ),
   prev: (
     <Icon size={16}>
       <path d="M15 5l-7 7 7 7" />

@@ -25,6 +25,10 @@ export function LevelsCard({
       <ol className="cats-list">
         {levels.map((name, level) => (
           <li key={`${String(level)} ${name}`} className="cats-row">
+            <i
+              className="cats-swatch"
+              style={{ background: `var(--level-${String(level)})` }}
+            />
             <input
               className="control cats-name"
               aria-label={`Name of level ${String(level + 1)}`}

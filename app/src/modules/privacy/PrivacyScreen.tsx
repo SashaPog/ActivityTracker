@@ -2,6 +2,7 @@ import { useState } from "react";
 import { pinLock, type PinStatus, type PrivacyPage } from "../../api";
 import "../../settings/settings.css";
 import { icons } from "../../shell/icons";
+import { Tag } from "../../shell/Tag";
 import { AliasesCard } from "./AliasesCard";
 import { IncognitoCard } from "./IncognitoCard";
 import { PinCard, ThreatModel } from "./PinCard";
@@ -85,24 +86,28 @@ function Unlocked(props: {
           show({ box: "delete", rule });
         }}
       />
-      <NeverRecordedCard
-        rules={page.rules}
-        onAdd={() => {
-          addRule(show, { ...NEW_RULE, match_type: "app", level: "ignore" });
-        }}
-        onDelete={(rule) => {
-          show({ box: "delete", rule });
-        }}
-      />
-      <AliasesCard aliases={page.aliases} onChanged={reload} />
-      <IncognitoCard />
-      <PinCard
-        status={pin}
-        onStep={(box) => {
-          show({ box });
-        }}
-        onChanged={reload}
-      />
+      <div className="privacy-pair">
+        <AliasesCard aliases={page.aliases} onChanged={reload} />
+        <NeverRecordedCard
+          rules={page.rules}
+          onAdd={() => {
+            addRule(show, { ...NEW_RULE, match_type: "app", level: "ignore" });
+          }}
+          onDelete={(rule) => {
+            show({ box: "delete", rule });
+          }}
+        />
+      </div>
+      <div className="privacy-pair">
+        <IncognitoCard />
+        <PinCard
+          status={pin}
+          onStep={(box) => {
+            show({ box });
+          }}
+          onChanged={reload}
+        />
+      </div>
     </>
   );
 }
@@ -115,8 +120,8 @@ function Header({ pin, onLock }: { pin: PinStatus; onLock: () => void }) {
         <div className="topbar-sub">Rules apply before anything is stored</div>
       </div>
       {pin.has_pin && pin.unlocked && (
-        <div className="topbar-controls">
-          <span className="settings-hint">Unlocked for 5 min without use</span>
+        <div className="topbar-controls privacy-unlocked">
+          <Tag>Unlocked · locks after 5 min without use</Tag>
           <button type="button" className="control" onClick={onLock}>
             Lock now
           </button>

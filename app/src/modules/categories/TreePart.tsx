@@ -33,45 +33,49 @@ export function TreePart(props: {
   return (
     <>
       {error && <p className="error">{error}</p>}
-      <CategoryTree
-        page={page}
-        actions={{
-          onAdd: (parent) => {
-            show(newCategory(page, parent));
-          },
-          onDefaultColors: () => {
-            save(categoriesChange({ kind: "reset_colors" }), reload);
-          },
-          onEdit: (c) => {
-            show({ box: "category", id: c.id, start: c });
-          },
-          onDelete: (category) => {
-            show({ box: "delete", category });
-          },
-          onDropRule: (picked, category) => {
-            const start = { ...NEW_RULE, ...picked, category };
-            show({ box: "rule", start });
-          },
-          onMove: (id, parent) => {
-            save(
-              categoriesChange({
-                kind: "move_category",
-                id,
-                parent,
-                index: 0,
-              }),
-              reload,
-            );
-          },
-        }}
-      />
-      <DragSources
-        page={page}
-        onPick={(picked) => {
-          show({ box: "rule", start: { ...NEW_RULE, ...picked } });
-        }}
-      />
-      <LevelsCard levels={page.levels} onChanged={reload} />
+      <div className="cats-layout">
+        <CategoryTree
+          page={page}
+          actions={{
+            onAdd: (parent) => {
+              show(newCategory(page, parent));
+            },
+            onDefaultColors: () => {
+              save(categoriesChange({ kind: "reset_colors" }), reload);
+            },
+            onEdit: (c) => {
+              show({ box: "category", id: c.id, start: c });
+            },
+            onDelete: (category) => {
+              show({ box: "delete", category });
+            },
+            onDropRule: (picked, category) => {
+              const start = { ...NEW_RULE, ...picked, category };
+              show({ box: "rule", start });
+            },
+            onMove: (id, parent) => {
+              save(
+                categoriesChange({
+                  kind: "move_category",
+                  id,
+                  parent,
+                  index: 0,
+                }),
+                reload,
+              );
+            },
+          }}
+        />
+        <div>
+          <DragSources
+            page={page}
+            onPick={(picked) => {
+              show({ box: "rule", start: { ...NEW_RULE, ...picked } });
+            }}
+          />
+          <LevelsCard levels={page.levels} onChanged={reload} />
+        </div>
+      </div>
     </>
   );
 }

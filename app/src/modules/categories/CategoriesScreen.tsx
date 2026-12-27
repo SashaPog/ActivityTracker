@@ -1,6 +1,7 @@
 import { useState } from "react";
 import "../../settings/settings.css";
 import "./categories.css";
+import "./edit.css";
 import type { CategoriesPage } from "../../api";
 import { CategoriesHeader, type Part } from "./CategoriesHeader";
 import { CategoryDialogs, type Open } from "./CategoryDialogs";
@@ -50,10 +51,6 @@ export function CategoriesScreen() {
         onUndone={reload}
       />
       {error && <p className="error">{error}</p>}
-      <p className="settings-note cats-explain">
-        A category is a folder for your time; a rule decides what goes into it.
-        Add rules under Edit → Rules, or with “Move…” next to an app or site.
-      </p>
       <PartView part={part} page={page} show={setOpen} reload={reload} />
       {open && (
         <CategoryDialogs
