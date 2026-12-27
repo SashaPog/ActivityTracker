@@ -811,7 +811,7 @@ Checked against the new architecture in R.9. It starts after phase 6; its design
   - [x] Privacy, Settings, sidebar: the header line, the lock beside the locked rules, switches instead of check boxes, Look first, the Pause button. Left out: a lock beside "Privacy" in the menu and "Unlock" in the header (the lock section has "Enter PIN").
   - Owner's check (Dec 27), the dashboard:
   - [x] 1 and 9: the categories donut and list show the 6 largest, the rest as "Other" with a link to Categories; the name inside the donut fits.
-  - [ ] 2: app tiles get colors (also in the design): done. Lines between the blocks: not reproduced yet (owner: not critical).
+  - [x] 2: app tiles get colors (also in the design); broken lines between blocks: GPU rasterization turned off for every window (owner confirmed, Dec 27).
   - [x] 3: the "Game sessions" card goes; a game's row in the Games block opens to its sessions.
   - [x] 4: focus sessions as the design: category squares, its title size; the same titles for switching.
   - [x] 4b: a week or month of focus sessions as the design (facts, upright bars, "Longest three").

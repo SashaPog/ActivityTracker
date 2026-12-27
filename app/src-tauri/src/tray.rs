@@ -7,6 +7,7 @@
 //! tracking is paused the icon is grey with a pause badge, the tooltip says
 //! so and Resume is enabled (task 3.7).
 
+use crate::webview::BROWSER_ARGS;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::thread;
 
@@ -228,7 +229,9 @@ pub fn open_dashboard(app: &AppHandle) {
         tracing::error!("no dashboard window in the config");
         return;
     };
-    match WebviewWindowBuilder::from_config(app, config).and_then(WebviewWindowBuilder::build) {
+    let builder = WebviewWindowBuilder::from_config(app, config)
+        .map(|b| b.additional_browser_args(BROWSER_ARGS));
+    match builder.and_then(WebviewWindowBuilder::build) {
         Ok(window) => {
             let _ = window.set_focus();
             tracing::info!("dashboard opened");

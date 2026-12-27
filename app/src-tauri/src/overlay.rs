@@ -10,6 +10,7 @@
 //! change state and wake that thread, so window creation never runs on the
 //! event loop.
 
+use crate::webview::BROWSER_ARGS;
 use std::collections::{HashMap, HashSet};
 use std::sync::mpsc::Sender;
 use std::sync::{Mutex, MutexGuard};
@@ -137,6 +138,7 @@ pub fn shortcut_plugin() -> tauri::plugin::TauriPlugin<tauri::Wry> {
 
 fn create(app: &AppHandle, label: &'static str, p: Placement) -> tauri::Result<WebviewWindow> {
     let w = WebviewWindowBuilder::new(app, label, WebviewUrl::App("overlay.html".into()))
+        .additional_browser_args(BROWSER_ARGS)
         .title("Activity Tracker overlay")
         .transparent(true)
         .decorations(false)

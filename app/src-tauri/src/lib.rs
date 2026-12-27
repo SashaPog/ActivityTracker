@@ -25,6 +25,7 @@ mod tracking;
 mod tray;
 #[cfg(test)]
 mod ts_types;
+mod webview;
 mod widget;
 
 use tauri::{Manager, RunEvent, WindowEvent};

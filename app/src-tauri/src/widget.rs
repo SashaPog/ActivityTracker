@@ -2,6 +2,7 @@
 //! today at a glance. It has two commands of its own, is opened from the tray
 //! menu, and is destroyed when it loses the focus.
 
+use crate::webview::BROWSER_ARGS;
 use std::sync::Arc;
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::thread;
@@ -121,6 +122,7 @@ fn corner(app: &AppHandle) -> Option<PhysicalPosition<i32>> {
 
 fn create(app: &AppHandle) -> tauri::Result<()> {
     let window = WebviewWindowBuilder::new(app, LABEL, WebviewUrl::App("widget.html".into()))
+        .additional_browser_args(BROWSER_ARGS)
         .title("Activity Tracker widget")
         .inner_size(WIDTH, HEIGHT)
         .decorations(false)
