@@ -42,29 +42,26 @@ Four bytes for the number, the smallest one first. It is the format that browser
 
 ## A stage, line by line
 
-The shorter of the two says: "a video plays in a tab that can be seen".
+The end of the browser's stage says: "a video plays in the window in front".
 
 `crates/tracker-browser/src/stage.rs`:
 
 ```rust
-impl Stage for VideoStage {
-    fn run<'a>(&mut self, hb: &'a Heartbeat, draft: &mut Draft<'a>) {
-        if hb.modules.contains(ModuleId::Video) && self.0.lock().video_playing(hb.ts_ms) {
+        let video = hb.modules.contains(ModuleId::Video)
+            && front.is_some_and(|w| self.video_in_front(&tabs, w, front_tab, hb.ts_ms));
+        if video {
             draft.signals |= PassiveReason::VIDEO;
         }
-    }
-}
 ```
 
-- `impl Stage for VideoStage`: this type keeps the promise `Stage`.
-- `self.0` is the shared memory of tabs. `lock()` makes sure nobody writes to it meanwhile.
+- `hb.modules.contains(..)`: the user may have switched videos off.
+- `front.is_some_and(|w| ..)`: only if there is a window in front, and the video is in it.
 - `|=` adds one signal to those that are already there.
-- `<'a>` says: the draft may point into the heartbeat and lives no longer than it.
 
 It says nothing about active or passive. That is the engine's decision.
 
 ```admonish tip title="If you know Java"
-A stage is an interceptor: the engine calls a list of them in order, each with the same draft. `self.0.lock()` is like a `synchronized` block that ends by itself.
+A stage is an interceptor: the engine calls a list of them in order, each with the same draft.
 ```
 
 ## Messages never reach the log

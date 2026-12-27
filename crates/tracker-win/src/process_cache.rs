@@ -57,7 +57,8 @@ pub const MAX_DESCRIPTION_CHARS: usize = 80;
 /// A FileDescription fit to show: trimmed, not empty, at most
 /// [`MAX_DESCRIPTION_CHARS`]. Some exes carry junk or nothing there.
 pub fn clean_description(raw: &str) -> Option<String> {
-    let s = raw.trim_matches(|c: char| c.is_whitespace() || c == '\0');
+    // What follows the terminating NUL is not part of the string.
+    let s = raw.split('\0').next().unwrap_or_default().trim();
     if s.is_empty() {
         return None;
     }
@@ -284,6 +285,10 @@ mod tests {
     fn clean_description_drops_empty_and_cuts_long_values() {
         assert_eq!(clean_description(" \0 "), None);
         assert_eq!(clean_description("Steam\0").as_deref(), Some("Steam"));
+        assert_eq!(
+            clean_description("Player\0\u{8}FileV").as_deref(),
+            Some("Player")
+        );
         let long = "x".repeat(200);
         assert_eq!(
             clean_description(&long).map(|d| d.chars().count()),

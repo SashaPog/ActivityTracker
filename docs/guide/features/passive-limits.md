@@ -2,25 +2,26 @@
 
 ```admonish abstract title="In short"
 - Sound proves little in a game: it is loud with or without you.
-- So each app has a *policy* that says which [signals](passive.md) count.
+- So each app has its own ticks: which [signals](passive.md) count for it.
 - And there is a cap: after 3 hours without input it is AFK, whatever plays.
 ```
 
-## Each app has a policy
+## Each app has its ticks
 
-It says which signals count: `all`, `mic_only` or `none`.
+Any of sound, video, fullscreen and microphone. You choose them in *Settings → Passive → Apps and games*.
 
 `crates/tracker-base/src/model/app.rs`:
 
 ```rust
-            PassivePolicy::All => signals,
-            PassivePolicy::MicOnly => signals & (PassiveReason::MIC | PassiveReason::VIDEO),
-            PassivePolicy::None => PassiveReason::NONE,
+            AppKind::App | AppKind::System | AppKind::Browser => PassiveReason::ALL,
+            AppKind::Game => PassiveReason(PassiveReason::MIC.0 | PassiveReason::VIDEO.0),
 ```
 
-- `All`: every signal stays.
-- `MicOnly`: only microphone and video stay. `&` keeps what is on both sides. A video counts because it plays in a browser, never in the game.
-- `None`: nothing stays, so idle time is always AFK.
+- Most apps start with all four ticked.
+- A game starts with microphone and video: its own sound and fullscreen prove nothing.
+- Nothing ticked: idle time is always AFK.
+
+A call counts only for the app that holds it, and for a game wherever it is held.
 
 ## Example: a game
 
@@ -49,5 +50,5 @@ No signal can tell whether you watch or sleep. Without a limit, one night would 
 
 ## Read next
 
-- [Kinds and rules](kinds.md): change the policy of a single app
+- [Kinds and rules](kinds.md): change the ticks of a single app
 - [Video in the browser](video.md)

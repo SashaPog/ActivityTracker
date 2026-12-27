@@ -154,6 +154,41 @@ mod tests {
         std::fs::remove_dir_all(&dir).expect("cleanup");
     }
 
+    /// Task 7.12.4: names lose what follows a NUL, and the old passive policy
+    /// becomes its signals.
+    #[test]
+    fn what_counts_is_taken_over_on_upgrade() {
+        let conn = Connection::open_in_memory().expect("db");
+        for sql in &MIGRATIONS[..8] {
+            conn.execute_batch(sql).expect("older schema");
+        }
+        conn.execute_batch(
+            "INSERT INTO apps (exe_name, display_name, passive_policy, first_seen_ms) VALUES \
+             ('a.exe', 'Player' || char(0) || 'FileV', 'all', 0), \
+             ('b.exe', 'Game', 'mic_only', 0), ('c.exe', NULL, 'none', 0), \
+             ('d.exe', 'Editor', NULL, 0)",
+        )
+        .expect("apps");
+        conn.execute_batch(MIGRATIONS[8]).expect("009");
+        let mut stmt = conn
+            .prepare("SELECT hex(display_name), passive_signals FROM apps ORDER BY exe_name")
+            .expect("query");
+        let apps: Vec<(String, Option<u8>)> = stmt
+            .query_map([], |r| Ok((r.get(0)?, r.get(1)?)))
+            .expect("rows")
+            .collect::<rusqlite::Result<_>>()
+            .expect("apps");
+        assert_eq!(
+            apps,
+            [
+                ("506C61796572".into(), Some(15)),
+                ("47616D65".into(), Some(12)),
+                (String::new(), Some(0)),
+                ("456469746F72".into(), None),
+            ]
+        );
+    }
+
     #[test]
     fn in_memory_db_migrates_to_latest() {
         let conn = open_in_memory().expect("open");
