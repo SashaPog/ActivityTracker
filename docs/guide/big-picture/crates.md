@@ -52,7 +52,6 @@ The plugging together happens in one file, and it is short:
 ```rust
     vec![
         Box::new(BrowserStage::new(tabs.clone())),
-        Box::new(VideoStage::new(tabs.clone())),
         Box::<Background>::default(),
     ]
 ```

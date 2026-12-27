@@ -26,12 +26,12 @@
 | --- | --- |
 | **Gap** | A hole between two heartbeats. Up to 3 seconds it is ignored, above that the segment ends, and above 60 seconds it becomes away. |
 | **Heartbeat** | One observation of the PC, once a second. |
-| **Kind** | What an app is: `app`, `browser`, `game` or `system`. It sets the threshold, the passive policy and the block. |
+| **Kind** | What an app is: `app`, `browser`, `game` or `system`. It sets the threshold, the first ticks and the block. |
 | **Layer** | The track a segment belongs to: `main`, `bg_watch` or `bg_audio`. |
 | **Live time** | Time that is not settled yet and comes from memory instead of the database. |
 | **Passive** | State: no input, but a passive signal. |
 | **Passive cap** | After 3 hours without input, time is AFK whatever plays. For the film you fell asleep to. |
-| **Passive policy** | Which signals count for an app: `all`, `mic_only` or `none`. Games have `mic_only`, because a game always makes sound. |
+| **Passive signals** | What keeps an app passive: your ticks of sound, video, fullscreen and microphone. A game starts with microphone and video, because it always makes sound. |
 | **Passive signal** | A sign that you are there without input: sound, fullscreen, microphone in use, or a playing video. |
 | **Pause** | You switched tracking off for a while. Nothing is recorded, and the time shows as "No data". |
 | **Pending** | Time without input that is still under the threshold. Stored as active, but it may be rewritten. |

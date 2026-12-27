@@ -178,7 +178,7 @@ They are rows in `settings(key, value)`. One entry per setting (`Setting` in `tr
 
 The UI has one command to read them all (`settings_get`) and one to write some of them (`settings_set`, all or none); its TypeScript type `Settings` is generated from the table. Both leave out what only the app writes, and the overlay's settings, which have commands of their own (`overlay_get`, `overlay_set`).
 
-Every change goes the same way, `Tracker::change` in the shell: it is written with the one open write connection, and then a new `Config` goes to the collector, which uses it from the next heartbeat on. The same for the kind, threshold and policy of an app: these stay in the database, and with a new `Config` the idle judge reads them again.
+Every change goes the same way, `Tracker::change` in the shell: it is written with the one open write connection, and then a new `Config` goes to the collector, which uses it from the next heartbeat on. The same for the kind, threshold and signals of an app: these stay in the database, and with a new `Config` the idle judge reads them again.
 
 The overlay and stats read their own settings from the database when needed. The strip's "Active hours" choice is in the WebView's `localStorage`.
 

@@ -64,10 +64,10 @@ Anything that has this function `run` is a `Stage`. The browser part is one, the
 
 `'a` is a *lifetime*. It tells the compiler that the draft may point into the heartbeat, so the heartbeat has to live at least as long. While reading you can ignore it.
 
-`impl Stage for VideoStage { … }` is where a type keeps the promise.
+`impl Stage for BrowserStage { … }` is where a type keeps the promise.
 
 ```admonish tip title="If you know Java"
-A `trait` is an `interface`, and `impl Stage for VideoStage` is `implements Stage`. It stands apart from the type, so a trait can also be added to a type that already exists. `Box<dyn Stage>` is a variable of the interface type. There is no `extends` for structs.
+A `trait` is an `interface`, and `impl Stage for BrowserStage` is `implements Stage`. It stands apart from the type, so a trait can also be added to a type that already exists. `Box<dyn Stage>` is a variable of the interface type. There is no `extends` for structs.
 ```
 
 ## Boxes: `crate` and `mod`

@@ -10,7 +10,7 @@
 
 | You want | Then |
 | --- | --- |
-| **Your** copy to treat an app differently | *Settings → Tracking → Apps*. No code |
+| **Your** copy to treat an app differently | *Settings → Passive → Apps and games*. No code |
 | **Everyone's** copy to know it | This recipe |
 
 ## The lists

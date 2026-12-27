@@ -54,7 +54,7 @@ When an app is seen for the first time, the first rule that fits wins:
 
 ## Rules for a single app
 
-Under *Settings → Tracking → Apps* each app can have its own kind, limit and signals. They are looked up from special to general:
+Under *Settings → Passive → Apps and games* each app can have its own kind, limit and signals. They are looked up from special to general:
 
 ```text
 limit of this app?  →  yes: take it
