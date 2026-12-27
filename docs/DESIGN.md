@@ -38,6 +38,18 @@ From 1600px on, both also: what happens now moves from its band into the header;
 
 **Floor.** Text at least 4.5:1 on its background; targets at least 24px; nothing wider than the window from 800px on.
 
+## Where the app differs from the prototype
+
+Agreed with the owner while testing, after the prototype was approved (Dec 22); the app is right, not the prototype:
+
+- Levels: **Compact and Detailed** only. A block's ⋯ menu offers "Default".
+- The state filter is named **"Blocks show"**; it changes the blocks' numbers and lists, and an empty block stays in its place.
+- The day strip zooms, pans and marks a Shift-drag range, also on the dashboard. The timeline's strips look like it.
+- The background has two named lanes, **Background video** and **Background sound**, each stretch hoverable.
+- Categories: an explanation line, a framed section per sub-category with its color and own time, one "Add rule" dialog, Uncategorized split by kind with a search, "Default colors" in the tree.
+- The weekly report colors its changes; YouTube genres are switched off.
+- Not built yet: the Custom range (P.5), the light theme (P.2), the settings search, reset and further settings (P.3). "How to read this page" was removed (DS.2.5).
+
 ## Theme
 
 Dark only for now (`color-scheme: dark`). A light theme that follows the system setting is planned in the polish phase (task P.2): a second set of values for the same tokens under `prefers-color-scheme: light`, so components need no change. Its values are in `docs/design/ds1/v1/theme.css` and `panes.css`.
@@ -139,11 +151,11 @@ Both are bundled from npm (`@fontsource-variable/inter`, `@fontsource-variable/s
 - **Background section** (task 5.7): the title (17px/500 display) with "Not counted in used time" in `--muted`; on the right "Watching" and "Listening", label over the value. No state color: it is not used time.
 - **Settings → Tracking → Apps** (task 5.5): per app its name with a "Reset" text button in `--link` once something is changed, below it the labelled controls (kind, seconds, passive), which wrap; inherited seconds show as the placeholder.
 - **Detailed lite** (task 4.9): summary, then the timeline, then the three blocks one per row. Each list uses the top-list rows with a 20px chevron button before the tile (`--muted`, `--hover` under the mouse, turned 90° when open; a blank 20px space on rows that do not open), bars indented 64px. Children sit 64px in, behind a 1px `--border` line, rows without a tile; a missing title shows "No title" in `--muted` italics; hovering a page shows its title and URL. Games show "2 h played · AFK 3 min" (AFK in `--muted`). "Show 20 more (55 left)" is a text button in `--link`, the count in `--muted`.
-- **Day timeline**: a "Whole day / Active hours" segmented control on the right of the card head (task 4.8; Active hours fits the strip to the tracked span, rounded out to the hour, with hour labels for that span); a 40px strip, colored by state (desktop time in `--state-desktop`). Where there is no data the strip shows diagonal `--no-data-hatch` stripes on `--track`; the rest of today after now is plain `--track`. Legend: the five states plus "No data" (hatched swatch); hour labels every 4 h from the day start. Bars are smoothed for display (gaps under 60 s closed, bars under 1 min absorbed). Hovering anywhere on the strip shows a tooltip above it (`--raised`, `--border`, 12px) with the exact bar nearest the cursor (within 8px) or the no-data stretch. It goes below the strip when the legend or the window top leaves no room above. A week shows seven 16px strips labelled by day; a month shows none.
+- **Day timeline**: a "Whole day / Active hours" segmented control on the right of the card head (task 4.8; Active hours fits the strip to the tracked span, rounded out to the hour, with hour labels for that span); a 40px strip, colored by state (desktop time in `--state-desktop`). Where there is no data the strip shows diagonal `--no-data-hatch` stripes on `--track`; the rest of today after now is plain `--track`. Legend under the strip: the five states plus "No data" (hatched swatch); hour labels every 4 h from the day start. Bars are smoothed for display (gaps under 60 s closed, bars under 1 min absorbed). Hovering anywhere on the strip shows a tooltip above it (`--raised`, `--border`, 12px) with the exact bar nearest the cursor (within 8px) or the no-data stretch. It goes below the strip when the legend or the window top leaves no room above. A week shows seven 16px strips labelled by day; a month shows none.
 
 ## Not built yet
 
-These elements of the older mockups belong to later tasks: app and game names under the block numbers (Intermediate, task 7.4; the Browser block's top sites exist since 4.6) and everything in the Detailed mockup beyond the lists of Detailed lite (heatmap, sessions, focus: phase 7).
+These elements of the older mockups belong to later tasks: app and game names under the block numbers and everything in the Detailed mockup beyond the lists of Detailed lite (heatmap, sessions, focus: phase 7).
 
 ## Overlay (SPEC §9.10, tasks 3.12, 4.7.1, 4.7.2)
 

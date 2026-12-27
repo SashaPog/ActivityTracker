@@ -85,10 +85,12 @@ input.cats-name {
 
 /* A name that does not fit is cut with "…", never broken inside a word. */
 .cats-card .cats-row {
+  flex-wrap: nowrap;
   padding: 0;
 }
 
 .cats-card .cats-name {
+  flex: 1;
   min-width: 0;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -318,7 +320,8 @@ input.cats-name {
 }
 
 .cats-columns {
-  padding: var(--space-2) calc(var(--space-3) + 4px);
+  padding: var(--space-2) calc(var(--space-3) + var(--space-2)) var(--space-2)
+    calc(var(--space-3) + var(--space-2) + 4px);
   border-bottom: 1px solid var(--border);
   color: var(--muted);
   font-size: var(--font-size-fine);

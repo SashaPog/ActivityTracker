@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { pinLock, type PinStatus, type PrivacyPage } from "../../api";
 import "../../settings/settings.css";
+import { icons } from "../../shell/icons";
 import { AliasesCard } from "./AliasesCard";
 import { IncognitoCard } from "./IncognitoCard";
 import { PinCard, ThreatModel } from "./PinCard";
@@ -21,12 +22,15 @@ const addRule = (show: Show, rule = NEW_RULE) => {
 /** The screen while the rules are behind the PIN. */
 function Locked({ show }: { show: Show }) {
   return (
-    <section className="card settings-card" aria-label="Locked">
-      <h2>The rules are hidden</h2>
-      <p className="settings-note">
-        Enter the PIN to see or change them. Adding a rule never needs it: more
-        private is always allowed.
-      </p>
+    <section className="card privacy-locked" aria-label="Locked">
+      <span className="privacy-lock">{icons.privacy}</span>
+      <div>
+        <h2>The rules are hidden</h2>
+        <p className="settings-note">
+          Enter the PIN to see or change them. Adding a rule never needs it:
+          more private is always allowed.
+        </p>
+      </div>
       <div className="settings-inline">
         <button
           type="button"
@@ -108,6 +112,7 @@ function Header({ pin, onLock }: { pin: PinStatus; onLock: () => void }) {
     <header className="topbar">
       <div className="topbar-title">
         <h1>Privacy</h1>
+        <div className="topbar-sub">Rules apply before anything is stored</div>
       </div>
       {pin.has_pin && pin.unlocked && (
         <div className="topbar-controls">
@@ -142,10 +147,9 @@ export function PrivacyScreen() {
       />
       {error && <p className="error">{error}</p>}
       {note && <p className="settings-note privacy-note">{note}</p>}
+      {page.locked && <Locked show={setOpen} />}
       <PrivateModeCard />
-      {page.locked ? (
-        <Locked show={setOpen} />
-      ) : (
+      {!page.locked && (
         <Unlocked page={page} pin={pin} show={setOpen} reload={reload} />
       )}
       <ThreatModel />

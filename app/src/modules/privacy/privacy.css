@@ -64,3 +64,32 @@ input.privacy-pattern {
 .privacy-threat p {
   margin: 0;
 }
+
+.privacy-locked {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-5);
+  padding: var(--space-6);
+}
+
+.privacy-locked > div:nth-child(2) {
+  flex: 1;
+  min-width: 260px;
+}
+
+.privacy-locked h2 {
+  margin: 0;
+  font-family: var(--font-display);
+  font-size: var(--font-size-heading);
+  font-weight: 500;
+}
+
+.privacy-locked p {
+  margin: var(--space-1) 0 0;
+}
+
+.privacy-lock {
+  display: flex;
+  color: var(--now);
+}

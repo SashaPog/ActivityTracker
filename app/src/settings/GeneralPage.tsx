@@ -58,18 +58,18 @@ function SecondsRow() {
 
 /**
  * Settings → General: "Start with Windows" (task 3.8) and the dashboard's
- * "Show seconds" (task 4.10.1), then how the dashboard looks.
+ * "Show seconds" (task 4.10.1), under how the dashboard looks.
  */
 export function GeneralPage() {
   return (
     <>
+      <LookCard />
       <section className="card settings-card" aria-label="General">
         <h2>General</h2>
         <AutostartRow />
         <SecondsRow />
         <ReportRows />
       </section>
-      <LookCard />
     </>
   );
 }

@@ -323,3 +323,18 @@ select.control {
   color-scheme: dark;
   pointer-events: none;
 }
+
+.status-box .split-button {
+  border: 1px solid var(--border);
+  border-radius: var(--radius-control);
+}
+
+.status-box .split-main {
+  flex: 1;
+  justify-content: center;
+}
+
+.status-box .split-more {
+  border-left: 1px solid var(--border);
+  border-radius: 0;
+}

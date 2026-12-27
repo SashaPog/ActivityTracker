@@ -808,7 +808,7 @@ Checked against the new architecture in R.9. It starts after phase 6; its design
   - [x] Timeline: Strips / As a list in the tool row, lane names left of the lanes, the legend's passive and AFK marks, the "Click a bar" panel.
   - [x] Reports: the main number beside upright day bars, the states in columns, categories and productivity with changes in a column, two tiles (focus session, most-used day).
   - [x] Categories: "Overview / Edit categories and rules" tabs, cards with a bar, the columns App or site, Why it is here, Time.
-  - [ ] Privacy, Settings, sidebar: the header line and Unlock, switches instead of check boxes, Look first, the lock beside Privacy, the Pause button.
+  - [x] Privacy, Settings, sidebar: the header line, the lock beside the locked rules, switches instead of check boxes, Look first, the Pause button. Left out: a lock beside "Privacy" in the menu and "Unlock" in the header (the lock section has "Enter PIN").
   - Kept from the dev app and written into `docs/DESIGN.md` (which wins over the mockup): Compact and Detailed only; "Blocks show"; the strip's zoom and Shift-drag; named background lanes; framed sub-categories, the explanation line, one "Add rule" dialog, Uncategorized by kind; "Default colors".
   - Not here, they are tasks of their own: the Custom range (P.5), the light theme (P.2), settings search, reset and more settings (P.3). "How to read this page" stays removed (DS.2.5).
   *Done when:* UI tests pass; `pnpm check:all`; **manual check:** every screen beside the mockup.
