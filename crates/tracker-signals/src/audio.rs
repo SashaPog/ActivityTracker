@@ -16,7 +16,7 @@ pub const MAX_ANCESTORS: usize = 4;
 
 /// The shell starts most apps, so being its child says nothing: an Explorer
 /// window in front must not count the music player started from it.
-const SHELL_EXE: &str = "explorer.exe";
+pub(crate) const SHELL_EXE: &str = "explorer.exe";
 
 /// Child pid → parent pid, from a process snapshot.
 pub type Parents = HashMap<u32, u32>;

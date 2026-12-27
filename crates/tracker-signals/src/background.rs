@@ -11,9 +11,31 @@ use tracker_base::model::{AudioSource, Heartbeat, MUSIC_EXES, PassiveReason, Win
 use tracker_base::modules::ModuleId;
 use tracker_base::stage::Stage;
 
+use crate::audio::SHELL_EXE;
+
+/// How long the switcher may cover the app that was just left.
+const SWITCHING_MS: i64 = 3000;
+
 /// Every source that plays beside the window in front.
 #[derive(Debug, Default)]
-pub struct Background;
+pub struct Background {
+    /// The last app in front that was not the shell, and when.
+    last_app: Option<(String, i64)>,
+}
+
+impl Background {
+    /// The app that is being switched away from. The shell's task switcher
+    /// covers it for a moment, which says nothing about where it plays.
+    fn switching_from(&mut self, front: Option<&str>, ts_ms: i64) -> Option<&str> {
+        let front = front?;
+        if front != SHELL_EXE {
+            self.last_app = Some((front.to_owned(), ts_ms));
+            return None;
+        }
+        let (exe, at_ms) = self.last_app.as_ref()?;
+        (ts_ms - at_ms <= SWITCHING_MS).then_some(exe.as_str())
+    }
+}
 
 impl Stage for Background {
     /// Chooses what each background layer records for `hb`, from the apps
@@ -25,7 +47,11 @@ impl Stage for Background {
     /// apps and music sites never are. Every other sound is `bg_audio`.
     fn run<'a>(&mut self, hb: &'a Heartbeat, draft: &mut Draft<'a>) {
         let tabs = std::mem::take(&mut draft.playing_tabs).into_iter();
-        let apps = std::mem::take(&mut draft.heard).into_iter();
+        let front = hb.window.as_ref().map(|w| w.exe_name.as_str());
+        let left = self.switching_from(front, hb.ts_ms);
+        let apps = std::mem::take(&mut draft.heard)
+            .into_iter()
+            .filter(|s| left != Some(s.exe_name.as_str()));
         // Off: nothing is recorded beside the window in front. What plays
         // still counts for the time of `main` (the Sound module's bit).
         if !hb.modules.contains(ModuleId::Background) {
@@ -89,4 +115,20 @@ fn of_app<'a>(src: &'a AudioSource, front: Option<&WindowInfo>) -> (Beside<'a>, 
     };
     let reason = PassiveReason::AUDIO;
     (Beside { names, reason }, window.is_some())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn the_switcher_does_not_count_the_app_just_left() {
+        let mut stage = Background::default();
+        assert_eq!(stage.switching_from(Some("game.exe"), 1000), None);
+        let left = stage.switching_from(Some(SHELL_EXE), 2000);
+        assert_eq!(left, Some("game.exe"));
+        // A File Explorer window that stays is a window like any other.
+        let later = 1000 + SWITCHING_MS + 1;
+        assert_eq!(stage.switching_from(Some(SHELL_EXE), later), None);
+    }
 }
