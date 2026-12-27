@@ -1,13 +1,17 @@
 import type { Count } from "../api";
+import { barLabel, everyDay } from "./counts";
 
-/** Counts by hour or by day as upright bars; the ends are named. */
+/** Counts by hour or by day as upright bars; the ends and middle are named. */
 export function ColumnBars({
-  counts,
+  counts: given,
   name,
 }: {
   counts: Count[];
   name: string;
 }) {
+  const counts = everyDay(given);
+  const ends = [0, Math.floor((counts.length - 1) / 2), counts.length - 1];
+  const named = [...new Set(ends)].flatMap((i) => counts[i]?.label ?? []);
   const most = Math.max(1, ...counts.map((c) => c.count));
   return (
     <div>
@@ -15,16 +19,17 @@ export function ColumnBars({
         {counts.map((c) => (
           <li
             key={c.label}
-            title={`${c.label}: ${String(c.count)}`}
-            aria-label={`${c.label}: ${String(c.count)}`}
+            title={`${barLabel(c.label)}: ${String(c.count)}`}
+            aria-label={`${barLabel(c.label)}: ${String(c.count)}`}
           >
             <i style={{ height: `${String((c.count * 100) / most)}%` }} />
           </li>
         ))}
       </ul>
       <div className="columns-ends" aria-hidden="true">
-        <span>{counts[0]?.label}</span>
-        <span>{counts[counts.length - 1]?.label}</span>
+        {named.map((label) => (
+          <span key={label}>{barLabel(label)}</span>
+        ))}
       </div>
     </div>
   );

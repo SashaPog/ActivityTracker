@@ -814,8 +814,10 @@ Checked against the new architecture in R.9. It starts after phase 6; its design
   - [ ] 2: app tiles get colors (also in the design): done. Lines between the blocks: not reproduced yet (owner: not critical).
   - [x] 3: the "Game sessions" card goes; a game's row in the Games block opens to its sessions.
   - [x] 4: focus sessions as the design: category squares, its title size; the same titles for switching.
+  - [x] 4b: a week or month of focus sessions as the design (facts, upright bars, "Longest three").
   - [x] 5: a long list ("+ N more") opens in a window of its own with its own scroll and Close, everywhere; the design too.
   - [x] 6: no large empty room under the blocks in Detailed.
+  - [x] 6b: the room under the blocks also in a window that is not wide.
   - [x] 7: the calendar of the design (Monday first, week numbers, days without data dimmed, a week or month picked whole).
   - [x] 8: the week's strips close together without lines, keeping "21 Mon".
   - Kept from the dev app and written into `docs/DESIGN.md` (which wins over the mockup): Compact and Detailed only; "Blocks show"; the strip's zoom and Shift-drag; named background lanes; framed sub-categories, the explanation line, one "Add rule" dialog, Uncategorized by kind; "Default colors".

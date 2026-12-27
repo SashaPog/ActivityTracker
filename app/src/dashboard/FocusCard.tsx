@@ -3,8 +3,9 @@ import { formatDuration } from "../format";
 import { icons } from "../shell/icons";
 import { MoreList } from "../shell/MoreList";
 import { DETAIL_PAGE } from "./detail";
-import { rangeLabel } from "../range";
-import { CountBars } from "./CountBars";
+import { ColumnBars } from "./ColumnBars";
+import { barLabel } from "./counts";
+import { Facts } from "./Facts";
 import { CardError, useDashboardView } from "./DashboardView";
 import { localTime } from "./strip";
 import { useRangeQuery } from "./useRangeQuery";
@@ -25,7 +26,7 @@ function Sessions({ runs, dated }: { runs: Run[]; dated: boolean }) {
           <span className="habit-name">{r.name}</span>
           <span className="habit-when">
             {dated &&
-              `${rangeLabel(new Date(r.start_ms).toLocaleDateString("sv"), "day")}, `}
+              `${barLabel(new Date(r.start_ms).toLocaleDateString("sv"))} · `}
             {localTime(r.start_ms)}–{localTime(r.end_ms)}
           </span>
           <span>{formatDuration(r.end_ms - r.start_ms)}</span>
@@ -41,12 +42,15 @@ function Summary({ focus }: { focus: Focus }) {
     .slice(0, LONGEST);
   return (
     <>
-      <p>
-        {focus.sessions.length} sessions · average{" "}
-        {formatDuration(focus.average_ms)} · longest{" "}
-        {formatDuration(focus.longest_ms)}
-      </p>
-      <CountBars counts={focus.days} name="Sessions per day" />
+      <Facts
+        list={[
+          ["Sessions", focus.sessions.length],
+          ["Average", formatDuration(focus.average_ms)],
+          ["Longest", formatDuration(focus.longest_ms)],
+        ]}
+      />
+      <ColumnBars counts={focus.days} name="Sessions per day" />
+      <h3 className="habit-sub">Longest three</h3>
       <Sessions runs={longest} dated />
     </>
   );
@@ -85,11 +89,15 @@ export function FocusCard() {
           {icons.focus}
           Focus sessions
         </h2>
-        <span className="label">{value.sessions.length} in this period</span>
+        <span className="label">
+          {kind === "day"
+            ? `${String(value.sessions.length)} on this day`
+            : "per day"}
+        </span>
       </div>
       <p className="label">
-        At least 25 minutes on one category or app, without a break over 30 s
-        and without going AFK.
+        Time you stayed with one category for 25 minutes or more without a
+        break. Going AFK ends it.
       </p>
       <Body focus={value} day={kind === "day"} />
     </section>

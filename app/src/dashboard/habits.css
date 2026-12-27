@@ -190,3 +190,8 @@
   height: var(--space-3);
   border-radius: var(--radius-swatch);
 }
+
+.habit-sub {
+  margin: 0;
+  font-size: var(--font-size-label);
+}

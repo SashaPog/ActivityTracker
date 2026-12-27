@@ -183,6 +183,9 @@
 
 .blocks.detailed {
   flex-direction: column;
+  /* A wrapping column measures a container block at no width, which left
+     large empty room under it. */
+  flex-wrap: nowrap;
 }
 
 .blocks.detailed .block {
