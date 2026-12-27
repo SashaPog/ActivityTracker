@@ -3,8 +3,8 @@ import type { Played, PlayedRow } from "../../api";
 export type PlayedView = "order" | "listening" | "watching" | "grouped";
 
 const KINDS = [
-  ["listening", "Listening"],
-  ["watching", "Watching"],
+  ["listening", "Sound only"],
+  ["watching", "On screen"],
 ] as const;
 
 /** A day's choices; a longer range is grouped by source already. */

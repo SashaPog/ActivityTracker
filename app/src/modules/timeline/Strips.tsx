@@ -61,8 +61,8 @@ function onKey(
 }
 
 const BACKGROUND = [
-  ["bg_watch", "Background video"],
-  ["bg_audio", "Background sound"],
+  ["bg_watch", "On screen"],
+  ["bg_audio", "Sound only"],
 ] as const;
 
 /** How close to a stretch the pointer still means it, as a part of the span. */
@@ -164,8 +164,9 @@ function Behind(props: {
 export function Strips(props: StripsProps) {
   const { pieces, categories, by, span, day } = props;
   const { shown, marked, lanes, main, ofLayer, color } = useStrips(props);
-  // Where the future starts, as of opening the day.
-  const [now] = useState(() => Date.now());
+  // Where the future starts: after what is recorded, else as of opening.
+  const [opened] = useState(() => Date.now());
+  const now = Math.max(opened, ...pieces.map((p) => p.end_ms));
   return (
     <div className="tl-strips">
       <div

@@ -38,7 +38,7 @@ function Row({ row, day }: { row: PlayedRow; day: boolean }) {
       </span>
       <span className="played-kind label">
         {row.watching ? icons.watch : icons.listen}
-        {row.watching ? "Watching" : "Listening"}
+        {row.watching ? "On screen" : "Sound only"}
         {!day && ` · ${String(row.days)} days`}
       </span>
       <span className="played-time">{formatDuration(row.ms)}</span>

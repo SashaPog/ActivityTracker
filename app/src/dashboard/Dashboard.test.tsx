@@ -320,7 +320,7 @@ describe("The parts of the dashboard (DS.2.2)", () => {
       db.sendLive?.(live);
       await Promise.resolve();
     });
-    expect(await screen.findByLabelText("Listening Spotify")).toBeTruthy();
+    expect(await screen.findByLabelText("Sound only Spotify")).toBeTruthy();
   });
 });
 

@@ -41,7 +41,7 @@
       .join("");
     const bg = day.bg
       .filter((b) => b.e > tl.lo && b.s < tl.hi)
-      .map((b) => `<i class="tl-bg ${b.kind}" style="left:${pos(Math.max(b.s, tl.lo))};width:${width(b.s, b.e)}" title="${b.kind === "watch" ? "Watching" : "Listening"} · ${DS.esc(b.site)} · ${DS.fmt(b.e - b.s)}"></i>`)
+      .map((b) => `<i class="tl-bg ${b.kind}" style="left:${pos(Math.max(b.s, tl.lo))};width:${width(b.s, b.e)}" title="${b.kind === "watch" ? "On screen" : "Sound only"} · ${DS.esc(b.site)} · ${DS.fmt(b.e - b.s)}"></i>`)
       .join("");
     return `<div class="tl-lanes" data-lanes><span class="tl-lab">Main</span><div class="tl-lane main">${main}${away}</div>
       <span class="tl-lab">Background</span><div class="tl-lane bg">${bg}</div><span></span>${axis()}</div>`;

@@ -23,7 +23,7 @@ In Ledger the order is: Summary, Now bar, Browser, Apps, Games, In the backgroun
 | Summary | Used time, split into active, passive, AFK and pending. Away and desktop beside it, "not counted" |
 | Timeline | The [day strip](day-strip.md) |
 | Blocks | Browser with its top 3 sites, Games, Apps |
-| In the background | Watching and listening, [not counted](background.md) |
+| In the background | On screen and sound only, [not counted](background.md) |
 
 In *Detailed* each block shows the start of its list; "+ N more" opens all of it in a window. Sites open to pages, apps to window titles, games to their sessions.
 

@@ -91,7 +91,7 @@ function Column({
         {layout.background.map((b) => (
           <i
             key={`${String(b.top)}-${String(b.watched)}`}
-            title={`${b.watched ? "Watching" : "Listening"} in the background`}
+            title={`In the background: ${b.watched ? "on screen" : "sound only"}`}
             style={{ top: px(b.top), height: px(b.height) }}
           />
         ))}

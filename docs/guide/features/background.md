@@ -7,7 +7,7 @@
 - Every source that plays is recorded; shared time counts once in a total.
 ```
 
-## Watching or listening?
+## On screen or sound only?
 
 | What plays | Layer |
 | --- | --- |
@@ -43,7 +43,7 @@ Each is recorded. Music plays while you talk in a call: `bg_audio` gets two rows
 | bg_audio | 13:00:00 | 13:10:00 | spotify.exe |
 | bg_audio | 13:02:00 | 13:05:00 | discord.exe |
 
-The total "Listening" is 10 minutes, not 13: time that sources share counts once. Each source keeps its own time, 10 and 3 minutes. On the timeline a second row appears only for the 3 minutes they overlap.
+The total "Sound only" is 10 minutes, not 13: time that sources share counts once. Each source keeps its own time, 10 and 3 minutes. On the timeline a second row appears only for the 3 minutes they overlap.
 
 `crates/tracker-stats/src/union.rs`:
 

@@ -35,8 +35,8 @@ export function NowBar() {
           {t.playing.map((p) => (
             <span
               key={`${String(p.watched)} ${p.name}`}
-              title={p.watched ? "Watching" : "Listening"}
-              aria-label={`${p.watched ? "Watching" : "Listening"} ${p.name}`}
+              title={p.watched ? "On screen" : "Sound only"}
+              aria-label={`${p.watched ? "On screen" : "Sound only"} ${p.name}`}
             >
               {p.watched ? icons.watch : icons.listen}
               {p.name}

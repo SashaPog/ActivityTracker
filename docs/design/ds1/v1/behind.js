@@ -6,7 +6,7 @@
   const V = window.V1;
   const S = V.S;
   const SHOWN = 6;
-  const KIND = (V.BEHIND = { watch: ["eye", "Watching"], audio: ["music", "Listening"] });
+  const KIND = (V.BEHIND = { watch: ["eye", "On screen"], audio: ["music", "Sound only"] });
 
   const tile = (b) => V.tile({ kind: b.site.includes(".") ? "site" : "app", name: b.site });
 
@@ -43,8 +43,8 @@
   function totals(tot) {
     if (!tot.t.bgWatch && !tot.t.bgAudio) return "";
     return `<section class="card bg-card"><div><h2 class="card-title">In the background</h2><div class="sub">Not counted in used time</div></div>
-      <div class="bg-vals"><div><div class="muted">${DS.icon("eye", 14)} Watching</div><b data-live>${DS.fmt(tot.t.bgWatch, S.seconds)}</b></div>
-      <div><div class="muted">${DS.icon("music", 14)} Listening</div><b data-live>${DS.fmt(tot.t.bgAudio, S.seconds)}</b></div></div></section>`;
+      <div class="bg-vals"><div><div class="muted">${DS.icon("eye", 14)} On screen</div><b data-live>${DS.fmt(tot.t.bgWatch, S.seconds)}</b></div>
+      <div><div class="muted">${DS.icon("music", 14)} Sound only</div><b data-live>${DS.fmt(tot.t.bgAudio, S.seconds)}</b></div></div></section>`;
   }
 
   V.background = function (tot) {
