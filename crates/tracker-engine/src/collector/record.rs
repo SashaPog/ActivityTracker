@@ -64,6 +64,12 @@ fn one_beside<S: SegmentStore>(
     }
     let store = &mut c.journal.store;
     let ids = c.dictionary.ids(store, layer, Some(&cleared), ts_ms)?;
+    // A game is played, not watched or listened to beside something else.
+    if let Some(app) = ids.app
+        && store.is_game(app)?
+    {
+        return Ok(());
+    }
     if let Some(track) = c.side.track(layer) {
         let closed = track.push(ts_ms, ids.key(layer, State::Passive), reason)?;
         c.journal.queue(closed);

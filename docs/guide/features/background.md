@@ -16,7 +16,7 @@
 | Spotify, also if its window can be seen | `bg_audio` |
 | Sound from a tab or window that is covered | `bg_audio` |
 
-The app in front never appears here. It is already on the main layer.
+The app in front never appears here. It is already on the main layer. A game never appears here either: its time is the time you play it.
 
 ## Example: music while you code
 

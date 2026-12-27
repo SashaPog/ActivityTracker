@@ -42,6 +42,10 @@ impl SegmentStore for Store {
         self.db.app_id(exe, path, text, now_ms)
     }
 
+    fn is_game(&mut self, app: AppId) -> Result<bool> {
+        self.db.is_game(app)
+    }
+
     fn idle_rules(&mut self, app: Option<AppId>) -> Result<IdleRules> {
         SegmentStore::idle_rules(&mut self.db, app)
     }

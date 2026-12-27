@@ -20,6 +20,8 @@ pub trait SegmentStore {
         description: Option<&str>,
         now_ms: i64,
     ) -> Result<AppId>;
+    /// Whether `app` is a game, by detection or by the user (SPEC §4.2).
+    fn is_game(&mut self, app: AppId) -> Result<bool>;
     /// How idle time in `app` is judged; `None`: the desktop (SPEC §4.2).
     fn idle_rules(&mut self, app: Option<AppId>) -> Result<IdleRules>;
     /// The same for an app that may not be stored.
@@ -64,6 +66,10 @@ impl SegmentStore for Connection {
             repo::set_display_name_if_missing(self, id, name)?;
         }
         Ok(id)
+    }
+
+    fn is_game(&mut self, app: AppId) -> Result<bool> {
+        repo::is_game(self, app)
     }
 
     fn idle_rules(&mut self, app: Option<AppId>) -> Result<IdleRules> {

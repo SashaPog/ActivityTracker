@@ -985,6 +985,10 @@ impl SegmentStore for CountingStore {
         self.counted(|c| c.app_id(exe_name, exe_path, description, now_ms))
     }
 
+    fn is_game(&mut self, app: AppId) -> Result<bool> {
+        self.counted(|c| c.is_game(app))
+    }
+
     fn idle_rules(&mut self, app: Option<AppId>) -> Result<IdleRules> {
         self.counted(|c| c.idle_rules(app))
     }
@@ -1863,6 +1867,17 @@ fn case14_a_video_on_monitor_2_is_bg_watch_and_the_editor_stays_active() {
         )
         .expect("main");
     assert_eq!(main, 1);
+}
+
+#[test]
+fn a_game_beside_the_window_in_front_is_not_recorded() {
+    let mut h = Harness::with_modules();
+    let conn = h.collector.store();
+    let game = repo::upsert_app(conn, "game.exe", None, T0).expect("app");
+    repo::set_app_kind(conn, game, Some(AppKind::Game)).expect("kind");
+    h.others = [source("game.exe", &[(9, 2, 50, "Game")])].into();
+    h.ticks(5, Some(&window("code.exe", "x")), true);
+    assert_eq!(h.bg_rows(), []);
 }
 
 #[test]

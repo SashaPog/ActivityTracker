@@ -141,6 +141,14 @@ pub fn set_app_kind(conn: &Connection, app: AppId, kind: Option<AppKind>) -> Res
     Ok(())
 }
 
+/// Whether `app` is a game.
+pub fn is_game(conn: &Connection, app: AppId) -> Result<bool> {
+    let game = conn
+        .prepare_cached("SELECT kind = 'game' FROM apps WHERE id = ?1")?
+        .query_row([app.0], |r| r.get(0))?;
+    Ok(game)
+}
+
 /// How idle time in `app` is judged (SPEC §4.2): the app's own threshold
 /// and policy, else its kind's (the `afk.*` settings). Without an app (the
 /// desktop) the global ones.

@@ -189,6 +189,10 @@ mod tests {
             unreachable!("the journal looks up no names")
         }
 
+        fn is_game(&mut self, _: AppId) -> Result<bool> {
+            unreachable!("the journal asks nothing about apps")
+        }
+
         fn idle_rules(&mut self, _: Option<AppId>) -> Result<IdleRules> {
             unreachable!("the journal reads no rules")
         }
