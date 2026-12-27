@@ -756,7 +756,7 @@ Checked against the new architecture in R.9. It starts after phase 6; its design
   *Note (Dec 26):* the switch is built and tested; no reliable way to recognize the program was found (SPEC §2.2.1). The owner dropped the list (Dec 26): the switch is enough.
 - [x] **7.12 Overlay widget D "Categories"** (owner request after 3.11; §9.10, after 7.1). A fourth overlay widget next to C: the day's top categories with bars (as the category share in 7.4, from the queries of 7.1.4), items toggleable like the other widgets. One entry in the widget table and one component (R.18); not offered while categories are off. C "Blocks" stays as it is. *Mockup:* `#overlay`.
   *Done when:* view-model tests (top N, private and alias time in their categories without names, empty day) and **manual check:** D shown alone and with C, combined and separate.
-- [ ] **7.12.1 Fixes from the owner's check of phase 7** (owner, Dec 26). The owner is still testing: **collect here, fix all together only when the owner says so.**
+- [x] **7.12.1 Fixes from the owner's check of phase 7** (owner, Dec 26). The owner is still testing: **collect here, fix all together only when the owner says so.**
   1. Timeline strips, zoomed in: some bars stay at the same place on the screen however the strip is dragged. Likely cause (not yet proven by a test): bars are keyed by their start time (`timeline/Lane.tsx`), and two background layers can start at the same moment, so React keeps stale bars.
   2. Categories overview: in a narrow card a long category name breaks inside the word, leaving its last letter alone on the next line.
   3. Timeline tooltip near the right edge: it is squeezed to one letter per line and runs off the window (`Strips.tsx` `Tip`: `left` and `translateX` in percent leave it no width there).
@@ -803,6 +803,7 @@ Checked against the new architecture in R.9. It starts after phase 6; its design
   *State (Dec 26):* all 17 built. The cause of 1, 5 and 6: the timeline's main strip had the class `.main`, the window's content area, and was squeezed to nothing; what was seen was the background strip. 11 could not be reproduced (a site rule does take a local address: tested). Left: the owner's check.
   *Done when:* each item is fixed, with a test where it is logic, the spec says what changed (§9), and the owner has checked it.
 - [ ] **7.12.2 Dev matches the DS.1 design** (owner, Dec 27). Compared screen by screen: `ds1/v1` (Classic, calm off) against the dev window. One commit per step.
+  - [ ] Reports against the design (owner, Dec 28: some nuances, details to come). Moved here from 7.12.1's check.
   - [x] Header: the date with a calendar icon under the title opens the calendar (no ▾ on the title, no "day starts at"); Timeline is titled "Timeline · Today".
   - [x] Dashboard: the categories donut beside its list with percents and "What is inside"; the day strip with the legend under it and "Open timeline"; the blocks' explanation lines; Detailed with Browser and Apps side by side, Games under them, the productivity bar, focus sessions beside switching (upright bars), the background list with tiles.
   - [x] Timeline: Strips / As a list in the tool row, lane names left of the lanes, the legend's passive and AFK marks, the "Click a bar" panel.
