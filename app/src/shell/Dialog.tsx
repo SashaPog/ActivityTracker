@@ -1,7 +1,18 @@
-import { useEffect, useRef, type ReactNode } from "react";
+import { useEffect, useRef, type MouseEvent, type ReactNode } from "react";
 import "./dialog.css";
 
-/** A modal box: focus stays in it, and Escape closes it. */
+/** Whether a click on the dialog landed on the dimmed page around it. */
+function outside(e: MouseEvent<HTMLDialogElement>): boolean {
+  if (e.target !== e.currentTarget) return false;
+  const r = e.currentTarget.getBoundingClientRect();
+  const across = e.clientX < r.left || e.clientX > r.right;
+  return across || e.clientY < r.top || e.clientY > r.bottom;
+}
+
+/**
+ * A modal box: focus stays in it; Escape or a click outside closes it. A
+ * click must begin and end outside, so a selection dragged out does not.
+ */
 export function Dialog(props: {
   title: string;
   onClose: () => void;
@@ -11,6 +22,7 @@ export function Dialog(props: {
 }) {
   const { title, onClose, children, wide = false } = props;
   const ref = useRef<HTMLDialogElement>(null);
+  const pressedOutside = useRef(false);
   useEffect(() => {
     const box = ref.current;
     if (box === null) return;
@@ -23,6 +35,12 @@ export function Dialog(props: {
       ref={ref}
       className={wide ? "dialog wide" : "dialog"}
       aria-label={title}
+      onMouseDown={(e) => {
+        pressedOutside.current = outside(e);
+      }}
+      onClick={(e) => {
+        if (pressedOutside.current && outside(e)) onClose();
+      }}
       onCancel={(e) => {
         e.preventDefault();
         onClose();

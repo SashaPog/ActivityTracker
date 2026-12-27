@@ -182,7 +182,7 @@ pub struct PlayedDto {
 }
 
 impl PlayedDto {
-    pub fn day(stretches: &[Stretch], now_ms: i64) -> Self {
+    pub fn day(stretches: &[Stretch], sources: &[Source], now_ms: i64) -> Self {
         let dto = |s: &Stretch| PlayedRowDto {
             watching: s.layer == Layer::BgWatch,
             name: s.name.clone(),
@@ -195,7 +195,7 @@ impl PlayedDto {
         };
         Self {
             stretches: stretches.iter().map(dto).collect(),
-            sources: Vec::new(),
+            sources: Self::longer(sources).sources,
         }
     }
 

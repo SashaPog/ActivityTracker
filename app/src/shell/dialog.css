@@ -67,3 +67,17 @@
 .show-more:hover {
   text-decoration: underline;
 }
+
+/* The choices of a list in a window stay above its scrolling rows. */
+.list-tools {
+  position: sticky;
+  z-index: 1;
+  top: 0;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+  padding-bottom: var(--space-3);
+  background: var(--card);
+}

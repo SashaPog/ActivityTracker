@@ -183,12 +183,12 @@ fn played_of(mut read: Read, detail: bool) -> CmdResult<PlayedDto> {
     if !detail {
         read.pieces.iter_mut().for_each(|p| p.title = None);
     }
+    let sources = stats::played::sources(&read.tz, &read.pieces, read.hour)?;
     if read.one_day() {
         let now = Timestamp::now().as_millisecond();
         let stretches = stats::played::stretches(&read.pieces);
-        return Ok(PlayedDto::day(&stretches, now));
+        return Ok(PlayedDto::day(&stretches, &sources, now));
     }
-    let sources = stats::played::sources(&read.tz, &read.pieces, read.hour)?;
     Ok(PlayedDto::longer(&sources))
 }
 

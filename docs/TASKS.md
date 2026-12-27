@@ -824,6 +824,9 @@ Checked against the new architecture in R.9. It starts after phase 6; its design
   - [x] Detailed: Browser and Apps are no longer squeezed while their lists load (owner's video, Dec 27).
   - Later (owner, Dec 27): screens should open faster, above all a month on the dashboard; measure the queries first.
   - [x] The same numbers everywhere (owner, Dec 27): every big number is used time, the Games block, game rows, reports and the overlay too; played, passive and AFK are said below or beside it.
+  - [x] A window closes on a click outside it (owner, Dec 27).
+  - [x] Game sessions window: by date or longest first; short ones hidden, adjustable.
+  - [x] Background window: in order, listening, watching, by site and app.
   - Kept from the dev app and written into `docs/DESIGN.md` (which wins over the mockup): Compact and Detailed only; "Blocks show"; the strip's zoom and Shift-drag; named background lanes; framed sub-categories, the explanation line, one "Add rule" dialog, Uncategorized by kind; "Default colors".
   - Not here, they are tasks of their own: the Custom range (P.5), the light theme (P.2), settings search, reset and more settings (P.3). "How to read this page" stays removed (DS.2.5).
   *Done when:* UI tests pass; `pnpm check:all`; **manual check:** every screen beside the mockup.

@@ -1,7 +1,11 @@
+import { useState } from "react";
 import { statsGameSessions, type GameSession } from "../api";
 import { formatDuration } from "../format";
 import { rangeLabel } from "../range";
 import { MoreList } from "../shell/MoreList";
+import { Segmented } from "../shell/Segmented";
+import { pickSessions, SHORTEST, type SessionOrder } from "./sessions";
+import { useShortest } from "./useShortest";
 import { DETAIL_PAGE } from "./detail";
 import { CardError, useDashboardView } from "./DashboardView";
 import { localTime } from "./strip";
@@ -32,35 +36,96 @@ function Row({ session, dated }: { session: GameSession; dated: boolean }) {
   );
 }
 
-/** Each sitting of one game, under its row in the Games block. */
-export function GameSessions({
-  name,
-  all = false,
-}: {
+const ORDERS = [
+  ["date", "By date"],
+  ["length", "Longest first"],
+] as const;
+
+function Rows(props: {
   name: string;
-  /** Every session, in their window. */
-  all?: boolean;
+  sessions: GameSession[];
+  dated: boolean;
 }) {
+  return (
+    <ul className="top-list" aria-label={`Sessions of ${props.name}`}>
+      {props.sessions.map((s) => (
+        <Row key={s.run.start_ms} session={s} dated={props.dated} />
+      ))}
+    </ul>
+  );
+}
+
+function Hidden({ count, minutes }: { count: number; minutes: number }) {
+  if (count === 0) return null;
+  return (
+    <p className="label">
+      {count} shorter than {minutes} min hidden.
+    </p>
+  );
+}
+
+/** Every session, in the window: by date or by length, short ones hidden. */
+function AllSessions(props: {
+  name: string;
+  sessions: GameSession[];
+  dated: boolean;
+}) {
+  const [order, setOrder] = useState<SessionOrder>("date");
+  const [minutes, setMinutes] = useShortest();
+  const { shown, hidden } = pickSessions(props.sessions, minutes, order);
+  return (
+    <>
+      <div className="list-tools">
+        <Segmented
+          label="Order"
+          options={ORDERS}
+          value={order}
+          onChange={setOrder}
+        />
+        <label className="label">
+          Hide shorter than{" "}
+          <select
+            className="control"
+            value={minutes}
+            onChange={(e) => {
+              setMinutes(Number(e.target.value));
+            }}
+          >
+            {SHORTEST.map((m) => (
+              <option key={m} value={m}>
+                {m === 0 ? "nothing" : `${String(m)} min`}
+              </option>
+            ))}
+          </select>
+        </label>
+      </div>
+      <Rows name={props.name} sessions={shown} dated={props.dated} />
+      <Hidden count={hidden} minutes={minutes} />
+    </>
+  );
+}
+
+/** Each sitting of one game, under its row in the Games block. */
+export function GameSessions({ name }: { name: string }) {
   const { kind } = useDashboardView();
+  const [minutes] = useShortest();
   const { value, error } = useRangeQuery(statsGameSessions);
   if (value === null) return <CardError error={error} />;
   const sessions = value.sessions.filter((s) => s.run.name === name);
-  const shown = all ? sessions : sessions.slice(0, DETAIL_PAGE);
+  const listed = pickSessions(sessions, minutes, "date");
+  const shown = listed.shown.slice(0, DETAIL_PAGE);
+  const more = listed.shown.length - shown.length;
+  const dated = kind !== "day";
   return (
     <div className="detail-children">
-      <ul className="top-list" aria-label={`Sessions of ${name}`}>
-        {shown.map((s) => (
-          <Row key={s.run.start_ms} session={s} dated={kind !== "day"} />
-        ))}
-      </ul>
-      {sessions.length > shown.length && (
-        <MoreList
-          label={`+ ${String(sessions.length - shown.length)} more sessions`}
-          title={`Sessions of ${name}`}
-        >
-          <GameSessions name={name} all />
-        </MoreList>
-      )}
+      <Rows name={name} sessions={shown} dated={dated} />
+      <Hidden count={listed.hidden} minutes={minutes} />
+      <MoreList
+        label={more > 0 ? `+ ${String(more)} more sessions` : "Sort and filter"}
+        title={`Sessions of ${name}`}
+      >
+        <AllSessions name={name} sessions={sessions} dated={dated} />
+      </MoreList>
     </div>
   );
 }
