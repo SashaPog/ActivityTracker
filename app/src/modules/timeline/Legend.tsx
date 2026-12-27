@@ -24,6 +24,18 @@ export function Legend({
           {label}
         </li>
       ))}
+      {by === "category" && (
+        <>
+          <li>
+            <span className="tl-dot tl-sw-passive" />
+            Passive: lighter
+          </li>
+          <li>
+            <span className="tl-dot tl-sw-afk" />
+            AFK: hatched
+          </li>
+        </>
+      )}
       <li>
         <span className="tl-dot no-data" />
         No data

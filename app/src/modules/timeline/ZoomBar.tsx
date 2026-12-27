@@ -1,3 +1,4 @@
+import type { ReactNode } from "react";
 import type { TimelinePiece } from "../../api";
 import { activeSpan, type ColorBy } from "./pieces";
 import { clampSpan, zoomAt, type Span } from "../../strip/span";
@@ -38,11 +39,14 @@ export function ZoomBar(
     by: ColorBy;
     /** `null` while there are no categories to color by. */
     onBy: ((by: ColorBy) => void) | null;
+    /** What stands first in the row: the choice of view. */
+    lead: ReactNode;
   },
 ) {
   const { span, day, onSpan, by, onBy } = props;
   return (
-    <div className="settings-inline">
+    <div className="tl-tools">
+      {props.lead}
       <div className="segmented" role="group" aria-label="Zoom">
         {PRESETS.map(([label, to]) => (
           <button
@@ -73,7 +77,7 @@ export function ZoomBar(
         The wheel zooms, dragging pans, Shift + drag zooms into a range.
       </span>
       {onBy && (
-        <div className="segmented" role="group" aria-label="Color">
+        <div className="segmented tl-color" role="group" aria-label="Color">
           {(["category", "state"] as const).map((v) => (
             <button
               key={v}

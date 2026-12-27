@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
 import type { CategoriesPage, Timeline, TimelinePiece } from "../../api";
 import { DayBook } from "./DayBook";
 import { nameOf, stretches } from "./groups";
@@ -15,6 +15,8 @@ interface ViewProps {
   timeline: Timeline;
   categories: CategoriesPage | null;
   onPick: (piece: TimelinePiece) => void;
+  /** The choice of view, first in the tool row. */
+  lead: ReactNode;
 }
 
 const COLOR_KEY = "ui.timeline_color";
@@ -32,7 +34,7 @@ function useColorBy(): [ColorBy, (by: ColorBy) => void] {
 }
 
 /** The strips with their zoom; the zoom is kept while the day is the same. */
-function Zoomed({ timeline, categories, onPick }: ViewProps) {
+function Zoomed({ timeline, categories, onPick, lead }: ViewProps) {
   const day = { lo: timeline.range.from_ms, hi: timeline.range.to_ms };
   const [span, setSpan] = useState<Span>(day);
   const [by, setBy] = useColorBy();
@@ -40,6 +42,7 @@ function Zoomed({ timeline, categories, onPick }: ViewProps) {
   return (
     <>
       <ZoomBar
+        lead={lead}
         span={span}
         day={day}
         pieces={timeline.pieces}
@@ -63,7 +66,7 @@ function Zoomed({ timeline, categories, onPick }: ViewProps) {
 }
 
 export function TimelineViews(props: ViewProps & { view: View }) {
-  const { view, timeline, categories, onPick } = props;
+  const { view, timeline, categories, onPick, lead } = props;
   if (timeline.pieces.length === 0)
     return (
       <p className="settings-note tl-empty">
@@ -72,6 +75,7 @@ export function TimelineViews(props: ViewProps & { view: View }) {
     );
   if (view === "strips")
     return <Zoomed key={timeline.range.from_ms} {...props} />;
+  const tools = <div className="tl-tools">{lead}</div>;
   const color = (p: TimelinePiece) =>
     colorOf(p, categories ? "category" : "state", categories?.categories ?? []);
   const category = categories
@@ -81,21 +85,27 @@ export function TimelineViews(props: ViewProps & { view: View }) {
     : null;
   if (view === "book")
     return (
-      <DayBook
-        pieces={timeline.pieces}
-        dayStart={timeline.range.from_ms}
-        category={category}
-        color={color}
-        onPick={onPick}
-      />
+      <>
+        {tools}
+        <DayBook
+          pieces={timeline.pieces}
+          dayStart={timeline.range.from_ms}
+          category={category}
+          color={color}
+          onPick={onPick}
+        />
+      </>
     );
   return (
-    <section className="card settings-card">
-      <StretchRows
-        stretches={stretches(timeline.pieces, nameOf("app", pieceName))}
-        color={color}
-        onPick={onPick}
-      />
-    </section>
+    <>
+      {tools}
+      <section className="card settings-card">
+        <StretchRows
+          stretches={stretches(timeline.pieces, nameOf("app", pieceName))}
+          color={color}
+          onPick={onPick}
+        />
+      </section>
+    </>
   );
 }

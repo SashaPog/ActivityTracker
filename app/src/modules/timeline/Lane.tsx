@@ -13,13 +13,19 @@ export function place(from: number, to: number, span: Span): CSSProperties {
 }
 
 /** The bars of a strip of one layer, so that no two start together. */
-export function Bars({ bars, span }: { bars: Bar[]; span: Span }) {
+export function Bars(props: {
+  bars: Bar[];
+  span: Span;
+  /** By category: passive is lighter and AFK hatched, or the state is lost. */
+  marked?: boolean;
+}) {
+  const { bars, span, marked = false } = props;
   return bars.map((b) => (
     <i
       key={b.start_ms}
       // No state name here: `.active` and the like are the dashboard's
       // colors and would paint over `--bar`.
-      className="tl-bar"
+      className={marked ? `tl-bar tl-is-${b.state}` : "tl-bar"}
       style={
         {
           ...place(b.start_ms, b.end_ms, span),

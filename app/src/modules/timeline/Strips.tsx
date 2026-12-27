@@ -125,8 +125,8 @@ function Behind(props: {
   const { layer, name, found, span, shown } = props;
   if (found.length === 0) return null;
   return (
-    <div>
-      <div className="tl-behind-name">{name}</div>
+    <div className="tl-row-lane">
+      <div className="tl-lane-name">{name}</div>
       <div className="tl-lane behind" data-layer={layer} aria-label={name}>
         <Bars bars={found} span={span} />
         <Picked shown={shown?.layer === layer ? shown : null} span={span} />
@@ -150,19 +150,25 @@ export function Strips(props: StripsProps) {
         aria-label="Strips: arrow keys step through the bars, Enter opens one"
         tabIndex={0}
       >
-        <div className="tl-lane front">
-          <Bars bars={main} span={span} />
-          {now < span.hi && (
-            <span className="tl-future" style={place(now, day.hi, span)} />
-          )}
-          <MinuteGrid span={span} />
-          <Picked shown={shown?.layer === "main" ? shown : null} span={span} />
-          {marked && (
-            <span
-              className="strip-mark"
-              style={place(marked.lo, marked.hi, span)}
+        <div className="tl-row-lane">
+          <div className="tl-lane-name">Main</div>
+          <div className="tl-lane front">
+            <Bars bars={main} span={span} marked={by === "category"} />
+            {now < span.hi && (
+              <span className="tl-future" style={place(now, day.hi, span)} />
+            )}
+            <MinuteGrid span={span} />
+            <Picked
+              shown={shown?.layer === "main" ? shown : null}
+              span={span}
             />
-          )}
+            {marked && (
+              <span
+                className="strip-mark"
+                style={place(marked.lo, marked.hi, span)}
+              />
+            )}
+          </div>
         </div>
         {BACKGROUND.map(([layer, name]) => (
           <Behind

@@ -1,7 +1,7 @@
 import { use, useEffect, useState } from "react";
 import "../../settings/settings.css";
 import "./timeline.css";
-import type { TimelinePiece } from "../../api";
+import type { CategoriesPage, TimelinePiece } from "../../api";
 import { MANIFESTS } from "../../modules";
 import { DayPick } from "../../shell/DayPick";
 import { headerText } from "../../shell/header";
@@ -18,43 +18,64 @@ const VIEWS: [View, string][] = [
   ["list", "As a list"],
 ];
 
-function Header(props: {
-  shown: ShownRange;
-  views: [View, string][];
-  view: View;
-  onView: (view: View) => void;
-}) {
-  const { shown, views, view, onView } = props;
+function Header({ shown }: { shown: ShownRange }) {
+  const { title, sub } = headerText(shown.range);
   return (
     <header className="topbar">
       <div className="topbar-title">
-        <h1>Timeline · {headerText(shown.range).title}</h1>
+        <h1>Timeline · {title}</h1>
         <div className="topbar-sub">
-          <DayPick
-            range={shown.range}
-            onDay={shown.onDay}
-            label={headerText(shown.range).sub}
-          />
+          <DayPick range={shown.range} onDay={shown.onDay} label={sub} />
         </div>
       </div>
       <div className="topbar-controls">
         <RangePicker {...shown} daysOnly />
-        <div className="segmented" role="group" aria-label="View">
-          {views.map(([v, label]) => (
-            <button
-              key={v}
-              type="button"
-              aria-pressed={v === view}
-              onClick={() => {
-                onView(v);
-              }}
-            >
-              {label}
-            </button>
-          ))}
-        </div>
       </div>
     </header>
+  );
+}
+
+function ViewSwitch(props: {
+  views: [View, string][];
+  view: View;
+  onView: (view: View) => void;
+}) {
+  const { views, view, onView } = props;
+  return (
+    <div className="segmented" role="group" aria-label="View">
+      {views.map(([v, label]) => (
+        <button
+          key={v}
+          type="button"
+          aria-pressed={v === view}
+          onClick={() => {
+            onView(v);
+          }}
+        >
+          {label}
+        </button>
+      ))}
+    </div>
+  );
+}
+
+/** What the chosen bar was, or how to choose one. */
+function Chosen(props: {
+  piece: TimelinePiece | null;
+  categories: CategoriesPage | null;
+  onClose: () => void;
+  onDone: () => void;
+}) {
+  const { piece, ...rest } = props;
+  if (piece) return <Panel piece={piece} all={MANIFESTS} {...rest} />;
+  return (
+    <section className="card tl-panel">
+      <h2>Click a bar</h2>
+      <p className="settings-note">
+        The panel shows what it was and lets you make a category rule or hide
+        it. A rule changes every day the same way.
+      </p>
+    </section>
   );
 }
 
@@ -66,12 +87,7 @@ function Day({ shown, ledger }: { shown: ShownRange; ledger: boolean }) {
   const { timeline, categories, error } = useTimeline(day, changes);
   return (
     <>
-      <Header
-        shown={shown}
-        views={VIEWS.filter(([v]) => v !== "book" || ledger)}
-        view={view}
-        onView={setView}
-      />
+      <Header shown={shown} />
       {error && <p className="error">{error}</p>}
       <div className="tl-layout">
         <div className="tl-main">
@@ -81,14 +97,20 @@ function Day({ shown, ledger }: { shown: ShownRange; ledger: boolean }) {
               timeline={timeline}
               categories={categories}
               onPick={setPiece}
+              lead={
+                <ViewSwitch
+                  views={VIEWS.filter(([v]) => v !== "book" || ledger)}
+                  view={view}
+                  onView={setView}
+                />
+              }
             />
           )}
         </div>
-        {piece && (
-          <Panel
+        {timeline && timeline.pieces.length > 0 && (
+          <Chosen
             piece={piece}
             categories={categories}
-            all={MANIFESTS}
             onClose={() => {
               setPiece(null);
             }}

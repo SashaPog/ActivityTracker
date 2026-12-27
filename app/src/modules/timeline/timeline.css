@@ -2,23 +2,35 @@
 
 .tl-layout {
   display: flex;
-  align-items: flex-start;
+  flex-direction: column;
 }
 
 .tl-main {
-  flex: 1;
   min-width: 0;
 }
 
-.tl-main > .segmented,
-.tl-main > .settings-inline {
+.tl-tools {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-3) var(--space-4);
   padding: var(--space-3) var(--space-6);
+  border-bottom: 1px solid var(--border);
+}
+
+.tl-color {
+  margin-left: auto;
 }
 
 .tl-panel {
-  width: 280px;
-  flex: none;
+  padding: var(--space-5) var(--space-6);
   overflow-wrap: anywhere;
+}
+
+.tl-panel h2 {
+  margin: 0;
+  font-size: var(--font-size-heading);
+  font-weight: 500;
 }
 
 .tl-panel dl,
@@ -61,7 +73,25 @@
   height: 16px;
 }
 
-.tl-behind-name {
+/* The lanes' names stand left of them; the strip keeps its own width, so
+   the axis and the tooltip line up with it. */
+.tl-strips {
+  margin-left: 9em;
+}
+
+.tl-row-lane {
+  position: relative;
+}
+
+.tl-lane-name {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  right: calc(100% + var(--space-3));
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  white-space: nowrap;
   color: var(--muted);
   font-size: var(--font-size-fine);
 }
@@ -76,6 +106,31 @@
 
 .tl-bar {
   background: var(--bar);
+}
+
+.tl-is-passive,
+.tl-sw-passive {
+  opacity: 0.6;
+}
+
+.tl-is-afk {
+  background: repeating-linear-gradient(
+    -45deg,
+    var(--bar) 0 4px,
+    var(--track) 4px 8px
+  );
+}
+
+.tl-sw-passive {
+  background: var(--muted);
+}
+
+.tl-sw-afk {
+  background: repeating-linear-gradient(
+    -45deg,
+    var(--muted) 0 3px,
+    var(--track) 3px 6px
+  );
 }
 
 .tl-future {
