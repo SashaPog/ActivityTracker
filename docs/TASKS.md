@@ -827,7 +827,7 @@ Checked against the new architecture in R.9. It starts after phase 6; its design
   - [x] A window closes on a click outside it (owner, Dec 27).
   - [x] Game sessions window: by date or longest first; short ones hidden, adjustable.
   - [x] Background window: in order, listening, watching, by site and app.
-  - [ ] Settings, every page, as the design (owner, Dec 27): rows with the control at the right; General in three cards; Overlay as Overlay, Widgets, Session with lists to pick from; AFK first in Tracking; Data and About; a line under each module; Passive and Background no longer fall apart in a wide window.
+  - [x] Settings, every page, as the design (owner, Dec 27): rows with the control at the right; General in three cards; Overlay as Overlay, Widgets, Session with lists to pick from; AFK first in Tracking; Data and About; a line under each module; Passive and Background no longer fall apart in a wide window.
   - Kept from the dev app and written into `docs/DESIGN.md` (which wins over the mockup): Compact and Detailed only; "Blocks show"; the strip's zoom and Shift-drag; named background lanes; framed sub-categories, the explanation line, one "Add rule" dialog, Uncategorized by kind; "Default colors".
   - Not here, they are tasks of their own: the Custom range (P.5), the light theme (P.2), settings search, reset and more settings (P.3). "How to read this page" stays removed (DS.2.5).
   *Done when:* UI tests pass; `pnpm check:all`; **manual check:** every screen beside the mockup.
@@ -844,7 +844,7 @@ Checked against the new architecture in R.9. It starts after phase 6; its design
   - Fix: app names read from a file with text after the name ("Spotify").
   - New time only.
   *Done when:* tests cover both signal rules and both lists; `pnpm check:all`; **manual check:** the page and a call in Discord.
-- [ ] **7.12.5 A background list can also hide past time** (owner, Dec 27).
+- [x] **7.12.5 A background list can also hide past time** (owner, Dec 27).
   - Background → Block list and Allow list: "Also hide past time". While that list is on, what it keeps out is left out of the background of past days too. Nothing is deleted.
   - "Seen lately" still shows everything recorded.
   - Passive lists stay for new time only, and both tabs say so.
