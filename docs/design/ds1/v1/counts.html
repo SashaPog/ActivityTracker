@@ -14,6 +14,8 @@
       .btn { background: var(--raised); color: var(--text-strong); border: 1px solid var(--border); border-radius: var(--radius-control); padding: 7px 14px; font: inherit; cursor: pointer; }
       .status { border: 1px solid var(--border); border-radius: var(--radius-control); padding: 10px 14px; display: flex; justify-content: space-between; align-items: center; gap: 12px; margin: 12px 0; }
       .status.on { border-color: var(--accent); }
+      dialog { width: min(760px, 90vw); max-height: 80vh; background: var(--card); color: var(--text); border: 1px solid var(--border); border-radius: var(--radius-panel); padding: 16px 20px; }
+      dialog::backdrop { background: rgb(0 0 0 / 60%); }
       h1, h2 { font-family: var(--font-display); margin: 24px 0 8px; }
       p, .muted { color: var(--muted); margin: 4px 0 12px; }
       .bar { display: flex; gap: 12px; flex-wrap: wrap; align-items: center; margin: 12px 0; }
@@ -36,6 +38,7 @@
       <nav id="nav"></nav>
       <section id="page"></section>
     </main>
+    <dialog id="window"></dialog>
     <script>
       const PARTS = {
         Passive: {
@@ -57,7 +60,18 @@
           warn: "A new app or site is not recorded until you add it to the allow list. Its background time is lost and can't be restored.",
         },
       };
-      const APPS = [["AION2", "Game", 60, "Mic and video"], ["Google Chrome", "Browser", 180, "All signals"], ["Discord", "App", 180, "All signals"], ["RustRover", "App", 180, "All signals"], ["Spotify", "App", 180, "All signals"]];
+      // name, kind, idle default, signals default: enough rows to see a long list.
+      const APPS = [["AION2", "Game"], ["Elden Ring", "Game"], ["Factorio", "Game"], ["Google Chrome", "Browser"], ["Firefox", "Browser"], ["Discord", "App"], ["RustRover", "App"], ["Visual Studio Code", "App"], ["Spotify", "App"], ["VLC", "App"], ["Telegram", "App"], ["Slack", "App"], ["Microsoft Word", "App"], ["Figma", "App"], ["Windows Terminal", "App"], ["Snipping Tool", "App"]];
+      const KINDS = ["App", "Game", "Browser", "System"];
+      const SIGNALS = ["All signals", "Mic and video", "Never passive"];
+      const DEFAULTS = { App: [180, "All signals"], Browser: [180, "All signals"], Game: [60, "Mic and video"], System: [180, "All signals"] };
+      // What the user chose per app; nothing for the rest.
+      const changes = { "Discord": { idle: 600 }, "VLC": { signals: "All signals" }, "Figma": { idle: 300 } };
+      const view = { search: "", filter: "All" };
+      const MORE = { Passive: [["Twitch (twitch.tv)", "site", "Video · 48 min"], ["VLC", "app", "Video · 15 min"], ["Telegram", "app", "Microphone · 12 min"], ["example.com", "site", "Video · 9 min"], ["Visual Studio Code", "app", "Microphone · 7 min"], ["Slack", "app", "Microphone · 6 min"], ["Firefox", "app", "Sound · 4 min"], ["Figma", "app", "Fullscreen · 3 min"], ["vimeo.com", "site", "Video · 2 min"]], Background: [["VLC", "app", "On screen · 40 min"], ["twitch.tv", "site", "On screen · 35 min"], ["Telegram", "app", "Sound only · 18 min"], ["soundcloud.com", "site", "Sound only · 14 min"], ["Slack", "app", "Sound only · 6 min"], ["example.com", "site", "On screen · 4 min"], ["Firefox", "app", "Sound only · 3 min"], ["vimeo.com", "site", "On screen · 2 min"]] };
+      for (const part of ["Passive", "Background"]) PARTS[part].seen.push(...MORE[part]);
+      /** How many rows a page shows; the rest opens in a window. */
+      const SHORT = 8;
       const at = { part: "Passive", page: "Rules" };
       // Which list works in each part: none until it is turned on.
       const on = { Passive: null, Background: null };
@@ -79,10 +93,33 @@
         document.getElementById("nav").replaceChildren(...out);
       }
 
-      function table(head, rows) {
+      const grid = (head, rows) => {
         const t = el(`<table><thead><tr>${head.map((h) => `<th>${h}</th>`).join("")}</tr></thead><tbody></tbody></table>`);
         t.querySelector("tbody").append(...rows);
         return t;
+      };
+
+      // The list that is open in the window, so it can be redrawn.
+      let opened = null;
+
+      /** The first rows on the page; a long list opens in a window of its own. */
+      function table(title, head, make) {
+        const rows = make();
+        const box = el(`<div></div>`);
+        box.append(grid(head, rows.slice(0, SHORT)));
+        if (rows.length > SHORT) {
+          const more = el(`<p><button class="btn">+ ${rows.length - SHORT} more</button></p>`);
+          more.firstChild.onclick = () => { opened = { title, head, make }; fill(); document.getElementById("window").showModal(); };
+          box.append(more);
+        }
+        return box;
+      }
+
+      function fill() {
+        if (!opened) return;
+        const close = el(`<p><button class="btn">Close</button></p>`);
+        close.firstChild.onclick = () => document.getElementById("window").close();
+        document.getElementById("window").replaceChildren(el(`<h2>${opened.title}</h2>`), grid(opened.head, opened.make()), close);
       }
 
       function rules(p) {
@@ -91,7 +128,7 @@
       }
 
       function seen(p) {
-        const rows = p.seen.map(([name, kind, went]) => {
+        const make = () => p.seen.map(([name, kind, went]) => {
           const tr = el(`<table><tbody><tr><td>${name} <span class="muted">${kind}</span></td><td><span class="dot"></span>${went}</td><td></td></tr></tbody></table>`).querySelector("tr");
           for (const mode of ["Block", "Allow"]) {
             const has = lists[at.part][mode].includes(name);
@@ -101,7 +138,7 @@
           }
           return tr;
         });
-        return [el(`<p>What was recorded lately. Adding to a list does not turn the list on.</p>`), table(["App or site", p.seenHead, ""], rows)];
+        return [el(`<p>What was recorded lately. Adding to a list does not turn the list on.</p>`), table("Seen lately", ["App or site", p.seenHead, ""], make)];
       }
 
       function list(p, mode) {
@@ -115,21 +152,53 @@
         if (other) out.push(el(`<p>Turning this one on turns the ${on[at.part].toLowerCase()} list off: only one works.</p>`));
         const add = el(`<div class="bar"><input placeholder="App or site to add" /></div>`);
         add.append(click(el(`<button class="btn">Add</button>`), () => { const v = add.querySelector("input").value.trim(); if (v) lists[at.part][mode].push(v); }));
-        const rows = lists[at.part][mode].map((name, i) => {
+        const entries = lists[at.part][mode];
+        const make = () => entries.map((name, i) => {
           const tr = el(`<table><tbody><tr><td>${name}</td><td></td></tr></tbody></table>`).querySelector("tr");
-          tr.lastElementChild.append(click(el(`<button class="btn">Remove</button>`), () => lists[at.part][mode].splice(i, 1)));
+          tr.lastElementChild.append(click(el(`<button class="btn">Remove</button>`), () => entries.splice(i, 1)));
           return tr;
         });
-        out.push(add, rows.length ? table([title, ""], rows) : el(`<p>The list is empty.</p>`));
+        out.push(add, entries.length ? table(title, [title, ""], make) : el(`<p>The list is empty.</p>`));
         return out;
       }
 
+      const options = (chosen, list, automatic) => [`<option value="">${automatic}</option>`, ...list.map((o) => `<option ${o === chosen ? "selected" : ""}>${o}</option>`)].join("");
+
+      function appRow([name, detected]) {
+        const mine = changes[name] ?? {};
+        const kind = mine.kind ?? detected;
+        const [idle, signals] = DEFAULTS[kind];
+        const tr = el(`<table><tbody><tr><td>${name}</td><td><select aria-label="Kind">${options(mine.kind, KINDS, `Automatic (${detected})`)}</select></td><td><input type="number" aria-label="Idle after" placeholder="${idle}" value="${mine.idle ?? ""}"></td><td><select aria-label="Passive when">${options(mine.signals, SIGNALS, `Default (${signals})`)}</select></td></tr></tbody></table>`).querySelector("tr");
+        const [kindBox, signalBox] = tr.querySelectorAll("select");
+        const set = (key, value) => {
+          changes[name] = { ...changes[name], [key]: value || undefined };
+          if (Object.values(changes[name]).every((v) => v === undefined)) delete changes[name];
+          draw();
+        };
+        kindBox.onchange = () => set("kind", kindBox.value);
+        signalBox.onchange = () => set("signals", signalBox.value);
+        tr.querySelector("input").onchange = (e) => set("idle", e.target.value);
+        return tr;
+      }
+
+      function shownApps() {
+        const keep = { All: () => true, "Changed by me": (n) => n in changes, Games: (n, k) => (changes[n]?.kind ?? k) === "Game" }[view.filter];
+        return APPS.filter(([n, k]) => keep(n, k) && n.toLowerCase().includes(view.search.toLowerCase()));
+      }
+
       function perApp() {
-        const rows = APPS.map(([name, kind, idle, signals]) => el(`<table><tbody><tr><td>${name}</td><td><select><option>Automatic (${kind})</option></select></td><td><input type="number" placeholder="${idle}"></td><td><select><option>Default (${signals})</option></select></td></tr></tbody></table>`).querySelector("tr"));
+        const bar = el(`<div class="bar"><input placeholder="Search apps" value="${view.search}" /><span class="seg"></span></div>`);
+        for (const name of ["All", "Changed by me", "Games"]) {
+          const b = el(`<button>${name}</button>`);
+          b.setAttribute("aria-pressed", String(view.filter === name));
+          bar.querySelector(".seg").append(click(b, () => (view.filter = name)));
+        }
+        bar.querySelector("input").onchange = (e) => { view.search = e.target.value; draw(); };
+        const found = shownApps();
         return [
           el(`<p>How long an app may be idle, and which signals keep it passive.</p>`),
-          el(`<div class="bar"><input placeholder="Search apps" /><span class="seg"><button aria-pressed="true">All</button><button>Changed by me</button><button>Games</button></span></div>`),
-          table(["App", "Kind", "Idle after, s", "Passive when"], rows),
+          bar,
+          found.length ? table("Apps", ["App", "Kind", "Idle after, s", "Passive when"], () => shownApps().map(appRow)) : el(`<p>No app matches.</p>`),
         ];
       }
 
@@ -138,7 +207,15 @@
         const body = { Rules: () => rules(p), "Seen lately": () => seen(p), "Per app": perApp, "Block list": () => list(p, "Block"), "Allow list": () => list(p, "Allow") }[at.page]();
         document.getElementById("page").replaceChildren(el(`<h1>${at.part} · ${at.page}</h1>`), ...body);
         nav();
+        fill();
       }
+      // A click outside the window closes it.
+      const dialog = document.getElementById("window");
+      dialog.onclick = (e) => { if (e.target === dialog) dialog.close(); };
+      dialog.onclose = () => (opened = null);
+      // Something to look at in the lists.
+      lists.Passive.Block.push("youtube.com", "VLC");
+      lists.Background.Block.push("Telegram", "Slack", "vimeo.com");
       draw();
     </script>
   </body>
