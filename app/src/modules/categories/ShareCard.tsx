@@ -1,45 +1,71 @@
+import { use } from "react";
 import { formatDuration } from "../../format";
+import { NavigateContext } from "../../shell/NavigateContext";
 import type { Share } from "./shares";
 
 /** A circle of radius `100 / 2π`: a percent is one unit of its line. */
 const RADIUS = 15.9155;
 
+/** The donut, with the largest share named in its middle. */
 function Donut({ parts }: { parts: Share[] }) {
+  const top = parts.reduce<Share | null>(
+    (best, p) => (best === null || p.ms > best.ms ? p : best),
+    null,
+  );
   return (
-    <svg className="cats-donut" viewBox="0 0 40 40" aria-hidden="true">
-      {parts.map((p) => (
-        <circle
-          key={p.name}
-          cx="20"
-          cy="20"
-          r={RADIUS}
-          stroke={p.color}
-          strokeDasharray={`${String(p.share)} ${String(100 - p.share)}`}
-          // The first arc starts at the top.
-          strokeDashoffset={25 - p.from}
-        />
-      ))}
-    </svg>
+    <div className="cats-donut" aria-hidden="true">
+      <svg viewBox="0 0 40 40">
+        {parts.map((p) => (
+          <circle
+            key={p.name}
+            cx="20"
+            cy="20"
+            r={RADIUS}
+            stroke={p.color}
+            strokeDasharray={`${String(p.share)} ${String(100 - p.share)}`}
+            // The first arc starts at the top.
+            strokeDashoffset={25 - p.from}
+          />
+        ))}
+      </svg>
+      {top && (
+        <div className="cats-center">
+          <b>{top.share} %</b>
+          <span>{top.name}</span>
+        </div>
+      )}
+    </div>
   );
 }
 
 /** Shares of used time: a donut, and what each color stands for. */
-export function ShareCard({ title, parts }: { title: string; parts: Share[] }) {
+export function ShareCard({ parts }: { parts: Share[] }) {
+  const go = use(NavigateContext);
   return (
-    <section className="card settings-card cats-share" aria-label={title}>
-      <h2>{title}</h2>
+    <section className="card cats-share" aria-label="Categories">
+      <div className="cats-share-head">
+        <h2>Categories</h2>
+        <button
+          type="button"
+          className="card-link"
+          onClick={() => {
+            go("categories");
+          }}
+        >
+          What is inside
+        </button>
+      </div>
       {parts.length === 0 && (
         <p className="settings-note">Nothing in this period.</p>
       )}
-      <div className="settings-inline">
+      <div className="cats-share-body">
         <Donut parts={parts} />
         <ul className="cats-list">
           {parts.map((p) => (
-            <li key={p.name} className="cats-row">
+            <li key={p.name} className="cats-row" title={formatDuration(p.ms)}>
               <i className="cats-swatch" style={{ background: p.color }} />
               <span className="cats-name">{p.name}</span>
-              <span className="cats-time">{formatDuration(p.ms)}</span>
-              <span className="settings-hint">{p.share} %</span>
+              <span>{p.share} %</span>
             </li>
           ))}
         </ul>

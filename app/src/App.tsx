@@ -7,6 +7,7 @@ import { SettingsScreen } from "./settings/SettingsScreen";
 import { containsDay, shiftDay, type RangeKind } from "./range";
 import { MANIFESTS } from "./modules";
 import type { Screen } from "./shell/manifest";
+import { NavigateContext } from "./shell/NavigateContext";
 import { ModulesProvider } from "./shell/ModulesContext";
 import { Nav } from "./shell/Nav";
 import { RangeContext, type ShownRange } from "./shell/RangeContext";
@@ -83,39 +84,48 @@ function App() {
 
   return (
     <ModulesProvider>
-      <div className="shell">
-        <Nav current={screen} onSelect={setScreen} />
-        <div className="main">
-          {error && <p className="error">{error}</p>}
-          {screen === "dashboard" && (
-            <Dashboard
-              kind={kind}
-              day={day}
-              today={today}
-              isCurrent={
-                day !== null && today !== null && containsDay(day, kind, today)
-              }
-              level={level}
-              header={(now) =>
-                shown && (
-                  <TopBar {...shown} level={level} now={now} onLevel={choose} />
-                )
-              }
-              onOpenDay={(d) => {
-                setKind("day");
-                setDay(d);
-              }}
-            />
-          )}
-          {screen === "settings" && <SettingsScreen />}
-          <RuleRequestContext value={waiting}>
-            <RangeContext value={shown}>
-              <ModuleScreen screen={screen} />
-            </RangeContext>
-          </RuleRequestContext>
-          {prompt}
+      <NavigateContext value={setScreen}>
+        <div className="shell">
+          <Nav current={screen} onSelect={setScreen} />
+          <div className="main">
+            {error && <p className="error">{error}</p>}
+            {screen === "dashboard" && (
+              <Dashboard
+                kind={kind}
+                day={day}
+                today={today}
+                isCurrent={
+                  day !== null &&
+                  today !== null &&
+                  containsDay(day, kind, today)
+                }
+                level={level}
+                header={(now) =>
+                  shown && (
+                    <TopBar
+                      {...shown}
+                      level={level}
+                      now={now}
+                      onLevel={choose}
+                    />
+                  )
+                }
+                onOpenDay={(d) => {
+                  setKind("day");
+                  setDay(d);
+                }}
+              />
+            )}
+            {screen === "settings" && <SettingsScreen />}
+            <RuleRequestContext value={waiting}>
+              <RangeContext value={shown}>
+                <ModuleScreen screen={screen} />
+              </RangeContext>
+            </RuleRequestContext>
+            {prompt}
+          </div>
         </div>
-      </div>
+      </NavigateContext>
     </ModulesProvider>
   );
 }

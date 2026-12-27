@@ -1,7 +1,7 @@
 import { icons } from "../../shell/icons";
 import type { Manifest } from "../../shell/manifest";
 import { CategoriesScreen } from "./CategoriesScreen";
-import { CategoryCards } from "./CategoryCards";
+import { CategoryCards, ProductivityCard } from "./CategoryCards";
 import { PieceRule } from "./PieceRule";
 
 /** The categories screen (SPEC §9.5). */
@@ -19,6 +19,7 @@ export const categories: Manifest = {
   ],
   cards: [
     { id: "categories", area: "categories", order: 10, Card: CategoryCards },
+    { id: "productivity", area: "detail", order: 5, Card: ProductivityCard },
   ],
   pieceActions: [
     {

@@ -1,4 +1,5 @@
-import { useRef, useState } from "react";
+import { use, useRef, useState } from "react";
+import { NavigateContext } from "../shell/NavigateContext";
 import type { DayStrip as DayStripData } from "../api";
 import { stripsQuery } from "./cardQueries";
 import { CardError, useCard, useDashboardView } from "./DashboardView";
@@ -114,6 +115,22 @@ function SpanChoice(props: {
   );
 }
 
+/** To the Timeline screen, minute by minute. */
+function OpenTimeline() {
+  const go = use(NavigateContext);
+  return (
+    <button
+      type="button"
+      className="card-link"
+      onClick={() => {
+        go("timeline");
+      }}
+    >
+      Open timeline
+    </button>
+  );
+}
+
 /** The span chosen and, for one day, what it was zoomed to. */
 function useSpans(days: DayStripData[]) {
   const [fit, setFit] = useState(loadFit);
@@ -156,8 +173,10 @@ function TimelineView({ days }: { days: DayStripData[] }) {
     <section className="card timeline" aria-label="Day timeline">
       <div className="timeline-head" ref={legend}>
         <h2>{week ? "Week timeline" : "Day timeline"}</h2>
-        <Legend days={days} />
-        <SpanChoice fit={fit} zoomed={zoomed !== null} onChoose={choose} />
+        <div className="timeline-tools">
+          <SpanChoice fit={fit} zoomed={zoomed !== null} onChoose={choose} />
+          <OpenTimeline />
+        </div>
       </div>
       <div className={week ? "timeline-rows week" : "timeline-rows"}>
         {shown.map((d) => {
@@ -181,6 +200,7 @@ function TimelineView({ days }: { days: DayStripData[] }) {
         })}
         <Ticks ticks={ticks} week={week} />
       </div>
+      <Legend days={days} />
     </section>
   );
 }

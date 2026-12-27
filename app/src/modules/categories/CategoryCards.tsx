@@ -1,11 +1,13 @@
+import type { ReactNode } from "react";
 import "../../settings/settings.css";
 import "./categories.css";
 import type { CategoriesOverview, CategoriesPage, DayKey } from "../../api";
 import { useDashboardView } from "../../dashboard/DashboardView";
 import type { RangeKind } from "../../range";
 import { cards } from "./overview";
+import { ProductivityBar } from "./ProductivityBar";
 import { ShareCard } from "./ShareCard";
-import { shares } from "./shares";
+import { shares, type Share } from "./shares";
 import { useCategories } from "./useCategories";
 import { useOverview } from "./useOverview";
 
@@ -30,22 +32,44 @@ function byLevel(page: CategoriesPage, overview: CategoriesOverview) {
   );
 }
 
-function Cards({ kind, day }: { kind: RangeKind; day: DayKey }) {
+/** Both cards ask for the same: the page and the range's totals. */
+function useShares(kind: RangeKind, day: DayKey) {
   const { page, error } = useCategories();
   const overview = useOverview(kind, day, page);
-  const failed = error ?? overview.error;
-  if (page === null || overview.value === null)
-    return failed === null ? null : <p className="error">{failed}</p>;
-  return (
-    <>
-      <ShareCard title="Categories" parts={byCategory(page, overview.value)} />
-      <ShareCard title="Productivity" parts={byLevel(page, overview.value)} />
-    </>
-  );
+  return {
+    page,
+    overview: overview.value,
+    error: error ?? overview.error,
+  };
 }
 
-/** The dashboard's category share and productivity (SPEC §9.2). */
+type Parts = (page: CategoriesPage, overview: CategoriesOverview) => Share[];
+
+function Loaded(props: {
+  kind: RangeKind;
+  day: DayKey;
+  parts: Parts;
+  Card: (props: { parts: Share[] }) => ReactNode;
+}) {
+  const { kind, day, parts, Card } = props;
+  const { page, overview, error } = useShares(kind, day);
+  if (page === null || overview === null)
+    return error === null ? null : <p className="error">{error}</p>;
+  return <Card parts={parts(page, overview)} />;
+}
+
+/** The dashboard's category shares (SPEC §9.2). */
 export function CategoryCards({ off }: { off: boolean }) {
   const { kind, day } = useDashboardView();
-  return off || day === null ? null : <Cards kind={kind} day={day} />;
+  if (off || day === null) return null;
+  return <Loaded kind={kind} day={day} parts={byCategory} Card={ShareCard} />;
+}
+
+/** Detailed: the productivity of the range. */
+export function ProductivityCard({ off }: { off: boolean }) {
+  const { kind, day } = useDashboardView();
+  if (off || day === null) return null;
+  return (
+    <Loaded kind={kind} day={day} parts={byLevel} Card={ProductivityBar} />
+  );
 }

@@ -186,3 +186,14 @@
   flex: 2;
   min-width: 360px;
 }
+
+/* A card's way to the screen that tells more. */
+.card-link {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--link);
+  font: inherit;
+  font-size: var(--font-size-label);
+  cursor: pointer;
+}

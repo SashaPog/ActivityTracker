@@ -1,0 +1,34 @@
+import { formatDuration } from "../../format";
+import type { Share } from "./shares";
+
+/** Productivity of the used time as one bar, and what its parts are. */
+export function ProductivityBar({ parts }: { parts: Share[] }) {
+  return (
+    <section className="card productivity" aria-label="Productivity">
+      <div className="cats-share-head">
+        <h2>Productivity</h2>
+        <span className="settings-hint">by category and rules</span>
+      </div>
+      {parts.length === 0 && (
+        <p className="settings-note">Nothing in this period.</p>
+      )}
+      <div className="productivity-bar" aria-hidden="true">
+        {parts.map((p) => (
+          <i key={p.name} style={{ flexGrow: p.ms, background: p.color }} />
+        ))}
+      </div>
+      <ul className="productivity-legend">
+        {parts.map((p) => (
+          <li key={p.name}>
+            <span className="cats-row">
+              <i className="cats-swatch" style={{ background: p.color }} />
+              {p.name}
+              <span className="settings-hint">{p.share} %</span>
+            </span>
+            {formatDuration(p.ms)}
+          </li>
+        ))}
+      </ul>
+    </section>
+  );
+}
