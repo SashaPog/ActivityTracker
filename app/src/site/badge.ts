@@ -26,7 +26,7 @@ export type Tile =
   | { kind: "site"; letter: string; color: number }
   | { kind: "private" }
   | { kind: "browser" }
-  | { kind: "letter"; letter: string };
+  | { kind: "letter"; letter: string; color: number };
 
 /** The tile for a site domain; `(browser)` is "Browser pages". */
 export function siteTile(domain: string): Tile {
@@ -36,4 +36,12 @@ export function siteTile(domain: string): Tile {
     letter: domain.charAt(0).toUpperCase(),
     color: siteColor(domain),
   };
+}
+
+/** The tile of an app or alias: its initial, colored by its name. */
+export function letterTile(
+  name: string,
+  letter = name.charAt(0).toUpperCase(),
+): Tile {
+  return { kind: "letter", letter, color: siteColor(name) };
 }

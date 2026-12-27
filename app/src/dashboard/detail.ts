@@ -1,7 +1,7 @@
 import type { Detail, DetailEntry, TopKey } from "../api";
 
-/** Rows shown per Detailed list, and added by each "show more" (task 4.9). */
-export const DETAIL_PAGE = 20;
+/** Rows of a list on the page; the whole list opens in a window. */
+export const DETAIL_PAGE = 8;
 
 /**
  * Whether a top entry opens to its children in Detailed (SPEC §9.2): sites
@@ -80,9 +80,4 @@ export function foldShort(
 /** A bar's length in % of `max`, at least 2 when not empty. */
 function barPct(ms: number, max: number): number {
   return max > 0 && ms > 0 ? Math.max(2, Math.round((ms / max) * 100)) : 0;
-}
-
-/** How many more rows "show more" adds, or 0 when all are shown. */
-export function moreCount(shown: number, total: number): number {
-  return Math.max(0, Math.min(DETAIL_PAGE, total - shown));
 }

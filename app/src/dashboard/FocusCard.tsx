@@ -1,5 +1,8 @@
 import { statsFocus, type Focus, type Run } from "../api";
 import { formatDuration } from "../format";
+import { icons } from "../shell/icons";
+import { MoreList } from "../shell/MoreList";
+import { DETAIL_PAGE } from "./detail";
 import { rangeLabel } from "../range";
 import { CountBars } from "./CountBars";
 import { CardError, useDashboardView } from "./DashboardView";
@@ -15,6 +18,10 @@ function Sessions({ runs, dated }: { runs: Run[]; dated: boolean }) {
     <ul className="habit-list">
       {runs.map((r) => (
         <li key={r.start_ms}>
+          <i
+            className="habit-swatch"
+            style={{ background: r.color ?? "var(--track-strong)" }}
+          />
           <span className="habit-name">{r.name}</span>
           <span className="habit-when">
             {dated &&
@@ -48,7 +55,21 @@ function Summary({ focus }: { focus: Focus }) {
 function Body({ focus, day }: { focus: Focus; day: boolean }) {
   if (focus.sessions.length === 0)
     return <p className="label">None in this period.</p>;
-  if (day) return <Sessions runs={focus.sessions} dated={false} />;
+  const all = focus.sessions;
+  if (day)
+    return (
+      <>
+        <Sessions runs={all.slice(0, DETAIL_PAGE)} dated={false} />
+        {all.length > DETAIL_PAGE && (
+          <MoreList
+            label={`+ ${String(all.length - DETAIL_PAGE)} more sessions`}
+            title="Focus sessions"
+          >
+            <Sessions runs={all} dated={false} />
+          </MoreList>
+        )}
+      </>
+    );
   return <Summary focus={focus} />;
 }
 
@@ -60,7 +81,10 @@ export function FocusCard() {
   return (
     <section className="card habit pair" aria-label="Focus sessions">
       <div className="habit-head">
-        <h2>Focus sessions</h2>
+        <h2>
+          {icons.focus}
+          Focus sessions
+        </h2>
         <span className="label">{value.sessions.length} in this period</span>
       </div>
       <p className="label">

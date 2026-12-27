@@ -17,7 +17,8 @@ import {
 import { CardError, useCard, useDashboardView } from "./DashboardView";
 import { detailWithLive } from "./live";
 import { NowPill, nowClass } from "./NowPill";
-import { ShowMore } from "./ShowMore";
+import { MoreList } from "../shell/MoreList";
+import { GameSessions } from "./GameSessions";
 import { FILTER_LIMIT, inState } from "./stateFilter";
 import type { CardQuery } from "./useCardStats";
 
@@ -61,11 +62,12 @@ export function DetailedRow(props: {
   onOneRow: (on: boolean) => void;
 }) {
   const { block, entry, label, tile, pct, nowPage, oneRow, onOneRow } = props;
-  const { seconds, only } = useDashboardView();
   const [open, setOpen] = useState(false);
   const isNow = nowPage !== undefined;
-  const canOpen = block !== "games" && expandable(entry.key);
-  const noun = entry.key.type === "site" ? "pages" : "window titles";
+  const games = block === "games";
+  const canOpen = games || expandable(entry.key);
+  const parts = entry.key.type === "site" ? "pages" : "window titles";
+  const noun = games ? "sessions" : parts;
   return (
     <li>
       <div className={isNow ? "row-box now" : "row-box"}>
@@ -89,35 +91,61 @@ export function DetailedRow(props: {
             {label}
           </span>
           {isNow && <NowPill />}
-          <span className="top-time">
-            {block === "games" && !only ? (
-              <>
-                {fmt(entry.active_ms, seconds)} played
-                <span className="detail-afk">
-                  {" "}
-                  · AFK {fmt(entry.afk_ms, seconds)}
-                </span>
-              </>
-            ) : (
-              fmt(entry.used_ms, seconds)
-            )}
-          </span>
+          <RowTime block={block} entry={entry} />
         </div>
         <div className="top-bar">
           <span style={{ width: `${String(pct)}%` }} />
         </div>
       </div>
-      {open && !oneRow && (
-        <Children
+      {open && (
+        <Opened
           block={block}
           entry={entry}
+          label={label}
+          oneRow={oneRow}
           nowPage={nowPage ?? null}
-          onJoin={() => {
-            onOneRow(true);
-          }}
+          onOneRow={onOneRow}
         />
       )}
     </li>
+  );
+}
+
+/** A row's time: a game's played and AFK, else the used time. */
+function RowTime({ block, entry }: { block: Block; entry: TopEntry }) {
+  const { seconds, only } = useDashboardView();
+  if (block !== "games" || only)
+    return <span className="top-time">{fmt(entry.used_ms, seconds)}</span>;
+  return (
+    <span className="top-time">
+      {fmt(entry.active_ms, seconds)} played
+      <span className="detail-afk"> · AFK {fmt(entry.afk_ms, seconds)}</span>
+    </span>
+  );
+}
+
+/** Under an opened row: a game's sessions, else its pages or titles. */
+function Opened(props: {
+  block: Block;
+  entry: TopEntry;
+  label: string;
+  oneRow: boolean;
+  nowPage: string | null;
+  onOneRow: (on: boolean) => void;
+}) {
+  const { block, entry, label, oneRow, nowPage, onOneRow } = props;
+  if (block === "games") return <GameSessions name={label} />;
+  if (oneRow) return null;
+  return (
+    <Children
+      block={block}
+      entry={entry}
+      label={label}
+      nowPage={nowPage}
+      onJoin={() => {
+        onOneRow(true);
+      }}
+    />
   );
 }
 
@@ -163,18 +191,21 @@ function Leading(props: {
   );
 }
 
-/** A site's pages/videos or an app's window titles, 20 at a time. */
+/** A site's pages/videos or an app's window titles. */
 function Children(props: {
   block: Block;
   entry: TopEntry;
+  label: string;
   /** The page in front, when the parent is the row in front. */
   nowPage: string | null;
   /** Keeps the entry as one row. */
   onJoin: () => void;
+  /** All of them, in their window. */
+  all?: boolean;
 }) {
-  const { block, entry, nowPage, onJoin } = props;
+  const { block, entry, label, nowPage, onJoin, all = false } = props;
   const { only } = useDashboardView();
-  const [limit, setLimit] = useState(DETAIL_PAGE);
+  const limit = all ? FILTER_LIMIT : DETAIL_PAGE;
   const asked = only ? FILTER_LIMIT : limit;
   const { id, key } = entry;
   const query = useMemo(
@@ -194,16 +225,19 @@ function Children(props: {
   return (
     <div className="detail-children">
       <ChildRows rows={rows} data={data} nowPage={nowPage} />
-      <ShowMore
-        shown={rows.length}
-        total={data.total}
-        onMore={() => {
-          setLimit((l) => l + DETAIL_PAGE);
-        }}
-      />
-      <button type="button" className="detail-join" onClick={onJoin}>
-        Show as one row
-      </button>
+      {!all && data.total > rows.length && (
+        <MoreList
+          label={`+ ${String(data.total - rows.length)} more`}
+          title={label}
+        >
+          <Children {...props} all />
+        </MoreList>
+      )}
+      {!all && (
+        <button type="button" className="detail-join" onClick={onJoin}>
+          Show as one row
+        </button>
+      )}
     </div>
   );
 }

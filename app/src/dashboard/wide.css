@@ -87,6 +87,7 @@
   /* Detailed: Browser and Apps side by side. */
   .blocks.detailed {
     flex-direction: row;
+    flex-wrap: wrap;
   }
 
   .blocks.detailed .block:has(.detailed-list) {

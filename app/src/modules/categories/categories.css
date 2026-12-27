@@ -372,3 +372,21 @@ input.cats-name {
     display: none;
   }
 }
+
+.cats-share-body .cats-row {
+  flex-wrap: nowrap;
+  min-height: 0;
+}
+
+.cats-share-body button.cats-name {
+  font-size: inherit;
+  text-align: start;
+}
+
+/* The name stays inside the ring. */
+.cats-center span {
+  max-width: 76px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}

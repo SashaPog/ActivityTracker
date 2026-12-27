@@ -13,7 +13,7 @@ use jiff::tz::TimeZone;
 use rusqlite::Connection;
 use tauri::{AppHandle, Manager};
 use tracker_base::modules::ModuleId;
-use tracker_categories::{Labels, Tree};
+use tracker_categories::{Category, Labels, Tree};
 use tracker_stats::{self as stats, Piece, TimeRange};
 use tracker_store::settings::DAY_START_HOUR;
 
@@ -66,12 +66,24 @@ impl Keys {
         Ok(Self { categories })
     }
 
+    /// The piece's category, if it has one.
+    fn category(&self, piece: &Piece) -> Option<&Category> {
+        let (labels, tree) = self.categories.as_ref()?;
+        tree.category(labels.of(piece.activity_id, piece.alias_id)?.0?)
+    }
+
     fn of(&self, piece: &Piece) -> String {
-        let category = self.categories.as_ref().and_then(|(labels, tree)| {
-            let id = labels.of(piece.activity_id, piece.alias_id)?.0?;
-            tree.category(id).map(|c| c.name.clone())
-        });
-        category.unwrap_or_else(|| stats::owner_name(&piece.owner).to_owned())
+        let name = self.category(piece).map(|c| c.name.clone());
+        name.unwrap_or_else(|| stats::owner_name(&piece.owner).to_owned())
+    }
+
+    /// The color of each category these pieces belong to, by its name.
+    fn colors(&self, pieces: &[Piece]) -> BTreeMap<String, String> {
+        pieces
+            .iter()
+            .filter_map(|p| self.category(p))
+            .map(|c| (c.name.clone(), c.color.clone()))
+            .collect()
     }
 }
 
@@ -111,7 +123,7 @@ pub async fn stats_focus(app: AppHandle, range: RangeArg) -> CmdResult<FocusDto>
         for s in &sessions {
             *days.entry(read.day_of(s.from_ms)?).or_insert(0) += 1;
         }
-        Ok(FocusDto::new(sessions, days))
+        Ok(FocusDto::new(sessions, days, &keys.colors(&read.pieces)))
     })
     .await
 }

@@ -90,8 +90,8 @@ describe("topRows", () => {
       { kind: "site", letter: "Y", color: siteColor("youtube.com") },
       { kind: "private" },
       { kind: "browser" },
-      { kind: "letter", letter: "N" },
-      { kind: "letter", letter: "V" },
+      { kind: "letter", letter: "N", color: expect.any(Number) as number },
+      { kind: "letter", letter: "V", color: expect.any(Number) as number },
     ]);
   });
 

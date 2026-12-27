@@ -3,7 +3,7 @@ import { cleanup, render, screen } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { DashboardViewProvider } from "./DashboardView";
 import { FocusCard } from "./FocusCard";
-import { GameSessionsCard } from "./GameSessionsCard";
+import { GameSessions } from "./GameSessions";
 import { HeatmapCard } from "./HeatmapCard";
 
 const mocks = vi.hoisted(() => ({
@@ -29,7 +29,7 @@ const run = { start_ms: 0, end_ms: 1_800_000, name: "Stardew Valley" };
 describe("Detailed cards", () => {
   it("lists a day's focus and game sessions, and no heatmap", async () => {
     mocks.statsFocus.mockResolvedValue({
-      sessions: [{ ...run, name: "Programming" }],
+      sessions: [{ ...run, name: "Programming", color: null }],
       average_ms: 1_800_000,
       longest_ms: 1_800_000,
       days: [],
@@ -40,7 +40,7 @@ describe("Detailed cards", () => {
     render(
       <DashboardViewProvider value={view}>
         <FocusCard />
-        <GameSessionsCard />
+        <GameSessions name="Stardew Valley" />
         <HeatmapCard />
       </DashboardViewProvider>,
     );

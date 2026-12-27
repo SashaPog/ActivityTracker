@@ -1,11 +1,11 @@
-import { useState } from "react";
 import { statsPlayed, type PlayedRow } from "../../api";
 import { useDashboardView } from "../../dashboard/DashboardView";
 import { localTime } from "../../dashboard/strip";
 import { useRangeQuery } from "../../dashboard/useRangeQuery";
 import { formatDuration } from "../../format";
+import { MoreList } from "../../shell/MoreList";
 import { icons } from "../../shell/icons";
-import { siteTile, type Tile } from "../../site/badge";
+import { letterTile, siteTile, type Tile } from "../../site/badge";
 import { SiteTile } from "../../site/SiteTile";
 
 /** Rows shown before "+ N more". */
@@ -14,7 +14,7 @@ const SHOWN = 6;
 /** A domain gets its site's colored letter, anything else a grey one. */
 function tileOf(name: string): Tile {
   if (/^[\w-]+(\.[\w-]+)+$/.test(name)) return siteTile(name);
-  return { kind: "letter", letter: name.slice(0, 1).toUpperCase() };
+  return letterTile(name);
 }
 
 function Row({ row, day }: { row: PlayedRow; day: boolean }) {
@@ -42,17 +42,17 @@ function Row({ row, day }: { row: PlayedRow; day: boolean }) {
 }
 
 /** What played: the stretches of a day, or the sources of a longer range. */
-export function PlayedList() {
+export function PlayedList({ all = false }: { all?: boolean }) {
   const { kind } = useDashboardView();
   const { value, error } = useRangeQuery(statsPlayed);
-  const [all, setAll] = useState(false);
   if (value === null) return error && <p className="error">{error}</p>;
   const day = kind === "day";
   const rows = day ? value.stretches : value.sources;
+  const shown = all ? rows : rows.slice(0, SHOWN);
   return (
     <>
       <ul className="played" aria-label="What played">
-        {rows.slice(0, all ? rows.length : SHOWN).map((row) => (
+        {shown.map((row) => (
           <Row
             key={`${row.name} ${String(row.start_ms)} ${String(row.watching)} ${row.title ?? ""}`}
             row={row}
@@ -60,16 +60,13 @@ export function PlayedList() {
           />
         ))}
       </ul>
-      {!all && rows.length > SHOWN && (
-        <button
-          type="button"
-          className="control"
-          onClick={() => {
-            setAll(true);
-          }}
+      {rows.length > shown.length && (
+        <MoreList
+          label={`+ ${String(rows.length - shown.length)} more`}
+          title="In the background"
         >
-          + {rows.length - SHOWN} more
-        </button>
+          <PlayedList all />
+        </MoreList>
       )}
     </>
   );

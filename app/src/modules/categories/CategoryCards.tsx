@@ -7,18 +7,25 @@ import type { RangeKind } from "../../range";
 import { cards } from "./overview";
 import { ProductivityBar } from "./ProductivityBar";
 import { ShareCard } from "./ShareCard";
-import { shares, type Share } from "./shares";
+import { largest, shares, type Share } from "./shares";
 import { useCategories } from "./useCategories";
 import { useOverview } from "./useOverview";
 
+/** How many categories the donut names; the rest are "Other". */
+const SHOWN = 6;
+
 /** The top categories, and what has none, as parts of the used time. */
 function byCategory(page: CategoriesPage, overview: CategoriesOverview) {
+  const parts = cards(page, overview).map((c) => ({
+    name: c.name,
+    color: c.color ?? "var(--track-strong)",
+    ms: c.ms,
+  }));
   return shares(
-    cards(page, overview).map((c) => ({
-      name: c.name,
-      color: c.color ?? "var(--track-strong)",
-      ms: c.ms,
-    })),
+    largest(
+      parts.filter((p) => p.ms > 0),
+      SHOWN,
+    ),
   );
 }
 

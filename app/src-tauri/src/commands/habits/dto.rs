@@ -16,6 +16,8 @@ pub struct RunDto {
     #[cfg_attr(test, ts(type = "number"))]
     pub end_ms: i64,
     pub name: String,
+    /// The color of the category it is named after, if it is one.
+    pub color: Option<String>,
 }
 
 impl From<&Run> for RunDto {
@@ -24,6 +26,7 @@ impl From<&Run> for RunDto {
             start_ms: r.from_ms,
             end_ms: r.to_ms,
             name: r.name.clone(),
+            color: None,
         }
     }
 }
@@ -56,13 +59,23 @@ pub struct FocusDto {
 }
 
 impl FocusDto {
-    pub fn new(sessions: Vec<Run>, days: BTreeMap<String, u32>) -> Self {
+    pub fn new(
+        sessions: Vec<Run>,
+        days: BTreeMap<String, u32>,
+        colors: &BTreeMap<String, String>,
+    ) -> Self {
         let total: i64 = sessions.iter().map(Run::ms).sum();
         let count = i64::try_from(sessions.len().max(1)).unwrap_or(1);
         Self {
             average_ms: total / count,
             longest_ms: sessions.iter().map(Run::ms).max().unwrap_or(0),
-            sessions: sessions.iter().map(RunDto::from).collect(),
+            sessions: sessions
+                .iter()
+                .map(|r| RunDto {
+                    color: colors.get(&r.name).cloned(),
+                    ..RunDto::from(r)
+                })
+                .collect(),
             days: counts(days),
         }
     }

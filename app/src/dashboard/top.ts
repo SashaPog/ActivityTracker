@@ -1,5 +1,5 @@
 import type { Top, TopEntry } from "../api";
-import { type Tile, siteTile } from "../site/badge";
+import { letterTile, type Tile, siteTile } from "../site/badge";
 
 /** One row of a block's top list (task 4.6). */
 export interface TopRow {
@@ -28,7 +28,7 @@ function topTile(e: TopEntry, letter: string): Tile {
     case "no_site":
     case "app":
     case "alias":
-      return { kind: "letter", letter };
+      return letterTile(topLabel(e), letter);
   }
 }
 

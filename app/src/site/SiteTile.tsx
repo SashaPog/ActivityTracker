@@ -35,18 +35,13 @@ export function SiteTile({ tile, small }: { tile: Tile; small?: boolean }) {
   const cls = `site-tile ${tile.kind}${small ? " small" : ""}`;
   switch (tile.kind) {
     case "site":
+    case "letter":
       return (
         <span
           className={cls}
           style={{ background: `var(--site-${String(tile.color)})` }}
           aria-hidden="true"
         >
-          {tile.letter}
-        </span>
-      );
-    case "letter":
-      return (
-        <span className={cls} aria-hidden="true">
           {tile.letter}
         </span>
       );

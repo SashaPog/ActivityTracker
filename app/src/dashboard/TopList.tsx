@@ -1,9 +1,17 @@
-import type { Top } from "../api";
+import type { ReactNode } from "react";
+import type { Block, Top } from "../api";
 import { formatDuration } from "../format";
 import { SiteTile } from "../site/SiteTile";
 import { NowPill, nowClass } from "./NowPill";
 import { topRows } from "./top";
 import { TOP_ROWS } from "./cardQueries";
+
+/** What a block's entries are called. */
+export const NOUNS: Record<Block, string> = {
+  browser: "sites",
+  apps: "apps",
+  games: "games",
+};
 
 /**
  * A block's top entries with bars scaled to the largest, and "+ N more"
@@ -17,8 +25,11 @@ export function TopList({
   nowKey,
   games = false,
   limit = TOP_ROWS,
+  moreList,
 }: {
   limit?: number;
+  /** What opens the rest, given how many are left; else they are counted. */
+  moreList?: (label: string) => ReactNode;
   top: Top | null;
   noun: string;
   /** Games show the time played, not the time open. */
@@ -51,11 +62,12 @@ export function TopList({
           </li>
         ))}
       </ul>
-      {more > 0 && (
-        <div className="top-more">
-          + {more} more {noun}
-        </div>
-      )}
+      {more > 0 &&
+        (moreList?.(`+ ${String(more)} more ${noun}`) ?? (
+          <div className="top-more">
+            + {more} more {noun}
+          </div>
+        ))}
     </>
   );
 }

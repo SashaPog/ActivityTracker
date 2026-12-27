@@ -1,4 +1,5 @@
 import { statsSwitches } from "../api";
+import { icons } from "../shell/icons";
 import { ColumnBars } from "./ColumnBars";
 import { CardError, useDashboardView } from "./DashboardView";
 import { useRangeQuery } from "./useRangeQuery";
@@ -11,7 +12,10 @@ export function SwitchesCard() {
   if (value === null) return <CardError error={error} />;
   return (
     <section className="card habit pair" aria-label="Switching between apps">
-      <h2>Switching between apps</h2>
+      <h2>
+        {icons.switches}
+        Switching between apps
+      </h2>
       <p className="label">
         Changes of app, or of site, where the new one stayed at least 5 s.
       </p>

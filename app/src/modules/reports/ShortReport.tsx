@@ -134,7 +134,7 @@ function MostUsed({ report }: { report: Report }) {
 export function ShortReport({ report }: { report: Report }) {
   const { categories } = report;
   return (
-    <div className="week">
+    <div className="weekly">
       <section className="week-hero" aria-label="Used">
         <Totals report={report} />
         <Days report={report} />

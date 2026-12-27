@@ -170,3 +170,23 @@
   color: var(--muted);
   font-size: var(--font-size-fine);
 }
+
+.habit h2 {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-family: var(--font-display);
+  font-size: var(--font-size-heading);
+  font-weight: 500;
+}
+
+.habit-list li {
+  min-height: 25px;
+}
+
+.habit-swatch {
+  flex: none;
+  width: var(--space-3);
+  height: var(--space-3);
+  border-radius: var(--radius-swatch);
+}

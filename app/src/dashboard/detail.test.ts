@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { Detail, DetailEntry } from "../api";
-import { detailRows, foldShort, expandable, moreCount } from "./detail";
+import { detailRows, foldShort, expandable } from "./detail";
 
 const MIN = 60_000;
 
@@ -53,14 +53,6 @@ describe("detailRows", () => {
 
   it("is empty without data", () => {
     expect(detailRows(null)).toEqual([]);
-  });
-});
-
-describe("moreCount", () => {
-  it("adds a page at most, nothing when all are shown", () => {
-    expect(moreCount(20, 75)).toBe(20);
-    expect(moreCount(60, 75)).toBe(15);
-    expect(moreCount(75, 75)).toBe(0);
   });
 });
 

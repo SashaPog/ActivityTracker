@@ -1,6 +1,5 @@
 import { BlockCard } from "../../dashboard/BlockCard";
 import { FocusCard } from "../../dashboard/FocusCard";
-import { GameSessionsCard } from "../../dashboard/GameSessionsCard";
 import { HeatmapCard } from "../../dashboard/HeatmapCard";
 import { SummaryCard } from "../../dashboard/SummaryCard";
 import { SwitchesCard } from "../../dashboard/SwitchesCard";
@@ -64,7 +63,6 @@ export const core: Manifest = {
     { id: "games", area: "blocks", order: 20, Card: Games },
     { id: "apps", area: "blocks", order: 30, Card: Apps },
     { id: "timeline", area: "timeline", order: 10, Card: TimelineCard },
-    { id: "sessions", area: "detail", order: 10, Card: GameSessionsCard },
     { id: "focus", area: "detail", order: 20, Card: FocusCard },
     { id: "switches", area: "detail", order: 30, Card: SwitchesCard },
     { id: "heatmap", area: "detail", order: 40, Card: HeatmapCard },

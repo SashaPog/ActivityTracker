@@ -64,7 +64,19 @@ export function ShareCard({ parts }: { parts: Share[] }) {
           {parts.map((p) => (
             <li key={p.name} className="cats-row" title={formatDuration(p.ms)}>
               <i className="cats-swatch" style={{ background: p.color }} />
-              <span className="cats-name">{p.name}</span>
+              {p.name === "Other" ? (
+                <button
+                  type="button"
+                  className="card-link cats-name"
+                  onClick={() => {
+                    go("categories");
+                  }}
+                >
+                  Other
+                </button>
+              ) : (
+                <span className="cats-name">{p.name}</span>
+              )}
               <span>{p.share} %</span>
             </li>
           ))}

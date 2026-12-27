@@ -26,3 +26,12 @@ export function shares(parts: Part[]): Share[] {
     return placed;
   });
 }
+
+/** The `most` largest parts, and the rest together as "Other". */
+export function largest(parts: Part[], most: number): Part[] {
+  const sorted = [...parts].sort((a, b) => b.ms - a.ms);
+  if (sorted.length <= most) return sorted;
+  const ms = sorted.slice(most).reduce((sum, p) => sum + p.ms, 0);
+  const other = { name: "Other", color: "var(--faint)", ms };
+  return [...sorted.slice(0, most), other];
+}

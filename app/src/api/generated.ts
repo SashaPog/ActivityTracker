@@ -813,7 +813,11 @@ pattern: string, };
 /**
  * Something done for a while.
  */
-export type Run = { start_ms: number, end_ms: number, name: string, };
+export type Run = { start_ms: number, end_ms: number, name: string, 
+/**
+ * The color of the category it is named after, if it is one.
+ */
+color: string | null, };
 
 /**
  * When the overlay's session clock restarts (task 3.12.1).

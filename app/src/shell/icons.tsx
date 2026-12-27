@@ -19,6 +19,11 @@ function Icon({ size = 18, children }: { size?: number; children: ReactNode }) {
 }
 
 export const icons = {
+  switches: (
+    <Icon size={18}>
+      <path d="M4 8h14l-4-4M20 16H6l4 4" />
+    </Icon>
+  ),
   focus: (
     <Icon size={20}>
       <circle cx="12" cy="12" r="9" />

@@ -250,25 +250,6 @@
   font-style: italic;
 }
 
-.show-more {
-  align-self: flex-start;
-  padding: 0;
-  border: none;
-  background: none;
-  font: inherit;
-  font-size: var(--font-size-label);
-  color: var(--link);
-  cursor: pointer;
-}
-
-.show-more:hover {
-  text-decoration: underline;
-}
-
-.show-more-left {
-  color: var(--muted);
-}
-
 .detail-other,
 .detail-join {
   align-self: flex-start;
@@ -291,7 +272,9 @@
 
 /* A block's own level (task 7.6) */
 
-.blocks:has(.detailed-list) {
+/* Not in Detailed's column: a wrapping column measures a container block at
+   no width, which left large empty room under it. */
+.blocks:not(.detailed):has(.detailed-list) {
   flex-wrap: wrap;
 }
 

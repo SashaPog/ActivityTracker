@@ -6,8 +6,10 @@ export function Dialog(props: {
   title: string;
   onClose: () => void;
   children: ReactNode;
+  /** For a list: wider, and the list scrolls inside it. */
+  wide?: boolean;
 }) {
-  const { title, onClose, children } = props;
+  const { title, onClose, children, wide = false } = props;
   const ref = useRef<HTMLDialogElement>(null);
   useEffect(() => {
     const box = ref.current;
@@ -19,7 +21,7 @@ export function Dialog(props: {
   return (
     <dialog
       ref={ref}
-      className="dialog"
+      className={wide ? "dialog wide" : "dialog"}
       aria-label={title}
       onCancel={(e) => {
         e.preventDefault();
