@@ -821,6 +821,7 @@ Checked against the new architecture in R.9. It starts after phase 6; its design
   - [x] 7: the calendar of the design (Monday first, week numbers, days without data dimmed, a week or month picked whole).
   - [x] 8: the week's strips close together without lines, keeping "21 Mon".
   - [x] When you use the PC as the design: "average of N days", the shade key, hours from the day start on top; empty cells stay visible (owner, Dec 27).
+  - [x] Detailed: Browser and Apps are no longer squeezed while their lists load (owner's video, Dec 27).
   - Kept from the dev app and written into `docs/DESIGN.md` (which wins over the mockup): Compact and Detailed only; "Blocks show"; the strip's zoom and Shift-drag; named background lanes; framed sub-categories, the explanation line, one "Add rule" dialog, Uncategorized by kind; "Default colors".
   - Not here, they are tasks of their own: the Custom range (P.5), the light theme (P.2), settings search, reset and more settings (P.3). "How to read this page" stays removed (DS.2.5).
   *Done when:* UI tests pass; `pnpm check:all`; **manual check:** every screen beside the mockup.

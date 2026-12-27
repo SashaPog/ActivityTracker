@@ -90,11 +90,13 @@
     flex-wrap: wrap;
   }
 
-  .blocks.detailed .block:has(.detailed-list) {
+  /* Also while its list still loads: a block is a container, so without a
+     width of its own it is squeezed to nothing. */
+  .dash .blocks.detailed .block {
     flex: 1 1 420px;
   }
 
-  .blocks.detailed .block.games {
+  .dash .blocks.detailed .block.games {
     order: 1;
     flex-basis: 100%;
   }
