@@ -80,6 +80,9 @@
 }
 
 .tl-row-lane {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
   position: relative;
 }
 

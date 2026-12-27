@@ -11,12 +11,9 @@ use tracker_base::model::{AudioSource, Heartbeat, MUSIC_EXES, PassiveReason, Win
 use tracker_base::modules::ModuleId;
 use tracker_base::stage::Stage;
 
-/// Remembers what each layer recorded last.
+/// Every source that plays beside the window in front.
 #[derive(Debug, Default)]
-pub struct Background {
-    watch: Option<Names<'static>>,
-    audio: Option<Names<'static>>,
-}
+pub struct Background;
 
 impl Stage for Background {
     /// Chooses what each background layer records for `hb`, from the apps
@@ -26,9 +23,6 @@ impl Stage for Background {
     /// reports a visible playing video, on any monitor, or a visible window of
     /// another audible app on another monitor than the window in front. Music
     /// apps and music sites never are. Every other sound is `bg_audio`.
-    ///
-    /// One source per layer: what can be heard before a silent video, then the
-    /// one already recorded, then the first.
     fn run<'a>(&mut self, hb: &'a Heartbeat, draft: &mut Draft<'a>) {
         let tabs = std::mem::take(&mut draft.playing_tabs).into_iter();
         let apps = std::mem::take(&mut draft.heard).into_iter();
@@ -41,29 +35,21 @@ impl Stage for Background {
             .filter_map(of_tab)
             .chain(apps.map(|s| of_app(s, hb.window.as_ref())));
         for (beside, seen) in candidates {
-            let (best, last) = if seen {
-                (&mut draft.watch, &self.watch)
+            let layer = if seen {
+                &mut draft.watch
             } else {
-                (&mut draft.audio, &self.audio)
+                &mut draft.audio
             };
-            let rank = |b: &Beside<'_>| {
-                let heard = b.reason.contains(PassiveReason::AUDIO);
-                (heard, last.as_ref() == Some(&b.names))
-            };
-            if best.as_ref().is_none_or(|b| rank(&beside) > rank(b)) {
-                *best = Some(beside);
-            }
+            add(layer, beside);
         }
-        remember(&mut self.watch, draft.watch.as_ref());
-        remember(&mut self.audio, draft.audio.as_ref());
     }
 }
 
-fn remember(last: &mut Option<Names<'static>>, chosen: Option<&Beside<'_>>) {
-    if let Some(b) = chosen
-        && last.as_ref() != Some(&b.names)
-    {
-        *last = Some(b.names.to_owned());
+/// Adds a source once: two that say the same are one, with both reasons.
+fn add<'a>(layer: &mut Vec<Beside<'a>>, beside: Beside<'a>) {
+    match layer.iter_mut().find(|b| b.names == beside.names) {
+        Some(known) => known.reason |= beside.reason,
+        None => layer.push(beside),
     }
 }
 

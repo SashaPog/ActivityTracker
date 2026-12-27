@@ -1,80 +1,27 @@
-//! The open segments of the background layers (SPEC §3.3). They never touch
-//! `main`. No storage, as [`super::main_track`].
+//! The open segments of the background layers (SPEC §3.3): one for each
+//! source that plays. They never touch `main`. No storage, as
+//! [`super::main_track`].
 
-use tracker_base::model::{Layer, PassiveReason, SampleKey, Segment, SegmentId};
+use tracker_base::model::{Layer, PassiveReason, SampleKey, Segment};
 use tracker_store::Result;
 
-use super::merger::{Merge, Merger};
+use super::journal::Written;
+use super::merger::{MERGE_GAP_MS, Merge, Merger};
 
-/// One background layer: its open segment and the source behind it.
+/// The open segment of one source.
 #[derive(Debug)]
-pub struct SideTrack {
+struct Source {
     merger: Merger,
     /// `end_ms` of the open segment as last written.
     written_end_ms: i64,
-    /// `[start, end)` of the recorded time from the live snapshot's settled
-    /// point on (older spans are dropped by [`SideTrack::forget_before`]).
-    recent: Vec<(i64, i64)>,
 }
 
-impl SideTrack {
+impl Source {
     fn new() -> Self {
         Self {
             merger: Merger::new(),
             written_end_ms: i64::MIN,
-            recent: Vec::new(),
         }
-    }
-
-    /// Adds a sample; returns a segment it closed that has to be written.
-    /// A source that went quiet leaves its segment open: it grows again if
-    /// the sound is back within the merge gap.
-    pub fn push(
-        &mut self,
-        ts_ms: i64,
-        key: SampleKey,
-        reason: PassiveReason,
-    ) -> Result<Option<Segment>> {
-        let merged = self.merger.push(ts_ms, key)?;
-        self.merger.add_reason(reason);
-        if let Some(open) = self.merger.open() {
-            match self.recent.last_mut() {
-                Some(last) if last.0 == open.start_ms => last.1 = open.end_ms,
-                _ => self.recent.push((open.start_ms, open.end_ms)),
-            }
-        }
-        Ok(match merged {
-            Merge::Started { closed } => closed.filter(|s| self.is_unwritten(s)),
-            Merge::Extended => None,
-        })
-    }
-
-    /// Ends the open segment, at `t_ms` at the latest; returns it if it has
-    /// to be written.
-    fn end_at(&mut self, t_ms: i64) -> Option<Segment> {
-        let mut seg = self.merger.close()?;
-        seg.end_ms = seg.end_ms.min(t_ms).max(seg.start_ms);
-        if let Some(last) = self.recent.last_mut() {
-            last.1 = seg.end_ms;
-        }
-        self.is_unwritten(&seg).then_some(seg)
-    }
-
-    /// The recorded time from the last [`SideTrack::forget_before`] on.
-    pub fn recent(&self) -> &[(i64, i64)] {
-        &self.recent
-    }
-
-    /// What plays now: the source of the open segment, unless it went quiet
-    /// before `now_ms`.
-    fn playing(&self, now_ms: i64) -> Option<SampleKey> {
-        let open = self.merger.open()?;
-        (open.end_ms >= now_ms).then_some(open.key)
-    }
-
-    /// The time before `t_ms` is stored and settled.
-    fn forget_before(&mut self, t_ms: i64) {
-        self.recent.retain(|&(_, end)| end > t_ms);
     }
 
     fn is_unwritten(&self, seg: &Segment) -> bool {
@@ -89,27 +36,138 @@ impl SideTrack {
         self.merger.open().filter(|s| self.is_unwritten(s))
     }
 
-    /// The open segment was stored as `id` up to `end_ms`.
-    pub fn written(&mut self, id: SegmentId, end_ms: i64) {
-        self.merger.set_open_id(id);
-        self.written_end_ms = end_ms;
+    /// Ends the open segment, at `t_ms` at the latest; returns it if it has
+    /// to be written.
+    fn end_at(&mut self, t_ms: i64) -> Option<Segment> {
+        let mut seg = self.merger.close()?;
+        seg.end_ms = seg.end_ms.min(t_ms).max(seg.start_ms);
+        self.is_unwritten(&seg).then_some(seg)
     }
+
+    /// Too long quiet at `ts_ms` to be heard on in the same segment.
+    fn is_over(&self, ts_ms: i64) -> bool {
+        let open = self.merger.open();
+        open.is_none_or(|s| ts_ms - s.end_ms > MERGE_GAP_MS)
+    }
+}
+
+/// One background layer: the sources heard lately, and the time it covers.
+#[derive(Debug, Default)]
+pub struct SideTrack {
+    sources: Vec<Source>,
+    /// `[start, end)` of the recorded time from the live snapshot's settled
+    /// point on (older spans are dropped by [`SideTrack::forget_before`]).
+    /// In order and apart: time that two sources share counts once.
+    recent: Vec<(i64, i64)>,
+}
+
+impl SideTrack {
+    /// Adds a sample; returns a segment it closed that has to be written.
+    /// A source that went quiet leaves its segment open: it grows again if
+    /// the sound is back within the merge gap.
+    pub fn push(
+        &mut self,
+        ts_ms: i64,
+        key: SampleKey,
+        reason: PassiveReason,
+    ) -> Result<Option<Segment>> {
+        let found = self.sources.iter_mut().position(|s| {
+            let open = s.merger.open();
+            open.is_some_and(|o| o.key == key)
+        });
+        let at = found.unwrap_or_else(|| {
+            self.sources.push(Source::new());
+            self.sources.len() - 1
+        });
+        let Some(source) = self.sources.get_mut(at) else {
+            return Ok(None);
+        };
+        let merged = source.merger.push(ts_ms, key)?;
+        source.merger.add_reason(reason);
+        if let Some(open) = source.merger.open() {
+            join(&mut self.recent, (open.start_ms, open.end_ms));
+        }
+        Ok(match merged {
+            Merge::Started { closed } => closed.filter(|s| source.is_unwritten(s)),
+            Merge::Extended => None,
+        })
+    }
+
+    /// Lets go of the sources that are over at `ts_ms`; returns what of them
+    /// has to be written.
+    pub fn retire(&mut self, ts_ms: i64) -> Vec<Segment> {
+        let mut closed = Vec::new();
+        self.sources.retain_mut(|source| {
+            let over = source.is_over(ts_ms);
+            if over {
+                closed.extend(source.end_at(i64::MAX));
+            }
+            !over
+        });
+        closed
+    }
+
+    /// Ends every open segment, at `t_ms` at the latest.
+    fn end_at(&mut self, t_ms: i64) -> Vec<Segment> {
+        for span in &mut self.recent {
+            span.1 = span.1.min(t_ms).max(span.0);
+        }
+        let sources = self.sources.drain(..);
+        sources.filter_map(|mut s| s.end_at(t_ms)).collect()
+    }
+
+    /// The recorded time from the last [`SideTrack::forget_before`] on.
+    pub fn recent(&self) -> &[(i64, i64)] {
+        &self.recent
+    }
+
+    /// What plays now: the sources of the open segments, unless they went
+    /// quiet before `now_ms`.
+    fn playing(&self, now_ms: i64) -> impl Iterator<Item = SampleKey> {
+        let open = self.sources.iter().filter_map(|s| s.merger.open());
+        open.filter(move |s| s.end_ms >= now_ms).map(|s| s.key)
+    }
+
+    fn to_write(&self) -> impl Iterator<Item = &Segment> {
+        self.sources.iter().filter_map(Source::to_write)
+    }
+
+    /// An open segment was stored.
+    fn written(&mut self, stored: &Written) {
+        let source = self.sources.iter_mut().find(|s| {
+            let open = s.merger.open();
+            open.is_some_and(|o| o.key == stored.key && o.start_ms == stored.start_ms)
+        });
+        if let Some(source) = source {
+            source.merger.set_open_id(stored.id);
+            source.written_end_ms = stored.end_ms;
+        }
+    }
+
+    /// The time before `t_ms` is stored and settled.
+    fn forget_before(&mut self, t_ms: i64) {
+        self.recent.retain(|&(_, end)| end > t_ms);
+    }
+}
+
+/// Adds a span to spans that are in order and apart, and keeps them so.
+fn join(spans: &mut Vec<(i64, i64)>, (mut start, mut end): (i64, i64)) {
+    spans.retain(|&(from, to)| {
+        let apart = to < start || from > end;
+        if !apart {
+            (start, end) = (start.min(from), end.max(to));
+        }
+        apart
+    });
+    let at = spans.partition_point(|&(from, _)| from < start);
+    spans.insert(at, (start, end));
 }
 
 /// Both background layers.
-#[derive(Debug)]
+#[derive(Debug, Default)]
 pub struct SideTracks {
     watch: SideTrack,
     audio: SideTrack,
-}
-
-impl Default for SideTracks {
-    fn default() -> Self {
-        Self {
-            watch: SideTrack::new(),
-            audio: SideTrack::new(),
-        }
-    }
 }
 
 impl SideTracks {
@@ -121,10 +179,10 @@ impl SideTracks {
         &self.audio
     }
 
-    /// What each layer plays at `now_ms`: the watched one first.
+    /// What plays at `now_ms`: the watched ones first.
     pub fn playing(&self, now_ms: i64) -> Vec<SampleKey> {
-        let tracks = [&self.watch, &self.audio];
-        tracks.iter().filter_map(|t| t.playing(now_ms)).collect()
+        let watch = self.watch.playing(now_ms);
+        watch.chain(self.audio.playing(now_ms)).collect()
     }
 
     /// The track of a background layer; `None` for `main`.
@@ -144,16 +202,15 @@ impl SideTracks {
     }
 
     /// The open segments that have to be written.
-    /// Closes the open segment of one layer at `t_ms`.
-    pub fn end(&mut self, layer: Layer, t_ms: i64) -> Option<Segment> {
-        self.track(layer)?.end_at(t_ms)
+    pub fn to_write(&self) -> impl Iterator<Item = &Segment> {
+        self.watch.to_write().chain(self.audio.to_write())
     }
 
-    pub fn to_write(&self) -> impl Iterator<Item = &Segment> {
-        self.watch
-            .to_write()
-            .into_iter()
-            .chain(self.audio.to_write())
+    /// An open segment of a background layer was stored.
+    pub fn written(&mut self, stored: &Written) {
+        if let Some(track) = self.track(stored.layer) {
+            track.written(stored);
+        }
     }
 
     /// The time before `t_ms` is stored and settled.
@@ -195,5 +252,32 @@ mod tests {
         let end = track.recent().last().expect("span").1;
         assert_eq!(side.playing(end), [audio]);
         assert_eq!(side.playing(end + 1000), []);
+    }
+
+    #[test]
+    fn two_sources_of_a_layer_are_recorded_and_their_time_counts_once() {
+        let mut side = SideTracks::default();
+        let first = key(Layer::BgAudio);
+        let second = SampleKey {
+            app_id: Some(AppId(2)),
+            ..first
+        };
+        let track = side.track(Layer::BgAudio).expect("audio");
+        for t in [T0, T0 + 1000] {
+            for source in [first, second] {
+                let closed = track.push(t, source, PassiveReason::AUDIO);
+                assert_eq!(closed.expect("sample"), None);
+            }
+        }
+        assert_eq!(track.recent(), [(T0, T0 + 2000)]);
+        assert_eq!(side.playing(T0 + 2000), [first, second]);
+        assert_eq!(side.to_write().count(), 2);
+
+        let track = side.track(Layer::BgAudio).expect("audio");
+        let later = T0 + 2000 + MERGE_GAP_MS + 1;
+        track
+            .push(later, first, PassiveReason::AUDIO)
+            .expect("sample");
+        assert_eq!(track.retire(later).len(), 1, "the quiet one is let go");
     }
 }

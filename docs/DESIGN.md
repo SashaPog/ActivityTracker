@@ -45,7 +45,7 @@ Agreed with the owner while testing, after the prototype was approved (Dec 22); 
 - Levels: **Compact and Detailed** only. A block's ⋯ menu offers "Default".
 - The state filter is named **"Blocks show"**; it changes the blocks' numbers and lists, and an empty block stays in its place.
 - The day strip zooms, pans and marks a Shift-drag range, also on the dashboard. The timeline's strips look like it.
-- The background has two named lanes, **Background video** and **Background sound**, each stretch hoverable.
+- The background has two named lanes, **Background video** and **Background sound**, each stretch hoverable. Where sources of a lane overlap, a second thin row lies under the first.
 - Categories: an explanation line, a framed section per sub-category with its color and own time, one "Add rule" dialog, Uncategorized split by kind with a search, "Default colors" in the tree.
 - The hour grid ("When you use the PC") shows its empty cells.
 - The weekly report colors its changes; YouTube genres are switched off.

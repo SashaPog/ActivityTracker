@@ -10,6 +10,7 @@ use tracker_store::Result;
 use crate::habits::owner_name;
 use crate::range::day_of;
 use crate::timeline::Piece;
+use crate::union::Union;
 
 /// A pause this short does not end a stretch.
 const PAUSE_MS: i64 = 60_000;
@@ -33,7 +34,7 @@ pub fn stretches(pieces: &[Piece]) -> Vec<Stretch> {
             .rev()
             .find(|s| s.layer == piece.layer && s.name == name && s.title == piece.title);
         match same {
-            Some(s) if piece.from_ms - s.to_ms <= PAUSE_MS => s.to_ms = piece.to_ms,
+            Some(s) if piece.from_ms - s.to_ms <= PAUSE_MS => s.to_ms = s.to_ms.max(piece.to_ms),
             _ => found.push(Stretch {
                 from_ms: piece.from_ms,
                 to_ms: piece.to_ms,
@@ -58,19 +59,21 @@ pub struct Source {
 
 /// The sums per source and layer, the longest first.
 pub fn sources(tz: &TimeZone, pieces: &[Piece], day_start_hour: u32) -> Result<Vec<Source>> {
-    let mut sums: BTreeMap<(String, &str), (Layer, i64, BTreeSet<_>)> = BTreeMap::new();
+    // The pieces of a layer come in the order they began.
+    let mut sums: BTreeMap<(String, &str), (Layer, Union, BTreeSet<_>)> = BTreeMap::new();
     for piece in pieces.iter().filter(|p| p.layer != Layer::Main) {
         let key = (owner_name(&piece.owner).to_owned(), piece.layer.as_str());
-        let sum = sums.entry(key).or_insert((piece.layer, 0, BTreeSet::new()));
-        sum.1 += piece.to_ms - piece.from_ms;
+        let empty = || (piece.layer, Union::default(), BTreeSet::new());
+        let sum = sums.entry(key).or_insert_with(empty);
+        sum.1.add(piece.from_ms, piece.to_ms);
         sum.2.insert(day_of(tz, piece.from_ms, day_start_hour)?);
     }
     let mut found: Vec<Source> = sums
         .into_iter()
-        .map(|((name, _), (layer, ms, days))| Source {
+        .map(|((name, _), (layer, union, days))| Source {
             layer,
             name,
-            ms,
+            ms: union.ms(),
             days: days.len(),
         })
         .collect();

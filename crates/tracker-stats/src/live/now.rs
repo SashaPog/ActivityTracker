@@ -160,6 +160,18 @@ fn now_playing(conn: &Connection, key: &SampleKey) -> Result<NowPlaying> {
     })
 }
 
+/// Every source that plays; two tabs of one site are named once.
+fn all_playing(conn: &Connection, keys: &[SampleKey]) -> Result<Vec<NowPlaying>> {
+    let mut found = Vec::new();
+    for key in keys {
+        let playing = now_playing(conn, key)?;
+        if !found.contains(&playing) {
+            found.push(playing);
+        }
+    }
+    Ok(found)
+}
+
 pub(super) fn live_now(
     names: &mut Names<'_>,
     snap: &LiveSnapshot,
@@ -183,10 +195,6 @@ pub(super) fn live_now(
         pending_since_ms: snap.pending_since_ms,
         row,
         page,
-        playing: snap
-            .playing
-            .iter()
-            .map(|k| now_playing(names.conn, k))
-            .collect::<Result<_>>()?,
+        playing: all_playing(names.conn, &snap.playing)?,
     }))
 }

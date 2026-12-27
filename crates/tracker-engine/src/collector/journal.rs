@@ -5,7 +5,7 @@
 //! at once when the collector asks (a system event, a rewrite, shutdown). A
 //! crash loses at most the last interval.
 
-use tracker_base::model::{Layer, Segment, SegmentId};
+use tracker_base::model::{Layer, SampleKey, Segment, SegmentId};
 use tracker_store::{Result, SegmentStore};
 
 /// Batched segment writes are flushed at most this often, in monotonic
@@ -19,6 +19,9 @@ pub const UNWRITTEN_LIMIT_MS: i64 = 10 * 60_000;
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct Written {
     pub layer: Layer,
+    /// With `start_ms`, which open segment it is.
+    pub key: SampleKey,
+    pub start_ms: i64,
     pub id: SegmentId,
     pub end_ms: i64,
 }
@@ -84,6 +87,8 @@ impl<S: SegmentStore> Journal<S> {
         Ok(open
             .map(|(seg, id)| Written {
                 layer: seg.key.layer,
+                key: seg.key,
+                start_ms: seg.start_ms,
                 id,
                 end_ms: seg.end_ms,
             })
@@ -280,6 +285,8 @@ mod tests {
             written,
             [Written {
                 layer: Layer::Main,
+                key: open.key,
+                start_ms: open.start_ms,
                 id: SegmentId(1),
                 end_ms: 30
             }]

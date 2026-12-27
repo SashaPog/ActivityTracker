@@ -1,5 +1,6 @@
 //! `stats_summary` (SPEC §8): `main`-layer totals per state in a range.
 
+use crate::union::Union;
 use rusqlite::{Connection, params};
 use tracker_base::model::Layer;
 use tracker_store::Result;
@@ -56,7 +57,8 @@ pub fn stats_summary(conn: &Connection, range: TimeRange) -> Result<Summary> {
 }
 
 /// Time in the background layers in a range, in ms (SPEC §8): shown apart,
-/// never part of used time. The two may cover the same time.
+/// never part of used time. The two may cover the same time; within one,
+/// what two sources share counts once.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, serde::Serialize)]
 #[cfg_attr(feature = "ts", derive(ts_rs::TS), ts(rename = "LiveBackground"))]
 pub struct Background {
@@ -70,9 +72,15 @@ pub struct Background {
 pub fn stats_background(conn: &Connection, range: TimeRange) -> Result<Background> {
     let total = |layer| -> Result<i64> {
         let counted = counted(layer);
-        let sql = format!("WITH {counted} SELECT coalesce(sum(c.dur), 0) FROM counted c");
+        let sql =
+            format!("WITH {counted} SELECT c.from_ms, c.to_ms FROM counted c ORDER BY c.from_ms");
         let mut stmt = conn.prepare_cached(&sql)?;
-        Ok(stmt.query_row(params![range.from_ms, range.to_ms], |r| r.get(0))?)
+        let mut rows = stmt.query(params![range.from_ms, range.to_ms])?;
+        let mut union = Union::default();
+        while let Some(r) = rows.next()? {
+            union.add(r.get(0)?, r.get(1)?);
+        }
+        Ok(union.ms())
     };
     Ok(Background {
         watch_ms: total(Layer::BgWatch)?,
@@ -92,6 +100,17 @@ mod tests {
     /// A fixture segment of [`APP`] (time without an app is desktop time).
     fn seg(start: i64, end: i64, state: &'static str) -> Seg {
         Seg::new(start, end, state).app(APP)
+    }
+
+    #[test]
+    fn two_sources_at_once_are_not_counted_twice() {
+        let conn = db();
+        seg(0, 30 * MIN, "passive").layer("bg_audio").insert(&conn);
+        seg(10 * MIN, 40 * MIN, "passive")
+            .layer("bg_audio")
+            .insert(&conn);
+        let background = stats_background(&conn, range(0, HOUR)).expect("query");
+        assert_eq!(background.audio_ms, 40 * MIN);
     }
 
     #[test]

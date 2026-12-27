@@ -48,6 +48,9 @@ struct Known {
     ids: Ids,
 }
 
+/// How many sources of a background layer are remembered.
+const BESIDE_KNOWN: usize = 8;
+
 /// Looks names up, and remembers the last ones of each layer: a steady window
 /// costs a few compares per tick instead of database lookups.
 ///
@@ -74,9 +77,9 @@ struct Known {
 pub struct Dictionary {
     /// Query keys kept per domain (SPEC §5.1).
     allowlist: QueryAllowlist,
-    main: Option<Known>,
-    watch: Option<Known>,
-    audio: Option<Known>,
+    main: Vec<Known>,
+    watch: Vec<Known>,
+    audio: Vec<Known>,
 }
 
 impl Dictionary {
@@ -102,18 +105,20 @@ impl Dictionary {
         };
         let (names, marks) = (cleared.names(), cleared.marks());
         let known = match layer {
-            Layer::Main => &mut self.main,
-            Layer::BgWatch => &mut self.watch,
-            Layer::BgAudio => &mut self.audio,
+            Layer::Main => (&mut self.main, 1),
+            Layer::BgWatch => (&mut self.watch, BESIDE_KNOWN),
+            Layer::BgAudio => (&mut self.audio, BESIDE_KNOWN),
         };
-        if let Some(known) = known
-            && known.names == *names
-            && known.marks == marks
-        {
-            return Ok(known.ids);
+        let (known, room) = known;
+        let same = |k: &&Known| k.names == *names && k.marks == marks;
+        if let Some(found) = known.iter().find(same) {
+            return Ok(found.ids);
         }
         let ids = look_up(store, &self.allowlist, names, marks, now_ms)?;
-        *known = Some(Known {
+        if known.len() >= room {
+            known.remove(0);
+        }
+        known.push(Known {
             names: names.to_owned(),
             marks,
             ids,

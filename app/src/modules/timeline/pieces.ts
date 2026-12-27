@@ -135,3 +135,25 @@ export function activeSpan(pieces: TimelinePiece[]): Span | null {
     hi: Math.max(...used.map((p) => p.end_ms)),
   };
 }
+
+/**
+ * The pieces of a background layer, in time order, split so that none in a
+ * row overlap: a second row holds only what played at the same time as the
+ * first. A source stays in its row while it goes on.
+ */
+export function rows(pieces: TimelinePiece[]): TimelinePiece[][] {
+  const found: TimelinePiece[][] = [];
+  for (const piece of pieces) {
+    const free = found.filter(
+      (row) => row[row.length - 1].end_ms <= piece.start_ms,
+    );
+    const goesOn = free.find((row) => {
+      const last = row[row.length - 1];
+      return sameWindow(last, piece) && piece.start_ms - last.end_ms < BREAK_MS;
+    });
+    const row = goesOn ?? (free.length > 0 ? free[0] : undefined);
+    if (row) row.push(piece);
+    else found.push([piece]);
+  }
+  return found;
+}

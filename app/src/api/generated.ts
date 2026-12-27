@@ -431,7 +431,8 @@ trouble: Trouble | null, };
 
 /**
  * Time in the background layers in a range, in ms (SPEC §8): shown apart,
- * never part of used time. The two may cover the same time.
+ * never part of used time. The two may cover the same time; within one,
+ * what two sources share counts once.
  */
 export type LiveBackground = { 
 /**

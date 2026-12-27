@@ -18,6 +18,7 @@ use tracker_store as db;
 use tracker_store::Result;
 
 use super::super::*;
+use crate::union::Union;
 
 const HOUR: i64 = 3_600_000;
 const DAY: i64 = 24 * HOUR;
@@ -203,6 +204,16 @@ impl History {
             .filter(|(_, ms)| *ms > 0)
     }
 
+    /// The time of a background layer in a range: its segments may overlap.
+    fn covered(&self, layer: Layer, range: TimeRange) -> i64 {
+        let mut union = Union::default();
+        for s in self.segs.iter().filter(|s| s.key.layer == layer) {
+            let to = s.end_ms.min(range.to_ms);
+            union.add(s.start_ms.max(range.from_ms), to);
+        }
+        union.ms()
+    }
+
     /// Used time per group: not away, not the desktop.
     fn used<K: std::hash::Hash + Eq>(
         &self,
@@ -299,9 +310,8 @@ fn check_totals(h: &History, range: TimeRange) {
     }
 
     let background = stats_background(&h.conn, range).expect("background");
-    let sum = |layer| h.inside(layer, range).map(|(_, ms)| ms).sum::<i64>();
-    assert_eq!(background.watch_ms, sum(Layer::BgWatch));
-    assert_eq!(background.audio_ms, sum(Layer::BgAudio));
+    assert_eq!(background.watch_ms, h.covered(Layer::BgWatch, range));
+    assert_eq!(background.audio_ms, h.covered(Layer::BgAudio, range));
 
     let mut strip: HashMap<StripState, i64> = HashMap::new();
     for bar in day_strip(&h.conn, range).expect("strip") {

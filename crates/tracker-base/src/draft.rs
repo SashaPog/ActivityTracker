@@ -70,7 +70,7 @@ pub struct PlayingTab<'a> {
     pub video: bool,
 }
 
-/// What one background layer records.
+/// One source a background layer records.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Beside<'a> {
     pub names: Names<'a>,
@@ -88,9 +88,9 @@ pub struct Draft<'a> {
     /// takes it out.
     pub heard: Vec<&'a AudioSource>,
     pub playing_tabs: Vec<PlayingTab<'a>>,
-    /// What the background layers record (SPEC §3.3).
-    pub watch: Option<Beside<'a>>,
-    pub audio: Option<Beside<'a>>,
+    /// What the background layers record (SPEC §3.3): every source once.
+    pub watch: Vec<Beside<'a>>,
+    pub audio: Vec<Beside<'a>>,
 }
 
 impl<'a> Draft<'a> {

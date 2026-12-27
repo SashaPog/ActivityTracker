@@ -5,9 +5,9 @@ import { Legend } from "./Legend";
 import {
   bars,
   colorOf,
+  rows,
   stretchAt,
   wholeStretches,
-  type Bar,
   type ColorBy,
 } from "./pieces";
 import { panTo, zoomAt, type Span } from "../../strip/span";
@@ -70,24 +70,32 @@ const SLACK = 1 / 300;
 
 type Layer = TimelinePiece["layer"];
 
-/** The lane the pointer is in. */
-const layerAt = (target: EventTarget): Layer =>
-  ((target as Element).closest("[data-layer]")?.getAttribute("data-layer") ??
-    "main") as Layer;
+/** The lane the pointer is in: its layer and, of a background one, its row. */
+function laneAt(target: EventTarget): { layer: Layer; row: number } {
+  const lane = (target as Element).closest("[data-layer]");
+  return {
+    layer: (lane?.getAttribute("data-layer") ?? "main") as Layer,
+    row: Number(lane?.getAttribute("data-row") ?? 0),
+  };
+}
 
 function useStrips(props: StripsProps) {
   const { pieces, categories, by, span, day, onSpan, onPick } = props;
   const [shown, setShown] = useState<TimelinePiece | null>(null);
   const color = (p: TimelinePiece) => colorOf(p, by, categories);
   const ofLayer = (layer: Layer) => pieces.filter((p) => p.layer === layer);
-  const at = (t: number, layer: Layer) =>
-    stretchAt(wholeStretches(ofLayer(layer)), t, (span.hi - span.lo) * SLACK);
+  const at = (t: number, { layer, row }: ReturnType<typeof laneAt>) => {
+    const found = ofLayer(layer);
+    const lane = layer === "main" ? found : (rows(found)[row] ?? []);
+    return stretchAt(wholeStretches(lane), t, (span.hi - span.lo) * SLACK);
+  };
   const { ref, marked, handlers } = useGestures({
     span,
     day,
     onSpan,
     onPick: (t) => {
-      const found = at(t, shown?.layer ?? "main");
+      // What the pointer showed, else what was in front then.
+      const found = shown ?? at(t, { layer: "main", row: 0 });
       if (found) onPick(found);
     },
   });
@@ -96,7 +104,7 @@ function useStrips(props: StripsProps) {
     const box = e.currentTarget.getBoundingClientRect();
     const part = (e.clientX - box.left) / box.width;
     const t = span.lo + part * (span.hi - span.lo);
-    setShown(at(t, layerAt(e.target)) ?? null);
+    setShown(at(t, laneAt(e.target)) ?? null);
   };
   const lanes = {
     ref,
@@ -114,23 +122,40 @@ function useStrips(props: StripsProps) {
   return { shown, marked, lanes, main, ofLayer, color };
 }
 
-/** A thin lane of what ran behind, under its name. */
+/** The thin lanes of what ran behind, under their name. */
 function Behind(props: {
   layer: Layer;
   name: string;
-  found: Bar[];
+  pieces: TimelinePiece[];
+  color: (piece: TimelinePiece) => string;
   span: Span;
   shown: TimelinePiece | null;
 }) {
-  const { layer, name, found, span, shown } = props;
-  if (found.length === 0) return null;
+  const { layer, name, pieces, color, span, shown } = props;
+  if (bars(pieces, span, color).length === 0) return null;
+  const holds = (row: TimelinePiece[]) =>
+    shown?.layer === layer &&
+    row.some(
+      (p) =>
+        p.name === shown.name &&
+        p.start_ms < shown.end_ms &&
+        p.end_ms > shown.start_ms,
+    );
   return (
     <div className="tl-row-lane">
       <div className="tl-lane-name">{name}</div>
-      <div className="tl-lane behind" data-layer={layer} aria-label={name}>
-        <Bars bars={found} span={span} />
-        <Picked shown={shown?.layer === layer ? shown : null} span={span} />
-      </div>
+      {rows(pieces).map((row, at) => (
+        <div
+          key={at}
+          className="tl-lane behind"
+          data-layer={layer}
+          data-row={at}
+          aria-label={name}
+        >
+          <Bars bars={bars(row, span, color)} span={span} />
+          <Picked shown={holds(row) ? shown : null} span={span} />
+        </div>
+      ))}
     </div>
   );
 }
@@ -175,7 +200,8 @@ export function Strips(props: StripsProps) {
             key={layer}
             layer={layer}
             name={name}
-            found={bars(ofLayer(layer), span, color)}
+            pieces={ofLayer(layer)}
+            color={color}
             span={span}
             shown={shown}
           />

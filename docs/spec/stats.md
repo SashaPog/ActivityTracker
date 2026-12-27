@@ -28,7 +28,7 @@ Days, definitions and live time. Crate `tracker-stats`. Part of the [specificati
 | Heatmap | 7 × 24 grid: average used minutes per weekday-hour over the range; days without data are left out of the average. Not shown for a single day (§9.2) |
 | Game session | run of segments of one game with gaps < 5 min; shows open, played (active), passive, afk |
 | Trend (planned) | per root category: this week vs previous week, absolute and % delta |
-| Background | `bg_watch` and `bg_audio` totals are shown separately, never added to used time |
+| Background | `bg_watch` and `bg_audio` totals are shown separately, never added to used time; within a layer, time that several sources share counts once (§3.3) |
 
 ### 9.9 Live time and results of the statistics commands
 

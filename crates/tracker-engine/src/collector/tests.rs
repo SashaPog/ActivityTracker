@@ -1874,10 +1874,14 @@ fn sound_without_a_window_on_another_monitor_is_bg_audio() {
     h.ticks(5, Some(&code), true);
     h.others = [source("chat.exe", &[]), source("music.exe", &[])].into();
     h.ticks(5, Some(&code), true);
+    let chat = bg("bg_audio", (5, 10), "chat.exe", None, None);
     assert_eq!(
         h.bg_rows(),
-        [bg("bg_audio", (0, 10), "music.exe", None, None)],
-        "one at a time: the one already playing"
+        [
+            bg("bg_audio", (0, 10), "music.exe", None, None),
+            chat.clone()
+        ],
+        "every source that is heard"
     );
     // Quiet for 3 s: merged. For longer: a new segment.
     h.others = [].into();
@@ -1892,6 +1896,7 @@ fn sound_without_a_window_on_another_monitor_is_bg_audio() {
         h.bg_rows(),
         [
             bg("bg_audio", (0, 15), "music.exe", None, None),
+            chat,
             bg("bg_audio", (20, 22), "music.exe", None, None),
         ]
     );
@@ -2115,13 +2120,14 @@ fn background_goes_on_while_pending_and_after_the_threshold() {
             let watch = stored.watch_ms + sum(&live.bg_watch);
             assert_eq!(watch, if audio { 0 } else { to - from }, "{s} s");
         }
+        // Heard without a video, the tab is a second source of the layer.
         let audio_s: i64 = h
             .bg_rows()
             .iter()
             .filter(|r| r.0 == "bg_audio")
             .map(|r| r.2 - r.1)
             .sum();
-        assert_eq!(audio_s, 120);
+        assert_eq!(audio_s, if audio { 240 } else { 120 });
         let state: String = h
             .collector
             .store()

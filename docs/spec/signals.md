@@ -18,7 +18,7 @@ For browsers with a connected extension, the **active tab's `audible` flag** rep
 | `bg_watch` ("Watching") | a video that can be seen beside the window in front: a tab in which the extension reports a visible playing video (any monitor, §4.2.1), or a visible window of another audible non-browser app on a **different monitor** than the foreground window. Never a music app or music site. | no |
 | `bg_audio` ("Listening") | sound without a visible video: a tab that is audible in a background tab or a covered or minimized window, or without a video; music apps and music sites whether visible or not; minimized, covered or same-monitor players. | no |
 
-At most one source per layer at a time, so neither total exceeds the clock: what can be heard before a silent video, then the one already recorded, then the first.
+Every source that plays is recorded (owner, Dec 27): music and a call at once are two rows on `bg_audio`. A layer's total counts the time its sources share once, so neither exceeds the clock; the time of one source (a site or app) counts once too, however many tabs of it play. A source with the same names twice is one, with both reasons. `main` is never overlapped; a background layer's segments may be.
 
 Background layers are recorded while the main state is `active`, `passive` or `afk`, **pending time included**; only `away` and a pause stop them. They have `state = 'passive'` and `passive_reason` 1 (sound), 8 (a visible silent video) or 9 (both). Privacy rules apply to them the same way.
 

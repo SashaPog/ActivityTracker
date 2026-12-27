@@ -323,9 +323,9 @@ impl<S: SegmentStore> Collector<S> {
         let written = self.journal.write(open.cloned().collect());
         self.health.note_write(&written);
         for w in written? {
-            match self.side.track(w.layer) {
-                Some(track) => track.written(w.id, w.end_ms),
-                None => self.main.written(w.id, w.end_ms),
+            match w.layer {
+                Layer::Main => self.main.written(w.id, w.end_ms),
+                _ => self.side.written(&w),
             }
         }
         // The live snapshot's settled point cannot go further back.

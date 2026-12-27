@@ -4,7 +4,7 @@
 - Beside the window in front, the app records what else plays.
 - `bg_watch`: a video you can see. `bg_audio`: everything you only hear.
 - This time is shown apart and is never part of used time.
-- One source per layer at a time.
+- Every source that plays is recorded; shared time counts once in a total.
 ```
 
 ## Watching or listening?
@@ -36,27 +36,28 @@ Music in the background does **not** keep you from being AFK. It plays on when y
 
 ## If several things play
 
-One is chosen per layer, in this order:
+Each is recorded. Music plays while you talk in a call: `bg_audio` gets two rows for the same minutes.
 
-1. what can be heard, before a silent video,
-2. what was recorded the second before,
-3. the first in the list.
+| layer | start | end | app |
+| --- | --- | --- | --- |
+| bg_audio | 13:00:00 | 13:10:00 | spotify.exe |
+| bg_audio | 13:02:00 | 13:05:00 | discord.exe |
 
-Rule 2 is there for calm. Without it, two sources could take turns each second and leave hundreds of tiny rows.
+The total "Listening" is 10 minutes, not 13: time that sources share counts once. Each source keeps its own time, 10 and 3 minutes. On the timeline a second row appears only for the 3 minutes they overlap.
 
-`crates/tracker-signals/src/background.rs`:
+`crates/tracker-stats/src/union.rs`:
 
 ```rust
-            let rank = |b: &Beside<'_>| {
-                let heard = b.reason.contains(PassiveReason::AUDIO);
-                (heard, last.as_ref() == Some(&b.names))
-            };
+    pub fn add(&mut self, from_ms: i64, to_ms: i64) {
+        self.ms += (to_ms - from_ms.max(self.until_ms)).max(0);
+        self.until_ms = self.until_ms.max(to_ms);
+    }
 ```
 
-`rank` returns a pair of yes/no answers. Pairs are compared from left to right, so "heard" decides first, and "same as before" only in a tie.
+The spans come in the order they begin. Only the part after the furthest end seen so far is new time.
 
 ```admonish tip title="If you know Java"
-`rank` is a lambda. The pair does what `Comparator.comparing(heard).thenComparing(sameAsBefore)` would do.
+`Union` is a small mutable class with two `long` fields. `&mut self` says that the method changes them.
 ```
 
 ## Can the window be seen?

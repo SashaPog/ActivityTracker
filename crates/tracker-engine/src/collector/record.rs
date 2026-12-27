@@ -34,19 +34,32 @@ pub(super) fn leave_out<S: SegmentStore>(c: &mut Collector<S>) {
     c.live.on_pause();
 }
 
-/// Adds what plays beside the window in front to a layer (SPEC §3.3).
+/// Adds what plays beside the window in front to a layer (SPEC §3.3): every
+/// source that may be recorded.
 pub(super) fn beside<S: SegmentStore>(
     c: &mut Collector<S>,
     layer: Layer,
-    beside: Option<Beside<'_>>,
+    sources: Vec<Beside<'_>>,
     ts_ms: i64,
 ) -> Result<()> {
-    let Some(Beside { names, reason }) = beside else {
-        return Ok(());
-    };
+    for source in sources {
+        one_beside(c, layer, source, ts_ms)?;
+    }
+    if let Some(track) = c.side.track(layer) {
+        c.journal.queue(track.retire(ts_ms));
+    }
+    Ok(())
+}
+
+fn one_beside<S: SegmentStore>(
+    c: &mut Collector<S>,
+    layer: Layer,
+    source: Beside<'_>,
+    ts_ms: i64,
+) -> Result<()> {
+    let Beside { names, reason } = source;
     let cleared = gate::clear(names, &c.policy);
     if !cleared.is_recorded() {
-        c.journal.queue(c.side.end(layer, ts_ms));
         return Ok(());
     }
     let store = &mut c.journal.store;

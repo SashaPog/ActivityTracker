@@ -830,6 +830,11 @@ Checked against the new architecture in R.9. It starts after phase 6; its design
   - Kept from the dev app and written into `docs/DESIGN.md` (which wins over the mockup): Compact and Detailed only; "Blocks show"; the strip's zoom and Shift-drag; named background lanes; framed sub-categories, the explanation line, one "Add rule" dialog, Uncategorized by kind; "Default colors".
   - Not here, they are tasks of their own: the Custom range (P.5), the light theme (P.2), settings search, reset and more settings (P.3). "How to read this page" stays removed (DS.2.5).
   *Done when:* UI tests pass; `pnpm check:all`; **manual check:** every screen beside the mockup.
+- [ ] **7.12.3 Every background source is recorded** (owner, Dec 27: music plays while a call is on in Discord, and only one of them was recorded).
+  - Each source that plays has its own rows; a layer's total counts shared time once.
+  - The timeline shows a second row only where sources of a layer overlap; the Now bar, the background card and its window name every source.
+  - Only new time: what was not recorded before cannot be restored.
+  *Done when:* tests cover two sources at once (recording, totals, rows); `pnpm check:all`; **manual check:** music and a video together.
 - [ ] **7.13 Release 0.7.0** (added in R.9, as 6.7).
   *Done when:* the checklist of `docs/RELEASE.md` is reported point by point.
 

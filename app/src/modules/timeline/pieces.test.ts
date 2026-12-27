@@ -7,6 +7,7 @@ import {
   stretchAt,
   wholeStretches,
   categoryLegend,
+  rows,
 } from "./pieces";
 
 const piece = (
@@ -96,6 +97,28 @@ describe("the legend by category", () => {
       "AFK",
       "Uncategorized",
       "Private time",
+    ]);
+  });
+});
+
+describe("rows", () => {
+  const sound = (start_ms: number, end_ms: number, name: string) =>
+    piece(start_ms, end_ms, { layer: "bg_audio", name, value: name });
+
+  it("needs a second row only where two sources overlap", () => {
+    const found = rows([
+      sound(0, 100, "Music"),
+      sound(50, 80, "Chat"),
+      sound(100, 200, "Music"),
+      sound(300_000, 400_000, "Chat"),
+    ]);
+    expect(found.map((row) => row.map((p) => [p.name, p.start_ms]))).toEqual([
+      [
+        ["Music", 0],
+        ["Music", 100],
+        ["Chat", 300_000],
+      ],
+      [["Chat", 50]],
     ]);
   });
 });

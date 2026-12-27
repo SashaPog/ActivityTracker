@@ -20,6 +20,7 @@ pub mod summary;
 pub mod timeline;
 pub mod today;
 pub mod top;
+mod union;
 
 pub use blocks::{Blocks, stats_blocks};
 pub use counted::{Block, Times, counted, used};
