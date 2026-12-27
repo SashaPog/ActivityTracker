@@ -806,7 +806,7 @@ Checked against the new architecture in R.9. It starts after phase 6; its design
   - [x] Header: the date with a calendar icon under the title opens the calendar (no ▾ on the title, no "day starts at"); Timeline is titled "Timeline · Today".
   - [x] Dashboard: the categories donut beside its list with percents and "What is inside"; the day strip with the legend under it and "Open timeline"; the blocks' explanation lines; Detailed with Browser and Apps side by side, Games under them, the productivity bar, focus sessions beside switching (upright bars), the background list with tiles.
   - [x] Timeline: Strips / As a list in the tool row, lane names left of the lanes, the legend's passive and AFK marks, the "Click a bar" panel.
-  - [ ] Reports: the main number beside upright day bars, the states in columns, categories and productivity with changes in a column, two tiles (focus session, most-used day).
+  - [x] Reports: the main number beside upright day bars, the states in columns, categories and productivity with changes in a column, two tiles (focus session, most-used day).
   - [ ] Categories: "Overview / Edit categories and rules" tabs, cards with a bar, the columns App or site, Why it is here, Time.
   - [ ] Privacy, Settings, sidebar: the header line and Unlock, switches instead of check boxes, Look first, the lock beside Privacy, the Pause button.
   - Kept from the dev app and written into `docs/DESIGN.md` (which wins over the mockup): Compact and Detailed only; "Blocks show"; the strip's zoom and Shift-drag; named background lanes; framed sub-categories, the explanation line, one "Add rule" dialog, Uncategorized by kind; "Default colors".

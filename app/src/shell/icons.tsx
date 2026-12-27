@@ -19,6 +19,17 @@ function Icon({ size = 18, children }: { size?: number; children: ReactNode }) {
 }
 
 export const icons = {
+  focus: (
+    <Icon size={20}>
+      <circle cx="12" cy="12" r="9" />
+      <circle cx="12" cy="12" r="4" />
+    </Icon>
+  ),
+  flame: (
+    <Icon size={20}>
+      <path d="M12 3s6 5 6 11a6 6 0 0 1-12 0c0-2 1-4 2-5 0 2 1 3 2 3 0-4 2-9 2-9z" />
+    </Icon>
+  ),
   calendar: (
     <Icon size={14}>
       <rect x="3" y="5" width="18" height="16" rx="2" />
