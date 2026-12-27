@@ -78,6 +78,33 @@ const LOOK_AHEAD: u32 = 16;
 /// that end after `?1` (`INDEXED BY`, task R.0.6: SQLite can't know that these
 /// are few), and no further than the first rows that start after `?2`.
 pub fn counted(layer: Layer) -> String {
+    let hidden = if layer == Layer::Main {
+        ""
+    } else {
+        HIDDEN_BY_LIST
+    };
+    format!("{} {hidden})", rows(layer))
+}
+
+/// [`counted`] with everything that was recorded, also what a background
+/// list hides now: what the lists are chosen from.
+pub(crate) fn recorded(layer: Layer) -> String {
+    format!("{})", rows(layer))
+}
+
+/// A background row that the working list keeps out, while that list also
+/// hides past time (SPEC §3.3). Nothing is deleted.
+const HIDDEN_BY_LIST: &str = "AND NOT EXISTS ( \
+     SELECT 1 FROM settings w JOIN settings p \
+            ON p.key = 'counts.background.' || w.value || '.hide_past' \
+     WHERE w.key = 'counts.background.list' \
+       AND (w.value = 'allow') != EXISTS ( \
+           SELECT 1 FROM count_lists l \
+           WHERE l.part = 'background' AND l.list = w.value \
+             AND (l.app_id = s.app_id OR l.site_id = s.site_id)))";
+
+/// The query of [`counted`], not yet closed.
+fn rows(layer: Layer) -> String {
     let layer = layer.as_str();
     let last = i64::MAX;
     format!(
@@ -102,7 +129,7 @@ pub fn counted(layer: Layer) -> String {
              (SELECT n.end_ms FROM segments n INDEXED BY seg_layer_start \
               WHERE n.layer = '{layer}' AND n.start_ms >= ?2 \
               ORDER BY n.start_ms LIMIT 1 OFFSET {LOOK_AHEAD}), \
-             {last}))"
+             {last})"
     )
 }
 

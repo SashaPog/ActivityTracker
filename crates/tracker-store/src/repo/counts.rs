@@ -36,6 +36,32 @@ pub fn set_working_list(conn: &Connection, part: CountPart, list: Option<CountLi
     Ok(())
 }
 
+/// The `settings` key that says a background list hides past time too. The
+/// statistics read it (`tracker_stats`, `counted`).
+fn hide_key(list: CountList) -> String {
+    format!("counts.background.{}.hide_past", list.as_str())
+}
+
+/// Whether the background list also hides the past time it keeps out.
+pub fn hides_past(conn: &Connection, list: CountList) -> Result<bool> {
+    let found = conn
+        .prepare_cached("SELECT 1 FROM settings WHERE key = ?1")?
+        .exists([hide_key(list)])?;
+    Ok(found)
+}
+
+pub fn set_hides_past(conn: &Connection, list: CountList, on: bool) -> Result<()> {
+    if on {
+        conn.execute(
+            "INSERT OR IGNORE INTO settings (key, value) VALUES (?1, '1')",
+            [hide_key(list)],
+        )?;
+    } else {
+        conn.execute("DELETE FROM settings WHERE key = ?1", [hide_key(list)])?;
+    }
+    Ok(())
+}
+
 /// What a list holds: an app, or a site of the browser.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Listed {

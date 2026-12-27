@@ -27,3 +27,8 @@ export function countsAdd(
 ): Promise<void> {
   return change("counts_add", { part, list, name });
 }
+
+/** Whether a background list also hides the past time it keeps out. */
+export function countsHidePast(list: CountList, on: boolean): Promise<void> {
+  return change("counts_hide_past", { list, on });
+}

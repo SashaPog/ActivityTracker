@@ -78,6 +78,7 @@ fn core() -> impl Fn(Invoke<Wry>) -> bool + Send + Sync + 'static {
         commands::apps::apps_list,
         commands::counts::counts_get,
         commands::counts::counts_turn,
+        commands::counts::counts_hide_past,
         commands::counts::counts_change,
         commands::counts::counts_add,
         commands::data::data_info,

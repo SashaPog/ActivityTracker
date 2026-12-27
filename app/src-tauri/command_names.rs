@@ -16,6 +16,7 @@ pub const COMMANDS: &[&str] = &[
     "apps_list",
     "counts_get",
     "counts_turn",
+    "counts_hide_past",
     "counts_change",
     "counts_add",
     "autostart_get",

@@ -114,6 +114,43 @@ mod tests {
     }
 
     #[test]
+    fn a_list_can_hide_past_background_time_and_deletes_nothing() {
+        use tracker_base::model::{AppId, CountList, CountPart};
+        use tracker_store::{Listed, add_listed, set_hides_past, set_working_list};
+
+        let conn = db();
+        seg(0, 10 * MIN, "passive").layer("bg_audio").insert(&conn);
+        let part = CountPart::Background;
+        let audio = || {
+            let background = stats_background(&conn, range(0, HOUR)).expect("query");
+            background.audio_ms
+        };
+        let turn = |list| set_working_list(&conn, part, list).expect("turn");
+        let app = Listed::App(AppId(APP));
+        add_listed(&conn, part, CountList::Block, app).expect("add");
+        turn(Some(CountList::Block));
+        assert_eq!(audio(), 10 * MIN, "past time stays unless asked");
+
+        set_hides_past(&conn, CountList::Block, true).expect("hide");
+        assert_eq!(audio(), 0);
+        turn(None);
+        assert_eq!(audio(), 10 * MIN, "a list that is off changes nothing");
+
+        // The allow list hides what it does not name.
+        set_hides_past(&conn, CountList::Allow, true).expect("hide");
+        turn(Some(CountList::Allow));
+        assert_eq!(audio(), 0);
+        add_listed(&conn, part, CountList::Allow, app).expect("add");
+        assert_eq!(audio(), 10 * MIN);
+
+        // Used time is never touched.
+        turn(Some(CountList::Block));
+        seg(0, 10 * MIN, "active").insert(&conn);
+        let main = stats_summary(&conn, range(0, HOUR)).expect("query");
+        assert_eq!(main.used_ms(), 10 * MIN);
+    }
+
+    #[test]
     fn background_totals_are_clipped_and_leave_main_out() {
         let conn = db();
         let empty = stats_background(&conn, range(0, HOUR)).expect("query");

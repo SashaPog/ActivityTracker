@@ -2,6 +2,7 @@ import { useState } from "react";
 import {
   countsAdd,
   countsChange,
+  countsHidePast,
   countsTurn,
   type CountEntry,
   type CountList,
@@ -9,6 +10,7 @@ import {
   type Counts,
 } from "../../api";
 import { EntryName } from "./EntryName";
+import { SwitchRow } from "../SwitchRow";
 import { LongTable } from "./LongTable";
 import { LIST_NAMES, PARTS } from "./text";
 
@@ -31,6 +33,7 @@ export function ListTab(props: Props) {
       <h2>{title}</h2>
       <p className="settings-note">{PARTS[part].hints[list]}</p>
       <Turn {...props} />
+      <Past {...props} />
       <AddName {...props} />
       {rows.length === 0 ? (
         <p className="settings-note">The list is empty.</p>
@@ -78,6 +81,27 @@ function Turn({ part, list, counts, save }: Props) {
         </p>
       )}
     </>
+  );
+}
+
+/** What the list does to time that is already recorded. */
+function Past({ part, list, counts, save }: Props) {
+  if (part === "passive") {
+    return (
+      <p className="settings-note">
+        Applies from now on: past time is not changed.
+      </p>
+    );
+  }
+  return (
+    <SwitchRow
+      label="Also hide past time"
+      hint="While this list is on, what it keeps out is not shown for past days either. Nothing is deleted: turn it off to see it again."
+      checked={counts.hides_past.includes(list)}
+      onChange={(on) => {
+        save(countsHidePast(list, on));
+      }}
+    />
   );
 }
 

@@ -114,6 +114,7 @@
     return card(which === "block" ? "Block list" : "Allow list", `<p class="faint">${hint}</p>
       <div class="cnt-status ${active ? "on" : ""}"><span>This list is <b>${active ? "on" : "off"}</b>${active ? "." : ". It changes nothing."}</span><button class="btn ${active ? "" : "primary"}" data-act="cnt-turn" data-part="${part}" data-list="${which}">${active ? "Turn off" : "Turn on"}</button></div>
       ${which === "allow" ? `<p class="note warn">${DS.icon("info", 16)}<span>${PARTS[part].warn}</span></p>` : ""}${other}
+      ${part === "background" ? `<div class="set-row"><div class="grow"><b>Also hide past time</b><div class="faint">While this list is on, what it keeps out is not shown for past days either. Nothing is deleted: turn it off to see it again.</div></div><span class="switch"><input type="checkbox"><span></span></span></div>` : `<p class="faint">Applies from now on: past time is not changed.</p>`}
       <div class="cnt-bar"><input type="text" placeholder="App or site to add" data-cnt-new><button class="btn" data-act="cnt-new" data-part="${part}" data-list="${which}">Add</button></div>
       ${rows.length ? long(`list:${part}:${which}`, title, [title, ""], rows, SHORT_APPS) : `<p class="muted">The list is empty.</p>`}`);
   }

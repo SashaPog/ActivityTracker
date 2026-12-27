@@ -844,6 +844,11 @@ Checked against the new architecture in R.9. It starts after phase 6; its design
   - Fix: app names read from a file with text after the name ("Spotify").
   - New time only.
   *Done when:* tests cover both signal rules and both lists; `pnpm check:all`; **manual check:** the page and a call in Discord.
+- [ ] **7.12.5 A background list can also hide past time** (owner, Dec 27).
+  - Background → Block list and Allow list: "Also hide past time". While that list is on, what it keeps out is left out of the background of past days too. Nothing is deleted.
+  - "Seen lately" still shows everything recorded.
+  - Passive lists stay for new time only, and both tabs say so.
+  *Done when:* tests cover both lists with the switch on and off; `pnpm check:all`; **manual check:** hide and show a blocked site on the dashboard.
 - [ ] **7.13 Release 0.7.0** (added in R.9, as 6.7).
   *Done when:* the checklist of `docs/RELEASE.md` is reported point by point.
 

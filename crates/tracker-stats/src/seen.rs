@@ -9,7 +9,8 @@ use tracker_base::model::{CountPart, Layer, PassiveReason};
 
 use tracker_store::Result;
 
-use crate::{TimeRange, counted};
+use crate::TimeRange;
+use crate::counted::recorded;
 
 /// Why an app's or a site's time was passive, or where it was recorded.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord)]
@@ -80,7 +81,7 @@ fn add_layer(
         "WITH {} SELECT c.site_id, c.app_id, c.passive_reason, sum(c.dur) FROM counted c \
          WHERE c.state = 'passive' AND NOT c.private AND c.alias_id IS NULL \
            AND c.app_id IS NOT NULL GROUP BY 1, 2, 3",
-        counted(layer)
+        recorded(layer)
     );
     let mut stmt = conn.prepare_cached(&sql)?;
     let mut rows = stmt.query(params![range.from_ms, range.to_ms])?;

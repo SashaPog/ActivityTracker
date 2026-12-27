@@ -11,6 +11,7 @@
     "allow-apps-list",
     "allow-counts-get",
     "allow-counts-turn",
+    "allow-counts-hide-past",
     "allow-counts-change",
     "allow-counts-add",
     "allow-autostart-get",

@@ -264,6 +264,7 @@ app_update: { args: { id: number; thresholdS?: number | null; signals?: PassiveS
 apps_list: { args: undefined; result: Array<AppInfo> };
 counts_get: { args: { part: CountPart }; result: Counts };
 counts_turn: { args: { part: CountPart; list?: CountList | null }; result: void };
+counts_hide_past: { args: { list: CountList; on: boolean }; result: void };
 counts_change: { args: { changeOf: CountListed }; result: void };
 counts_add: { args: { part: CountPart; list: CountList; name: string }; result: void };
 data_info: { args: undefined; result: DataInfo };
@@ -360,7 +361,11 @@ export type Counts = {
 /**
  * The list that works; `null`: everything goes by the rules.
  */
-working: CountList | null, block: Array<CountEntry>, allow: Array<CountEntry>, 
+working: CountList | null, 
+/**
+ * The background lists that also hide past time.
+ */
+hides_past: Array<CountList>, block: Array<CountEntry>, allow: Array<CountEntry>, 
 /**
  * Of the last 7 days, the longest first.
  */

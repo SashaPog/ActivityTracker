@@ -122,6 +122,8 @@ pub struct SeenDto {
 pub struct CountsDto {
     /// The list that works; `null`: everything goes by the rules.
     pub working: Option<ListArg>,
+    /// The background lists that also hide past time.
+    pub hides_past: Vec<ListArg>,
     pub block: Vec<EntryDto>,
     pub allow: Vec<EntryDto>,
     /// Of the last 7 days, the longest first.
@@ -256,10 +258,21 @@ fn seen_entries(
     Ok(out)
 }
 
+fn hiding(conn: &Connection, part: CountPart) -> CmdResult<Vec<ListArg>> {
+    let mut out = Vec::new();
+    for list in [CountList::Block, CountList::Allow] {
+        if part == CountPart::Background && tracker_store::hides_past(conn, list)? {
+            out.push(list.into());
+        }
+    }
+    Ok(out)
+}
+
 fn counts_in(conn: &Connection, part: CountPart, now_ms: i64, all: bool) -> CmdResult<CountsDto> {
     let names = Names::read(conn, now_ms, all)?;
     Ok(CountsDto {
         working: tracker_store::working_list(conn, part)?.map(Into::into),
+        hides_past: hiding(conn, part)?,
         block: entries(conn, &names, part, CountList::Block)?,
         allow: entries(conn, &names, part, CountList::Allow)?,
         seen: seen_entries(conn, &names, part, now_ms)?,
@@ -304,6 +317,15 @@ pub async fn counts_turn(app: AppHandle, part: PartArg, list: Option<ListArg>) -
     change(app, move |conn| {
         let list = list.map(Into::into);
         Ok(tracker_store::set_working_list(conn, part.into(), list)?)
+    })
+    .await
+}
+
+/// Whether a background list also hides the past time it keeps out.
+#[tauri::command]
+pub async fn counts_hide_past(app: AppHandle, list: ListArg, on: bool) -> CmdResult<()> {
+    change(app, move |conn| {
+        Ok(tracker_store::set_hides_past(conn, list.into(), on)?)
     })
     .await
 }

@@ -165,6 +165,7 @@ table! {
     async apps_list() -> Vec<commands::AppDto> = commands::apps::apps_list;
     async counts_get(part: PartArg) -> commands::counts::CountsDto = commands::counts::counts_get;
     async counts_turn(part: PartArg, list: Option<ListArg>) -> () = commands::counts::counts_turn;
+    async counts_hide_past(list: ListArg, on: bool) -> () = commands::counts::counts_hide_past;
     async counts_change(change_of: ListedArg) -> () = commands::counts::counts_change;
     async counts_add(part: PartArg, list: ListArg, name: String) -> () = commands::counts::counts_add;
     async data_info() -> commands::data::DataInfoDto = commands::data::data_info;

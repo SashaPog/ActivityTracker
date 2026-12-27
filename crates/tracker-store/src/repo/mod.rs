@@ -18,8 +18,8 @@ pub use apps::{
     set_app_kind, set_display_name_if_missing, upsert_app,
 };
 pub use counts::{
-    Listed, add_listed, listed, may_count, remove_listed, set_working_list, site_domain,
-    working_list,
+    Listed, add_listed, hides_past, listed, may_count, remove_listed, set_hides_past,
+    set_working_list, site_domain, working_list,
 };
 pub use genres::set_url_genre;
 pub use names::{upsert_site, upsert_title, upsert_url};
