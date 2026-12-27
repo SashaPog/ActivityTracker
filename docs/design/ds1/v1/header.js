@@ -94,12 +94,11 @@
     return segs[segs.length - 1];
   };
 
-  /* A tile: site initial on its color, a lock for private, grey for apps. */
+  /* A tile: the initial on a color picked from the name; a lock for private. */
   V.tile = function (r) {
     if (r.kind === "private") return `<span class="tile grey">${DS.icon("privacy")}</span>`;
     if (r.kind === "site") return `<span class="tile" style="background:${DS.siteColor(r.name)}">${DS.esc(r.name[0].toUpperCase())}</span>`;
-    if (r.kind === "alias") return `<span class="tile grey" style="color:var(--link)">${DS.esc(r.name[0])}</span>`;
-    return `<span class="tile grey">${DS.esc(r.name[0])}</span>`;
+    return `<span class="tile" style="background:${DS.siteColor(r.name)}">${DS.esc(r.name[0])}</span>`;
   };
 
   /* One row of a top list. o: {max, now, chev, open, key, time, live, noTile} */

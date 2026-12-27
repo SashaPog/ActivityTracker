@@ -27,6 +27,12 @@
   };
 
   /* A modal dialog. body: html; buttons: [label, fn(dialogEl) → false keeps it open, cls]. */
+  /* A long list never grows the page: it opens in a window with its own scroll. */
+  V.longList = function (title, html) {
+    V.dialog(title, `<div class="dialog-list">${html}</div>`, [["Close"]]);
+    document.querySelector(".dialog:last-of-type").classList.add("wide");
+  };
+
   V.dialog = function (title, body, buttons, onMount) {
     const scrim = document.createElement("div");
     scrim.className = "scrim";

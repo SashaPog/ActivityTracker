@@ -5,7 +5,7 @@
   const V = window.V1;
   const S = V.S;
   const NAMES = { browser: "Browser", games: "Games", apps: "Apps" };
-  const PAGE = 20;
+  const PAGE = 8;
 
   function children(r, b) {
     if (b === "games") {
@@ -21,9 +21,9 @@
     return kids.map((k) => V.row(k, { max, noTile: true, now: now && DS.label(now).key === r.key && now.title === k.name })).join("");
   }
 
-  V.detailedBlock = function (b, tot) {
+  V.detailedBlock = function (b, tot, all) {
     const rows = tot[b];
-    const shown = S.open["more:" + b] || PAGE;
+    const shown = all ? rows.length : PAGE;
     const now = V.nowSeg();
     const nowKey = now && DS.label(now).key;
     const max = rows[0] ? rows[0].used : 0;
@@ -37,7 +37,8 @@
         return head + (S.open[key] && canOpen ? `<li><ul class="kids">${children(r, b)}</ul></li>` : "");
       })
       .join("");
-    const more = rows.length > shown ? `<button class="link-btn tl-more" data-act="more" data-b="${b}">Show 20 more <span class="muted">(${rows.length - shown} left)</span></button>` : "";
+    const more = rows.length > shown ? `<button class="link-btn tl-more" data-act="more" data-kind="${b}">+ ${rows.length - shown} more</button>` : "";
+    if (all) return `<ul class="tl">${list}</ul>`;
     const empty = rows.length ? "" : `<p class="sub">${S.filter ? "No time in this state." : "Nothing in this range."}</p>`;
     const used = b === "games" ? tot.games.reduce((s, r) => s + r.a, 0) : tot.blockUsed[b];
     return `<section class="card block wide" data-b="${b}"><div class="card-head"><h2 class="card-title">${DS.icon(b)}${NAMES[b]}</h2><span class="grow"></span>
@@ -64,8 +65,9 @@
   };
 
   V.actions.more = (el) => {
-    S.open["more:" + el.dataset.b] = (S.open["more:" + el.dataset.b] || PAGE) + PAGE;
-    V.render();
+    const b = el.dataset.kind;
+    const tot = DS.totals(DS.rangeDays(S.range, S.iso));
+    V.longList(`All ${NAMES[b].toLowerCase()}`, V.detailedBlock(b, tot, true));
   };
 
   /* ---- the empty database: the first start ---- */

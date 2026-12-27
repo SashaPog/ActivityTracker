@@ -25,7 +25,7 @@ In Ledger the order is: Summary, Now bar, Browser, Apps, Games, In the backgroun
 | Blocks | Browser with its top 3 sites, Games, Apps |
 | In the background | Watching and listening, [not counted](background.md) |
 
-In *Detailed* each block has its full list, 20 rows at a time. Sites open to pages, apps to window titles.
+In *Detailed* each block shows the start of its list; "+ N more" opens all of it in a window. Sites open to pages, apps to window titles, games to their sessions.
 
 ## Example: how the numbers fit together
 

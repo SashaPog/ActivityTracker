@@ -222,3 +222,5 @@ input::placeholder { color: var(--faint); }
 .note.warn { background: color-mix(in srgb, var(--state-afk) 14%, transparent); }
 .note.warn svg { color: var(--state-afk); }
 .toast { position: fixed; left: 50%; bottom: 24px; transform: translateX(-50%); z-index: 70; display: flex; gap: 14px; align-items: center; padding: 10px 16px; background: var(--raised); border: 1px solid var(--border); border-radius: var(--radius-control); box-shadow: var(--shadow-pop); font-size: var(--font-size-label); }
+.dialog.wide { width: min(900px, calc(100vw - 48px)); overflow: hidden; }
+.dialog-list { flex: 1; min-height: 0; overflow-y: auto; padding: 0 var(--space-3); }

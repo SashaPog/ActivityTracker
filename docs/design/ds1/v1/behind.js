@@ -53,8 +53,10 @@
     const day = S.range === "day";
     const rows = day ? dayRows(S.iso) : rangeRows(DS.rangeDays(S.range, S.iso));
     const rest = rows.length - SHOWN;
-    const toggle = rest > 0 ? `<button class="link-btn" data-act="toggle" data-key="behind" aria-expanded="${!!S.open.behind}">${S.open.behind ? "Show fewer" : `+ ${rest} more`}</button>` : "";
-    const list = `<ol class="bh ${day ? "" : "bh-range"}">${(S.open.behind ? rows : rows.slice(0, SHOWN)).join("")}</ol>${toggle}`;
+    const ol = (items) => `<ol class="bh ${day ? "" : "bh-range"}">${items.join("")}</ol>`;
+    const more = rest > 0 ? `<button class="link-btn" data-act="behind-all">+ ${rest} more</button>` : "";
+    V.actions["behind-all"] = () => V.longList("In the background", ol(rows));
+    const list = ol(rows.slice(0, SHOWN)) + more;
     return card.replace("</section>", `${list}</section>`);
   };
 })();

@@ -810,14 +810,14 @@ Checked against the new architecture in R.9. It starts after phase 6; its design
   - [x] Categories: "Overview / Edit categories and rules" tabs, cards with a bar, the columns App or site, Why it is here, Time.
   - [x] Privacy, Settings, sidebar: the header line, the lock beside the locked rules, switches instead of check boxes, Look first, the Pause button. Left out: a lock beside "Privacy" in the menu and "Unlock" in the header (the lock section has "Enter PIN").
   - Owner's check (Dec 27), the dashboard:
-  - [ ] 1 and 9: the categories donut and list show the 6 largest, the rest as "Other" with a link to Categories; the name inside the donut fits.
-  - [ ] 2: app tiles get colors (also in the design); the lines between the blocks are whole.
-  - [ ] 3: the "Game sessions" card goes; a game's row in the Games block opens to its sessions.
-  - [ ] 4: focus sessions as the design: category squares, its title size; the same titles for switching.
-  - [ ] 5: a long list ("+ N more") opens in a window of its own with its own scroll and Close, everywhere; the design too.
-  - [ ] 6: no large empty room under the blocks in Detailed.
-  - [ ] 7: the calendar of the design (Monday first, week numbers, days without data dimmed, a week or month picked whole).
-  - [ ] 8: the week's strips close together without lines, keeping "21 Mon".
+  - [x] 1 and 9: the categories donut and list show the 6 largest, the rest as "Other" with a link to Categories; the name inside the donut fits.
+  - [ ] 2: app tiles get colors (also in the design): done. Lines between the blocks: not reproduced yet (owner: not critical).
+  - [x] 3: the "Game sessions" card goes; a game's row in the Games block opens to its sessions.
+  - [x] 4: focus sessions as the design: category squares, its title size; the same titles for switching.
+  - [x] 5: a long list ("+ N more") opens in a window of its own with its own scroll and Close, everywhere; the design too.
+  - [x] 6: no large empty room under the blocks in Detailed.
+  - [x] 7: the calendar of the design (Monday first, week numbers, days without data dimmed, a week or month picked whole).
+  - [x] 8: the week's strips close together without lines, keeping "21 Mon".
   - Kept from the dev app and written into `docs/DESIGN.md` (which wins over the mockup): Compact and Detailed only; "Blocks show"; the strip's zoom and Shift-drag; named background lanes; framed sub-categories, the explanation line, one "Add rule" dialog, Uncategorized by kind; "Default colors".
   - Not here, they are tasks of their own: the Custom range (P.5), the light theme (P.2), settings search, reset and more settings (P.3). "How to read this page" stays removed (DS.2.5).
   *Done when:* UI tests pass; `pnpm check:all`; **manual check:** every screen beside the mockup.

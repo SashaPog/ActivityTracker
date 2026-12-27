@@ -95,13 +95,19 @@
       .join("");
   };
 
+  V.actions["all-top"] = (el) => {
+    const b = el.dataset.kind;
+    const rows = DS.totals(DS.rangeDays(S.range, S.iso))[b];
+    V.longList(`All ${b === "browser" ? "sites" : b}`, `<ul class="tl">${V.topRows(b, rows, rows.length)}</ul>`);
+  };
+
   V.block = function (b, tot) {
     const lvl = V.blockLevel(b);
     if (lvl === "detailed") return V.detailedBlock(b, tot);
     const rows = tot[b];
     const n = lvl === "intermediate" ? 5 : V.compactRows[b];
     let list = n ? `<ul class="tl">${V.topRows(b, rows, n)}</ul>` : "";
-    if (n && rows.length > n) list += `<button class="link-btn tl-more" data-act="expand" data-b="${b}">+ ${rows.length - n} more ${b === "browser" ? "sites" : b}</button>`;
+    if (n && rows.length > n) list += `<button class="link-btn tl-more" data-act="all-top" data-kind="${b}">+ ${rows.length - n} more ${b === "browser" ? "sites" : b}</button>`;
     if (!rows.length) list = `<p class="sub">${b === "browser" ? "No sites yet: they come from the browser extension." : "Nothing yet."}</p>`;
     const clickable = S.level === "compact" && !S.blockLevels[b] ? `data-act="expand" data-b="${b}" title="Click to show more of this block"` : "";
     return `<section class="card block ${clickable ? "clickable" : ""}" ${clickable}>${blockHead(b, tot)}${bigLine(b, tot)}${list}</section>`;
