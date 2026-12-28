@@ -3,6 +3,7 @@ import { useSave } from "../../settings/pageState";
 import { IconButton } from "../../shell/IconButton";
 import { icons } from "../../shell/icons";
 import { AliasCategory, useAliasCategories } from "./AliasCategory";
+import { ShortList } from "./ShortList";
 
 /** One alias: its name is changed in place. */
 function AliasRow(props: {
@@ -53,19 +54,23 @@ export function AliasesCard(props: {
     <section className="card settings-card" aria-label="Aliases">
       <h2>Aliases</h2>
       {aliases.length === 0 && <p className="settings-note">None yet.</p>}
-      <ul className="privacy-list">
-        {aliases.map((a) => (
-          <AliasRow
-            // A new name gives a new field.
-            key={`${String(a.id)} ${a.name}`}
-            alias={a}
-            categories={categories}
-            save={(change) => {
-              save(change, onChanged);
-            }}
-          />
-        ))}
-      </ul>
+      <ShortList items={aliases} words={(a) => [a.name]} title="Aliases">
+        {(found) => (
+          <ul className="privacy-list">
+            {found.map((a) => (
+              <AliasRow
+                // A new name gives a new field.
+                key={`${String(a.id)} ${a.name}`}
+                alias={a}
+                categories={categories}
+                save={(change) => {
+                  save(change, onChanged);
+                }}
+              />
+            ))}
+          </ul>
+        )}
+      </ShortList>
       {error && <p className="error">{error}</p>}
     </section>
   );

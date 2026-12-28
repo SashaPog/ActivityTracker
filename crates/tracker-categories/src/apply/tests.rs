@@ -133,6 +133,26 @@ fn the_preview_says_what_saving_then_does_and_undo_takes_it_back() {
 }
 
 #[test]
+fn the_next_undo_says_which_rules_go_come_back_or_change() {
+    let mut conn = db();
+    assert_eq!(next_undo(&conn).expect("none"), None);
+    save_it(&mut conn, &title_rule("jira", WORK));
+    let added = next_undo(&conn).expect("read").expect("a step");
+    assert_eq!(added.removes.len(), 1);
+    assert_eq!(added.removes[0].pattern, "jira");
+    assert!(added.restores.is_empty() && added.reverts.is_empty());
+
+    let id = added.removes[0].id;
+    save_it(&mut conn, &Change::DeleteRule(id));
+    let deleted = next_undo(&conn).expect("read").expect("a step");
+    assert_eq!(
+        deleted.restores.iter().map(|r| r.id).collect::<Vec<_>>(),
+        [id]
+    );
+    assert!(deleted.removes.is_empty());
+}
+
+#[test]
 fn a_rule_that_loses_to_another_category_is_a_conflict() {
     let mut conn = db();
     recorded(&conn, "code.exe", "Jira board", 60);

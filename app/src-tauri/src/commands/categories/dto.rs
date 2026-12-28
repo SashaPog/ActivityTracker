@@ -8,7 +8,7 @@ use change::RuleFieldsDto;
 pub use results::{CategoryDayDto, EntryDto, OverviewDto, PreviewDto, RuleTestDto};
 
 use serde::Serialize;
-use tracker_categories::{Category, Productivity, Rule};
+use tracker_categories::{Category, Productivity, Rule, UndoStep};
 
 #[derive(Debug, Clone, Serialize)]
 #[cfg_attr(test, derive(ts_rs::TS), ts(rename = "Category"))]
@@ -82,10 +82,34 @@ pub struct CategoriesDto {
     pub rules: Vec<CategoryRuleDto>,
     /// The names of the five productivity levels.
     pub levels: Vec<String>,
-    #[cfg_attr(test, ts(type = "number"))]
-    pub undo_steps: i64,
+    /// What "Undo last change" would do; none if there is nothing to take back.
+    pub undo: Option<UndoDto>,
     pub aliases: Vec<CategoryAliasDto>,
     pub conflicts: Vec<ConflictDto>,
+}
+
+/// The next undo step: when its change was made and what comes of it.
+#[derive(Debug, Clone, Serialize)]
+#[cfg_attr(test, derive(ts_rs::TS), ts(rename = "CategoryUndo"))]
+pub struct UndoDto {
+    #[cfg_attr(test, ts(type = "number"))]
+    pub made_ms: i64,
+    pub removes: Vec<CategoryRuleDto>,
+    pub restores: Vec<CategoryRuleDto>,
+    /// As they will be again.
+    pub reverts: Vec<CategoryRuleDto>,
+}
+
+impl From<UndoStep> for UndoDto {
+    fn from(step: UndoStep) -> Self {
+        let rules = |found: &[Rule]| found.iter().map(CategoryRuleDto::from).collect();
+        Self {
+            made_ms: step.made_ms,
+            removes: rules(&step.removes),
+            restores: rules(&step.restores),
+            reverts: rules(&step.reverts),
+        }
+    }
 }
 
 /// A rule that loses against one that says otherwise.

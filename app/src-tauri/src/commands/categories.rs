@@ -78,7 +78,7 @@ fn page(conn: &Connection) -> CmdResult<CategoriesDto> {
         categories: tree.categories.iter().map(CategoryDto::from).collect(),
         rules: tree.rules.iter().map(CategoryRuleDto::from).collect(),
         levels: PRODUCTIVITY_LABELS.read(conn)?,
-        undo_steps: categories::undo_steps(conn)?,
+        undo: categories::next_undo(conn)?.map(Into::into),
         aliases,
         conflicts: categories::conflicts(conn)?
             .into_iter()

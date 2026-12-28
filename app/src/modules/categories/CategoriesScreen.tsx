@@ -47,7 +47,7 @@ export function CategoriesScreen() {
       <CategoriesHeader
         part={part}
         onPart={setPart}
-        canUndo={page.undo_steps > 0}
+        page={page}
         onUndone={reload}
       />
       {error && <p className="error">{error}</p>}

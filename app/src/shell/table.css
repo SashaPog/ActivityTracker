@@ -79,6 +79,19 @@
   font-family: var(--font-mono);
 }
 
+/* The search and the filters above a long list. */
+.list-filters {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-3);
+}
+
+.list-filters .list-search {
+  flex: 1;
+  min-width: 14em;
+}
+
 /* A heading, what is said beside it, and the buttons at the far end. */
 .table-head {
   display: flex;

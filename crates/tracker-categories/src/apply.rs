@@ -71,23 +71,69 @@ pub fn undo_steps(conn: &Connection) -> Result<i64> {
     Ok(count)
 }
 
+/// The set that undo would restore: its row, when it was kept, its rules.
+fn last(conn: &Connection) -> Result<Option<(i64, i64, Vec<Rule>)>> {
+    let mut statement = conn.prepare(
+        "SELECT id, created_ms, rules_json FROM category_rule_undo ORDER BY id DESC LIMIT 1",
+    )?;
+    let mut rows = statement.query([])?;
+    let Some(r) = rows.next()? else {
+        return Ok(None);
+    };
+    let json: String = r.get(2)?;
+    let rules = serde_json::from_str(&json)
+        .map_err(|e| tracker_base::error::Error::Invariant(e.to_string()))?;
+    Ok(Some((r.get(0)?, r.get(1)?, rules)))
+}
+
+/// What the next undo would do to the rules.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct UndoStep {
+    /// When the change that it takes back was made.
+    pub made_ms: i64,
+    /// Rules that go: the change added them.
+    pub removes: Vec<Rule>,
+    /// Rules that come back: the change deleted them.
+    pub restores: Vec<Rule>,
+    /// Rules the change edited or moved, as they will be again.
+    pub reverts: Vec<Rule>,
+}
+
+fn step(made_ms: i64, now: &[Rule], before: Vec<Rule>) -> UndoStep {
+    let find = |rules: &[Rule], id: i64| rules.iter().find(|r| r.id == id).cloned();
+    let removes = now
+        .iter()
+        .filter(|r| find(&before, r.id).is_none())
+        .cloned()
+        .collect();
+    let (restores, kept): (Vec<Rule>, Vec<Rule>) =
+        before.into_iter().partition(|r| find(now, r.id).is_none());
+    let reverts = kept
+        .into_iter()
+        .filter(|r| find(now, r.id).as_ref() != Some(r))
+        .collect();
+    UndoStep {
+        made_ms,
+        removes,
+        restores,
+        reverts,
+    }
+}
+
+/// What [`undo`] would do now; `None` if there is nothing to take back.
+pub fn next_undo(conn: &Connection) -> Result<Option<UndoStep>> {
+    let Some((_, made_ms, before)) = last(conn)? else {
+        return Ok(None);
+    };
+    Ok(Some(step(made_ms, &Tree::load(conn)?.rules, before)))
+}
+
 /// Restores the rules before the last change. False if there is none.
 pub fn undo(conn: &mut Connection) -> Result<bool> {
     let tx = conn.transaction_with_behavior(TransactionBehavior::Immediate)?;
-    let last = {
-        let mut statement =
-            tx.prepare("SELECT id, rules_json FROM category_rule_undo ORDER BY id DESC LIMIT 1")?;
-        let mut rows = statement.query([])?;
-        match rows.next()? {
-            Some(r) => Some((r.get::<_, i64>(0)?, r.get::<_, String>(1)?)),
-            None => None,
-        }
-    };
-    let Some((id, json)) = last else {
+    let Some((id, _, rules)) = last(&tx)? else {
         return Ok(false);
     };
-    let rules: Vec<Rule> = serde_json::from_str(&json)
-        .map_err(|e| tracker_base::error::Error::Invariant(e.to_string()))?;
     write_rules(&tx, &rules)?;
     tx.execute("DELETE FROM category_rule_undo WHERE id = ?1", [id])?;
     tx.commit()?;

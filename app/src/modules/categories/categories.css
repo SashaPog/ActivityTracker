@@ -338,6 +338,10 @@ input.cats-name {
   white-space: nowrap;
 }
 
+.cats-group .show-more {
+  margin: var(--space-2);
+}
+
 .cats-add svg {
   margin-inline-end: var(--space-2);
 }

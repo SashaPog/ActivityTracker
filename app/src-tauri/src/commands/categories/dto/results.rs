@@ -100,6 +100,8 @@ pub struct EntryDto {
     pub value: String,
     #[cfg_attr(test, ts(type = "number"))]
     pub ms: i64,
+    /// An app that is a game.
+    pub game: bool,
     #[cfg_attr(test, ts(type = "number[]"))]
     pub rules: Vec<i64>,
     pub pages: Vec<PageDto>,
@@ -118,6 +120,7 @@ impl From<&Entry> for EntryDto {
             name: e.name.clone(),
             value: e.value.clone(),
             ms: e.ms,
+            game: e.game,
             rules: e.rules.clone(),
             pages: pages.collect(),
         }

@@ -39,6 +39,8 @@ pub struct Entry {
     /// and private time.
     pub value: String,
     pub ms: i64,
+    /// An app of the kind "game".
+    pub game: bool,
     /// The rules that put its activities here, by id; none for alias time.
     pub rules: Vec<i64>,
     /// The most time first.
@@ -52,6 +54,7 @@ struct Found {
     rule: Option<i64>,
     page: Option<(String, Option<String>)>,
     ms: i64,
+    game: bool,
 }
 
 fn read(r: &Row<'_>) -> rusqlite::Result<Found> {
@@ -83,6 +86,7 @@ fn read(r: &Row<'_>) -> rusqlite::Result<Found> {
         rule: r.get::<_, Option<i64>>(9)?.filter(|_| named),
         page: page.then(|| (title.unwrap_or_default(), url)),
         ms: r.get::<_, Option<i64>>(10)?.unwrap_or(0),
+        game: matches!(kind, EntryKind::App) && r.get(11)?,
     })
 }
 
@@ -93,7 +97,7 @@ fn found(conn: &Connection, range: TimeRange) -> Result<Vec<Found>> {
                 t.text, al.name, c.private, \
                 CASE WHEN c.activity_id IS NULL THEN own.category_id \
                      ELSE ac.category_id END AS resolved, \
-                ac.rule_id, sum(c.dur) \
+                ac.rule_id, sum(c.dur), ifnull(a.kind = 'game', 0) \
          FROM counted c {NAMED} \
          LEFT JOIN aliases own ON own.id = c.stored_alias_id \
          LEFT JOIN activity_categories ac ON ac.activity_id = c.activity_id \
@@ -136,6 +140,7 @@ pub fn entries(conn: &Connection, range: TimeRange) -> Result<Vec<Entry>> {
                 EntryKind::Alias | EntryKind::Private => String::new(),
             },
             ms: 0,
+            game: f.game,
             rules: Vec::new(),
             pages: Vec::new(),
         });

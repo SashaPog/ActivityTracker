@@ -8,6 +8,7 @@ const entry = (kind: CategoryEntry["kind"], value: string): CategoryEntry => ({
   name: value,
   value,
   ms: 1,
+  game: false,
   rules: [],
   pages: [],
 });

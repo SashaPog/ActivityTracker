@@ -142,7 +142,11 @@ categories: Array<Category>, rules: Array<CategoryRule>,
 /**
  * The names of the five productivity levels.
  */
-levels: Array<string>, undo_steps: number, aliases: Array<CategoryAlias>, conflicts: Array<CategoryConflict>, };
+levels: Array<string>, 
+/**
+ * What "Undo last change" would do; none if there is nothing to take back.
+ */
+undo: CategoryUndo | null, aliases: Array<CategoryAlias>, conflicts: Array<CategoryConflict>, };
 
 export type Category = { id: number, parent: number | null, name: string, color: string, 
 /**
@@ -168,7 +172,11 @@ export type CategoryEntry = { kind: EntryKind, category: number | null, name: st
 /**
  * The exe or the domain; empty for alias and private time.
  */
-value: string, ms: number, rules: number[], pages: Array<CategoryPage>, };
+value: string, ms: number, 
+/**
+ * An app that is a game.
+ */
+game: boolean, rules: number[], pages: Array<CategoryPage>, };
 
 /**
  * What a category rule looks at.
@@ -222,6 +230,15 @@ total_ms: number,
  * Of this category alone.
  */
 own_ms: number, };
+
+/**
+ * The next undo step: when its change was made and what comes of it.
+ */
+export type CategoryUndo = { made_ms: number, removes: Array<CategoryRule>, restores: Array<CategoryRule>, 
+/**
+ * As they will be again.
+ */
+reverts: Array<CategoryRule>, };
 
 export type Commands = {
 stats_summary: { args: { range: RangeArg; untilMs?: number | null }; result: Summary };

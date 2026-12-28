@@ -6,6 +6,8 @@ import {
   ruleAction,
   ruleCondition,
   ruleSentence,
+  filterRules,
+  undoLines,
 } from "./rules";
 
 const page = {
@@ -31,6 +33,30 @@ describe("category rules", () => {
     expect(ruleCondition(rule)).toBe("Site youtube.com + title “lecture”");
     expect(ruleAction(page, rule)).toBe("Video · Focus work");
     expect(ruleAction(page, { ...rule, productivity: null })).toBe("Video");
+  });
+
+  it("filters by text, kind and category", () => {
+    const app = { ...rule, id: 2, match_type: "app", pattern: "code.exe" };
+    const both = { ...page, rules: [rule, app] } as CategoriesPage;
+    const all = { text: "", when: "", category: "" };
+    expect(filterRules(both, all)).toHaveLength(2);
+    expect(filterRules(both, { ...all, text: "lect" })).toHaveLength(2);
+    expect(filterRules(both, { ...all, text: "code" })).toHaveLength(1);
+    expect(filterRules(both, { ...all, when: "domain" })).toEqual([rule]);
+    expect(filterRules(both, { ...all, category: "8" })).toEqual([]);
+  });
+
+  it("says what undo will do", () => {
+    const undo = {
+      made_ms: 0,
+      removes: [rule],
+      restores: [],
+      reverts: [{ ...rule, productivity: null }],
+    };
+    expect(undoLines(page, undo)).toEqual([
+      "Removes the rule Site youtube.com + title “lecture” → Video · Focus work",
+      "Sets back the rule Site youtube.com + title “lecture” → Video",
+    ]);
   });
 
   it("needs a pattern and something to give", () => {

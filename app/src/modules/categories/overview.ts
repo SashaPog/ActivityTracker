@@ -127,21 +127,25 @@ export function moveDraft(
     : toDraft(own);
 }
 
-const KINDS = [
-  ["app", "Apps"],
-  ["site", "Sites"],
-  ["alias", "Aliases"],
-  ["private", ""],
+/** The kinds an entry can be of, with their words; private time has none. */
+export const KINDS = [
+  ["app", "Apps", "app"],
+  ["game", "Games", "game"],
+  ["site", "Sites", "site"],
+  ["alias", "Aliases", "alias"],
 ] as const;
 
-/**
- * A group's entries under their headings: apart by kind where nothing sorted
- * them yet, else one list without a heading.
- */
-export function byKind(group: Group): [string, CategoryEntry[]][] {
-  if (group.id !== "none") return [["", group.entries]];
-  return KINDS.map(([kind, title]): [string, CategoryEntry[]] => [
-    title,
-    group.entries.filter((e) => e.kind === kind),
-  ]).filter(([, entries]) => entries.length > 0);
+export type Kind = (typeof KINDS)[number][0] | "private";
+
+export function kindOf(entry: CategoryEntry): Kind {
+  return entry.game ? "game" : entry.kind;
+}
+
+/** "3 apps · 1 game · 5 sites". */
+export function kindCounts(entries: CategoryEntry[]): string {
+  return KINDS.flatMap(([kind, many, one]) => {
+    const count = entries.filter((e) => kindOf(e) === kind).length;
+    if (count === 0) return [];
+    return `${String(count)} ${count === 1 ? one : many.toLowerCase()}`;
+  }).join(" · ");
 }

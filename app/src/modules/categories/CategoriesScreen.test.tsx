@@ -37,7 +37,7 @@ const page: CategoriesPage = {
   ],
   rules: [],
   levels: ["Focus work", "Other work", "Neutral", "Personal", "Distracting"],
-  undo_steps: 0,
+  undo: null,
   aliases: [],
   conflicts: [],
 };
@@ -183,7 +183,13 @@ describe("CategoriesScreen", () => {
   });
 
   it("assigns the checked entries, each by a rule", async () => {
-    const entry = { category: null, ms: 60_000, rules: [], pages: [] };
+    const entry = {
+      category: null,
+      ms: 60_000,
+      rules: [],
+      pages: [],
+      game: false,
+    };
     mocks.categoriesUncategorized.mockResolvedValue([
       { ...entry, kind: "site", name: "example.com", value: "example.com" },
       { ...entry, kind: "app", name: "Editor", value: "editor.exe" },

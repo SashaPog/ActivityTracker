@@ -63,6 +63,16 @@ fn each_app_and_site_has_its_pages_and_the_rule_that_put_it_there() {
 }
 
 #[test]
+fn an_app_of_the_kind_game_says_so() {
+    let conn = db();
+    conn.execute("UPDATE apps SET kind = 'game' WHERE id = 1", [])
+        .expect("kind");
+    let got = entries(&conn, ALL).expect("entries");
+    let games: Vec<_> = got.iter().filter(|e| e.game).map(|e| &e.name).collect();
+    assert_eq!(games, ["Editor"]);
+}
+
+#[test]
 fn the_search_finds_by_name_address_or_title_and_no_hidden_name() {
     let conn = db();
     let found = |text: &str| -> Vec<String> {

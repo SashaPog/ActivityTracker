@@ -1,10 +1,20 @@
+import { useState } from "react";
 import type { CategoriesPage, CategoryRule } from "../../api";
+import { LIMITS, limited } from "../../shell/lists";
+import { Choice, Limit, SearchBox } from "../../shell/ListTools";
 import { IconButton } from "../../shell/IconButton";
 import { icons } from "../../shell/icons";
 import { Tag } from "../../shell/Tag";
 import type { Open } from "./CategoryDialogs";
-import { MATCH_LABELS, NEW_RULE, ruleCondition, toDraft } from "./rules";
-import { categoryName } from "./tree";
+import {
+  filterRules,
+  MATCH_LABELS,
+  NEW_RULE,
+  ruleCondition,
+  toDraft,
+  type RuleFilter,
+} from "./rules";
+import { categoryName, placed } from "./tree";
 
 type Show = (open: Open) => void;
 type Props = { rule: CategoryRule; page: CategoriesPage; show: Show };
@@ -113,8 +123,92 @@ function Row({ rule, page, show }: Props) {
   );
 }
 
+const EVERY: RuleFilter = { text: "", when: "", category: "" };
+
+/** What to look for among the rules, and how many to show. */
+function Filters(props: {
+  page: CategoriesPage;
+  filter: RuleFilter;
+  onFilter: (filter: RuleFilter) => void;
+  limit: number;
+  onLimit: (limit: number) => void;
+}) {
+  const { page, filter, onFilter, limit, onLimit } = props;
+  const used = new Set(page.rules.map((r) => r.match_type));
+  return (
+    <div className="list-filters">
+      <SearchBox
+        label="Search rules"
+        placeholder="Search by pattern"
+        value={filter.text}
+        onChange={(text) => {
+          onFilter({ ...filter, text });
+        }}
+      />
+      <Choice
+        label="When"
+        value={filter.when}
+        options={[
+          ["", "any"],
+          ...Object.entries(MATCH_LABELS).filter(([type]) =>
+            used.has(type as CategoryRule["match_type"]),
+          ),
+        ]}
+        onChange={(when) => {
+          onFilter({ ...filter, when });
+        }}
+      />
+      <Choice
+        label="Sets"
+        value={filter.category}
+        options={[
+          ["", "any"],
+          ...placed(page.categories).map(
+            ({ category: c, depth }) =>
+              [String(c.id), "– ".repeat(depth) + c.name] as const,
+          ),
+        ]}
+        onChange={(category) => {
+          onFilter({ ...filter, category });
+        }}
+      />
+      <Limit value={limit} onChange={onLimit} />
+    </div>
+  );
+}
+
+function Table(props: {
+  rules: CategoryRule[];
+  page: CategoriesPage;
+  show: Show;
+}) {
+  const { rules, page, show } = props;
+  return (
+    <table className="data-table">
+      <thead>
+        <tr>
+          <th>When</th>
+          <th>Pattern</th>
+          <th>Sets</th>
+          <th>Rank</th>
+          <th />
+        </tr>
+      </thead>
+      <tbody>
+        {rules.map((rule) => (
+          <Row key={rule.id} rule={rule} page={page} show={show} />
+        ))}
+      </tbody>
+    </table>
+  );
+}
+
 export function RulesList(props: { page: CategoriesPage; show: Show }) {
   const { page, show } = props;
+  const [filter, setFilter] = useState(EVERY);
+  const [limit, setLimit] = useState<number>(LIMITS[0]);
+  const found = filterRules(page, filter);
+  const shown = limited(found, limit);
   return (
     <section className="card settings-card" aria-label="Rules">
       <div className="table-head">
@@ -134,22 +228,17 @@ export function RulesList(props: { page: CategoriesPage; show: Show }) {
           Add rule
         </button>
       </div>
-      <table className="data-table">
-        <thead>
-          <tr>
-            <th>When</th>
-            <th>Pattern</th>
-            <th>Sets</th>
-            <th>Rank</th>
-            <th />
-          </tr>
-        </thead>
-        <tbody>
-          {page.rules.map((rule) => (
-            <Row key={rule.id} rule={rule} page={page} show={show} />
-          ))}
-        </tbody>
-      </table>
+      <Filters
+        page={page}
+        filter={filter}
+        onFilter={setFilter}
+        limit={limit}
+        onLimit={setLimit}
+      />
+      <Table rules={shown} page={page} show={show} />
+      <p className="settings-note">
+        {shown.length} of {page.rules.length} rules shown.
+      </p>
     </section>
   );
 }

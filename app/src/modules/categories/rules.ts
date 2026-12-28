@@ -3,8 +3,10 @@ import type {
   CategoryMatch,
   CategoryRule,
   CategoryRuleDraft,
+  CategoryUndo,
 } from "../../api";
-import { categoryName } from "./tree";
+import { holds } from "../../shell/lists";
+import { categoryName, family } from "./tree";
 
 export const MATCH_LABELS: Record<CategoryMatch, string> = {
   app: "App",
@@ -111,4 +113,38 @@ export function ruleSentence(
   const rated = level ? `, rated ${level}` : "";
   const name = categoryName(page.categories, draft.category);
   return `All time of ${subject} counts as ${name}${rated}.`;
+}
+
+export interface RuleFilter {
+  text: string;
+  /** A match type, or "" for every one. */
+  when: string;
+  /** A category's id, or "" for every one. */
+  category: string;
+}
+
+/** The rules that pass; a category takes its sub-categories along. */
+export function filterRules(
+  page: CategoriesPage,
+  filter: RuleFilter,
+): CategoryRule[] {
+  const { text, when, category } = filter;
+  const wanted = category === "" ? null : family(page.categories, +category);
+  return page.rules.filter(
+    (r) =>
+      (when === "" || r.match_type === when) &&
+      (wanted === null || wanted.includes(r.category ?? -1)) &&
+      holds(text, r.pattern, r.title_contains),
+  );
+}
+
+/** What the next "undo" does, a line for each rule. */
+export function undoLines(page: CategoriesPage, undo: CategoryUndo): string[] {
+  const said = (rule: CategoryRule) =>
+    `${ruleCondition(rule)} → ${ruleAction(page, rule)}`;
+  return [
+    ...undo.removes.map((r) => `Removes the rule ${said(r)}`),
+    ...undo.restores.map((r) => `Brings back the rule ${said(r)}`),
+    ...undo.reverts.map((r) => `Sets back the rule ${said(r)}`),
+  ];
 }

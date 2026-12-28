@@ -27,6 +27,7 @@ const page = {
   categories: [
     { id: 7, parent: null, name: "Video", color: "#000001", productivity: 4 },
   ],
+  game: false,
   rules: [],
 } as unknown as CategoriesPage;
 const day = {
@@ -49,6 +50,7 @@ const overview: CategoriesOverview = {
       name: "example.com",
       value: "example.com",
       ms: 60_000,
+      game: false,
       rules: [],
       pages: [],
     },

@@ -4,7 +4,14 @@ import type {
   CategoriesPage,
   CategoryEntry,
 } from "../../api";
-import { byKind, cards, groups, moveDraft, topNames } from "./overview";
+import {
+  cards,
+  groups,
+  kindCounts,
+  kindOf,
+  moveDraft,
+  topNames,
+} from "./overview";
 
 const cat = (id: number, parent: number | null, name: string) => ({
   id,
@@ -39,6 +46,7 @@ const entry = (
   name,
   value: `${name}.exe`,
   ms,
+  game: false,
   rules: [],
   pages: [],
 });
@@ -78,11 +86,13 @@ describe("categories overview", () => {
     ]);
   });
 
-  it("sets apart what nothing sorted yet, by kind", () => {
-    const site = { ...entry("d", null, 5), kind: "site" as const };
-    const mixed = { ...overview, entries: [entry("c", null, 10), site] };
-    const [none] = groups(page, mixed, "none");
-    expect(byKind(none).map(([title]) => title)).toEqual(["Apps", "Sites"]);
+  it("counts what a group holds by kind, games apart", () => {
+    const app = entry("c", null, 10);
+    const game = { ...entry("g", null, 5), game: true };
+    expect(kindOf(game)).toBe("game");
+    expect(kindCounts([app, game, { ...game, value: "h" }])).toBe(
+      "1 app · 2 games",
+    );
   });
 
   it("moves by the entry's own rule where it has one", () => {

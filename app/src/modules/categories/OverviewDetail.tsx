@@ -1,12 +1,47 @@
 import type { CSSProperties } from "react";
-import type { CategoriesOverview, CategoriesPage } from "../../api";
+import type {
+  CategoriesOverview,
+  CategoriesPage,
+  CategoryEntry,
+} from "../../api";
 import { formatDuration } from "../../format";
 import { icons } from "../../shell/icons";
+import { MoreList } from "../../shell/MoreList";
 import type { Open } from "./CategoryDialogs";
-import { byKind, cards, groups, type CardKey, type Group } from "./overview";
-import { OverviewEntry } from "./OverviewEntry";
+import { EntryBrowser } from "./EntryBrowser";
+import { EntryList } from "./EntryList";
+import {
+  cards,
+  groups,
+  kindCounts,
+  type CardKey,
+  type Group,
+} from "./overview";
 import { PerDay } from "./PerDay";
 import { NEW_RULE } from "./rules";
+
+/** How many entries stand on the page; the rest are in a window. */
+const FIRST = 5;
+
+type ListProps = {
+  entries: CategoryEntry[];
+  page: CategoriesPage;
+  show: (open: Open) => void;
+};
+
+/** "All N": every entry, in a window with tabs and a search. */
+function WholeList(props: ListProps & { name: string }) {
+  const { name, ...list } = props;
+  const count = list.entries.length;
+  return (
+    <MoreList
+      label={`All ${String(count)}: search and filter`}
+      title={`${name} · ${kindCounts(list.entries)}`}
+    >
+      <EntryBrowser {...list} />
+    </MoreList>
+  );
+}
 
 /** One category's own time and what it is made of; it can be folded. */
 function GroupBox(props: {
@@ -23,27 +58,28 @@ function GroupBox(props: {
       style={{ "--cat": color } as CSSProperties}
     >
       <summary>
-        <span className="cats-name">{group.name}</span>
+        <span className="cats-name">
+          {group.name}{" "}
+          <span className="settings-hint">{kindCounts(group.entries)}</span>
+        </span>
         <b className="cats-time">{formatDuration(group.ms)}</b>
       </summary>
       {group.entries.length === 0 && (
         <p className="settings-note">Nothing in this period.</p>
       )}
-      {byKind(group).map(([title, entries]) => (
-        <div key={title}>
-          {title && <h3>{title}</h3>}
-          <ul className="cats-list">
-            {entries.map((entry) => (
-              <OverviewEntry
-                key={`${entry.kind} ${entry.value} ${entry.name}`}
-                entry={entry}
-                page={page}
-                show={show}
-              />
-            ))}
-          </ul>
-        </div>
-      ))}
+      <EntryList
+        entries={group.entries.slice(0, FIRST)}
+        page={page}
+        show={show}
+      />
+      {group.entries.length > FIRST && (
+        <WholeList
+          name={group.name}
+          entries={group.entries}
+          page={page}
+          show={show}
+        />
+      )}
     </details>
   );
 }
@@ -58,6 +94,8 @@ export function OverviewDetail(props: {
   const { page, overview, of, show } = props;
   const card = cards(page, overview).find((c) => c.key === of);
   if (card === undefined) return null;
+  const found = groups(page, overview, of);
+  const all = found.flatMap((g) => g.entries);
   return (
     <section className="card settings-card" aria-label={card.name}>
       <div className="cats-head">
@@ -87,9 +125,12 @@ export function OverviewDetail(props: {
         <span>Why it is here</span>
         <span>Time</span>
       </div>
-      {groups(page, overview, of).map((group) => (
+      {found.map((group) => (
         <GroupBox key={group.id} group={group} page={page} show={show} />
       ))}
+      {found.length > 1 && all.length > FIRST && (
+        <WholeList name={card.name} entries={all} page={page} show={show} />
+      )}
       <PerDay
         days={overview.days}
         of={of}
