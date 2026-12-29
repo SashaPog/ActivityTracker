@@ -161,6 +161,20 @@
 }
 
 /* The range being marked with Shift + drag, on either zoomable strip. */
+/* Under the strip the panel is a part of this card, not one beside it. */
+.timeline .tl-panel {
+  padding: var(--space-4) 0 0;
+  border-bottom: 0;
+}
+
+.timeline .tl-panel > .control {
+  align-self: flex-start;
+}
+
+.strip-zoom .tl-tip {
+  top: 100%;
+}
+
 .strip-mark {
   position: absolute;
   top: 0;

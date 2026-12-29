@@ -6,6 +6,9 @@ import { CardError, useCard, useDashboardView } from "./DashboardView";
 import { DayStrip } from "./DayStrip";
 import type { Span } from "../strip/span";
 import { ZoomableStrip, zoomedTicks } from "./ZoomableStrip";
+import { MANIFESTS } from "../modules";
+import { Panel } from "../strip/Panel";
+import { useDayPieces } from "./useDayPieces";
 import {
   dayLabel,
   fitDay,
@@ -162,6 +165,7 @@ function useSpans(days: DayStripData[]) {
 function TimelineView({ days }: { days: DayStripData[] }) {
   const legend = useRef<HTMLDivElement>(null);
   const { fit, zoomed, shown, choose, onSpan } = useSpans(days);
+  const day = useDayPieces(days.length === 1 ? days[0].day : null);
   if (days.length === 0) return null;
   const week = days.length > 1;
   const whole = { lo: days[0].range.from_ms, hi: days[0].range.to_ms };
@@ -193,6 +197,8 @@ function TimelineView({ days }: { days: DayStripData[] }) {
                   label={label}
                   avoid={legend}
                   onSpan={onSpan}
+                  pieces={day.pieces}
+                  onPick={day.choose}
                 />
               )}
             </div>
@@ -201,6 +207,15 @@ function TimelineView({ days }: { days: DayStripData[] }) {
         <Ticks ticks={ticks} week={week} />
       </div>
       <Legend days={days} />
+      {day.chosen && (
+        <Panel
+          piece={day.chosen}
+          categories={day.categories}
+          all={MANIFESTS}
+          onClose={day.close}
+          onDone={day.done}
+        />
+      )}
     </section>
   );
 }

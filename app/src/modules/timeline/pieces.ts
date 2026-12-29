@@ -1,3 +1,4 @@
+import { BREAK_MS, sameWindow } from "../../strip/stretches";
 import type { Category, TimelinePiece } from "../../api";
 import { STATE_LABELS } from "../../format";
 import type { Span } from "../../strip/span";
@@ -81,51 +82,6 @@ export function bars(
       found.push({ start_ms: piece.start_ms, end_ms: piece.end_ms, ...next });
   }
   return found;
-}
-
-/** How long another window or a silence may be inside one stretch. */
-const BREAK_MS = 60_000;
-
-const sameWindow = (a: TimelinePiece, b: TimelinePiece) =>
-  a.kind === b.kind &&
-  a.name === b.name &&
-  a.value === b.value &&
-  (a.kind !== "nobody" || a.state === b.state);
-
-const length = (p: TimelinePiece) => p.end_ms - p.start_ms;
-
-/**
- * The pieces of one layer joined into whole stretches of one app, site or
- * alias, whatever its titles and states did. Each is its longest piece with
- * the start and end of the whole.
- */
-export function wholeStretches(pieces: TimelinePiece[]): TimelinePiece[] {
-  const found: { longest: TimelinePiece; from: number; to: number }[] = [];
-  for (const piece of pieces) {
-    const last = found[found.length - 1];
-    if (
-      found.length > 0 &&
-      sameWindow(last.longest, piece) &&
-      piece.start_ms - last.to < BREAK_MS
-    ) {
-      last.to = piece.end_ms;
-      if (length(piece) > length(last.longest)) last.longest = piece;
-    } else
-      found.push({ longest: piece, from: piece.start_ms, to: piece.end_ms });
-  }
-  return found.map((s) => ({ ...s.longest, start_ms: s.from, end_ms: s.to }));
-}
-
-/** The stretch at `t`, or one that ends or starts within `slackMs` of it. */
-export function stretchAt(
-  stretches: TimelinePiece[],
-  t: number,
-  slackMs: number,
-): TimelinePiece | undefined {
-  return (
-    stretches.find((s) => t >= s.start_ms && t < s.end_ms) ??
-    stretches.find((s) => t >= s.start_ms - slackMs && t < s.end_ms + slackMs)
-  );
 }
 
 /** From the first to the last time the PC was used, if it was. */

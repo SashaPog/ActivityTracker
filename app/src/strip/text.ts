@@ -1,6 +1,6 @@
-import type { TimelinePiece } from "../../api";
-import { localTime } from "../../dashboard/strip";
-import { formatDuration, STATE_LABELS } from "../../format";
+import type { TimelinePiece } from "../api";
+import { localTime } from "../dashboard/strip";
+import { formatDuration, STATE_LABELS } from "../format";
 
 export const pieceName = (p: TimelinePiece) =>
   p.kind === "nobody" ? STATE_LABELS[p.state] : p.name;

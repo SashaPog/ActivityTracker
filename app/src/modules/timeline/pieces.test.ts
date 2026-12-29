@@ -1,14 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { TimelinePiece } from "../../api";
-import {
-  activeSpan,
-  bars,
-  colorOf,
-  stretchAt,
-  wholeStretches,
-  categoryLegend,
-  rows,
-} from "./pieces";
+import { activeSpan, bars, colorOf, categoryLegend, rows } from "./pieces";
+import { stretchAt, wholeStretches } from "../../strip/stretches";
 
 const piece = (
   start_ms: number,

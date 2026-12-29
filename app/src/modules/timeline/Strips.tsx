@@ -1,17 +1,17 @@
 import { useState, type KeyboardEvent, type PointerEvent } from "react";
 import type { Category, TimelinePiece } from "../../api";
-import { Bars, place } from "./Lane";
+import { Bars } from "./Lane";
 import { Legend } from "./Legend";
+import { bars, colorOf, rows, type ColorBy } from "./pieces";
+import { panTo, zoomAt, type Span } from "../../strip/span";
+import { Axis, MinuteGrid } from "./StripParts";
+import { inView, Picked, place, Tip } from "../../strip/Marks";
 import {
-  bars,
-  colorOf,
-  rows,
+  SLACK,
+  stepped,
   stretchAt,
   wholeStretches,
-  type ColorBy,
-} from "./pieces";
-import { panTo, zoomAt, type Span } from "../../strip/span";
-import { Axis, inView, MinuteGrid, Picked, Tip } from "./StripParts";
+} from "../../strip/stretches";
 import { useGestures } from "../../strip/useGestures";
 
 interface StripsProps {
@@ -22,19 +22,6 @@ interface StripsProps {
   day: Span;
   onSpan: (span: Span) => void;
   onPick: (piece: TimelinePiece) => void;
-}
-
-/** The stretch one step from the shown one, or the first from either end. */
-function stepped(
-  main: TimelinePiece[],
-  shown: TimelinePiece | null,
-  step: number,
-): TimelinePiece | null {
-  const index = shown
-    ? main.findIndex((s) => s.start_ms === shown.start_ms)
-    : -1;
-  const from = index < 0 && step < 0 ? main.length : index;
-  return main[Math.min(Math.max(from + step, 0), main.length - 1)] ?? null;
 }
 
 /** The arrows step through the stretches, Enter opens, + and - zoom. */
@@ -64,9 +51,6 @@ const BACKGROUND = [
   ["bg_watch", "On screen"],
   ["bg_audio", "Sound only"],
 ] as const;
-
-/** How close to a stretch the pointer still means it, as a part of the span. */
-const SLACK = 1 / 300;
 
 type Layer = TimelinePiece["layer"];
 

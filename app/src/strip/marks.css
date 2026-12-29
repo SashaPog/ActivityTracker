@@ -1,0 +1,43 @@
+/* The frame, the tooltip and the panel of a stretch, on the Timeline and
+   on the dashboard. */
+
+.tl-panel {
+  padding: var(--space-5) var(--space-6);
+  overflow-wrap: anywhere;
+}
+
+.tl-panel h2 {
+  margin: 0;
+  font-size: var(--font-size-heading);
+  font-weight: 500;
+}
+
+.tl-panel dl,
+.tl-panel dd {
+  margin: 0;
+}
+
+/* The stretch the tooltip is about. */
+.tl-picked {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  box-sizing: border-box;
+  border: 2px solid var(--text-strong);
+  border-radius: var(--radius-small);
+}
+
+.tl-tip {
+  position: absolute;
+  z-index: 1;
+  /* Or the room left of its `left` would squeeze it near the right edge. */
+  width: max-content;
+  max-width: 320px;
+  padding: var(--space-2) var(--space-3);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-control);
+  background: var(--bg);
+  overflow-wrap: anywhere;
+  white-space: pre-line;
+  pointer-events: none;
+}

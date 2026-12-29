@@ -1,9 +1,11 @@
 import { useState } from "react";
-import type { CategoriesPage, TimelinePiece } from "../../api";
-import type { PieceAction } from "../../shell/manifest";
-import { useModules } from "../../shell/ModulesContext";
-import { pieceActions } from "../../shell/modules";
+import type { CategoriesPage, TimelinePiece } from "../api";
+import type { PieceAction } from "../shell/manifest";
+import { useModules } from "../shell/ModulesContext";
+import { pieceActions } from "../shell/modules";
 import { pieceName, pieceTime } from "./text";
+import "../settings/settings.css";
+import "./marks.css";
 
 /** The category and the level of a piece, in words. */
 function categoryOf(page: CategoriesPage, piece: TimelinePiece) {

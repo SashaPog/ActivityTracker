@@ -22,22 +22,6 @@
   margin-left: auto;
 }
 
-.tl-panel {
-  padding: var(--space-5) var(--space-6);
-  overflow-wrap: anywhere;
-}
-
-.tl-panel h2 {
-  margin: 0;
-  font-size: var(--font-size-heading);
-  font-weight: 500;
-}
-
-.tl-panel dl,
-.tl-panel dd {
-  margin: 0;
-}
-
 .tl-lanes {
   display: flex;
   flex-direction: column;
@@ -111,8 +95,7 @@
 }
 
 .tl-bar,
-.tl-future,
-.tl-picked {
+.tl-future {
   position: absolute;
   top: 0;
   bottom: 0;
@@ -149,13 +132,6 @@
 
 .tl-future {
   background: var(--track);
-}
-
-/* The stretch the tooltip is about. */
-.tl-picked {
-  box-sizing: border-box;
-  border: 2px solid var(--text-strong);
-  border-radius: var(--radius-small);
 }
 
 .tl-axis {
@@ -195,21 +171,6 @@
   position: absolute;
   inset: 0;
   background-image: linear-gradient(90deg, var(--border) 1px, transparent 1px);
-  pointer-events: none;
-}
-
-.tl-tip {
-  position: absolute;
-  z-index: 1;
-  /* Or the room left of its `left` would squeeze it near the right edge. */
-  width: max-content;
-  max-width: 320px;
-  padding: var(--space-2) var(--space-3);
-  border: 1px solid var(--border);
-  border-radius: var(--radius-control);
-  background: var(--bg);
-  overflow-wrap: anywhere;
-  white-space: pre-line;
   pointer-events: none;
 }
 

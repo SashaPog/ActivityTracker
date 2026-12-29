@@ -1,8 +1,10 @@
 import type { RefObject } from "react";
-import type { DayStrip as DayStripData } from "../api";
+import type { DayStrip as DayStripData, TimelinePiece } from "../api";
+import { Picked, Tip } from "../strip/Marks";
 import { pan, ticks, zoomAt, type Span } from "../strip/span";
 import { useGestures } from "../strip/useGestures";
 import { DayStrip } from "./DayStrip";
+import { useStretches } from "./useStretches";
 import { localTime, type HourTick } from "./strip";
 
 /** The hour labels of a zoomed strip. */
@@ -34,30 +36,49 @@ export function ZoomableStrip(props: {
   label: string;
   avoid?: RefObject<HTMLElement | null>;
   onSpan: (span: Span) => void;
+  /** The day's pieces: what the pointer is on, as on the Timeline. */
+  pieces: TimelinePiece[];
+  onPick: (piece: TimelinePiece) => void;
 }) {
-  const { strip, day, label, avoid, onSpan } = props;
+  const { strip, day, label, avoid, onSpan, pieces, onPick } = props;
   const span = { lo: strip.range.from_ms, hi: strip.range.to_ms };
   const width = span.hi - span.lo;
+  const stretch = useStretches(pieces, span, day, { onSpan, onPick });
   const { ref, marked, handlers } = useGestures({
     span,
     day,
     onSpan,
-    onPick: () => undefined,
+    onPick: stretch.pick,
   });
   return (
     <div
       ref={ref}
       {...handlers}
       className="strip-zoom"
+      onPointerMove={(e) => {
+        handlers.onPointerMove(e);
+        stretch.hover(e);
+      }}
+      onPointerLeave={stretch.leave}
       onKeyDownCapture={(e) => {
         const next = zoomKey(e.key, e.shiftKey, span, day);
-        if (next === null) return;
+        if (next === null) {
+          stretch.onKey(e);
+          return;
+        }
         e.preventDefault();
         e.stopPropagation();
         onSpan(next);
       }}
     >
-      <DayStrip strip={strip} label={label} avoid={avoid} />
+      <DayStrip
+        strip={strip}
+        label={label}
+        avoid={avoid}
+        hushed={stretch.shown !== null}
+      />
+      <Picked shown={stretch.shown} span={span} />
+      {stretch.shown && <Tip shown={stretch.shown} span={span} />}
       {marked && (
         <span
           className="strip-mark"

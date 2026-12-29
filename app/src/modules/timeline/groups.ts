@@ -1,5 +1,5 @@
 import type { TimelinePiece } from "../../api";
-import { pieceName } from "./text";
+import { pieceName } from "../../strip/text";
 
 /** What the Day book puts into one row. */
 export type Grouping = "category" | "app" | "window";

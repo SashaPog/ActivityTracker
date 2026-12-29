@@ -7,7 +7,7 @@ import { DayPick } from "../../shell/DayPick";
 import { headerText, pickRange } from "../../shell/header";
 import { RangeContext, type ShownRange } from "../../shell/RangeContext";
 import { RangePicker } from "../../shell/RangePicker";
-import { Panel } from "./Panel";
+import { Panel } from "../../strip/Panel";
 import { TimelineViews, type View } from "./TimelineViews";
 import { useLayout } from "./useLayout";
 import { useTimeline } from "./useTimeline";

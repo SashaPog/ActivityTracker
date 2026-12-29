@@ -17,6 +17,7 @@ export function DayStrip({
   label,
   mini = false,
   avoid,
+  hushed = false,
 }: {
   strip: DayStripData;
   /** Accessible name, e.g. "Mon 7". */
@@ -25,6 +26,8 @@ export function DayStrip({
   mini?: boolean;
   /** An element above the strip the tooltip must not cover (the legend). */
   avoid?: RefObject<HTMLElement | null>;
+  /** Someone else says what is under the pointer. */
+  hushed?: boolean;
 }) {
   // Zoomed in close, every bar is shown as it was.
   const shown = useMemo(
@@ -55,7 +58,7 @@ export function DayStrip({
         role="img"
         aria-label={`${label}: ${rectsSummary(strip)}`}
       />
-      {tip && (
+      {tip && !hushed && (
         <div
           ref={tipEl}
           className={`strip-tooltip ${align}${tip.below ? " below" : ""}`}
