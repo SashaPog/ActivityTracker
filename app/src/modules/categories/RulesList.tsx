@@ -19,32 +19,53 @@ import { categoryName, placed } from "./tree";
 type Show = (open: Open) => void;
 type Props = { rule: CategoryRule; page: CategoriesPage; show: Show };
 
-/** The rule this one loses against, and the way to win over it. */
+/** The conditions of the rules with these ids, as one line. */
+const conditions = (rules: CategoryRule[]) =>
+  rules.map(ruleCondition).join(", ");
+
+/** Every rule this one beats, and every one it loses against. */
 function Conflict({ rule, page, show }: Props) {
-  const lost = page.conflicts.find((c) => c.rule === rule.id);
-  const winner = page.rules.find((r) => r.id === lost?.loses_to);
-  if (winner === undefined) return null;
+  const named = (ids: number[]) => page.rules.filter((r) => ids.includes(r.id));
+  const beats = named(
+    page.conflicts.filter((c) => c.loses_to === rule.id).map((c) => c.rule),
+  );
+  const winners = named(
+    page.conflicts.filter((c) => c.rule === rule.id).map((c) => c.loses_to),
+  );
   const up: Open = {
     box: "confirm",
     confirmed: {
       title: "Move this rule up?",
       action: "Move up",
-      change: { kind: "move_rule_up", id: rule.id, others: [winner.id] },
+      change: {
+        kind: "move_rule_up",
+        id: rule.id,
+        others: winners.map((w) => w.id),
+      },
     },
   };
   return (
-    <div className="settings-hint">
-      Loses to {ruleCondition(winner)}{" "}
-      <button
-        type="button"
-        className="card-link"
-        onClick={() => {
-          show(up);
-        }}
-      >
-        Move this rule up
-      </button>
-    </div>
+    <>
+      {beats.length > 0 && (
+        <div className="settings-hint">
+          <span className="rule-wins">Wins</span> over {conditions(beats)}
+        </div>
+      )}
+      {winners.length > 0 && (
+        <div className="settings-hint">
+          <span className="rule-loses">Loses</span> to {conditions(winners)}{" "}
+          <button
+            type="button"
+            className="card-link"
+            onClick={() => {
+              show(up);
+            }}
+          >
+            Move this rule up
+          </button>
+        </div>
+      )}
+    </>
   );
 }
 
@@ -115,7 +136,6 @@ function Row({ rule, page, show }: Props) {
       <td>
         <Sets rule={rule} page={page} />
       </td>
-      <td>{rule.rank > 0 ? rule.rank : "—"}</td>
       <td>
         <Buttons rule={rule} show={show} />
       </td>
@@ -190,7 +210,6 @@ function Table(props: {
           <th>When</th>
           <th>Pattern</th>
           <th>Sets</th>
-          <th>Rank</th>
           <th />
         </tr>
       </thead>

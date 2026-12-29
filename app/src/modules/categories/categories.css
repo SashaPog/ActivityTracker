@@ -355,3 +355,11 @@ input.cats-name {
   flex: 1;
   text-align: center;
 }
+
+.rule-wins {
+  color: var(--level-0);
+}
+
+.rule-loses {
+  color: var(--level-3);
+}

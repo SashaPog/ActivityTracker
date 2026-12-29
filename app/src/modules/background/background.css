@@ -36,6 +36,11 @@
   white-space: nowrap;
 }
 
+.played-order {
+  flex-basis: 100%;
+  justify-content: flex-end;
+}
+
 .played {
   display: flex;
   flex-basis: 100%;

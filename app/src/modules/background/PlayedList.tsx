@@ -5,6 +5,8 @@ import { localTime } from "../../dashboard/strip";
 import { useRangeQuery } from "../../dashboard/useRangeQuery";
 import { formatDuration } from "../../format";
 import { MoreList } from "../../shell/MoreList";
+import type { Order } from "../../shell/order";
+import { OrderChoice } from "../../shell/OrderChoice";
 import { Segmented } from "../../shell/Segmented";
 import { playedRows, playedViews, type PlayedView } from "./playedViews";
 import { icons } from "../../shell/icons";
@@ -60,8 +62,11 @@ function Rows({ rows, day }: { rows: PlayedRow[]; day: boolean }) {
   );
 }
 
-/** The window: in the order of play, by kind, or summed by source. */
-function AllPlayed({ played, day }: { played: Played; day: boolean }) {
+type Ordering = { order: Order; onOrder: (order: Order) => void };
+
+/** The window: every stretch, by kind, or summed by source. */
+function AllPlayed(props: Ordering & { played: Played; day: boolean }) {
+  const { played, day, order, onOrder } = props;
   const [view, setView] = useState<PlayedView>(day ? "order" : "grouped");
   return (
     <>
@@ -72,8 +77,13 @@ function AllPlayed({ played, day }: { played: Played; day: boolean }) {
           value={view}
           onChange={setView}
         />
+        <OrderChoice
+          order={order}
+          onOrder={onOrder}
+          timed={day && view !== "grouped"}
+        />
       </div>
-      <Rows rows={playedRows(played, view, day)} day={day} />
+      <Rows rows={playedRows(played, view, day, order)} day={day} />
     </>
   );
 }
@@ -82,19 +92,24 @@ function AllPlayed({ played, day }: { played: Played; day: boolean }) {
 export function PlayedList() {
   const { kind } = useDashboardView();
   const { value, error } = useRangeQuery(statsPlayed);
-  if (value === null) return error && <p className="error">{error}</p>;
   const day = kind === "day";
-  const rows = day ? value.stretches : value.sources;
+  const [picked, setPicked] = useState<Order | null>(null);
+  const order = picked ?? (day ? "newest" : "longest");
+  if (value === null) return error && <p className="error">{error}</p>;
+  const rows = playedRows(value, day ? "order" : "grouped", day, order);
   if (rows.length === 0) return null;
   const more = rows.length - SHOWN;
   return (
     <>
+      <div className="list-filters played-order">
+        <OrderChoice order={order} onOrder={setPicked} timed={day} />
+      </div>
       <Rows rows={rows.slice(0, SHOWN)} day={day} />
       <MoreList
         label={more > 0 ? `+ ${String(more)} more` : "Split and group"}
         title="In the background"
       >
-        <AllPlayed played={value} day={day} />
+        <AllPlayed played={value} day={day} order={order} onOrder={setPicked} />
       </MoreList>
     </>
   );

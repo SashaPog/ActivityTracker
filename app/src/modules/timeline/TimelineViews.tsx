@@ -1,12 +1,10 @@
 import { useState, type ReactNode } from "react";
 import type { CategoriesPage, Timeline, TimelinePiece } from "../../api";
 import { DayBook } from "./DayBook";
-import { nameOf, stretches } from "./groups";
 import { colorOf, type ColorBy } from "./pieces";
-import { StretchRows } from "./StretchRows";
+import { ListView } from "./ListView";
 import { Strips } from "./Strips";
 import type { Span } from "../../strip/span";
-import { pieceName } from "./text";
 import { ZoomBar } from "./ZoomBar";
 
 export type View = "book" | "strips" | "list";
@@ -99,13 +97,7 @@ export function TimelineViews(props: ViewProps & { view: View }) {
   return (
     <>
       {tools}
-      <section className="card settings-card">
-        <StretchRows
-          stretches={stretches(timeline.pieces, nameOf("app", pieceName))}
-          color={color}
-          onPick={onPick}
-        />
-      </section>
+      <ListView pieces={timeline.pieces} color={color} onPick={onPick} />
     </>
   );
 }

@@ -128,8 +128,18 @@ function overview(
 const everything = (state: State) =>
   entries(state, cut(state, { from_ms: 0, to_ms: state.now }));
 
+/** One title rule that loses to two others, so that the lines can be seen. */
+function sample(state: State) {
+  const loser = state.rules.find((r) => r.match_type === "title");
+  if (!loser) return [];
+  return state.rules
+    .filter((r) => r.match_type === "app" && r.category !== loser.category)
+    .slice(-2)
+    .map((winner) => ({ rule: loser.id, loses_to: winner.id }));
+}
+
 function conflicts(state: State) {
-  return state.rules.flatMap((r) => {
+  const same = state.rules.flatMap((r) => {
     const over = state.rules.find(
       (o) =>
         o.id !== r.id &&
@@ -143,6 +153,7 @@ function conflicts(state: State) {
     );
     return over ? [{ rule: r.id, loses_to: over.id }] : [];
   });
+  return [...same, ...sample(state)];
 }
 
 function undoOf(state: State) {

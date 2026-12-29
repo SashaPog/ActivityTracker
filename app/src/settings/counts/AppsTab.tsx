@@ -8,6 +8,7 @@ import {
 } from "../../api";
 import { filterApps, isCustomized, KIND_LABELS } from "../appRules";
 import { usePage } from "../pageState";
+import { ResetApps } from "./ResetApps";
 import { SecondsField } from "../SecondsField";
 import { useSettingsStore } from "../SettingsStore";
 import { SignalChecks } from "../SignalChecks";
@@ -71,6 +72,7 @@ export function AppsTab() {
             </button>
           ))}
         </div>
+        <ResetApps apps={value ?? []} save={saveRule} />
       </div>
       {value !== null && found.length === 0 && (
         <p className="settings-note">Nothing matches.</p>

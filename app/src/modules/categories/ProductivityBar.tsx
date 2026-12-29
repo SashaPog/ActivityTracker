@@ -9,6 +9,9 @@ export function ProductivityBar({ parts }: { parts: Share[] }) {
         <h2>Productivity</h2>
         <span className="settings-hint">by category and rules</span>
       </div>
+      <p className="settings-note">
+        Time without a category counts as Neutral.
+      </p>
       {parts.length === 0 && (
         <p className="settings-note">Nothing in this period.</p>
       )}
