@@ -27,7 +27,7 @@ export const LEVEL_LABELS: Record<Level, string> = {
 };
 export const LEVEL_HINTS: Record<Level, string> = {
   ignore: "The real name is never stored.",
-  alias: "Stored and shown only under the name you give.",
+  alias: "Shown only under the name you give, even after the PIN.",
   hidden: "Stored, and shown only after the PIN.",
 };
 
@@ -41,7 +41,15 @@ export function aliasHint(name: string): string | null {
     : null;
 }
 
-export const NEW_RULE: RuleInput = {
+/**
+ * An Alias rule's choice to keep the real names in the database, so that
+ * deleting it brings them back. In the design only, until it is approved:
+ * Rust does not send it yet, and a rule without it behaves as before.
+ */
+export type Keeps = { keep_name?: boolean };
+
+export const NEW_RULE: RuleInput & Keeps = {
+  keep_name: true,
   match_type: "domain",
   pattern: "",
   level: "alias",
@@ -49,9 +57,10 @@ export const NEW_RULE: RuleInput = {
   record_duration: true,
 };
 
-export function toInput(rule: PrivacyRule): RuleInput {
+export function toInput(rule: PrivacyRule & Keeps): RuleInput & Keeps {
   const { match_type, pattern, level, alias, record_duration } = rule;
-  return { match_type, pattern, level, alias, record_duration };
+  const { keep_name } = rule;
+  return { match_type, pattern, level, alias, record_duration, keep_name };
 }
 
 /** The apps of which nothing but, at most, the time is recorded. */
@@ -60,14 +69,19 @@ export function neverRecorded(rule: PrivacyRule): boolean {
 }
 
 /** What deleting a rule changes. */
-export function deleteEffect(rule: PrivacyRule): string {
-  return rule.level === "hidden"
-    ? "Its time, past and new, shows the real names again."
-    : "From now on it is recorded as usual. Past data stays as it was stored.";
+export function deleteEffect(rule: PrivacyRule & Keeps): string {
+  if (rule.level === "hidden")
+    return "Its time, past and new, shows the real names again.";
+  if (rule.level === "alias" && rule.keep_name === true)
+    return "The real names were kept: its time shows them again.";
+  if (rule.level === "alias" && rule.keep_name === false)
+    return "The real names were not kept and cannot be brought back. Its past time stays under the alias; from now on it is recorded as usual.";
+  return "From now on it is recorded as usual. Past data stays as it was stored.";
 }
 
 /** Whether deleting the rule can give its past time back to a site. */
-export function canRestore(rule: PrivacyRule): boolean {
+export function canRestore(rule: PrivacyRule & Keeps): boolean {
+  if (rule.keep_name !== undefined) return false;
   const site = rule.match_type === "domain" || rule.match_type === "url";
   return rule.level === "alias" && site;
 }

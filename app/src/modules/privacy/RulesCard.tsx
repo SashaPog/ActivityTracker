@@ -6,7 +6,7 @@ import { MoreList } from "../../shell/MoreList";
 import { Tag } from "../../shell/Tag";
 import { letterTile } from "../../site/badge";
 import { SiteTile } from "../../site/SiteTile";
-import { LEVEL_LABELS, neverRecorded, TYPE_LABELS } from "./rules";
+import { LEVEL_LABELS, neverRecorded, TYPE_LABELS, type Keeps } from "./rules";
 import { useRuleFilter } from "./RuleFilters";
 import { FIRST, ShortList } from "../../shell/ShortList";
 
@@ -17,6 +17,9 @@ export interface RuleActions {
 
 /** What is kept of the time of an ignored thing. */
 function kept(rule: PrivacyRule): string {
+  const { keep_name } = rule as PrivacyRule & Keeps;
+  if (rule.level === "alias" && keep_name !== undefined)
+    return keep_name ? "real name too" : "alias only";
   if (rule.level !== "ignore") return "—";
   return rule.record_duration ? "as Private time" : "nothing";
 }

@@ -117,7 +117,10 @@ export function startState(world: World, now: number): State {
       category: i === 1 ? 7 : null,
     })),
     undo: [{ made_ms: now - 3 * 86_400_000, rules: rules.slice(0, -2) }],
-    privacy: privacyRules(),
+    // Every other alias rule kept the real names, to show both ways.
+    privacy: privacyRules().map((r) =>
+      r.level === "alias" ? { ...r, keep_name: r.id % 2 === 1 } : r,
+    ),
     aliases: aliasNames.map((name, i) => ({ id: i + 1, name })),
   };
 }

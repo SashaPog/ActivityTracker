@@ -1,15 +1,16 @@
 import { useState, type SyntheticEvent } from "react";
 import { privacyAdd, privacyUpdate, type RuleInput } from "../../api";
 import { useSave } from "../../settings/pageState";
-import { SwitchRow } from "../../settings/SwitchRow";
 import { Dialog, DialogActions } from "../../shell/Dialog";
 import { HistorySearch } from "./HistorySearch";
 import { LevelFields, TargetFields } from "./RuleFields";
+import { Storing } from "./Storing";
+import type { Keeps } from "./rules";
 
 /** A rule to change (`id`) or to add, as the form starts. */
 export interface Editing {
   id: number | null;
-  rule: RuleInput;
+  rule: RuleInput & Keeps;
 }
 
 /**
@@ -28,7 +29,7 @@ export function RuleForm(props: {
   const [rule, setRule] = useState(editing.rule);
   const [applyPast, setApplyPast] = useState(true);
   const { error, save } = useSave();
-  const change = (changes: Partial<RuleInput>) => {
+  const change = (changes: Partial<RuleInput & Keeps>) => {
     setRule((r) => ({ ...r, ...changes }));
   };
   const submit = (e: SyntheticEvent) => {
@@ -52,14 +53,13 @@ export function RuleForm(props: {
         )}
         <TargetFields rule={rule} onChange={change} />
         <LevelFields rule={rule} onChange={change} names={names} />
-        {isNew && rule.level !== "hidden" && (
-          <SwitchRow
-            label="Also apply to past data"
-            hint="Rewrites what is already recorded. It cannot be undone."
-            checked={applyPast}
-            onChange={setApplyPast}
-          />
-        )}
+        <Storing
+          rule={rule}
+          isNew={isNew}
+          applyPast={applyPast}
+          onApplyPast={setApplyPast}
+          onChange={change}
+        />
         {error && <p className="error">{error}</p>}
         {onDelete && (
           <button type="button" className="control" onClick={onDelete}>

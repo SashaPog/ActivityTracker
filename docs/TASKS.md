@@ -861,6 +861,8 @@ Checked against the new architecture in R.9. It starts after phase 6; its design
   *Done when:* the owner approved the design, the app does the same, `pnpm check:all`.
 - [x] **7.12.10 The dashboard's day strip answers as the Timeline's** (owner, Dec 30). The stretch under the pointer or the arrows has a white frame and the Timeline's tooltip; a click or Enter opens the same panel under the strip.
   *Done when:* both use the same code; `pnpm check:all`; **manual check:** hover, click and arrows on a day's strip.
+- [ ] **7.12.11 An alias can keep the real names** (owner, Dec 30). A new Alias rule chooses whether the real names are stored under the alias (on by default) besides whether it hides past time too. While the rule stands they are never shown, not even after the PIN. Deleting it brings them back if they were stored, and says that it cannot if they were not. Ignore and Hidden stay as they are; rules made before keep nothing. Designed first; then the spec (§6), the database and the app.
+  *Done when:* the owner approved the design; tests cover both choices, deleting, and that nothing kept is shown with the PIN; `pnpm check:all`.
 - [ ] **7.12.6 Screens open faster** (owner, Dec 27 and Dec 28: before release 0.7.0, after the recheck of everything since 0.6.0 and 7.9). Above all a month on the dashboard. First measure what is slow (`pnpm db:measure`, and each screen's load on a copy of the data), then agree with the owner what to change.
   *Done when:* the times before and after are in `docs/PERF.md`; **manual check:** the owner finds the screens quick enough.
 - [ ] **7.13 Release 0.7.0** (added in R.9, as 6.7).
