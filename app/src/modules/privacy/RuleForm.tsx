@@ -5,12 +5,11 @@ import { Dialog, DialogActions } from "../../shell/Dialog";
 import { HistorySearch } from "./HistorySearch";
 import { LevelFields, TargetFields } from "./RuleFields";
 import { Storing } from "./Storing";
-import type { Keeps } from "./rules";
 
 /** A rule to change (`id`) or to add, as the form starts. */
 export interface Editing {
   id: number | null;
-  rule: RuleInput & Keeps;
+  rule: RuleInput;
 }
 
 /**
@@ -29,7 +28,7 @@ export function RuleForm(props: {
   const [rule, setRule] = useState(editing.rule);
   const [applyPast, setApplyPast] = useState(true);
   const { error, save } = useSave();
-  const change = (changes: Partial<RuleInput & Keeps>) => {
+  const change = (changes: Partial<RuleInput>) => {
     setRule((r) => ({ ...r, ...changes }));
   };
   const submit = (e: SyntheticEvent) => {

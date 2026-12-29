@@ -3,14 +3,15 @@
 
 use tracker_base::draft::Names;
 use tracker_base::model::{
-    AddrHash, AliasId, AppId, Layer, SampleKey, SiteId, State, TitleId, UrlId,
+    AddrHash, AliasId, AppId, KeptId, Layer, SampleKey, SiteId, State, TitleId, UrlId,
 };
+use tracker_base::privacy::KeptName;
 use tracker_base::web::title::strip_counter;
 use tracker_base::web::url::{Normalized, QueryAllowlist, normalize};
 use tracker_store::repo::ActivityKey;
 use tracker_store::{Result, SegmentStore};
 
-use super::gate::{Cleared, Marks};
+use super::gate::{Cleared, Marks, Real};
 
 /// The stored form of cleared names; the default is the desktop.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
@@ -21,6 +22,7 @@ pub struct Ids {
     pub url: Option<UrlId>,
     pub alias: Option<AliasId>,
     pub addr_hash: Option<AddrHash>,
+    pub kept: Option<KeptId>,
     pub private: bool,
 }
 
@@ -35,6 +37,7 @@ impl Ids {
             site_id: self.site,
             alias_id: self.alias,
             addr_hash: self.addr_hash,
+            kept_id: self.kept,
             private: self.private,
             away_reason: None,
         }
@@ -45,6 +48,8 @@ impl Ids {
 struct Known {
     names: Names<'static>,
     marks: Marks,
+    /// Two aliased pages look alike above; their kept names tell them apart.
+    real: Option<Real<'static>>,
     ids: Ids,
 }
 
@@ -110,21 +115,56 @@ impl Dictionary {
             Layer::BgAudio => (&mut self.audio, BESIDE_KNOWN),
         };
         let (known, room) = known;
-        let same = |k: &&Known| k.names == *names && k.marks == marks;
+        let real = cleared.real();
+        let same = |k: &&Known| k.names == *names && k.marks == marks && k.real.as_ref() == real;
         if let Some(found) = known.iter().find(same) {
             return Ok(found.ids);
         }
-        let ids = look_up(store, &self.allowlist, names, marks, now_ms)?;
+        let mut ids = look_up(store, &self.allowlist, names, marks, now_ms)?;
+        ids.kept = keep(store, &self.allowlist, real)?;
         if known.len() >= room {
             known.remove(0);
         }
         known.push(Known {
             names: names.to_owned(),
             marks,
+            real: real.map(Real::to_owned),
             ids,
         });
         Ok(ids)
     }
+}
+
+/// "(170) Song - YouTube" is stored as "Song - YouTube" (task 4.10.3).
+fn stored_title<'a>(names: &'a Names<'_>) -> &'a str {
+    match names.url {
+        Some(_) => strip_counter(&names.title),
+        None => &names.title,
+    }
+}
+
+/// The names behind aliased time, in the form they would be stored in.
+fn keep(
+    store: &mut impl SegmentStore,
+    allowlist: &QueryAllowlist,
+    real: Option<&Real<'_>>,
+) -> Result<Option<KeptId>> {
+    let Some(real) = real else {
+        return Ok(None);
+    };
+    let names = &real.names;
+    let page = names.url.as_deref().and_then(|u| normalize(u, allowlist));
+    let (site, url) = page.map_or((String::new(), None), |p| (p.site, p.url));
+    let name = KeptName {
+        exe_name: names.exe_name.to_lowercase(),
+        exe_path: names.exe_path.to_string(),
+        description: names.description.as_deref().unwrap_or_default().to_owned(),
+        title: stored_title(names).to_owned(),
+        site,
+        url: url.unwrap_or_default(),
+        private: real.private,
+    };
+    store.kept_id(real.rule, &name)
 }
 
 fn look_up(
@@ -140,12 +180,7 @@ fn look_up(
     } else {
         None
     };
-    // "(170) Song - YouTube" is stored as "Song - YouTube" (task 4.10.3).
-    let title = match names.url {
-        Some(_) => strip_counter(&names.title),
-        None => &names.title,
-    };
-    let title = match title {
+    let title = match stored_title(names) {
         "" => None,
         title => Some(store.title_id(title)?),
     };
@@ -177,6 +212,7 @@ fn look_up(
         url,
         alias: marks.alias.map(|a| a.id),
         addr_hash: marks.alias.and_then(|a| a.hash),
+        kept: None,
         private: marks.private,
     })
 }

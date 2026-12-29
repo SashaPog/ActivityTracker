@@ -2,7 +2,7 @@
 
 ```admonish abstract title="In short"
 - You write rules: "Reddit is called *Reading*", "this app isn't recorded", "my bank is shown only with the PIN".
-- A rule works **before** anything is stored. What *Alias* and *Ignore* hide is never in the database.
+- A rule works **before** anything is stored. What *Ignore* hides is never in the database, and neither is what *Alias* hides, unless you told it to keep the real name.
 - You write them on the *Privacy* screen, or in two clicks in the browser and the tray.
 - With *Alias* the time stays honest. With *Ignore* you choose whether it is kept.
 ```
@@ -16,7 +16,9 @@
 | **Alias** | A name you chose: "Reading" | Only the alias, the state and the times. The address only as a *hash*, a fingerprint that can't be turned back |
 | **Ignore** | Nothing, or "Private time" | Nothing, or only the duration. You choose per rule |
 
-The difference: with *Alias* and *Ignore* the secret doesn't exist on the disk. With *Hidden* it does, and the [PIN](privacy-pin.md) stands before it. That is why a Hidden rule can be lifted again, and why a new one also hides what was recorded before.
+A new *Alias* rule asks whether to **keep the real name in the database**. If it does, the name lies apart, no screen shows it (not even after the PIN), and deleting the rule brings it back.
+
+The difference: with *Ignore*, and with *Alias* without that choice, the secret doesn't exist on the disk. With *Hidden* it does, and the [PIN](privacy-pin.md) stands before it. That is why a Hidden rule can be lifted again, and why a new one also hides what was recorded before.
 
 ## Example: Reddit is called "Reading"
 
@@ -66,7 +68,7 @@ A new *Alias* or *Ignore* rule can also clean up the past. You choose, and it sa
 | Ignore, no time | They are removed |
 | Hidden | Nothing to do: the data stays and is covered |
 
-**Back again.** When you delete an *Alias* rule for a site or an address, you can have its past time given back to the site. The fingerprint tells which time was its. Titles are gone for good, and so are the pages of a site rule.
+**Back again.** When you delete an *Alias* rule that kept the real names, they come back, titles and pages too. A rule without them cannot bring them back, and the app says so. A rule made before this choice existed can give its past time back to the site or address: the fingerprint tells which time was its.
 
 ```admonish warning title="Watch out"
 A backup made before the rule still holds the names. See [Backups and upgrades](backups.md).

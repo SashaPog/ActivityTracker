@@ -222,6 +222,7 @@ pub fn hide_current_app(app: &AppHandle) {
             level: Level::Ignore,
             alias: None,
             record_duration: false,
+            keep_name: false,
         };
         if let Err(e) = add_rule(app, &rule, apply_past) {
             info_box(&caption, &format!("Not done: {e}"));
@@ -256,6 +257,7 @@ mod tests {
             level: Level::Ignore,
             alias: None,
             record_duration: true,
+            keep_name: false,
         };
         let rule = repo::checked_rule(&conn, &input, None).expect("rule");
         let id = repo::add_rule(&mut conn, &rule, 0).expect("add");

@@ -1,14 +1,13 @@
 import type { RuleInput } from "../../api";
 import { SwitchRow } from "../../settings/SwitchRow";
-import type { Keeps } from "./rules";
 
 /** What a new rule does with names: of the past, and in the database. */
 export function Storing(props: {
-  rule: RuleInput & Keeps;
+  rule: RuleInput;
   isNew: boolean;
   applyPast: boolean;
   onApplyPast: (on: boolean) => void;
-  onChange: (changes: Keeps) => void;
+  onChange: (changes: Partial<RuleInput>) => void;
 }) {
   const { rule, isNew, applyPast, onApplyPast, onChange } = props;
   if (!isNew || rule.level === "hidden") return null;

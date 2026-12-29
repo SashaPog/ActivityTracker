@@ -57,6 +57,22 @@ pub struct Rule {
     pub alias: Option<AliasId>,
     /// Of an ignore rule: keep the time as "Private time".
     pub record_duration: bool,
+    /// Of an alias rule: the real names are stored too, apart, and come back
+    /// when the rule is deleted. `None`: made before there was the choice.
+    pub keep_name: Option<bool>,
+}
+
+/// The real names behind aliased time (SPEC §6.3). Empty is none.
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct KeptName {
+    pub exe_name: String,
+    pub exe_path: String,
+    pub description: String,
+    pub title: String,
+    pub site: String,
+    pub url: String,
+    /// It was "Private time" (an incognito window).
+    pub private: bool,
 }
 
 /// What an incognito window records (SPEC §6.6).

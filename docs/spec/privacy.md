@@ -10,7 +10,7 @@ Built in phase 6 (the decisions of the privacy design session, task 6.0, Dec 18)
 
 Rules are evaluated **in the collector before storage**, for every layer (main and background).
 
-- **Alias** and **Ignore:** what the rule hides never reaches SQLite, the log or the UI.
+- **Alias** and **Ignore:** what the rule hides never reaches the log or the UI, not even with the PIN. It does not reach SQLite either, unless an Alias rule was told to keep the real names (§6.3).
 - **Hidden:** the data is stored, but no screen shows the real names without the PIN, only the dashboard shows them with it, and the log never does.
 
 Making things more private never needs the PIN; revealing or loosening does. Privacy is part of the core and cannot be switched off (§6.7).
@@ -49,7 +49,15 @@ The order is fixed; there is no setting for it. A configurable order is an idea 
 
 **Past data.** A new Alias or Ignore rule offers "Also apply to past data" (on by default; no PIN, since it only makes data more private). Matching past segments are **converted, not deleted**: their names are cleared as in the table above, an Alias gets its `alias_id` and `addr_hash`, an Ignore becomes `private = 1` (even without `record_duration`), so the totals of past days stay the same. A Hidden rule needs no conversion.
 
-**Giving time back** (owner, Dec 26): deleting an Alias rule of type `domain` or `url` offers to give its past time back to the site (off by default). The segments whose alias and hash are the rule's get the site again (a site rule: its own domain, whatever the subdomain was) and, for a `url` rule, the page. Titles, and the pages of a site rule, stay gone. An address that another Alias or Ignore rule names stays. For this the hash of a `domain` rule is of the rule's domain, not of the host.
+**Keeping the real names** (owner, Dec 30). A new Alias rule chooses "Keep the real name in the database" (on by default; `privacy_rules.keep_name`). The choice is made once; editing the rule does not change it.
+
+- Segments are stored as the table says. The real app, title, site and page go to `kept_names` (the segment points to its row, `segments.kept_id`), a table that no screen, report or search reads. So they are not shown while the rule stands, also not with the PIN. A copy of the database file holds them in clear (§6.4). A page genre is not kept.
+- "Also apply to past data" keeps the names of the converted past too.
+- Deleting the rule (with the PIN) gives the names back, and its time is as if the rule had not been there. Names that another keeping Alias rule covers wait for that rule; names that another Ignore rule or a not keeping Alias rule covers are dropped.
+- "Apply to past data" of an Ignore rule, or of an Alias rule that does not keep, drops the kept names it covers. "Reset PIN" drops all kept names.
+- Without the choice the real names are never stored, the form says that deleting the rule cannot bring them back, and the deletion says it again. From then on the app is recorded as usual.
+
+**Giving time back** (owner, Dec 26; only for rules made before the choice above, `keep_name` NULL): deleting an Alias rule of type `domain` or `url` offers to give its past time back to the site (off by default). The segments whose alias and hash are the rule's get the site again (a site rule: its own domain, whatever the subdomain was) and, for a `url` rule, the page. Titles, and the pages of a site rule, stay gone. An address that another Alias or Ignore rule names stays. For this the hash of a `domain` rule is of the rule's domain, not of the host.
 
 ### 6.4 Hashing, salt and rule storage
 
@@ -94,10 +102,10 @@ Privacy is part of the core, not a module: there is no switch (decided in 6.0). 
 
 Needs the PIN when one is set.
 
-- Rules table (type, pattern, level, alias, record duration), add/edit/delete.
+- Rules table (type, pattern, level, alias, what of the time is kept), add/edit/delete.
 - The rules can be searched by pattern or name and filtered by match and level, on the card and in its window.
 - The add-rule form has the same search in the recorded history as the category rules (§9.5): a pick fills in type and pattern (app, `domain`, or `url` for one page), and the form shows what it covers now. Without the PIN it finds no Hidden names.
-- "Also apply to past data" for a new Alias or Ignore rule (§6.3).
+- "Also apply to past data" for a new Alias or Ignore rule, and "Keep the real name in the database" for a new Alias rule (§6.3).
 - Aliases list (name, category).
 - Apps never recorded (the `app` → Ignore rules).
 - Incognito: time only / not tracked (§6.6).

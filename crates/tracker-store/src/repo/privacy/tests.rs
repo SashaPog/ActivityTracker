@@ -21,6 +21,7 @@ fn record(conn: &Connection, at: i64, exe: &str, title: &str, page: Option<(&str
         url_id: page.map(|p| p.1),
         site_id: page.map(|p| p.0),
         alias_id: None,
+        kept_id: None,
         addr_hash: None,
         private: false,
         away_reason: None,
@@ -57,6 +58,7 @@ fn new_rule(match_type: MatchType, pattern: &str, level: Level) -> NewRule {
         level,
         alias: None,
         record_duration: false,
+        keep_name: None,
     }
 }
 
@@ -230,6 +232,7 @@ fn a_typed_rule_is_checked_and_stored_in_the_form_it_is_matched_in() {
         level,
         alias: alias.map(str::to_owned),
         record_duration: true,
+        keep_name: false,
     };
     let ok = input(
         MatchType::Domain,
@@ -342,6 +345,7 @@ fn a_deleted_alias_rule_can_give_the_past_back_to_its_site() {
         level: Level::Alias,
         alias: rule.alias,
         record_duration: false,
+        keep_name: None,
     });
     let restore = PastChange::Restore(stored);
     // Still named by the rule: nothing comes back.
@@ -350,3 +354,5 @@ fn a_deleted_alias_rule_can_give_the_past_back_to_its_site() {
     assert_eq!(change_past(&mut conn, &restore, &salt).expect("back"), 1);
     assert_eq!(first(&conn), (Some("reddit.com".into()), true, true));
 }
+
+mod kept;

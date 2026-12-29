@@ -7,7 +7,7 @@ use rusqlite::Connection;
 use tracker_base::model::RuleId;
 
 use super::convert::{of_activities, purge_names};
-use super::{privacy_rules, stored_activities};
+use super::{kept, privacy_rules, stored_activities};
 use crate::Result;
 use crate::pin::remove_pin;
 use crate::salt::Salt;
@@ -27,6 +27,7 @@ pub(super) fn reset_privacy(conn: &mut Connection, salt: &Salt) -> Result<usize>
                 changed += of_activities(tx, activity, &subject, rule, salt)?;
             }
         }
+        kept::forget_all(tx)?;
         tx.execute("DELETE FROM privacy_rules", [])?;
         remove_pin(tx)?;
         Ok((changed, HashSet::new()))

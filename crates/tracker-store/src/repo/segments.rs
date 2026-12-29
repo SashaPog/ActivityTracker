@@ -14,8 +14,8 @@ pub fn insert_segment(conn: &Connection, seg: &Segment) -> Result<SegmentId> {
     conn.prepare_cached(
         "INSERT INTO segments (start_ms, end_ms, layer, state, app_id, title_id, url_id, \
          site_id, alias_id, addr_hash, private, passive_reason, away_reason, category_id, \
-         category_manual, activity_id) \
-         VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14, ?15, ?16)",
+         category_manual, activity_id, kept_id) \
+         VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14, ?15, ?16, ?17)",
     )?
     .execute(params![
         seg.start_ms,
@@ -34,6 +34,7 @@ pub fn insert_segment(conn: &Connection, seg: &Segment) -> Result<SegmentId> {
         seg.category_id.map(|i| i.0),
         seg.category_manual,
         activity,
+        k.kept_id.map(|i| i.0),
     ])?;
     Ok(SegmentId(conn.last_insert_rowid()))
 }
@@ -152,10 +153,10 @@ pub fn cut_range(conn: &Connection, layer: Layer, from_ms: i64, to_ms: i64) -> R
             conn.prepare_cached(
                 "INSERT INTO segments (start_ms, end_ms, layer, state, app_id, title_id, url_id, \
                  site_id, alias_id, addr_hash, private, passive_reason, away_reason, \
-                 category_id, category_manual, activity_id) \
+                 category_id, category_manual, activity_id, kept_id) \
                  SELECT ?1, end_ms, layer, state, app_id, title_id, url_id, site_id, alias_id, \
                  addr_hash, private, passive_reason, away_reason, category_id, category_manual, \
-                 activity_id FROM segments WHERE id = ?2",
+                 activity_id, kept_id FROM segments WHERE id = ?2",
             )?
             .execute(params![to_ms, id])?;
             update_segment_end(conn, SegmentId(id), from_ms)?;
@@ -209,6 +210,7 @@ mod tests {
             url_id: None,
             site_id: None,
             alias_id: None,
+            kept_id: None,
             addr_hash: None,
             private: false,
             away_reason: None,
@@ -260,6 +262,7 @@ mod tests {
             url_id: None,
             site_id: None,
             alias_id: None,
+            kept_id: None,
             addr_hash: None,
             private: false,
             away_reason: None,

@@ -20,7 +20,7 @@ pub use heartbeat::{
     AudioSource, HEARTBEAT_MS, Heartbeat, Rect, SideWindow, SystemEvent, SystemEventKind,
     WindowInfo,
 };
-pub use ids::{AliasId, AppId, CategoryId, RuleId, SegmentId, SiteId, TitleId, UrlId};
+pub use ids::{AliasId, AppId, CategoryId, KeptId, RuleId, SegmentId, SiteId, TitleId, UrlId};
 pub use segment::{AddrHash, SampleKey, Segment};
 pub use state::{AwayReason, Layer, PassiveReason, State};
 pub(crate) use text_enum::db_text_enum;

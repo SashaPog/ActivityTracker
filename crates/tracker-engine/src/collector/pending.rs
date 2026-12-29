@@ -131,6 +131,7 @@ mod tests {
             url_id: None,
             site_id: None,
             alias_id: None,
+            kept_id: None,
             addr_hash: None,
             private: false,
             away_reason: None,

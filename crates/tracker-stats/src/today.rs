@@ -222,6 +222,7 @@ mod tests {
             url_id: None,
             site_id: site,
             alias_id: None,
+            kept_id: None,
             addr_hash: None,
             private: false,
             away_reason: None,
@@ -326,6 +327,7 @@ mod tests {
             level: Level::Hidden,
             alias: None,
             record_duration: false,
+            keep_name: None,
         };
         add_rule(&mut conn, &rule, 0).expect("rule");
         let now = 1_765_000_000_000;

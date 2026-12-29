@@ -79,6 +79,8 @@ function privacyRules(): PrivacyRule[] {
     level,
     alias: level === "alias" ? aliasFor(pattern) : null,
     record_duration: i !== 4,
+    // Every other alias rule kept the real names, to show both ways.
+    keep_name: level === "alias" ? i % 2 === 0 : null,
   }));
   const more = Array.from({ length: 34 }, (_, i) => ({
     id: PRIVATE.length + i + 1,
@@ -87,6 +89,7 @@ function privacyRules(): PrivacyRule[] {
     level: "hidden" as const,
     alias: null,
     record_duration: true,
+    keep_name: null,
   }));
   const ignored = Array.from({ length: 18 }, (_, i) => ({
     id: PRIVATE.length + more.length + i + 1,
@@ -95,6 +98,7 @@ function privacyRules(): PrivacyRule[] {
     level: "ignore" as const,
     alias: null,
     record_duration: i % 3 !== 0,
+    keep_name: null,
   }));
   return [...known, ...more, ...ignored];
 }
@@ -117,10 +121,7 @@ export function startState(world: World, now: number): State {
       category: i === 1 ? 7 : null,
     })),
     undo: [{ made_ms: now - 3 * 86_400_000, rules: rules.slice(0, -2) }],
-    // Every other alias rule kept the real names, to show both ways.
-    privacy: privacyRules().map((r) =>
-      r.level === "alias" ? { ...r, keep_name: r.id % 2 === 1 } : r,
-    ),
+    privacy: privacyRules(),
     aliases: aliasNames.map((name, i) => ({ id: i + 1, name })),
   };
 }

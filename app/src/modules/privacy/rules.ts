@@ -41,14 +41,7 @@ export function aliasHint(name: string): string | null {
     : null;
 }
 
-/**
- * An Alias rule's choice to keep the real names in the database, so that
- * deleting it brings them back. In the design only, until it is approved:
- * Rust does not send it yet, and a rule without it behaves as before.
- */
-export type Keeps = { keep_name?: boolean };
-
-export const NEW_RULE: RuleInput & Keeps = {
+export const NEW_RULE: RuleInput = {
   keep_name: true,
   match_type: "domain",
   pattern: "",
@@ -57,7 +50,7 @@ export const NEW_RULE: RuleInput & Keeps = {
   record_duration: true,
 };
 
-export function toInput(rule: PrivacyRule & Keeps): RuleInput & Keeps {
+export function toInput(rule: PrivacyRule): RuleInput {
   const { match_type, pattern, level, alias, record_duration } = rule;
   const { keep_name } = rule;
   return { match_type, pattern, level, alias, record_duration, keep_name };
@@ -69,19 +62,21 @@ export function neverRecorded(rule: PrivacyRule): boolean {
 }
 
 /** What deleting a rule changes. */
-export function deleteEffect(rule: PrivacyRule & Keeps): string {
+export function deleteEffect(rule: PrivacyRule): string {
+  // Kept names come back, also of a rule whose level was changed since.
+  if (rule.keep_name === true)
+    return "The real names were kept: its time shows them again.";
   if (rule.level === "hidden")
     return "Its time, past and new, shows the real names again.";
-  if (rule.level === "alias" && rule.keep_name === true)
-    return "The real names were kept: its time shows them again.";
   if (rule.level === "alias" && rule.keep_name === false)
     return "The real names were not kept and cannot be brought back. Its past time stays under the alias; from now on it is recorded as usual.";
   return "From now on it is recorded as usual. Past data stays as it was stored.";
 }
 
 /** Whether deleting the rule can give its past time back to a site. */
-export function canRestore(rule: PrivacyRule & Keeps): boolean {
-  if (rule.keep_name !== undefined) return false;
+export function canRestore(rule: PrivacyRule): boolean {
+  // Only a rule made before there was the choice (`keep_name` is none).
+  if (rule.keep_name !== null) return false;
   const site = rule.match_type === "domain" || rule.match_type === "url";
   return rule.level === "alias" && site;
 }

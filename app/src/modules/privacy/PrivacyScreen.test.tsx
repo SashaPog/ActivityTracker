@@ -41,6 +41,7 @@ const page = (locked: boolean): PrivacyPage => ({
           level: "alias",
           alias: "Reading",
           record_duration: false,
+          keep_name: null,
         },
       ],
 });

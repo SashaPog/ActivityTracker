@@ -121,6 +121,7 @@ fn front(conn: &Connection) -> Result<(SampleKey, i64)> {
                 site_id: r.get::<_, Option<i64>>(1)?.map(SiteId),
                 alias_id: r.get::<_, Option<i64>>(2)?.map(AliasId),
                 addr_hash: None,
+                kept_id: None,
                 private: r.get(3)?,
                 away_reason: None,
             };

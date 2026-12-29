@@ -174,7 +174,9 @@ mod tests {
     };
 
     use super::*;
+    use tracker_base::model::KeptId;
     use tracker_base::model::RuleId;
+    use tracker_base::privacy::KeptName;
     use tracker_store::repo::ActivityKey;
     use tracker_store::repo::PastChange;
     use tracker_store::salt::Salt;
@@ -209,6 +211,10 @@ mod tests {
 
         fn mark_hidden(&mut self, _: ActivityKey, _: RuleId) -> Result<()> {
             unreachable!("the journal marks nothing")
+        }
+
+        fn kept_id(&mut self, _: RuleId, _: &KeptName) -> Result<Option<KeptId>> {
+            unreachable!("the journal keeps no names")
         }
 
         fn change_past(&mut self, _: &PastChange, _: &Salt) -> Result<usize> {
@@ -270,6 +276,7 @@ mod tests {
             url_id: None,
             site_id: None,
             alias_id: None,
+            kept_id: None,
             addr_hash: None,
             private: false,
             away_reason: None,

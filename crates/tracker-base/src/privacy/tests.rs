@@ -12,6 +12,7 @@ fn rule(id: i64, match_type: MatchType, pattern: &str, level: Level) -> Rule {
         level,
         alias: None,
         record_duration: false,
+        keep_name: None,
     }
 }
 

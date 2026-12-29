@@ -8,12 +8,14 @@ use std::sync::Arc;
 
 use rusqlite::Connection;
 use tracker_base::live::LiveSnapshot;
+use tracker_base::model::KeptId;
 use tracker_base::model::{
     AppId, AudioSource, Clock, FakeClock, Heartbeat, IdleRules, Segment, SegmentId, SiteId, State,
     SystemEvent, SystemEventKind, TitleId, UrlId, WindowInfo,
 };
 use tracker_base::model::{CountPart, RuleId};
 use tracker_base::modules::ModuleSet;
+use tracker_base::privacy::KeptName;
 use tracker_base::test_support::rng::Rng;
 use tracker_base::test_support::signals;
 use tracker_browser::hub::{BrowserEvent, BrowserEventKind, ConnId};
@@ -65,6 +67,10 @@ impl SegmentStore for Store {
 
     fn mark_hidden(&mut self, key: ActivityKey, rule: RuleId) -> Result<()> {
         SegmentStore::mark_hidden(&mut self.db, key, rule)
+    }
+
+    fn kept_id(&mut self, rule: RuleId, name: &KeptName) -> Result<Option<KeptId>> {
+        self.db.kept_id(rule, name)
     }
 
     fn change_past(&mut self, change: &PastChange, salt: &Salt) -> Result<usize> {

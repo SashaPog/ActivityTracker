@@ -26,6 +26,7 @@ fn hidden_history(cover_name: Option<&str>) -> (Connection, LiveSnapshot) {
         url_id: None,
         site_id: site,
         alias_id: None,
+        kept_id: None,
         addr_hash: None,
         private: false,
         away_reason: None,
@@ -47,6 +48,7 @@ fn hidden_history(cover_name: Option<&str>) -> (Connection, LiveSnapshot) {
             level: Level::Hidden,
             alias,
             record_duration: false,
+            keep_name: None,
         };
         add_rule(&mut conn, &rule, 0).expect("rule");
     }

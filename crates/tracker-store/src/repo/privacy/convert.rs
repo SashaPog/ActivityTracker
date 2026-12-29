@@ -7,7 +7,7 @@ use rusqlite::{Connection, params};
 use tracker_base::model::RuleId;
 use tracker_base::privacy::{Level, MatchType, Rule, Subject};
 
-use super::{privacy_rules, recompute_hidden, stored_activities};
+use super::{kept, privacy_rules, recompute_hidden, stored_activities};
 use crate::Result;
 use crate::salt::{self, Salt};
 
@@ -38,6 +38,7 @@ pub(super) fn convert_past(conn: &mut Connection, ids: &[RuleId], salt: &Salt) -
                 apps.insert(rule.pattern.clone());
             }
         }
+        kept::forget_covered(tx, &rules, &ids)?;
         Ok((changed, apps))
     })
 }
@@ -76,6 +77,11 @@ fn in_transaction(
     Ok(changed)
 }
 
+/// Whether the names under this rule are stored apart.
+fn keeps(rule: &Rule) -> bool {
+    rule.level == Level::Alias && rule.keep_name == Some(true)
+}
+
 /// What a rule puts in the place of what it matches: the alias, and the hash
 /// of `address`.
 fn replacement(rule: &Rule, address: Option<&str>, salt: &Salt) -> (Option<i64>, Option<String>) {
@@ -93,6 +99,9 @@ pub(super) fn of_activities(
     rule: &Rule,
     salt: &Salt,
 ) -> Result<usize> {
+    if keeps(rule) {
+        kept::keep_activity(conn, rule.id, activity)?;
+    }
     let (alias, hash) = replacement(rule, rule.address(subject), salt);
     // Private time has no app; an aliased app none either (SPEC §6.3).
     let no_app = alias.is_none() || rule.match_type == MatchType::App;
@@ -103,6 +112,9 @@ pub(super) fn of_activities(
 
 /// Incognito time holds only its app, so only an app rule reaches it.
 fn of_incognito(conn: &Connection, rule: &Rule, salt: &Salt) -> Result<usize> {
+    if keeps(rule) {
+        kept::keep_incognito(conn, rule.id, &rule.pattern)?;
+    }
     let (alias, hash) = replacement(rule, Some(&rule.pattern), salt);
     let sql =
         format!("{CONVERT} WHERE private AND app_id = (SELECT id FROM apps WHERE exe_name = ?4)");

@@ -1,6 +1,6 @@
 //! Sample keys and segments (SPEC §3).
 
-use super::ids::{AliasId, AppId, CategoryId, SegmentId, SiteId, TitleId, UrlId};
+use super::ids::{AliasId, AppId, CategoryId, KeptId, SegmentId, SiteId, TitleId, UrlId};
 use super::state::{AwayReason, Layer, PassiveReason, State};
 use crate::error::{Error, Result};
 
@@ -29,6 +29,9 @@ pub struct SampleKey {
     /// Of the address an alias rule matched: time of two addresses under one
     /// alias stays apart.
     pub addr_hash: Option<AddrHash>,
+    /// The names an alias rule keeps behind this time: two of them stay apart,
+    /// so that each gets its own back.
+    pub kept_id: Option<KeptId>,
     /// "Private time" (ignore + record duration, or private mode).
     pub private: bool,
     pub away_reason: Option<AwayReason>,
@@ -45,6 +48,7 @@ impl SampleKey {
             url_id: None,
             site_id: None,
             alias_id: None,
+            kept_id: None,
             addr_hash: None,
             private: false,
             away_reason: Some(reason),

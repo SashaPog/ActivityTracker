@@ -16,7 +16,7 @@ pub enum Merge {
     /// The open segment now ends later (or is unchanged).
     Extended,
     /// A new segment was opened; `closed` is the previous open segment, if any.
-    Started { closed: Option<Segment> },
+    Started { closed: Option<Box<Segment>> },
 }
 
 /// Merges consecutive samples with equal keys into segments.
@@ -75,7 +75,9 @@ impl Merger {
         let closed = self.open.take();
         let start_ms = closed.as_ref().map_or(ts_ms, |prev| ts_ms.max(prev.end_ms));
         self.open = Some(Segment::new(start_ms, sample_end.max(start_ms), key)?);
-        Ok(Merge::Started { closed })
+        Ok(Merge::Started {
+            closed: closed.map(Box::new),
+        })
     }
 
     /// Closes and returns the open segment (shutdown, pause).
@@ -107,6 +109,7 @@ mod tests {
             url_id: None,
             site_id: None,
             alias_id: None,
+            kept_id: None,
             addr_hash: None,
             private: false,
             away_reason: None,
@@ -119,7 +122,7 @@ mod tests {
         let mut out = Vec::new();
         for (ts, k) in samples {
             if let Merge::Started { closed: Some(s) } = m.push(ts, k).expect("push") {
-                out.push(s);
+                out.push(*s);
             }
         }
         out.extend(m.close());

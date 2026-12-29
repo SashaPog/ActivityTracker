@@ -27,6 +27,8 @@ pub struct RuleInput {
     /// The alias name; needed for an alias rule, optional for a Hidden one.
     pub alias: Option<String>,
     pub record_duration: bool,
+    /// Of a new alias rule: store the real names too.
+    pub keep_name: bool,
 }
 
 fn invalid(key: &'static str, reason: &'static str) -> Error {
@@ -71,6 +73,7 @@ pub fn checked_rule(conn: &Connection, input: &RuleInput, of: Option<RuleId>) ->
         level: input.level,
         alias,
         record_duration: input.level == Level::Ignore && input.record_duration,
+        keep_name: (input.level == Level::Alias && of.is_none()).then_some(input.keep_name),
     })
 }
 
@@ -128,6 +131,7 @@ pub fn covered_ms(conn: &Connection, match_type: MatchType, typed: &str) -> Resu
         level: Level::Hidden,
         alias: None,
         record_duration: false,
+        keep_name: None,
     };
     // A Hidden activity is left out unless revealed.
     let times: HashMap<i64, i64> = conn

@@ -23,6 +23,8 @@ pub struct RuleArg {
     pub level: Level,
     pub alias: Option<String>,
     pub record_duration: bool,
+    /// Of a new alias rule; an edit leaves what was chosen.
+    pub keep_name: Option<bool>,
 }
 
 impl From<RuleArg> for RuleInput {
@@ -33,6 +35,7 @@ impl From<RuleArg> for RuleInput {
             level: r.level,
             alias: r.alias,
             record_duration: r.record_duration,
+            keep_name: r.keep_name.unwrap_or(false),
         }
     }
 }
@@ -47,6 +50,8 @@ pub struct RuleDto {
     pub level: Level,
     pub alias: Option<String>,
     pub record_duration: bool,
+    /// Of an alias rule; none: made before there was the choice.
+    pub keep_name: Option<bool>,
 }
 
 #[derive(Debug, Clone, Serialize)]
@@ -97,6 +102,7 @@ fn rule_dtos<'a>(
             level: r.level,
             alias: r.alias.and_then(name),
             record_duration: r.record_duration,
+            keep_name: r.keep_name,
         })
         .collect())
 }
@@ -176,8 +182,8 @@ pub async fn privacy_update(app: AppHandle, id: i64, rule: RuleArg) -> CmdResult
     .await
 }
 
-/// With `restore` the past time of a deleted Alias rule goes back to its
-/// site. Returns the number of segments given back.
+/// The names a deleted rule kept come back. With `restore` the time of an
+/// Alias rule made before that goes back to its site. Returns the number of segments given back.
 #[tauri::command]
 pub async fn privacy_delete(app: AppHandle, id: i64, restore: bool) -> CmdResult<u32> {
     blocking(app, move |app| {
@@ -188,7 +194,7 @@ pub async fn privacy_delete(app: AppHandle, id: i64, restore: bool) -> CmdResult
             repo::delete_rule(conn, RuleId(id))?;
             Ok(rules.iter().find(|r| r.id == RuleId(id)).cloned())
         })?;
-        let Some(rule) = rule.filter(|_| restore) else {
+        let Some(rule) = rule.filter(|r| restore || r.keep_name == Some(true)) else {
             return Ok(0);
         };
         let changed = tracker.change_past(PastChange::Restore(Box::new(rule)))?;

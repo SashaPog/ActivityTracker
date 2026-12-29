@@ -774,7 +774,11 @@ export type PrivacyPage = {
  */
 locked: boolean, rules: Array<PrivacyRule>, aliases: Array<Alias>, };
 
-export type PrivacyRule = { id: number, match_type: MatchType, pattern: string, level: Level, alias: string | null, record_duration: boolean, };
+export type PrivacyRule = { id: number, match_type: MatchType, pattern: string, level: Level, alias: string | null, record_duration: boolean, 
+/**
+ * Of an alias rule; none: made before there was the choice.
+ */
+keep_name: boolean | null, };
 
 /**
  * `stats_rail` result: the day rail of the Ledger layout.
@@ -886,7 +890,11 @@ export type ReportTotals = { used_ms: number, active_ms: number, passive_ms: num
  */
 export type RowKind = "app" | "site" | "private" | "no_site";
 
-export type RuleInput = { match_type: MatchType, pattern: string, level: Level, alias: string | null, record_duration: boolean, };
+export type RuleInput = { match_type: MatchType, pattern: string, level: Level, alias: string | null, record_duration: boolean, 
+/**
+ * Of a new alias rule; an edit leaves what was chosen.
+ */
+keep_name: boolean | null, };
 
 /**
  * A rule window the dashboard is asked to open ("Hide this site").

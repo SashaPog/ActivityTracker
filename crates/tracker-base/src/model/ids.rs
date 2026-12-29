@@ -29,6 +29,10 @@ id_type!(
     AliasId
 );
 id_type!(
+    /// Row id in `kept_names`.
+    KeptId
+);
+id_type!(
     /// Row id in `categories`.
     CategoryId
 );

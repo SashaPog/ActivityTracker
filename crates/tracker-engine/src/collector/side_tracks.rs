@@ -88,7 +88,7 @@ impl SideTrack {
             join(&mut self.recent, (open.start_ms, open.end_ms));
         }
         Ok(match merged {
-            Merge::Started { closed } => closed.filter(|s| source.is_unwritten(s)),
+            Merge::Started { closed } => closed.map(|s| *s).filter(|s| source.is_unwritten(s)),
             Merge::Extended => None,
         })
     }
@@ -237,6 +237,7 @@ mod tests {
             url_id: None,
             site_id: None,
             alias_id: None,
+            kept_id: None,
             addr_hash: None,
             private: false,
             away_reason: None,

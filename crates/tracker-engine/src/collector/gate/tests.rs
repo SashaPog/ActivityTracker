@@ -32,6 +32,7 @@ fn rule(match_type: MatchType, pattern: &str, level: Level) -> Rule {
         level,
         alias: (level != Level::Ignore).then_some(AliasId(3)),
         record_duration: false,
+        keep_name: None,
     }
 }
 
@@ -144,4 +145,21 @@ fn of_an_incognito_window_only_the_app_is_left() {
         (cleared.marks().private, cleared.marks().app_kept),
         (false, false)
     );
+}
+
+#[test]
+fn a_keeping_alias_carries_the_names_apart_and_of_incognito_only_the_app() {
+    let mut keeping = rule(MatchType::Domain, "old.reddit.com", Level::Alias);
+    keeping.keep_name = Some(true);
+    let policy = policy(vec![keeping]);
+    let cleared = clear(names(false), &policy);
+    assert!(cleared.names().title.is_empty() && cleared.names().url.is_none());
+    let real = cleared.real().expect("kept");
+    assert_eq!((&*real.names.title, real.private), ("Secret page", false));
+
+    let mut app = rule(MatchType::App, "chrome.exe", Level::Alias);
+    app.keep_name = Some(true);
+    let cleared = clear(names(true), &self::policy(vec![app]));
+    let real = cleared.real().expect("kept");
+    assert!(real.names.title.is_empty() && real.names.url.is_none() && real.private);
 }

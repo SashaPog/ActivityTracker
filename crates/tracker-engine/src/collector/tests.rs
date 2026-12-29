@@ -10,6 +10,7 @@ use jiff::tz::TimeZone;
 use rusqlite::Connection;
 use std::sync::Arc;
 use tracker_base::live::LiveSnapshot;
+use tracker_base::model::KeptId;
 use tracker_base::model::RuleId;
 use tracker_base::model::{
     AppId, AppKind, Clock, FakeClock, IdleRules, Rect, SiteId, SystemEventKind, TitleId, UrlId,
@@ -17,6 +18,7 @@ use tracker_base::model::{
 };
 use tracker_base::model::{CountList, CountPart, PassiveReason, SegmentId, State};
 use tracker_base::modules::{ModuleId, ModuleSet};
+use tracker_base::privacy::KeptName;
 use tracker_base::test_support::signals;
 use tracker_browser::hub::BrowserEvent;
 use tracker_browser::stage::{BrowserStage, SharedTabs};
@@ -1043,6 +1045,10 @@ impl SegmentStore for CountingStore {
 
     fn mark_hidden(&mut self, key: ActivityKey, rule: RuleId) -> Result<()> {
         self.counted(|c| SegmentStore::mark_hidden(c, key, rule))
+    }
+
+    fn kept_id(&mut self, rule: RuleId, name: &KeptName) -> Result<Option<KeptId>> {
+        self.counted(|c| c.kept_id(rule, name))
     }
 
     fn change_past(&mut self, change: &PastChange, salt: &Salt) -> Result<usize> {

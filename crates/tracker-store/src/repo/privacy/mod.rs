@@ -10,11 +10,13 @@ use super::activities::{ActivityKey, activity_id};
 use crate::Result;
 
 mod convert;
+mod kept;
 mod past;
 mod reset;
 mod restore;
 mod screen;
 
+pub use kept::kept_id;
 pub use past::{PastChange, change_past};
 pub use screen::{
     Found, RuleInput, checked_rule, covered_ms, delete_alias, rename_alias, search_history,
@@ -22,25 +24,29 @@ pub use screen::{
 
 /// Every rule, in the order of precedence.
 pub fn privacy_rules(conn: &Connection) -> Result<Rules> {
-    type Row = (i64, String, String, String, Option<i64>, bool);
+    type Row = (i64, String, String, String, Option<i64>, bool, Option<bool>);
     let rows: Vec<Row> = conn
         .prepare_cached(
-            "SELECT id, match_type, pattern, level, alias_id, record_duration FROM privacy_rules",
+            "SELECT id, match_type, pattern, level, alias_id, record_duration, keep_name \
+             FROM privacy_rules",
         )?
         .query_map([], |r| Row::try_from(r))?
         .collect::<rusqlite::Result<_>>()?;
     let rules = rows
         .into_iter()
-        .map(|(id, match_type, pattern, level, alias, record_duration)| {
-            Ok(Rule {
-                id: RuleId(id),
-                match_type: MatchType::parse(&match_type)?,
-                pattern,
-                level: Level::parse(&level)?,
-                alias: alias.map(AliasId),
-                record_duration,
-            })
-        })
+        .map(
+            |(id, match_type, pattern, level, alias, record_duration, keep_name)| {
+                Ok(Rule {
+                    id: RuleId(id),
+                    match_type: MatchType::parse(&match_type)?,
+                    pattern,
+                    level: Level::parse(&level)?,
+                    alias: alias.map(AliasId),
+                    record_duration,
+                    keep_name,
+                })
+            },
+        )
         .collect::<Result<Vec<_>>>()?;
     Ok(Rules::new(rules))
 }
@@ -54,6 +60,8 @@ pub struct NewRule {
     pub level: Level,
     pub alias: Option<AliasId>,
     pub record_duration: bool,
+    /// Chosen once, when an alias rule is added.
+    pub keep_name: Option<bool>,
 }
 
 /// Adds a rule and applies Hidden rules to what is stored.
@@ -61,18 +69,20 @@ pub fn add_rule(conn: &mut Connection, rule: &NewRule, now_ms: i64) -> Result<Ru
     let tx = conn.transaction()?;
     tx.execute(
         "INSERT INTO privacy_rules \
-             (match_type, pattern, level, alias_id, record_duration, created_ms) \
-         VALUES (?1, ?2, ?3, ?4, ?5, ?6)",
+             (match_type, pattern, level, alias_id, record_duration, created_ms, keep_name) \
+         VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7)",
         params![
             rule.match_type.as_str(),
             rule.pattern,
             rule.level.as_str(),
             rule.alias.map(|a| a.0),
             rule.record_duration,
-            now_ms
+            now_ms,
+            rule.keep_name
         ],
     )?;
     let id = RuleId(tx.last_insert_rowid());
+    kept::forget_rule(&tx, id)?;
     recompute_hidden(&tx)?;
     tx.commit()?;
     tracing::info!(

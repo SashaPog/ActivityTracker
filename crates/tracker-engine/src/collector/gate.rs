@@ -49,6 +49,26 @@ pub struct Cleared<'a> {
     names: Names<'a>,
     recorded: bool,
     marks: Marks,
+    real: Option<Box<Real<'a>>>,
+}
+
+/// The names an alias rule keeps apart (SPEC §6.3).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Real<'a> {
+    pub rule: RuleId,
+    pub names: Names<'a>,
+    /// Without the rule they would be "Private time" (an incognito window).
+    pub private: bool,
+}
+
+impl Real<'_> {
+    pub fn to_owned(&self) -> Real<'static> {
+        Real {
+            rule: self.rule,
+            names: self.names.to_owned(),
+            private: self.private,
+        }
+    }
 }
 
 /// How cleared names are stored.
@@ -80,6 +100,11 @@ impl<'a> Cleared<'a> {
         self.marks
     }
 
+    /// For [`super::dictionary::Dictionary`] only: these go to `kept_names`.
+    pub fn real(&self) -> Option<&Real<'a>> {
+        self.real.as_deref()
+    }
+
     fn all(names: Names<'a>) -> Self {
         Self {
             names,
@@ -90,6 +115,7 @@ impl<'a> Cleared<'a> {
                 alias: None,
                 hidden: None,
             },
+            real: None,
         }
     }
 
@@ -160,7 +186,15 @@ fn aliased<'a>(
     salt: &Salt,
 ) -> Cleared<'a> {
     let hash = rule.address(subject).map(|a| AddrHash(salt.digest(a)));
+    let real = (rule.keep_name == Some(true)).then(|| {
+        Box::new(Real {
+            rule: rule.id,
+            names: names.clone(),
+            private: false,
+        })
+    });
     let mut cleared = Cleared::all(names).bare();
+    cleared.real = real;
     cleared.marks.app_kept = rule.match_type != MatchType::App;
     cleared.marks.alias = Some(Alias { id: alias, hash });
     cleared
@@ -172,11 +206,19 @@ fn of_incognito(cleared: Cleared<'_>, mode: Incognito) -> Cleared<'_> {
     if mode == Incognito::NotTracked {
         return Cleared {
             recorded: false,
+            real: None,
             ..cleared.bare()
         };
     }
     let mut cleared = cleared.bare();
     cleared.marks.private = cleared.marks.alias.is_none();
+    // Of an incognito window only the app may be kept, rule or not.
+    if let Some(real) = cleared.real.as_mut() {
+        real.names.title = "".into();
+        real.names.url = None;
+        real.names.genre = None;
+        real.private = true;
+    }
     cleared
 }
 

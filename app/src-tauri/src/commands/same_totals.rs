@@ -37,6 +37,7 @@ fn key(state: State, app: Option<i64>) -> SampleKey {
         site_id: None,
         alias_id: None,
         addr_hash: None,
+        kept_id: None,
         private: false,
         away_reason: (state == State::Away).then_some(AwayReason::Lock),
     }

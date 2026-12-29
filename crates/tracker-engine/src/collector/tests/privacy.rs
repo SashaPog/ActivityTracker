@@ -20,6 +20,7 @@ impl Harness {
             level,
             alias,
             record_duration: false,
+            keep_name: None,
         };
         let id = repo::add_rule(conn, &rule, T0).expect("rule");
         self.reconfigure();
@@ -219,4 +220,42 @@ fn the_log_names_no_app_title_or_address() {
     for secret in ["diary", "Dear", "reddit", "Cats", "main.rs", "code.exe"] {
         assert!(!text.contains(secret), "{secret} in {text}");
     }
+}
+
+#[test]
+fn a_keeping_alias_records_as_an_alias_and_gives_the_names_back() {
+    let mut h = Harness::new();
+    let conn = &mut h.collector.journal.store;
+    let rule = NewRule {
+        match_type: MatchType::App,
+        pattern: "diary.exe".into(),
+        level: Level::Alias,
+        alias: Some(repo::alias_id(conn, "Reading").expect("alias")),
+        record_duration: false,
+        keep_name: Some(true),
+    };
+    let id = repo::add_rule(conn, &rule, T0).expect("rule");
+    h.reconfigure();
+    h.ticks(5, Some(&window("diary.exe", "Dear diary")), true);
+    h.ticks(5, Some(&window("diary.exe", "Another page")), true);
+    let names = h.stored_names();
+    for secret in ["diary", "Dear", "Another"] {
+        assert!(!names.contains(secret), "{secret} in {names}");
+    }
+    // Two titles stay apart, so that each gets its own back.
+    assert_eq!(h.count("SELECT count(*) FROM kept_names"), 2);
+
+    let rules = repo::privacy_rules(h.collector.store()).expect("rules");
+    let stored = rules.iter().find(|r| r.id == id).expect("rule").clone();
+    repo::delete_rule(&mut h.collector.journal.store, id).expect("delete");
+    h.reconfigure();
+    change_past(&mut h.collector, &PastChange::Restore(Box::new(stored))).expect("back");
+    let names = h.stored_names();
+    for name in ["diary.exe", "Dear diary", "Another page"] {
+        assert!(names.contains(name), "{name} in {names}");
+    }
+    assert_eq!(
+        h.count("SELECT count(*) FROM segments WHERE alias_id IS NOT NULL"),
+        0
+    );
 }

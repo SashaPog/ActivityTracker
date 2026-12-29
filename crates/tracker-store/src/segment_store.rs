@@ -2,8 +2,9 @@
 
 use rusqlite::Connection;
 use tracker_base::model::{
-    AppId, CountPart, IdleRules, RuleId, Segment, SegmentId, SiteId, TitleId, UrlId,
+    AppId, CountPart, IdleRules, KeptId, RuleId, Segment, SegmentId, SiteId, TitleId, UrlId,
 };
+use tracker_base::privacy::KeptName;
 
 use crate::repo::ActivityKey;
 use crate::repo::PastChange;
@@ -38,6 +39,8 @@ pub trait SegmentStore {
     fn idle_rules_of(&mut self, exe_name: &str, exe_path: &str) -> Result<IdleRules>;
     /// A Hidden rule covers the activity that is being recorded.
     fn mark_hidden(&mut self, key: ActivityKey, rule: RuleId) -> Result<()>;
+    /// Id of the real names an alias rule keeps; `None` if the rule is gone.
+    fn kept_id(&mut self, rule: RuleId, name: &KeptName) -> Result<Option<KeptId>>;
     /// Changes stored time as privacy asks (SPEC §6.3, §6.5).
     fn change_past(&mut self, change: &PastChange, salt: &Salt) -> Result<usize>;
     /// Id of a non-empty window title.
@@ -101,6 +104,10 @@ impl SegmentStore for Connection {
 
     fn mark_hidden(&mut self, key: ActivityKey, rule: RuleId) -> Result<()> {
         repo::mark_hidden(self, key, rule)
+    }
+
+    fn kept_id(&mut self, rule: RuleId, name: &KeptName) -> Result<Option<KeptId>> {
+        repo::kept_id(self, rule, name)
     }
 
     fn change_past(&mut self, change: &PastChange, salt: &Salt) -> Result<usize> {

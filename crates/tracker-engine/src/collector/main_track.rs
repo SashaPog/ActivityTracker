@@ -75,7 +75,7 @@ impl MainTrack {
     /// Adds a sample; returns the segment it closed.
     pub fn push(&mut self, ts_ms: i64, key: SampleKey) -> Result<Option<Segment>> {
         Ok(match self.merger.push(ts_ms, key)? {
-            Merge::Started { closed } => self.unless_written(closed),
+            Merge::Started { closed } => self.unless_written(closed.map(|s| *s)),
             Merge::Extended => None,
         })
     }
@@ -183,6 +183,7 @@ mod tests {
             url_id: None,
             site_id: None,
             alias_id: None,
+            kept_id: None,
             addr_hash: None,
             private: false,
             away_reason: None,

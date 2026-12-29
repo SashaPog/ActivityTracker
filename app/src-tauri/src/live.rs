@@ -205,6 +205,7 @@ mod tests {
             site_id: None,
             alias_id: None,
             addr_hash: None,
+            kept_id: None,
             private,
             away_reason: None,
         }
