@@ -4,6 +4,8 @@ import { blockTopQuery, TOP_ROWS } from "./cardQueries";
 import { useCard, useDashboardView } from "./DashboardView";
 import { nowRow } from "./live";
 import { MoreList } from "../shell/MoreList";
+import { Searched } from "../shell/Searched";
+import { searched } from "./top";
 import { listQuery } from "./DetailedList";
 import { FILTER_LIMIT } from "./stateFilter";
 import { NOUNS, TopList } from "./TopList";
@@ -15,13 +17,23 @@ function AllTop({ block }: { block: Block }) {
   const query = useMemo(() => listQuery(block, FILTER_LIMIT), [block]);
   const { value } = useCard(query, { extra: "all" });
   return (
-    <TopList
-      top={value}
-      noun={NOUNS[block]}
-      seconds={seconds}
-      nowKey={null}
-      limit={FILTER_LIMIT}
-    />
+    <Searched>
+      {(text) => {
+        const top = value && searched(value, text);
+        if (top?.entries.length === 0 && text !== "") {
+          return <p className="label">Nothing found.</p>;
+        }
+        return (
+          <TopList
+            top={top}
+            noun={NOUNS[block]}
+            seconds={seconds}
+            nowKey={null}
+            limit={FILTER_LIMIT}
+          />
+        );
+      }}
+    </Searched>
   );
 }
 

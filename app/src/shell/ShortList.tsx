@@ -1,7 +1,7 @@
-import { useState, type ReactNode } from "react";
+import type { ReactNode } from "react";
 import { holds } from "./lists";
-import { SearchBox } from "./ListTools";
 import { MoreList } from "./MoreList";
+import { Searched } from "./Searched";
 
 /** How many of a list stand on the page; the rest are in a window. */
 export const FIRST = 5;
@@ -14,23 +14,6 @@ type Props<T> = {
   children: (items: T[]) => ReactNode;
 };
 
-function Searched<T>({ items, words, children }: Omit<Props<T>, "title">) {
-  const [text, setText] = useState("");
-  return (
-    <>
-      <div className="list-tools">
-        <SearchBox
-          label="Search the list"
-          placeholder="Search by name"
-          value={text}
-          onChange={setText}
-        />
-      </div>
-      {children(items.filter((i) => holds(text, ...words(i))))}
-    </>
-  );
-}
-
 /** The first of a list; all of it, with a search, opens in a window. */
 export function ShortList<T>({ title, ...list }: Props<T>) {
   const count = list.items.length;
@@ -39,7 +22,13 @@ export function ShortList<T>({ title, ...list }: Props<T>) {
       {list.children(list.items.slice(0, FIRST))}
       {count > FIRST && (
         <MoreList label={`All ${String(count)}: search`} title={title}>
-          <Searched {...list} />
+          <Searched>
+            {(text) =>
+              list.children(
+                list.items.filter((i) => holds(text, ...list.words(i))),
+              )
+            }
+          </Searched>
         </MoreList>
       )}
     </>

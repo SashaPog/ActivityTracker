@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { Top, TopEntry, TopKey } from "../api";
 import { siteColor } from "../site/badge";
-import { topRows } from "./top";
+import { searched, topRows } from "./top";
 
 const MIN = 60_000;
 
@@ -98,5 +98,25 @@ describe("topRows", () => {
   it("is empty without data", () => {
     expect(topRows(null, 4)).toEqual({ rows: [], more: 0 });
     expect(topRows(top([]), 4)).toEqual({ rows: [], more: 0 });
+  });
+});
+
+describe("searched", () => {
+  const list = top(
+    [
+      entry({ type: "site", domain: "example.com" }, 3),
+      entry({ type: "site", domain: "reddit.com" }, 2),
+    ],
+    9,
+  );
+
+  it("keeps the entries a search finds and counts only them", () => {
+    const found = searched(list, "REDD");
+    expect(found.entries).toEqual([list.entries[1]]);
+    expect(found.total).toBe(1);
+  });
+
+  it("leaves the list whole with nothing typed", () => {
+    expect(searched(list, "  ")).toBe(list);
   });
 });

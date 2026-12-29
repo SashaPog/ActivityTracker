@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { Detail, DetailEntry } from "../api";
-import { detailRows, foldShort, expandable } from "./detail";
+import { detailRows, foldShort, expandable, searchedDetail } from "./detail";
 
 const MIN = 60_000;
 
@@ -88,5 +88,22 @@ describe("foldShort (task F.1.14)", () => {
     rows.push(row("d", 1000));
     const { shown } = foldShort(rows, (r) => r.id === "c");
     expect(ids(shown)).toEqual(["a", "c"]);
+  });
+});
+
+describe("searchedDetail", () => {
+  const list = detail([
+    e("Video 1", "youtube.com/watch?v=1", 40 * MIN),
+    e(null, "youtube.com/feed", 10 * MIN),
+  ]);
+
+  it("finds by title and by address", () => {
+    expect(searchedDetail(list, "video").total).toBe(1);
+    expect(searchedDetail(list, "watch?v").entries[0]?.title).toBe("Video 1");
+    expect(searchedDetail(list, "feed").entries).toEqual([list.entries[1]]);
+  });
+
+  it("leaves the list whole with nothing typed", () => {
+    expect(searchedDetail(list, "")).toBe(list);
   });
 });

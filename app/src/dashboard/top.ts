@@ -1,5 +1,6 @@
 import type { Top, TopEntry } from "../api";
 import { letterTile, type Tile, siteTile } from "../site/badge";
+import { holds } from "../shell/lists";
 
 /** One row of a block's top list (task 4.6). */
 export interface TopRow {
@@ -80,6 +81,13 @@ export function topRows(
     };
   });
   return { rows, more: Math.max(0, top.total - shown.length) };
+}
+
+/** The entries a search finds, by what each is called. */
+export function searched(top: Top, text: string): Top {
+  if (text.trim() === "") return top;
+  const entries = top.entries.filter((e) => holds(text, topLabel(e)));
+  return { ...top, entries, total: entries.length };
 }
 
 /** The row with the most used time over several lists, or `null`. */

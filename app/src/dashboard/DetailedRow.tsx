@@ -10,6 +10,7 @@ import { icons } from "../shell/icons";
 import {
   DETAIL_PAGE,
   detailRows,
+  searchedDetail,
   expandable,
   foldShort,
   type DetailRow,
@@ -18,6 +19,8 @@ import { CardError, useCard, useDashboardView } from "./DashboardView";
 import { detailWithLive } from "./live";
 import { NowPill, nowClass } from "./NowPill";
 import { MoreList } from "../shell/MoreList";
+import { Searched } from "../shell/Searched";
+import { Nothing } from "./Nothing";
 import { GameSessions } from "./GameSessions";
 import { FILTER_LIMIT, inState } from "./stateFilter";
 import type { CardQuery } from "./useCardStats";
@@ -204,8 +207,11 @@ function Children(props: {
   onJoin: () => void;
   /** All of them, in their window. */
   all?: boolean;
+  /** What is typed in that window. */
+  search?: string;
 }) {
   const { block, entry, label, nowPage, onJoin, all = false } = props;
+  const { search = "" } = props;
   const { only } = useDashboardView();
   const limit = all ? FILTER_LIMIT : DETAIL_PAGE;
   const asked = only ? FILTER_LIMIT : limit;
@@ -218,21 +224,34 @@ function Children(props: {
     extra: `${entry.id}:${String(asked)}`,
   });
   if (value === null) return <CardError error={error} />;
-  const filtered = inState(value, only);
+  const filtered = searchedDetail(inState(value, only), search);
   const data = { ...filtered, entries: filtered.entries.slice(0, limit) };
   const rows = detailRows(data);
   if (rows.length === 0) {
-    return <p className="label detail-children">Nothing stored below this.</p>;
+    return (
+      <Nothing
+        search={search}
+        empty="Nothing stored below this."
+        className="label detail-children"
+      />
+    );
   }
   return (
     <div className="detail-children">
-      <ChildRows rows={rows} data={data} nowPage={nowPage} />
+      <ChildRows
+        rows={rows}
+        data={data}
+        nowPage={nowPage}
+        whole={search !== ""}
+      />
       {!all && data.total > rows.length && (
         <MoreList
           label={`+ ${String(data.total - rows.length)} more`}
           title={label}
         >
-          <Children {...props} all />
+          <Searched>
+            {(text) => <Children {...props} all search={text} />}
+          </Searched>
         </MoreList>
       )}
       {!all && (
@@ -249,13 +268,15 @@ function ChildRows(props: {
   rows: DetailRow[];
   data: Detail;
   nowPage: string | null;
+  /** Nothing is folded away: a search found these. */
+  whole: boolean;
 }) {
-  const { rows, data, nowPage } = props;
+  const { rows, data, nowPage, whole } = props;
   const { seconds } = useDashboardView();
   const [all, setAll] = useState(false);
   const front = (i: number) =>
     nowPage !== null && data.entries[i]?.url === nowPage;
-  const { shown, folded } = foldShort(rows, (_, i) => front(i));
+  const { shown, folded } = foldShort(rows, (_, i) => whole || front(i));
   const listed = all ? rows : shown;
   const otherMs = folded.reduce((sum, r) => sum + r.usedMs, 0);
   return (

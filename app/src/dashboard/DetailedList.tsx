@@ -6,8 +6,10 @@ import { CardError, useCard, useDashboardView } from "./DashboardView";
 import { DetailedRow } from "./DetailedRow";
 import { nowRow, topWithLive } from "./live";
 import { MoreList } from "../shell/MoreList";
+import { Searched } from "../shell/Searched";
+import { Nothing } from "./Nothing";
 import { NOUNS } from "./TopList";
-import { topRows } from "./top";
+import { searched, topRows } from "./top";
 import type { CardQuery } from "./useCardStats";
 import { useLiveSelect } from "./useLive";
 import { FILTER_LIMIT, inState } from "./stateFilter";
@@ -32,10 +34,13 @@ export function listQuery(block: Block, limit: number): CardQuery<Top, Top> {
 export function DetailedList({
   block,
   all = false,
+  search = "",
 }: {
   block: Block;
   /** The whole list, in its window. */
   all?: boolean;
+  /** What is typed in that window. */
+  search?: string;
 }) {
   const { isToday, only } = useDashboardView();
   const limit = all ? FILTER_LIMIT : DETAIL_PAGE;
@@ -43,7 +48,7 @@ export function DetailedList({
   const asked = only ? FILTER_LIMIT : limit;
   const query = useMemo(() => listQuery(block, asked), [block, asked]);
   const { value, error } = useCard(query, { extra: String(asked) });
-  const top = value && inState(value, only);
+  const top = value && searched(inState(value, only), search);
   const { oneRow, setOneRow } = useOneRow();
   // The row in front, highlighted (Today only, task 4.10.4).
   const now = useLiveSelect(
@@ -51,7 +56,7 @@ export function DetailedList({
   );
   if (top === null) return <CardError error={error} />;
   const { rows } = topRows(top, limit);
-  if (rows.length === 0) return <p className="label">Nothing in this range.</p>;
+  if (rows.length === 0) return <Nothing search={search} />;
   return (
     <>
       <ul className="top-list detailed-list">
@@ -78,7 +83,9 @@ export function DetailedList({
           label={`+ ${String(top.total - rows.length)} more ${NOUNS[block]}`}
           title={`All ${NOUNS[block]}`}
         >
-          <DetailedList block={block} all />
+          <Searched>
+            {(text) => <DetailedList block={block} all search={text} />}
+          </Searched>
         </MoreList>
       )}
       <CardError error={error} />

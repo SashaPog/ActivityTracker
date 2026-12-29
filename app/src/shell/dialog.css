@@ -48,6 +48,11 @@
   flex-direction: column;
 }
 
+/* A searched list keeps its height, so the search stays where it is. */
+.dialog.wide[open]:has(.list-search) {
+  height: 80vh;
+}
+
 .dialog.wide h2 {
   margin-bottom: var(--space-5);
 }

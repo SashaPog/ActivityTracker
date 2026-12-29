@@ -1,4 +1,5 @@
 import type { Detail, DetailEntry, TopKey } from "../api";
+import { holds } from "../shell/lists";
 
 /** Rows of a list on the page; the whole list opens in a window. */
 export const DETAIL_PAGE = 8;
@@ -54,6 +55,16 @@ export function detailRows(detail: Detail | null): DetailRow[] {
       pct: barPct(e.used_ms, max),
     };
   });
+}
+
+/** The pages or titles a search finds, by title or address. */
+export function searchedDetail(detail: Detail, text: string): Detail {
+  if (text.trim() === "") return detail;
+  const rows = detailRows(detail);
+  const entries = detail.entries.filter((_, i) =>
+    holds(text, rows[i]?.label ?? null, rows[i]?.hint ?? null),
+  );
+  return { ...detail, entries, total: entries.length };
 }
 
 /** A page or title used less than this is short. */
