@@ -1,3 +1,4 @@
+import "./weekly.css";
 import type { ReactNode } from "react";
 import type { Report } from "../../api";
 import { localTime } from "../../dashboard/strip";

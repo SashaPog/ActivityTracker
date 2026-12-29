@@ -170,6 +170,23 @@
   position: absolute;
 }
 
+/* A narrow strip names every other time, or every fourth, so none overlap. */
+.tl-axis {
+  container: axis / inline-size;
+}
+
+@container axis (max-width: 640px) {
+  .tl-axis span:nth-child(even) {
+    visibility: hidden;
+  }
+}
+
+@container axis (max-width: 300px) {
+  .tl-axis span:not(:nth-child(4n + 1)) {
+    visibility: hidden;
+  }
+}
+
 .tl-strips {
   position: relative;
 }

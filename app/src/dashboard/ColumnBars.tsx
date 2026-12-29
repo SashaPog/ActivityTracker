@@ -14,7 +14,7 @@ export function ColumnBars({
   const named = [...new Set(ends)].flatMap((i) => counts[i]?.label ?? []);
   const most = Math.max(1, ...counts.map((c) => c.count));
   return (
-    <div>
+    <div className="column-chart">
       <ul className="columns" aria-label={name}>
         {counts.map((c) => (
           <li

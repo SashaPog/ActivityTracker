@@ -110,6 +110,10 @@
   background: var(--accent);
 }
 
+.dash.classic {
+  container: dash / inline-size;
+}
+
 .dash-detail {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
@@ -139,11 +143,17 @@
   font-size: var(--font-size-heading);
 }
 
+.column-chart {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+}
+
 .columns {
   display: flex;
-  align-items: flex-end;
+  flex: 1;
   gap: 4px;
-  height: 90px;
+  min-height: 90px;
   margin: 0;
   padding: 0;
   list-style: none;
@@ -153,7 +163,6 @@
   display: flex;
   flex: 1;
   align-items: flex-end;
-  height: 100%;
 }
 
 .columns i {
@@ -171,7 +180,8 @@
   font-size: var(--font-size-fine);
 }
 
-@media (min-width: 1080px) {
+/* Two side by side only where each has room for its rows. */
+@container dash (min-width: 860px) {
   .dash-detail {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
@@ -232,8 +242,12 @@
   background: var(--hover);
 }
 
+/* The name keeps a readable width; the rest goes under it if it must. */
+.habit-list .habit-name {
+  min-width: 8em;
+}
+
 .habit-list .habit-when {
-  min-width: 14em;
   font-variant-numeric: tabular-nums;
 }
 

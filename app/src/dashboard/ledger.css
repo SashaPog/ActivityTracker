@@ -26,6 +26,7 @@
 
 .dash.classic,
 .ledger-body {
+  container: dash / inline-size;
   display: flex;
   flex-direction: column;
 }
