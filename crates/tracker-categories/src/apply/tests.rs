@@ -164,6 +164,20 @@ fn a_rule_that_loses_to_another_category_is_a_conflict() {
 }
 
 #[test]
+fn a_rule_that_loses_to_several_rules_names_them_all() {
+    let mut conn = db();
+    recorded(&conn, "code.exe", "Jira board", 60);
+    recorded(&conn, "code.exe", "Course notes", 60);
+    save_it(&mut conn, &title_rule("jira", WORK));
+    save_it(&mut conn, &title_rule("course", LEARNING));
+    let tree = Tree::load(&conn).expect("tree");
+    let app = tree.rules[0].id;
+    let found = crate::conflicts(&conn).expect("conflicts");
+    let beaten_by: Vec<_> = found.iter().filter(|(l, _)| *l == app).collect();
+    assert_eq!(beaten_by.len(), 2, "{found:?}");
+}
+
+#[test]
 fn undo_keeps_the_last_twenty_rule_sets() {
     let mut conn = db();
     for i in 0..25 {

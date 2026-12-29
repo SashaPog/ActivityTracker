@@ -206,6 +206,7 @@ Resolution order for the focused app: per-app setting → app kind default → g
 | `game` | 60 s | mic, video |
 
 - Allowed range is 30–1800 s, for the settings (`afk.default_s`, `afk.browser_s`, `afk.game_s`) and per-app values (`apps.afk_threshold_s`, `apps.passive_signals`; NULL inherits from the kind). The desktop (no app) uses the global threshold.
+- "Back to defaults" in Apps and games clears every per-app value and kind set by hand, after asking (7.12.9).
 - A change of a setting, or of an app's kind, threshold or signals, counts from the next sample on (§1). Stored states are not rewritten.
 - Game rule: a focused game playing audio or running fullscreen with no input is **AFK**, not passive. Only an active call (mic) makes it `passive`, so "played" time is `active` only.
 - App kind (`apps.kind`) is automatic unless the user set it (`kind_manual = 1`); nothing automatic ever overrides a manual kind.

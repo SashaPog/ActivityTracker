@@ -39,7 +39,7 @@ Blocks: **Browser**, **Games**, **Apps**, plus summary cards (Active/Passive/AFK
 
 ### 9.3 Timeline screen
 
-- **Views** (owner, Dec 22): *Strips* (below) and *As a list* in both designs; Ledger opens with the *Day book*: a row per stretch in Morning, Afternoon and Evening, each part with its total, longer stretches taller, grouped by category, app and site, or every window; a stretch counts where it starts. A click opens the same side panel as in the strips.
+- **Views** (owner, Dec 22): *Strips* (below) and *As a list* in both designs; Ledger opens with the *Day book*: a row per stretch in Morning, Afternoon and Evening, each part with its total, longer stretches taller, grouped by category, app and site, or every window; a stretch counts where it starts. A click opens the same side panel as in the strips. The list and the Day book, and what played in the background, can be ordered newest, oldest, longest or shortest first, newest first by default; sums over many days go by length only (7.12.9).
 - Day view: one horizontal strip per layer.
   - **Main strip:** drawn as the dashboard's strip (hatched where there is no data, a legend below), colored **by category** (the categories' colors) or **by state** (the dashboard's colors); the choice is remembered (`ui.timeline_color`, local storage). Away also has its label.
   - **Background strips:** thinner, below the main strip, one per layer that has something; a layer gets a second row only where two of its sources overlap (§3.3); up to 10 s shared, when one stops as the next starts, is drawn in one row.

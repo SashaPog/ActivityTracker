@@ -1,0 +1,38 @@
+.rule-wins {
+  color: var(--level-0);
+}
+
+.rule-loses {
+  color: var(--level-3);
+}
+
+.rule-more {
+  position: relative;
+  border-bottom: 1px dashed var(--muted);
+  cursor: help;
+}
+
+.rule-pop {
+  position: absolute;
+  z-index: 2;
+  top: 100%;
+  left: 0;
+  display: none;
+  width: max-content;
+  max-width: 26em;
+  max-height: 40vh;
+  margin: 0;
+  padding: var(--space-2) var(--space-3);
+  overflow-y: auto;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-control);
+  background: var(--bg);
+  color: var(--text);
+  list-style: none;
+  overflow-wrap: anywhere;
+}
+
+.rule-more:hover .rule-pop,
+.rule-more:focus-within .rule-pop {
+  display: block;
+}

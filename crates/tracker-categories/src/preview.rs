@@ -1,7 +1,7 @@
 //! What a change would move (SPEC §5.3.3): computed in memory, nothing
 //! written.
 
-use std::collections::{BTreeMap, HashMap};
+use std::collections::{BTreeMap, BTreeSet, HashMap};
 
 use rusqlite::Connection;
 use tracker_base::model::CategoryId;
@@ -116,13 +116,13 @@ fn saved_rules(before: &Tree, after: &Tree) -> Vec<i64> {
     new.map(|r| r.id).collect()
 }
 
-/// Which rules lose against a rule that says otherwise, as `(loser, winner)`:
-/// where "Move this rule up" means something.
+/// Which rules lose against a rule that says otherwise, as `(loser, winner)`,
+/// every such pair once: where "Move this rule up" means something.
 pub fn conflicts(conn: &Connection) -> Result<Vec<(i64, i64)>> {
     let tree = Tree::load(conn)?;
     let rules = tree.matcher();
     let category = |id: i64| tree.rules.iter().find(|r| r.id == id)?.category;
-    let mut found = BTreeMap::new();
+    let mut found = BTreeSet::new();
     for (_, subject) in stored_subjects(conn)? {
         let outcome = rules.resolve(&subject);
         let Some(winner) = outcome.winner else {
@@ -131,7 +131,7 @@ pub fn conflicts(conn: &Connection) -> Result<Vec<(i64, i64)>> {
         let won = category(winner);
         for loser in outcome.others {
             if category(loser).is_some_and(|c| Some(c) != won) && won.is_some() {
-                found.insert(loser, winner);
+                found.insert((loser, winner));
             }
         }
     }

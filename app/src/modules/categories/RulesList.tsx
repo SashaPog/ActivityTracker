@@ -6,6 +6,7 @@ import { IconButton } from "../../shell/IconButton";
 import { icons } from "../../shell/icons";
 import { Tag } from "../../shell/Tag";
 import type { Open } from "./CategoryDialogs";
+import { Conflict } from "./Conflict";
 import {
   filterRules,
   MATCH_LABELS,
@@ -18,56 +19,6 @@ import { categoryName, placed } from "./tree";
 
 type Show = (open: Open) => void;
 type Props = { rule: CategoryRule; page: CategoriesPage; show: Show };
-
-/** The conditions of the rules with these ids, as one line. */
-const conditions = (rules: CategoryRule[]) =>
-  rules.map(ruleCondition).join(", ");
-
-/** Every rule this one beats, and every one it loses against. */
-function Conflict({ rule, page, show }: Props) {
-  const named = (ids: number[]) => page.rules.filter((r) => ids.includes(r.id));
-  const beats = named(
-    page.conflicts.filter((c) => c.loses_to === rule.id).map((c) => c.rule),
-  );
-  const winners = named(
-    page.conflicts.filter((c) => c.rule === rule.id).map((c) => c.loses_to),
-  );
-  const up: Open = {
-    box: "confirm",
-    confirmed: {
-      title: "Move this rule up?",
-      action: "Move up",
-      change: {
-        kind: "move_rule_up",
-        id: rule.id,
-        others: winners.map((w) => w.id),
-      },
-    },
-  };
-  return (
-    <>
-      {beats.length > 0 && (
-        <div className="settings-hint">
-          <span className="rule-wins">Wins</span> over {conditions(beats)}
-        </div>
-      )}
-      {winners.length > 0 && (
-        <div className="settings-hint">
-          <span className="rule-loses">Loses</span> to {conditions(winners)}{" "}
-          <button
-            type="button"
-            className="card-link"
-            onClick={() => {
-              show(up);
-            }}
-          >
-            Move this rule up
-          </button>
-        </div>
-      )}
-    </>
-  );
-}
 
 /** The category and the level a rule gives. */
 function Sets({ rule, page }: Omit<Props, "show">) {
