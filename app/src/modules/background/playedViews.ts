@@ -11,7 +11,7 @@ const KINDS = [
 export function playedViews(day: boolean) {
   if (!day) return [["grouped", "All"], ...KINDS] as const;
   return [
-    ["order", "In order"],
+    ["order", "Newest first"],
     ...KINDS,
     ["grouped", "By site and app"],
   ] as const;
@@ -28,6 +28,7 @@ export function playedRows(
     if (view === "grouped") return sources;
     return sources.filter((r) => r.watching === (view === "watching"));
   }
-  if (view === "order") return played.stretches;
-  return played.stretches.filter((r) => r.watching === (view === "watching"));
+  const newest = [...played.stretches].reverse();
+  if (view === "order") return newest;
+  return newest.filter((r) => r.watching === (view === "watching"));
 }

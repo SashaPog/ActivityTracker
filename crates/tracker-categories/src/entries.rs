@@ -14,6 +14,8 @@ use tracker_stats::counted::NAMED;
 use tracker_stats::{TimeRange, counted};
 use tracker_store::Result;
 
+use crate::model::Productivity;
+
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord)]
 pub enum EntryKind {
     App,
@@ -39,6 +41,9 @@ pub struct Entry {
     /// and private time.
     pub value: String,
     pub ms: i64,
+    /// Its time at each productivity level, in the order of
+    /// [`Productivity::ALL`]; all zero for private time.
+    pub level_ms: [i64; 5],
     /// An app of the kind "game".
     pub game: bool,
     /// The rules that put its activities here, by id; none for alias time.
@@ -55,6 +60,7 @@ struct Found {
     page: Option<(String, Option<String>)>,
     ms: i64,
     game: bool,
+    level: Productivity,
 }
 
 fn read(r: &Row<'_>) -> rusqlite::Result<Found> {
@@ -87,6 +93,10 @@ fn read(r: &Row<'_>) -> rusqlite::Result<Found> {
         page: page.then(|| (title.unwrap_or_default(), url)),
         ms: r.get::<_, Option<i64>>(10)?.unwrap_or(0),
         game: matches!(kind, EntryKind::App) && r.get(11)?,
+        level: r
+            .get::<_, Option<i64>>(12)?
+            .and_then(Productivity::from_level)
+            .unwrap_or_default(),
     })
 }
 
@@ -97,13 +107,16 @@ fn found(conn: &Connection, range: TimeRange) -> Result<Vec<Found>> {
                 t.text, al.name, c.private, \
                 CASE WHEN c.activity_id IS NULL THEN own.category_id \
                      ELSE ac.category_id END AS resolved, \
-                ac.rule_id, sum(c.dur), ifnull(a.kind = 'game', 0) \
+                ac.rule_id, sum(c.dur), ifnull(a.kind = 'game', 0), \
+                CASE WHEN c.activity_id IS NULL THEN oc.default_productivity \
+                     ELSE ac.productivity END AS level \
          FROM counted c {NAMED} \
          LEFT JOIN aliases own ON own.id = c.stored_alias_id \
          LEFT JOIN activity_categories ac ON ac.activity_id = c.activity_id \
+         LEFT JOIN categories oc ON oc.id = own.category_id \
          WHERE c.state != 'away' AND NOT c.nobody \
          GROUP BY c.app_id, c.site_id, c.url_id, c.title_id, c.alias_id, c.private, \
-                  resolved, ac.rule_id",
+                  resolved, ac.rule_id, level",
         counted(Layer::Main)
     );
     let rows = conn
@@ -125,6 +138,27 @@ fn add_page(pages: &mut Vec<Page>, title: String, url: Option<String>, ms: i64) 
     }
 }
 
+/// Adds one group of rows to its app or site.
+fn add(
+    entry: &mut Entry,
+    ms: i64,
+    level: Productivity,
+    rule: Option<i64>,
+    page: Option<(String, Option<String>)>,
+) {
+    entry.ms += ms;
+    let private = entry.kind == EntryKind::Private;
+    if let Some(at) = entry.level_ms.get_mut(level as usize).filter(|_| !private) {
+        *at += ms;
+    }
+    if let Some(rule) = rule.filter(|r| !entry.rules.contains(r)) {
+        entry.rules.push(rule);
+    }
+    if let Some((title, url)) = page {
+        add_page(&mut entry.pages, title, url, ms);
+    }
+}
+
 /// The used time of the `main` layer in `range` by category and app or site,
 /// the most time first.
 pub fn entries(conn: &Connection, range: TimeRange) -> Result<Vec<Entry>> {
@@ -140,17 +174,12 @@ pub fn entries(conn: &Connection, range: TimeRange) -> Result<Vec<Entry>> {
                 EntryKind::Alias | EntryKind::Private => String::new(),
             },
             ms: 0,
+            level_ms: [0; 5],
             game: f.game,
             rules: Vec::new(),
             pages: Vec::new(),
         });
-        entry.ms += f.ms;
-        if let Some(rule) = f.rule.filter(|r| !entry.rules.contains(r)) {
-            entry.rules.push(rule);
-        }
-        if let Some((title, url)) = f.page {
-            add_page(&mut entry.pages, title, url, f.ms);
-        }
+        add(entry, f.ms, f.level, f.rule, f.page);
     }
     let mut entries: Vec<Entry> = by_key.into_values().collect();
     for entry in &mut entries {

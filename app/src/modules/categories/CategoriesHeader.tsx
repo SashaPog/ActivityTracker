@@ -6,7 +6,11 @@ import { RangeContext } from "../../shell/RangeContext";
 import { RangePicker } from "../../shell/RangePicker";
 import { UndoButton } from "./UndoButton";
 
-export type Part = "overview" | "tree" | "rules" | "uncategorized";
+export type Part =
+  "overview" | "productivity" | "tree" | "rules" | "uncategorized";
+
+/** The parts that only look, and follow the dashboard's range. */
+const looking = (part: Part) => part === "overview" || part === "productivity";
 
 const EDIT_PARTS: [Part, string][] = [
   ["tree", "Tree"],
@@ -18,7 +22,7 @@ type TabsProps = { part: Part; onPart: (part: Part) => void };
 
 /** Which part of "Edit" is shown. */
 function EditTabs({ part, onPart }: TabsProps) {
-  if (part === "overview") return null;
+  if (looking(part)) return null;
   return (
     <div className="cats-subtabs">
       <div className="segmented" role="group" aria-label="Edit">
@@ -39,11 +43,12 @@ function EditTabs({ part, onPart }: TabsProps) {
   );
 }
 
-/** "Overview" or "Edit". */
+/** "Overview", "Productivity" or "Edit". */
 function Tabs({ part, onPart }: TabsProps) {
-  const editing = part !== "overview";
+  const editing = !looking(part);
   const tabs: [boolean, string, Part][] = [
-    [!editing, "Overview", "overview"],
+    [part === "overview", "Overview", "overview"],
+    [part === "productivity", "Productivity", "productivity"],
     [editing, "Edit categories and rules", "tree"],
   ];
   return (
@@ -74,8 +79,7 @@ export function CategoriesHeader(props: {
 }) {
   const { part, onPart, page, onUndone } = props;
   const shown = use(RangeContext);
-  // Only the overview follows the dashboard's range.
-  const range = part === "overview" ? shown : null;
+  const range = looking(part) ? shown : null;
   return (
     <>
       <header className="topbar">

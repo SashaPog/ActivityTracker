@@ -107,3 +107,8 @@
 .table-head .control svg {
   margin-inline-end: var(--space-2);
 }
+
+/* The last column stands at the end, so its heading does too. */
+.data-table th:last-child:not(:empty) {
+  text-align: end;
+}

@@ -6,6 +6,7 @@ import type { CategoriesPage } from "../../api";
 import { CategoriesHeader, type Part } from "./CategoriesHeader";
 import { CategoryDialogs, type Open } from "./CategoryDialogs";
 import { OverviewPart } from "./OverviewPart";
+import { ProductivityPart } from "./ProductivityPart";
 import { RulesList } from "./RulesList";
 import { RulesTest } from "./RulesTest";
 import { TreePart } from "./TreePart";
@@ -21,6 +22,7 @@ function PartView(props: {
   const { part, ...rest } = props;
   if (part === "overview")
     return <OverviewPart page={rest.page} show={rest.show} />;
+  if (part === "productivity") return <ProductivityPart page={rest.page} />;
   if (part === "tree") return <TreePart {...rest} />;
   if (part === "uncategorized")
     return <UncategorizedPart page={rest.page} show={rest.show} />;

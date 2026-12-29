@@ -91,3 +91,17 @@ fn the_search_finds_by_name_address_or_title_and_no_hidden_name() {
     .expect("hidden");
     assert!(found("edit").is_empty() && found("main.rs").is_empty());
 }
+
+#[test]
+fn the_entries_of_a_level_add_up_to_its_time() {
+    let conn = db();
+    let got = entries(&conn, ALL).expect("entries");
+    for (level, &ms) in shares(&conn, ALL)
+        .expect("shares")
+        .levels
+        .iter()
+        .enumerate()
+    {
+        assert_eq!(got.iter().map(|e| e.level_ms[level]).sum::<i64>(), ms);
+    }
+}

@@ -84,6 +84,8 @@ function entry(state: State, group: Cut[]): CategoryEntry {
     name: who.name ?? "Private time",
     value: who.value,
     ms: used(group),
+    level_ms:
+      who.kind === "private" ? [0, 0, 0, 0, 0] : levelTimes(state, group),
     game: who.block === "games",
     rules: sorted?.rules ?? [],
     pages: who.kind === "site" ? pages(group) : [],

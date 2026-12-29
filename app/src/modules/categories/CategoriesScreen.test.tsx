@@ -156,6 +156,7 @@ describe("CategoriesScreen", () => {
         value: "example.com",
         ms: 60_000,
         rules: [],
+        level_ms: [0, 0, 0, 0, 0],
         pages: [],
       },
     ]);
@@ -187,6 +188,7 @@ describe("CategoriesScreen", () => {
       category: null,
       ms: 60_000,
       rules: [],
+      level_ms: [0, 0, 0, 0, 0],
       pages: [],
       game: false,
     };

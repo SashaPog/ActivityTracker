@@ -29,6 +29,7 @@ const page = {
   ],
   game: false,
   rules: [],
+  level_ms: [0, 0, 0, 0, 0],
 } as unknown as CategoriesPage;
 const day = {
   categories: [{ id: 7, total_ms: 60_000, own_ms: 0 }],
@@ -52,6 +53,7 @@ const overview: CategoriesOverview = {
       ms: 60_000,
       game: false,
       rules: [],
+      level_ms: [0, 0, 0, 0, 0],
       pages: [],
     },
   ],

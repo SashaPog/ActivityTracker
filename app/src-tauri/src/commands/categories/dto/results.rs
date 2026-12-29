@@ -100,6 +100,9 @@ pub struct EntryDto {
     pub value: String,
     #[cfg_attr(test, ts(type = "number"))]
     pub ms: i64,
+    /// Its time at each productivity level, "Focus work" first.
+    #[cfg_attr(test, ts(type = "number[]"))]
+    pub level_ms: [i64; 5],
     /// An app that is a game.
     pub game: bool,
     #[cfg_attr(test, ts(type = "number[]"))]
@@ -120,6 +123,7 @@ impl From<&Entry> for EntryDto {
             name: e.name.clone(),
             value: e.value.clone(),
             ms: e.ms,
+            level_ms: e.level_ms,
             game: e.game,
             rules: e.rules.clone(),
             pages: pages.collect(),

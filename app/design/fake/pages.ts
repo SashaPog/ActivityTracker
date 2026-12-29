@@ -159,7 +159,7 @@ function switches(state: State, a: Args<"stats_switches">) {
           label: day,
           count: switchesIn(cut(state, resolve({ kind: "day", day }))),
         }));
-  return { total, per_hour: hours ? total / hours : 0, by };
+  return { total, per_hour: Math.round(total / Math.max(hours, 1)), by };
 }
 
 /** Average used time: Monday first, then by hour of the clock. */

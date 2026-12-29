@@ -88,12 +88,23 @@ function privacyRules(): PrivacyRule[] {
     alias: null,
     record_duration: true,
   }));
-  return [...known, ...more];
+  const ignored = Array.from({ length: 18 }, (_, i) => ({
+    id: PRIVATE.length + more.length + i + 1,
+    match_type: "app" as const,
+    pattern: `vault${String(i + 1)}.exe`,
+    level: "ignore" as const,
+    alias: null,
+    record_duration: i % 3 !== 0,
+  }));
+  return [...known, ...more, ...ignored];
 }
 
 export function startState(world: World, now: number): State {
   const rules = startRules(world);
-  const aliasNames = ["Banking", "Reading", "Health", "Family", "Side job"];
+  const aliasNames = [
+    ...["Banking", "Reading", "Health", "Family", "Side job"],
+    ...Array.from({ length: 27 }, (_, i) => `Project ${String(i + 1)}`),
+  ];
   return {
     world,
     now,

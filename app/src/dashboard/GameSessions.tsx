@@ -10,29 +10,26 @@ import { DETAIL_PAGE } from "./detail";
 import { CardError, useDashboardView } from "./DashboardView";
 import { localTime } from "./strip";
 import { useRangeQuery } from "./useRangeQuery";
+import "../shell/table.css";
 
-/** When, how long it was open, and what of that was not played. */
+/** A state's time; a dash where there was none. */
+const part = (ms: number) => (ms > 0 ? formatDuration(ms) : "—");
+
+/** When, what of it was played or not, and how long it was open. */
 function Row({ session, dated }: { session: GameSession; dated: boolean }) {
   const { run, active_ms, passive_ms, afk_ms } = session;
   const day = new Date(run.start_ms).toLocaleDateString("sv");
-  const parts = [
-    `played ${formatDuration(active_ms)}`,
-    passive_ms > 0 ? `passive ${formatDuration(passive_ms)}` : null,
-    afk_ms > 0 ? `AFK ${formatDuration(afk_ms)}` : null,
-  ].filter(Boolean);
   return (
-    <li>
-      <div className="top-row">
-        <span className="top-name">
-          {dated && `${rangeLabel(day, "day")}, `}
-          {localTime(run.start_ms)}–{localTime(run.end_ms)}
-          <span className="detail-afk"> · {parts.join(" · ")}</span>
-        </span>
-        <span className="top-time">
-          {formatDuration(run.end_ms - run.start_ms)}
-        </span>
-      </div>
-    </li>
+    <tr>
+      {dated && <td>{rangeLabel(day, "day")}</td>}
+      <td>
+        {localTime(run.start_ms)}–{localTime(run.end_ms)}
+      </td>
+      <td>{part(active_ms)}</td>
+      <td>{part(passive_ms)}</td>
+      <td>{part(afk_ms)}</td>
+      <td>{formatDuration(run.end_ms - run.start_ms)}</td>
+    </tr>
   );
 }
 
@@ -46,12 +43,25 @@ export function SessionRows(props: {
   sessions: GameSession[];
   dated: boolean;
 }) {
+  const { name, sessions, dated } = props;
   return (
-    <ul className="top-list" aria-label={`Sessions of ${props.name}`}>
-      {props.sessions.map((s) => (
-        <Row key={s.run.start_ms} session={s} dated={props.dated} />
-      ))}
-    </ul>
+    <table className="data-table sessions" aria-label={`Sessions of ${name}`}>
+      <thead>
+        <tr>
+          {dated && <th>Day</th>}
+          <th>Time</th>
+          <th>Played</th>
+          <th>Passive</th>
+          <th>AFK</th>
+          <th>Open</th>
+        </tr>
+      </thead>
+      <tbody>
+        {sessions.map((s) => (
+          <Row key={s.run.start_ms} session={s} dated={dated} />
+        ))}
+      </tbody>
+    </table>
   );
 }
 

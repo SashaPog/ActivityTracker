@@ -174,6 +174,10 @@ export type CategoryEntry = { kind: EntryKind, category: number | null, name: st
  */
 value: string, ms: number, 
 /**
+ * Its time at each productivity level, "Focus work" first.
+ */
+level_ms: number[], 
+/**
  * An app that is a game.
  */
 game: boolean, rules: number[], pages: Array<CategoryPage>, };

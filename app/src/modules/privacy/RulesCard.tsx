@@ -1,15 +1,14 @@
-import { useState } from "react";
 import type { PrivacyRule } from "../../api";
 import { IconButton } from "../../shell/IconButton";
 import { icons } from "../../shell/icons";
-import { holds, limited } from "../../shell/lists";
-import { Choice, SearchBox } from "../../shell/ListTools";
+import { limited } from "../../shell/lists";
 import { MoreList } from "../../shell/MoreList";
 import { Tag } from "../../shell/Tag";
 import { letterTile } from "../../site/badge";
 import { SiteTile } from "../../site/SiteTile";
-import { LEVEL_LABELS, LEVELS, neverRecorded, TYPE_LABELS } from "./rules";
-import { FIRST, ShortList } from "./ShortList";
+import { LEVEL_LABELS, neverRecorded, TYPE_LABELS } from "./rules";
+import { useRuleFilter } from "./RuleFilters";
+import { FIRST, ShortList } from "../../shell/ShortList";
 import { TestBox } from "./TestBox";
 
 export interface RuleActions {
@@ -83,36 +82,15 @@ function Table({
   );
 }
 
-/** All the rules, in their window: by text and by level. */
+/** All the rules, in their window: by text, match and level. */
 function Browser({
   rules,
   ...actions
 }: RuleActions & { rules: PrivacyRule[] }) {
-  const [text, setText] = useState("");
-  const [level, setLevel] = useState("");
-  const found = rules.filter(
-    (r) =>
-      (level === "" || r.level === level) && holds(text, r.pattern, r.alias),
-  );
+  const { found, bar } = useRuleFilter(rules);
   return (
     <>
-      <div className="list-tools">
-        <SearchBox
-          label="Search the rules"
-          placeholder="Search by pattern or name"
-          value={text}
-          onChange={setText}
-        />
-        <Choice
-          label="Level"
-          value={level}
-          options={[
-            ["", "any"],
-            ...LEVELS.map((l) => [l, LEVEL_LABELS[l]] as const),
-          ]}
-          onChange={setLevel}
-        />
-      </div>
+      {bar}
       <Table rules={found} {...actions} />
     </>
   );
@@ -140,25 +118,32 @@ export function RulesCard(
   props: RuleActions & { rules: PrivacyRule[]; onAdd: () => void },
 ) {
   const { rules, onAdd, onEdit, onDelete } = props;
-  const shown = rules.filter((r) => !neverRecorded(r));
+  const all = rules.filter((r) => !neverRecorded(r));
+  const { found, bar } = useRuleFilter(all);
   return (
     <section className="card settings-card" aria-label="Rules">
       <Head onAdd={onAdd} />
       <TestBox />
-      {shown.length === 0 && <p className="settings-note">No rules yet.</p>}
-      {shown.length > 0 && (
-        <Table
-          rules={limited(shown, FIRST)}
-          onEdit={onEdit}
-          onDelete={onDelete}
-        />
+      {all.length === 0 && <p className="settings-note">No rules yet.</p>}
+      {all.length > 0 && (
+        <>
+          {bar}
+          <Table
+            rules={limited(found, FIRST)}
+            onEdit={onEdit}
+            onDelete={onDelete}
+          />
+        </>
       )}
-      {shown.length > FIRST && (
+      {all.length > 0 && found.length === 0 && (
+        <p className="settings-note">Nothing matches.</p>
+      )}
+      {found.length > FIRST && (
         <MoreList
-          label={`All ${String(shown.length)} rules: search and filter`}
+          label={`All ${String(found.length)} rules`}
           title="Privacy rules"
         >
-          <Browser rules={shown} onEdit={onEdit} onDelete={onDelete} />
+          <Browser rules={all} onEdit={onEdit} onDelete={onDelete} />
         </MoreList>
       )}
     </section>

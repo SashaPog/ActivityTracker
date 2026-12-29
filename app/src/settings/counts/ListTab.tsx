@@ -42,9 +42,10 @@ export function ListTab(props: Props) {
           title={title}
           head={[PARTS[part].means[list], ""]}
           short={SHORT}
-          rows={rows.map((e) => (
-            <Row key={`${e.kind}-${String(e.id)}`} entry={e} {...props} />
-          ))}
+          rows={rows.map((e) => ({
+            name: e.name,
+            row: <Row key={`${e.kind}-${String(e.id)}`} entry={e} {...props} />,
+          }))}
         />
       )}
     </section>

@@ -1,7 +1,7 @@
 import { useState, type ReactNode } from "react";
-import { holds } from "../../shell/lists";
-import { SearchBox } from "../../shell/ListTools";
-import { MoreList } from "../../shell/MoreList";
+import { holds } from "./lists";
+import { SearchBox } from "./ListTools";
+import { MoreList } from "./MoreList";
 
 /** How many of a list stand on the page; the rest are in a window. */
 export const FIRST = 5;

@@ -332,3 +332,54 @@
 .block-menu button[aria-pressed="true"] {
   color: var(--accent);
 }
+
+/* How much was played stands in a column of its own, so the times before it
+   line up. */
+.detail-played {
+  display: inline-block;
+  min-width: 11em;
+  text-align: end;
+}
+
+/* What an opened row holds: a panel of its own, one line per entry, the bars
+   and the times in columns. */
+.detail-children {
+  padding: var(--space-3);
+  border-radius: var(--radius-control);
+  background: var(--bg);
+}
+
+.detail-children .top-list li {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 30% 7em;
+  align-items: center;
+  gap: var(--space-4);
+  padding: var(--space-1) var(--space-2);
+  border-radius: var(--radius-row);
+}
+
+.detail-children .top-list li:hover {
+  background: var(--hover);
+}
+
+.detail-children .top-list .top-row {
+  display: contents;
+}
+
+.detail-children .top-list .top-name {
+  grid-area: 1 / 1;
+}
+
+.detail-children .top-list .top-time {
+  grid-area: 1 / 3;
+  text-align: end;
+}
+
+.detail-children .top-list .top-bar {
+  grid-area: 1 / 2;
+  margin: 0;
+}
+
+.detail-children .sessions {
+  font-variant-numeric: tabular-nums;
+}

@@ -45,7 +45,10 @@ describe("Detailed cards", () => {
       </DashboardViewProvider>,
     );
     await screen.findByText("Programming");
-    await screen.findByText(/played 20\smin .* AFK 10\smin/);
+    const table = await screen.findByRole("table", {
+      name: "Sessions of Stardew Valley",
+    });
+    expect(table.textContent).toMatch(/20\smin.*10\smin.*30\smin/);
     expect(mocks.statsHeatmap).not.toHaveBeenCalled();
   });
 });

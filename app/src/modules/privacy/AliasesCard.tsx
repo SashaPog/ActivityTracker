@@ -3,7 +3,7 @@ import { useSave } from "../../settings/pageState";
 import { IconButton } from "../../shell/IconButton";
 import { icons } from "../../shell/icons";
 import { AliasCategory, useAliasCategories } from "./AliasCategory";
-import { ShortList } from "./ShortList";
+import { ShortList } from "../../shell/ShortList";
 
 /** One alias: its name is changed in place. */
 function AliasRow(props: {

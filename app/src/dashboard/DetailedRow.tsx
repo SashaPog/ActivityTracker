@@ -118,9 +118,8 @@ function RowTime({ block, entry }: { block: Block; entry: TopEntry }) {
     <span className="top-time">
       {fmt(entry.used_ms, seconds)}
       {block === "games" && !only && (
-        <span className="detail-afk">
-          {" "}
-          · played {fmt(entry.active_ms, seconds)}
+        <span className="detail-afk detail-played">
+          played {fmt(entry.active_ms, seconds)}
         </span>
       )}
     </span>

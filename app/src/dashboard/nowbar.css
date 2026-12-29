@@ -101,3 +101,11 @@
 .trouble-error {
   color: var(--danger);
 }
+
+/* In the page (a narrow window) it stays at the top while that scrolls. */
+.dash.classic > .now-bar,
+.ledger-body > .now-bar {
+  position: sticky;
+  z-index: 2;
+  top: 0;
+}

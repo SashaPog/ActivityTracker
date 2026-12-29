@@ -10,6 +10,7 @@ const entry = (kind: CategoryEntry["kind"], value: string): CategoryEntry => ({
   ms: 1,
   game: false,
   rules: [],
+  level_ms: [0, 0, 0, 0, 0],
   pages: [],
 });
 

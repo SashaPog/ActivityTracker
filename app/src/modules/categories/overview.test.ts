@@ -48,6 +48,7 @@ const entry = (
   ms,
   game: false,
   rules: [],
+  level_ms: [0, 0, 0, 0, 0],
   pages: [],
 });
 const overview = {

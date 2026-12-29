@@ -21,8 +21,8 @@ const played = {
 const names = (rows: PlayedRow[]) => rows.map((r) => r.name);
 
 describe("playedRows", () => {
-  it("splits a day's stretches by kind, and groups them by source", () => {
-    expect(names(playedRows(played, "order", true))).toEqual(["a", "b"]);
+  it("lists a day's stretches newest first, by kind, or by source", () => {
+    expect(names(playedRows(played, "order", true))).toEqual(["b", "a"]);
     expect(names(playedRows(played, "listening", true))).toEqual(["b"]);
     expect(names(playedRows(played, "grouped", true))).toEqual(["c", "d"]);
   });

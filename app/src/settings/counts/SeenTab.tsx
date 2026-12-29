@@ -35,9 +35,16 @@ export function SeenTab({ part, counts, save }: Props) {
             title={title}
             head={["Name", column, ""]}
             short={SHORT}
-            rows={rows.map((s) => (
-              <SeenRow key={s.entry.id} seen={s} {...{ part, counts, save }} />
-            ))}
+            rows={rows.map((s) => ({
+              name: s.entry.name,
+              row: (
+                <SeenRow
+                  key={s.entry.id}
+                  seen={s}
+                  {...{ part, counts, save }}
+                />
+              ),
+            }))}
           />
         </section>
       ))}

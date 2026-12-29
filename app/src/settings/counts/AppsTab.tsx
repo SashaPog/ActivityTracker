@@ -80,9 +80,10 @@ export function AppsTab() {
           title="Apps and games"
           head={["Name", "Kind", "Idle after, s", "Passive when"]}
           short={SHORT}
-          rows={found.map((a) => (
-            <Row key={a.id} app={a} save={saveRule} />
-          ))}
+          rows={found.map((a) => ({
+            name: a.name,
+            row: <Row key={a.id} app={a} save={saveRule} />,
+          }))}
         />
       )}
       {error && <p className="error">{error}</p>}

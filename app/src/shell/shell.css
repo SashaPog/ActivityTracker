@@ -184,6 +184,8 @@
 }
 
 .topbar-title {
+  /* As wide as the longest title, so the buttons beside it stand still. */
+  min-width: 22em;
   display: flex;
   flex-direction: column;
   gap: var(--space-1);

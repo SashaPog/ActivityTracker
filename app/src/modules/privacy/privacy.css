@@ -136,3 +136,11 @@
   border-color: var(--accent);
   background: var(--picked);
 }
+
+/* Name, category and the bin on one line. */
+.privacy-list li:has(.privacy-alias) {
+  display: grid;
+  grid-template-columns: minmax(8em, 1fr) minmax(0, 2fr) auto;
+  align-items: center;
+  gap: var(--space-3);
+}

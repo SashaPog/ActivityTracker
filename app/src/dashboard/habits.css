@@ -220,3 +220,25 @@
   margin: 0;
   font-size: var(--font-size-label);
 }
+
+/* Every row of a list shows which one the mouse is on, and its times stand
+   in columns. */
+.habit-list li {
+  padding: var(--space-1) var(--space-2);
+  border-radius: var(--radius-row);
+}
+
+.habit-list li:hover {
+  background: var(--hover);
+}
+
+.habit-list .habit-when {
+  min-width: 14em;
+  font-variant-numeric: tabular-nums;
+}
+
+.habit-list .habit-when + span {
+  min-width: 6em;
+  font-variant-numeric: tabular-nums;
+  text-align: end;
+}

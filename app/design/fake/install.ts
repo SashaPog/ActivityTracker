@@ -1,3 +1,5 @@
+import { emit } from "@tauri-apps/api/event";
+import { LIVE_EVENT } from "../../src/api/generated";
 import { mockIPC, mockWindows } from "@tauri-apps/api/mocks";
 import type { Commands, Live } from "../../src/api/generated";
 import { makeWorld } from "../data/world";
@@ -15,7 +17,7 @@ let paused = false;
 
 const live = (state: State): Live => ({
   settled_ms: state.now,
-  now_ms: state.now,
+  now_ms: Date.now(),
   days: [],
   now: {
     label: { type: "app", name: "Visual Studio Code" },
@@ -79,4 +81,6 @@ export function installFake(window_: string, empty: boolean) {
     },
     { shouldMockEvents: true },
   );
+  // As the app does: without new events "Now" would be forgotten in seconds.
+  setInterval(() => void emit(LIVE_EVENT, live(state)), 2000);
 }

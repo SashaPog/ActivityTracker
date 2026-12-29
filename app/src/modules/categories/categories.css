@@ -84,6 +84,10 @@ input.cats-name {
 }
 
 /* A name that does not fit is cut with "…", never broken inside a word. */
+.cats-levels {
+  grid-template-columns: repeat(auto-fit, minmax(170px, 1fr));
+}
+
 .cats-card .cats-row {
   flex-wrap: nowrap;
   padding: 0;
