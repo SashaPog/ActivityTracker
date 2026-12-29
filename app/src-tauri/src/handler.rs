@@ -37,7 +37,6 @@ fn categories() -> impl Fn(Invoke<Wry>) -> bool + Send + Sync + 'static {
         commands::categories::categories_overview,
         commands::categories::categories_search,
         commands::categories::categories_uncategorized,
-        commands::categories::categories_test,
     ]
 }
 
@@ -87,7 +86,6 @@ fn core() -> impl Fn(Invoke<Wry>) -> bool + Send + Sync + 'static {
         commands::privacy::privacy_add,
         commands::privacy::privacy_update,
         commands::privacy::privacy_delete,
-        commands::privacy::privacy_test,
         commands::privacy::privacy_search,
         commands::privacy::privacy_covers,
         commands::privacy::alias_rename,

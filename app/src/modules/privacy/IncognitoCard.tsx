@@ -7,7 +7,7 @@ const MODES: readonly (readonly [Mode, string, string])[] = [
   [
     "time_only",
     "Time only",
-    "Counted as “Private browsing”: no site, title or address.",
+    "Counted as “Private time”: no site, title or address.",
   ],
   ["not_tracked", "Not tracked", "Nothing is recorded; the time is a gap."],
 ];

@@ -18,7 +18,6 @@ mod screen;
 pub use past::{PastChange, change_past};
 pub use screen::{
     Found, RuleInput, checked_rule, covered_ms, delete_alias, rename_alias, search_history,
-    test_rules,
 };
 
 /// Every rule, in the order of precedence.

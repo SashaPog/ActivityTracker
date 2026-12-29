@@ -6,7 +6,7 @@ use std::collections::HashMap;
 use rusqlite::{Connection, OptionalExtension, params};
 use tracker_base::error::Error;
 use tracker_base::model::{AliasId, RuleId};
-use tracker_base::privacy::{Level, MatchType, Rule, Subject, normalize_pattern};
+use tracker_base::privacy::{Level, MatchType, Rule, normalize_pattern};
 use tracker_base::web::url::QueryAllowlist;
 
 use super::{NewRule, alias_id, privacy_rules, stored_activities};
@@ -72,25 +72,6 @@ pub fn checked_rule(conn: &Connection, input: &RuleInput, of: Option<RuleId>) ->
         alias,
         record_duration: input.level == Level::Ignore && input.record_duration,
     })
-}
-
-/// The rules that match `typed`, taken as an app, a title and an address at
-/// once, the winner first.
-pub fn test_rules(conn: &Connection, typed: &str) -> Result<Vec<Rule>> {
-    let allow = allowlist(conn)?;
-    let typed = typed.trim();
-    let page = |t: MatchType| normalize_pattern(t, typed, &allow).ok();
-    let subject = Subject {
-        exe: page(MatchType::App).unwrap_or_default(),
-        title: typed.to_owned(),
-        host: page(MatchType::Domain),
-        url: page(MatchType::Url),
-    };
-    Ok(privacy_rules(conn)?
-        .matching(&subject)
-        .into_iter()
-        .cloned()
-        .collect())
 }
 
 /// Something recorded that a rule could be about.

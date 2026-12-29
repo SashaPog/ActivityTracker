@@ -51,7 +51,7 @@ Its **action** sets a category, a productivity, or both. No time or weekday cond
 **Category** = the category of the first rule in that order that sets one; none → **Uncategorized**.
 **Productivity** = the productivity of the first rule that sets one, **if it comes before or is the category's rule**; otherwise the category's default; Uncategorized → Neutral. So a broad rule ("`chrome.exe` → Distracting") does not override a narrower category rule ("`github.com` → Programming", default Focus work), and a narrow one does ("`youtube.com/@mitocw` → Focus work" on top of "`youtube.com` → Video").
 
-The result names the winning rule and all other rules that matched; the rule test box (§9.5) shows them.
+The result names the winning rule and all other rules that matched.
 
 **The system rule** "app kind = game → Games" is a seed rule like the others (condition `app_kind`, the weakest). The user can change its target or turn it off; any rule of theirs that matches beats it.
 
@@ -116,7 +116,7 @@ The genre YouTube gives a video (its category: "Music", "Gaming", "Education", �
 - **Validation.** In the app, the genre is trimmed and dropped if empty or longer than 64 characters.
 - **Storage.** The genre belongs to the video, not to the visit: it is stored on the normalized URL (`urls.genre_id`, latest value wins), not in the segment or activity key. A genre that arrives a moment late does not split the segment; it recomputes the category of that URL's activities (§5.3.3).
 - **Category rules.** Condition `genre`, pattern = genre name, case-insensitive exact match, applied only when the URL has a genre. The order is in §5.3.2.
-- **Language.** If YouTube reports localized category names, rules match whatever text is stored. The rule test box (§9.5) shows a URL's stored genre, so users can see the exact text.
+- **Language.** If YouTube reports localized category names, rules match whatever text is stored.
 
 ### 9.5 Categories screen
 
@@ -128,7 +128,7 @@ Three parts (owner, Dec 22 and 29): **Overview** (opens first) shows where the t
 - **Long lists** (owner, Dec 28): a category and each of its sub-categories say how many apps, games, sites and aliases they hold, show the five with the most time, and open the rest in a window with a tab per kind (only those it has) and a search. Rules are filtered by text, "When" and category, Uncategorized by text, kind and least time; both say how many are shown (10 at first, up to all). In Privacy the rules, the aliases and the apps never recorded show five, the rest in a window with a search (the rules also by level).
 - **Search in the rule dialog:** the user need not know an exe name or a rule type. Typing "tel" lists the recorded apps and sites that match by name, exe, address or page title, most time first, at most 8, with their time and present category; a site is one row that opens to its pages. A pick fills in the condition and the pattern (app → `app`, site → `domain`, page → `url_prefix`). Something not recorded yet can be used as typed. Only the local history is searched; there is no built-in list of apps or sites, and no category is proposed. Hidden names (§6.3) are not found without the PIN. The dialog also shows what the pattern covers now. A new rule with the same condition, pattern and title as an old one replaces it.
 - **Tree:** each row shows its level and its time this week; "⋯" adds inside, edits or deletes. Add, rename, move (drag), color, default productivity; delete, with the dialog of §5.3.5. The five productivity levels can be renamed here.
-- **Rules:** a list with condition, pattern, "title contains", action and rank; an editor; "Move this rule up" where rules conflict. A **test box**: type an app, an address or a title, and it shows the winning rule, the other matches and the URL's stored genre. Hidden titles and URLs (§6.3) are not shown in it without the PIN.
+- **Rules:** a list, the newest first, with condition, pattern, "title contains", action and rank; an editor; "Move this rule up" where rules conflict. (A test box was removed in 7.12.8; owner, Dec 29.)
 - **Preview before saving** (old → new, in hours) and **Undo** after it (§5.3.3); "Undo last change" first says when the change was made and which rules go, come back or are set back (owner, Dec 28), with a progress indicator while the table is recomputed.
 - **Uncategorized:** activities without a category, most time first; assign one or several at once (each assignment makes a rule, as dragging does).
 - **Drag and drop** of an app, a site or a page from a list onto a category makes a rule: an app → `app`; a site → `domain` (with its subdomains); a page → `url_prefix` of the exact URL. A short dialog after the drop shows the rule and lets the user change it before saving.

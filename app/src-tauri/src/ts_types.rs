@@ -13,9 +13,7 @@ use crate::autostart::AutostartDto;
 use crate::browser::BrowserStatusDto;
 use tracker_stats::Block;
 
-use crate::commands::categories::{
-    CategoriesDto, ChangeArg, EntryDto, OverviewDto, PreviewDto, RuleTestDto,
-};
+use crate::commands::categories::{CategoriesDto, ChangeArg, EntryDto, OverviewDto, PreviewDto};
 use crate::commands::data::DataInfoDto;
 use crate::commands::habits::{FocusDto, HeatmapDto, PlayedDto, SessionsDto, SwitchesDto};
 use crate::commands::pin::PinStatusDto;
@@ -155,7 +153,7 @@ fn generate() -> String {
         DetailQuery, RangeArg, StripsDto, SummaryDto, TopDto, TopKeyDto, TopQuery, RailDto, DaysDto,
         TrackingStatusDto, PinStatusDto,
         PrivacyDto, RuleRequestDto, RuleArg, RuleDto, AliasDto, FoundDto, MatchType, Level,
-        crate::widget::Today, tracker_reports::Report, FocusDto, HeatmapDto, PlayedDto, SessionsDto, SwitchesDto, TimelineDto, CategoriesDto, ChangeArg, EntryDto, OverviewDto, PreviewDto, RuleTestDto,
+        crate::widget::Today, tracker_reports::Report, FocusDto, HeatmapDto, PlayedDto, SessionsDto, SwitchesDto, TimelineDto, CategoriesDto, ChangeArg, EntryDto, OverviewDto, PreviewDto,
         crate::commands::counts::CountsDto, crate::commands::counts::PartArg,
         crate::commands::counts::ListedArg,
     );

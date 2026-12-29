@@ -109,7 +109,7 @@ const ORDER: CategoryRule["match_type"][] = [
   "app_kind",
 ];
 
-export function matching(state: State, t: Thing): CategoryRule[] {
+function matching(state: State, t: Thing): CategoryRule[] {
   return ORDER.flatMap((type) =>
     state.rules.filter(
       (r) =>

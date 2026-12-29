@@ -10,7 +10,6 @@ const mocks = vi.hoisted(() => ({
   categoriesPreview: vi.fn(),
   categoriesLevels: vi.fn(),
   categoriesSearch: vi.fn(),
-  categoriesTest: vi.fn(),
   categoriesUncategorized: vi.fn(),
 }));
 vi.mock("../../api", async (importActual) => ({
@@ -114,37 +113,6 @@ describe("CategoriesScreen", () => {
       "Personal",
       "Distracting",
     ]);
-  });
-
-  it("shows the winner of a test and the other matches", async () => {
-    const rule = {
-      rank: 0,
-      title_contains: null,
-      category: 2,
-      productivity: null,
-      enabled: true,
-    };
-    mocks.categoriesGet.mockResolvedValue({
-      ...page,
-      rules: [
-        { ...rule, id: 1, match_type: "app", pattern: "code.exe" },
-        { ...rule, id: 2, match_type: "title", pattern: "docs" },
-      ],
-    });
-    mocks.categoriesTest.mockResolvedValue({
-      category: 2,
-      productivity: 0,
-      winner: 2,
-      others: [1],
-    });
-    render(<CategoriesScreen />);
-    await openEdit();
-    fireEvent.click(await screen.findByText("Rules", { selector: "button" }));
-    fireEvent.change(screen.getByRole("searchbox", { name: "Test a rule" }), {
-      target: { value: "docs" },
-    });
-    await screen.findByText("Programming · Focus work");
-    screen.getByText("Also matches:");
   });
 
   it("fills a new rule from the history and shows what it moves", async () => {

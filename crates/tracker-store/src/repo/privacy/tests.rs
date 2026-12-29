@@ -254,10 +254,6 @@ fn a_typed_rule_is_checked_and_stored_in_the_form_it_is_matched_in() {
     }
     let hidden = input(MatchType::App, "a.exe", Level::Hidden, Some(""));
     assert_eq!(checked_rule(&conn, &hidden, None).expect("ok").alias, None);
-
-    let winners = test_rules(&conn, "reddit.com/r/cats").expect("test");
-    assert_eq!(winners.iter().map(|r| r.id).collect::<Vec<_>>(), [id]);
-    assert!(test_rules(&conn, "docs.rs").expect("test").is_empty());
 }
 
 #[test]

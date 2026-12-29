@@ -26,7 +26,7 @@ Making things more private never needs the PIN; revealing or loosening does. Pri
 
 Precedence is most specific first: `url` > `domain` (longest) > `title` > `app`. At equal specificity the more private level wins: `ignore` > `alias` > `hidden`, then the older rule. Title matching ignores case, also beyond ASCII.
 
-The order is fixed; there is no setting for it. To make the result clear, the rule form has a test box: type an address, a window title or an app, and it shows the winning rule and the other rules that match. A configurable order is an idea for later (`docs/IDEAS.md`).
+The order is fixed; there is no setting for it. A configurable order is an idea for later (`docs/IDEAS.md`).
 
 ### 6.3 What is stored per level
 
@@ -73,7 +73,7 @@ The order is fixed; there is no setting for it. To make the result clear, the ru
 ### 6.6 Other privacy controls
 
 - **Incognito / InPrivate**: the extension is `"incognito": "spanning"`, so the user can turn on "Allow in Incognito" in `chrome://extensions`. Then a focused incognito window is reported as `incognito` (never its URL, title or tab ids; incognito tabs are also left out of `audible` and the popup's URL). Any browser window no fresh report explains (§7.4 rule 4) is "No site data" **without its window title** (it may be an incognito page's). Settings → Tracking shows "Allow in Incognito on/off" per browser.
-  - The setting `privacy.incognito` chooses what an incognito report records: `time_only` (the default, as today: `app = browser`, no title, no URL, `private = 1`, labelled "Private browsing") or `not_tracked` (no segment; the time is a gap). There is no choice to track incognito windows in full. Private time comes **only** from that report.
+  - The setting `privacy.incognito` chooses what an incognito report records: `time_only` (the default, as today: `app = browser`, no title, no URL, `private = 1`, shown as "Private time") or `not_tracked` (no segment; the time is a gap). There is no choice to track incognito windows in full. Private time comes **only** from that report.
 - **No extension, or not connected**: a browser's window title is **never stored**, with or without privacy rules; only titles of confirmed tabs are (§7.4). The UI warns "Extension not connected: browser titles not recorded" (planned). Applies to the Chromium browsers of §7.4.
 - **Firefox**: until it is supported (task 8.11), no window title of Firefox or its forks (LibreWolf, Waterfox, Zen) is stored, private windows included; the app records "Firefox" only.
 - **Pause:** §4.5.
@@ -94,7 +94,7 @@ Privacy is part of the core, not a module: there is no switch (decided in 6.0). 
 
 Needs the PIN when one is set.
 
-- Rules table (type, pattern, level, alias, record duration), add/edit/delete, and the test box (§6.2).
+- Rules table (type, pattern, level, alias, record duration), add/edit/delete.
 - The rules can be searched by pattern or name and filtered by match and level, on the card and in its window.
 - The add-rule form has the same search in the recorded history as the category rules (§9.5): a pick fills in type and pattern (app, `domain`, or `url` for one page), and the form shows what it covers now. Without the PIN it finds no Hidden names.
 - "Also apply to past data" for a new Alias or Ignore rule (§6.3).

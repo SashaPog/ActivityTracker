@@ -2,6 +2,17 @@ import type { Category, TimelinePiece } from "../../api";
 import { STRIP_STATES } from "../../dashboard/strip";
 import { categoryLegend, type ColorBy } from "./pieces";
 
+/** The states, and what played behind if the day has any. */
+function stateLegend(pieces: TimelinePiece[]): [string, string][] {
+  const states = STRIP_STATES.map((s): [string, string] => [
+    s.label,
+    `var(--state-${s.state})`,
+  ]);
+  return pieces.some((p) => p.layer !== "main")
+    ? [...states, ["Background", "var(--state-background)"]]
+    : states;
+}
+
 /** What the colors of the strips mean; "No data" is the hatch. */
 export function Legend({
   by,
@@ -13,9 +24,7 @@ export function Legend({
   pieces: TimelinePiece[];
 }) {
   const items =
-    by === "state"
-      ? STRIP_STATES.map((s) => [s.label, `var(--state-${s.state})`] as const)
-      : categoryLegend(pieces, categories);
+    by === "state" ? stateLegend(pieces) : categoryLegend(pieces, categories);
   return (
     <ul className="tl-legend">
       {items.map(([label, color]) => (

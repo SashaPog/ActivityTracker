@@ -11,6 +11,10 @@
   color: var(--text);
 }
 
+.dialog:focus {
+  outline: none;
+}
+
 .dialog::backdrop {
   background: color-mix(in srgb, var(--bg) 75%, transparent);
 }

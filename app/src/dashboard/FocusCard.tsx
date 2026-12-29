@@ -4,7 +4,7 @@ import { icons } from "../shell/icons";
 import { MoreList } from "../shell/MoreList";
 import { DETAIL_PAGE } from "./detail";
 import { ColumnBars } from "./ColumnBars";
-import { barLabel } from "./counts";
+import { barLabel, rangeCounts } from "./counts";
 import { Facts } from "./Facts";
 import { CardError, useDashboardView } from "./DashboardView";
 import { localTime } from "./strip";
@@ -36,7 +36,7 @@ function Sessions({ runs, dated }: { runs: Run[]; dated: boolean }) {
   );
 }
 
-function Summary({ focus }: { focus: Focus }) {
+function Summary({ focus, days }: { focus: Focus; days: Focus["days"] }) {
   const longest = [...focus.sessions]
     .sort((a, b) => b.end_ms - b.start_ms - (a.end_ms - a.start_ms))
     .slice(0, LONGEST);
@@ -49,18 +49,19 @@ function Summary({ focus }: { focus: Focus }) {
           ["Longest", formatDuration(focus.longest_ms)],
         ]}
       />
-      <ColumnBars counts={focus.days} name="Sessions per day" />
+      <ColumnBars counts={days} name="Sessions per day" />
       <h3 className="habit-sub">Longest three</h3>
       <Sessions runs={longest} dated />
     </>
   );
 }
 
-function Body({ focus, day }: { focus: Focus; day: boolean }) {
+function Body({ focus }: { focus: Focus }) {
+  const { kind, day } = useDashboardView();
   if (focus.sessions.length === 0)
     return <p className="label">None in this period.</p>;
   const all = focus.sessions;
-  if (day)
+  if (kind === "day")
     return (
       <>
         <Sessions runs={all.slice(0, DETAIL_PAGE)} dated={false} />
@@ -74,7 +75,7 @@ function Body({ focus, day }: { focus: Focus; day: boolean }) {
         )}
       </>
     );
-  return <Summary focus={focus} />;
+  return <Summary focus={focus} days={rangeCounts(focus.days, kind, day)} />;
 }
 
 /** Long stretches on one thing (SPEC §8). */
@@ -99,7 +100,7 @@ export function FocusCard() {
         Time you stayed with one category for 25 minutes or more without a
         break. Going AFK ends it.
       </p>
-      <Body focus={value} day={kind === "day"} />
+      <Body focus={value} />
     </section>
   );
 }

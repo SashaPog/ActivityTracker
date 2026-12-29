@@ -40,6 +40,19 @@ export function rangeStart(day: DayKey, kind: RangeKind): DayKey {
   }
 }
 
+/** Every day of the range of `kind` containing `day`, in order. */
+export function rangeDays(day: DayKey, kind: RangeKind): DayKey[] {
+  const first = rangeStart(day, kind);
+  const days = [first];
+  for (
+    let next = shiftDay(first, "day", 1);
+    rangeStart(next, kind) === first;
+    next = shiftDay(next, "day", 1)
+  )
+    days.push(next);
+  return days;
+}
+
 /**
  * `day` moved by `delta` ranges of `kind`. Months keep the day of the month,
  * clamped to the month's length (31 Jan + 1 month → 28 Feb).

@@ -183,7 +183,7 @@ CREATE TABLE activity_categories (                        -- the categories' res
   activity_id  INTEGER PRIMARY KEY REFERENCES activities(id),
   category_id  INTEGER REFERENCES categories(id) ON DELETE SET NULL,   -- NULL = Uncategorized
   productivity INTEGER NOT NULL CHECK (productivity BETWEEN 0 AND 4),
-  rule_id      INTEGER                                    -- the winning rule, for the test box
+  rule_id      INTEGER                                    -- the winning rule
 );
 -- segments.category_id and segments.category_manual stay unused (NULL / 0): there are no manual fixes (§5.3.4).
 -- They are kept, not dropped: SQLite cannot drop a column with a foreign key without rebuilding segments.

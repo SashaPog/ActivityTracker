@@ -7,7 +7,6 @@ import {
   type MatchType,
   type PinStatus,
   type PrivacyPage,
-  type PrivacyRule,
   type RuleInput,
 } from "./generated";
 
@@ -34,11 +33,6 @@ export function privacyUpdate(id: number, rule: RuleInput): Promise<void> {
  */
 export function privacyDelete(id: number, restore: boolean): Promise<number> {
   return change("privacy_delete", { id, restore });
-}
-
-/** The rules that match `text`, the winner first. */
-export function privacyTest(text: string): Promise<PrivacyRule[]> {
-  return call("privacy_test", { text });
 }
 
 /** Recorded apps, sites and pages that hold `text`. */

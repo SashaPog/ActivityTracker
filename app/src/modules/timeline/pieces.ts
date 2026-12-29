@@ -10,6 +10,8 @@ export function colorOf(
   by: ColorBy,
   categories: Category[],
 ): string {
+  if (by === "state" && piece.layer !== "main")
+    return "var(--state-background)";
   if (by === "state" || piece.kind === "nobody")
     return `var(--state-${piece.state})`;
   if (piece.kind === "private") return "var(--state-desktop)";

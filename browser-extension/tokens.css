@@ -33,6 +33,7 @@
   --state-active: #6091ff;
   --state-passive: #2dd4bf;
   --state-afk: #f5a524;
+  --state-background: #ec79c4; /* what played behind, never passive */
   --state-away: #6e7585; /* 3:1 on the track */
   --state-desktop: #8a919e; /* no app in front (day strip) */
   --state-pending: rgb(

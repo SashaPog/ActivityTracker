@@ -1,6 +1,7 @@
 import { statsSwitches } from "../api";
 import { icons } from "../shell/icons";
 import { ColumnBars } from "./ColumnBars";
+import { rangeCounts } from "./counts";
 import { Facts } from "./Facts";
 import { CardError, useDashboardView } from "./DashboardView";
 import { useRangeQuery } from "./useRangeQuery";
@@ -8,7 +9,7 @@ import "./habits.css";
 
 /** How often the thing in front changed (SPEC §8). */
 export function SwitchesCard() {
-  const { kind } = useDashboardView();
+  const { kind, day } = useDashboardView();
   const { value, error } = useRangeQuery(statsSwitches);
   if (value === null) return <CardError error={error} />;
   return (
@@ -30,7 +31,7 @@ export function SwitchesCard() {
         ]}
       />
       <ColumnBars
-        counts={value.by}
+        counts={rangeCounts(value.by, kind, day)}
         name={kind === "day" ? "Switches per hour" : "Switches per day"}
       />
     </section>

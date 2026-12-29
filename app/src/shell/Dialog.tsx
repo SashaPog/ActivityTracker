@@ -29,12 +29,15 @@ export function Dialog(props: {
     // jsdom has no modal dialogs.
     if (typeof box.showModal === "function") box.showModal();
     else box.setAttribute("open", "");
-  }, []);
+    // A list's search box is not ringed before anyone asks for it.
+    if (wide) box.focus();
+  }, [wide]);
   return (
     <dialog
       ref={ref}
       className={wide ? "dialog wide" : "dialog"}
       aria-label={title}
+      tabIndex={wide ? -1 : undefined}
       onMouseDown={(e) => {
         pressedOutside.current = outside(e);
       }}

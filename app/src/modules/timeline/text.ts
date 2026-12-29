@@ -8,7 +8,9 @@ export const pieceName = (p: TimelinePiece) =>
 /** "Active · 09:00–09:20 · 20 min". */
 export function pieceTime(p: TimelinePiece): string {
   const times = `${localTime(p.start_ms)}–${localTime(p.end_ms)}`;
-  return `${STATE_LABELS[p.state]} · ${times} · ${formatDuration(p.end_ms - p.start_ms)}`;
+  // What played behind is not passive, whatever is stored with it.
+  const state = p.layer === "main" ? STATE_LABELS[p.state] : "Background";
+  return `${state} · ${times} · ${formatDuration(p.end_ms - p.start_ms)}`;
 }
 
 /** What a bar's tooltip says, a line each. */

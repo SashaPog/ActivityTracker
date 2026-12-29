@@ -62,8 +62,6 @@ export const privacyCommands = {
     state.privacy = state.privacy.filter((r) => r.id !== a.id);
     return a.restore ? 12 : 0;
   },
-  privacy_test: (state: State, a: Args<"privacy_test">) =>
-    state.privacy.filter((r) => a.text.includes(r.pattern)),
   privacy_search: search,
   privacy_covers: covers,
   privacy_take_request: () => null,

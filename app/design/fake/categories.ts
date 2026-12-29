@@ -11,7 +11,7 @@ import type {
 import { daysIn, resolve } from "../data/time";
 import type { State } from "./state";
 import { cut, grouped, used, type Cut } from "./sum";
-import { matching, sortedInto, type Thing } from "./who";
+import { sortedInto, type Thing } from "./who";
 
 type Args<K extends keyof Commands> = Commands[K]["args"];
 
@@ -283,33 +283,10 @@ function preview(state: State, a: Args<"categories_preview">) {
   };
 }
 
-function test(state: State, a: Args<"categories_test">) {
-  const text = a.text.replace(/^https?:\/\//, "");
-  const domain = text.split("/")[0] ?? text;
-  const app = state.world.catalog.apps.find(
-    (x) => x.exe === text.toLowerCase() || x.name === text,
-  );
-  const thing: Thing = {
-    app: app ?? state.world.catalog.apps[0],
-    site: app ? null : { domain, pages: [] },
-    page: { title: text, url: a.text },
-  };
-  const found = matching(state, thing);
-  const sorted = sortedInto(state, thing);
-  return {
-    category: sorted.category,
-    productivity: sorted.level,
-    winner: found[0]?.id ?? null,
-    others: found.slice(1).map((r) => r.id),
-    genre: domain === "youtube.com" ? "Music" : null,
-  };
-}
-
 export const categoryCommands = {
   categories_get: page,
   categories_overview: overview,
   categories_preview: preview,
-  categories_test: test,
   categories_uncategorized: (state: State) =>
     everything(state).filter(
       (e) => e.category === null && e.kind !== "private",

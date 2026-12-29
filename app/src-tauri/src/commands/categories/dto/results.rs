@@ -1,8 +1,8 @@
-//! What the preview, the overview and the test box return.
+//! What the preview and the overview return.
 
 use serde::Serialize;
 use tracker_base::model::CategoryId;
-use tracker_categories::{CategoryTime, Entry, EntryKind, Outcome, Preview, Productivity, Shares};
+use tracker_categories::{CategoryTime, Entry, EntryKind, Preview, Productivity, Shares};
 
 /// A category and a productivity level.
 #[derive(Debug, Clone, Serialize)]
@@ -213,34 +213,6 @@ impl OverviewDto {
             total_ms: shares.total_ms,
             entries: entries.iter().map(EntryDto::from).collect(),
             days: Vec::new(),
-        }
-    }
-}
-
-/// What the test box shows.
-#[derive(Debug, Clone, Serialize)]
-#[cfg_attr(test, derive(ts_rs::TS), ts(rename = "CategoryRuleTest"))]
-pub struct RuleTestDto {
-    #[cfg_attr(test, ts(type = "number | null"))]
-    pub category: Option<i64>,
-    #[cfg_attr(test, ts(type = "number"))]
-    pub productivity: i64,
-    #[cfg_attr(test, ts(type = "number | null"))]
-    pub winner: Option<i64>,
-    #[cfg_attr(test, ts(type = "number[]"))]
-    pub others: Vec<i64>,
-    /// Stored for the address typed (SPEC §7.6).
-    pub genre: Option<String>,
-}
-
-impl From<&Outcome> for RuleTestDto {
-    fn from(o: &Outcome) -> Self {
-        Self {
-            category: o.category.map(|c| c.0),
-            productivity: o.productivity.level(),
-            winner: o.winner,
-            others: o.others.clone(),
-            genre: None,
         }
     }
 }

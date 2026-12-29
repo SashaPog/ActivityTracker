@@ -212,15 +212,6 @@ export type CategoryRule = { id: number, rank: number, match_type: CategoryMatch
 export type CategoryRuleDraft = { id: number | null, match_type: CategoryMatch, pattern: string, title_contains: string | null, category: number | null, productivity: number | null, enabled: boolean, };
 
 /**
- * What the test box shows.
- */
-export type CategoryRuleTest = { category: number | null, productivity: number, winner: number | null, others: number[], 
-/**
- * Stored for the address typed (SPEC §7.6).
- */
-genre: string | null, };
-
-/**
  * A category and a productivity level.
  */
 export type CategorySide = { category: number | null, level: number, };
@@ -266,7 +257,6 @@ categories_alias: { args: { alias: number; category?: number | null }; result: v
 categories_overview: { args: { range: RangeArg }; result: CategoriesOverview };
 categories_search: { args: { text: string }; result: Array<CategoryEntry> };
 categories_uncategorized: { args: undefined; result: Array<CategoryEntry> };
-categories_test: { args: { text: string }; result: CategoryRuleTest };
 stats_timeline: { args: { range: RangeArg }; result: Timeline };
 stats_focus: { args: { range: RangeArg }; result: Focus };
 stats_switches: { args: { range: RangeArg }; result: Switches };
@@ -294,7 +284,6 @@ privacy_get: { args: undefined; result: PrivacyPage };
 privacy_add: { args: { rule: RuleInput; applyPast: boolean }; result: number };
 privacy_update: { args: { id: number; rule: RuleInput }; result: void };
 privacy_delete: { args: { id: number; restore: boolean }; result: number };
-privacy_test: { args: { text: string }; result: Array<PrivacyRule> };
 privacy_search: { args: { text: string }; result: Array<FoundInHistory> };
 privacy_covers: { args: { matchType: MatchType; pattern: string }; result: number };
 alias_rename: { args: { id: number; name: string }; result: void };

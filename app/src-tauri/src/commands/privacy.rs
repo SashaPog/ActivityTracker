@@ -197,19 +197,6 @@ pub async fn privacy_delete(app: AppHandle, id: i64, restore: bool) -> CmdResult
     .await
 }
 
-/// The test box: the rules that match `text`, the winner first.
-#[tauri::command]
-pub async fn privacy_test(app: AppHandle, text: String) -> CmdResult<Vec<RuleDto>> {
-    blocking(app, move |app| {
-        let tracker = app.state::<Tracker>();
-        let conn = tracker.stats_reader()?;
-        lock::require(app, &conn)?;
-        let rules = repo::test_rules(&conn, &text)?;
-        rule_dtos(&conn, rules.iter())
-    })
-    .await
-}
-
 /// The search of the add form; without the PIN it finds no Hidden names.
 #[tauri::command]
 pub async fn privacy_search(app: AppHandle, text: String) -> CmdResult<Vec<FoundDto>> {

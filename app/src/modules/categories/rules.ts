@@ -123,19 +123,20 @@ export interface RuleFilter {
   category: string;
 }
 
-/** The rules that pass; a category takes its sub-categories along. */
+/** The rules that pass, the newest first; a category takes its sub-categories along. */
 export function filterRules(
   page: CategoriesPage,
   filter: RuleFilter,
 ): CategoryRule[] {
   const { text, when, category } = filter;
   const wanted = category === "" ? null : family(page.categories, +category);
-  return page.rules.filter(
+  const passing = page.rules.filter(
     (r) =>
       (when === "" || r.match_type === when) &&
       (wanted === null || wanted.includes(r.category ?? -1)) &&
       holds(text, r.pattern, r.title_contains),
   );
+  return passing.sort((a, b) => b.id - a.id);
 }
 
 /** What the next "undo" does, a line for each rule. */

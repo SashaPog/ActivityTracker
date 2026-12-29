@@ -146,7 +146,6 @@ table! {
     async categories_overview(range: RangeArg) -> commands::categories::OverviewDto = commands::categories::categories_overview;
     async categories_search(text: String) -> Vec<commands::categories::EntryDto> = commands::categories::categories_search;
     async categories_uncategorized() -> Vec<commands::categories::EntryDto> = commands::categories::categories_uncategorized;
-    async categories_test(text: String) -> commands::categories::RuleTestDto = commands::categories::categories_test;
     async stats_timeline(range: RangeArg) -> commands::timeline::TimelineDto = commands::timeline::stats_timeline;
     async stats_focus(range: RangeArg) -> commands::habits::FocusDto = commands::habits::stats_focus;
     async stats_switches(range: RangeArg) -> commands::habits::SwitchesDto = commands::habits::stats_switches;
@@ -174,7 +173,6 @@ table! {
     async privacy_add(rule: commands::privacy::RuleArg, apply_past: bool) -> u32 = commands::privacy::privacy_add;
     async privacy_update(id: i64, rule: commands::privacy::RuleArg) -> () = commands::privacy::privacy_update;
     async privacy_delete(id: i64, restore: bool) -> u32 = commands::privacy::privacy_delete;
-    async privacy_test(text: String) -> Vec<commands::privacy::RuleDto> = commands::privacy::privacy_test;
     async privacy_search(text: String) -> Vec<commands::privacy::FoundDto> = commands::privacy::privacy_search;
     async privacy_covers(match_type: tracker_base::privacy::MatchType, pattern: String) -> f64 = commands::privacy::privacy_covers;
     async alias_rename(id: i64, name: String) -> () = commands::privacy::alias_rename;

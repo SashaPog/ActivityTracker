@@ -8,7 +8,6 @@ import { CategoryDialogs, type Open } from "./CategoryDialogs";
 import { OverviewPart } from "./OverviewPart";
 import { ProductivityPart } from "./ProductivityPart";
 import { RulesList } from "./RulesList";
-import { RulesTest } from "./RulesTest";
 import { TreePart } from "./TreePart";
 import { UncategorizedPart } from "./UncategorizedPart";
 import { useCategories } from "./useCategories";
@@ -26,12 +25,7 @@ function PartView(props: {
   if (part === "tree") return <TreePart {...rest} />;
   if (part === "uncategorized")
     return <UncategorizedPart page={rest.page} show={rest.show} />;
-  return (
-    <>
-      <RulesTest page={rest.page} />
-      <RulesList page={rest.page} show={rest.show} />
-    </>
-  );
+  return <RulesList page={rest.page} show={rest.show} />;
 }
 
 /** What each piece of time was, and how useful it was (SPEC §9.5). */

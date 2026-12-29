@@ -9,7 +9,6 @@ import { SiteTile } from "../../site/SiteTile";
 import { LEVEL_LABELS, neverRecorded, TYPE_LABELS } from "./rules";
 import { useRuleFilter } from "./RuleFilters";
 import { FIRST, ShortList } from "../../shell/ShortList";
-import { TestBox } from "./TestBox";
 
 export interface RuleActions {
   onEdit: (rule: PrivacyRule) => void;
@@ -123,7 +122,6 @@ export function RulesCard(
   return (
     <section className="card settings-card" aria-label="Rules">
       <Head onAdd={onAdd} />
-      <TestBox />
       {all.length === 0 && <p className="settings-note">No rules yet.</p>}
       {all.length > 0 && (
         <>

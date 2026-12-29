@@ -4,17 +4,17 @@
 
 mod dto;
 
-pub use dto::{CategoriesDto, ChangeArg, EntryDto, OverviewDto, PreviewDto, RuleTestDto};
+pub use dto::{CategoriesDto, ChangeArg, EntryDto, OverviewDto, PreviewDto};
 use dto::{CategoryAliasDto, CategoryDayDto, CategoryDto, CategoryRuleDto, ConflictDto};
 
 use jiff::Timestamp;
 use jiff::tz::TimeZone;
-use rusqlite::{Connection, OptionalExtension};
+use rusqlite::Connection;
 use tauri::{AppHandle, Manager};
-use tracker_base::model::{AliasId, AppKind, CategoryId};
+use tracker_base::model::{AliasId, CategoryId};
 use tracker_base::modules::ModuleId;
-use tracker_base::web::url::{BROWSER_SITE, Normalized, QueryAllowlist, normalize};
-use tracker_categories::{self as categories, Subject, Tree};
+use tracker_base::web::url::QueryAllowlist;
+use tracker_categories::{self as categories, Tree};
 use tracker_stats::{self as stats, TimeRange};
 use tracker_store::settings::{DAY_START_HOUR, PRODUCTIVITY_LABELS, QUERY_ALLOWLIST};
 
@@ -222,118 +222,10 @@ pub async fn categories_uncategorized(app: AppHandle) -> CmdResult<Vec<EntryDto>
     .await
 }
 
-/// What `text` is, as typed into the test box: an app, an address or a title.
-fn subject_of(text: &str, allow: &QueryAllowlist) -> Subject {
-    let text = text.trim();
-    let mut subject = Subject::default();
-    if text.to_lowercase().ends_with(".exe") {
-        subject.exe = text.to_lowercase();
-        return subject;
-    }
-    let full = if text.contains("://") {
-        text.to_owned()
-    } else {
-        format!("https://{text}")
-    };
-    let address = !text.contains(char::is_whitespace) && text.contains('.');
-    match address.then(|| normalize(&full, allow)).flatten() {
-        Some(Normalized { site, url }) => {
-            subject.kind = AppKind::Browser;
-            subject.host = (site != BROWSER_SITE).then_some(site);
-            subject.url = url;
-        }
-        None => subject.title = text.to_owned(),
-    }
-    subject
-}
-
-/// The genre stored for an address that was typed. Never of a Hidden one.
-fn stored_genre(conn: &Connection, url: &str) -> CmdResult<Option<String>> {
-    let sql = "SELECT g.name FROM urls u JOIN genres g ON g.id = u.genre_id \
-         WHERE u.url = ?1 AND NOT EXISTS (SELECT 1 FROM activities a \
-             JOIN hidden_activities h ON h.activity_id = a.id WHERE a.url_id = u.id)";
-    let mut stmt = conn
-        .prepare_cached(sql)
-        .map_err(tracker_store::StoreError::from)?;
-    let found = stmt.query_row([url], |r| r.get(0)).optional();
-    Ok(found.map_err(tracker_store::StoreError::from)?)
-}
-
-/// The test box of the rules. Of the history it reads only the genre of the
-/// address typed, so it can't show a Hidden name.
-fn test_rules(conn: &Connection, text: &str) -> CmdResult<RuleTestDto> {
-    let mut subject = subject_of(text, &allow(conn)?);
-    if let Some(url) = &subject.url {
-        subject.genre = stored_genre(conn, url)?;
-    }
-    let outcome = Tree::load(conn)?.matcher().resolve(&subject);
-    Ok(RuleTestDto {
-        genre: subject.genre,
-        ..RuleTestDto::from(&outcome)
-    })
-}
-
-#[tauri::command]
-pub async fn categories_test(app: AppHandle, text: String) -> CmdResult<RuleTestDto> {
-    current(app, move |conn| test_rules(conn, &text)).await
-}
-
 #[cfg(test)]
 mod tests {
-    use tracker_categories::Productivity;
 
     use super::*;
-
-    #[test]
-    fn the_test_box_tells_apps_addresses_and_titles_apart() {
-        let conn = tracker_store::open_in_memory().expect("db");
-        let got = |text: &str| test_rules(&conn, text).expect("test");
-        assert_eq!(got("Code.exe").category, Some(2));
-        assert_eq!(got("www.youtube.com/watch?v=x").category, Some(7));
-        let title = got("a plain title");
-        assert_eq!(title.category, None);
-        assert_eq!(title.productivity, Productivity::Neutral.level());
-    }
-
-    #[test]
-    fn the_test_box_knows_the_genre_of_a_stored_address() {
-        let conn = tracker_store::open_in_memory().expect("db");
-        conn.execute_batch(
-            "INSERT INTO sites (id, domain) VALUES (1, 'youtube.com'); \
-             INSERT INTO genres (id, name) VALUES (1, 'Music'); \
-             INSERT INTO category_rules (match_type, pattern, category_id) \
-                 VALUES ('genre', 'Music', 9); \
-             INSERT INTO urls (id, site_id, url, genre_id) \
-                 VALUES (1, 1, 'https://youtube.com/watch?v=x', 1);",
-        )
-        .expect("fixture");
-        let got = test_rules(&conn, "youtube.com/watch?v=x").expect("test");
-        assert_eq!(
-            (got.genre.as_deref(), got.category),
-            (Some("Music"), Some(9))
-        );
-    }
-
-    #[test]
-    fn the_test_box_shows_nothing_hidden() {
-        let conn = tracker_store::open_in_memory().expect("db");
-        conn.execute_batch(
-            "INSERT INTO apps (id, exe_name, first_seen_ms) VALUES (1, 'code.exe', 0); \
-             INSERT INTO titles (id, text) VALUES (1, 'secret plan'); \
-             INSERT INTO activities (id, app_id, title_id) VALUES (1, 1, 1); \
-             INSERT INTO privacy_rules (id, match_type, pattern, level, created_ms) \
-                 VALUES (1, 'app', 'code.exe', 'hidden', 0); \
-             INSERT INTO hidden_activities (activity_id, rule_id) VALUES (1, 1);",
-        )
-        .expect("hidden");
-        // It reads the rules only: what it returns holds ids, no names.
-        let got = test_rules(&conn, "code.exe").expect("test");
-        let shown = serde_json::to_string(&got).expect("json");
-        assert!(
-            !shown.contains("secret") && !shown.contains("code"),
-            "{shown}"
-        );
-    }
 
     #[test]
     fn an_alias_takes_only_a_category_that_exists() {

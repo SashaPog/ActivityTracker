@@ -4,7 +4,6 @@ import type {
   CategoryChange,
   CategoryEntry,
   CategoryPreview,
-  CategoryRuleTest,
   CategoriesOverview,
   RangeArg,
 } from "./generated";
@@ -45,11 +44,6 @@ export function categoriesOverview(
 /** Apps and sites with no category, the most time first. */
 export function categoriesUncategorized(): Promise<CategoryEntry[]> {
   return call("categories_uncategorized");
-}
-
-/** Which rules match an app, an address or a title. */
-export function categoriesTest(text: string): Promise<CategoryRuleTest> {
-  return call("categories_test", { text });
 }
 
 export function categoriesLevels(names: string[]): Promise<void> {

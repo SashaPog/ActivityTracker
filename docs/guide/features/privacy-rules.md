@@ -43,7 +43,7 @@ The dashboard, the tray and the overlay all show "Reading, 30 min". They can't s
 | Title | `diary` | Each window or tab with this word |
 | App | `signal.exe` | The whole app |
 
-If several fit, the most specific one wins: address, then site, then title, then app. At the same rank, the more private one wins: *Ignore*, then *Alias*, then *Hidden*. The order is fixed. The screen has a test box: type an address or a window title, and it shows which rule wins and which others fit too.
+If several fit, the most specific one wins: address, then site, then title, then app. At the same rank, the more private one wins: *Ignore*, then *Alias*, then *Hidden*. The order is fixed.
 
 ## Writing a rule
 

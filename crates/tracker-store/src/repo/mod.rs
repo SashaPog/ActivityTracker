@@ -26,7 +26,7 @@ pub use names::{upsert_site, upsert_title, upsert_url};
 pub use privacy::{
     Found, NewRule, PastChange, RuleInput, add_rule, alias_id, aliases, change_past, checked_rule,
     covered_ms, delete_alias, delete_rule, mark_hidden, privacy_rules, recompute_hidden,
-    rename_alias, search_history, stored_activities, test_rules, update_rule,
+    rename_alias, search_history, stored_activities, update_rule,
 };
 pub use segments::{
     OVERLAPPING_SQL, cut_after, cut_range, insert_segment, move_segments_back, replace_segments,

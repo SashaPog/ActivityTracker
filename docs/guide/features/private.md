@@ -12,7 +12,7 @@ The extension says "incognito", and nothing else. On the *Privacy* screen you ch
 
 | Choice | 21:00–21:20 in an incognito window |
 | --- | --- |
-| Time only (default) | 20 min "Private browsing": no title, no address |
+| Time only (default) | 20 min "Private time": no title, no address |
 | Not tracked | No row |
 
 ## Browser titles without the extension
