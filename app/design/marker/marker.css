@@ -1,0 +1,88 @@
+/* The mark tool of `pnpm design`; not part of the app. */
+.marker {
+  font-family: var(--font-body);
+  font-size: var(--font-body-size);
+  color: var(--text);
+}
+
+.marker-bar,
+.marker-row {
+  display: flex;
+  gap: 8px;
+}
+
+.marker-bar {
+  position: fixed;
+  left: 50%;
+  bottom: 8px;
+  z-index: 1000;
+  transform: translateX(-50%);
+}
+
+.marker button {
+  padding: 6px 12px;
+  border: 1px solid var(--accent);
+  border-radius: var(--radius-control);
+  background: var(--raised);
+  color: var(--text);
+  font: inherit;
+  cursor: pointer;
+}
+
+.marker button[aria-pressed="true"] {
+  background: var(--accent);
+  color: var(--text-strong);
+}
+
+.marker-hint {
+  position: fixed;
+  inset: 0;
+  z-index: 998;
+  padding: 8px;
+  border: 2px dashed var(--accent);
+  cursor: crosshair;
+  text-align: center;
+  user-select: none;
+}
+
+.marker-box {
+  position: fixed;
+  z-index: 999;
+  border: 2px solid var(--danger);
+  background: var(--accent-soft);
+  pointer-events: none;
+}
+
+.marker-panel {
+  position: fixed;
+  right: 12px;
+  bottom: 56px;
+  z-index: 1001;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  width: 340px;
+  max-height: 70vh;
+  margin: 0;
+  padding: 12px;
+  overflow: auto;
+  border: 1px solid var(--accent);
+  border-radius: var(--radius-panel);
+  background: var(--card);
+  list-style: none;
+}
+
+.marker-panel li,
+.marker-panel label {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.marker-panel textarea {
+  border: 1px solid var(--border);
+  border-radius: var(--radius-control);
+  background: var(--bg);
+  color: var(--text);
+  font: inherit;
+}

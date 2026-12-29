@@ -9,6 +9,9 @@ dist/
 .idea/usage.statistics.xml
 /browser-extension-dev/
 
+# Marks the owner made on the design (pnpm design)
+/app/design/notes.json
+
 # Released installers, kept by version (docs/RELEASE.md)
 /releases/
 

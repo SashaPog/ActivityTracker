@@ -853,6 +853,8 @@ Checked against the new architecture in R.9. It starts after phase 6; its design
   - "Seen lately" still shows everything recorded.
   - Passive lists stay for new time only, and both tabs say so.
   *Done when:* tests cover both lists with the switch on and off; `pnpm check:all`; **manual check:** hide and show a blocked site on the dashboard.
+- [ ] **7.12.7 A full clickable design with marks** (owner, Dec 29; before 7.13). From now on UI is designed first and developed after the owner approves it. The design is the app's own screens in a browser with a lot of made-up data in place of the Rust side (`app/design/`, `pnpm design`), so it cannot fall behind the app; the owner drags a rectangle on the page and writes what to change, and the notes are saved to a local file. Not part of any build.
+  *Done when:* every screen, window and long list opens with data; a marked area with its note is saved; the owner has approved the look and the changes are in the app.
 - [ ] **7.12.6 Screens open faster** (owner, Dec 27 and Dec 28: before release 0.7.0, after the recheck of everything since 0.6.0 and 7.9). Above all a month on the dashboard. First measure what is slow (`pnpm db:measure`, and each screen's load on a copy of the data), then agree with the owner what to change.
   *Done when:* the times before and after are in `docs/PERF.md`; **manual check:** the owner finds the screens quick enough.
 - [ ] **7.13 Release 0.7.0** (added in R.9, as 6.7).

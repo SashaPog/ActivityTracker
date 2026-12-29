@@ -13,6 +13,7 @@
   },
   "include": [
     "vite.config.ts",
+    "design/vite.config.ts",
     "vitest.config.ts",
     "scripts/**/*.test.ts",
     "scripts/**/*.mjs"

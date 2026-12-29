@@ -11,6 +11,13 @@
 - Logic lives in plain `.ts` functions with tests next to them.
 - Everything works by keyboard, with a visible focus.
 
+## Design first (`design/`)
+
+- **New or changed UI is shown in the design first and built only after the owner approves it** (owner, Dec 29).
+- `pnpm design` (http://localhost:1430) runs the real screens in a browser with made-up data in place of Rust: `design/data/` makes it, `design/fake/` answers every command (a new command fails the type check until it has an answer). `/small.html` is the overlay, `/small.html?widget` the tray widget, `?empty` a new install.
+- "Mark (Alt+M)" on the page saves a rectangle and a note to `design/notes.json` (ignored by git). When the owner says to fix, read it, fix, and remove the notes that are done.
+- Never put real data there: the repo is public.
+
 ## Shell (`src-tauri/`)
 
 - Commands are thin: check the arguments, call the crates, return a DTO. No statistics or rules here.

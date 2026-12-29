@@ -5,7 +5,12 @@
 /** @type {import("knip").KnipConfig} */
 export default {
   // Started by path: by Claude Code (.claude/settings.json) and check-all.mjs.
-  entry: ["scripts/hooks/*.mjs", "scripts/quality/changed.mjs"],
+  entry: [
+    "scripts/hooks/*.mjs",
+    "scripts/quality/changed.mjs",
+    "design/*.tsx",
+    "design/vite.config.ts",
+  ],
   // Run by path (TOOLS in scripts/quality/repo.mjs).
   ignoreDependencies: ["jscpd"],
   // Generated: the types inside other types are exported too.
