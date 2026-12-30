@@ -901,6 +901,9 @@ Checked against the new architecture in R.9. It starts after phase 6; its design
 - [ ] **P.6 YouTube genre, investigate** (owner, Dec 26; 7.12.1 item 28). The genre of 7.10 never reached the database in the owner's check, also after the extension was reloaded. Find why, and whether YouTube's category (chosen by the uploader) is reliable enough to sort by at all; then the owner decides whether it comes back.
   *Done when:* the reason is written down and the owner has decided.
 
+- [ ] **P.7 CPU with a game in front** (owner, Dec 31; after release 0.7.0). In the long run of 7.9 the app took 0.43 % of one core with a game in front and 0.20 % before it (budget 0.5 %, `docs/PERF.md`). Find out why before changing anything: measure each source with a game running and without (`pnpm perf sources`), the rest of the app apart from them, and rule out what is not the app (the clock speed of the CPU, a voice chat running beside).
+  *Done when:* the cause, with numbers, is in `docs/PERF.md`; then either a fix measured before and after in the same game, or the owner agrees to leave it.
+
 ## Phase 8: Post-MVP (to be detailed before starting)
 
 Checked against the new architecture in R.9. Each item says where it plugs in. A *module* gets a row in the module table and a switch. A *stage* adds names before the privacy gate, so rules apply to them too.
