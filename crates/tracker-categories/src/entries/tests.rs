@@ -93,6 +93,20 @@ fn the_search_finds_by_name_address_or_title_and_no_hidden_name() {
 }
 
 #[test]
+fn the_search_puts_a_name_before_a_longer_time_under_such_a_title() {
+    let conn = db();
+    conn.execute("UPDATE titles SET text = 'youtube.md' WHERE id = 3", [])
+        .expect("title");
+    let hits = search(&conn, "youtube", 8).expect("search");
+    let names: Vec<_> = hits.iter().map(|e| (e.name.as_str(), e.ms)).collect();
+    assert_eq!(names, [("youtube.com", 35), ("Editor", 70)]);
+    let titles: Vec<_> = hits[1].pages.iter().map(|p| p.title.as_str()).collect();
+    assert_eq!(titles, ["youtube.md", "main.rs"]);
+    let first = search(&conn, "youtube", 1).expect("search");
+    assert_eq!(first[0].name, "youtube.com");
+}
+
+#[test]
 fn the_entries_of_a_level_add_up_to_its_time() {
     let conn = db();
     let got = entries(&conn, ALL).expect("entries");

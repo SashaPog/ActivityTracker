@@ -193,26 +193,33 @@ pub fn entries(conn: &Connection, range: TimeRange) -> Result<Vec<Entry>> {
 }
 
 /// Apps and sites whose name, address or page titles hold `text`, over all
-/// time, at most `limit`. Hidden ones are not found by their names.
+/// time, at most `limit`: first those named so, then those with such a page,
+/// which then leads their pages. Hidden ones are not found by their names.
 pub fn search(conn: &Connection, text: &str, limit: usize) -> Result<Vec<Entry>> {
     let needle = text.trim().to_lowercase();
     if needle.is_empty() {
         return Ok(Vec::new());
     }
     let holds = |s: &str| s.to_lowercase().contains(&needle);
+    let page_holds = |p: &Page| holds(&p.title) || p.url.as_deref().is_some_and(holds);
     let all = TimeRange {
         from_ms: 0,
         to_ms: i64::MAX,
     };
-    let matching = entries(conn, all)?.into_iter().filter(|e| {
-        matches!(e.kind, EntryKind::App | EntryKind::Site)
-            && (holds(&e.name)
-                || holds(&e.value)
-                || e.pages
-                    .iter()
-                    .any(|p| holds(&p.title) || p.url.as_deref().is_some_and(holds)))
-    });
-    Ok(matching.take(limit).collect())
+    let (mut hits, others): (Vec<_>, Vec<_>) = entries(conn, all)?
+        .into_iter()
+        .filter(|e| matches!(e.kind, EntryKind::App | EntryKind::Site))
+        .partition(|e| holds(&e.name) || holds(&e.value));
+    hits.extend(
+        others
+            .into_iter()
+            .filter(|e| e.pages.iter().any(page_holds)),
+    );
+    hits.truncate(limit);
+    for hit in &mut hits {
+        hit.pages.sort_by_cached_key(|p| !page_holds(p));
+    }
+    Ok(hits)
 }
 
 #[cfg(test)]

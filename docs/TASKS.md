@@ -879,6 +879,7 @@ Checked against the new architecture in R.9. It starts after phase 6; its design
   - Switching between apps missed a stay whose window kept changing its title, each part being under 5 s.
   - The panel of a clicked bar stayed open with the old bar after a step to another day.
   - "Find in your history" read all history at every key, and an older answer could replace a newer one.
+  - "Find in your history" put an app or site named as typed below any with more time and the text only in a title (owner's check, Dec 31); a name now comes first, and the matching pages lead a row's pages.
   *Left for the owner:* lists over all time (Uncategorized, the history search) take about 0.7 s with a year of data.
   *Done when:* `pnpm check:all` passes; **manual check:** section 19 of the release's test list.
 - [ ] **7.13 Release 0.7.0** (added in R.9, as 6.7).
