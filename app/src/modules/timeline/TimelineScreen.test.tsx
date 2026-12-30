@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { cleanup, fireEvent, render, screen } from "@testing-library/react";
-import { afterEach, beforeEach, describe, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, it, vi, expect } from "vitest";
 import type { Timeline } from "../../api";
 import { RangeContext, type ShownRange } from "../../shell/RangeContext";
 import { TimelineScreen } from "./TimelineScreen";
@@ -85,7 +85,9 @@ describe("TimelineScreen", () => {
     fireEvent.click(await screen.findByText("Strips"));
     const lanes = screen.getByRole("group", { name: /^Strips:/ });
     fireEvent.keyDown(lanes, { key: "ArrowRight" });
-    screen.getByText(/^example\.com\s+A page\s+Active/);
+    expect(screen.getByRole("tooltip").textContent).toMatch(
+      /example\.com.*A page.*Active/,
+    );
     fireEvent.keyDown(lanes, { key: "Enter" });
     screen.getByLabelText("Chosen bar");
   });

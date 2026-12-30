@@ -2,8 +2,21 @@
    on the dashboard. */
 
 .tl-panel {
-  padding: var(--space-5) var(--space-6);
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+  margin-top: var(--space-4);
+  padding: var(--space-4) var(--space-5);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-panel);
+  background: var(--card);
   overflow-wrap: anywhere;
+}
+
+.tl-panel dl,
+.tl-panel dd,
+.tl-panel p {
+  margin: 0;
 }
 
 .tl-panel h2 {
@@ -12,9 +25,119 @@
   font-weight: 500;
 }
 
-.tl-panel dl,
-.tl-panel dd {
-  margin: 0;
+.piece-top {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: var(--space-4);
+}
+
+.piece-head {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  min-width: 0;
+}
+
+.piece-who {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.piece-who strong {
+  color: var(--text-strong);
+  font-weight: 600;
+}
+
+.piece-who span,
+.piece-url {
+  color: var(--muted);
+  font-size: var(--font-size-fine);
+}
+
+.tl-panel .piece-who strong {
+  font-size: var(--font-size-heading);
+}
+
+.piece-facts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-3);
+}
+
+.piece-facts div {
+  min-width: 9em;
+  padding: var(--space-2) var(--space-3);
+  border-radius: var(--radius-control);
+  background: var(--track);
+}
+
+.piece-facts dt {
+  color: var(--muted);
+  font-size: var(--font-size-fine);
+}
+
+.piece-facts dd {
+  color: var(--text-strong);
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
+}
+
+.piece-state {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.piece-state::before {
+  content: "";
+  width: var(--space-2);
+  height: var(--space-2);
+  border-radius: var(--radius-pill);
+  background: var(--state-desktop);
+}
+
+.piece-state[data-state="active"]::before {
+  background: var(--state-active);
+}
+
+.piece-state[data-state="passive"]::before {
+  background: var(--state-passive);
+}
+
+.piece-state[data-state="afk"]::before {
+  background: var(--state-afk);
+}
+
+.piece-state[data-state="away"]::before {
+  background: var(--state-away);
+}
+
+.piece-state[data-state="pending"]::before {
+  background: var(--state-pending);
+}
+
+.piece-state[data-state="background"]::before {
+  background: var(--state-background);
+}
+
+.piece-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+
+.piece-actions .control {
+  border: 1px solid var(--border);
+}
+
+/* A strip, its hours and its legend stand in one frame. */
+.strip-frame {
+  padding: var(--space-4) var(--space-5);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-panel);
+  background: var(--bg);
 }
 
 /* The stretch the tooltip is about. */
@@ -29,15 +152,41 @@
 
 .tl-tip {
   position: absolute;
-  z-index: 1;
+  z-index: 3;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
   /* Or the room left of its `left` would squeeze it near the right edge. */
   width: max-content;
-  max-width: 320px;
-  padding: var(--space-2) var(--space-3);
+  min-width: 260px;
+  max-width: 340px;
+  padding: var(--space-3) var(--space-4);
   border: 1px solid var(--border);
-  border-radius: var(--radius-control);
-  background: var(--bg);
+  border-radius: var(--radius-panel);
+  background: var(--raised);
   overflow-wrap: anywhere;
-  white-space: pre-line;
   pointer-events: none;
+}
+
+.tl-tip .piece-url {
+  display: -webkit-box;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+}
+
+.piece-foot {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-3);
+  padding-top: var(--space-2);
+  border-top: 1px solid var(--border);
+  font-size: var(--font-size-fine);
+  font-variant-numeric: tabular-nums;
+}
+
+.piece-foot strong {
+  margin-inline-start: auto;
+  color: var(--text-strong);
 }

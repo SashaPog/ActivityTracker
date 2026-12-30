@@ -240,3 +240,7 @@
   min-width: 0;
   overflow-wrap: anywhere;
 }
+
+.tl-layout .tl-panel {
+  margin: var(--space-4) var(--space-6) 0;
+}

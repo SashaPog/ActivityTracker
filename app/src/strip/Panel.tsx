@@ -3,8 +3,8 @@ import type { CategoriesPage, TimelinePiece } from "../api";
 import type { PieceAction } from "../shell/manifest";
 import { useModules } from "../shell/ModulesContext";
 import { pieceActions } from "../shell/modules";
-import { pieceName, pieceTime } from "./text";
-import "../settings/settings.css";
+import { PieceHead, PieceState } from "./PieceHead";
+import { pieceLength, pieceSpan } from "./text";
 import "./marks.css";
 
 /** The category and the level of a piece, in words. */
@@ -30,46 +30,50 @@ export function Panel(props: {
   const { modules } = useModules();
   const [open, setOpen] = useState<PieceAction | null>(null);
   const named = piece.kind === "app" || piece.kind === "site";
+  const category = categories && categoryOf(categories, piece);
   const facts = [
-    ["Time", pieceTime(piece)],
-    ["Title", piece.title],
-    ["Address", piece.url],
-    ["Category", categories && categoryOf(categories, piece)],
-  ];
+    ["Duration", pieceLength(piece)],
+    ["Time", pieceSpan(piece)],
+    ["State", <PieceState key="state" piece={piece} />],
+    ["Category", category],
+  ] as const;
   return (
-    <aside className="card settings-card tl-panel" aria-label="Chosen bar">
-      <div className="settings-inline">
-        <h2>{pieceName(piece)}</h2>
+    <aside className="tl-panel" aria-label="Chosen bar">
+      <div className="piece-top">
+        <PieceHead piece={piece} />
         <button type="button" className="control" onClick={onClose}>
           Close
         </button>
       </div>
-      <dl>
+      <dl className="piece-facts">
         {facts.map(
           ([label, value]) =>
             value && (
               <div key={label}>
-                <dt className="settings-hint">{label}</dt>
+                <dt>{label}</dt>
                 <dd>{value}</dd>
               </div>
             ),
         )}
       </dl>
+      {piece.url && <p className="piece-url">{piece.url}</p>}
       {named ? (
-        pieceActions(all, modules).map((action) => (
-          <button
-            key={action.id}
-            type="button"
-            className="control"
-            onClick={() => {
-              setOpen(action);
-            }}
-          >
-            {action.label}
-          </button>
-        ))
+        <div className="piece-actions">
+          {pieceActions(all, modules).map((action) => (
+            <button
+              key={action.id}
+              type="button"
+              className="control"
+              onClick={() => {
+                setOpen(action);
+              }}
+            >
+              {action.label}
+            </button>
+          ))}
+        </div>
       ) : (
-        <p className="settings-note">
+        <p className="piece-url">
           Nothing is stored below this, so there is nothing to make a rule from.
         </p>
       )}

@@ -1,7 +1,8 @@
 import type { CSSProperties } from "react";
 import type { TimelinePiece } from "../api";
 import type { Span } from "./span";
-import { pieceLines } from "./text";
+import { PieceHead, PieceState } from "./PieceHead";
+import { pieceLength, pieceSpan } from "./text";
 import "./marks.css";
 
 /** Where `[from, to)` lies on a strip that shows `span`. */
@@ -42,7 +43,13 @@ export function Tip({ shown, span }: { shown: TimelinePiece; span: Span }) {
       aria-live="polite"
       style={{ left: at, transform: `translateX(-${at})` }}
     >
-      {pieceLines(shown).join("\n")}
+      <PieceHead piece={shown} />
+      {shown.url && <div className="piece-url">{shown.url}</div>}
+      <div className="piece-foot">
+        <PieceState piece={shown} />
+        <span>{pieceSpan(shown)}</span>
+        <strong>{pieceLength(shown)}</strong>
+      </div>
     </div>
   );
 }

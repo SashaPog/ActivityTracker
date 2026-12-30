@@ -8,6 +8,7 @@ import type { Span } from "../strip/span";
 import { ZoomableStrip, zoomedTicks } from "./ZoomableStrip";
 import { MANIFESTS } from "../modules";
 import { Panel } from "../strip/Panel";
+import "../strip/marks.css";
 import { useDayPieces } from "./useDayPieces";
 import {
   dayLabel,
@@ -182,7 +183,7 @@ function TimelineView({ days }: { days: DayStripData[] }) {
           <OpenTimeline />
         </div>
       </div>
-      <div className={week ? "timeline-rows week" : "timeline-rows"}>
+      <div className={`strip-frame timeline-rows${week ? " week" : ""}`}>
         {shown.map((d) => {
           const label = dayLabel(d.day);
           return (
