@@ -101,7 +101,7 @@ export function PlayedList() {
   const more = rows.length - SHOWN;
   return (
     <>
-      <div className="list-filters played-order">
+      <div className="list-filters">
         <OrderChoice order={order} onOrder={setPicked} timed={day} />
       </div>
       <Rows rows={rows.slice(0, SHOWN)} day={day} />

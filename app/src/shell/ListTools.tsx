@@ -29,8 +29,8 @@ export function Choice(props: {
 }) {
   const { label, value, options, onChange } = props;
   return (
-    <label className="label">
-      {label}{" "}
+    <label className="label choice">
+      {label}
       <select
         className="control"
         value={value}

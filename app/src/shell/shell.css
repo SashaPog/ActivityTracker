@@ -337,3 +337,11 @@ select.control {
   border: 1px solid var(--border);
   border-radius: var(--radius-panel);
 }
+
+/* A box with its name beside it ("Order", "Show"). A flex row around it
+   drops the space between them, so the gap is its own. */
+.choice {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-3);
+}

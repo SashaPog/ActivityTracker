@@ -36,9 +36,9 @@
   white-space: nowrap;
 }
 
-.played-order {
-  flex-basis: 100%;
-  justify-content: flex-end;
+/* The title stands left; the totals and the order share its row, right. */
+.background-head {
+  margin-inline-end: auto;
 }
 
 .played {
