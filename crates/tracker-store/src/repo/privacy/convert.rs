@@ -146,7 +146,8 @@ fn purge(conn: &Connection, apps: &HashSet<String>) -> Result<()> {
     let mut drop_app = conn.prepare(
         "DELETE FROM apps WHERE exe_name = ?1 AND kind_manual = 0 \
            AND afk_threshold_s IS NULL AND passive_signals IS NULL \
-           AND id NOT IN (SELECT app_id FROM segments WHERE app_id IS NOT NULL)",
+           AND id NOT IN (SELECT app_id FROM segments WHERE app_id IS NOT NULL) \
+           AND id NOT IN (SELECT app_id FROM count_lists WHERE app_id IS NOT NULL)",
     )?;
     for exe in apps {
         drop_app.execute([exe])?;

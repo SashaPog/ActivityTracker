@@ -873,6 +873,14 @@ Checked against the new architecture in R.9. It starts after phase 6; its design
   *Done when:* the times before and after are in `docs/PERF.md`; **manual check:** the owner finds the screens quick enough.
 - [x] **7.12.15 The order of "In the background"** (owner, Dec 30: it stands on a line of its own and the word touches the box). It moves to the row of the title and the totals; every list's "Order" and "Show" keep a gap before their box.
   *Done when:* the owner approves it in the design.
+- [ ] **7.12.16 A review of phase 7** (owner, Dec 30: look over all that was done since the start of the phase). Found and fixed, each with a test:
+  - Privacy: the shared read of the Detailed cards (7.12.6) gave Hidden names for up to 5 s after the dashboard was locked.
+  - Privacy: "Also apply to past data" of an app rule removed the app although a block or allow list named it; the next new app took its id, and its place on the list.
+  - Switching between apps missed a stay whose window kept changing its title, each part being under 5 s.
+  - The panel of a clicked bar stayed open with the old bar after a step to another day.
+  - "Find in your history" read all history at every key, and an older answer could replace a newer one.
+  *Left for the owner:* lists over all time (Uncategorized, the history search) take about 0.7 s with a year of data.
+  *Done when:* `pnpm check:all` passes; **manual check:** section 19 of the release's test list.
 - [ ] **7.13 Release 0.7.0** (added in R.9, as 6.7).
   *Done when:* the checklist of `docs/RELEASE.md` is reported point by point.
 
@@ -889,8 +897,10 @@ Checked against the new architecture in R.9. It starts after phase 6; its design
   *Done when:* **manual check:** on a clean Windows 10 and 11 user account without admin rights, the installer and the ZIP both run with no setup; uninstall with "delete data" leaves no data dir or HKCU keys; the AV scan result is recorded in `docs/RELEASE.md`.
 
 - [ ] **P.5 Date picker** (owner, Dec 19). The range picker gets a calendar: a click on the date opens a month view to pick a day, a week or a month at once, besides ◀ ▶ (§9.1); and the range Custom with a first and a last day, also in the statistics commands (owner, Dec 22). Days without data are dimmed; days after today can't be picked. *Mockup:* a click on the date.
-- [ ] **P.6 YouTube genre, investigate** (owner, Dec 26; 7.12.1 item 28). The genre of 7.10 never reached the database in the owner's check, also after the extension was reloaded. Find why, and whether YouTube's category (chosen by the uploader) is reliable enough to sort by at all; then the owner decides whether it comes back.
   *Done when:* component tests (pick a day, a week, a month; no future day); **manual check:** jump to a day three weeks back in two clicks.
+- [ ] **P.6 YouTube genre, investigate** (owner, Dec 26; 7.12.1 item 28). The genre of 7.10 never reached the database in the owner's check, also after the extension was reloaded. Find why, and whether YouTube's category (chosen by the uploader) is reliable enough to sort by at all; then the owner decides whether it comes back.
+  *Done when:* the reason is written down and the owner has decided.
+
 ## Phase 8: Post-MVP (to be detailed before starting)
 
 Checked against the new architecture in R.9. Each item says where it plugs in. A *module* gets a row in the module table and a switch. A *stage* adds names before the privacy gate, so rules apply to them too.

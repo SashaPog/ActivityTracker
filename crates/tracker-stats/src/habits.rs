@@ -122,17 +122,25 @@ pub fn focus_sessions(pieces: &[Piece], key: impl Fn(&Piece) -> String) -> Vec<R
 }
 
 /// The instants at which the app, or for a browser the site, changed to
-/// another that then lasted at least 5 s.
+/// another that then lasted at least 5 s, whatever its titles and states.
 pub fn switches(pieces: &[Piece]) -> Vec<i64> {
     let mut found = Vec::new();
     let mut last: Option<&str> = None;
+    // The stay in one app or site: its name, its start and its time so far.
+    let mut stay: Option<(&str, i64, i64)> = None;
     for piece in main_pieces(pieces).filter(|p| used(p)) {
         let name = owner_name(&piece.owner);
-        if last == Some(name) || piece.to_ms - piece.from_ms < SWITCH_MIN_MS {
+        let (from_ms, before_ms) = match stay {
+            Some((same, from_ms, ms)) if same == name => (from_ms, ms),
+            _ => (piece.from_ms, 0),
+        };
+        let ms = before_ms + piece.to_ms - piece.from_ms;
+        stay = Some((name, from_ms, ms));
+        if last == Some(name) || ms < SWITCH_MIN_MS {
             continue;
         }
         if last.is_some() {
-            found.push(piece.from_ms);
+            found.push(from_ms);
         }
         last = Some(name);
     }

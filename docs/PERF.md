@@ -495,3 +495,7 @@ libraries are optimized in dev builds too.
 
 A month in Detailed, all of it: about 0.7 s before, 0.24 s now (release,
 grown); 1.2 s before, 0.2 s now (debug).
+
+Measured later the same day (7.12.16): what reads all time. Rule conflicts
+3–4 ms; the Uncategorized list (and the history search, which reads the same)
+37 ms as recorded, 740 ms grown to a year.

@@ -80,6 +80,24 @@ fn a_switch_counts_once_the_new_app_stays() {
 }
 
 #[test]
+fn a_switch_counts_the_whole_stay_whatever_the_title_did() {
+    let s = 1.0 / 60.0;
+    let pieces = [
+        active(0.0, 1.0, "code"),
+        // Nine seconds under three titles, none of them for five.
+        active(1.0, 1.0 + 3.0 * s, "mail"),
+        active(1.0 + 3.0 * s, 1.0 + 6.0 * s, "mail"),
+        active(1.0 + 6.0 * s, 1.0 + 9.0 * s, "mail"),
+        active(2.0, 3.0, "code"),
+        // Twice three seconds, but not in a row.
+        active(3.0, 3.0 + 3.0 * s, "mail"),
+        active(3.0 + 3.0 * s, 4.0, "code"),
+        active(4.0, 4.0 + 3.0 * s, "mail"),
+    ];
+    assert_eq!(switches(&pieces), [MIN, 2 * MIN]);
+}
+
+#[test]
 fn a_game_session_goes_over_short_gaps_and_keeps_its_states() {
     let pieces = [
         active(0.0, 10.0, "game"),

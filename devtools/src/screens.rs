@@ -96,6 +96,16 @@ pub(crate) fn times(c: &Connection, now: Now) -> Result<Times> {
         })?);
     }
     out.push(timed("category labels", || Labels::load(c).map(drop))?);
+    out.push(timed("rule conflicts, all time", || {
+        categories::conflicts(c).map(drop)
+    })?);
+    let all = TimeRange {
+        from_ms: 0,
+        to_ms: i64::MAX,
+    };
+    out.push(timed("uncategorized list, all time", || {
+        categories::entries(c, all).map(drop)
+    })?);
     out.push(timed("report, last week", || report(c, now))?);
     Ok(out)
 }

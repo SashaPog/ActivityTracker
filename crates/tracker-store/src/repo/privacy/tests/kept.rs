@@ -1,6 +1,9 @@
 //! An Alias rule that keeps the real names (task 7.12.11).
 
+use tracker_base::model::{CountList, CountPart};
+
 use super::*;
+use crate::repo::counts::{Listed, add_listed};
 
 /// Every name a screen can read: all of them are read from these tables.
 fn readable(conn: &Connection) -> String {
@@ -110,4 +113,18 @@ fn another_keeping_rule_takes_the_names_over() {
     assert!(!readable(&conn).contains("Cats"));
     assert_eq!(delete(&mut conn, title), 1);
     assert!(readable(&conn).contains("Cats"));
+}
+
+#[test]
+fn an_app_on_a_list_keeps_its_row_so_that_no_other_app_takes_its_place() {
+    let mut conn = history();
+    let game = Listed::App(upsert_app(&conn, "game.exe", None, 0).expect("app"));
+    add_listed(&conn, CountPart::Background, CountList::Block, game).expect("list");
+    let id = alias_rule(&mut conn, MatchType::App, "game.exe", true);
+    convert(&mut conn, id);
+    let other = Listed::App(upsert_app(&conn, "other.exe", None, 0).expect("app"));
+    assert_ne!(
+        other, game,
+        "the id is not used again while a list names it"
+    );
 }

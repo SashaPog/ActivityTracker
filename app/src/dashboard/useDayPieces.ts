@@ -1,10 +1,6 @@
 import { useCallback, useState } from "react";
-import {
-  categoriesGet,
-  statsTimeline,
-  type Timeline,
-  type TimelinePiece,
-} from "../api";
+import { categoriesGet, statsTimeline, type Timeline } from "../api";
+import { useChosen } from "../strip/useChosen";
 import { usePage } from "../settings/pageState";
 import { useModules } from "../shell/ModulesContext";
 import { isOn } from "../shell/modules";
@@ -16,7 +12,7 @@ const nothing = () => Promise.resolve(null);
 
 /** The pieces of the one day on the strip, and the one that was clicked. */
 export function useDayPieces(day: string | null) {
-  const [chosen, setChosen] = useState<TimelinePiece | null>(null);
+  const { chosen, choose, close } = useChosen(day);
   const [changes, setChanges] = useState(0);
   const load = useCallback(
     (): Promise<Timeline | null> =>
@@ -32,15 +28,11 @@ export function useDayPieces(day: string | null) {
     isOn(modules, "categories") ? categoriesGet : nothing,
     { reloadOn: changes },
   );
-  const close = () => {
-    setChosen(null);
-  };
   return {
     pieces: value?.pieces ?? [],
     categories: categories.value,
-    // A piece of another day is not shown.
-    chosen: day === null ? null : chosen,
-    choose: setChosen,
+    chosen,
+    choose,
     close,
     done: () => {
       close();

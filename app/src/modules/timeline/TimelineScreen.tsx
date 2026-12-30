@@ -8,6 +8,7 @@ import { headerText, pickRange } from "../../shell/header";
 import { RangeContext, type ShownRange } from "../../shell/RangeContext";
 import { RangePicker } from "../../shell/RangePicker";
 import { Panel } from "../../strip/Panel";
+import { useChosen } from "../../strip/useChosen";
 import { TimelineViews, type View } from "./TimelineViews";
 import { useLayout } from "./useLayout";
 import { useTimeline } from "./useTimeline";
@@ -86,9 +87,9 @@ function Chosen(props: {
 
 function Day({ shown, ledger }: { shown: ShownRange; ledger: boolean }) {
   const [view, setView] = useState<View>(ledger ? "book" : "strips");
-  const [piece, setPiece] = useState<TimelinePiece | null>(null);
   const [changes, setChanges] = useState(0);
   const { day } = shown.range;
+  const { chosen, choose, close } = useChosen(day);
   const { timeline, categories, error } = useTimeline(day, changes);
   return (
     <>
@@ -101,7 +102,7 @@ function Day({ shown, ledger }: { shown: ShownRange; ledger: boolean }) {
               view={view}
               timeline={timeline}
               categories={categories}
-              onPick={setPiece}
+              onPick={choose}
               lead={
                 <ViewSwitch
                   views={VIEWS.filter(([v]) => v !== "book" || ledger)}
@@ -114,13 +115,11 @@ function Day({ shown, ledger }: { shown: ShownRange; ledger: boolean }) {
         </div>
         {timeline && timeline.pieces.length > 0 && (
           <Chosen
-            piece={piece}
+            piece={chosen}
             categories={categories}
-            onClose={() => {
-              setPiece(null);
-            }}
+            onClose={close}
             onDone={() => {
-              setPiece(null);
+              close();
               setChanges((n) => n + 1);
             }}
           />

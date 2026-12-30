@@ -63,12 +63,12 @@ afterEach(() => {
   vi.clearAllMocks();
 });
 
-const show = () =>
-  render(
-    <RangeContext value={shown}>
-      <TimelineScreen />
-    </RangeContext>,
-  );
+const on = (range: ShownRange) => (
+  <RangeContext value={range}>
+    <TimelineScreen />
+  </RangeContext>
+);
+const show = () => render(on(shown));
 
 describe("TimelineScreen", () => {
   it("opens a stretch of the day book with what can be done", async () => {
@@ -90,5 +90,14 @@ describe("TimelineScreen", () => {
     );
     fireEvent.keyDown(lanes, { key: "Enter" });
     screen.getByLabelText("Chosen bar");
+  });
+
+  it("does not keep a bar of another day in the panel", async () => {
+    const { rerender } = show();
+    fireEvent.click(await screen.findByRole("button", { name: /Work/ }));
+    screen.getByLabelText("Chosen bar");
+    const range = { ...shown.range, day: "2026-12-08" };
+    rerender(on({ ...shown, range }));
+    expect(screen.queryByLabelText("Chosen bar")).toBeNull();
   });
 });
