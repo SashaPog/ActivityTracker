@@ -4,7 +4,7 @@ version = 4
 
 [[package]]
 name = "activity-tracker"
-version = "0.6.0"
+version = "0.7.0"
 dependencies = [
  "jiff",
  "rusqlite",
@@ -2227,7 +2227,7 @@ dependencies = [
 
 [[package]]
 name = "native-host"
-version = "0.6.0"
+version = "0.7.0"
 dependencies = [
  "tracker-browser",
 ]
@@ -4114,7 +4114,7 @@ dependencies = [
 
 [[package]]
 name = "tracker-base"
-version = "0.6.0"
+version = "0.7.0"
 dependencies = [
  "serde",
  "serde_json",
@@ -4125,7 +4125,7 @@ dependencies = [
 
 [[package]]
 name = "tracker-browser"
-version = "0.6.0"
+version = "0.7.0"
 dependencies = [
  "serde",
  "serde_json",
@@ -4138,7 +4138,7 @@ dependencies = [
 
 [[package]]
 name = "tracker-categories"
-version = "0.6.0"
+version = "0.7.0"
 dependencies = [
  "rusqlite",
  "serde",
@@ -4151,7 +4151,7 @@ dependencies = [
 
 [[package]]
 name = "tracker-engine"
-version = "0.6.0"
+version = "0.7.0"
 dependencies = [
  "jiff",
  "proptest",
@@ -4167,7 +4167,7 @@ dependencies = [
 
 [[package]]
 name = "tracker-overlay"
-version = "0.6.0"
+version = "0.7.0"
 dependencies = [
  "jiff",
  "rusqlite",
@@ -4182,7 +4182,7 @@ dependencies = [
 
 [[package]]
 name = "tracker-reports"
-version = "0.6.0"
+version = "0.7.0"
 dependencies = [
  "jiff",
  "rusqlite",
@@ -4196,14 +4196,14 @@ dependencies = [
 
 [[package]]
 name = "tracker-signals"
-version = "0.6.0"
+version = "0.7.0"
 dependencies = [
  "tracker-base",
 ]
 
 [[package]]
 name = "tracker-stats"
-version = "0.6.0"
+version = "0.7.0"
 dependencies = [
  "jiff",
  "rusqlite",
@@ -4215,7 +4215,7 @@ dependencies = [
 
 [[package]]
 name = "tracker-store"
-version = "0.6.0"
+version = "0.7.0"
 dependencies = [
  "argon2",
  "getrandom 0.4.4",
@@ -4231,7 +4231,7 @@ dependencies = [
 
 [[package]]
 name = "tracker-win"
-version = "0.6.0"
+version = "0.7.0"
 dependencies = [
  "tracing",
  "tracker-base",

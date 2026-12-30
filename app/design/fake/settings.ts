@@ -80,12 +80,12 @@ const BROWSERS = [
 function browserStatus(state: State) {
   return {
     extension_id: "abcdefghijklmnopabcdefghijklmnop",
-    app_version: "0.6.0",
+    app_version: "0.7.0",
     browsers: BROWSERS.map(([id, name, link, profiles]) => ({
       id,
       name,
       state: link,
-      ext_version: profiles ? "0.6.0" : null,
+      ext_version: profiles ? "0.7.0" : null,
       last_message_ms: profiles ? state.now - 5000 : null,
       profiles,
       incognito_allowed: profiles ? id === "chrome" : null,
@@ -118,6 +118,6 @@ export const settingsCommands = {
   data_info: () => ({
     db_path: "C:\\Users\\Sample\\AppData\\Local\\ActivityTracker\\data.db",
     db_bytes: 48_500_000,
-    version: "0.6.0",
+    version: "0.7.0",
   }),
 };

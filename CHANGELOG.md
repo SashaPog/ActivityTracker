@@ -2,6 +2,59 @@
 
 One entry per release (SPEC §10.1). Versions are `0.<phase>.<n>`.
 
+## 0.7.0 (2026-12-31)
+
+Categories, a timeline and a weekly report.
+
+After the update: click reload (↻) on "Activity Tracker" in
+`chrome://extensions`, in each Chrome profile. Your data stays. This version
+changes the database, so 0.6.0 cannot open it any more; a copy of the old one
+is made in `backups\` first. Totals of past days can look different: every
+total is now used time, and time played in games is said beside it.
+
+**Categories**
+
+- Every app and site gets a category and a productivity level by rules that
+  you can change; a changed rule changes past days too. A rule shows what it
+  would move before you save it, and can be undone.
+- Lists of what has no category yet and of rules that conflict, and a search in
+  your history to make a rule from. A row found only by a title says which.
+
+**Timeline and dashboard**
+
+- A new Timeline screen: the whole day in strips by category or by state, with
+  zoom, and a panel for each stretch.
+- A calendar to go to any day.
+- The dashboard shows the share of categories and productivity; Detailed adds
+  focus sessions, switching between apps, hours of the week and game sessions.
+- Each block has its own level of detail, and long lists open in a window with
+  a search.
+- A month opens about three times faster.
+
+**Reports, tray and overlay**
+
+- A weekly report, short or detailed, compared with the week before, and a
+  notification when it is ready.
+- A small window at the tray icon with today's numbers.
+- A fourth overlay widget with today's top categories.
+
+**What counts**
+
+- New Settings pages Passive and Background: what keeps an app passive, what is
+  recorded beside the window in front, and block and allow lists for both.
+- Every source that plays in the background is recorded, not only one. Games
+  are not recorded there.
+- A setting that counts input made by programs, such as the on-screen keyboard.
+
+**Privacy**
+
+- An Alias rule can keep the real names, which come back if you delete it.
+
+**Fixes**
+
+- The app starts itself again after a crash, and keeps at most 10 minutes of
+  time that it could not write.
+
 ## 0.6.0 (2026-12-26)
 
 Privacy, and a new look.

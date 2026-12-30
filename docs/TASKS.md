@@ -1,7 +1,8 @@
 
 # Tasks
 
-> **Handoff (2026-12-25).**
+> **Handoff (2026-12-31).**
+> - **Now:** phases 6 and 7 are done; 0.7.0 is released (tag `v0.7.0`), not pushed and not yet installed on prod. Next, when the owner says so: Polish (P.1–P.8). The points below are from Dec 25.
 > - **Where we are:** phases 1–5 are done; 0.5.0 is released (tag `v0.5.0`). The refactor (R.0–R.19) is done. Nothing after 0.4.1 is pushed.
 > - **Next:** step 5 is done (R.15.1–R.15.6: measurements, module table and host, signal bits, a pipe that can stop, Browser and Video, Background layers). Step 6 (R.16.1–R.16.3) is done; step 7 (R.17.1–R.17.8) is done and checked by the owner (Dec 23); step 8 (R.18.1–R.18.2) is done, with fixes after the owner's first look (Move frame, heights from Rust); the owner will check the widget order himself; R.19 and D.2 are done; 0.5.2 is released (tag `v0.5.2`, installed and checked by the owner, Dec 23). T.1.1–T.1.3 are done (test plan, coverage, edge cases). The owner ran the checklist (Dec 24): A10 (gamepad), D6 (4:00, after the day start hour can be set) and G2 are left; its findings are fixed in F.1.6–F.1.9, released in 0.5.3 and 0.5.4 and checked. T.1 is done (long run, Dec 24). F.1 (with F.1.14 and F.1.15) and F.2 are done (Dec 25; F.2 stays on TypeScript 6, blocked), checked by the owner on dev, not released or pushed (prod is 0.5.4). The design sessions (7.0, 6.0, DS.1) are done. DS.2 (the new look, both designs) is done (Dec 25), checked by the owner on dev, not released. Phase 6 is done and released as 0.6.0 (6.7, Dec 26, tag `v0.6.0`, not pushed). **Next:** the owner installs 0.6.0 on prod and checks it (`docs/RELEASE.md`, 0.6.0 results); then phase 7, only when the owner asks. 0.5.5 only when the owner asks. After the coming steps prod is updated only once the new build has been tried on dev. The full `pnpm perf run` was done after the install: nothing slower (`docs/PERF.md`). The Overlay is a module in the table but keeps its own switch (`overlay.enabled`): it is not on the Modules page.
 > - **Dev** (Dec 19): its database was restored with `pnpm db:copy-prod` (F.1.3); dev starts. Step 5 of the refactor can use it. The owner's other findings from testing 0.5.1 are F.1.1–F.1.2 and F.1.4, the state filter in 7.5, P.5 and two ideas in `docs/IDEAS.md`.
@@ -873,7 +874,7 @@ Checked against the new architecture in R.9. It starts after phase 6; its design
   *Done when:* the times before and after are in `docs/PERF.md`; **manual check:** the owner finds the screens quick enough.
 - [x] **7.12.15 The order of "In the background"** (owner, Dec 30: it stands on a line of its own and the word touches the box). It moves to the row of the title and the totals; every list's "Order" and "Show" keep a gap before their box.
   *Done when:* the owner approves it in the design.
-- [ ] **7.12.16 A review of phase 7** (owner, Dec 30: look over all that was done since the start of the phase). Found and fixed, each with a test:
+- [x] **7.12.16 A review of phase 7** (owner, Dec 30: look over all that was done since the start of the phase). Found and fixed, each with a test:
   - Privacy: the shared read of the Detailed cards (7.12.6) gave Hidden names for up to 5 s after the dashboard was locked.
   - Privacy: "Also apply to past data" of an app rule removed the app although a block or allow list named it; the next new app took its id, and its place on the list.
   - Switching between apps missed a stay whose window kept changing its title, each part being under 5 s.
@@ -882,7 +883,7 @@ Checked against the new architecture in R.9. It starts after phase 6; its design
   - "Find in your history" put an app or site named as typed below any with more time and the text only in a title (owner's check, Dec 31); a name now comes first, the matching pages lead a row's pages, and a row found only by a title says "Found in: …" (owner: a minor fix, no design first).
   *Left for the owner:* lists over all time (Uncategorized, the history search) take about 0.7 s with a year of data.
   *Done when:* `pnpm check:all` passes; **manual check:** section 19 of the release's test list.
-- [ ] **7.13 Release 0.7.0** (added in R.9, as 6.7).
+- [x] **7.13 Release 0.7.0** (added in R.9, as 6.7). Results in `docs/RELEASE.md`.
   *Done when:* the checklist of `docs/RELEASE.md` is reported point by point.
 
 ## Polish (after phase 7)
@@ -904,6 +905,9 @@ Checked against the new architecture in R.9. It starts after phase 6; its design
 
 - [ ] **P.7 CPU with a game in front** (owner, Dec 31; after release 0.7.0). In the long run of 7.9 the app took 0.43 % of one core with a game in front and 0.20 % before it (budget 0.5 %, `docs/PERF.md`). Find out why before changing anything: measure each source with a game running and without (`pnpm perf sources`), the rest of the app apart from them, and rule out what is not the app (the clock speed of the CPU, a voice chat running beside).
   *Done when:* the cause, with numbers, is in `docs/PERF.md`; then either a fix measured before and after in the same game, or the owner agrees to leave it.
+
+- [ ] **P.8 A long category name in "Add rule"** (owner, Dec 31: left for the polish). With a very long category name the window gets a horizontal scroll bar: the list of categories makes its part wider than the window. The design (`pnpm design`) shows it.
+  *Done when:* no window of the design scrolls sideways with its long names.
 
 ## Phase 8: Post-MVP (to be detailed before starting)
 
