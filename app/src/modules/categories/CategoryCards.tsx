@@ -42,7 +42,8 @@ function byLevel(page: CategoriesPage, overview: CategoriesOverview) {
 /** Both cards ask for the same: the page and the range's totals. */
 function useShares(kind: RangeKind, day: DayKey) {
   const { page, error } = useCategories();
-  const overview = useOverview(kind, day, page);
+  const { isCurrent } = useDashboardView();
+  const overview = useOverview(kind, day, page, isCurrent);
   return {
     page,
     overview: overview.value,

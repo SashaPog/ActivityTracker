@@ -12,6 +12,8 @@ export interface DashboardViewState {
   day: DayKey | null;
   /** The range is the current day: "At the PC today", and a row in front. */
   isToday: boolean;
+  /** The range holds today. A past one is not asked again and again. */
+  isCurrent: boolean;
   /** Show seconds (dashboard setting), else minutes. */
   seconds: boolean;
   /** Detailed: the blocks come with their full lists. */
@@ -24,6 +26,7 @@ const DashboardViewContext = createContext<DashboardViewState>({
   kind: "day",
   day: null,
   isToday: false,
+  isCurrent: true,
   seconds: true,
   detailed: false,
 });

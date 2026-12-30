@@ -3,10 +3,12 @@
 //! played in the background. Each card asks for its own.
 
 mod dto;
+mod pieces;
 
 pub use dto::{FocusDto, HeatmapDto, PlayedDto, SessionsDto, SwitchesDto};
 
 use std::collections::BTreeMap;
+use std::sync::{Arc, LazyLock};
 
 use jiff::Timestamp;
 use jiff::tz::TimeZone;
@@ -20,20 +22,24 @@ use tracker_store::settings::DAY_START_HOUR;
 use super::stats::resolve_range;
 use super::{CmdResult, RangeArg, blocking};
 use crate::Tracker;
+use pieces::PieceCache;
+
+/// Shared by the cards, which all read on the statistics connection.
+static PIECES: LazyLock<PieceCache> = LazyLock::new(PieceCache::default);
 
 /// A range as resolved, and what lies in it.
 struct Read {
     tz: TimeZone,
     hour: u32,
     range: TimeRange,
-    pieces: Vec<Piece>,
+    pieces: Arc<Vec<Piece>>,
 }
 
 impl Read {
     fn new(conn: &Connection, range: &RangeArg, tz: TimeZone) -> CmdResult<Self> {
         let hour = DAY_START_HOUR.read(conn)?;
         let range = resolve_range(range, &tz, hour)?;
-        let pieces = stats::timeline(conn, range)?;
+        let pieces = PIECES.read(conn, range)?;
         Ok(Self {
             tz,
             hour,
@@ -181,7 +187,9 @@ pub async fn stats_game_sessions(app: AppHandle, range: RangeArg) -> CmdResult<S
 /// `detail`: whether window and page titles may be shown.
 fn played_of(mut read: Read, detail: bool) -> CmdResult<PlayedDto> {
     if !detail {
-        read.pieces.iter_mut().for_each(|p| p.title = None);
+        Arc::make_mut(&mut read.pieces)
+            .iter_mut()
+            .for_each(|p| p.title = None);
     }
     let sources = stats::played::sources(&read.tz, &read.pieces, read.hour)?;
     if read.one_day() {

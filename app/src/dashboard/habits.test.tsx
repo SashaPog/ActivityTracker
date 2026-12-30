@@ -21,6 +21,7 @@ const view = {
   kind: "day" as const,
   day: "2026-12-09",
   isToday: false,
+  isCurrent: true,
   seconds: true,
   detailed: true,
 };

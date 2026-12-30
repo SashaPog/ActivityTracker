@@ -18,6 +18,7 @@ import {
   type Summary,
   type Top,
 } from "../api";
+import { once } from "./once";
 import { topWithLive, type ShownBlockTotals, type ShownSummary } from "./live";
 import {
   backgroundWithLive,
@@ -31,28 +32,19 @@ import type { CardQuery } from "./useCardStats";
 /** Entries a block lists in Compact (SPEC §9.2). */
 export const TOP_ROWS = 3;
 
-/** Asks that run at the same time with the same arguments are one ask. */
-const inFlight = new Map<string, Promise<unknown>>();
-
-function once<T>(
+/** One ask for the cards that want the same range up to the same point. */
+function shared<T>(
   name: string,
   range: RangeArg,
   until: number | null,
   ask: () => Promise<T>,
 ): Promise<T> {
-  const key = `${name}:${JSON.stringify(range)}:${String(until)}`;
-  const running = inFlight.get(key) as Promise<T> | undefined;
-  if (running) return running;
-  const started = ask().finally(() => {
-    inFlight.delete(key);
-  });
-  inFlight.set(key, started);
-  return started;
+  return once(`${name}:${JSON.stringify(range)}:${String(until)}`, ask);
 }
 
 export const summaryQuery: CardQuery<Summary, ShownSummary> = {
   fetch: (range, until) =>
-    once("summary", range, until, () => statsSummary(range, until)),
+    shared("summary", range, until, () => statsSummary(range, until)),
   rangeTo: (s) => s.range.to_ms,
   combine: summaryWithLive,
 };
@@ -61,7 +53,7 @@ export const summaryQuery: CardQuery<Summary, ShownSummary> = {
 export function blockQuery(block: Block): CardQuery<Blocks, ShownBlockTotals> {
   return {
     fetch: (range, until) =>
-      once("blocks", range, until, () => statsBlocks(range, until)),
+      shared("blocks", range, until, () => statsBlocks(range, until)),
     rangeTo: (b) => b.range.to_ms,
     combine: (b, live) =>
       blockWithLive(b[block], { block, range: b.range }, live),
@@ -72,7 +64,7 @@ type TopQuery = CardQuery<Top, { top: Top; current: string | null }>;
 
 const topQuery = (block: Block): TopQuery => ({
   fetch: (range, until) =>
-    once(`top:${block}`, range, until, () =>
+    shared(`top:${block}`, range, until, () =>
       statsTop(range, block, TOP_ROWS, until),
     ),
   rangeTo: (t) => t.range.to_ms,
@@ -90,14 +82,14 @@ export const blockTopQuery = (block: Block): TopQuery => TOP_QUERIES[block];
 
 export const stripsQuery: CardQuery<Strips, DayStrip[]> = {
   fetch: (range, until) =>
-    once("strips", range, until, () => statsStrips(range, until)),
+    shared("strips", range, until, () => statsStrips(range, until)),
   rangeTo: (s) => s.range.to_ms,
   combine: (s, live) => stripsWithLive(s.days, s.range, live),
 };
 
 export const backgroundQuery: CardQuery<Background, Background> = {
   fetch: (range, until) =>
-    once("background", range, until, () => statsBackground(range, until)),
+    shared("background", range, until, () => statsBackground(range, until)),
   rangeTo: (b) => b.range.to_ms,
   combine: backgroundWithLive,
 };
@@ -105,14 +97,14 @@ export const backgroundQuery: CardQuery<Background, Background> = {
 /** The stretches of a day; the live part of the rail is its strip. */
 export const railQuery: CardQuery<Rail, Rail> = {
   fetch: (range, until) =>
-    once("rail", range, until, () => statsRail(range, until)),
+    shared("rail", range, until, () => statsRail(range, until)),
   rangeTo: (r) => r.range.to_ms,
   combine: (r) => r,
 };
 
 export const daysQuery: CardQuery<Days, DayTotals[]> = {
   fetch: (range, until) =>
-    once("days", range, until, () => statsDays(range, until)),
+    shared("days", range, until, () => statsDays(range, until)),
   rangeTo: (d) => d.range.to_ms,
   combine: daysWithLive,
 };

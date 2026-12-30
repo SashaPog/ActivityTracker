@@ -5,7 +5,7 @@ import type { Open } from "./CategoryDialogs";
 import { cards, type CardKey } from "./overview";
 import { OverviewCards } from "./OverviewCards";
 import { OverviewDetail } from "./OverviewDetail";
-import { useOverview } from "./useOverview";
+import { useShownOverview } from "./useOverview";
 
 interface Props {
   page: CategoriesPage;
@@ -13,8 +13,7 @@ interface Props {
 }
 
 function Shown({ page, show, shown }: Props & { shown: ShownRange }) {
-  const { kind, day } = shown.range;
-  const { value, error } = useOverview(kind, day, page);
+  const { value, error } = useShownOverview(shown.range, page);
   const [picked, setPicked] = useState<CardKey | null>(null);
   if (value === null)
     return error === null ? null : <p className="error">{error}</p>;

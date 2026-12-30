@@ -14,7 +14,7 @@ use tauri::{AppHandle, Manager};
 use tracker_base::model::{AliasId, CategoryId};
 use tracker_base::modules::ModuleId;
 use tracker_base::web::url::QueryAllowlist;
-use tracker_categories::{self as categories, Tree};
+use tracker_categories::{self as categories, Shares, Tree};
 use tracker_stats::{self as stats, TimeRange};
 use tracker_store::settings::{DAY_START_HOUR, PRODUCTIVITY_LABELS, QUERY_ALLOWLIST};
 
@@ -151,25 +151,30 @@ pub async fn categories_alias(app: AppHandle, alias: i64, category: Option<i64>)
     .await
 }
 
-/// The days of `range` that have begun, if there are two or more.
-fn days(
+/// The shares of `range` and, if two or more of its days have begun or will,
+/// of each day that has begun.
+fn shares_and_days(
     conn: &Connection,
     tz: &TimeZone,
     range: TimeRange,
     hour: u32,
-) -> CmdResult<Vec<CategoryDayDto>> {
-    let now = Timestamp::now().as_millisecond();
+) -> CmdResult<(Shares, Vec<CategoryDayDto>)> {
     let days = stats::days_in(tz, range, hour, MAX_STRIP_DAYS)?.unwrap_or_default();
     if days.len() < 2 {
-        return Ok(Vec::new());
+        return Ok((categories::shares(conn, range)?, Vec::new()));
     }
-    days.into_iter()
+    let now = Timestamp::now().as_millisecond();
+    let (keys, ranges): (Vec<_>, Vec<_>) = days
+        .into_iter()
         .filter(|(_, day)| day.from_ms <= now)
-        .map(|(key, day)| {
-            let shares = categories::shares(conn, day)?;
-            Ok(CategoryDayDto::new(key.to_string(), &shares))
-        })
-        .collect()
+        .unzip();
+    let (whole, each) = categories::shares_by_day(conn, range, &ranges)?;
+    let days = keys
+        .iter()
+        .zip(&each)
+        .map(|(key, shares)| CategoryDayDto::new(key.to_string(), shares))
+        .collect();
+    Ok((whole, days))
 }
 
 fn overview(
@@ -178,10 +183,10 @@ fn overview(
     range: TimeRange,
     hour: u32,
 ) -> CmdResult<OverviewDto> {
-    let shares = categories::shares(conn, range)?;
+    let (shares, days) = shares_and_days(conn, tz, range, hour)?;
     let entries = categories::entries(conn, range)?;
     let mut overview = OverviewDto::new(&shares, &entries);
-    overview.days = days(conn, tz, range, hour)?;
+    overview.days = days;
     Ok(overview)
 }
 

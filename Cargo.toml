@@ -87,6 +87,11 @@ used_underscore_binding = "warn"
 wildcard_imports = "warn"
 
 # https://tauri.app/concept/size/#cargo-configuration
+# Libraries (SQLite above all) optimized in dev too, so the dev app is about
+# as fast as the released one and can be judged by (task 7.12.6).
+[profile.dev.package."*"]
+opt-level = 2
+
 [profile.release]
 codegen-units = 1
 lto = true

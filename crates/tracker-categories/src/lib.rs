@@ -30,5 +30,5 @@ pub use labels::{Label, Labels};
 pub use model::{Category, MatchType, Outcome, Productivity, Rule, Subject};
 pub use preview::{Move, Preview, conflicts, preview};
 pub use resolve::Rules;
-pub use stats::{CategoryTime, Shares, TopRow, shares, top};
+pub use stats::{CategoryTime, Shares, TopRow, shares, shares_by_day, top};
 pub use tree::Tree;

@@ -3,7 +3,7 @@
 
 use std::collections::HashMap;
 
-use rusqlite::Connection;
+use rusqlite::{Connection, Row};
 use tracker_base::model::{CategoryId, Layer};
 use tracker_stats::{TimeRange, counted};
 use tracker_store::Result;
@@ -34,7 +34,22 @@ pub struct Shares {
     pub total_ms: i64,
 }
 
-/// One group of rows of the query.
+/// Whose time a row of [`counted`] is: the columns [`group`] reads, before
+/// the time. An activity has its category resolved; alias time takes its
+/// alias's; what has neither is private. Away and desktop time is left out.
+const WHOSE: &str = "c.activity_id IS NULL AND c.stored_alias_id IS NULL AS private, \
+     CASE WHEN c.activity_id IS NULL THEN al.category_id \
+          ELSE ac.category_id END AS category_id, \
+     CASE WHEN c.activity_id IS NULL THEN cat.default_productivity \
+          ELSE ac.productivity END AS productivity";
+
+const WHOSE_JOINS: &str = "LEFT JOIN activity_categories ac ON ac.activity_id = c.activity_id \
+     LEFT JOIN aliases al ON al.id = c.stored_alias_id \
+     LEFT JOIN categories cat ON cat.id = al.category_id \
+     WHERE c.state != 'away' AND NOT c.nobody";
+
+/// One group of rows of the query, or one row.
+#[derive(Clone, Copy)]
 struct Group {
     private: bool,
     category: Option<CategoryId>,
@@ -42,36 +57,25 @@ struct Group {
     ms: i64,
 }
 
-/// An activity has its category resolved; alias time takes its alias's; what
-/// has neither is private.
+/// A row of [`WHOSE`] with its time.
+fn group(r: &Row<'_>) -> rusqlite::Result<Group> {
+    let level: Option<i64> = r.get(2)?;
+    Ok(Group {
+        private: r.get(0)?,
+        category: r.get::<_, Option<i64>>(1)?.map(CategoryId),
+        productivity: level.and_then(Productivity::from_level).unwrap_or_default(),
+        ms: r.get::<_, Option<i64>>(3)?.unwrap_or(0),
+    })
+}
+
 fn groups(conn: &Connection, range: TimeRange) -> Result<Vec<Group>> {
     let sql = format!(
-        "WITH {} \
-         SELECT c.activity_id IS NULL AND c.stored_alias_id IS NULL AS private, \
-                CASE WHEN c.activity_id IS NULL THEN al.category_id \
-                     ELSE ac.category_id END AS category_id, \
-                CASE WHEN c.activity_id IS NULL THEN cat.default_productivity \
-                     ELSE ac.productivity END AS productivity, \
-                sum(c.dur) \
-         FROM counted c \
-         LEFT JOIN activity_categories ac ON ac.activity_id = c.activity_id \
-         LEFT JOIN aliases al ON al.id = c.stored_alias_id \
-         LEFT JOIN categories cat ON cat.id = al.category_id \
-         WHERE c.state != 'away' AND NOT c.nobody \
-         GROUP BY 1, 2, 3",
+        "WITH {} SELECT {WHOSE}, sum(c.dur) FROM counted c {WHOSE_JOINS} GROUP BY 1, 2, 3",
         counted(Layer::Main)
     );
     let rows = conn
         .prepare_cached(&sql)?
-        .query_map([range.from_ms, range.to_ms], |r| {
-            let level: Option<i64> = r.get(2)?;
-            Ok(Group {
-                private: r.get(0)?,
-                category: r.get::<_, Option<i64>>(1)?.map(CategoryId),
-                productivity: level.and_then(Productivity::from_level).unwrap_or_default(),
-                ms: r.get::<_, Option<i64>>(3)?.unwrap_or(0),
-            })
-        })?
+        .query_map([range.from_ms, range.to_ms], group)?
         .collect::<rusqlite::Result<_>>()?;
     Ok(rows)
 }
@@ -101,26 +105,45 @@ fn roll_up(categories: &[Category], own: &HashMap<CategoryId, i64>) -> Vec<Categ
         .collect()
 }
 
-pub fn shares(conn: &Connection, range: TimeRange) -> Result<Shares> {
-    let tree = Tree::load(conn)?;
-    let mut out = Shares::default();
-    let mut own: HashMap<CategoryId, i64> = HashMap::new();
-    for g in groups(conn, range)?.into_iter().filter(|g| g.ms > 0) {
-        out.total_ms += g.ms;
-        if g.private {
-            out.private_ms += g.ms;
-            continue;
+/// Shares while their rows are added.
+#[derive(Default)]
+struct Tally {
+    shares: Shares,
+    own: HashMap<CategoryId, i64>,
+}
+
+impl Tally {
+    fn add(&mut self, g: &Group) {
+        if g.ms <= 0 {
+            return;
         }
-        if let Some(level) = out.levels.get_mut(g.productivity as usize) {
+        self.shares.total_ms += g.ms;
+        if g.private {
+            self.shares.private_ms += g.ms;
+            return;
+        }
+        if let Some(level) = self.shares.levels.get_mut(g.productivity as usize) {
             *level += g.ms;
         }
         match g.category {
-            Some(id) => *own.entry(id).or_default() += g.ms,
-            None => out.uncategorized_ms += g.ms,
+            Some(id) => *self.own.entry(id).or_default() += g.ms,
+            None => self.shares.uncategorized_ms += g.ms,
         }
     }
-    out.categories = roll_up(&tree.categories, &own);
-    Ok(out)
+
+    fn shares(self, tree: &Tree) -> Shares {
+        Shares {
+            categories: roll_up(&tree.categories, &self.own),
+            ..self.shares
+        }
+    }
+}
+
+pub fn shares(conn: &Connection, range: TimeRange) -> Result<Shares> {
+    let tree = Tree::load(conn)?;
+    let mut tally = Tally::default();
+    groups(conn, range)?.iter().for_each(|g| tally.add(g));
+    Ok(tally.shares(&tree))
 }
 
 /// One row of a short list of the categories.
@@ -164,5 +187,8 @@ fn percent(part: i64, whole: i64) -> u8 {
     u8::try_from(rounded.min(100)).unwrap_or(100)
 }
 
+mod by_day;
 #[cfg(test)]
 mod tests;
+
+pub use by_day::shares_by_day;

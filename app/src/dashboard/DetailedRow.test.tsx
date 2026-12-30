@@ -76,6 +76,7 @@ describe("DetailedRow", () => {
           kind: "day",
           day: "2026-12-10",
           isToday: false,
+          isCurrent: true,
           seconds: true,
           detailed: true,
         }}

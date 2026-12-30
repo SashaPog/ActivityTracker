@@ -13,7 +13,7 @@ import "../../shell/table.css";
 import { tileOf } from "./entries";
 import { atLevel } from "./productivity";
 import { categoryName } from "./tree";
-import { useOverview } from "./useOverview";
+import { useShownOverview } from "./useOverview";
 
 type Row = ReturnType<typeof atLevel>[number];
 
@@ -93,8 +93,7 @@ function Rows({ page, rows }: { page: CategoriesPage; rows: Row[] }) {
 }
 
 function Shown({ page, shown }: { page: CategoriesPage; shown: ShownRange }) {
-  const { kind, day } = shown.range;
-  const { value, error } = useOverview(kind, day, page);
+  const { value, error } = useShownOverview(shown.range, page);
   const [chosen, setChosen] = useState(0);
   if (value === null)
     return error === null ? null : <p className="error">{error}</p>;

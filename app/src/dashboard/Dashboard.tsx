@@ -80,8 +80,8 @@ export function Dashboard(props: {
   const [state, setState] = useState<StateOnly | null>(null);
   const only = detailed ? state : null;
   const view = useMemo(
-    () => ({ kind, day, isToday, seconds, detailed, only }),
-    [kind, day, isToday, seconds, detailed, only],
+    () => ({ kind, day, isToday, isCurrent, seconds, detailed, only }),
+    [kind, day, isToday, isCurrent, seconds, detailed, only],
   );
   const now = isCurrent ? <NowBar /> : null;
   return (

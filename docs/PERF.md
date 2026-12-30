@@ -477,3 +477,21 @@ A month in Detailed is the slow one: each of the four cards reads the month's
 rows again, up to three cards ask for the same categories overview, and one
 connection serves them one after another. Cards of a past range ask again
 every 30 s though nothing in them can change.
+
+## Screens beyond the day view, after (task 7.12.6, 2026-12-30)
+
+Changed: the four Detailed cards read the range once between them; cards that
+ask for the categories overview together share one ask, and the days of a
+range come from one read; a past range is not asked again every 30 s;
+libraries are optimized in dev builds too.
+
+| What a screen asks for | Release, grown | Debug, as recorded |
+| --- | --- | --- |
+| Dashboard cards, week / month | 7 / 84 ms | 7 / 54 ms |
+| Categories overview, week / month | 6 / 71 ms | 7 / 63 ms |
+| The four Detailed cards, week / month | 7 / 80 ms | 12 / 89 ms |
+| Timeline rows, one month | 74 ms | 73 ms |
+| Report, one week | 60 ms | 75 ms |
+
+A month in Detailed, all of it: about 0.7 s before, 0.24 s now (release,
+grown); 1.2 s before, 0.2 s now (debug).

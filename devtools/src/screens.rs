@@ -42,25 +42,26 @@ fn cards(c: &Connection, range: TimeRange) -> Result<()> {
 /// `categories_overview`: the shares, what is in them and, for more than
 /// one day, the shares of each day.
 fn overview(c: &Connection, range: TimeRange, now: Now) -> Result<()> {
-    categories::shares(c, range)?;
-    categories::entries(c, range)?;
     let days = stats::days_in(&TimeZone::system(), range, now.hour, 31)?.unwrap_or_default();
     if days.len() > 1 {
-        for (_, day) in days.into_iter().filter(|(_, d)| d.from_ms <= now.ms) {
-            categories::shares(c, day)?;
-        }
+        let begun = days.into_iter().map(|(_, d)| d);
+        let begun: Vec<_> = begun.filter(|d| d.from_ms <= now.ms).collect();
+        categories::shares_by_day(c, range, &begun)?;
+    } else {
+        categories::shares(c, range)?;
     }
+    categories::entries(c, range)?;
     Ok(())
 }
 
-/// The four cards of Detailed. Each reads the pieces of the range itself.
+/// The four cards of Detailed, which read the range once between them.
 fn habits(c: &Connection, range: TimeRange, now: Now) -> Result<()> {
     let tz = TimeZone::system();
-    let focus = stats::timeline(c, range)?;
-    stats::focus_sessions(&focus, |p| stats::owner_name(&p.owner).to_owned());
-    stats::switches(&stats::timeline(c, range)?);
-    stats::heatmap(&tz, &stats::timeline(c, range)?, now.hour)?;
-    stats::played::sources(&tz, &stats::timeline(c, range)?, now.hour)?;
+    let pieces = stats::timeline(c, range)?;
+    stats::focus_sessions(&pieces, |p| stats::owner_name(&p.owner).to_owned());
+    stats::switches(&pieces);
+    stats::heatmap(&tz, &pieces, now.hour)?;
+    stats::played::sources(&tz, &pieces, now.hour)?;
     Ok(())
 }
 

@@ -131,3 +131,23 @@ fn an_empty_day_has_no_top_rows() {
         []
     );
 }
+
+#[test]
+fn one_read_gives_each_day_what_it_would_alone() {
+    let conn = db();
+    let day = |from_ms, to_ms| TimeRange { from_ms, to_ms };
+    // Borders inside a piece, at its edge and a day with nothing.
+    let days = [
+        day(0, 50),
+        day(50, 140),
+        day(140, 3_000),
+        day(3_000, 10_000),
+    ];
+    let (whole, each) = shares_by_day(&conn, ALL, &days).expect("shares");
+    assert_eq!(whole, shares(&conn, ALL).expect("whole"));
+    let alone: Vec<_> = days
+        .iter()
+        .map(|d| shares(&conn, *d).expect("day"))
+        .collect();
+    assert_eq!(each, alone);
+}
