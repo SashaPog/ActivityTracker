@@ -871,7 +871,7 @@ Checked against the new architecture in R.9. It starts after phase 6; its design
   *Done when:* the owner approved the design; `pnpm check:all`.
 - [x] **7.12.6 Screens open faster** (owner, Dec 27 and Dec 28: before release 0.7.0, after the recheck of everything since 0.6.0 and 7.9). Above all a month on the dashboard. First measure what is slow (`pnpm db:measure`, and each screen's load on a copy of the data), then agree with the owner what to change.
   *Done when:* the times before and after are in `docs/PERF.md`; **manual check:** the owner finds the screens quick enough.
-- [ ] **7.12.15 The order of "In the background"** (owner, Dec 30: it stands on a line of its own and the word touches the box). It moves to the row of the title and the totals; every list's "Order" and "Show" keep a gap before their box.
+- [x] **7.12.15 The order of "In the background"** (owner, Dec 30: it stands on a line of its own and the word touches the box). It moves to the row of the title and the totals; every list's "Order" and "Show" keep a gap before their box.
   *Done when:* the owner approves it in the design.
 - [ ] **7.13 Release 0.7.0** (added in R.9, as 6.7).
   *Done when:* the checklist of `docs/RELEASE.md` is reported point by point.
