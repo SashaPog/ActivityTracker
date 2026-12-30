@@ -867,7 +867,7 @@ Checked against the new architecture in R.9. It starts after phase 6; its design
   *Done when:* each of these windows narrows as one types; tests cover what a search finds; `pnpm check:all`.
 - [x] **7.12.13 Small fixes from the owner's second recheck** (owner, Dec 30). The focus ring of a search in a window is not cut off; each changed app in "Apps and games" has its own "Default"; the list of conflicting rules sets the kind of condition apart from what it names; marking an area in the design does not close what the pointer is on.
   *Done when:* each is seen in the design; `pnpm check:all`.
-- [ ] **7.12.14 The day strip, its tooltip and its panel look finished** (owner, Dec 30, notes in the design). On the dashboard and the Timeline; a title that only repeats the name is not said twice. Designed first.
+- [x] **7.12.14 The day strip, its tooltip and its panel look finished** (owner, Dec 30, notes in the design). On the dashboard and the Timeline; a title that only repeats the name is not said twice. Designed first.
   *Done when:* the owner approved the design; `pnpm check:all`.
 - [ ] **7.12.6 Screens open faster** (owner, Dec 27 and Dec 28: before release 0.7.0, after the recheck of everything since 0.6.0 and 7.9). Above all a month on the dashboard. First measure what is slow (`pnpm db:measure`, and each screen's load on a copy of the data), then agree with the owner what to change.
   *Done when:* the times before and after are in `docs/PERF.md`; **manual check:** the owner finds the screens quick enough.

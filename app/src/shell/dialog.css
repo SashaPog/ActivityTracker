@@ -98,7 +98,11 @@
   background: var(--card);
 }
 
-/* A scrolling list cuts off what is outside it, the focus ring too. */
+/* A scrolling list cuts off what is outside it, the focus ring too. And
+   the search is as wide as the list, or the highlighted row scrolling under
+   it would stick out at its sides. */
 .dialog-list .list-tools {
+  margin-inline: calc(-1 * var(--space-4));
   padding-top: var(--space-1);
+  padding-inline: var(--space-4);
 }
