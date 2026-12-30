@@ -15,6 +15,8 @@ use tracker_stats::{self as stats, Block, TimeRange, TopKey, day_of, day_range};
 use tracker_store::Result;
 use tracker_store::backup::backup_to;
 
+use crate::screens;
+
 const DAY_MS: i64 = 86_400_000;
 /// File name of the copy [`open_copy`] makes.
 pub const COPY: &str = "measure.db";
@@ -99,9 +101,9 @@ fn median(mut f: impl FnMut() -> Result<()>) -> Result<Duration> {
 }
 
 /// Each query's name and median time, in the order they are printed.
-type Times = Vec<(String, Duration)>;
+pub(crate) type Times = Vec<(String, Duration)>;
 
-fn timed(name: &str, f: impl FnMut() -> Result<()>) -> Result<(String, Duration)> {
+pub(crate) fn timed(name: &str, f: impl FnMut() -> Result<()>) -> Result<(String, Duration)> {
     Ok((name.to_owned(), median(f)?))
 }
 
@@ -251,6 +253,8 @@ pub fn measure(conn: &mut Connection) -> Result<Times> {
     let today = range_of(settled)?;
     let mut out = today_times(conn, key, settled, today)?;
     out.extend(history_times(conn, today, &range_of)?);
+    let now = screens::Now { hour, ms: settled };
+    out.extend(screens::times(conn, now)?);
     out.extend(write_times(conn, key, settled)?);
     Ok(out)
 }

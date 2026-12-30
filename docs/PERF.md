@@ -458,3 +458,22 @@ Same input as the test: 4,000 bars, a mix of slivers and long bars, run in Vites
 | `smoothBars`, 4,000 bars | 1.4 ms | 4.0 ms |
 
 The bars are the same as the first version's on 700 random days (`smooth.test.ts` keeps that version as the reference). The test of the work counts queue steps, not time: four times the bars take under five times the steps.
+
+## Screens beyond the day view, before (task 7.12.6, 2026-12-30)
+
+`pnpm db:measure` on a copy of the dev DB (23 days, 21 k rows; grown to 365
+days, 356 k rows), medians of the database work of each screen. The window's
+drawing is not in them.
+
+| What a screen asks for | Release, grown | Debug, as recorded |
+| --- | --- | --- |
+| Dashboard cards, day / week / month | 4 / 7 / 92 ms | 9 / 16 / 128 ms |
+| Categories overview (one ask), day / week / month | 3 / 8 / 101 ms | 7 / 18 / 165 ms |
+| The four Detailed cards, day / week / month | 14 / 29 / 303 ms | 42 / 78 / 575 ms |
+| Timeline rows, one month | 73 ms | 120 ms |
+| Report, one week | 63 ms | 169 ms |
+
+A month in Detailed is the slow one: each of the four cards reads the month's
+rows again, up to three cards ask for the same categories overview, and one
+connection serves them one after another. Cards of a past range ask again
+every 30 s though nothing in them can change.
