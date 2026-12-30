@@ -4,7 +4,7 @@
 
 mod dto;
 
-pub use dto::{CategoriesDto, ChangeArg, EntryDto, OverviewDto, PreviewDto};
+pub use dto::{CategoriesDto, ChangeArg, EntryDto, HitDto, OverviewDto, PreviewDto};
 use dto::{CategoryAliasDto, CategoryDayDto, CategoryDto, CategoryRuleDto, ConflictDto};
 
 use jiff::Timestamp;
@@ -203,10 +203,10 @@ pub async fn categories_overview(app: AppHandle, range: RangeArg) -> CmdResult<O
 /// Recorded apps and sites that hold `text`; with no text, those without a
 /// category, over all time.
 #[tauri::command]
-pub async fn categories_search(app: AppHandle, text: String) -> CmdResult<Vec<EntryDto>> {
+pub async fn categories_search(app: AppHandle, text: String) -> CmdResult<Vec<HitDto>> {
     current(app, move |conn| {
         let hits = categories::search(conn, &text, SEARCH_LIMIT)?;
-        Ok(hits.iter().map(EntryDto::from).collect())
+        Ok(hits.iter().map(HitDto::from).collect())
     })
     .await
 }

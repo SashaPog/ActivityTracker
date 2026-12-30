@@ -25,7 +25,7 @@ mod tree;
 pub use apply::{UndoStep, next_undo, save, undo, undo_steps};
 pub use change::{Change, RuleDraft};
 pub use classify::{classify_new, recompute, refresh, stored_subjects, update};
-pub use entries::{Entry, EntryKind, Page, entries, search};
+pub use entries::{Entry, EntryKind, Hit, Page, entries, search};
 pub use labels::{Label, Labels};
 pub use model::{Category, MatchType, Outcome, Productivity, Rule, Subject};
 pub use preview::{Move, Preview, conflicts, preview};

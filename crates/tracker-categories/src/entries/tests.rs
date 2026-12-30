@@ -77,7 +77,7 @@ fn the_search_finds_by_name_address_or_title_and_no_hidden_name() {
     let conn = db();
     let found = |text: &str| -> Vec<String> {
         let hits = search(&conn, text, 8).expect("search");
-        hits.into_iter().map(|e| e.value).collect()
+        hits.into_iter().map(|h| h.entry.value).collect()
     };
     assert_eq!(found("edit"), ["code.exe"]);
     assert_eq!(found("lecture"), ["youtube.com"]);
@@ -98,12 +98,29 @@ fn the_search_puts_a_name_before_a_longer_time_under_such_a_title() {
     conn.execute("UPDATE titles SET text = 'youtube.md' WHERE id = 3", [])
         .expect("title");
     let hits = search(&conn, "youtube", 8).expect("search");
-    let names: Vec<_> = hits.iter().map(|e| (e.name.as_str(), e.ms)).collect();
-    assert_eq!(names, [("youtube.com", 35), ("Editor", 70)]);
-    let titles: Vec<_> = hits[1].pages.iter().map(|p| p.title.as_str()).collect();
+    let names: Vec<_> = hits
+        .iter()
+        .map(|h| (h.entry.name.as_str(), h.entry.ms, h.found_in.as_deref()))
+        .collect();
+    assert_eq!(
+        names,
+        [
+            ("youtube.com", 35, None),
+            ("Editor", 70, Some("youtube.md"))
+        ]
+    );
+    let titles: Vec<_> = hits[1]
+        .entry
+        .pages
+        .iter()
+        .map(|p| p.title.as_str())
+        .collect();
     assert_eq!(titles, ["youtube.md", "main.rs"]);
     let first = search(&conn, "youtube", 1).expect("search");
-    assert_eq!(first[0].name, "youtube.com");
+    assert_eq!(first[0].entry.name, "youtube.com");
+    let by_address = search(&conn, "v=b", 8).expect("search");
+    let address = Some("https://youtube.com/watch?v=b");
+    assert_eq!(by_address[0].found_in.as_deref(), address);
 }
 
 #[test]

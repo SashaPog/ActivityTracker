@@ -144,7 +144,7 @@ table! {
     async categories_levels(names: Vec<String>) -> () = commands::categories::categories_levels;
     async categories_alias(alias: i64, category: Option<i64>) -> () = commands::categories::categories_alias;
     async categories_overview(range: RangeArg) -> commands::categories::OverviewDto = commands::categories::categories_overview;
-    async categories_search(text: String) -> Vec<commands::categories::EntryDto> = commands::categories::categories_search;
+    async categories_search(text: String) -> Vec<commands::categories::HitDto> = commands::categories::categories_search;
     async categories_uncategorized() -> Vec<commands::categories::EntryDto> = commands::categories::categories_uncategorized;
     async stats_timeline(range: RangeArg) -> commands::timeline::TimelineDto = commands::timeline::stats_timeline;
     async stats_focus(range: RangeArg) -> commands::habits::FocusDto = commands::habits::stats_focus;

@@ -116,17 +116,20 @@ describe("CategoriesScreen", () => {
   });
 
   it("fills a new rule from the history and shows what it moves", async () => {
+    const site = {
+      kind: "site",
+      category: null,
+      name: "example.com",
+      value: "example.com",
+      ms: 60_000,
+      rules: [],
+      level_ms: [0, 0, 0, 0, 0],
+      pages: [],
+    };
+    const editor = { ...site, kind: "app", name: "Editor", value: "code.exe" };
     mocks.categoriesSearch.mockResolvedValue([
-      {
-        kind: "site",
-        category: null,
-        name: "example.com",
-        value: "example.com",
-        ms: 60_000,
-        rules: [],
-        level_ms: [0, 0, 0, 0, 0],
-        pages: [],
-      },
+      { entry: site, found_in: null },
+      { entry: editor, found_in: "example.md" },
     ]);
     render(<CategoriesScreen />);
     await openEdit();
@@ -135,7 +138,9 @@ describe("CategoriesScreen", () => {
     fireEvent.change(screen.getByLabelText("Find in your history"), {
       target: { value: "exa" },
     });
-    fireEvent.click(await screen.findByText("example.com"));
+    await screen.findByText("Found in: example.md");
+    expect(screen.getAllByText(/^Found in/)).toHaveLength(1);
+    fireEvent.click(screen.getByText("example.com"));
     fireEvent.change(screen.getByLabelText("Category"), {
       target: { value: "1" },
     });

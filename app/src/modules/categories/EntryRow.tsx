@@ -48,8 +48,10 @@ export function EntryRow(props: {
   onPick: (picked: Picked) => void;
   /** What stands before the name. */
   lead?: ReactNode;
+  /** The title or address a search found it by, if not by its name. */
+  foundIn?: string | null;
 }) {
-  const { entry, page, onPick, lead } = props;
+  const { entry, page, onPick, lead, foundIn } = props;
   const [open, setOpen] = useState(false);
   const pages =
     entry.kind === "site" ? entry.pages.filter((p) => p.url !== null) : [];
@@ -66,6 +68,11 @@ export function EntryRow(props: {
           }}
         >
           {entry.name}
+          {foundIn && (
+            <span className="cats-found" title={foundIn}>
+              Found in: {foundIn}
+            </span>
+          )}
         </button>
         {entry.category !== null && (
           <Tag>{categoryName(page.categories, entry.category)}</Tag>

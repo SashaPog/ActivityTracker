@@ -13,11 +13,13 @@ export function RuleSearch(props: {
     <HistoryBox search={categoriesSearch}>
       {(found, clear) => (
         <ul className="cats-list">
-          {found.map((entry) => (
+          {found.map(({ entry, found_in }) => (
             <EntryRow
-              key={`${entry.kind} ${entry.value}`}
+              // One app or site has a row for each category it is in.
+              key={`${entry.kind} ${entry.value} ${String(entry.category)}`}
               entry={entry}
               page={page}
+              foundIn={found_in}
               onPick={(picked) => {
                 onPick(picked);
                 clear();

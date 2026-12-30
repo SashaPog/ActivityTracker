@@ -5,7 +5,7 @@ mod results;
 
 pub use change::ChangeArg;
 use change::RuleFieldsDto;
-pub use results::{CategoryDayDto, EntryDto, OverviewDto, PreviewDto};
+pub use results::{CategoryDayDto, EntryDto, HitDto, OverviewDto, PreviewDto};
 
 use serde::Serialize;
 use tracker_categories::{Category, Productivity, Rule, UndoStep};

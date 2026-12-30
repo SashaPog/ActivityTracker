@@ -182,6 +182,12 @@ level_ms: number[],
  */
 game: boolean, rules: number[], pages: Array<CategoryPage>, };
 
+export type CategoryHit = { entry: CategoryEntry, 
+/**
+ * The title or address that holds the text, if the name does not.
+ */
+found_in: string | null, };
+
 /**
  * What a category rule looks at.
  */
@@ -255,7 +261,7 @@ categories_undo: { args: undefined; result: boolean };
 categories_levels: { args: { names: Array<string> }; result: void };
 categories_alias: { args: { alias: number; category?: number | null }; result: void };
 categories_overview: { args: { range: RangeArg }; result: CategoriesOverview };
-categories_search: { args: { text: string }; result: Array<CategoryEntry> };
+categories_search: { args: { text: string }; result: Array<CategoryHit> };
 categories_uncategorized: { args: undefined; result: Array<CategoryEntry> };
 stats_timeline: { args: { range: RangeArg }; result: Timeline };
 stats_focus: { args: { range: RangeArg }; result: Focus };

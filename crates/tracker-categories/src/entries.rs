@@ -52,6 +52,15 @@ pub struct Entry {
     pub pages: Vec<Page>,
 }
 
+/// An app or site that a search found.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Hit {
+    pub entry: Entry,
+    /// The title or address of its page that holds the text, if its own name
+    /// does not.
+    pub found_in: Option<String>,
+}
+
 /// One group of rows of the query.
 struct Found {
     entry: (Option<CategoryId>, EntryKind, String),
@@ -195,29 +204,35 @@ pub fn entries(conn: &Connection, range: TimeRange) -> Result<Vec<Entry>> {
 /// Apps and sites whose name, address or page titles hold `text`, over all
 /// time, at most `limit`: first those named so, then those with such a page,
 /// which then leads their pages. Hidden ones are not found by their names.
-pub fn search(conn: &Connection, text: &str, limit: usize) -> Result<Vec<Entry>> {
+pub fn search(conn: &Connection, text: &str, limit: usize) -> Result<Vec<Hit>> {
     let needle = text.trim().to_lowercase();
     if needle.is_empty() {
         return Ok(Vec::new());
     }
     let holds = |s: &str| s.to_lowercase().contains(&needle);
-    let page_holds = |p: &Page| holds(&p.title) || p.url.as_deref().is_some_and(holds);
+    let held = |p: &Page| {
+        let title = Some(&p.title).filter(|t| holds(t));
+        title.or(p.url.as_ref().filter(|u| holds(u))).cloned()
+    };
     let all = TimeRange {
         from_ms: 0,
         to_ms: i64::MAX,
     };
-    let (mut hits, others): (Vec<_>, Vec<_>) = entries(conn, all)?
+    let (named, others): (Vec<_>, Vec<_>) = entries(conn, all)?
         .into_iter()
         .filter(|e| matches!(e.kind, EntryKind::App | EntryKind::Site))
         .partition(|e| holds(&e.name) || holds(&e.value));
-    hits.extend(
-        others
-            .into_iter()
-            .filter(|e| e.pages.iter().any(page_holds)),
-    );
-    hits.truncate(limit);
+    let named = named.into_iter().map(|entry| Hit {
+        entry,
+        found_in: None,
+    });
+    let by_page = others.into_iter().filter_map(|entry| {
+        let found_in = Some(entry.pages.iter().find_map(held)?);
+        Some(Hit { entry, found_in })
+    });
+    let mut hits: Vec<Hit> = named.chain(by_page).take(limit).collect();
     for hit in &mut hits {
-        hit.pages.sort_by_cached_key(|p| !page_holds(p));
+        hit.entry.pages.sort_by_cached_key(|p| held(p).is_none());
     }
     Ok(hits)
 }

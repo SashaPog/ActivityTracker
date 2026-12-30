@@ -3,6 +3,7 @@ import type {
   CategoriesOverview,
   CategoryChange,
   CategoryEntry,
+  CategoryHit,
   CategoryRule,
   CategoryRuleDraft,
   CategoryTime,
@@ -304,9 +305,16 @@ export const categoryCommands = {
     ),
   categories_search: (state: State, a: Args<"categories_search">) => {
     const text = a.text.toLowerCase();
-    return everything(state)
-      .filter((e) => `${e.name} ${e.value}`.toLowerCase().includes(text))
-      .slice(0, 50);
+    const holds = (s: string) => s.toLowerCase().includes(text);
+    const hits = everything(state).flatMap<CategoryHit>((entry) => {
+      if (holds(`${entry.name} ${entry.value}`)) {
+        return [{ entry, found_in: null }];
+      }
+      const page = entry.pages.find((p) => holds(p.title));
+      return page ? [{ entry, found_in: page.title }] : [];
+    });
+    const byPage = (hit: CategoryHit) => Number(hit.found_in !== null);
+    return hits.sort((a, b) => byPage(a) - byPage(b)).slice(0, 8);
   },
   categories_change: (state: State, a: Args<"categories_change">) => {
     apply(state, a.change);

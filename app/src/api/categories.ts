@@ -3,6 +3,7 @@ import type {
   CategoriesPage,
   CategoryChange,
   CategoryEntry,
+  CategoryHit,
   CategoryPreview,
   CategoriesOverview,
   RangeArg,
@@ -30,7 +31,7 @@ export function categoriesUndo(): Promise<boolean> {
 }
 
 /** Recorded apps and sites that hold `text`, the most time first. */
-export function categoriesSearch(text: string): Promise<CategoryEntry[]> {
+export function categoriesSearch(text: string): Promise<CategoryHit[]> {
   return call("categories_search", { text });
 }
 

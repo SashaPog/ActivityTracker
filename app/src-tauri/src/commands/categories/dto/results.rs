@@ -2,7 +2,7 @@
 
 use serde::Serialize;
 use tracker_base::model::CategoryId;
-use tracker_categories::{CategoryTime, Entry, EntryKind, Preview, Productivity, Shares};
+use tracker_categories::{CategoryTime, Entry, EntryKind, Hit, Preview, Productivity, Shares};
 
 /// A category and a productivity level.
 #[derive(Debug, Clone, Serialize)]
@@ -127,6 +127,23 @@ impl From<&Entry> for EntryDto {
             game: e.game,
             rules: e.rules.clone(),
             pages: pages.collect(),
+        }
+    }
+}
+
+#[derive(Debug, Clone, Serialize)]
+#[cfg_attr(test, derive(ts_rs::TS), ts(rename = "CategoryHit"))]
+pub struct HitDto {
+    pub entry: EntryDto,
+    /// The title or address that holds the text, if the name does not.
+    pub found_in: Option<String>,
+}
+
+impl From<&Hit> for HitDto {
+    fn from(h: &Hit) -> Self {
+        Self {
+            entry: (&h.entry).into(),
+            found_in: h.found_in.clone(),
         }
     }
 }
