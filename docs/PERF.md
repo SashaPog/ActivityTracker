@@ -283,6 +283,30 @@ closing the dashboard under the overlay is not logged.
 - The first sample was negative (-5 %): a child process ended between two
   samples and its CPU time left the sum. Fixed: CPU is now summed by process.
 
+## Long run with a game (task 7.9, 2026-12-30)
+
+Commit `913f09e` (before 0.7.0) as a release build with its own data folder
+(`pnpm perf save`), started with a copy of the dev data grown to a year
+(66 MB). In the tray the whole time, no window and no overlay opened,
+16:43–00:09 (7 h 26 min); an online game ran from 18:22. The installed app and
+a voice chat program ran too. One sample a minute; CPU is of one core.
+
+| While | Minutes | RAM max | CPU mean | CPU median / max |
+| --- | --- | --- | --- | --- |
+| Before the game | 96 | 5.3 MB | 0.20 % | 0.18 / 0.54 % |
+| The game in front | 215 | 4.4 MB | 0.43 % | 0.43 / 0.78 % |
+| All of it | 435 | 5.3 MB | 0.34 % | 0.33 / 0.78 % |
+
+- **Budget** (SPEC §0, windows closed): met, but the CPU is close to its limit
+  with a game in front. The means of the hours since the game started were
+  0.26–0.47 %; single minutes go over 0.5 %. Why a game costs more than twice as
+  much was not looked into. For the cost of each source see R.15.1 above.
+- **No growth of memory:** 3–5 MB from start to end, one process, no restart.
+- **Database:** 809 rows, the file grew by 0.16 MB; the WAL stopped at 4.2 MB.
+- **Rows:** no holes over a minute, no overlaps on `main`. The background layers
+  had 47, which §3.3 allows (several sources at once).
+- **Log:** one warning, expected: this build has no native host beside it.
+
 ## Overlay (task 3.11, 2026-12-10)
 
 Dev build (`pnpm tauri dev`, debug Rust, Vite dev server), Windows 11, two
