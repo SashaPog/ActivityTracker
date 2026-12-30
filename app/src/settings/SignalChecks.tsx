@@ -26,18 +26,6 @@ export function SignalChecks(props: {
           {name}
         </label>
       ))}
-      {app.signals && (
-        <button
-          type="button"
-          className="show-more"
-          aria-label={`Default signals of ${app.name}`}
-          onClick={() => {
-            onChange(null);
-          }}
-        >
-          Default
-        </button>
-      )}
     </fieldset>
   );
 }

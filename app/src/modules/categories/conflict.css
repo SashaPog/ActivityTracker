@@ -12,6 +12,26 @@
   cursor: help;
 }
 
+.rule-condition {
+  display: inline-flex;
+  align-items: baseline;
+  gap: var(--space-2);
+}
+
+.rule-subject {
+  min-width: 0;
+  color: var(--text-strong);
+  overflow-wrap: anywhere;
+}
+
+.rule-pop li {
+  padding: var(--space-1) 0;
+}
+
+.rule-pop li + li {
+  border-top: 1px solid var(--border);
+}
+
 .rule-pop {
   position: absolute;
   z-index: 2;

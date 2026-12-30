@@ -70,12 +70,18 @@ describe("AppsTab", () => {
     expect(api.appUpdate).toHaveBeenCalledWith(1, null, null);
   });
 
-  it("offers Default only for chosen signals, and goes back to the kind's", async () => {
+  it("offers Default for a changed app, and takes it all back", async () => {
     const none = { sound: false, video: false, fullscreen: false, mic: false };
-    await show([app(1, "Code"), app(2, "Aion", { signals: none })]);
-    expect(screen.queryByLabelText("Default signals of Code")).toBeNull();
-    fireEvent.click(screen.getByLabelText("Default signals of Aion"));
-    expect(api.appUpdate).toHaveBeenCalledWith(2, null, null);
+    await show([
+      app(1, "Code"),
+      app(2, "Aion", { signals: none, threshold_s: 34 }),
+    ]);
+    expect(screen.queryByLabelText("Code: back to default")).toBeNull();
+    fireEvent.click(screen.getByLabelText("Aion: back to default"));
+    await waitFor(() => {
+      expect(api.appUpdate).toHaveBeenCalledWith(2, null, null);
+    });
+    expect(api.appSetKind).not.toHaveBeenCalled();
   });
 
   it("shows 8 apps at first, the rest in a window, and filters", async () => {

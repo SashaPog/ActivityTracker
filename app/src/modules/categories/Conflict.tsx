@@ -1,18 +1,39 @@
 import type { CategoriesPage, CategoryRule } from "../../api";
 import type { Open } from "./CategoryDialogs";
-import { ruleCondition } from "./rules";
+import { Tag } from "../../shell/Tag";
+import { MATCH_LABELS } from "./rules";
 import "./conflict.css";
+
+/** What a rule looks for, the kind of condition apart from the words. */
+function Condition({ rule }: { rule: CategoryRule }) {
+  return (
+    <span className="rule-condition">
+      <Tag>{MATCH_LABELS[rule.match_type]}</Tag>
+      <span className="rule-subject">
+        {rule.pattern}
+        {rule.title_contains && (
+          <>
+            {" "}
+            <Tag>+ title</Tag> {rule.title_contains}
+          </>
+        )}
+      </span>
+    </span>
+  );
+}
 
 /** One rule is named; more are counted, and listed on hover or focus. */
 function Named({ rules }: { rules: CategoryRule[] }) {
   const [only] = rules;
-  if (rules.length === 1) return <>{ruleCondition(only)}</>;
+  if (rules.length === 1) return <Condition rule={only} />;
   return (
     <span className="rule-more" tabIndex={0}>
       {rules.length} rules
       <ul className="rule-pop">
         {rules.map((r) => (
-          <li key={r.id}>{ruleCondition(r)}</li>
+          <li key={r.id}>
+            <Condition rule={r} />
+          </li>
         ))}
       </ul>
     </span>

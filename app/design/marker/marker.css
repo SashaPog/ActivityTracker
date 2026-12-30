@@ -40,9 +40,15 @@
   z-index: 998;
   padding: 8px;
   border: 2px dashed var(--accent);
-  cursor: crosshair;
   text-align: center;
   user-select: none;
+  /* Under the pointer the page stays as it was: tooltips stay open. */
+  pointer-events: none;
+}
+
+body:has(.marker-hint),
+body:has(.marker-hint) * {
+  cursor: crosshair !important;
 }
 
 .marker-box {

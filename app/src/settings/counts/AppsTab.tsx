@@ -8,6 +8,7 @@ import {
 } from "../../api";
 import { filterApps, isCustomized, KIND_LABELS } from "../appRules";
 import { usePage } from "../pageState";
+import { resetApp } from "./resetApp";
 import { ResetApps } from "./ResetApps";
 import { SecondsField } from "../SecondsField";
 import { useSettingsStore } from "../SettingsStore";
@@ -80,7 +81,7 @@ export function AppsTab() {
       {found.length > 0 && (
         <LongTable
           title="Apps and games"
-          head={["Name", "Kind", "Idle after, s", "Passive when"]}
+          head={["Name", "Kind", "Idle after, s", "Passive when", ""]}
           short={SHORT}
           rows={found.map((a) => ({
             name: a.name,
@@ -136,6 +137,20 @@ function Row(props: { app: AppInfo; save: (change: Promise<void>) => void }) {
             save(appUpdate(app.id, app.threshold_s, signals));
           }}
         />
+      </td>
+      <td>
+        {isCustomized(app) && (
+          <button
+            type="button"
+            className="card-link"
+            aria-label={`${app.name}: back to default`}
+            onClick={() => {
+              save(resetApp(app));
+            }}
+          >
+            Default
+          </button>
+        )}
       </td>
     </tr>
   );

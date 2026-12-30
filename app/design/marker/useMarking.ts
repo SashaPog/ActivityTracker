@@ -51,6 +51,12 @@ export function useMarking(on: boolean, done: (draft: Draft) => void) {
       "mousedown",
       "mouseup",
       "click",
+      // Or what the pointer was on would take it for gone and close.
+      "pointerover",
+      "pointerout",
+      "mousemove",
+      "mouseover",
+      "mouseout",
     ] as const;
     for (const t of types) window.addEventListener(t, handle, true);
     return () => {

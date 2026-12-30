@@ -1,14 +1,8 @@
 import { useState } from "react";
-import { appSetKind, appUpdate, type AppInfo } from "../../api";
+import type { AppInfo } from "../../api";
 import { Dialog, DialogActions } from "../../shell/Dialog";
 import { isCustomized } from "../appRules";
-
-/** Kind, threshold and signals of an app as they were found. */
-async function reset(app: AppInfo): Promise<void> {
-  if (app.kind_manual) await appSetKind(app.id, null);
-  if (app.threshold_s !== null || app.signals !== null)
-    await appUpdate(app.id, null, null);
-}
+import { resetApp } from "./resetApp";
 
 /** Takes back everything changed by hand in "Apps and games". */
 export function ResetApps(props: {
@@ -38,7 +32,7 @@ export function ResetApps(props: {
           <form
             onSubmit={(e) => {
               e.preventDefault();
-              save(Promise.all(changed.map(reset)).then(() => undefined));
+              save(Promise.all(changed.map(resetApp)).then(() => undefined));
               close();
             }}
           >
