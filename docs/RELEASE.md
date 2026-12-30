@@ -77,7 +77,7 @@ setup (`/S`) is safe there: it does not start the app.
 | 2 fresh account, 5 extension setup text | **not checked** |
 | 3 first run | a release build with an empty data folder starts, no errors of its own in the log; the six screens in the design (`?empty`) show no error; in the installed app: **not checked** |
 | 4 copies of databases of 0.5.0, 0.5.1, 0.5.4 and 0.6.0, opened by a release build with its own identifier | passed for all four: migrated to schema 10, integrity ok, every old column of every segment unchanged, every activity has its category resolved, the backup equals the old database. In the log only the pipe and hotkey that the running dev app held, and the native host this build lacks. Totals were not compared: their meaning changed (used time) |
-| 4 setup over an installed older release, "Start with Windows" | **not checked:** on the owner's prod, waits for the owner |
+| 4 setup over an installed older release, "Start with Windows" | passed on the owner's prod, 0.6.0 → 0.7.0 (Dec 31): all 22,550 old rows unchanged, backup made, autostart entry still on, log without errors or warnings. The start after a sign-in and an upgrade from 0.3.0: **not checked** |
 | 4 databases recorded by 0.3.0 to 0.4.1 | **not checked:** none are left |
 | 6 CHANGELOG | passed |
 | full `pnpm perf run` | **not run** |
