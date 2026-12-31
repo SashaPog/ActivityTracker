@@ -85,13 +85,6 @@ const colorNames = (text: string) =>
 /** The same on both backgrounds: white on their own colors. */
 const SHARED = /^--(site-\d+|on-color)$/;
 
-it("a tag in a color is readable in the light theme", () => {
-  const light = hexTokens(lightText);
-  const raised = light.get("--raised") ?? "";
-  for (const name of ["--link", "--danger"])
-    expect(contrast(light.get(name) ?? "", raised)).toBeGreaterThanOrEqual(4.5);
-});
-
 it("the light theme leaves out no color (P.2)", () => {
   const light = new Set(colorNames(lightText));
   const missing = colorNames(darkText).filter(
@@ -155,6 +148,15 @@ describe.each(LOOKS)("contrast of the tokens, $name (R.17.8)", (look) => {
       );
     }
   });
+
+  it.each(["--muted", "--link", "--danger"])(
+    "a tag in %s is readable",
+    (fg) => {
+      expect(contrast(color(fg), color("--raised"))).toBeGreaterThanOrEqual(
+        4.5,
+      );
+    },
+  );
 
   it("white on each site badge is at least 4.5:1", () => {
     for (let i = 1; i <= 10; i++) {

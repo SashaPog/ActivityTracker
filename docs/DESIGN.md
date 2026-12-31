@@ -154,7 +154,7 @@ Dark (default), light, or as in Windows (`ui.theme`, SPEC §9.1). The script put
 | `--state-pending` | `rgb(91 140 255 / 40%)` | live tentative time (faded active): summary bar, strip |
 | `--now` | `#a78bfa` | the row in front only (task 4.10.4): its bar and dot; no state or other element uses this violet |
 | `--now-text` | `#d8ccff` | that row's name, time and NOW word |
-| `--danger` | `#ff6b6b` | error text |
+| `--danger` | `#ff8080` (overlay, popup `#ff6b6b`) | error text, the tag "Ignore" |
 | `--warning` | `#f5a524` | text that warns |
 | `--on-color` | `#ffffff` | on a site badge, on a switch |
 | `--scrim` | the header at 75 % | behind a dialog |

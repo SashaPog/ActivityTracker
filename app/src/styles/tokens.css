@@ -139,6 +139,7 @@
   --muted-control: #babdc4;
   --faint: #aeb1b9;
   --disabled: #868e9f;
+  --danger: #ff8080; /* 4.5:1 on a tag, too */
 
   /* 3:1 on the lighter track */
   --state-away: #7b8293;
