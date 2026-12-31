@@ -116,7 +116,6 @@ fn pattern_of(match_type: MatchType, typed: &str, allow: &QueryAllowlist) -> Res
         MatchType::Domain => PrivacyMatch::Domain,
         MatchType::UrlPrefix => PrivacyMatch::Url,
         MatchType::Title => PrivacyMatch::Title,
-        MatchType::Genre => return name_of("pattern", typed),
         MatchType::AppKind if typed == "game" => return Ok(typed.to_owned()),
         MatchType::AppKind => return Err(invalid("pattern", "the kind of a rule is game")),
     };

@@ -92,19 +92,6 @@ function onVideoReport(msg, sender) {
 }
 
 /**
- * @param {unknown} msg
- * @param {chrome.runtime.MessageSender} sender
- */
-function onGenreReport(msg, sender) {
-  // Nothing of an incognito window is kept.
-  if (sender.tab === undefined || sender.tab.incognito) return;
-  if (!isObject(msg) || !("videoId" in msg) || !("genre" in msg)) return;
-  session.genres.report(msg.videoId, msg.genre);
-  void sendActiveTab(true);
-  void sendAudible();
-}
-
-/**
  * The popup asks for the status (task 4.7): the app is asked for the
  * site's time too, and the popup gets what is known.
  * @param {unknown} msg
@@ -136,7 +123,6 @@ chrome.runtime.onMessage.addListener(
   (/** @type {unknown} */ msg, sender, reply) => {
     const type = messageType(msg);
     if (type === "video") onVideoReport(msg, sender);
-    if (type === "genre") onGenreReport(msg, sender);
     if (type === "get_status") reply(statusReply(msg));
     onHideSite(msg, sender);
     return false;

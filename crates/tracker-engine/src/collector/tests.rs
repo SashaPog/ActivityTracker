@@ -1063,10 +1063,6 @@ impl SegmentStore for CountingStore {
         self.counted(|c| c.url_ids(site, url))
     }
 
-    fn url_genre(&mut self, url: UrlId, genre: &str) -> Result<()> {
-        self.counted(|c| c.url_genre(url, genre))
-    }
-
     fn write_segments(&mut self, segs: &[Segment]) -> Result<Vec<SegmentId>> {
         if self.fail {
             return Err(tracker_base::error::Error::Invariant("disk full".into()).into());
@@ -1845,7 +1841,6 @@ impl Harness {
                 title: title.into(),
                 audible,
                 video,
-                genre: None,
             })
             .collect();
         self.browser(BrowserEventKind::Message(ExtMessage::Audible { tabs }));
@@ -2875,7 +2870,6 @@ impl Harness {
             url: url.into(),
             title: title.into(),
             audible: false,
-            genre: None,
         }));
     }
 
@@ -2960,46 +2954,6 @@ fn switching_tabs_stores_separate_segments_with_sites() {
             ),
         ]
     );
-}
-
-#[test]
-fn a_late_genre_keeps_the_segment_and_is_resolved_again() {
-    let mut h = Harness::with_modules();
-    h.hello();
-    let url = "https://www.youtube.com/watch?v=a";
-    h.tab(url, "Song - YouTube");
-    h.ticks(3, Some(&chrome("Song - YouTube")), true);
-    h.collector.flush().expect("flush");
-    // As the categories module leaves it: resolved without a genre.
-    h.collector
-        .store()
-        .execute_batch(
-            "INSERT INTO activity_categories (activity_id, productivity) \
-                 SELECT id, 2 FROM activities;",
-        )
-        .expect("resolved");
-    h.browser(BrowserEventKind::Message(ExtMessage::Tab {
-        ts: 0,
-        window_id: 1,
-        tab_id: 1,
-        url: url.into(),
-        title: "Song - YouTube".into(),
-        audible: false,
-        genre: Some("Music".into()),
-    }));
-    h.ticks(2, Some(&chrome("Song - YouTube")), true);
-    assert_eq!(h.web_rows().len(), 1, "the segment is not split");
-    let (genre, resolved): (String, i64) = h
-        .collector
-        .store()
-        .query_row(
-            "SELECT (SELECT g.name FROM urls u JOIN genres g ON g.id = u.genre_id), \
-                    (SELECT count(*) FROM activity_categories)",
-            [],
-            |r| Ok((r.get(0)?, r.get(1)?)),
-        )
-        .expect("genre");
-    assert_eq!((genre.as_str(), resolved), ("Music", 0));
 }
 
 #[test]

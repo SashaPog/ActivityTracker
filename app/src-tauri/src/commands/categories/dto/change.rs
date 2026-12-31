@@ -13,7 +13,6 @@ pub enum MatchArg {
     App,
     Title,
     Domain,
-    Genre,
     UrlPrefix,
 }
 
@@ -24,7 +23,6 @@ impl From<MatchArg> for MatchType {
             MatchArg::App => Self::App,
             MatchArg::Title => Self::Title,
             MatchArg::Domain => Self::Domain,
-            MatchArg::Genre => Self::Genre,
             MatchArg::UrlPrefix => Self::UrlPrefix,
         }
     }
@@ -37,7 +35,6 @@ impl From<MatchType> for MatchArg {
             MatchType::App => Self::App,
             MatchType::Title => Self::Title,
             MatchType::Domain => Self::Domain,
-            MatchType::Genre => Self::Genre,
             MatchType::UrlPrefix => Self::UrlPrefix,
         }
     }

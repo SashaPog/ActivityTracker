@@ -29,9 +29,7 @@ flowchart TD
 `browser-extension/reports.js`:
 
 ```js
-    const msg = session.genres.tagReport(
-      focusReport(win, tab ?? null, session.popups > 0, Date.now()),
-    );
+    const msg = focusReport(win, tab ?? null, session.popups > 0, Date.now());
     const key = reportKey(msg);
     if (!msg || (onlyChanges && key === session.lastReport)) return;
     session.lastReport = key;
@@ -39,7 +37,6 @@ flowchart TD
 ```
 
 - `focusReport` is in `report.js`. It gets window and tab as plain objects and returns the message: a tab, `focus_none` or `incognito`.
-- `tagReport` adds the genre of a YouTube video, when genres are on (they are off for now).
 - `reportKey` is a short form of it, to compare.
 - Every 2 seconds the same is done with `onlyChanges`. Nothing is sent if nothing is new.
 

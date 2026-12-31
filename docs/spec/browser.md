@@ -88,10 +88,10 @@ Extension → app:
 | `t` | Fields | When |
 | --- | --- | --- |
 | `hello` | `browser` (`chrome`/`edge`/`brave`/…, from `navigator.userAgentData`), `ext_version`, `incognito_allowed?` ("Allow in Incognito"; toggling it reloads the extension) | on connect |
-| `tab` | `ts`, `window_id`, `tab_id`, `url`, `title`, `audible`, `genre?` (§7.6) | active tab of the focused window changed: `tabs.onActivated`, `tabs.onUpdated` (url/title/audible), `windows.onFocusChanged` |
+| `tab` | `ts`, `window_id`, `tab_id`, `url`, `title`, `audible` | active tab of the focused window changed: `tabs.onActivated`, `tabs.onUpdated` (url/title/audible), `windows.onFocusChanged` |
 | `focus_none` | `ts` | no window of this profile is focused (`windows.onFocusChanged(WINDOW_ID_NONE)`): another app, another profile, or an incognito window it may not see. |
 | `incognito` | `ts` | an incognito window of this profile is focused (needs "Allow in Incognito"). No URL, title or ids. |
-| `audible` | `tabs: [{window_id, tab_id, url, title, audible, video, genre?}]` | the tabs that can be heard (`audible`) or whose own video plays where it can be seen (`video`), §3.3; incognito tabs are left out, muted ones are not `audible`. Sent when the list changes: `tabs.onUpdated` (sound, mute, page), a `video.js` report, a closed tab, and a check every 2 s for missed events; always after `resync`. |
+| `audible` | `tabs: [{window_id, tab_id, url, title, audible, video}]` | the tabs that can be heard (`audible`) or whose own video plays where it can be seen (`video`), §3.3; incognito tabs are left out, muted ones are not `audible`. Sent when the list changes: `tabs.onUpdated` (sound, mute, page), a `video.js` report, a closed tab, and a check every 2 s for missed events; always after `resync`. |
 | `video` | `playing` (bool) | a video started or stopped playing in any visible tab of this profile (§4.2.1), and after `resync`. Never a URL, title or ids, so incognito windows report it too. |
 | `keepalive` | `ts` | every 20 s (also keeps the MV3 service worker alive while the port is open) |
 | `open_rule` | `host` | popup "Hide or change this site…": the app opens its rule window |
@@ -122,7 +122,7 @@ The app keeps `BrowserState` per connected extension instance: last `tab`, last 
 - A tab segment stores the app (the browser), the tab title as `title_id` (without a leading notification counter such as "(170) ": `web/title.rs`; the Detailed lists also strip it from browser titles stored before), and `url_id` / `site_id` from §5.1, so every page and video is its own entry. A window that is not confirmed stores only the app. Private browsing stores the app with `private = 1`; the window title is not even written to `titles`. (The UI shows it as "Private time" for now.)
 - Code: `tabs.rs` in `tracker-browser`. A steady tab is two string compares per tick (cached ids).
 
-The extension filters nothing itself: privacy is enforced in the app, in one place. URLs, titles and genres go only through stdio and the pipe, never to the network. The extension has the permissions `tabs`, `nativeMessaging` and `scripting`, `host_permissions` for http/https pages (both only to run `video.js` in pages already open, §4.2.1), and one content script: `video.js` on all pages (§4.2.1), which only looks at whether a `<video>` is playing and tells the service worker yes or no. It never fetches anything. The two YouTube scripts for the genre (§7.6) are in the folder but switched off: the manifest does not run them. Because of `video.js` (its content script and the host permissions) Chrome lists "Read and change all your data on all websites" for the extension.
+The extension filters nothing itself: privacy is enforced in the app, in one place. URLs and titles go only through stdio and the pipe, never to the network. The extension has the permissions `tabs`, `nativeMessaging` and `scripting`, `host_permissions` for http/https pages (both only to run `video.js` in pages already open, §4.2.1), and one content script: `video.js` on all pages (§4.2.1), which only looks at whether a `<video>` is playing and tells the service worker yes or no. It never fetches anything. Because of `video.js` (its content script and the host permissions) Chrome lists "Read and change all your data on all websites" for the extension.
 
 ### 7.5 Extension UI
 

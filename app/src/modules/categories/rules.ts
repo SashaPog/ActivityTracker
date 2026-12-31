@@ -13,26 +13,14 @@ export const MATCH_LABELS: Record<CategoryMatch, string> = {
   domain: "Site",
   url_prefix: "Address starts with",
   title: "Title contains",
-  genre: "Genre",
   app_kind: "App kind",
 };
-
-/**
- * What a rule can be made to look at. Genre is not offered while genres are
- * switched off (task P.6); a rule that has it keeps it.
- */
-export function matchChoices(current: CategoryMatch): [string, string][] {
-  return Object.entries(MATCH_LABELS).filter(
-    ([type]) => type !== "genre" || current === "genre",
-  );
-}
 
 export const PATTERN_HINTS: Record<CategoryMatch, string> = {
   app: "code.exe",
   domain: "example.com",
   url_prefix: "example.com/docs",
   title: "a word of the title",
-  genre: "Music",
   app_kind: "game",
 };
 
@@ -91,7 +79,6 @@ const SUBJECTS: Record<CategoryMatch, (pattern: string) => string> = {
   domain: (p) => `the site ${p}`,
   url_prefix: (p) => `pages that start with ${p}`,
   title: (p) => `windows with “${p}” in the title`,
-  genre: (p) => `videos of the genre ${p}`,
   app_kind: (p) => `apps of the kind ${p}`,
 };
 

@@ -48,7 +48,7 @@ Agreed with the owner while testing, after the prototype was approved (Dec 22); 
 - The background has two named lanes, **On screen** and **Sound only**, each stretch hoverable. Where sources of a lane overlap, a second thin row lies under the first.
 - Categories: an explanation line, a framed section per sub-category with its color and own time, one "Add rule" dialog, Uncategorized split by kind with a search, "Default colors" in the tree.
 - The hour grid ("When you use the PC") shows its empty cells.
-- The weekly report colors its changes; YouTube genres are switched off.
+- The weekly report colors its changes.
 - Not built yet: the Custom range (P.5), the light theme (P.2), the settings search, reset and further settings (P.3). "How to read this page" was removed (DS.2.5).
 
 ## Theme

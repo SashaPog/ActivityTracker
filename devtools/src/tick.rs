@@ -96,7 +96,6 @@ fn tab(s: i64) -> ExtMessage {
         url: format!("https://site{}.example/page", s / 160 % 20),
         title: format!("Window {}", s / 15 % 200),
         audible: false,
-        genre: None,
     }
 }
 

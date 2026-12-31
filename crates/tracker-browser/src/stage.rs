@@ -122,7 +122,6 @@ fn show_front(
         Attribution::Tab(tab) => {
             front.title = tab.title.clone().into();
             front.url = Some(tab.url.clone().into());
-            front.genre = tab.genre.clone().map(Into::into);
             // The tab's own sound, not a background tab's. Fullscreen says
             // nothing here: the extension reports a playing video, and a
             // paused one is AFK (SPEC §4.2.1).
@@ -166,7 +165,6 @@ fn add_playing(
                 description: app.description.clone(),
                 title: tab.title.clone().into(),
                 url: Some(tab.url.clone().into()),
-                genre: tab.genre.clone().map(Into::into),
                 incognito: false,
             },
             audible,

@@ -92,7 +92,6 @@ const MATCHES: Record<
   (pattern: string, t: Thing) => boolean
 > = {
   url_prefix: (p, t) => t.page?.url?.includes(p) ?? false,
-  genre: () => false,
   title: (p, t) => t.page?.title.includes(p) ?? false,
   domain: (p, t) => t.site?.domain === p,
   app: (p, t) => t.site === null && t.app.exe === p,
@@ -102,7 +101,6 @@ const MATCHES: Record<
 /** The most specific first. */
 const ORDER: CategoryRule["match_type"][] = [
   "url_prefix",
-  "genre",
   "title",
   "domain",
   "app",

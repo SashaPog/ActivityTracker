@@ -69,16 +69,16 @@ So:
 1. The category of an [alias](../features/privacy-rules.md).
 2. Rules, in this order:
    1. a rule you **moved up** (in a conflict, "Move this rule up");
-   2. the narrower one: beginning of an address, then genre, then domain, then a word in the title, then app, then app kind; a rule with an extra "title contains" beats the same rule without;
+   2. the narrower one: beginning of an address, then domain, then a word in the title, then app, then app kind; a rule with an extra "title contains" beats the same rule without;
    3. the older rule.
 3. Nothing fits: "Uncategorized".
 
-**Example.** Rules: `youtube.com` → Video, genre `Music` → Music, title contains `Jira` → Work, `chrome.exe` → System.
+**Example.** Rules: `youtube.com` → Video, `music.youtube.com` → Music, title contains `Jira` → Work, `chrome.exe` → System.
 
 | Time with | Category | Because |
 | --- | --- | --- |
 | youtube.com, a film review | Video | Domain |
-| youtube.com, a music video | **Music** | Genre beats domain |
+| music.youtube.com, a song | **Music** | The longer domain beats the shorter |
 | youtube.com, "How we use Jira" | Video | Domain beats title |
 | `code.exe`, "JIRA-12 fix.rs" | Work | Title, upper and lower case don't matter |
 | some.page in Chrome | System | Only the app fits |
@@ -105,16 +105,6 @@ Categories are kept light: there is no archive. To rework the tree, make new cat
 
 The ring and the productivity block count the time you spent *in front of* something, as the totals on the dashboard do: always 100 %. Music in a background tab has a category, but it is shown in the background block, not added to the ring.
 
-## The genre from YouTube
-
-Music and a lecture are on the same site. YouTube itself knows the difference: each video has a genre like "Music", "Gaming" or "Education".
-
-The extension would read it on the page and send it along. The app stores it with the **address**, not with the time. So if it comes a second late, the row isn't split; the activities of that address are just sorted again.
-
-```admonish warning title="Watch out"
-The genre comes from the inner workings of YouTube, which can change at any time. So it has to be tried on the real site first. If it is missing, the domain rule counts, and nothing breaks.
-```
-
 ## The Categories screen
 
 - The tree: add, rename, move, color, default productivity, delete.
@@ -127,9 +117,9 @@ All of the above (sessions of Dec 17 and 18). Categories are a [module](../featu
 
 ## What is open
 
-Nothing. A visible music video counts as "watched" (December 19); its genre only gives it the category Music.
+Nothing. A visible music video counts as "watched" (December 19).
 
-**Tasks:** 7.1 (core), 7.2 (screen), 7.3 (timeline), 7.10 (YouTube genre).
+**Tasks:** 7.1 (core), 7.2 (screen), 7.3 (timeline).
 
 ## Read next
 

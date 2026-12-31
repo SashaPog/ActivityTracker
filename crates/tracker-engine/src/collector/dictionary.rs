@@ -189,9 +189,6 @@ fn look_up(
     let (site, url) = match page {
         Some(Normalized { site, url }) => {
             let (site, url) = store.url_ids(&site, url.as_deref())?;
-            if let (Some(url), Some(genre)) = (url, names.genre.as_deref()) {
-                store.url_genre(url, genre)?;
-            }
             (Some(site), url)
         }
         None => (None, None),

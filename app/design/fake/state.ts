@@ -47,7 +47,11 @@ function extraRules(first: number): CategoryRule[] {
   return [
     make(0, {}),
     make(1, { match_type: "url_prefix", pattern: "youtube.com/page-2" }),
-    make(2, { match_type: "genre", pattern: "Music", category: 16 }),
+    make(2, {
+      match_type: "domain",
+      pattern: "music.youtube.com",
+      category: 16,
+    }),
     make(3, { match_type: "app_kind", pattern: "game", category: 7 }),
     make(4, { pattern: "Invoice", enabled: false, category: 3 }),
     make(5, {

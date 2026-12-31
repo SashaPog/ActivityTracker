@@ -60,7 +60,6 @@ fn tab_with_sound(modules: ModuleSet) -> Vec<(i64, i64, String, u8)> {
         url: "https://music.example/".into(),
         title: "Song".into(),
         audible: true,
-        genre: None,
     }));
     let w = chrome("Song");
     h.ticks(20, Some(&w), true);

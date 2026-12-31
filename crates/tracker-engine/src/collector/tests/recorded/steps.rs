@@ -41,7 +41,6 @@ fn video_tab(conn: ConnId, (url, title): (&str, &str)) -> AudibleTab {
         title: title.into(),
         audible: false,
         video: true,
-        genre: None,
     }
 }
 
@@ -291,7 +290,6 @@ impl Day {
                 url: url.into(),
                 title: title.into(),
                 audible,
-                genre: None,
             },
         );
         title
@@ -457,7 +455,6 @@ impl Day {
                 title: title.into(),
                 audible,
                 video: !audible || self.rng.chance(40),
-                genre: None,
             });
         }
         self.message(conn, ExtMessage::Audible { tabs });

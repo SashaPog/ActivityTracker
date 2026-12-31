@@ -12,7 +12,6 @@ fn names(incognito: bool) -> Names<'static> {
         description: None,
         title: "Secret page".into(),
         url: Some(URL.into()),
-        genre: Some("Music".into()),
         incognito,
     }
 }
@@ -42,8 +41,6 @@ type Row = (bool, bool, bool, bool, bool, bool);
 fn row(c: &Cleared<'_>) -> Row {
     let names = c.names();
     assert_eq!(names.title.is_empty(), names.url.is_none());
-    // The genre goes wherever the address goes (SPEC §7.6).
-    assert_eq!(names.genre.is_some(), names.url.is_some());
     (
         c.is_recorded(),
         c.marks().app_kept,

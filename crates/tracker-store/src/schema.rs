@@ -25,6 +25,7 @@ const MIGRATIONS: &[&str] = &[
     include_str!("migrations/008_no_genre_rule.sql"),
     include_str!("migrations/009_what_counts.sql"),
     include_str!("migrations/010_kept_names.sql"),
+    include_str!("migrations/011_drop_genres.sql"),
 ];
 
 /// The schema version this build migrates to.
@@ -248,6 +249,38 @@ mod tests {
             assert_eq!(count("SELECT count(*) FROM category_rules"), 12);
             assert_eq!(count("SELECT count(*) FROM activity_categories"), 0);
         }
+    }
+
+    /// Task P.6: genres go, with the rules and rule sets that name one; the
+    /// addresses and all other rules stay.
+    #[test]
+    fn migration_011_takes_the_genres_away_and_nothing_else() {
+        let mut conn = Connection::open_in_memory().expect("open");
+        configure(&conn).expect("configure");
+        for sql in &MIGRATIONS[..10] {
+            conn.execute_batch(sql).expect("schema of 0.7.0");
+        }
+        conn.pragma_update(None, "user_version", 10)
+            .expect("version");
+        conn.execute_batch(
+            "INSERT INTO genres (id, name) VALUES (1, 'Music'); \
+             INSERT INTO sites (id, domain) VALUES (1, 'example.com'); \
+             INSERT INTO urls (id, site_id, url, genre_id) VALUES \
+               (1, 1, 'https://example.com/a', 1), (2, 1, 'https://example.com/b', NULL); \
+             INSERT INTO category_rules (match_type, pattern, category_id) \
+               VALUES ('genre', 'Music', 9); \
+             INSERT INTO category_rule_undo (created_ms, rules_json) VALUES \
+               (1, '[{\"match_type\":\"genre\"}]'), (2, '[{\"match_type\":\"app\"}]');",
+        )
+        .expect("old data");
+        migrate(&mut conn).expect("migrate");
+        let count = |sql: &str| -> i64 { conn.query_row(sql, [], |r| r.get(0)).expect("count") };
+        assert_eq!(count("SELECT count(*) FROM urls WHERE site_id = 1"), 2);
+        assert_eq!(count("SELECT count(*) FROM category_rules"), 12);
+        assert_eq!(count("SELECT created_ms FROM category_rule_undo"), 2);
+        let left =
+            "SELECT count(*) FROM sqlite_schema WHERE sql LIKE '%genre_id%' OR name = 'genres'";
+        assert_eq!(count(left), 0);
     }
 
     #[test]

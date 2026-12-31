@@ -72,10 +72,6 @@ impl Ready {
             MatchType::App => subject.exe == pattern,
             MatchType::Title => s.title.contains(&self.pattern_lower),
             MatchType::Domain => subject.host.as_deref().is_some_and(|h| under(h, pattern)),
-            MatchType::Genre => subject
-                .genre
-                .as_deref()
-                .is_some_and(|g| g.to_lowercase() == self.pattern_lower),
             MatchType::UrlPrefix => subject
                 .url
                 .as_deref()

@@ -16,8 +16,6 @@ pub enum MatchType {
     Title,
     /// A site and its subdomains.
     Domain,
-    /// The category a page says it has, such as `Music`.
-    Genre,
     /// The start of a normalized URL.
     UrlPrefix,
 }
@@ -27,7 +25,6 @@ tracker_base::db_text_enum!(MatchType {
     App => "app",
     Title => "title",
     Domain => "domain",
-    Genre => "genre",
     UrlPrefix => "url_prefix",
 });
 
@@ -103,7 +100,6 @@ pub struct Subject {
     /// The host of the page; not of a browser's own pages.
     pub host: Option<String>,
     pub url: Option<String>,
-    pub genre: Option<String>,
 }
 
 /// What the rules make of an activity.

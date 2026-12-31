@@ -43,7 +43,6 @@ The order is fixed; there is no setting for it. A configurable order is an idea 
 - The state (active/afk/...) is always computed normally, so alias, Hidden and private time are honest in the totals.
 - Aliases apply everywhere because the real data is simply not there: dashboard, reports, tray tooltip, (later) export and notifications.
 - Live state in memory (tray tooltip "now: …") uses the same filtered sample, never the raw heartbeat.
-- A page genre (§7.6) is stored only on a stored URL, so at Normal and Hidden level. Alias and ignore segments have no `url_id`, and the filter drops the genre with the URL.
 
 **Hidden** is not written into segments. It is resolved per distinct activity (app, site, URL, title; §5.3.1) and kept in a small table (`hidden_activities`: activity → rule, §5), recomputed when a Hidden rule is added, changed or deleted. An activity is hidden if **any** Hidden rule matches it, also one that a more private rule outranks (that one does not convert the past by itself). So a new Hidden rule also hides past data, and deleting one (with the PIN) shows it again. The one definition of counted time replaces the names of a Hidden activity by its cover name (alias or "Private time") unless the dashboard is unlocked; overlay, tray, popup and reports always get the cover name. The activity key (`activities`) is shared with categories, which keep their results in a table of their own (decided in 7.0).
 
@@ -51,7 +50,7 @@ The order is fixed; there is no setting for it. A configurable order is an idea 
 
 **Keeping the real names** (owner, Dec 30). A new Alias rule chooses "Keep the real name in the database" (on by default; `privacy_rules.keep_name`). The choice is made once; editing the rule does not change it.
 
-- Segments are stored as the table says. The real app, title, site and page go to `kept_names` (the segment points to its row, `segments.kept_id`), a table that no screen, report or search reads. So they are not shown while the rule stands, also not with the PIN. A copy of the database file holds them in clear (§6.4). A page genre is not kept.
+- Segments are stored as the table says. The real app, title, site and page go to `kept_names` (the segment points to its row, `segments.kept_id`), a table that no screen, report or search reads. So they are not shown while the rule stands, also not with the PIN. A copy of the database file holds them in clear (§6.4).
 - "Also apply to past data" keeps the names of the converted past too.
 - Deleting the rule (with the PIN) gives the names back, and its time is as if the rule had not been there. Names that another keeping Alias rule covers wait for that rule; names that another Ignore rule or a not keeping Alias rule covers are dropped.
 - "Apply to past data" of an Ignore rule, or of an Alias rule that does not keep, drops the kept names it covers. "Reset PIN" drops all kept names.

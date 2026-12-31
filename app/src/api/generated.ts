@@ -191,7 +191,7 @@ found_in: string | null, };
 /**
  * What a category rule looks at.
  */
-export type CategoryMatch = "app_kind" | "app" | "title" | "domain" | "genre" | "url_prefix";
+export type CategoryMatch = "app_kind" | "app" | "title" | "domain" | "url_prefix";
 
 /**
  * Used time that changes its category or its productivity.

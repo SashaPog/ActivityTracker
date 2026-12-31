@@ -23,7 +23,7 @@ An **activity** is one distinct combination of what a segment names: app, site, 
 - A changed rule recomputes `activity_categories`, not the segments.
 - **History follows the current rules:** a changed rule changes old days too. Categories mean the same on every day; there are no manual fixes (5.3.4).
 
-The title is part of the key, because rules can test it ("title contains") and Hidden rules (§6.3) use the same key. An IDE with many file names makes many activities; that is still far fewer rows than segments. The page genre (§7.6) belongs to the URL and is not part of the key: a genre that arrives or changes recomputes the activities of that URL.
+The title is part of the key, because rules can test it ("title contains") and Hidden rules (§6.3) use the same key. An IDE with many file names makes many activities; that is still far fewer rows than segments.
 
 Segments without names have no activity: alias segments take their **alias's category** (§6.3) and its default productivity (no alias category → Uncategorized, Neutral); private segments ("Private time") have neither and form a row of their own in the share and in the productivity block.
 
@@ -34,7 +34,6 @@ A rule has **one condition** and an optional **"title contains"** (case-insensit
 | Condition | Pattern | Matches |
 | --- | --- | --- |
 | `url_prefix` | normalized URL start | URLs that begin with it |
-| `genre` | genre name (§7.6) | URLs with that genre, case-insensitive exact |
 | `domain` | `youtube.com` | the domain and its subdomains; longest suffix wins |
 | `title` | a word | titles that contain it, case-insensitive |
 | `app` | exe name | that app |
@@ -45,7 +44,7 @@ Its **action** sets a category, a productivity, or both. No time or weekday cond
 **Which rule wins.** The matching rules are put in this order, and the first wins:
 
 1. Higher `rank` first. Every rule has rank 0; **"Move this rule up"** in a conflict sets the rule's rank to one above the highest rank among the rules it conflicts with. There is no number to type.
-2. The narrower condition: `url_prefix` (longer start first) > `genre` > `domain` (longer suffix first) > `title` > `app` > `app_kind`. At the same condition, a rule with "title contains" beats one without.
+2. The narrower condition: `url_prefix` (longer start first) > `domain` (longer suffix first) > `title` > `app` > `app_kind`. At the same condition, a rule with "title contains" beats one without.
 3. The lower id.
 
 **Category** = the category of the first rule in that order that sets one; none → **Uncategorized**.
@@ -62,7 +61,6 @@ The result names the winning rule and all other rules that matched.
 | A new activity is written | It is resolved the next time categories are read (a card, the overlay, the report), from the stored names. So only what the privacy gate stored is ever looked at, and the collector knows nothing of categories. |
 | The app starts, the module is switched on, an app's kind changes | Every activity is resolved again, in the background; only changed rows are written. |
 | A rule is saved, changed, moved or deleted | **Preview first:** computed in memory, nothing written: which activities move, old → new, in hours, over all history. On save, `activity_categories` is recomputed in the background, in batches. **Undo** restores the rule set before the change and recomputes; the last 20 rule sets are kept (`category_rule_undo`). Deleting a category empties them: an older set may name it. |
-| A genre arrives or changes | The activities of that URL are recomputed. |
 | The categories module is off | Nothing is resolved; new activities get no row in `activity_categories`. Switched on again, every activity without a row is resolved. |
 
 **Time budget** (owner PC, written into `docs/PERF.md` by 7.1.3): recomputing 50,000 activities against 200 rules takes under 1 s; the preview the same; each write transaction under 50 ms, so the collector is never blocked longer. The segments are not touched.
@@ -103,20 +101,11 @@ Every database gets these on the migration of 7.1.1 (the tables are empty in eve
 | Games | | Personal |
 | System | | Neutral |
 
-Seed rules: `code.exe`, `devenv.exe`, `idea64.exe` → Programming; `youtube.com`, `twitch.tv` → Video; `reddit.com`, `x.com` → Social; `discord.exe`, `slack.exe`, `teams.exe` → Communication; `steam.exe` → Games; app kind `game` → Games; with 7.10: genre `Music` → Music.
+Seed rules: `code.exe`, `devenv.exe`, `idea64.exe` → Programming; `youtube.com`, `twitch.tv` → Video; `reddit.com`, `x.com` → Social; `discord.exe`, `slack.exe`, `teams.exe` → Communication; `steam.exe` → Games; app kind `game` → Games.
 
-### 7.6 Page genre (YouTube, switched off)
+### 7.6 Page genre (removed)
 
-**Switched off** (owner, Dec 26): in the owner's check no genre reached the database; tabs open before the extension was loaded never got the scripts (task P.6). The extension no longer runs the two YouTube scripts, a rule can't be made for a genre, and the seeded Music rule is gone (migration 008). The rest below stays as built until the owner decides (P.6).
-
-The genre YouTube gives a video (its category: "Music", "Gaming", "Education", …) lets category rules tell music apart from other videos on the same site.
-
-- **Source.** A content script on `https://www.youtube.com/*` and `https://m.youtube.com/*`. The isolated-world script cannot see page variables, so a small `"world": "MAIN"` script reads the player data (`microformat.playerMicroformatRenderer.category`, from the player's current response) and passes `{video_id, genre}` to it with `window.postMessage`. It re-reads after YouTube's in-page navigation (`yt-navigate-finish`). The genre is accepted only when `video_id` equals the tab URL's `v`, so a genre from the previous video is never sent. *These are YouTube internals: they have to be checked on the live site first, and a missing value simply means no genre.*
-- **Flow.** The content script sends `{video_id, genre}` to the service worker (`runtime.sendMessage`), which keeps it per tab and adds `genre` to `tab` and `audible` messages for that tab while its URL's `v` matches. A genre that arrives after the `tab` message triggers a fresh `tab` (or `audible`) message.
-- **Validation.** In the app, the genre is trimmed and dropped if empty or longer than 64 characters.
-- **Storage.** The genre belongs to the video, not to the visit: it is stored on the normalized URL (`urls.genre_id`, latest value wins), not in the segment or activity key. A genre that arrives a moment late does not split the segment; it recomputes the category of that URL's activities (§5.3.3).
-- **Category rules.** Condition `genre`, pattern = genre name, case-insensitive exact match, applied only when the URL has a genre. The order is in §5.3.2.
-- **Language.** If YouTube reports localized category names, rules match whatever text is stored.
+7.10 read YouTube's own category of a video and let rules match it. It was switched off before 0.7.0 and removed in P.6 (owner, Dec 31): it depended on the inside of YouTube's page and was reliable only for music and games. Most music is on `music.youtube.com`, where a site rule is enough. Migration 011 drops the stored genres.
 
 ### 9.5 Categories screen
 

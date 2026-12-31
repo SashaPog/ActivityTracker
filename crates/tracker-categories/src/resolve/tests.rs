@@ -39,7 +39,6 @@ fn page(url: &str, host: &str, title: &str) -> Subject {
         title: title.into(),
         host: Some(host.into()),
         url: Some(url.into()),
-        genre: None,
     }
 }
 
@@ -57,23 +56,21 @@ fn the_narrower_condition_wins() {
         rule(1, MatchType::App, "chrome.exe", Some(WORK)),
         rule(2, MatchType::Title, "rust", Some(PROG)),
         rule(3, MatchType::Domain, "youtube.com", Some(VIDEO)),
-        rule(4, MatchType::Genre, "Music", Some(MUSIC)),
         rule(
-            5,
+            4,
             MatchType::UrlPrefix,
             "https://youtube.com/@mitocw",
             Some(WORK),
         ),
     ]);
-    let mut subject = page(
+    let subject = page(
         "https://youtube.com/@mitocw/videos",
         "youtube.com",
         "Rust talks",
     );
-    subject.genre = Some("music".into());
     let got = list.resolve(&subject);
-    assert_eq!((got.category, got.winner), (Some(WORK), Some(5)));
-    assert_eq!(got.others, [4, 3, 2, 1]);
+    assert_eq!((got.category, got.winner), (Some(WORK), Some(4)));
+    assert_eq!(got.others, [3, 2, 1]);
 }
 
 #[test]

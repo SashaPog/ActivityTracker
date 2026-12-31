@@ -7,7 +7,6 @@
 mod activities;
 mod apps;
 mod counts;
-mod genres;
 mod names;
 mod privacy;
 mod segments;
@@ -21,7 +20,6 @@ pub use counts::{
     Listed, add_listed, hides_past, listed, may_count, remove_listed, set_hides_past,
     set_working_list, site_domain, working_list,
 };
-pub use genres::set_url_genre;
 pub use names::{upsert_site, upsert_title, upsert_url};
 pub use privacy::{
     Found, NewRule, PastChange, RuleInput, add_rule, alias_id, aliases, change_past, checked_rule,

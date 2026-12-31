@@ -123,7 +123,6 @@ impl<'a> Cleared<'a> {
     fn bare(mut self) -> Self {
         self.names.title = "".into();
         self.names.url = None;
-        self.names.genre = None;
         self.marks.hidden = None;
         self
     }
@@ -216,7 +215,6 @@ fn of_incognito(cleared: Cleared<'_>, mode: Incognito) -> Cleared<'_> {
     if let Some(real) = cleared.real.as_mut() {
         real.names.title = "".into();
         real.names.url = None;
-        real.names.genre = None;
         real.private = true;
     }
     cleared

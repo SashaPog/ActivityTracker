@@ -23,8 +23,6 @@ pub const MAX_FRAME: usize = 1024 * 1024;
 /// characters), and a list of tabs to this many: it is data from outside, and
 /// the strings reach the database.
 pub const MAX_TITLE_CHARS: usize = 512;
-/// A YouTube category name.
-const MAX_GENRE_CHARS: usize = 64;
 pub const MAX_URL_CHARS: usize = 2048;
 pub const MAX_AUDIBLE_TABS: usize = 256;
 
@@ -106,8 +104,6 @@ pub struct AudibleTab {
     /// to 0.4.1 do not say.
     #[serde(default)]
     pub video: bool,
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub genre: Option<String>,
 }
 
 /// Privacy level of a quick-add rule (§6.6).
@@ -134,8 +130,6 @@ pub enum ExtMessage {
         url: String,
         title: String,
         audible: bool,
-        #[serde(default, skip_serializing_if = "Option::is_none")]
-        genre: Option<String>,
     },
     /// No window of this profile is focused (another app, another profile,
     /// or an incognito window the extension may not see).
@@ -169,17 +163,10 @@ fn cut(s: &mut String, max: usize) {
     }
 }
 
-fn cut_genre(genre: &mut Option<String>) {
-    if let Some(genre) = genre {
-        cut(genre, MAX_GENRE_CHARS);
-    }
-}
-
 impl AudibleTab {
     fn limited(mut self) -> Self {
         cut(&mut self.url, MAX_URL_CHARS);
         cut(&mut self.title, MAX_TITLE_CHARS);
-        cut_genre(&mut self.genre);
         self
     }
 }
@@ -197,9 +184,7 @@ impl ExtMessage {
                 mut url,
                 mut title,
                 audible,
-                mut genre,
             } => {
-                cut_genre(&mut genre);
                 cut(&mut url, MAX_URL_CHARS);
                 cut(&mut title, MAX_TITLE_CHARS);
                 ExtMessage::Tab {
@@ -209,7 +194,6 @@ impl ExtMessage {
                     url,
                     title,
                     audible,
-                    genre,
                 }
             }
             ExtMessage::Audible { tabs } => ExtMessage::Audible {
@@ -366,7 +350,6 @@ mod tests {
             url: long(MAX_URL_CHARS + 50),
             title: long(MAX_TITLE_CHARS + 50),
             audible: false,
-            genre: None,
         };
         let ExtMessage::Tab { url, title, .. } = tab.limited() else {
             panic!("a tab");
@@ -398,7 +381,6 @@ mod tests {
             title: long(MAX_TITLE_CHARS + 1),
             audible: true,
             video: false,
-            genre: None,
         };
         let tabs = (0..(MAX_AUDIBLE_TABS as i64 + 40)).map(tab).collect();
         let ExtMessage::Audible { tabs } = (ExtMessage::Audible { tabs }).limited() else {
@@ -423,7 +405,6 @@ mod tests {
                 url: "https://www.youtube.com/watch?v=abc&t=10".into(),
                 title: "Video – ünïcødé".into(),
                 audible: true,
-                genre: Some("Music".into()),
             },
             ExtMessage::Tab {
                 ts: 1,
@@ -432,7 +413,6 @@ mod tests {
                 url: "chrome://newtab/".into(),
                 title: String::new(),
                 audible: false,
-                genre: None,
             },
             ExtMessage::FocusNone { ts: 5 },
             ExtMessage::Audible {
@@ -443,7 +423,6 @@ mod tests {
                     title: "Song".into(),
                     audible: false,
                     video: true,
-                    genre: None,
                 }],
             },
             ExtMessage::Audible { tabs: vec![] },
@@ -524,7 +503,7 @@ mod tests {
             br#"{"t":"tab","v":1,"ts":1,"window_id":2,"tab_id":3,"url":"u","title":"x","audible":false,"extra":1}"#,
         )
         .unwrap();
-        assert!(matches!(tab, ExtMessage::Tab { genre: None, .. }));
+        assert!(matches!(tab, ExtMessage::Tab { ts: 1, .. }));
     }
 
     #[test]

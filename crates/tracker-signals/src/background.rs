@@ -110,7 +110,6 @@ fn of_app<'a>(src: &'a AudioSource, front: Option<&WindowInfo>) -> (Beside<'a>, 
         description: src.description.clone(),
         title: window.map_or("", |w| w.title.as_str()).into(),
         url: None,
-        genre: None,
         incognito: false,
     };
     let reason = PassiveReason::AUDIO;
