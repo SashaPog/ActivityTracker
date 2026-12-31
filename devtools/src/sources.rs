@@ -88,7 +88,8 @@ impl Probe {
         self.on.iter().any(|n| n == name)
     }
 
-    /// One tick; `tick` counts seconds, so the sources refresh as they would.
+    /// One tick, `tick` seconds ahead of the clock: for ticks run at once, so
+    /// that the sources refresh as they would.
     pub fn sample(&mut self, tick: u64) {
         let (ts_ms, mono_ms) = (self.clock.now_ms(), self.clock.mono_ms() + tick * 1000);
         let window = ["window", "sound", "background", "fullscreen"]

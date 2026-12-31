@@ -43,8 +43,8 @@ fn main() -> std::process::ExitCode {
                 eprintln!("unknown source");
                 return ExitCode::FAILURE;
             };
-            for tick in 0..seconds {
-                probe.sample(tick);
+            for _ in 0..seconds {
+                probe.sample(0); // real seconds pass here
                 std::thread::sleep(Duration::from_secs(1));
             }
             ExitCode::SUCCESS

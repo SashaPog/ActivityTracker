@@ -346,7 +346,23 @@ The same without the game, three runs of 50 s, nothing playing:
 - **Not the cause:** the clock of the CPU (161 % of its base speed in the game,
   160–165 % without). Reading memory was about a third slower in the game,
   which adds a little to everything.
-- **Still open:** old and new side by side with sound.
+
+**After both fixes:** a release build beside the installed 0.7.0, at the same
+time in the same game with sound, three runs of 40 s:
+
+| CPU of one core | 0.7.0 | Fixed |
+| --- | --- | --- |
+| Sampler | 0.21, 0.21, 0.17 % | 0.12, 0.09, 0.12 % |
+| System events | 0.22, 0.25, 0.19 % | 0.09, 0.10, 0.07 % |
+| Both | 0.43, 0.46, 0.36 % | 0.21, 0.19, 0.20 % |
+
+- **The two threads cost half as much.** The rest is not compared: the installed
+  app also serves the browser (0.09–0.10 %), the measured one had none (0.02 %).
+  With that rest the app would take about 0.3 % in a game (budget 0.5 %).
+- What is left of the sampler's extra cost with sound was not split further.
+- **`pnpm perf sources` read too high until now:** in its second part the clock
+  of the process ran twice as fast, so the sources refreshed twice as often.
+  The second table of R.15.1 has that error; the first does not. Corrected.
 
 ## Overlay (task 3.11, 2026-12-10)
 
