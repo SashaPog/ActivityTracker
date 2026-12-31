@@ -307,6 +307,29 @@ a voice chat program ran too. One sample a minute; CPU is of one core.
   had 47, which §3.3 allows (several sources at once).
 - **Log:** one warning, expected: this build has no native host beside it.
 
+## What a game costs (task P.7, 2026-12-31)
+
+The installed 0.7.0 in the tray, read from outside by thread (cycle counters),
+two runs of 50 s in an online game; one mouse, a voice chat program running.
+
+| Thread | CPU of one core |
+| --- | --- |
+| Sampler (almost all of it the audio sessions, R.15.1) | 0.22, 0.21 % |
+| System events (Raw Input) | 0.11, 0.22 % |
+| The rest | 0.09, 0.09 % |
+| The app | 0.42, 0.53 % |
+
+- **The mouse is a large part.** The events thread woke for every mouse message, about
+  40 µs each. The game gave 45–78 messages a second in most 4 s samples; with
+  the mouse almost still (5 a second) the thread took 0.02 %.
+- **Fix:** the thread rests 500 ms after input and takes the messages together
+  (`pump.rs`). Old and new side by side in the same game, 60 messages a second,
+  two processes of each: **0.25 and 0.27 % before, 0.09 and 0.09 % after.**
+- `pnpm perf sources` missed this: it had no events thread. The tool now takes
+  `events` as a source.
+- **Still open:** the same measurement without the game, to see whether the
+  sampler costs more in one.
+
 ## Overlay (task 3.11, 2026-12-10)
 
 Dev build (`pnpm tauri dev`, debug Rust, Vite dev server), Windows 11, two

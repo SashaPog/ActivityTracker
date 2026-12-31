@@ -30,17 +30,17 @@ use windows::Win32::System::RemoteDesktop::{
     NOTIFY_FOR_THIS_SESSION, WTSRegisterSessionNotification, WTSUnRegisterSessionNotification,
 };
 use windows::Win32::UI::WindowsAndMessaging::{
-    CreateWindowExW, DefWindowProcW, DestroyWindow, DispatchMessageW, GWLP_USERDATA, GetMessageW,
-    GetWindowLongPtrW, MSG, PBT_APMRESUMEAUTOMATIC, PBT_APMRESUMESUSPEND, PBT_APMSUSPEND,
-    PostMessageW, PostQuitMessage, RegisterClassExW, SetWindowLongPtrW, WINDOW_STYLE, WM_CLOSE,
-    WM_DESTROY, WM_ENDSESSION, WM_INPUT, WM_NCDESTROY, WM_POWERBROADCAST, WM_QUERYENDSESSION,
-    WM_WTSSESSION_CHANGE, WNDCLASSEXW, WS_EX_TOOLWINDOW, WTS_CONSOLE_CONNECT,
-    WTS_CONSOLE_DISCONNECT, WTS_REMOTE_CONNECT, WTS_REMOTE_DISCONNECT, WTS_SESSION_LOCK,
-    WTS_SESSION_UNLOCK,
+    CreateWindowExW, DefWindowProcW, DestroyWindow, GWLP_USERDATA, GetWindowLongPtrW,
+    PBT_APMRESUMEAUTOMATIC, PBT_APMRESUMESUSPEND, PBT_APMSUSPEND, PostMessageW, PostQuitMessage,
+    RegisterClassExW, SetWindowLongPtrW, WINDOW_STYLE, WM_CLOSE, WM_DESTROY, WM_ENDSESSION,
+    WM_INPUT, WM_NCDESTROY, WM_POWERBROADCAST, WM_QUERYENDSESSION, WM_WTSSESSION_CHANGE,
+    WNDCLASSEXW, WS_EX_TOOLWINDOW, WTS_CONSOLE_CONNECT, WTS_CONSOLE_DISCONNECT, WTS_REMOTE_CONNECT,
+    WTS_REMOTE_DISCONNECT, WTS_SESSION_LOCK, WTS_SESSION_UNLOCK,
 };
 use windows::core::{PCWSTR, w};
 
 use super::idle::last_input;
+use super::pump::pump_messages;
 use super::raw_input::{self, WM_REREGISTER_RAW_INPUT};
 
 /// Window class of the hidden events window.
@@ -183,13 +183,7 @@ fn run(
     }
     let _ = ready_tx.send(Ok(hwnd.0 as isize));
 
-    let mut msg = MSG::default();
-    // SAFETY: `msg` is a valid out-pointer; GetMessageW returns 0 on
-    // WM_QUIT and -1 on error, both of which end the loop.
-    while unsafe { GetMessageW(&raw mut msg, None, 0, 0) }.0 > 0 {
-        // SAFETY: `msg` was filled by GetMessageW.
-        unsafe { DispatchMessageW(&raw const msg) };
-    }
+    pump_messages();
 
     // SAFETY: the window is destroyed (WM_QUIT is posted from WM_DESTROY)
     // and WM_NCDESTROY cleared GWLP_USERDATA, so nothing else holds `ctx`.
@@ -382,6 +376,7 @@ mod tests {
     use tracker_base::model::{Clock, SystemClock};
 
     use super::*;
+    use crate::pump::INPUT_REST_MS;
 
     /// Raw Input registration is per process: windows created by tests that
     /// run in parallel would take it from each other.
@@ -467,6 +462,32 @@ mod tests {
             // The thread dropped its sink: the channel is closed and empty.
             assert!(rx.recv().is_err());
         }
+    }
+
+    /// Task P.7: while the thread rests after input, a lock or a shutdown
+    /// is still handled at once.
+    #[test]
+    fn other_messages_end_the_rest_after_input() {
+        let _guard = one_window_at_a_time();
+        let (sink, rx) = sink();
+        let events = SystemEventsThread::spawn(sink, input()).expect("spawn");
+        let post = |msg, wparam: u32| {
+            let hwnd = Some(HWND(events.hwnd as *mut c_void));
+            // SAFETY: posts to a live window of this process; a WM_INPUT
+            // without a handle is read as "no input".
+            unsafe { PostMessageW(hwnd, msg, WPARAM(wparam as usize), LPARAM(0)) }.expect("post");
+        };
+        let half_rest = Duration::from_millis(u64::from(INPUT_REST_MS) / 2);
+        for (code, kind) in [
+            (WTS_SESSION_LOCK, SystemEventKind::Lock),
+            (WTS_SESSION_UNLOCK, SystemEventKind::Unlock),
+        ] {
+            post(WM_INPUT, 0);
+            thread::sleep(Duration::from_millis(20)); // it rests now
+            post(WM_WTSSESSION_CHANGE, code);
+            assert_eq!(rx.recv_timeout(half_rest), Ok(Got::Event(kind)));
+        }
+        events.stop();
     }
 
     #[test]

@@ -3,18 +3,22 @@
 //! its memory and CPU can be read from outside.
 
 use std::hint::black_box;
+use std::sync::Arc;
 use std::time::{Duration, Instant};
 
-use tracker_base::model::{Clock, SystemClock, WindowInfo};
+use tracker_base::model::{Clock, SystemClock, SystemEventKind, WindowInfo};
+use tracker_base::source::SystemEventSink;
 use tracker_signals::gamepad::Gamepads;
+use tracker_signals::input::PhysicalInput;
 use tracker_win::audio::{AudioSource, Listen};
 use tracker_win::background::BackgroundSource;
+use tracker_win::events::SystemEventsThread;
 use tracker_win::fullscreen::is_fullscreen;
 use tracker_win::gamepad::XInput;
 use tracker_win::{ForegroundWindowSource, last_input};
 
 /// The names of the sources, as given on the command line.
-pub const NAMES: [&str; 7] = [
+pub const NAMES: [&str; 8] = [
     "window",
     "input",
     "sound",
@@ -22,7 +26,33 @@ pub const NAMES: [&str; 7] = [
     "background",
     "fullscreen",
     "gamepad",
+    "events",
 ];
+
+/// Takes the system events and drops them.
+struct NoSink;
+
+impl SystemEventSink for NoSink {
+    fn now_ms(&self) -> i64 {
+        SystemClock::new().now_ms()
+    }
+
+    fn send(&self, _: SystemEventKind) -> bool {
+        true
+    }
+
+    fn flush(&self, _: Duration) -> bool {
+        true
+    }
+}
+
+/// The events thread, if asked for: it costs by the input it gets (Raw
+/// Input), not by the tick.
+fn events_thread(names: &[String]) -> Option<SystemEventsThread> {
+    let wanted = names.iter().any(|n| n == "events");
+    let input = Arc::new(PhysicalInput::new());
+    wanted.then(|| SystemEventsThread::spawn(NoSink, input).ok())?
+}
 
 /// Samples only the sources that were asked for, like `Win32HeartbeatSource`
 /// does for all of them. Sound, microphone and background share one read of
@@ -34,6 +64,7 @@ pub struct Probe {
     background: BackgroundSource,
     gamepads: Gamepads,
     clock: SystemClock,
+    _events: Option<SystemEventsThread>,
 }
 
 impl Probe {
@@ -49,6 +80,7 @@ impl Probe {
                 background: BackgroundSource::default(),
                 gamepads: Gamepads::default(),
                 clock: SystemClock::new(),
+                _events: events_thread(names),
             })
     }
 

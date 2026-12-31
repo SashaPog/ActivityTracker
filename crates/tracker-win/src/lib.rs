@@ -18,6 +18,7 @@ pub mod passive;
 pub mod pipe;
 pub mod process;
 pub mod process_cache;
+mod pump;
 pub mod raw_input;
 pub mod recent;
 pub mod registry;
