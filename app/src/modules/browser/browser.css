@@ -83,3 +83,21 @@
   color: var(--muted);
   overflow-wrap: anywhere;
 }
+
+.folder-path {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2) var(--space-3);
+  margin: var(--space-2) 0;
+}
+
+.folder-path code {
+  padding: 6px 10px;
+  border-radius: var(--radius-row);
+  background: var(--raised);
+  font-family: inherit;
+  color: var(--text);
+  overflow-wrap: anywhere;
+  user-select: all;
+}

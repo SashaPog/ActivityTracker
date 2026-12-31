@@ -51,6 +51,20 @@ describe("BrowserExtensionCard", () => {
     expect(screen.getByText(/Last registration failed: denied/)).toBeDefined();
   });
 
+  it("copies the folder's path, and says so if it could not", async () => {
+    const writeText = vi.fn(() => Promise.resolve());
+    vi.stubGlobal("navigator", { clipboard: { writeText } });
+    show();
+    const button = await screen.findByRole("button", { name: "Copy path" });
+    fireEvent.click(button);
+    await screen.findByText("Copied");
+    expect(writeText).toHaveBeenCalledWith("C:\\app\\browser-extension");
+    writeText.mockRejectedValueOnce(new Error("denied"));
+    fireEvent.click(button);
+    await screen.findByText(/^Not copied/);
+    vi.unstubAllGlobals();
+  });
+
   it("registers the native host again and saves the popup's seconds", async () => {
     show();
     fireEvent.click(

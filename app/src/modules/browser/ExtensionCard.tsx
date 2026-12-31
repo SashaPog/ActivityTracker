@@ -6,6 +6,7 @@ import {
 } from "../../api";
 import { SettingSwitch } from "../../settings/SettingRows";
 import { usePage, useSave } from "../../settings/pageState";
+import { FolderPath } from "./FolderPath";
 import { linkRows, outdatedExtensions } from "./browserLinks";
 import "./browser.css";
 
@@ -90,7 +91,8 @@ function InstallSteps({ dir }: { dir: string | null }) {
           Click Load unpacked and paste the path of this folder
           {dir && (
             <>
-              : <span className="settings-path">{dir}</span>
+              :
+              <FolderPath dir={dir} />
             </>
           )}
         </li>
