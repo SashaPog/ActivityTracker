@@ -20,7 +20,7 @@ See where your time at the PC goes: which apps, sites and games you were really 
 
 1. Run `Hourprint_<version>_x64-setup.exe`. It needs no administrator rights. If Windows asks for an administrator password, stop: that is not our installer.
 2. **Windows may show "Windows protected your PC".** The app is not signed yet (a certificate costs money every year), so Windows does not know it. If you got the file from someone you trust, click **More info**, then **Run anyway**.
-3. The app starts and lives in the tray, beside the clock. It starts with Windows; you can turn that off in Settings → General.
+3. The app opens its window. Closed, it goes on in the tray, beside the clock. It starts with Windows; you can turn that off in Settings → General.
 
 If your PC has no Microsoft WebView2 (some Windows 10 PCs), the installer downloads it from Microsoft. This is the only time anything uses the internet.
 
@@ -38,6 +38,8 @@ The browser warns that the extension can read data on all websites. It uses that
 ## Update
 
 Run the new installer over the old version. Your data stays, and a copy of the database is made first. Then open the extensions page of the browser and click reload (↻) on Hourprint.
+
+Up to 0.7.0 the app was called Activity Tracker, and the folder of the extension has moved with the name. After an update from such a version reload does not work: remove "Activity Tracker" on the extensions page and add the extension again, as above.
 
 ## Uninstall
 

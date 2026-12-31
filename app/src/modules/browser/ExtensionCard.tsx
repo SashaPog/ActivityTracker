@@ -31,8 +31,7 @@ function BrowserList({ status, now }: { status: BrowserStatus; now: number }) {
       {outdated.length > 0 && (
         <p className="settings-warning">
           The extension in {outdated.join(", ")} is from another version. Open
-          the browser&apos;s extensions page and click reload (↻) on Activity
-          Tracker.
+          the browser&apos;s extensions page and click reload (↻) on Hourprint.
         </p>
       )}
     </>
