@@ -14,7 +14,14 @@ const ledger = new URLSearchParams(location.search).has("ledger");
 /** `?still`: animations off. */
 const still = new URLSearchParams(location.search).has("still");
 
+/** `?light`: the light theme (P.2). */
+const light = new URLSearchParams(location.search).has("light");
+
+/** What P.2 adds; not in the app's types until it is built. */
+const PROPOSED = { "ui.theme": light ? "light" : "dark" };
+
 const settings: Settings = {
+  ...PROPOSED,
   day_start_hour: 4,
   "dashboard.show_seconds": false,
   "dashboard.one_row": [],
@@ -42,6 +49,7 @@ const settings: Settings = {
 /** What a new install has. */
 const DEFAULTS: Settings = {
   ...settings,
+  ...{ "ui.theme": "dark" },
   "ui.layout": "classic",
   "ui.calm": false,
   "ui.motion": "on",
@@ -55,6 +63,7 @@ function restore() {
   const fixed = [
     ...(ledger ? ["ui.layout", "ui.calm"] : []),
     ...(still ? ["ui.motion"] : []),
+    ...(light ? ["ui.theme"] : []),
   ];
   Object.assign(
     settings,

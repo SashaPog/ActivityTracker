@@ -10,11 +10,12 @@ import { Widget } from "../src/widget/Widget";
 import { installFake } from "./fake/install";
 import { Marker } from "./marker/Marker";
 
-const widget = new URLSearchParams(location.search).has("widget");
-installFake(
-  widget ? "widget" : "overlay",
-  new URLSearchParams(location.search),
-);
+const options = new URLSearchParams(location.search);
+const widget = options.has("widget");
+// The tray window follows the theme, the overlay does not (P.2).
+if (widget && options.has("light"))
+  document.documentElement.dataset.theme = "light";
+installFake(widget ? "widget" : "overlay", options);
 
 // The tray window's size (`src-tauri/src/widget.rs`).
 if (widget) {

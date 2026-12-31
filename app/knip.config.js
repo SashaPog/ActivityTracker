@@ -8,8 +8,7 @@ export default {
   entry: [
     "scripts/hooks/*.mjs",
     "scripts/quality/changed.mjs",
-    "design/*.tsx",
-    "design/vite.config.ts",
+    "design/*.{ts,tsx}",
   ],
   // Run by path (TOOLS in scripts/quality/repo.mjs).
   ignoreDependencies: ["jscpd"],

@@ -96,7 +96,8 @@ export default defineConfig({
   server: {
     port: 1430,
     strictPort: true,
-    fs: { allow: [resolve(import.meta.dirname, "..")] },
+    // The repo: the popup lives in `browser-extension/`.
+    fs: { allow: [resolve(import.meta.dirname, "../..")] },
     watch: { ignored: ["**/notes.json"] },
   },
 });

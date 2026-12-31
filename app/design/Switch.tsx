@@ -9,6 +9,7 @@ const DATA = [
 const TOGGLES = [
   ["ledger", "Ledger"],
   ["still", "No motion"],
+  ["light", "Light"],
 ] as const;
 
 /** Opens the design again with another option; the rest stays as it was. */

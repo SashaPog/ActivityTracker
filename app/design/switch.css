@@ -19,11 +19,11 @@
 
 .design-switch button[aria-pressed="true"] {
   background: var(--accent);
-  color: var(--text-strong);
+  color: var(--card);
 }
 
 /* Above the mark tool where both do not fit in one row. */
-@media (max-width: 1080px) {
+@media (max-width: 1200px) {
   .design-switch {
     bottom: 52px;
   }
