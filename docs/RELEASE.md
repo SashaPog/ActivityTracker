@@ -74,7 +74,7 @@ migration.
 | `check:all`, 1 `release:check` | passed |
 | "Start with Windows" after a reinstall, on and off | the installer's own test passed (`release:check`); in the installed app: **not checked** |
 | 2, 3, 5 fresh account | not repeated since 0.8.0 |
-| 4 setup over 0.8.0 | **not checked**, waits for the short check on the laptop (`docs/CLEAN-PC.md`) |
+| 4 setup over 0.8.0 | **not checked**: the short check on the laptop (`docs/CLEAN-PC.md`) is skipped for now (owner, Jan 1, 2027) |
 | 6 CHANGELOG | passed |
 | full `pnpm perf run` | **not run** |
 
