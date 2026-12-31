@@ -9,6 +9,7 @@
   border-radius: var(--radius-panel);
   background: var(--card);
   color: var(--text);
+  overflow-wrap: break-word;
 }
 
 .dialog:focus {

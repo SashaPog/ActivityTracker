@@ -13,6 +13,7 @@
 }
 
 .tag i {
+  flex: none;
   width: var(--space-2);
   height: var(--space-2);
   border-radius: var(--radius-swatch);
@@ -72,6 +73,11 @@
 .data-table td:last-child {
   text-align: end;
   white-space: nowrap;
+}
+
+/* A long name takes more lines; else the buttons leave a narrow window. */
+.data-table .tag {
+  white-space: normal;
 }
 
 .data-table .mono {

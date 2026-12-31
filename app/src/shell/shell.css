@@ -276,6 +276,12 @@ select.control {
   color: var(--text);
 }
 
+/* A long choice is cut off; it does not push its window wider. */
+select.control {
+  max-width: 100%;
+  text-overflow: ellipsis;
+}
+
 .control.icon {
   padding: 0;
 }
@@ -344,4 +350,9 @@ select.control {
   display: inline-flex;
   align-items: center;
   gap: var(--space-3);
+  max-width: 100%;
+}
+
+.choice select {
+  min-width: 0;
 }

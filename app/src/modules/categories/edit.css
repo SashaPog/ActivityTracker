@@ -120,11 +120,20 @@
   font-weight: 500;
 }
 
+.cats-assign {
+  max-width: 100%;
+}
+
 .cats-assign label {
   display: flex;
   flex-direction: row;
   align-items: center;
   gap: var(--space-3);
+  max-width: 100%;
+}
+
+.cats-assign select {
+  min-width: 0;
 }
 
 /* With no range to choose, what is left stands at the far end. */
