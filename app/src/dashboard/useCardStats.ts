@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useEffectEvent, useState } from "react";
 import { toApiError, type DayKey, type Live, type RangeArg } from "../api";
-import type { RangeKind } from "../range";
+import { rangeArg, type RangeKind } from "../range";
 import { fitsUntil, queryUntil } from "./live";
 import { useLate } from "../shell/useLate";
 import { useLiveSelect } from "./useLive";
@@ -77,7 +77,7 @@ export function useCardStats<Stored, Shown>(
   useEffect(() => {
     if (day === null || !enabled) return;
     let cancelled = false;
-    ask({ kind, day }, until).then(
+    ask(rangeArg(kind, day), until).then(
       (stored) => {
         if (cancelled) return;
         setAnswer({ key, untilMs: until, stored });

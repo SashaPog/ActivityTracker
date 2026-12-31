@@ -2,7 +2,7 @@ import { useCallback } from "react";
 import { categoriesOverview, type CategoriesPage } from "../../api";
 import { once } from "../../dashboard/once";
 import { usePage } from "../../settings/pageState";
-import { containsDay, type RangeKind } from "../../range";
+import { containsDay, rangeArg, type RangeKind } from "../../range";
 import type { ShownRange } from "../../shell/RangeContext";
 
 /** How often the overview of the current range is asked again. */
@@ -25,7 +25,7 @@ export function useOverview(
   const load = useCallback(() => {
     if (rules === null) return never<never>();
     const key = `overview:${kind}:${day}:${JSON.stringify(rules)}`;
-    return once(key, () => categoriesOverview({ kind, day }));
+    return once(key, () => categoriesOverview(rangeArg(kind, day)));
   }, [kind, day, rules]);
   return usePage(load, { refreshMs: current ? REFRESH_MS : undefined });
 }

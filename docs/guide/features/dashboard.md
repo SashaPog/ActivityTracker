@@ -1,7 +1,7 @@
 # The dashboard
 
 ```admonish abstract title="In short"
-- The window with your numbers: a day, a week or a month.
+- The window with your numbers: a day, a week, a month, or your own period (**Custom**): click its first and last day in the calendar, or take the last 7, 14, 30 or 90 days. The mouse wheel scrolls the calendar.
 - One total, *used time*, split into the blocks Browser, Games and Apps.
 - Today it ticks every second.
 - *Compact* shows the overview, *Detailed* opens sites, pages and window titles.

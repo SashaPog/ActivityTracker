@@ -7,6 +7,9 @@ export interface Week {
   days: DayKey[];
 }
 
+/** Rows of the calendar: a month never needs more, and its height stays. */
+const ROWS = 6;
+
 /** The ISO week of a Monday: the week of its Thursday. */
 export function weekNumber(monday: DayKey): number {
   const thursday = new Date(`${monday}T00:00:00Z`);
@@ -19,16 +22,43 @@ export function weekNumber(monday: DayKey): number {
 export const sameMonth = (a: DayKey, b: DayKey) =>
   a.slice(0, 7) === b.slice(0, 7);
 
-/** The weeks, from Monday, that hold a day of `day`'s month. */
-export function monthWeeks(day: DayKey): Week[] {
-  const weeks: Week[] = [];
-  let monday = rangeStart(`${day.slice(0, 7)}-01`, "week");
-  do {
+/** The Monday the calendar starts on to show `day`'s month from its start. */
+export const monthTop = (day: DayKey): DayKey =>
+  rangeStart(rangeStart(day, "month"), "week");
+
+/** The weeks shown from the Monday `top`. */
+export function weeksFrom(top: DayKey): Week[] {
+  return Array.from({ length: ROWS }, (_, row) => {
+    const monday = shiftDay(top, "week", row);
     const days = Array.from({ length: 7 }, (_, i) =>
       shiftDay(monday, "day", i),
     );
-    weeks.push({ number: weekNumber(monday), days });
-    monday = shiftDay(monday, "week", 1);
-  } while (sameMonth(monday, day));
-  return weeks;
+    return { number: weekNumber(monday), days };
+  });
+}
+
+/** The first day of the month that fills most of the calendar. */
+export const monthAt = (top: DayKey): DayKey =>
+  rangeStart(shiftDay(top, "day", 17), "month");
+
+/** `top` moved by weeks, never past the start of today's month. */
+export function scrolled(
+  top: DayKey,
+  weeks: number,
+  today: DayKey | null,
+): DayKey {
+  const next = shiftDay(top, "week", weeks);
+  const last = today === null ? next : monthTop(today);
+  return next > last ? last : next;
+}
+
+/**
+ * `top` after an arrow: the nearest start of a month that way. Between two
+ * months that is the start of the shown one, then whole months follow.
+ */
+export function turned(top: DayKey, by: 1 | -1): DayKey {
+  const month = monthAt(top);
+  const start = monthTop(month);
+  const onTheWay = by === 1 ? start > top : start < top;
+  return onTheWay ? start : monthTop(shiftDay(month, "month", by));
 }

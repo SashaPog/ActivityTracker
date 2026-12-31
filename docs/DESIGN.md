@@ -53,7 +53,7 @@ Agreed with the owner while testing, after the prototype was approved (Dec 22); 
 - Categories: an explanation line, a framed section per sub-category with its color and own time, one "Add rule" dialog, Uncategorized split by kind with a search, "Default colors" in the tree.
 - The hour grid ("When you use the PC") shows its empty cells.
 - The weekly report colors its changes.
-- Not built yet: the Custom range (P.5), the light theme (P.2), the settings search, reset and further settings (P.3). "How to read this page" was removed (DS.2.5).
+- Not built yet: the light theme (P.2), the settings search, reset and further settings (P.3). "How to read this page" was removed (DS.2.5).
 
 ## Theme
 
@@ -146,7 +146,7 @@ Both are bundled from npm (`@fontsource-variable/inter`, `@fontsource-variable/s
 ## Layout
 
 - **Sidebar** (220px): logo + "Activity Tracker", then the menu items (icon + label, 40px high). Screens that don't exist yet are disabled. It is fixed to the window height (task 4.10.1): only the main column scrolls, so the tracking box and Pause stay visible on long pages.
-- **Header**: a `--bg` band with the title ("Today", "Yesterday", "This week", "This month", or the date for other ranges); under it the date with a calendar icon, which on a day opens the calendar. On the right the Day/Week/Month segmented control, ◀ ▶, "Today", and the Compact/Detailed segmented control. Timeline's title is "Timeline · Today".
+- **Header**: a `--bg` band with the title ("Today", "Yesterday", "This week", "This month", or the date for other ranges); under it the date with a calendar icon, which opens the calendar. On the right the Day/Week/Month/Custom segmented control, ◀ ▶, "Today", and the Compact/Detailed segmented control. Timeline's title is "Timeline · Today".
 - **Summary**: "At the PC today", the big used time (its seconds smaller), "Most of it: …", then the states as a table: swatch, name and meaning, a 6px bar, time, %; below, "Not counted: …" in `--faint`.
 - **Blocks** (Browser, Games, Apps): icon + title, the number on the right, below it "used" or, for Games, a thin played/passive/AFK bar and "played · open …", then the list. Side by side where there is room.
 - **Now bar** (today only): a `--bg` band, see "What happens now".

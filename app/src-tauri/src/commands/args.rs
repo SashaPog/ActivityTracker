@@ -4,8 +4,9 @@
 use serde::{Deserialize, Serialize};
 use tracker_base::model::{AppKind, PassiveReason};
 
-/// A stats range (SPEC §9.9): explicit `{from_ms, to_ms}`, or the day, week
-/// or month containing a `DayKey` (`"YYYY-MM-DD"`), resolved in the local
+/// A stats range (SPEC §9.9): explicit `{from_ms, to_ms}`; the day, week or
+/// month containing a `DayKey` (`"YYYY-MM-DD"`); or the user's own period from
+/// its first to its last day (Custom, SPEC §9.1). Resolved in the local
 /// time zone with `day_start_hour` (SPEC §5.2).
 #[derive(Debug, Clone, PartialEq, Eq, Deserialize)]
 #[cfg_attr(test, derive(ts_rs::TS))]
@@ -15,6 +16,7 @@ pub enum RangeArg {
     Day { day: String },
     Week { day: String },
     Month { day: String },
+    Days { first: String, last: String },
 }
 
 /// An app kind (`apps.kind`, SPEC §4.2) as the UI sends and gets it.

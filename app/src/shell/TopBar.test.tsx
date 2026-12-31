@@ -59,6 +59,40 @@ describe("TopBar", () => {
     expect(screen.queryByRole("dialog")).toBeNull();
   });
 
+  it("picks the user's own period by two clicks, in any order", () => {
+    const a = show("2026-12-10");
+    fireEvent.click(button("Custom"));
+    expect(button("Fri, Dec 11, 2026").disabled).toBe(true);
+    fireEvent.click(button("Tue, Dec 8, 2026"));
+    expect(a.onDay).not.toHaveBeenCalled();
+    expect(screen.getByText("Click a day")).toBeTruthy();
+    fireEvent.click(button("Thu, Dec 3, 2026"));
+    expect(a.onKind).toHaveBeenLastCalledWith("6 days");
+    expect(a.onDay).toHaveBeenLastCalledWith("2026-12-08");
+    fireEvent.click(button("Custom"));
+    fireEvent.click(button("Last 14 days"));
+    expect(a.onKind).toHaveBeenLastCalledWith("14 days");
+    expect(a.onDay).toHaveBeenLastCalledWith("2026-12-10");
+    expect(screen.queryByRole("dialog")).toBeNull();
+  });
+
+  it("scrolls the calendar by weeks, and an arrow lands on a month", () => {
+    show("2026-12-10");
+    fireEvent.click(button("Custom"));
+    const wheel = (deltaY: number) =>
+      fireEvent.wheel(screen.getByRole("dialog"), { deltaY });
+    const top = () => screen.getAllByRole("button", { name: /^Mon, / })[0];
+    wheel(100);
+    expect(top()).toBe(button("Mon, Nov 30, 2026"));
+    for (let i = 0; i < 3; i++) wheel(-100);
+    expect(top()).toBe(button("Mon, Nov 9, 2026"));
+    screen.getByText("November 2026");
+    fireEvent.click(button("Earlier month"));
+    expect(top()).toBe(button("Mon, Oct 26, 2026"));
+    fireEvent.click(button("Earlier month"));
+    expect(top()).toBe(button("Mon, Sep 28, 2026"));
+  });
+
   it("steps, jumps to today and picks a range and a level", () => {
     const a = show("2026-12-08");
     fireEvent.click(button("Previous day"));

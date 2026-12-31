@@ -46,10 +46,7 @@ function monthDays(day: DayKey): [DayKey, DayKey] {
   return [keyOf(new Date(y, m, 1)), keyOf(new Date(y, m + 1, 1))];
 }
 
-/** The range Custom; not in the app's types until P.5 is built. */
-type Own = { kind: "days"; first: DayKey; last: DayKey };
-
-function daysBounds(range: Exclude<RangeArg, { kind: "ms" }> | Own) {
+function daysBounds(range: Exclude<RangeArg, { kind: "ms" }>) {
   if (range.kind === "days")
     return [range.first, addDays(range.last, 1)] as const;
   if (range.kind === "day") return [range.day, addDays(range.day, 1)] as const;
@@ -58,7 +55,7 @@ function daysBounds(range: Exclude<RangeArg, { kind: "ms" }> | Own) {
   return [monday, addDays(monday, 7)] as const;
 }
 
-export function resolve(range: RangeArg | Own): TimeRange {
+export function resolve(range: RangeArg): TimeRange {
   if (range.kind === "ms") {
     return { from_ms: range.from_ms, to_ms: range.to_ms };
   }

@@ -1,29 +1,28 @@
 import { useEffect, useState } from "react";
 import { statsDays, type DayKey } from "../api";
 
+/** The days known to hold something (`true`) or nothing (`false`). */
+export type KnownDays = ReadonlyMap<DayKey, boolean>;
+
 /**
- * The days of `day`'s month that hold anything; `null` until known, or if it
- * cannot be asked, and then no day is dimmed.
+ * Which days from `first` to `last` hold anything, with those asked before:
+ * a scrolled calendar keeps what it knows. Days not known are not in it.
  */
-export function useDaysWithData(day: DayKey): Set<DayKey> | null {
-  const month = day.slice(0, 7);
-  const [found, setFound] = useState<{
-    month: string;
-    days: Set<DayKey>;
-  } | null>(null);
+export function useDaysWithData(first: DayKey, last: DayKey): KnownDays {
+  const [known, setKnown] = useState<KnownDays>(new Map());
   useEffect(() => {
     let cancelled = false;
-    statsDays({ kind: "month", day: `${month}-01` }).then(
+    statsDays({ kind: "days", first, last }).then(
       (r) => {
         if (cancelled) return;
-        const used = r.days.filter((d) => d.used_ms > 0).map((d) => d.day);
-        setFound({ month, days: new Set(used) });
+        const more = r.days.map((d) => [d.day, d.used_ms > 0] as const);
+        setKnown((before) => new Map([...before, ...more]));
       },
       () => undefined,
     );
     return () => {
       cancelled = true;
     };
-  }, [month]);
-  return found?.month === month ? found.days : null;
+  }, [first, last]);
+  return known;
 }

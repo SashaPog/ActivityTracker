@@ -159,6 +159,11 @@
   list-style: none;
 }
 
+/* A column per day of a long period: no room for gaps. */
+.columns:has(> :nth-child(63)) {
+  gap: 0;
+}
+
 .columns li {
   display: flex;
   flex: 1;

@@ -805,11 +805,12 @@ id: string, key: TopKey,
 name: string | null, used_ms: number, };
 
 /**
- * A stats range (SPEC §9.9): explicit `{from_ms, to_ms}`, or the day, week
- * or month containing a `DayKey` (`"YYYY-MM-DD"`), resolved in the local
+ * A stats range (SPEC §9.9): explicit `{from_ms, to_ms}`; the day, week or
+ * month containing a `DayKey` (`"YYYY-MM-DD"`); or the user's own period from
+ * its first to its last day (Custom, SPEC §9.1). Resolved in the local
  * time zone with `day_start_hour` (SPEC §5.2).
  */
-export type RangeArg = { "kind": "ms", from_ms: number, to_ms: number, } | { "kind": "day", day: string, } | { "kind": "week", day: string, } | { "kind": "month", day: string, };
+export type RangeArg = { "kind": "ms", from_ms: number, to_ms: number, } | { "kind": "day", day: string, } | { "kind": "week", day: string, } | { "kind": "month", day: string, } | { "kind": "days", first: string, last: string, };
 
 export type Report = { 
 /**

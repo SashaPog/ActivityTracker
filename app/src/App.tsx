@@ -5,7 +5,7 @@ import { useCallback, useEffect, useState } from "react";
 import { statsCurrentDay, toApiError, type DayKey } from "./api";
 import { Dashboard } from "./dashboard/Dashboard";
 import { SettingsScreen } from "./settings/SettingsScreen";
-import { containsDay, shiftDay, type RangeKind } from "./range";
+import { containsDay, stepDay, type RangeKind } from "./range";
 import { MANIFESTS } from "./modules";
 import type { Screen } from "./shell/manifest";
 import { NavigateContext } from "./shell/NavigateContext";
@@ -80,7 +80,7 @@ function App() {
           range: { kind, day, today },
           onKind: setKind,
           onStep: (delta) => {
-            setDay(shiftDay(day, kind, delta));
+            setDay(stepDay(day, kind, delta, today));
           },
           onToday: () => void loadToday(true, () => false),
           onDay: setDay,

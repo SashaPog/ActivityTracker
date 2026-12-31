@@ -1,6 +1,8 @@
 import type { DayKey } from "../api";
 import type { RangeKind } from "../range";
+import { ownDays } from "../range";
 import { Calendar } from "./Calendar";
+import { OwnCalendar } from "./OwnCalendar";
 import type { HeaderRange } from "./header";
 import { icons } from "./icons";
 import { usePopover } from "./usePopover";
@@ -14,6 +16,7 @@ export function DayPick(props: {
 }) {
   const { range, onPick, label, daysOnly } = props;
   const { open, box, close, toggle } = usePopover();
+  const Shown = ownDays(range.kind) === null ? Calendar : OwnCalendar;
   return (
     <span className="day-pick" ref={box}>
       <button
@@ -28,7 +31,7 @@ export function DayPick(props: {
         {label}
       </button>
       {open && (
-        <Calendar
+        <Shown
           day={range.day}
           kind={range.kind}
           today={range.today}

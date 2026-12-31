@@ -2,9 +2,13 @@ import { describe, expect, it } from "vitest";
 import {
   containsDay,
   isAtOrAfter,
+  ownRange,
+  rangeArg,
+  rangeDays,
   rangeLabel,
   rangeStart,
   shiftDay,
+  stepDay,
 } from "./range";
 
 describe("rangeStart", () => {
@@ -53,6 +57,55 @@ describe("containsDay / isAtOrAfter", () => {
     expect(isAtOrAfter("2026-12-01", "month", "2026-12-09")).toBe(true);
     expect(isAtOrAfter("2026-11-30", "month", "2026-12-09")).toBe(false);
     expect(isAtOrAfter("2026-12-08", "day", "2026-12-09")).toBe(false);
+  });
+});
+
+describe("the user's own period (Custom)", () => {
+  it("is the days between two picked ones, in any order", () => {
+    expect(ownRange("2026-12-05", "2026-12-20")).toEqual([
+      "16 days",
+      "2026-12-20",
+    ]);
+    expect(ownRange("2026-12-20", "2026-12-05")).toEqual([
+      "16 days",
+      "2026-12-20",
+    ]);
+    expect(ownRange("2026-12-05", "2026-12-05")).toEqual(["day", "2026-12-05"]);
+  });
+
+  it("moves by its own length", () => {
+    expect(shiftDay("2026-12-20", "16 days", -1)).toBe("2026-12-04");
+    expect(rangeStart("2026-12-04", "16 days")).toBe("2026-11-19");
+    expect(rangeDays("2026-12-20", "16 days")).toHaveLength(16);
+  });
+
+  it("never steps past today", () => {
+    const step = (day: string, delta: 1 | -1) =>
+      stepDay(day, "16 days", delta, "2026-12-31");
+    expect(step("2026-12-04", 1)).toBe("2026-12-20");
+    expect(step("2026-12-20", 1)).toBe("2026-12-31");
+    expect(step("2026-12-31", -1)).toBe("2026-12-15");
+  });
+
+  it("holds its two ends and is asked for by them", () => {
+    const holds = (d: string) => containsDay("2026-12-20", "16 days", d);
+    expect(["04", "05", "20", "21"].map((d) => holds(`2026-12-${d}`))).toEqual([
+      false,
+      true,
+      true,
+      false,
+    ]);
+    expect(isAtOrAfter("2026-12-20", "16 days", "2026-12-20")).toBe(true);
+    expect(isAtOrAfter("2026-12-19", "16 days", "2026-12-20")).toBe(false);
+    expect(rangeArg("16 days", "2026-12-20")).toEqual({
+      kind: "days",
+      first: "2026-12-05",
+      last: "2026-12-20",
+    });
+    expect(rangeArg("week", "2026-12-20")).toEqual({
+      kind: "week",
+      day: "2026-12-20",
+    });
   });
 });
 

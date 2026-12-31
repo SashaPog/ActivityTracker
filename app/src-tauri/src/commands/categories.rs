@@ -18,7 +18,7 @@ use tracker_categories::{self as categories, Shares, Tree};
 use tracker_stats::{self as stats, TimeRange};
 use tracker_store::settings::{DAY_START_HOUR, PRODUCTIVITY_LABELS, QUERY_ALLOWLIST};
 
-use super::stats::{MAX_STRIP_DAYS, resolve_range};
+use super::stats::{MAX_TOTAL_DAYS, resolve_range};
 use super::{CmdResult, RangeArg, blocking, query};
 use crate::Tracker;
 
@@ -159,7 +159,7 @@ fn shares_and_days(
     range: TimeRange,
     hour: u32,
 ) -> CmdResult<(Shares, Vec<CategoryDayDto>)> {
-    let days = stats::days_in(tz, range, hour, MAX_STRIP_DAYS)?.unwrap_or_default();
+    let days = stats::days_in(tz, range, hour, MAX_TOTAL_DAYS)?.unwrap_or_default();
     if days.len() < 2 {
         return Ok((categories::shares(conn, range)?, Vec::new()));
     }

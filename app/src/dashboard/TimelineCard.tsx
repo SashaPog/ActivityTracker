@@ -1,4 +1,5 @@
 import { use, useRef, useState } from "react";
+import { ownDays, type RangeKind } from "../range";
 import { NavigateContext } from "../shell/NavigateContext";
 import type { DayStrip as DayStripData } from "../api";
 import { stripsQuery } from "./cardQueries";
@@ -138,7 +139,14 @@ function OpenTimeline() {
   );
 }
 
-const titleOf = (week: boolean) => (week ? "Week timeline" : "Day timeline");
+/** A strip per day is readable for a week; longer ranges have none. */
+const hasStrips = (kind: RangeKind) =>
+  kind !== "month" && (ownDays(kind) ?? 1) <= 7;
+
+function titleOf(kind: RangeKind): string {
+  if (kind === "day") return "Day timeline";
+  return kind === "week" ? "Week timeline" : "Timeline by day";
+}
 
 /** The span chosen and, for one day, what it was zoomed to. */
 function useSpans(days: DayStripData[]) {
@@ -169,12 +177,13 @@ function useSpans(days: DayStripData[]) {
  * (one span for the week).
  */
 function TimelineView({ days }: { days: DayStripData[] }) {
+  const { kind } = useDashboardView();
   const legend = useRef<HTMLDivElement>(null);
   const { fit, zoomed, shown, choose, onSpan } = useSpans(days);
   const day = useDayPieces(days.length === 1 ? days[0].day : null);
   if (days.length === 0) return null;
   const week = days.length > 1;
-  const title = titleOf(week);
+  const title = titleOf(kind);
   const whole = { lo: days[0].range.from_ms, hi: days[0].range.to_ms };
   const range = shown[0].range;
   const ticks = zoomed
@@ -230,13 +239,13 @@ function TimelineView({ days }: { days: DayStripData[] }) {
 /** The timeline card with its own query: nothing for a month (no strips). */
 export function TimelineCard() {
   const { kind, isCurrent } = useDashboardView();
-  const { value, error } = useCard(stripsQuery, { enabled: kind !== "month" });
-  if (kind === "month") return null;
-  const title = titleOf(kind === "week");
+  const { value, error } = useCard(stripsQuery, { enabled: hasStrips(kind) });
+  if (!hasStrips(kind)) return null;
+  const title = titleOf(kind);
   if (value === null)
     return (
       <LoadingCard title={title} className="timeline" error={error}>
-        <BoneBox height={kind === "week" ? 184 : 112} />
+        <BoneBox height={kind === "day" ? 112 : 184} />
       </LoadingCard>
     );
   if (value.every((d) => d.bars.length === 0))

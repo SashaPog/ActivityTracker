@@ -1,5 +1,6 @@
 import type { Block, Top } from "../api";
-import type { RangeKind } from "../range";
+import { ownDays, type RangeKind } from "../range";
+import { inOwn } from "./when";
 import { formatDuration, STATE_LABELS } from "../format";
 import { blockTopQuery, summaryQuery } from "./cardQueries";
 import { useCard, useDashboardView } from "./DashboardView";
@@ -121,7 +122,12 @@ function SummaryView({
 }
 
 /** What the summary's header says after "At the PC". */
-function whenText(kind: RangeKind, isToday: boolean): string {
+function whenText(
+  kind: RangeKind,
+  isToday: boolean,
+  isCurrent: boolean,
+): string {
+  if (ownDays(kind) !== null) return inOwn(kind, isCurrent);
   if (kind !== "day") return `this ${kind}`;
   return isToday ? "today" : "this day";
 }
@@ -179,7 +185,7 @@ export function SummaryCard() {
   const { kind, day, isToday, isCurrent, seconds } = useDashboardView();
   const { value, error } = useCard(summaryQuery);
   // The first day asked for is today.
-  const when = whenText(kind, isToday || day === null);
+  const when = whenText(kind, isToday || day === null, isCurrent);
   if (value === null) return <LoadingSummary when={when} error={error} />;
   const all = value.used_ms + value.away_ms + value.desktop_ms;
   if (all === 0 && !isCurrent) return <NoSummary when={when} />;

@@ -1,6 +1,7 @@
 import type { DayKey } from "../api";
 import {
   containsDay,
+  ownDays,
   rangeLabel,
   rangeStart,
   shiftDay,
@@ -8,7 +9,7 @@ import {
 } from "../range";
 import { weekNumber } from "./monthWeeks";
 
-const CURRENT: Record<RangeKind, string> = {
+const CURRENT: Partial<Record<RangeKind, string>> = {
   day: "Today",
   week: "This week",
   month: "This month",
@@ -71,7 +72,9 @@ export function headerText(
 ): { title: string; sub: string } {
   const label = rangeLabel(day, kind, locale);
   const current = today !== null && containsDay(day, kind, today);
-  if (current) return { title: CURRENT[kind], sub: label };
+  if (ownDays(kind) !== null)
+    return { title: day === today ? `Last ${kind}` : kind, sub: label };
+  if (current) return { title: CURRENT[kind] ?? "", sub: label };
   if (kind === "day") return { title: pastDay(day, today, locale), sub: label };
   if (kind === "week") return { title: pastWeek(day, today), sub: label };
   return { title: pastMonth(day, today, locale), sub: label };

@@ -2,6 +2,7 @@ import type { DayKey, DayTotals } from "../api";
 import { formatDuration } from "../format";
 import { daysQuery } from "./cardQueries";
 import { ListLoading, useCard, useDashboardView } from "./DashboardView";
+import { MoreList } from "../shell/MoreList";
 import { StateBar } from "./StateBar";
 import { usedParts } from "./summary";
 
@@ -57,7 +58,10 @@ function DayRow({
   );
 }
 
-/** The days of a week or month on the rail; a click opens the day. */
+/** The latest days listed; a longer period has the rest in a window. */
+const SHOWN = 31;
+
+/** The days of a week, a month or longer on the rail; a click opens the day. */
 export function DaysRail({
   today,
   onOpenDay,
@@ -70,11 +74,22 @@ export function DaysRail({
   // Days to come hold nothing yet.
   const days = value.filter((d) => today === null || d.day <= today);
   const max = Math.max(1, ...days.map((d) => d.used_ms));
-  return (
+  const list = (some: DayTotals[]) => (
     <ul className="days-rail">
-      {days.map((d) => (
+      {some.map((d) => (
         <DayRow key={d.day} day={d} max={max} onOpen={onOpenDay} />
       ))}
     </ul>
+  );
+  const more = days.length - SHOWN;
+  return (
+    <>
+      {more > 0 && (
+        <MoreList label={`+ ${String(more)} earlier days`} title="Days">
+          {list(days)}
+        </MoreList>
+      )}
+      {list(days.slice(-SHOWN))}
+    </>
   );
 }

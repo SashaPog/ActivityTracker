@@ -1,5 +1,6 @@
 import { useCallback } from "react";
 import type { RangeArg } from "../api";
+import { rangeArg } from "../range";
 import { usePage } from "../settings/pageState";
 import { useDashboardView } from "./DashboardView";
 
@@ -16,7 +17,7 @@ const never = <T>() => new Promise<T>(() => undefined);
 export function useRangeQuery<T>(fetch: (range: RangeArg) => Promise<T>) {
   const { kind, day, isCurrent } = useDashboardView();
   const load = useCallback(
-    () => (day === null ? never<T>() : fetch({ kind, day })),
+    () => (day === null ? never<T>() : fetch(rangeArg(kind, day))),
     [fetch, kind, day],
   );
   return usePage(load, { refreshMs: isCurrent ? REFRESH_MS : undefined });

@@ -3,13 +3,15 @@
 //! switch turns them off: the data of a module that is off is still shown.
 
 use jiff::Timestamp;
-use jiff::civil::Date;
 use jiff::tz::TimeZone;
 use rusqlite::Connection;
 use serde::Deserialize;
 use tauri::AppHandle;
-use tracker_stats::range::DayKey;
 use tracker_stats::{self as stats, Block, TimeRange};
+
+mod range;
+use range::format_day;
+pub use range::{clip_until, resolve_range};
 
 use super::{
     BackgroundDto, BlocksDto, CmdResult, CommandError, DayStripDto, DayTotalsDto, DaysDto,
@@ -21,7 +23,10 @@ use super::{
 pub const MAX_TOP_LIMIT: u32 = 500;
 
 /// Most days `stats_strips` returns in one call (a month).
-pub const MAX_STRIP_DAYS: usize = 31;
+const MAX_STRIP_DAYS: usize = 31;
+
+/// Most days that get a total each: ten years, a guard nobody should meet.
+pub const MAX_TOTAL_DAYS: usize = 3660;
 
 /// What `stats_top` asks for: the entries of a block in a range, up to
 /// `until_ms` if given.
@@ -48,49 +53,6 @@ pub struct DetailQuery {
 // ---------------------------------------------------------------------------
 // Checks of the arguments
 // ---------------------------------------------------------------------------
-
-fn parse_day(day: &str) -> CmdResult<DayKey> {
-    Date::strptime("%Y-%m-%d", day)
-        .map_err(|_| CommandError::InvalidArgument("invalid day: expected YYYY-MM-DD".into()))
-}
-
-fn format_day(day: DayKey) -> String {
-    day.to_string()
-}
-
-/// Resolves `arg` to UTC epoch ms in `tz` with `day_start_hour`.
-pub fn resolve_range(arg: &RangeArg, tz: &TimeZone, day_start_hour: u32) -> CmdResult<TimeRange> {
-    let range = match arg {
-        RangeArg::Ms { from_ms, to_ms } => {
-            if from_ms > to_ms {
-                return Err(CommandError::InvalidArgument(
-                    "range ends before it starts".into(),
-                ));
-            }
-            TimeRange {
-                from_ms: *from_ms,
-                to_ms: *to_ms,
-            }
-        }
-        RangeArg::Day { day } => stats::day_range(tz, parse_day(day)?, day_start_hour)?,
-        RangeArg::Week { day } => stats::week_range(tz, parse_day(day)?, day_start_hour)?,
-        RangeArg::Month { day } => stats::month_range(tz, parse_day(day)?, day_start_hour)?,
-    };
-    Ok(range)
-}
-
-/// `range` cut at `until_ms` (task 3.5.1): the UI asks for stored time up to
-/// the live snapshot's settled point and adds live time after it. The cut
-/// range never ends before it starts.
-pub fn clip_until(range: TimeRange, until_ms: Option<i64>) -> TimeRange {
-    match until_ms {
-        Some(u) => TimeRange {
-            from_ms: range.from_ms,
-            to_ms: range.to_ms.min(u).max(range.from_ms),
-        },
-        None => range,
-    }
-}
 
 fn check_limit(limit: u32) -> CmdResult<u32> {
     if limit <= MAX_TOP_LIMIT {
@@ -195,11 +157,12 @@ fn days_of(
     conn: &Connection,
     tz: &TimeZone,
     range: &RangeArg,
+    max: usize,
 ) -> CmdResult<(TimeRange, Vec<(jiff::civil::Date, TimeRange)>)> {
     let hour = tracker_store::settings::DAY_START_HOUR.read(conn)?;
     let r = resolve_range(range, tz, hour)?;
-    let days = stats::days_in(tz, r, hour, MAX_STRIP_DAYS)?.ok_or_else(|| {
-        CommandError::InvalidArgument(format!("range spans more than {MAX_STRIP_DAYS} days"))
+    let days = stats::days_in(tz, r, hour, max)?.ok_or_else(|| {
+        CommandError::InvalidArgument(format!("range spans more than {max} days"))
     })?;
     Ok((r, days))
 }
@@ -210,7 +173,7 @@ pub(super) fn strips_in(
     range: &RangeArg,
     until: Option<i64>,
 ) -> CmdResult<StripsDto> {
-    let (r, days) = days_of(conn, tz, range)?;
+    let (r, days) = days_of(conn, tz, range, MAX_STRIP_DAYS)?;
     let days = days
         .into_iter()
         .map(|(day, day_r)| {
@@ -258,7 +221,7 @@ pub(super) fn days_totals_in(
     range: &RangeArg,
     until: Option<i64>,
 ) -> CmdResult<DaysDto> {
-    let (r, days) = days_of(conn, tz, range)?;
+    let (r, days) = days_of(conn, tz, range, MAX_TOTAL_DAYS)?;
     let days = days
         .into_iter()
         .map(|(day, day_r)| {

@@ -1,9 +1,9 @@
-import { useState } from "react";
 import type { DayKey } from "../api";
 import { containsDay, rangeLabel, shiftDay, type RangeKind } from "../range";
-import { monthWeeks, sameMonth, type Week } from "./monthWeeks";
+import { sameMonth, weeksFrom, type Week } from "./monthWeeks";
 import { icons } from "./icons";
-import { useDaysWithData } from "./useDaysWithData";
+import { useDaysWithData, type KnownDays } from "./useDaysWithData";
+import { useMonthScroll, type MonthScroll } from "./useMonthScroll";
 import "./calendar.css";
 
 const WEEKDAYS = ["Mo", "Tu", "We", "Th", "Fr", "Sa", "Su"];
@@ -18,66 +18,108 @@ export interface CalendarProps {
   onPick: (day: DayKey, kind: RangeKind) => void;
 }
 
-/** One week: its number, which picks it whole, and its days. */
-function WeekRow(
-  props: CalendarProps & {
-    week: Week;
-    month: DayKey;
-    used: Set<DayKey> | null;
-  },
-) {
-  const { week, month, used, day, kind, today, daysOnly, onPick } = props;
-  const future = (d: DayKey) => today !== null && d > today;
-  const monday = week.days[0] ?? month;
+type Mark = "end" | "inside" | false;
+
+interface GridProps {
+  scroll: MonthScroll;
+  today: DayKey | null;
+  /** How a day is lit: a chosen one or an end, or between the ends. */
+  mark: (day: DayKey) => Mark;
+  onDay: (day: DayKey) => void;
+  /** The mouse or the focus is on a day. */
+  onOver?: (day: DayKey) => void;
+  /** Picks a week by its number; without it the numbers only name them. */
+  onWeek?: (monday: DayKey) => void;
+}
+
+const isFuture = (day: DayKey, today: DayKey | null) =>
+  today !== null && day > today;
+
+function WeekNumber({ week, today, onWeek }: GridProps & { week: Week }) {
+  const monday = week.days[0] ?? "";
+  if (!onWeek) return <span className="cal-week">W{week.number}</span>;
   return (
-    <tr>
-      <th scope="row">
-        <button
-          type="button"
-          className="cal-week"
-          aria-label={`Week ${String(week.number)}`}
-          disabled={daysOnly === true || future(monday)}
-          onClick={() => {
-            onPick(monday, "week");
-          }}
-        >
-          W{week.number}
-        </button>
-      </th>
-      {week.days.map((d) => (
-        <td key={d}>
-          <button
-            type="button"
-            className="cal-day"
-            aria-label={rangeLabel(d, "day")}
-            aria-pressed={containsDay(day, kind, d)}
-            data-other={!sameMonth(d, month) || undefined}
-            data-empty={
-              (sameMonth(d, month) && used !== null && !used.has(d)) ||
-              undefined
-            }
-            disabled={future(d)}
-            onClick={() => {
-              onPick(d, "day");
-            }}
-          >
-            {Number(d.slice(8))}
-          </button>
-        </td>
-      ))}
-    </tr>
+    <button
+      type="button"
+      className="cal-week"
+      aria-label={`Week ${String(week.number)}`}
+      disabled={isFuture(monday, today)}
+      onClick={() => {
+        onWeek(monday);
+      }}
+    >
+      W{week.number}
+    </button>
   );
 }
 
-/** The month's name, which picks it whole, between the arrows. */
-function MonthBar(
-  props: CalendarProps & {
-    month: DayKey;
-    onMonth: (month: DayKey) => void;
-  },
-) {
-  const { month, onMonth, today, daysOnly, onPick } = props;
-  const last = today !== null && containsDay(month, "month", today);
+function DayCell(props: GridProps & { day: DayKey; known: KnownDays }) {
+  const { day, known, scroll, today, mark, onDay, onOver } = props;
+  const lit = mark(day);
+  const over = () => onOver?.(day);
+  return (
+    <td data-lit={lit || undefined}>
+      <button
+        type="button"
+        className="cal-day"
+        aria-label={rangeLabel(day, "day")}
+        aria-pressed={lit !== false}
+        aria-current={day === today ? "date" : undefined}
+        data-other={!sameMonth(day, scroll.month) || undefined}
+        data-empty={known.get(day) === false || undefined}
+        disabled={isFuture(day, today)}
+        onMouseEnter={over}
+        onFocus={over}
+        onClick={() => {
+          onDay(day);
+        }}
+      >
+        {Number(day.slice(8))}
+      </button>
+    </td>
+  );
+}
+
+/** The days by week; those without data are dimmed. */
+export function DayGrid(props: GridProps) {
+  const { top } = props.scroll;
+  const known = useDaysWithData(top, shiftDay(top, "day", 41));
+  return (
+    <table>
+      <thead>
+        <tr>
+          <td />
+          {WEEKDAYS.map((w) => (
+            <th key={w} scope="col">
+              {w}
+            </th>
+          ))}
+        </tr>
+      </thead>
+      <tbody>
+        {weeksFrom(top).map((week) => (
+          <tr key={week.days[0]}>
+            <th scope="row">
+              <WeekNumber {...props} week={week} />
+            </th>
+            {week.days.map((day) => (
+              <DayCell key={day} {...props} day={day} known={known} />
+            ))}
+          </tr>
+        ))}
+      </tbody>
+    </table>
+  );
+}
+
+/** The month's name between the arrows; with `onPick` it picks it whole. */
+export function MonthBar(props: {
+  scroll: MonthScroll;
+  onPick?: (month: DayKey) => void;
+}) {
+  const { scroll, onPick } = props;
+  const { month, turn, atEnd } = scroll;
+  const name = rangeLabel(month, "month");
   return (
     <div className="cal-head">
       <button
@@ -85,28 +127,31 @@ function MonthBar(
         className="control icon"
         aria-label="Earlier month"
         onClick={() => {
-          onMonth(shiftDay(month, "month", -1));
+          turn(-1);
         }}
       >
         {icons.prev}
       </button>
-      <button
-        type="button"
-        className="control"
-        disabled={daysOnly}
-        onClick={() => {
-          onPick(month, "month");
-        }}
-      >
-        {rangeLabel(month, "month")}
-      </button>
+      {onPick ? (
+        <button
+          type="button"
+          className="control"
+          onClick={() => {
+            onPick(month);
+          }}
+        >
+          {name}
+        </button>
+      ) : (
+        <span>{name}</span>
+      )}
       <button
         type="button"
         className="control icon"
         aria-label="Later month"
-        disabled={last}
+        disabled={atEnd}
         onClick={() => {
-          onMonth(shiftDay(month, "month", 1));
+          turn(1);
         }}
       >
         {icons.next}
@@ -117,38 +162,24 @@ function MonthBar(
 
 /** A month to pick a day from, or a week or the month whole (SPEC §9.1). */
 export function Calendar(props: CalendarProps) {
-  const [month, setMonth] = useState(props.day);
-  const used = useDaysWithData(month);
+  const { day, kind, today, daysOnly = false, onPick } = props;
+  const { box, scroll } = useMonthScroll(day, today);
+  const pick = (picked: RangeKind) => (d: DayKey) => {
+    onPick(d, picked);
+  };
   return (
-    <div className="calendar" role="dialog" aria-label="Calendar">
-      <MonthBar {...props} month={month} onMonth={setMonth} />
-      <table>
-        <thead>
-          <tr>
-            <td />
-            {WEEKDAYS.map((w) => (
-              <th key={w} scope="col">
-                {w}
-              </th>
-            ))}
-          </tr>
-        </thead>
-        <tbody>
-          {monthWeeks(month).map((week) => (
-            <WeekRow
-              key={week.days[0]}
-              {...props}
-              week={week}
-              month={month}
-              used={used}
-            />
-          ))}
-        </tbody>
-      </table>
+    <div className="calendar" role="dialog" aria-label="Calendar" ref={box}>
+      <MonthBar scroll={scroll} onPick={daysOnly ? undefined : pick("month")} />
+      <DayGrid
+        scroll={scroll}
+        today={today}
+        mark={(d) => containsDay(day, kind, d) && "end"}
+        onDay={pick("day")}
+        onWeek={daysOnly ? undefined : pick("week")}
+      />
       <p>
         Dimmed days have no data.
-        {!props.daysOnly &&
-          " A week number or the month's name picks it whole."}
+        {!daysOnly && " A week number or the month's name picks it whole."}
       </p>
     </div>
   );

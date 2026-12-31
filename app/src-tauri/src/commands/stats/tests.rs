@@ -81,6 +81,34 @@ fn day_ranges_use_the_zone_and_day_start_hour() {
     assert_eq!(m.len_ms(), 31 * 24 * HOUR);
 }
 
+fn own(first: &str, last: &str) -> RangeArg {
+    RangeArg::Days {
+        first: first.into(),
+        last: last.into(),
+    }
+}
+
+#[test]
+fn an_own_period_holds_both_its_days() {
+    let r = resolve_range(&own("2026-12-09", "2026-12-24"), &utc2(), 4).expect("days");
+    assert_eq!(r.from_ms, dec9_start());
+    assert_eq!(r.len_ms(), 16 * 24 * HOUR);
+    let one = resolve_range(&own("2026-12-09", "2026-12-09"), &utc2(), 4).expect("one");
+    assert_eq!(one.len_ms(), 24 * HOUR);
+    let e = resolve_range(&own("2026-12-09", "2026-12-07"), &utc2(), 4).expect_err("inverted");
+    assert_eq!(e.code(), "invalid_argument");
+}
+
+#[test]
+fn a_period_longer_than_a_month_has_its_days_but_no_strips() {
+    let conn = tracker_store::open_in_memory().expect("db");
+    let range = own("2026-10-03", "2026-12-31");
+    let days = days_totals_in(&conn, &utc2(), &range, None).expect("days");
+    assert_eq!(days.days.len(), 90);
+    let e = strips_in(&conn, &utc2(), &range, None).expect_err("too long");
+    assert_eq!(e.code(), "invalid_argument");
+}
+
 #[test]
 fn bad_arguments_are_invalid_argument_errors() {
     for bad in ["2026-13-01", "yesterday", ""] {
