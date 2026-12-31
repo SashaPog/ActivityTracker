@@ -340,11 +340,7 @@ fn link_status(app: &AppHandle) -> CmdResult<BrowserStatusDto> {
         .lock()
         .ok()
         .and_then(|r| r.as_ref().err().cloned());
-    let extension_dir = app
-        .path()
-        .resource_dir()
-        .ok()
-        .map(|d| d.join("browser-extension"))
+    let extension_dir = extension_dir(app)
         .filter(|d| d.join("manifest.json").exists())
         .map(|d| plain_path(&d.display().to_string()));
     Ok(BrowserStatusDto {
@@ -354,6 +350,21 @@ fn link_status(app: &AppHandle) -> CmdResult<BrowserStatusDto> {
         register_error,
         extension_dir,
     })
+}
+
+/// The folder to load in the browser: installed with the app.
+#[cfg(not(debug_assertions))]
+fn extension_dir(app: &AppHandle) -> Option<PathBuf> {
+    let dir = app.path().resource_dir().ok()?;
+    Some(dir.join("browser-extension"))
+}
+
+/// The folder to load in the browser: `pnpm tauri dev` makes it in the
+/// repository.
+#[cfg(debug_assertions)]
+fn extension_dir(_app: &AppHandle) -> Option<PathBuf> {
+    let repo = Path::new(env!("CARGO_MANIFEST_DIR")).ancestors().nth(2)?;
+    Some(repo.join("browser-extension-dev"))
 }
 
 /// A path as people write it: without the `\\?\` that Windows puts before
