@@ -66,6 +66,19 @@ setup (`/S`) is safe there: it does not start the app.
 
 ### Results
 
+**0.8.2** (Jan 1, 2027): the three things the owner found in 0.8.1 on prod
+(P.4.10); migration 014. No change to the installer.
+
+| Check | Result |
+|---|---|
+| `check:all`, 1 `release:check` | passed |
+| the owner's checks in dev | passed (owner, Jan 1) |
+| 4 migration from schema 13, on the dev data | passed: the backup of before against the database of now: all 22,091 rows and the names of the other apps unchanged, the own row renamed, integrity ok |
+| 2, 3, 5 fresh account | not repeated since 0.8.0 |
+| 4 setup over an installed older release | **not checked** |
+| 6 CHANGELOG | passed |
+| full `pnpm perf run` | **not run** |
+
 **0.8.1** (Dec 31, 2026): fixes of what the check of 0.8.0 on the laptop found; no
 migration.
 

@@ -2,6 +2,21 @@
 
 One entry per release (SPEC §10.1). Versions are `0.<phase>.<n>`.
 
+## 0.8.2 (2027-01-01)
+
+Small fixes from daily use.
+
+After the update: click reload (↻) on "Hourprint" in `chrome://extensions`, in
+each browser profile. Coming from Activity Tracker (0.7.0 or older), do what
+0.8.0 says instead. The database gets a small change, so 0.8.1 can't open it
+any more; the first start makes a backup.
+
+- The newest seconds of the timeline show their app or site at once, not only
+  "Active", and the open details grow with the time.
+- Settings → Tracking: "Copy path" copies the folder of the extension, shown on
+  a line of its own.
+- The app's own row is always called "Hourprint".
+
 ## 0.8.1 (2026-12-31)
 
 Small fixes from the check on another PC.
