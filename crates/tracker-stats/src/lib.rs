@@ -32,8 +32,8 @@ pub use habits::{
 };
 pub use heatmap::{Heat, heatmap};
 pub use live::{
-    LiveBar, LiveBlocks, LiveChild, LiveDay, LiveNow, LiveOverlay, LiveRow, LiveSplit, LiveTotals,
-    NowLabel, NowPlaying, live_overlay, live_overlay_with,
+    LiveBar, LiveBlocks, LiveChild, LiveDay, LiveNow, LiveOverlay, LiveRow, LiveSplit, LiveStretch,
+    LiveTotals, NowLabel, NowPlaying, live_overlay, live_overlay_with,
 };
 pub use rail::{BackgroundSpan, Rail, RailItem, Stretch, day_rail};
 pub use range::{TimeRange, day_of, day_range, days_in, month_range, week_range};

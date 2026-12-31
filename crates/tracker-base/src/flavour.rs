@@ -15,6 +15,8 @@ const PREFIX: &str = "com.hourprint.";
 
 /// The name of the app for people.
 pub const APP_NAME: &str = "Hourprint";
+/// The app's own program, the same in every flavour.
+pub const APP_EXE: &str = "hourprint.exe";
 
 /// Extension IDs (§7.1), derived from the public `key` in the extension
 /// manifests (first 32 hex digits of its SHA-256, mapped `0-f` → `a-p`).

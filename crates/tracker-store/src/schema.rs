@@ -28,6 +28,7 @@ const MIGRATIONS: &[&str] = &[
     include_str!("migrations/011_drop_genres.sql"),
     include_str!("migrations/012_own_name.sql"),
     include_str!("migrations/013_own_program.sql"),
+    include_str!("migrations/014_one_own_name.sql"),
 ];
 
 /// The schema version this build migrates to.
@@ -312,6 +313,30 @@ mod tests {
         let exe = "hourprint.exe".to_owned();
         assert_eq!(app_after("Activity Tracker"), (exe.clone(), None));
         assert_eq!(app_after("My tracker"), (exe, Some("My tracker".into())));
+    }
+
+    #[test]
+    fn the_name_of_a_dev_build_goes_but_not_one_set_by_hand() {
+        let name_after = |name: &str| -> String {
+            let mut conn = Connection::open_in_memory().expect("open");
+            configure(&conn).expect("configure");
+            for sql in &MIGRATIONS[..13] {
+                conn.execute_batch(sql).expect("schema before");
+            }
+            conn.pragma_update(None, "user_version", 13)
+                .expect("version");
+            conn.execute(
+                "INSERT INTO apps (exe_name, display_name, kind, first_seen_ms) \
+                 VALUES ('hourprint.exe', ?1, 'app', 0)",
+                [name],
+            )
+            .expect("app");
+            migrate(&mut conn).expect("migrate");
+            conn.query_row("SELECT display_name FROM apps", [], |r| r.get(0))
+                .expect("name")
+        };
+        assert_eq!(name_after("Hourprint DEV"), "Hourprint");
+        assert_eq!(name_after("My tracker"), "My tracker");
     }
 
     #[test]

@@ -6,6 +6,8 @@
 //!
 //! The OS access is behind [`ProcessProbe`], so this logic is tested with a fake.
 
+use tracker_base::flavour::{APP_EXE, APP_NAME};
+
 use std::collections::HashMap;
 use std::sync::Arc;
 
@@ -32,11 +34,18 @@ pub struct ProcessInfo {
 impl ProcessInfo {
     /// Builds the info from a full image path.
     pub fn from_path(path: &str, elevated: bool, description: Option<&str>) -> Self {
+        let exe_name = exe_name_from_path(path);
+        // A dev build is "Hourprint DEV", but its time is of the same app.
+        let description = if exe_name == APP_EXE {
+            Some(APP_NAME.to_owned())
+        } else {
+            description.and_then(clean_description)
+        };
         Self {
-            exe_name: exe_name_from_path(path),
+            exe_name,
             exe_path: path.to_owned(),
             elevated,
-            description: description.and_then(clean_description).map(Arc::from),
+            description: description.map(Arc::from),
         }
     }
 
@@ -386,6 +395,16 @@ mod tests {
         let before = c.probe.image_queries;
         name(&mut c, 1);
         assert_eq!(c.probe.image_queries, before, "1 stayed cached");
+    }
+
+    #[test]
+    fn the_app_itself_has_one_name_in_every_flavour() {
+        let of = |path, said| ProcessInfo::from_path(path, false, Some(said)).description;
+        assert_eq!(
+            of(r"C:\dev\Hourprint.exe", "Hourprint DEV").as_deref(),
+            Some("Hourprint")
+        );
+        assert_eq!(of(r"C:\x\a.exe", "Any DEV").as_deref(), Some("Any DEV"));
     }
 
     #[test]

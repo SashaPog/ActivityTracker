@@ -10,6 +10,7 @@ use tracker_stats::{
     LiveRow, LiveTotals, NowLabel, NowPlaying, TimeRange,
 };
 
+use crate::commands::timeline::PieceDto;
 use crate::commands::{StripBarDto, StripStateDto};
 
 impl From<LiveBar> for StripBarDto {
@@ -37,6 +38,8 @@ pub struct LiveDayDto {
     /// Live time in the background layers (task 5.6.1).
     pub background: LiveBackground,
     pub bars: Vec<StripBarDto>,
+    /// The same time with whose it is; no titles, addresses or categories.
+    pub pieces: Vec<PieceDto>,
     /// The top entries with live time, in every block.
     pub rows: Vec<LiveRow>,
     /// Their pages and window titles, only while the dashboard shows Detailed.
@@ -52,6 +55,7 @@ impl From<LiveDay> for LiveDayDto {
             blocks: d.blocks,
             background: d.background,
             bars: d.bars.into_iter().map(Into::into).collect(),
+            pieces: d.stretches.into_iter().map(Into::into).collect(),
             rows: d.rows,
             children: d.children,
         }

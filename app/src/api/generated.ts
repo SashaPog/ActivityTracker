@@ -553,6 +553,10 @@ export type LiveDay = { day: string, range: TimeRange, summary: LiveTotals, bloc
  */
 background: LiveBackground, bars: Array<StripBar>, 
 /**
+ * The same time with whose it is; no titles, addresses or categories.
+ */
+pieces: Array<TimelinePiece>, 
+/**
  * The top entries with live time, in every block.
  */
 rows: Array<LiveRow>, 

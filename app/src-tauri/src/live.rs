@@ -254,8 +254,16 @@ mod tests {
         };
         let v = json_of(LiveSplit::Sites);
         assert!(!v.to_string().contains("secret"), "no titles");
+        let of = |i: usize| &v["days"][0]["pieces"][i];
+        assert_eq!(of(0)["value"], json!("code.exe"));
+        assert_eq!(of(0)["state"], json!("active"));
+        assert_eq!(
+            [&of(1)["kind"], &of(1)["value"], &of(1)["state"]],
+            ["private", "", "pending"],
+            "private time names no app"
+        );
         assert!(
-            !v.to_string().contains("code.exe"),
+            !v["now"].to_string().contains("code.exe"),
             "private time names no app"
         );
         assert_eq!(v["settled_ms"], json!(t));

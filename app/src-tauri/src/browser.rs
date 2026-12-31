@@ -346,7 +346,7 @@ fn link_status(app: &AppHandle) -> CmdResult<BrowserStatusDto> {
         .ok()
         .map(|d| d.join("browser-extension"))
         .filter(|d| d.join("manifest.json").exists())
-        .map(|d| d.display().to_string());
+        .map(|d| plain_path(&d.display().to_string()));
     Ok(BrowserStatusDto {
         extension_id: flavour.extension_id(),
         app_version: app.package_info().version.to_string(),
@@ -354,4 +354,25 @@ fn link_status(app: &AppHandle) -> CmdResult<BrowserStatusDto> {
         register_error,
         extension_dir,
     })
+}
+
+/// A path as people write it: without the `\\?\` that Windows puts before
+/// it, which a browser's folder window does not take.
+fn plain_path(path: &str) -> String {
+    match path.strip_prefix(r"\\?\UNC\") {
+        Some(share) => format!(r"\\{share}"),
+        None => path.strip_prefix(r"\\?\").unwrap_or(path).to_owned(),
+    }
+}
+
+#[cfg(test)]
+mod path_tests {
+    use super::plain_path;
+
+    #[test]
+    fn a_shown_path_has_no_long_path_prefix() {
+        assert_eq!(plain_path(r"\\?\C:\App\ext"), r"C:\App\ext");
+        assert_eq!(plain_path(r"\\?\UNC\pc\share"), r"\\pc\share");
+        assert_eq!(plain_path(r"C:\App\ext"), r"C:\App\ext");
+    }
 }

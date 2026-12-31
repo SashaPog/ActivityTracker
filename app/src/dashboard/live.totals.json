@@ -87,6 +87,125 @@
           },
           "children": [],
           "day": "2026-12-09",
+          "pieces": [
+            {
+              "category": null,
+              "end_ms": 1796786883000,
+              "kind": "app",
+              "layer": "main",
+              "level": null,
+              "name": "code.exe",
+              "start_ms": 1796786880000,
+              "state": "active",
+              "title": null,
+              "url": null,
+              "value": "code.exe"
+            },
+            {
+              "category": null,
+              "end_ms": 1796786885000,
+              "kind": "app",
+              "layer": "main",
+              "level": null,
+              "name": "game.exe",
+              "start_ms": 1796786883000,
+              "state": "afk",
+              "title": null,
+              "url": null,
+              "value": "game.exe"
+            },
+            {
+              "category": null,
+              "end_ms": 1796786889000,
+              "kind": "alias",
+              "layer": "main",
+              "level": null,
+              "name": "Reading",
+              "start_ms": 1796786885000,
+              "state": "active",
+              "title": null,
+              "url": null,
+              "value": ""
+            },
+            {
+              "category": null,
+              "end_ms": 1796786890000,
+              "kind": "private",
+              "layer": "main",
+              "level": null,
+              "name": "Private time",
+              "start_ms": 1796786889000,
+              "state": "active",
+              "title": null,
+              "url": null,
+              "value": ""
+            },
+            {
+              "category": null,
+              "end_ms": 1796786896000,
+              "kind": "nobody",
+              "layer": "main",
+              "level": null,
+              "name": "",
+              "start_ms": 1796786890000,
+              "state": "desktop",
+              "title": null,
+              "url": null,
+              "value": ""
+            },
+            {
+              "category": null,
+              "end_ms": 1796786904000,
+              "kind": "nobody",
+              "layer": "main",
+              "level": null,
+              "name": "",
+              "start_ms": 1796786896000,
+              "state": "away",
+              "title": null,
+              "url": null,
+              "value": ""
+            },
+            {
+              "category": null,
+              "end_ms": 1796786909000,
+              "kind": "site",
+              "layer": "main",
+              "level": null,
+              "name": "youtube.com",
+              "start_ms": 1796786904000,
+              "state": "active",
+              "title": null,
+              "url": null,
+              "value": "youtube.com"
+            },
+            {
+              "category": null,
+              "end_ms": 1796786916000,
+              "kind": "site",
+              "layer": "main",
+              "level": null,
+              "name": "youtube.com",
+              "start_ms": 1796786909000,
+              "state": "passive",
+              "title": null,
+              "url": null,
+              "value": "youtube.com"
+            },
+            {
+              "category": null,
+              "end_ms": 1796786925000,
+              "kind": "site",
+              "layer": "main",
+              "level": null,
+              "name": "youtube.com",
+              "start_ms": 1796786916000,
+              "state": "pending",
+              "title": null,
+              "url": null,
+              "value": "youtube.com"
+            }
+          ],
           "range": {
             "from_ms": 1796781600000,
             "to_ms": 1796868000000
@@ -283,6 +402,21 @@
           },
           "children": [],
           "day": "2026-12-09",
+          "pieces": [
+            {
+              "category": null,
+              "end_ms": 1796786790000,
+              "kind": "app",
+              "layer": "main",
+              "level": null,
+              "name": "code.exe",
+              "start_ms": 1796786760000,
+              "state": "active",
+              "title": null,
+              "url": null,
+              "value": "code.exe"
+            }
+          ],
           "range": {
             "from_ms": 1796781600000,
             "to_ms": 1796868000000
@@ -444,6 +578,21 @@
           },
           "children": [],
           "day": "2026-12-08",
+          "pieces": [
+            {
+              "category": null,
+              "end_ms": 1796781600000,
+              "kind": "site",
+              "layer": "main",
+              "level": null,
+              "name": "youtube.com",
+              "start_ms": 1796781596000,
+              "state": "active",
+              "title": null,
+              "url": null,
+              "value": "youtube.com"
+            }
+          ],
           "range": {
             "from_ms": 1796695200000,
             "to_ms": 1796781600000
@@ -512,6 +661,34 @@
           },
           "children": [],
           "day": "2026-12-09",
+          "pieces": [
+            {
+              "category": null,
+              "end_ms": 1796781606000,
+              "kind": "site",
+              "layer": "main",
+              "level": null,
+              "name": "youtube.com",
+              "start_ms": 1796781600000,
+              "state": "active",
+              "title": null,
+              "url": null,
+              "value": "youtube.com"
+            },
+            {
+              "category": null,
+              "end_ms": 1796781607000,
+              "kind": "site",
+              "layer": "main",
+              "level": null,
+              "name": "youtube.com",
+              "start_ms": 1796781606000,
+              "state": "pending",
+              "title": null,
+              "url": null,
+              "value": "youtube.com"
+            }
+          ],
           "range": {
             "from_ms": 1796781600000,
             "to_ms": 1796868000000

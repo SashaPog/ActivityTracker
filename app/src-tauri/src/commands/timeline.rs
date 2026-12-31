@@ -8,11 +8,11 @@ use tauri::{AppHandle, Manager};
 use tracker_base::model::Layer;
 use tracker_base::modules::ModuleId;
 use tracker_categories::Labels;
-use tracker_stats::{self as stats, Owner, Piece, TimeRange};
+use tracker_stats::{self as stats, LiveStretch, Owner, Piece, TimeRange};
 use tracker_store::settings::DAY_START_HOUR;
 
 use super::stats::resolve_range;
-use super::{CmdResult, RangeArg, StripStateDto, blocking};
+use super::{CmdResult, RangeArg, StripBarDto, StripStateDto, blocking};
 use crate::Tracker;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
@@ -94,6 +94,27 @@ fn dto(piece: Piece, labels: Option<&Labels>, detail: bool) -> PieceDto {
         url: piece.url.filter(|_| detail),
         category: label.and_then(|l| l.0).map(|c| c.0),
         level: label.map(|l| l.1.level()),
+    }
+}
+
+impl From<LiveStretch> for PieceDto {
+    /// Without its category, which is found when the time is stored.
+    fn from(s: LiveStretch) -> Self {
+        let bar = StripBarDto::from(s.bar);
+        let (kind, name, value) = named(s.owner);
+        Self {
+            start_ms: bar.start_ms,
+            end_ms: bar.end_ms,
+            layer: LayerDto::Main,
+            state: bar.state,
+            kind,
+            name,
+            value,
+            title: None,
+            url: None,
+            category: None,
+            level: None,
+        }
     }
 }
 

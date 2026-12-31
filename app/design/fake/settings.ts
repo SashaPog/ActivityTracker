@@ -138,7 +138,8 @@ function browserStatus(state: State) {
       host_registered: true,
     })),
     register_error: null,
-    extension_dir: "C:\\Users\\Sample\\AppData\\Local\\Hourprint\\ext",
+    extension_dir:
+      "C:\\Users\\Sample\\AppData\\Local\\Hourprint\\browser-extension",
   };
 }
 

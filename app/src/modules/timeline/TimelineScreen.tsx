@@ -3,6 +3,7 @@ import "../../settings/settings.css";
 import "./timeline.css";
 import type { CategoriesPage, TimelinePiece } from "../../api";
 import { MANIFESTS } from "../../modules";
+import { LiveProvider } from "../../dashboard/useLive";
 import { DayPick } from "../../shell/DayPick";
 import { headerText, pickRange } from "../../shell/header";
 import { RangeContext, type ShownRange } from "../../shell/RangeContext";
@@ -90,8 +91,8 @@ function Day({ shown, ledger }: { shown: ShownRange; ledger: boolean }) {
   const [view, setView] = useState<View>(ledger ? "book" : "strips");
   const [changes, setChanges] = useState(0);
   const { day } = shown.range;
-  const { chosen, choose, close } = useChosen(day);
   const { timeline, categories, error } = useTimeline(day, changes);
+  const { chosen, choose, close } = useChosen(day, timeline?.pieces ?? []);
   return (
     <>
       <Header shown={shown} />
@@ -147,5 +148,9 @@ export function TimelineScreen() {
     if (kind !== undefined && kind !== "day") onKind?.("day");
   }, [kind, onKind]);
   if (shown?.range.kind !== "day" || layout === null) return null;
-  return <Day shown={shown} ledger={layout === "ledger"} />;
+  return (
+    <LiveProvider>
+      <Day shown={shown} ledger={layout === "ledger"} />
+    </LiveProvider>
+  );
 }

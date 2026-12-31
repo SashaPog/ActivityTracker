@@ -7,6 +7,7 @@ import { panTo, zoomAt, type Span } from "../../strip/span";
 import { Axis, MinuteGrid } from "./StripParts";
 import { inView, Picked, place, Tip } from "../../strip/Marks";
 import {
+  asOfNow,
   SLACK,
   stepped,
   stretchAt,
@@ -65,9 +66,11 @@ function laneAt(target: EventTarget): { layer: Layer; row: number } {
 
 function useStrips(props: StripsProps) {
   const { pieces, categories, by, span, day, onSpan, onPick } = props;
-  const [shown, setShown] = useState<TimelinePiece | null>(null);
+  const [pointed, setShown] = useState<TimelinePiece | null>(null);
   const color = (p: TimelinePiece) => colorOf(p, by, categories);
   const ofLayer = (layer: Layer) => pieces.filter((p) => p.layer === layer);
+  const inFront = wholeStretches(ofLayer("main"));
+  const shown = pointed?.layer === "main" ? asOfNow(inFront, pointed) : pointed;
   const at = (t: number, { layer, row }: ReturnType<typeof laneAt>) => {
     const found = ofLayer(layer);
     const lane = layer === "main" ? found : (rows(found)[row] ?? []);
@@ -98,8 +101,7 @@ function useStrips(props: StripsProps) {
       setShown(null);
     },
     onKeyDown: (e: KeyboardEvent) => {
-      const main = wholeStretches(ofLayer("main"));
-      onKey(e, props, main, [shown, setShown]);
+      onKey(e, props, inFront, [shown, setShown]);
     },
   };
   const main = bars(ofLayer("main"), span, color);

@@ -25,6 +25,7 @@ use super::summary::Background;
 mod names;
 mod now;
 mod rows;
+mod stretches;
 
 use names::Names;
 use now::live_now;
@@ -65,7 +66,15 @@ pub struct LiveBar {
     pub pending: bool,
 }
 
+impl LiveBar {
+    /// Whether `next` only lengthens this bar.
+    fn goes_on_in(&self, next: &LiveBar) -> bool {
+        self.state == next.state && self.pending == next.pending && self.end_ms == next.start_ms
+    }
+}
+
 pub use rows::{LiveChild, LiveRow};
+pub use stretches::LiveStretch;
 
 /// The live time of one day.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -77,6 +86,8 @@ pub struct LiveDay {
     /// Live time in the background layers (task 5.6.1).
     pub background: Background,
     pub bars: Vec<LiveBar>,
+    /// The same time with whose it is, for the timeline (task P.4.10).
+    pub stretches: Vec<LiveStretch>,
     /// The top entries with live time, in every block (tasks 4.10, F.1.1).
     pub rows: Vec<LiveRow>,
     /// Their pages and window titles: only when asked for (Detailed).
@@ -153,19 +164,17 @@ fn add_piece(
         rows::add(day, names, ctx, (p, block, ms))?;
     }
     let state = strip_state(&p.key);
-    let pending = p.pending && state != StripState::Desktop;
+    let bar = LiveBar {
+        start_ms: start,
+        end_ms: end,
+        state,
+        pending: p.pending && state != StripState::Desktop,
+    };
     match day.bars.last_mut() {
-        Some(last) if last.state == state && last.pending == pending && last.end_ms == start => {
-            last.end_ms = end;
-        }
-        _ => day.bars.push(LiveBar {
-            start_ms: start,
-            end_ms: end,
-            state,
-            pending,
-        }),
+        Some(last) if last.goes_on_in(&bar) => last.end_ms = end,
+        _ => day.bars.push(bar),
     }
-    Ok(())
+    stretches::add(day, names, p, bar)
 }
 
 /// The time of `spans` inside `range`.
@@ -231,6 +240,7 @@ pub fn live_overlay_with(
                 audio_ms: clipped_ms(&snap.bg_audio, range),
             },
             bars: Vec::new(),
+            stretches: Vec::new(),
             rows: Vec::new(),
             children: Vec::new(),
         };
@@ -258,7 +268,7 @@ mod tests {
     use tracker_store::{open_in_memory, upsert_app};
 
     use super::*;
-    use crate::day_range;
+    use crate::{Owner, day_range};
 
     const SEC: i64 = 1000;
 
@@ -373,6 +383,58 @@ mod tests {
                 (3, StripState::Desktop, false),
                 (11, StripState::Active, true),
                 (5, StripState::Desktop, false),
+            ]
+        );
+    }
+
+    #[test]
+    fn stretches_say_whose_the_time_is_and_nothing_behind_a_name() {
+        let (conn, code, _, _, alias) = db();
+        let d = day_range(&tz(), date(2026, 12, 9), 4).expect("day");
+        let t = |s: i64| d.from_ms + s * SEC;
+        let app = |title| SampleKey {
+            title_id: Some(TitleId(title)),
+            ..key(State::Active, Some(code))
+        };
+        let aliased = SampleKey {
+            alias_id: Some(AliasId(alias)),
+            ..app(1)
+        };
+        let private = SampleKey {
+            private: true,
+            ..app(1)
+        };
+        let s = snap(
+            vec![
+                piece(t(0), t(2), app(1), false),
+                piece(t(2), t(5), app(2), false), // another title, the same app
+                piece(t(5), t(6), aliased, false),
+                piece(t(6), t(7), private, false),
+                piece(t(7), t(9), key(State::Active, None), false),
+            ],
+            None,
+        );
+        let o = live_overlay(&conn, &tz(), 4, &s).expect("overlay");
+        let got: Vec<_> = o.days[0]
+            .stretches
+            .iter()
+            .map(|s| ((s.bar.end_ms - d.from_ms) / SEC, s.owner.clone()))
+            .collect();
+        let vs_code = Owner::App {
+            exe: "code.exe".into(),
+            name: "VS Code".into(),
+            game: false,
+        };
+        let reading = Owner::Alias {
+            name: "Reading".into(),
+        };
+        assert_eq!(
+            got,
+            [
+                (5, vs_code),
+                (6, reading),
+                (7, Owner::Private),
+                (9, Owner::Nobody)
             ]
         );
     }

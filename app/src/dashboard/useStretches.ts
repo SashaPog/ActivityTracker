@@ -1,7 +1,13 @@
 import { useState, type KeyboardEvent, type PointerEvent } from "react";
 import type { TimelinePiece } from "../api";
 import { panTo, type Span } from "../strip/span";
-import { SLACK, stepped, stretchAt, wholeStretches } from "../strip/stretches";
+import {
+  asOfNow,
+  SLACK,
+  stepped,
+  stretchAt,
+  wholeStretches,
+} from "../strip/stretches";
 
 /**
  * The whole stretch the pointer or the arrows are on, as on the Timeline:
@@ -16,8 +22,9 @@ export function useStretches(
     onPick: (piece: TimelinePiece) => void;
   },
 ) {
-  const [shown, setShown] = useState<TimelinePiece | null>(null);
+  const [pointed, setShown] = useState<TimelinePiece | null>(null);
   const main = wholeStretches(pieces.filter((p) => p.layer === "main"));
+  const shown = asOfNow(main, pointed);
   const at = (t: number) =>
     stretchAt(main, t, (span.hi - span.lo) * SLACK) ?? null;
   const onKey = (e: KeyboardEvent) => {

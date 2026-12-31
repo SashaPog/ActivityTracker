@@ -3,7 +3,7 @@
 //! piece.
 
 use rusqlite::{Connection, Row, params};
-use tracker_base::model::Layer;
+use tracker_base::model::{Layer, SampleKey};
 use tracker_base::web::url::BROWSER_SITE;
 use tracker_store::Result;
 
@@ -47,13 +47,17 @@ pub struct Piece {
     pub alias_id: Option<i64>,
 }
 
+/// The first columns of a query over `c` and [`NAMED`], for [`owner`].
+const OWNER: &str = "a.exe_name, a.display_name, ifnull(a.kind = 'browser', 0), s.domain, \
+     al.name, c.private, ifnull(a.kind = 'game', 0)";
+
 fn owner(r: &Row<'_>) -> rusqlite::Result<Owner> {
-    let exe: Option<String> = r.get(4)?;
-    let display: Option<String> = r.get(5)?;
-    let browser: bool = r.get(6)?;
-    let domain: Option<String> = r.get(7)?;
-    let alias: Option<String> = r.get(8)?;
-    let private: bool = r.get(9)?;
+    let exe: Option<String> = r.get(0)?;
+    let display: Option<String> = r.get(1)?;
+    let browser: bool = r.get(2)?;
+    let domain: Option<String> = r.get(3)?;
+    let alias: Option<String> = r.get(4)?;
+    let private: bool = r.get(5)?;
     let domain = domain.filter(|d| browser && d != BROWSER_SITE);
     Ok(match (private, alias, domain, exe) {
         (true, ..) => Owner::Private,
@@ -62,24 +66,41 @@ fn owner(r: &Row<'_>) -> rusqlite::Result<Owner> {
         (false, None, None, Some(exe)) => Owner::App {
             name: display.unwrap_or_else(|| exe.clone()),
             exe,
-            game: r.get(14)?,
+            game: r.get(6)?,
         },
         (false, None, None, None) => Owner::Nobody,
     })
 }
 
+/// Whose time `key` is, for time that is not stored yet.
+pub(crate) fn owner_of(conn: &Connection, key: &SampleKey) -> Result<Owner> {
+    let sql = format!(
+        "SELECT {OWNER} FROM (SELECT ?1 AS app_id, ?2 AS site_id, ?3 AS alias_id, \
+         ?4 AS private, NULL AS url_id, NULL AS title_id) c {NAMED}"
+    );
+    // An alias never falls back to what is behind it.
+    let open = key.alias_id.is_none();
+    let ids = params![
+        key.app_id.filter(|_| open).map(|i| i.0),
+        key.site_id.filter(|_| open).map(|i| i.0),
+        key.alias_id.map(|i| i.0),
+        key.private,
+    ];
+    Ok(conn.prepare_cached(&sql)?.query_row(ids, owner)?)
+}
+
 fn read(r: &Row<'_>, layer: Layer) -> Result<Piece> {
-    let state: String = r.get(2)?;
+    let state: String = r.get(9)?;
     Ok(Piece {
-        from_ms: r.get(0)?,
-        to_ms: r.get(1)?,
+        from_ms: r.get(7)?,
+        to_ms: r.get(8)?,
         layer,
-        state: StripState::from_row(&state, r.get(3)?)?,
+        state: StripState::from_row(&state, r.get(10)?)?,
         owner: owner(r)?,
-        url: r.get(10)?,
-        title: r.get(11)?,
-        activity_id: r.get(12)?,
-        alias_id: r.get(13)?,
+        url: r.get(11)?,
+        title: r.get(12)?,
+        activity_id: r.get(13)?,
+        alias_id: r.get(14)?,
     })
 }
 
@@ -109,10 +130,8 @@ fn push(pieces: &mut Vec<Piece>, next: Piece) {
 fn layer_pieces(conn: &Connection, range: TimeRange, layer: Layer) -> Result<Vec<Piece>> {
     let sql = format!(
         "WITH {} \
-         SELECT c.from_ms, c.to_ms, c.state, c.nobody, a.exe_name, a.display_name, \
-                ifnull(a.kind = 'browser', 0), s.domain, al.name, c.private, u.url, t.text, \
-                c.activity_id, c.stored_alias_id, \
-                ifnull(a.kind = 'game', 0) \
+         SELECT {OWNER}, c.from_ms, c.to_ms, c.state, c.nobody, u.url, t.text, \
+                c.activity_id, c.stored_alias_id \
          FROM counted c {NAMED} \
          ORDER BY c.from_ms, c.to_ms",
         counted(layer)

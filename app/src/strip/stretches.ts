@@ -33,6 +33,22 @@ export function wholeStretches(pieces: TimelinePiece[]): TimelinePiece[] {
   return found.map((s) => ({ ...s.longest, start_ms: s.from, end_ms: s.to }));
 }
 
+/** `shown` as it is now: the stretch that is still going on gets longer. */
+export function asOfNow(
+  stretches: TimelinePiece[],
+  shown: TimelinePiece | null,
+): TimelinePiece | null {
+  if (shown === null) return null;
+  const now = stretches.find(
+    (s) => s.start_ms === shown.start_ms && sameWindow(s, shown),
+  );
+  return now ?? shown;
+}
+
+/** Whether a piece reaches the end of what is recorded on its layer. */
+export const goesOn = (piece: TimelinePiece, pieces: TimelinePiece[]) =>
+  pieces.every((p) => p.layer !== piece.layer || p.end_ms <= piece.end_ms);
+
 /** The stretch at `t`, or one that ends or starts within `slackMs` of it. */
 export function stretchAt(
   stretches: TimelinePiece[],

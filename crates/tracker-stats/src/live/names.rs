@@ -3,10 +3,14 @@
 use std::collections::HashMap;
 
 use rusqlite::{Connection, OptionalExtension};
-use tracker_base::model::{AppId, SampleKey};
+use tracker_base::model::{AliasId, AppId, SampleKey, SiteId};
 use tracker_store::Result;
 
 use crate::counted::{Block, block_of};
+use crate::timeline::{Owner, owner_of};
+
+/// What of a key says whose it is.
+type OwnerKey = (Option<AppId>, Option<SiteId>, Option<AliasId>, bool);
 
 /// Blocks of apps, site domains and URLs, looked up once per id per overlay.
 pub(super) struct Names<'c> {
@@ -15,6 +19,7 @@ pub(super) struct Names<'c> {
     domains: HashMap<i64, Option<String>>,
     urls: HashMap<i64, Option<String>>,
     titles: HashMap<i64, Option<String>>,
+    owners: HashMap<OwnerKey, Owner>,
 }
 
 impl<'c> Names<'c> {
@@ -25,6 +30,7 @@ impl<'c> Names<'c> {
             domains: HashMap::new(),
             urls: HashMap::new(),
             titles: HashMap::new(),
+            owners: HashMap::new(),
         }
     }
 
@@ -35,6 +41,17 @@ impl<'c> Names<'c> {
         let b = block_of(self.conn, key.app_id)?;
         self.blocks.insert(key.app_id, b);
         Ok(b)
+    }
+
+    /// Whose the time is, as the timeline names it.
+    pub(super) fn owner(&mut self, key: &SampleKey) -> Result<Owner> {
+        let of = (key.app_id, key.site_id, key.alias_id, key.private);
+        if let Some(o) = self.owners.get(&of) {
+            return Ok(o.clone());
+        }
+        let o = owner_of(self.conn, key)?;
+        self.owners.insert(of, o.clone());
+        Ok(o)
     }
 
     /// The registrable domain of a site id, as the Browser block groups it.
