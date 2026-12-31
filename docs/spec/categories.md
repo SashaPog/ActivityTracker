@@ -107,7 +107,7 @@ Seed rules: `code.exe`, `devenv.exe`, `idea64.exe` → Programming; `youtube.com
 
 ### 7.6 Page genre (YouTube, switched off)
 
-**Switched off** (owner, Dec 26): in the owner's check no genre ever reached the database. The extension no longer runs the two YouTube scripts, a rule can't be made for a genre, and the seeded Music rule is gone (migration 008). The rest below stays as built, to be looked into (task P.6).
+**Switched off** (owner, Dec 26): in the owner's check no genre reached the database; tabs open before the extension was loaded never got the scripts (task P.6). The extension no longer runs the two YouTube scripts, a rule can't be made for a genre, and the seeded Music rule is gone (migration 008). The rest below stays as built until the owner decides (P.6).
 
 The genre YouTube gives a video (its category: "Music", "Gaming", "Education", …) lets category rules tell music apart from other videos on the same site.
 
