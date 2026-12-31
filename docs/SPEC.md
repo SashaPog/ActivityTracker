@@ -324,4 +324,4 @@ The collector and state machine are pure. Tests feed scripted heartbeats with a 
   - Updates are a manual download; the backup before migration (§5.4) applies.
   - For users: `README.md`, `README.uk.md` and `PRIVACY.md`. First given to people the owner knows; GitHub releases and a website of its own later (`docs/IDEAS.md`).
   - Before the first share, the installer and the programs are checked for antivirus false positives: Microsoft Defender, then VirusTotal, only with the finished installer (allowed by the owner, Dec 31).
-  - Browser extension: goes to the Chrome Web Store (`docs/STORE.md`); until then, and in any case beside it, it is loaded from the app's folder. The app works without it.
+  - Browser extension: goes to the Chrome Web Store after phase 8 (`docs/STORE.md`; owner, Dec 31: every update waits for a review there); until then, and in any case beside it, it is loaded from the app's folder. The app works without it.

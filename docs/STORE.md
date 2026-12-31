@@ -1,6 +1,6 @@
 # The extension in the Chrome Web Store
 
-How the owner publishes it, and the texts to paste. Nothing is published yet (Dec 31, 2026). Facts are from [Google's pages](https://developer.chrome.com/docs/webstore/publish), read on that day.
+How the owner publishes it, and the texts to paste. Nothing is published yet, and that waits until phase 8 is done (owner, Dec 31, 2026): the store reviews every update. Facts are from [Google's pages](https://developer.chrome.com/docs/webstore/publish), read on that day.
 
 ## Why there are two steps
 

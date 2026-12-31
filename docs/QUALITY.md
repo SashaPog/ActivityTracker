@@ -22,6 +22,8 @@ Other scripts: `pnpm db:copy-prod` (prod DB into dev; quit the dev app first), `
 
 `cargo clippy` alone also shows the old violations as warnings; `pnpm quality clippy` shows only what is new.
 
+**Disk space:** Cargo never deletes old builds, so `target/` grows with every change. With `pnpm tauri dev` stopped, `cargo clean` deletes it all; the next build takes some minutes, and `pnpm docs:build` compiles its tools again.
+
 ## Rules and limits
 
 The limits were set where nearly all of today's code already fits, so that what breaks them stands out. They are starting points: the owner can change them.
