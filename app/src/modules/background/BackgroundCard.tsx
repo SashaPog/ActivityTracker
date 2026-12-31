@@ -1,10 +1,9 @@
 import { backgroundQuery } from "../../dashboard/cardQueries";
-import {
-  CardError,
-  useCard,
-  useDashboardView,
-} from "../../dashboard/DashboardView";
+import { useCard, useDashboardView } from "../../dashboard/DashboardView";
 import { formatDuration } from "../../format";
+import { noneWhen } from "../../dashboard/when";
+import { Empty } from "../../shell/Empty";
+import { Bone, LoadingCard } from "../../shell/Loading";
 import { PlayedList } from "./PlayedList";
 import "./background.css";
 
@@ -14,12 +13,30 @@ import "./background.css";
  * there only while the range holds old time.
  */
 export function BackgroundCard({ off }: { off: boolean }) {
-  const { seconds, detailed } = useDashboardView();
+  const { kind, isCurrent, seconds, detailed } = useDashboardView();
   const { value, error } = useCard(backgroundQuery);
-  if (value === null) return <CardError error={error} />;
+  if (value === null && off) return null;
+  if (value === null)
+    return (
+      <LoadingCard
+        title="In the background"
+        className="background"
+        error={error}
+      >
+        <Bone width="9em" />
+      </LoadingCard>
+    );
   const { watch_ms, audio_ms } = value;
-  // On: shown even with 0, so it is clear the module watches. Off: only old time.
-  if (off && watch_ms === 0 && audio_ms === 0) return null;
+  if (watch_ms === 0 && audio_ms === 0) {
+    // On: it says so, so it is clear the module watches. Off: only old time.
+    if (off) return null;
+    return (
+      <section className="card background" aria-label="Background">
+        <h2>In the background</h2>
+        <Empty title={`Nothing played ${noneWhen(kind, isCurrent)}.`} />
+      </section>
+    );
+  }
   const fmt = (ms: number) => formatDuration(ms, { seconds });
   return (
     <section className="card background" aria-label="Background">

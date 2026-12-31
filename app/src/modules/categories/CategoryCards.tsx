@@ -5,6 +5,7 @@ import type { CategoriesOverview, CategoriesPage, DayKey } from "../../api";
 import { useDashboardView } from "../../dashboard/DashboardView";
 import type { RangeKind } from "../../range";
 import { cards } from "./overview";
+import { BoneRows, LoadingCard } from "../../shell/Loading";
 import { ProductivityBar } from "./ProductivityBar";
 import { ShareCard } from "./ShareCard";
 import { largest, shares, type Share } from "./shares";
@@ -53,31 +54,62 @@ function useShares(kind: RangeKind, day: DayKey) {
 
 type Parts = (page: CategoriesPage, overview: CategoriesOverview) => Share[];
 
+type Pane = { title: string; className: string };
+
+const SHARE: Pane = { title: "Categories", className: "cats-share" };
+const LEVELS: Pane = { title: "Productivity", className: "productivity" };
+
+function Waiting(props: Pane & { error?: string | null }) {
+  return (
+    <LoadingCard {...props}>
+      <BoneRows rows={4} />
+    </LoadingCard>
+  );
+}
+
 function Loaded(props: {
+  title: string;
+  className: string;
   kind: RangeKind;
   day: DayKey;
   parts: Parts;
   Card: (props: { parts: Share[] }) => ReactNode;
 }) {
-  const { kind, day, parts, Card } = props;
+  const { title, className, kind, day, parts, Card } = props;
   const { page, overview, error } = useShares(kind, day);
   if (page === null || overview === null)
-    return error === null ? null : <p className="error">{error}</p>;
+    return <Waiting title={title} className={className} error={error} />;
   return <Card parts={parts(page, overview)} />;
 }
 
 /** The dashboard's category shares (SPEC §9.2). */
 export function CategoryCards({ off }: { off: boolean }) {
   const { kind, day } = useDashboardView();
-  if (off || day === null) return null;
-  return <Loaded kind={kind} day={day} parts={byCategory} Card={ShareCard} />;
+  if (off) return null;
+  if (day === null) return <Waiting {...SHARE} />;
+  return (
+    <Loaded
+      {...SHARE}
+      kind={kind}
+      day={day}
+      parts={byCategory}
+      Card={ShareCard}
+    />
+  );
 }
 
 /** Detailed: the productivity of the range. */
 export function ProductivityCard({ off }: { off: boolean }) {
   const { kind, day } = useDashboardView();
-  if (off || day === null) return null;
+  if (off) return null;
+  if (day === null) return <Waiting {...LEVELS} />;
   return (
-    <Loaded kind={kind} day={day} parts={byLevel} Card={ProductivityBar} />
+    <Loaded
+      {...LEVELS}
+      kind={kind}
+      day={day}
+      parts={byLevel}
+      Card={ProductivityBar}
+    />
   );
 }

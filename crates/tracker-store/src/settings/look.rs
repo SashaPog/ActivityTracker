@@ -43,6 +43,22 @@ fn block_levels(
     }
 }
 
+/// Whether the main window moves: `system` follows Windows (SPEC §9.1).
+pub static UI_MOTION: Setting<String> = Setting {
+    key: "ui.motion",
+    module: CORE,
+    writer: Writer::Ui,
+    default: || "on".to_owned(),
+    check: motion,
+};
+
+fn motion(name: String) -> std::result::Result<String, &'static str> {
+    match name.as_str() {
+        "on" | "off" | "system" => Ok(name),
+        _ => Err("must be on, off or system"),
+    }
+}
+
 /// The calm mode: the numbers stay, the extras go (SPEC §9.1).
 pub static UI_CALM: Setting<bool> = Setting {
     key: "ui.calm",

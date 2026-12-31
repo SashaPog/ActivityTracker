@@ -1,0 +1,69 @@
+/* Plates for what still loads. They come after a moment, so a quick answer
+   shows none, and breathe slowly unless motion is off. */
+
+.bone {
+  display: inline-block;
+  max-width: 100%;
+  height: 0.8em;
+  border-radius: var(--radius-swatch);
+  background: var(--track);
+  animation:
+    bone-in 1ms 0.15s both,
+    bone-breathe 1.2s 0.15s ease-in-out infinite alternate;
+}
+
+.bone.tile {
+  flex: none;
+  width: 24px;
+  height: 24px;
+}
+
+.bone.box {
+  display: block;
+  width: 100%;
+  border-radius: var(--radius-strip);
+}
+
+.bone-rows {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.bone-rows > div {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.bone-rows .bone:last-child {
+  margin-left: auto;
+}
+
+.loading-screen {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-6);
+  padding: var(--space-6);
+}
+
+/* Panes bring their own edges. */
+.loading-screen > :is(.weekly, .cats-cards) {
+  margin: calc(-1 * var(--space-6));
+}
+
+@keyframes bone-in {
+  from {
+    visibility: hidden;
+  }
+}
+
+@keyframes bone-breathe {
+  to {
+    background: var(--raised);
+  }
+}
+
+:root[data-still] .bone {
+  animation: bone-in 1ms 0.15s both;
+}

@@ -22,7 +22,11 @@ The rules of the main window. `docs/design/ds1/` shows them as a clickable proto
 
 **Under the mouse** everything clickable and every row gets `--hover`; what is chosen stays lit. Buttons and segmented controls have a 10px radius and no frame until the mouse is over them (fields one types in keep it); rows 8px. Keyboard focus keeps the `--accent` ring.
 
-**What happens now.** The Now bar: dot, "Now", the app, the state as a plain word, the time; on the right what plays in the background, with an icon. The row in front: name and time in `--now-text`, bar in `--now`, the word NOW with a pulsing dot (still with `prefers-reduced-motion`); no tint, stripe or glow.
+**What happens now.** The Now bar: dot, "Now", the app, the state as a plain word, the time; on the right what plays in the background, with an icon. The row in front: name and time in `--now-text`, bar in `--now`, the word NOW with a pulsing dot (still with the animations off); no tint, stripe or glow.
+
+**Loading and empty.** Plates (`shell/Loading.tsx`) stand where numbers and rows will, in `--track`, breathing to `--raised`; the title is there at once. Nothing to show is said in one line and, for the current range, a hint (`shell/Empty.tsx`); a whole screen gets an icon, a title and what to do. Never a row of zeros.
+
+**Motion.** Only to follow a change: width, height and the ring 0.35 s ease-out (`styles/motion.css`), the big number counts to a far value. Nothing slides or fades in. With `:root[data-still]` (the setting `ui.motion`) nothing moves; every new animation needs its rule there.
 
 **States in plain words.** "you typed or used the mouse", "a video or a call, hands off", "left open, nobody there". AFK is hatched on Ledger's rail and on the timeline, so color is not the only sign.
 

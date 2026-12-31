@@ -5,7 +5,10 @@ import { reportGet, type DayKey, type Report } from "../../api";
 import { rangeLabel, shiftDay } from "../../range";
 import { usePage } from "../../settings/pageState";
 import { icons } from "../../shell/icons";
+import { EmptyScreen } from "../../shell/Empty";
+import { LoadingScreen } from "../../shell/Loading";
 import { DetailedReport } from "./DetailedReport";
+import { ReportLoading } from "./ReportLoading";
 import { ShortReport } from "./ShortReport";
 
 /** `week` is `null` for the last finished week. */
@@ -72,7 +75,11 @@ export function ReportsScreen() {
   const [detailed, setDetailed] = useState(false);
   const { value: report, error } = useReport(week, detailed);
   if (report === null)
-    return error === null ? null : <p className="error">{error}</p>;
+    return (
+      <LoadingScreen title="Weekly report" error={error}>
+        <ReportLoading />
+      </LoadingScreen>
+    );
   return (
     <div className="report">
       <header className="topbar">
@@ -88,8 +95,18 @@ export function ReportsScreen() {
         />
       </header>
       {error && <p className="error">{error}</p>}
-      <ShortReport report={report} />
-      {detailed && <DetailedReport report={report} />}
+      {report.totals.used_ms === 0 ? (
+        <EmptyScreen
+          icon={icons.reports}
+          title="No report for this week"
+          hint="A report sums up a finished week. The first one is here on the Monday after your first days with the tracker."
+        />
+      ) : (
+        <>
+          <ShortReport report={report} />
+          {detailed && <DetailedReport report={report} />}
+        </>
+      )}
     </div>
   );
 }

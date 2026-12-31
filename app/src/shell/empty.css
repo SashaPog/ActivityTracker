@@ -1,0 +1,54 @@
+/* Where there is no data: said in words, never as a row of zeros. */
+
+.empty {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  font-size: var(--font-size-label);
+}
+
+.empty b {
+  color: var(--text-secondary);
+  font-weight: 400;
+}
+
+.empty span {
+  max-width: 56ch;
+  color: var(--muted);
+  font-size: var(--font-size-fine);
+}
+
+.empty-screen {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--space-3);
+  padding: 96px var(--space-6);
+  text-align: center;
+}
+
+.empty-screen :is(h2, p) {
+  margin: 0;
+}
+
+.empty-screen h2 {
+  font-family: var(--font-display);
+  font-size: var(--font-size-number);
+  font-weight: 500;
+}
+
+.empty-screen p {
+  max-width: 48ch;
+  color: var(--muted);
+  font-size: var(--font-size-label);
+}
+
+.empty-icon {
+  display: grid;
+  place-items: center;
+  width: 56px;
+  height: 56px;
+  border-radius: var(--radius-panel);
+  background: var(--track);
+  color: var(--accent);
+}

@@ -2,6 +2,7 @@ import { useCallback, useEffect, useEffectEvent, useState } from "react";
 import { toApiError, type DayKey, type Live, type RangeArg } from "../api";
 import type { RangeKind } from "../range";
 import { fitsUntil, queryUntil } from "./live";
+import { useLate } from "../shell/useLate";
 import { useLiveSelect } from "./useLive";
 
 /**
@@ -36,6 +37,15 @@ export interface CardRange {
   enabled?: boolean;
 }
 
+/** `now`, else the last result; another range's stays for a moment only. */
+function useKept<Shown>(now: Shown | null, range: string): Shown | null {
+  const [last, setLast] = useState({ of: range, shown: now });
+  if (now !== null && now !== last.shown) setLast({ of: range, shown: now });
+  const old = now === null && last.of !== range;
+  const late = useLate(old ? range : null);
+  return now ?? (late ? null : last.shown);
+}
+
 /**
  * The stored part of a card's stats with the live time added.
  *
@@ -51,10 +61,10 @@ export function useCardStats<Stored, Shown>(
   range: CardRange,
 ): { value: Shown | null; error: string | null } {
   const { kind, day, extra = "", enabled = true } = range;
-  const key = `${kind}:${day ?? ""}:${extra}`;
+  const shownRange = `${kind}:${day ?? ""}`;
+  const key = `${shownRange}:${extra}`;
   const [answer, setAnswer] = useState<Answer<Stored> | null>(null);
   const [error, setError] = useState<string | null>(null);
-  const [lastShown, setLastShown] = useState<Shown | null>(null);
 
   const settled = useLiveSelect((s) => s.live?.settled_ms ?? null);
   const polls = useLiveSelect((s) => s.polls);
@@ -92,7 +102,7 @@ export function useCardStats<Stored, Shown>(
     [answer, key, query],
   );
   const combined = useLiveSelect(combine);
-  if (combined !== null && combined !== lastShown) setLastShown(combined);
+  const kept = useKept(combined, shownRange);
   // A card that asks for nothing shows nothing, not the last range's result.
-  return { value: enabled ? (combined ?? lastShown) : null, error };
+  return { value: enabled ? kept : null, error };
 }

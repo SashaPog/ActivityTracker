@@ -74,6 +74,22 @@ describe("GeneralPage", () => {
     expect(mocks.settingsSet).toHaveBeenCalledWith({ "ui.calm": false });
   });
 
+  it("turns the animations off, and the window stands still once saved", async () => {
+    page();
+    const off = await screen.findByRole("button", { name: "Off" });
+    const on = screen.getByRole("button", { name: "On" });
+    expect(on.getAttribute("aria-pressed")).toBe("true");
+    fireEvent.click(off);
+    expect(mocks.settingsSet).toHaveBeenCalledWith({ "ui.motion": "off" });
+    await vi.waitFor(() => {
+      expect(document.documentElement.hasAttribute("data-still")).toBe(true);
+    });
+    fireEvent.click(on);
+    await vi.waitFor(() => {
+      expect(document.documentElement.hasAttribute("data-still")).toBe(false);
+    });
+  });
+
   it("turns Start with Windows on", async () => {
     page();
     fireEvent.click(await screen.findByLabelText(/Start with Windows/));

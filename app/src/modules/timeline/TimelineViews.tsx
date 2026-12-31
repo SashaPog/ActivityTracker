@@ -2,6 +2,8 @@ import { useState, type ReactNode } from "react";
 import type { CategoriesPage, Timeline, TimelinePiece } from "../../api";
 import { DayBook } from "./DayBook";
 import { colorOf, type ColorBy } from "./pieces";
+import { EmptyScreen } from "../../shell/Empty";
+import { icons } from "../../shell/icons";
 import { ListView } from "./ListView";
 import { Strips } from "./Strips";
 import type { Span } from "../../strip/span";
@@ -67,9 +69,11 @@ export function TimelineViews(props: ViewProps & { view: View }) {
   const { view, timeline, categories, onPick, lead } = props;
   if (timeline.pieces.length === 0)
     return (
-      <p className="settings-note tl-empty">
-        Nothing on the timeline yet. Each minute you use the PC shows here.
-      </p>
+      <EmptyScreen
+        icon={icons.timeline}
+        title="Nothing on this day"
+        hint="Each minute you use the PC shows here. Pick another day with the arrows or the calendar above."
+      />
     );
   if (view === "strips")
     return <Zoomed key={timeline.range.from_ms} {...props} />;

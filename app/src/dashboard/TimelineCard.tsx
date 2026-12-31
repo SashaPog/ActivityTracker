@@ -2,7 +2,10 @@ import { use, useRef, useState } from "react";
 import { NavigateContext } from "../shell/NavigateContext";
 import type { DayStrip as DayStripData } from "../api";
 import { stripsQuery } from "./cardQueries";
-import { CardError, useCard, useDashboardView } from "./DashboardView";
+import { useCard, useDashboardView } from "./DashboardView";
+import { BoneBox, LoadingCard } from "../shell/Loading";
+import { Empty } from "../shell/Empty";
+import { noneWhen } from "./when";
 import { DayStrip } from "./DayStrip";
 import type { Span } from "../strip/span";
 import { ZoomableStrip, zoomedTicks } from "./ZoomableStrip";
@@ -135,6 +138,8 @@ function OpenTimeline() {
   );
 }
 
+const titleOf = (week: boolean) => (week ? "Week timeline" : "Day timeline");
+
 /** The span chosen and, for one day, what it was zoomed to. */
 function useSpans(days: DayStripData[]) {
   const [fit, setFit] = useState(loadFit);
@@ -169,15 +174,16 @@ function TimelineView({ days }: { days: DayStripData[] }) {
   const day = useDayPieces(days.length === 1 ? days[0].day : null);
   if (days.length === 0) return null;
   const week = days.length > 1;
+  const title = titleOf(week);
   const whole = { lo: days[0].range.from_ms, hi: days[0].range.to_ms };
   const range = shown[0].range;
   const ticks = zoomed
     ? zoomedTicks(zoomed.span, whole)
     : hourTicks(range, tickStepHours(range));
   return (
-    <section className="card timeline" aria-label="Day timeline">
+    <section className="card timeline" aria-label={title}>
       <div className="timeline-head" ref={legend}>
-        <h2>{week ? "Week timeline" : "Day timeline"}</h2>
+        <h2>{title}</h2>
         <div className="timeline-tools">
           <SpanChoice fit={fit} zoomed={zoomed !== null} onChoose={choose} />
           <OpenTimeline />
@@ -223,8 +229,31 @@ function TimelineView({ days }: { days: DayStripData[] }) {
 
 /** The timeline card with its own query: nothing for a month (no strips). */
 export function TimelineCard() {
-  const { kind } = useDashboardView();
+  const { kind, isCurrent } = useDashboardView();
   const { value, error } = useCard(stripsQuery, { enabled: kind !== "month" });
-  if (value === null) return <CardError error={error} />;
+  if (kind === "month") return null;
+  const title = titleOf(kind === "week");
+  if (value === null)
+    return (
+      <LoadingCard title={title} className="timeline" error={error}>
+        <BoneBox height={kind === "week" ? 184 : 112} />
+      </LoadingCard>
+    );
+  if (value.every((d) => d.bars.length === 0))
+    return (
+      <section className="card timeline" aria-label={title}>
+        <h2>{title}</h2>
+        <div className="strip-frame">
+          <Empty
+            title={`Nothing recorded ${noneWhen(kind, isCurrent)}.`}
+            hint={
+              isCurrent
+                ? "Each minute you use the PC becomes a piece of this strip."
+                : undefined
+            }
+          />
+        </div>
+      </section>
+    );
   return <TimelineView days={value} />;
 }

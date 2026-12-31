@@ -1,7 +1,10 @@
 import { statsHeatmap } from "../api";
 import { formatDuration } from "../format";
 import { icons } from "../shell/icons";
-import { CardError, useDashboardView } from "./DashboardView";
+import { useDashboardView } from "./DashboardView";
+import { BoneBox, LoadingCard } from "../shell/Loading";
+import { Empty } from "../shell/Empty";
+import { noneWhen } from "./when";
 import { useRangeQuery } from "./useRangeQuery";
 import "./habits.css";
 
@@ -63,8 +66,19 @@ export function Grid({ days, start }: { days: number[][]; start: number }) {
 }
 
 function Heat() {
+  const { kind, isCurrent } = useDashboardView();
   const { value, error } = useRangeQuery(statsHeatmap);
-  if (value === null) return <CardError error={error} />;
+  if (value === null)
+    return (
+      <LoadingCard
+        title="When you use the PC"
+        icon={icons.calendar}
+        className="habit"
+        error={error}
+      >
+        <BoneBox height={160} />
+      </LoadingCard>
+    );
   const days = value.days_with_data;
   return (
     <section className="card habit" aria-label="When you use the PC">
@@ -74,14 +88,19 @@ function Heat() {
           When you use the PC
         </h2>
         <span className="label">
-          average of {days} {days === 1 ? "day" : "days"}
+          {days > 0 &&
+            `average of ${String(days)} ${days === 1 ? "day" : "days"}`}
         </span>
       </div>
       <p className="label">
         The brighter a square, the more you used the PC in that hour. Averages
         over the days with data.
       </p>
-      <Grid days={value.days} start={value.day_start_hour} />
+      {days === 0 ? (
+        <Empty title={`No days with data ${noneWhen(kind, isCurrent)}.`} />
+      ) : (
+        <Grid days={value.days} start={value.day_start_hour} />
+      )}
     </section>
   );
 }

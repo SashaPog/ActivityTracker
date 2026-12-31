@@ -10,6 +10,7 @@ import { RangePicker } from "../../shell/RangePicker";
 import { Panel } from "../../strip/Panel";
 import { useChosen } from "../../strip/useChosen";
 import { TimelineViews, type View } from "./TimelineViews";
+import { BoneBox } from "../../shell/Loading";
 import { useLayout } from "./useLayout";
 import { useTimeline } from "./useTimeline";
 
@@ -97,6 +98,12 @@ function Day({ shown, ledger }: { shown: ShownRange; ledger: boolean }) {
       {error && <p className="error">{error}</p>}
       <div className="tl-layout">
         <div className="tl-main">
+          {!timeline && !error && (
+            <div className="loading-screen" aria-busy="true">
+              <BoneBox height={36} />
+              <BoneBox height={320} />
+            </div>
+          )}
           {timeline && (
             <TimelineViews
               view={view}

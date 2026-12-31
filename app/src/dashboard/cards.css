@@ -45,6 +45,12 @@
   color: var(--text-strong);
 }
 
+/* Words instead of a number: smaller and quiet. */
+.lead-num.none {
+  font-size: var(--font-size-title);
+  color: var(--muted);
+}
+
 .lead-num small {
   font-size: var(--font-size-title);
   font-weight: 400;

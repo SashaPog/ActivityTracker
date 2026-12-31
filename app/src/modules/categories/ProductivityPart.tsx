@@ -13,6 +13,7 @@ import "../../shell/table.css";
 import { tileOf } from "./entries";
 import { atLevel } from "./productivity";
 import { categoryName } from "./tree";
+import { NoTime, PartLoading } from "./PartState";
 import { useShownOverview } from "./useOverview";
 
 type Row = ReturnType<typeof atLevel>[number];
@@ -96,7 +97,8 @@ function Shown({ page, shown }: { page: CategoriesPage; shown: ShownRange }) {
   const { value, error } = useShownOverview(shown.range, page);
   const [chosen, setChosen] = useState(0);
   if (value === null)
-    return error === null ? null : <p className="error">{error}</p>;
+    return error === null ? <PartLoading /> : <p className="error">{error}</p>;
+  if (value.entries.length === 0) return <NoTime />;
   const rows = atLevel(value.entries, chosen);
   const name = page.levels[chosen] ?? "";
   return (

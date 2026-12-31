@@ -1,7 +1,7 @@
 import type { DayKey, DayTotals } from "../api";
 import { formatDuration } from "../format";
 import { daysQuery } from "./cardQueries";
-import { CardError, useCard, useDashboardView } from "./DashboardView";
+import { ListLoading, useCard, useDashboardView } from "./DashboardView";
 import { StateBar } from "./StateBar";
 import { usedParts } from "./summary";
 
@@ -66,7 +66,7 @@ export function DaysRail({
   onOpenDay: (day: DayKey) => void;
 }) {
   const { value, error } = useCard(daysQuery);
-  if (value === null) return <CardError error={error} />;
+  if (value === null) return <ListLoading error={error} rows={7} />;
   // Days to come hold nothing yet.
   const days = value.filter((d) => today === null || d.day <= today);
   const max = Math.max(1, ...days.map((d) => d.used_ms));

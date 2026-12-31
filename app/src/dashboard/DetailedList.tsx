@@ -2,7 +2,12 @@ import { useCallback, useMemo } from "react";
 import { statsTop, type Block, type Top } from "../api";
 import { SiteTile } from "../site/SiteTile";
 import { DETAIL_PAGE } from "./detail";
-import { CardError, useCard, useDashboardView } from "./DashboardView";
+import {
+  CardError,
+  ListLoading,
+  useCard,
+  useDashboardView,
+} from "./DashboardView";
 import { DetailedRow } from "./DetailedRow";
 import { nowRow, topWithLive } from "./live";
 import { MoreList } from "../shell/MoreList";
@@ -54,7 +59,7 @@ export function DetailedList({
   const now = useLiveSelect(
     useCallback((s) => nowRow(s.live, isToday), [isToday]),
   );
-  if (top === null) return <CardError error={error} />;
+  if (top === null) return <ListLoading error={error} rows={5} />;
   const { rows } = topRows(top, limit);
   if (rows.length === 0) return <Nothing search={search} />;
   return (

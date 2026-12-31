@@ -1,5 +1,6 @@
 import "./styles/base.css";
 import "./shell/shell.css";
+import "./styles/motion.css";
 import { useCallback, useEffect, useState } from "react";
 import { statsCurrentDay, toApiError, type DayKey } from "./api";
 import { Dashboard } from "./dashboard/Dashboard";
@@ -9,9 +10,11 @@ import { MANIFESTS } from "./modules";
 import type { Screen } from "./shell/manifest";
 import { NavigateContext } from "./shell/NavigateContext";
 import { ModulesProvider } from "./shell/ModulesContext";
+import { useMotion } from "./shell/motion";
 import { Nav } from "./shell/Nav";
 import { RangeContext, type ShownRange } from "./shell/RangeContext";
 import { TopBar } from "./shell/TopBar";
+import { LoadingScreen } from "./shell/Loading";
 import { useDetailLevel, useKeepUnlocked } from "./shell/usePin";
 import { RuleRequestContext, useRuleRequest } from "./shell/useRuleRequest";
 
@@ -33,6 +36,7 @@ function App() {
   const [kind, setKind] = useState<RangeKind>("day");
   const { level, choose, prompt } = useDetailLevel();
   useKeepUnlocked();
+  useMotion();
   const waiting = useRuleRequest(showPrivacy);
   const [today, setToday] = useState<DayKey | null>(null);
   /** The shown range is the one of `kind` containing `day`. */
@@ -101,7 +105,9 @@ function App() {
                 }
                 level={level}
                 header={(now) =>
-                  shown && (
+                  shown === null ? (
+                    <LoadingScreen title="Today" error={null} />
+                  ) : (
                     <TopBar
                       {...shown}
                       level={level}

@@ -18,18 +18,6 @@ function open(change: (options: URLSearchParams) => void) {
   location.search = options.toString();
 }
 
-/** `?still`: as if Windows had its animations off. */
-export function stopMotion() {
-  const ask = window.matchMedia.bind(window);
-  const isMotion = (query: string) => query.includes("reduced-motion");
-  window.matchMedia = (query) => ask(isMotion(query) ? "all" : query);
-  const style = document.createElement("style");
-  style.textContent =
-    "*{transition:none!important}*:not(.bone){animation:none!important}" +
-    ".bone{animation:bone-in 1ms .15s both!important}";
-  document.head.append(style);
-}
-
 /** What the design shows: which data, and with or without motion. */
 export function Switch({ options }: { options: URLSearchParams }) {
   return (

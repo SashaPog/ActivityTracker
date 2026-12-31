@@ -54,9 +54,10 @@
   border-right: 1px solid var(--border);
 }
 
-/* One under the other while the right side is one column. */
+/* One under the other while the right side is one column. Not wrapping: a
+   wrapping column measures a container block at no width (blocks.css). */
 .ledger-body .blocks:not(.detailed) {
-  flex-direction: column;
+  flex-flow: column nowrap;
 }
 
 .ledger-body .block {
@@ -183,12 +184,6 @@
     var(--state-afk) 0 3px,
     var(--track) 3px 6px
   );
-}
-
-.rail-empty {
-  margin: 0 0 var(--space-3);
-  color: var(--muted);
-  font-size: var(--font-size-label);
 }
 
 /* Calm mode (DS.2.4): the numbers stay, the extras go. Never a time that is

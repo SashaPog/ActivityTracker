@@ -1,6 +1,7 @@
 import { createContext, useContext, type ReactNode } from "react";
 import type { DayKey } from "../api";
 import type { RangeKind } from "../range";
+import { BoneRows } from "../shell/Loading";
 import { useCardStats, type CardQuery, type CardRange } from "./useCardStats";
 
 import type { StateOnly } from "./stateFilter";
@@ -53,6 +54,12 @@ export function useCard<Stored, Shown>(
 ) {
   const { kind, day } = useDashboardView();
   return useCardStats(query, { kind, day, ...options });
+}
+
+/** In place of a list: plates while it is asked for, or why it failed. */
+export function ListLoading(props: { error: string | null; rows: number }) {
+  if (props.error) return <CardError error={props.error} />;
+  return <BoneRows rows={props.rows} />;
 }
 
 /** The line a card shows when its query failed and it has nothing else. */

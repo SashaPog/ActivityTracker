@@ -1,5 +1,8 @@
+import { setMotion } from "../shell/motion";
+import { Segmented } from "../shell/Segmented";
 import { useSave } from "./pageState";
 import { useSettingsStore } from "./SettingsStore";
+import { SettingRow } from "./SettingRow";
 import { SwitchRow } from "./SwitchRow";
 
 const DESIGNS = [
@@ -14,6 +17,12 @@ const DESIGNS = [
     name: "Ledger",
     about: "Your day stays on the left, the numbers scroll on the right.",
   },
+] as const;
+
+const MOTIONS = [
+  ["on", "On"],
+  ["off", "Off"],
+  ["system", "As in Windows"],
 ] as const;
 
 /** The two designs as two cards, each with a small picture of itself. */
@@ -74,6 +83,23 @@ export function LookCard() {
           save(change({ "ui.calm": on }));
         }}
       />
+      <SettingRow
+        label="Animations"
+        hint="Bars and numbers glide to a new value. “As in Windows” follows Animation effects in the Windows settings."
+      >
+        <Segmented
+          label="Animations"
+          options={MOTIONS}
+          value={
+            MOTIONS.find(([m]) => m === settings["ui.motion"])?.[0] ?? "on"
+          }
+          onChange={(motion) => {
+            save(change({ "ui.motion": motion }), () => {
+              setMotion(motion);
+            });
+          }}
+        />
+      </SettingRow>
       {error && <p className="error">{error}</p>}
     </section>
   );

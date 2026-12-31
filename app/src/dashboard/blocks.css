@@ -173,10 +173,8 @@
   }
 }
 
-@media (prefers-reduced-motion: reduce) {
-  .now-pulse {
-    animation: none;
-  }
+:root[data-still] .now-pulse {
+  animation: none;
 }
 
 /* Detailed lite (task 4.9): one block per row, expandable lists */

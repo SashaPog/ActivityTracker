@@ -1,8 +1,12 @@
 import { formatDuration } from "../../format";
+import { useDashboardView } from "../../dashboard/DashboardView";
+import { noneWhen } from "../../dashboard/when";
+import { Empty } from "../../shell/Empty";
 import type { Share } from "./shares";
 
 /** Productivity of the used time as one bar, and what its parts are. */
 export function ProductivityBar({ parts }: { parts: Share[] }) {
+  const { kind, isCurrent } = useDashboardView();
   return (
     <section className="card productivity" aria-label="Productivity">
       <div className="cats-share-head">
@@ -13,7 +17,7 @@ export function ProductivityBar({ parts }: { parts: Share[] }) {
         Time without a category counts as Neutral.
       </p>
       {parts.length === 0 && (
-        <p className="settings-note">Nothing in this period.</p>
+        <Empty title={`Nothing to weigh ${noneWhen(kind, isCurrent)}.`} />
       )}
       <div className="productivity-bar" aria-hidden="true">
         {parts.map((p) => (

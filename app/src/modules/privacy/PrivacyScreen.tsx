@@ -2,6 +2,7 @@ import { useState } from "react";
 import { pinLock, type PinStatus, type PrivacyPage } from "../../api";
 import "../../settings/settings.css";
 import { icons } from "../../shell/icons";
+import { BoneBox, LoadingScreen } from "../../shell/Loading";
 import { Tag } from "../../shell/Tag";
 import { AliasesCard } from "./AliasesCard";
 import { IncognitoCard } from "./IncognitoCard";
@@ -138,7 +139,12 @@ export function PrivacyScreen() {
   const [note, setNote] = useState<string | null>(null);
   const giveUp = useAskedRule(page, reload, setOpen);
   if (pin === null || page === null)
-    return error === null ? null : <p className="error">{error}</p>;
+    return (
+      <LoadingScreen title="Privacy" error={error}>
+        <BoneBox height={48} />
+        <BoneBox height={280} />
+      </LoadingScreen>
+    );
   const close = () => {
     setOpen(null);
   };

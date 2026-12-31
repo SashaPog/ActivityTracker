@@ -1,10 +1,13 @@
 import { useCallback, useRef } from "react";
+import type { DayStrip, Rail as RailData } from "../api";
 import { railQuery, stripsQuery } from "./cardQueries";
-import { CardError, useCard, useDashboardView } from "./DashboardView";
+import { ListLoading, useCard, useDashboardView } from "./DashboardView";
 import { railLayout, type Note, type RailLayout } from "./rail";
 import { fitDay, fitSpan } from "./strip";
 import { useHeight } from "./useHeight";
 import { useLiveSelect } from "./useLive";
+import { Empty } from "../shell/Empty";
+import { noneWhen } from "./when";
 
 /** Room for the rail before it can be measured. */
 const ROOM_PX = 600;
@@ -22,36 +25,48 @@ function useNowMinute(): number | null {
   return minute === null ? null : minute * MINUTE_MS;
 }
 
+/** Said in place of the rail of a day with nothing recorded. */
+function EmptyDay() {
+  const { isCurrent } = useDashboardView();
+  return (
+    <Empty
+      title={`Nothing ${noneWhen("day", isCurrent)}.`}
+      hint={
+        isCurrent
+          ? "What you do shows here, from top to bottom."
+          : "The PC was off, or the tracker was not running."
+      }
+    />
+  );
+}
+
+type Pick = { selected: number | null; onSelect: (start_ms: number) => void };
+
+function Rail(props: Pick & { day: DayStrip; rail: RailData; room: number }) {
+  const { day, rail, room, ...pick } = props;
+  const nowMs = useNowMinute();
+  if (day.bars.length === 0 && rail.stretches.length === 0) return <EmptyDay />;
+  const strip = fitDay(day, fitSpan([day]));
+  return <Column layout={railLayout({ strip, rail, room, nowMs })} {...pick} />;
+}
+
 /**
  * The day as a column: its hours, what each part was, what played beside it,
  * and a note per stretch (SPEC §9.1). A note opens what its stretch held.
  */
-export function DayRail(props: {
-  selected: number | null;
-  onSelect: (start_ms: number) => void;
-}) {
+export function DayRail(props: Pick) {
   const room = useRef<HTMLDivElement>(null);
   const height = useHeight(room, ROOM_PX);
-  const nowMs = useNowMinute();
   const strips = useCard(stripsQuery);
   const rail = useCard(railQuery);
   const day = strips.value?.[0];
-  const layout =
-    day && rail.value
-      ? railLayout({
-          strip: fitDay(day, fitSpan([day])),
-          rail: rail.value,
-          room: height,
-          nowMs,
-        })
-      : null;
   return (
     <div className="rail-room" ref={room}>
-      <CardError error={rail.error ?? strips.error} />
-      {rail.value?.stretches.length === 0 && (
-        <p className="rail-empty">Nothing recorded on this day yet.</p>
+      {day && rail.value ? (
+        <Rail day={day} rail={rail.value} room={height} {...props} />
+      ) : (
+        <ListLoading error={rail.error ?? strips.error} rows={8} />
       )}
-      {layout && <Column layout={layout} {...props} />}
     </div>
   );
 }

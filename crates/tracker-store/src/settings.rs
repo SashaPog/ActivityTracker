@@ -15,7 +15,7 @@ mod look;
 mod report;
 pub mod table;
 
-pub use look::{UI_BLOCK_LEVELS, UI_CALM, UI_LAYOUT};
+pub use look::{UI_BLOCK_LEVELS, UI_CALM, UI_LAYOUT, UI_MOTION};
 pub use report::{REPORT_ANNOUNCED_WEEK, REPORT_NOTIFY};
 
 use table::{AnySetting, Setting, Writer, any, within};
@@ -31,6 +31,7 @@ pub static SETTINGS: &[&dyn AnySetting] = &[
     &DASHBOARD_ONE_ROW,
     &UI_LAYOUT,
     &UI_CALM,
+    &UI_MOTION,
     &UI_BLOCK_LEVELS,
     &AFK_DEFAULT_S,
     &AFK_BROWSER_S,

@@ -140,6 +140,12 @@ mod tests {
             ),
             case("ui.calm", json!(false), BOOL, NO_BOOL),
             case(
+                "ui.motion",
+                json!("on"),
+                &["\"on\"", "\"off\"", "\"system\""],
+                &["\"other\"", "true", "null"],
+            ),
+            case(
                 "ui.block_levels",
                 json!({}),
                 &["{}", r#"{"browser":"compact","games":"detailed"}"#],

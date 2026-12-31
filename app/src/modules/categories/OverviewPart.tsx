@@ -5,6 +5,7 @@ import type { Open } from "./CategoryDialogs";
 import { cards, type CardKey } from "./overview";
 import { OverviewCards } from "./OverviewCards";
 import { OverviewDetail } from "./OverviewDetail";
+import { NoTime, PartLoading } from "./PartState";
 import { useShownOverview } from "./useOverview";
 
 interface Props {
@@ -16,7 +17,8 @@ function Shown({ page, show, shown }: Props & { shown: ShownRange }) {
   const { value, error } = useShownOverview(shown.range, page);
   const [picked, setPicked] = useState<CardKey | null>(null);
   if (value === null)
-    return error === null ? null : <p className="error">{error}</p>;
+    return error === null ? <PartLoading /> : <p className="error">{error}</p>;
+  if (value.entries.length === 0) return <NoTime />;
   const all = cards(page, value);
   // The card with the most time, until one is picked.
   const chosen = all.find((c) => c.key === picked)?.key ?? all[0]?.key;

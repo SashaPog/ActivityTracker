@@ -215,19 +215,21 @@ describe("Dashboard", () => {
 
   it("shows the background card of a module that is on, also with 0", async () => {
     show();
-    expect(text(await screen.findByLabelText("Background"))).toContain("0 s");
+    expect(text(await screen.findByLabelText("Background"))).toContain(
+      "Nothing played yet today",
+    );
   });
 
   it("shows no strips for a month, not even the last range's", async () => {
     db.strips = [{ day: "2026-12-09", range, bars: [] }];
     const { rerender } = show({ kind: "week" });
     await screen.findByLabelText("Summary");
-    expect(await screen.findByLabelText("Day timeline")).toBeTruthy();
+    expect(await screen.findByLabelText("Week timeline")).toBeTruthy();
     rerender(
       <Dashboard kind="month" day="2026-12-09" isCurrent level="compact" />,
     );
     await waitFor(() => {
-      expect(screen.queryByLabelText("Day timeline")).toBeNull();
+      expect(screen.queryByLabelText("Week timeline")).toBeNull();
     });
   });
 
@@ -281,6 +283,8 @@ describe("The parts of the dashboard (DS.2.2)", () => {
   ];
 
   it("lists the top 3 in every block, with what is left out", async () => {
+    const some = times(30 * MIN);
+    db.blocks = { range, browser: some, games: some, apps: some };
     db.top = { range, entries: four, total: 4 };
     show();
     const blocks = await screen.findByLabelText("Blocks");

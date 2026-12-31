@@ -1,8 +1,11 @@
 import type { Block, Top } from "../api";
 import type { RangeKind } from "../range";
-import { formatDuration } from "../format";
+import { formatDuration, STATE_LABELS } from "../format";
 import { blockTopQuery, summaryQuery } from "./cardQueries";
-import { CardError, useCard, useDashboardView } from "./DashboardView";
+import { useCard, useDashboardView } from "./DashboardView";
+import { Bone, LoadingCard } from "../shell/Loading";
+import { Empty } from "../shell/Empty";
+import { useRolling } from "./useRolling";
 import type { ShownSummary } from "./live";
 import { usedParts, type UsedPart } from "./summary";
 import { mostUsed } from "./top";
@@ -17,7 +20,7 @@ const MEANS: Record<UsedPart["className"], string> = {
 
 /** The one big number: always with its seconds, smaller (SPEC §9.1). */
 function MainNumber({ ms }: { ms: number }) {
-  const text = formatDuration(ms, { seconds: true });
+  const text = formatDuration(useRolling(ms), { seconds: true });
   const parts = /^(.*) (\d+\u00a0s)$/.exec(text);
   const [words, sec] = parts ? [parts[1], parts[2]] : [text, null];
   return (
@@ -101,6 +104,9 @@ function SummaryView({
     <section className="card summary" aria-label="Summary">
       <h2>At the PC {when}</h2>
       <MainNumber ms={summary.used_ms} />
+      {summary.used_ms === 0 && (
+        <p className="most">Nothing yet. Your time counts here as you go.</p>
+      )}
       <MostOfIt seconds={seconds} />
       <StateTable parts={parts} fmt={fmt} />
       <p
@@ -120,11 +126,62 @@ function whenText(kind: RangeKind, isToday: boolean): string {
   return isToday ? "today" : "this day";
 }
 
+/** The states with plates for their times. */
+function LoadingSummary({
+  when,
+  error,
+}: {
+  when: string;
+  error: string | null;
+}) {
+  return (
+    <LoadingCard title={`At the PC ${when}`} className="summary" error={error}>
+      <div className="lead-num">
+        <Bone width="5em" />
+      </div>
+      <table className="sum">
+        <tbody>
+          {(["active", "passive", "afk"] as const).map((state) => (
+            <tr key={state}>
+              <th scope="row">
+                <span className={`swatch ${state}`} />
+                {STATE_LABELS[state]}
+                <small>{MEANS[state]}</small>
+              </th>
+              <td className="sum-bar" />
+              <td className="sum-pct">
+                <Bone />
+              </td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </LoadingCard>
+  );
+}
+
+/** A finished range in which nothing was recorded. */
+function NoSummary({ when }: { when: string }) {
+  return (
+    <section className="card summary" aria-label="Summary">
+      <h2>At the PC {when}</h2>
+      <div className="lead-num none">No data</div>
+      <Empty
+        title="Nothing was recorded."
+        hint="The PC was off, or the tracker was not running."
+      />
+    </section>
+  );
+}
+
 /** The summary card with its own query. */
 export function SummaryCard() {
-  const { kind, isToday, seconds } = useDashboardView();
+  const { kind, day, isToday, isCurrent, seconds } = useDashboardView();
   const { value, error } = useCard(summaryQuery);
-  if (value === null) return <CardError error={error} />;
-  const when = whenText(kind, isToday);
+  // The first day asked for is today.
+  const when = whenText(kind, isToday || day === null);
+  if (value === null) return <LoadingSummary when={when} error={error} />;
+  const all = value.used_ms + value.away_ms + value.desktop_ms;
+  if (all === 0 && !isCurrent) return <NoSummary when={when} />;
   return <SummaryView summary={value} when={when} seconds={seconds} />;
 }

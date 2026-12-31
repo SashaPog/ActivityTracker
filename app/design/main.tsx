@@ -6,10 +6,9 @@ import "../src/styles/tokens.css";
 import App from "../src/App";
 import { installFake } from "./fake/install";
 import { Marker } from "./marker/Marker";
-import { stopMotion, Switch } from "./Switch";
+import { Switch } from "./Switch";
 
 const options = new URLSearchParams(location.search);
-if (options.has("still")) stopMotion();
 installFake("main", options);
 
 ReactDOM.createRoot(document.getElementById("root") as HTMLElement).render(

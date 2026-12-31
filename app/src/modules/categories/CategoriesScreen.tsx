@@ -6,10 +6,12 @@ import type { CategoriesPage } from "../../api";
 import { CategoriesHeader, type Part } from "./CategoriesHeader";
 import { CategoryDialogs, type Open } from "./CategoryDialogs";
 import { OverviewPart } from "./OverviewPart";
+import { PartLoading } from "./PartState";
 import { ProductivityPart } from "./ProductivityPart";
 import { RulesList } from "./RulesList";
 import { TreePart } from "./TreePart";
 import { UncategorizedPart } from "./UncategorizedPart";
+import { LoadingScreen } from "../../shell/Loading";
 import { useCategories } from "./useCategories";
 
 function PartView(props: {
@@ -34,7 +36,11 @@ export function CategoriesScreen() {
   const [part, setPart] = useState<Part>("overview");
   const [open, setOpen] = useState<Open | null>(null);
   if (page === null)
-    return error === null ? null : <p className="error">{error}</p>;
+    return (
+      <LoadingScreen title="Categories" error={error}>
+        <PartLoading />
+      </LoadingScreen>
+    );
   const close = () => {
     setOpen(null);
   };

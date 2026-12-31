@@ -11,12 +11,16 @@ type Args<K extends keyof Commands> = Commands[K]["args"];
 /** `?ledger`: the other layout, with its calm mode. */
 const ledger = new URLSearchParams(location.search).has("ledger");
 
+/** `?still`: animations off. */
+const still = new URLSearchParams(location.search).has("still");
+
 const settings: Settings = {
   day_start_hour: 4,
   "dashboard.show_seconds": false,
   "dashboard.one_row": [],
   "ui.layout": ledger ? "ledger" : "classic",
   "ui.calm": ledger,
+  "ui.motion": still ? "off" : "on",
   "ui.block_levels": {},
   "afk.default_s": 180,
   "afk.browser_s": 300,

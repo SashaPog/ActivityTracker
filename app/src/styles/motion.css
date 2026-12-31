@@ -1,0 +1,34 @@
+/* Bars and rings glide to a new length; with motion off nothing moves. */
+
+:is(.top-bar, .sum-bar, .cats-share-line) > *,
+.days-bar {
+  transition: width 0.35s ease-out;
+}
+
+:is(.columns, .week-bar) i {
+  transition: height 0.35s ease-out;
+}
+
+.state-bar .seg,
+.productivity-bar i {
+  transition: flex-grow 0.35s ease-out;
+}
+
+.cats-donut circle {
+  transition:
+    stroke-dasharray 0.35s ease-out,
+    stroke-dashoffset 0.35s ease-out;
+}
+
+:root[data-still]
+  :is(
+    :is(.top-bar, .sum-bar, .cats-share-line) > *,
+    .days-bar,
+    :is(.columns, .week-bar) i,
+    .state-bar .seg,
+    .productivity-bar i,
+    .cats-donut circle,
+    .expand svg
+  ) {
+  transition: none;
+}

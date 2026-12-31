@@ -6,7 +6,10 @@ import { DETAIL_PAGE } from "./detail";
 import { ColumnBars } from "./ColumnBars";
 import { barLabel, rangeCounts } from "./counts";
 import { Facts } from "./Facts";
-import { CardError, useDashboardView } from "./DashboardView";
+import { useDashboardView } from "./DashboardView";
+import { BoneBox, LoadingCard } from "../shell/Loading";
+import { Empty } from "../shell/Empty";
+import { noneWhen } from "./when";
 import { localTime } from "./strip";
 import { useRangeQuery } from "./useRangeQuery";
 import "./habits.css";
@@ -57,9 +60,9 @@ function Summary({ focus, days }: { focus: Focus; days: Focus["days"] }) {
 }
 
 function Body({ focus }: { focus: Focus }) {
-  const { kind, day } = useDashboardView();
+  const { kind, day, isCurrent } = useDashboardView();
   if (focus.sessions.length === 0)
-    return <p className="label">None in this period.</p>;
+    return <Empty title={`No focus sessions ${noneWhen(kind, isCurrent)}.`} />;
   const all = focus.sessions;
   if (kind === "day")
     return (
@@ -82,7 +85,17 @@ function Body({ focus }: { focus: Focus }) {
 export function FocusCard() {
   const { kind } = useDashboardView();
   const { value, error } = useRangeQuery(statsFocus);
-  if (value === null) return <CardError error={error} />;
+  if (value === null)
+    return (
+      <LoadingCard
+        title="Focus sessions"
+        icon={icons.focus}
+        className="habit pair"
+        error={error}
+      >
+        <BoneBox height={160} />
+      </LoadingCard>
+    );
   return (
     <section className="card habit pair" aria-label="Focus sessions">
       <div className="habit-head">

@@ -127,6 +127,19 @@ describe("useCardStats", () => {
     expect(asks).toHaveLength(0);
   });
 
+  it("keeps the last range for a moment only", async () => {
+    vi.useFakeTimers();
+    const { result, rerender } = mount();
+    await answerNext(5);
+    rerender({ d: "2026-12-10" });
+    await wait(100);
+    expect(result.current.value).toEqual({ used: 5 });
+    await wait(200);
+    expect(result.current.value).toBeNull();
+    await answerNext(7);
+    expect(result.current.value).toEqual({ used: 7 });
+  });
+
   it("asks again every 10 s while no live event comes", async () => {
     mount();
     await answerNext(1);

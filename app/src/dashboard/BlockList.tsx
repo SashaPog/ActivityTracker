@@ -4,6 +4,7 @@ import { blockTopQuery, TOP_ROWS } from "./cardQueries";
 import { useCard, useDashboardView } from "./DashboardView";
 import { nowRow } from "./live";
 import { MoreList } from "../shell/MoreList";
+import { BoneRows } from "../shell/Loading";
 import { Searched } from "../shell/Searched";
 import { searched } from "./top";
 import { listQuery } from "./DetailedList";
@@ -59,7 +60,7 @@ export function BlockList({
       [block, isToday],
     ),
   );
-  if (value === null) return null;
+  if (value === null) return <BoneRows />;
   return (
     <>
       <TopList

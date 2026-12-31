@@ -6,6 +6,7 @@ import {
   type SetStateAction,
 } from "react";
 import { toApiError } from "../api";
+import { useLate } from "../shell/useLate";
 
 /**
  * Saving, with its error: `save` clears the error, runs the change and
@@ -55,6 +56,8 @@ export function usePage<T>(
   options: { refreshMs?: number; reloadOn?: unknown } = {},
 ): Page<T> {
   const [value, setValue] = useState<T | null>(null);
+  /** What loaded the value: another range has another `load`. */
+  const [loadedBy, setLoadedBy] = useState<(() => Promise<T>) | null>(null);
   const [loadedAt, setLoadedAt] = useState(0);
   const { error, save, setError } = useSave();
   const [round, setRound] = useState(0);
@@ -67,6 +70,7 @@ export function usePage<T>(
         (v) => {
           if (cancelled) return;
           setValue(v);
+          setLoadedBy(() => load);
           setLoadedAt(Date.now());
           setError(null);
         },
@@ -86,5 +90,13 @@ export function usePage<T>(
   const reload = useCallback(() => {
     setRound((n) => n + 1);
   }, []);
-  return { value, loadedAt, setValue, error, save, reload };
+  const late = useLate(loadedBy !== null && loadedBy !== load ? load : null);
+  return {
+    value: late ? null : value,
+    loadedAt,
+    setValue,
+    error,
+    save,
+    reload,
+  };
 }
