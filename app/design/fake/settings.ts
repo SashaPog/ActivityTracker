@@ -14,7 +14,19 @@ const ledger = new URLSearchParams(location.search).has("ledger");
 /** `?still`: animations off. */
 const still = new URLSearchParams(location.search).has("still");
 
+/** What P.3 adds; not in the app's types until it is built. */
+const PROPOSED = {
+  "dashboard.hidden": [],
+  "dashboard.order": [],
+  "dashboard.block_number": "used",
+  "dashboard.strip_span": "last",
+  "dashboard.strip_height": "normal",
+  "ui.time_format": "24h",
+  "ui.open_kind": "day",
+};
+
 const settings: Settings = {
+  ...PROPOSED,
   day_start_hour: 4,
   "dashboard.show_seconds": false,
   "dashboard.one_row": [],
@@ -31,6 +43,24 @@ const settings: Settings = {
   "report.notify": true,
   "privacy.incognito": "time_only",
 };
+
+/** What was chosen stays while the tab is open, over the buttons' own keys. */
+const KEPT = "design.settings";
+
+function restore() {
+  const kept = JSON.parse(sessionStorage.getItem(KEPT) ?? "{}") as object;
+  const fixed = [
+    ...(ledger ? ["ui.layout", "ui.calm"] : []),
+    ...(still ? ["ui.motion"] : []),
+  ];
+  Object.assign(
+    settings,
+    Object.fromEntries(
+      Object.entries(kept).filter(([k]) => !fixed.includes(k)),
+    ),
+  );
+}
+restore();
 
 const MODULES: [string, string, string | null][] = [
   ["browser", "Browser", null],
@@ -108,6 +138,7 @@ export const settingsCommands = {
   settings_get: () => ({ ...settings }),
   settings_set: (_: State, a: Args<"settings_set">) => {
     Object.assign(settings, a.changes);
+    sessionStorage.setItem(KEPT, JSON.stringify(settings));
   },
   modules_get: modules,
   modules_set: (_: State, a: Args<"modules_set">) => {
