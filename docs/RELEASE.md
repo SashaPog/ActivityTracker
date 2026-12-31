@@ -66,6 +66,18 @@ setup (`/S`) is safe there: it does not start the app.
 
 ### Results
 
+**0.8.1** (Dec 31, 2026): fixes of what the check of 0.8.0 on the laptop found; no
+migration.
+
+| Check | Result |
+|---|---|
+| `check:all`, 1 `release:check` | passed |
+| "Start with Windows" after a reinstall, on and off | the installer's own test passed (`release:check`); in the installed app: **not checked** |
+| 2, 3, 5 fresh account | not repeated since 0.8.0 |
+| 4 setup over 0.8.0 | **not checked**, waits for the short check on the laptop (`docs/CLEAN-PC.md`) |
+| 6 CHANGELOG | passed |
+| full `pnpm perf run` | **not run** |
+
 **0.8.0** (Dec 31, 2026): checked on the owner's laptop, which never had the app
 (`docs/CLEAN-PC.md`; Windows 11 25H2, UAC on, nothing ran elevated). The polish (P.1–P.8) and the
 new name; migrations 011–013.
@@ -287,6 +299,9 @@ to the dev `backups\` first.
 
 Results, by version:
 
+- **0.8.1** (Jan 1, 2027): Defender found nothing in copies of the installer and of
+  the files in it, outside the excluded folder. VirusTotal: not done. SHA-256:
+  `1a73caf8c12b5816f9136338a56d9e50a1c6e350da0d0f2bb1321113b89d29c6`.
 - **0.8.0** (Dec 31, 2026): Defender (signatures 1.469.53.0) found nothing in the
   installer, `hourprint.exe` and `native-host.exe`, scanned as copies outside
   the excluded project folder, with the cloud on. VirusTotal: **2 of 69**,

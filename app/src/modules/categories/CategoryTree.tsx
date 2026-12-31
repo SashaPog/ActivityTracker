@@ -79,7 +79,9 @@ function Row(props: {
   return (
     <li
       className="cats-row cats-node"
-      style={{ paddingLeft: `calc(${String(depth)} * var(--space-6))` }}
+      style={{
+        paddingLeft: `calc(var(--space-2) + ${String(depth)} * var(--space-6))`,
+      }}
       draggable
       onDragStart={(e) => {
         e.dataTransfer.setData(DRAGGED, String(id));

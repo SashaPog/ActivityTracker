@@ -28,4 +28,14 @@ Data folder: `%LOCALAPPDATA%\com.hourprint.app\` (`tracker.db`, `logs\`, `backup
 10. **Uninstall without the tick:** the data stays. **With the tick,** with the browser open: no data folder, no program folder, no Run value, no `com.hourprint.host` or `com.activitytracker.host` key in HKCU.
 11. **Antivirus:** nothing was reported in any step. If something is, write down the name, the file and the step, and ask the owner: only the owner allows a file, never Claude (Microsoft on VirusTotal took 0.8.0 for `Wacatac.B!ml`).
 
-At the end the owner brings `RESULTS.md` back; the results go into `docs/RELEASE.md`.
+## Short check of 0.8.1
+
+After the full check of 0.8.0 (Dec 31) only this is left. The same rules; the results go into `RESULTS-0.8.1.md`.
+
+1. Install 0.8.0, record a few minutes, then install 0.8.1 over it with the app running. Old rows unchanged, a file in `backups\`, "Start with Windows" still on, no `WARN` or `ERROR` in the log.
+2. Uninstall **without** the tick: the Run value is gone, the data stays, with an empty file `autostart-on` in the data folder. Install 0.8.1 again: "Start with Windows" is on, the file is gone.
+3. Turn "Start with Windows" off, uninstall without the tick, install again: it stays off.
+4. Dashboard, "Show seconds" off, total over a minute: a state of less than a minute shows its seconds, not "0 s".
+5. Uninstall with the tick: no data folder is left.
+
+At the end the owner brings the results back; the results go into `docs/RELEASE.md`.

@@ -2,6 +2,20 @@
 
 One entry per release (SPEC §10.1). Versions are `0.<phase>.<n>`.
 
+## 0.8.1 (2026-12-31)
+
+Small fixes from the check on another PC.
+
+After the update: click reload (↻) on "Hourprint" in `chrome://extensions`, in
+each browser profile. Coming from Activity Tracker (0.7.0 or older), do what
+0.8.0 says instead.
+
+- The dashboard shows "23 s" for a state of less than a minute, not "0 s".
+- "Start with Windows" comes back when the app is uninstalled without its data
+  and installed again.
+- Names of categories no longer break inside a word in the window's first size.
+- One warning still called the app by its old name.
+
 ## 0.8.0 (2026-12-31)
 
 **Activity Tracker is now called Hourprint,** with an icon of its own. The setup
