@@ -27,6 +27,7 @@ const MIGRATIONS: &[&str] = &[
     include_str!("migrations/010_kept_names.sql"),
     include_str!("migrations/011_drop_genres.sql"),
     include_str!("migrations/012_own_name.sql"),
+    include_str!("migrations/013_own_program.sql"),
 ];
 
 /// The schema version this build migrates to.
@@ -284,10 +285,11 @@ mod tests {
         assert_eq!(count(left), 0);
     }
 
-    /// Task P.4.3: the app's own row forgets the old name, not one set by hand.
+    /// Task P.4.3: the app's own row takes the new program and forgets the old
+    /// name, not one set by hand.
     #[test]
-    fn migration_012_forgets_the_old_name_of_the_app() {
-        let name_after = |before: &str| -> Option<String> {
+    fn migrations_012_and_013_rename_the_app_itself() {
+        let app_after = |name: &str| -> (String, Option<String>) {
             let mut conn = Connection::open_in_memory().expect("open");
             configure(&conn).expect("configure");
             for sql in &MIGRATIONS[..11] {
@@ -298,15 +300,18 @@ mod tests {
             conn.execute(
                 "INSERT INTO apps (exe_name, display_name, kind, first_seen_ms) \
                  VALUES ('activity-tracker.exe', ?1, 'app', 0)",
-                [before],
+                [name],
             )
             .expect("app");
             migrate(&mut conn).expect("migrate");
-            conn.query_row("SELECT display_name FROM apps", [], |r| r.get(0))
-                .expect("name")
+            conn.query_row("SELECT exe_name, display_name FROM apps", [], |r| {
+                Ok((r.get(0)?, r.get(1)?))
+            })
+            .expect("app")
         };
-        assert_eq!(name_after("Activity Tracker"), None);
-        assert_eq!(name_after("My tracker").as_deref(), Some("My tracker"));
+        let exe = "hourprint.exe".to_owned();
+        assert_eq!(app_after("Activity Tracker"), (exe.clone(), None));
+        assert_eq!(app_after("My tracker"), (exe, Some("My tracker".into())));
     }
 
     #[test]

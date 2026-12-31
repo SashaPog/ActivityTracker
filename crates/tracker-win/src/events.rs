@@ -44,7 +44,7 @@ use super::pump::pump_messages;
 use super::raw_input::{self, WM_REREGISTER_RAW_INPUT};
 
 /// Window class of the hidden events window.
-const CLASS_NAME: PCWSTR = w!("ActivityTrackerSystemEvents");
+const CLASS_NAME: PCWSTR = w!("HourprintSystemEvents");
 
 /// How long `WM_ENDSESSION` waits for the collector's flush. Windows shows
 /// "this app is preventing shutdown" after about 5 s.

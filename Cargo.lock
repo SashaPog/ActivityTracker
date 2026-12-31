@@ -3,36 +3,6 @@
 version = 4
 
 [[package]]
-name = "activity-tracker"
-version = "0.8.0"
-dependencies = [
- "jiff",
- "rusqlite",
- "serde",
- "serde_json",
- "tauri",
- "tauri-build",
- "tauri-plugin-autostart",
- "tauri-plugin-global-shortcut",
- "tauri-plugin-notification",
- "tauri-plugin-single-instance",
- "thiserror 2.0.23",
- "tracing",
- "tracing-subscriber",
- "tracker-base",
- "tracker-browser",
- "tracker-categories",
- "tracker-engine",
- "tracker-overlay",
- "tracker-reports",
- "tracker-signals",
- "tracker-stats",
- "tracker-store",
- "tracker-win",
- "ts-rs",
-]
-
-[[package]]
 name = "adler2"
 version = "2.0.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -1582,6 +1552,36 @@ name = "hex"
 version = "0.4.3"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "7f24254aa9a54b5c858eaee2f5bccdb46aaf0e486a595ed5fd8f86ba55232a70"
+
+[[package]]
+name = "hourprint"
+version = "0.8.0"
+dependencies = [
+ "jiff",
+ "rusqlite",
+ "serde",
+ "serde_json",
+ "tauri",
+ "tauri-build",
+ "tauri-plugin-autostart",
+ "tauri-plugin-global-shortcut",
+ "tauri-plugin-notification",
+ "tauri-plugin-single-instance",
+ "thiserror 2.0.23",
+ "tracing",
+ "tracing-subscriber",
+ "tracker-base",
+ "tracker-browser",
+ "tracker-categories",
+ "tracker-engine",
+ "tracker-overlay",
+ "tracker-reports",
+ "tracker-signals",
+ "tracker-stats",
+ "tracker-store",
+ "tracker-win",
+ "ts-rs",
+]
 
 [[package]]
 name = "html5ever"

@@ -44,7 +44,7 @@ Moving the mouse over the icon back and forth so starts one calculation, not twe
 Windows has a list in the registry of what to start when you log in. The app puts itself there with the addition `--minimized`:
 
 ```text
-activity-tracker.exe --minimized
+hourprint.exe --minimized
 ```
 
 With it, tracking starts but no window opens.

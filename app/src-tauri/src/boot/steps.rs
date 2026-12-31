@@ -20,6 +20,8 @@ pub struct Boot<'a> {
     dir: PathBuf,
     /// Whether the database existed before this start.
     had_database: bool,
+    /// Whether this start took the data over from the old folder.
+    took_over: bool,
     version: String,
 }
 
@@ -30,12 +32,17 @@ impl Boot<'_> {
 }
 
 /// The steps of the start, in order.
-pub(super) fn steps<'a>() -> [Step<Boot<'a>>; 11] {
+pub(super) fn steps<'a>() -> [Step<Boot<'a>>; 12] {
     use Action::{Do, Try};
     [
         Step {
             name: "data folder",
             action: Try(data_folder),
+        },
+        // Before the log, which is taken over too.
+        Step {
+            name: "old folder",
+            action: Try(old_folder),
         },
         Step {
             name: "logging",
@@ -90,6 +97,7 @@ pub fn start(app: &mut App, flavour: Flavour) -> Result<(), Box<dyn std::error::
         flavour,
         dir: PathBuf::new(),
         had_database: false,
+        took_over: false,
     };
     let Err(failed) = run_all(&steps(), &mut boot) else {
         return Ok(());
@@ -107,8 +115,26 @@ fn data_folder(b: &mut Boot) -> StepResult {
     Ok(())
 }
 
+/// The data of Activity Tracker, as the app was called (SPEC §10.1).
+fn old_folder(b: &mut Boot) -> StepResult {
+    let new = &b.app.config().identifier;
+    let Some(old) = tracker_base::flavour::old_name(new) else {
+        return Ok(());
+    };
+    let running = tracker_win::instance_running(&old);
+    b.took_over = crate::old_folder::take_over(&b.dir.with_file_name(&old), &b.dir, running)
+        .map_err(|e| {
+            let e = tracker_base::Error::Invariant(e.to_string());
+            Failure::Database(startup::Step::TakeOver, e.into())
+        })?;
+    Ok(())
+}
+
 fn logging(b: &mut Boot) {
     init_logging(&b.dir);
+    if b.took_over {
+        tracing::info!("data taken over from the old folder");
+    }
     tracing::info!(flavour = ?b.flavour, "flavour");
     b.app.manage(b.flavour);
 }

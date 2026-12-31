@@ -27,11 +27,9 @@
   const LARGE_SHARE = 0.3;
   const LARGE_PX = 400_000;
 
-  const scope = /** @type {{ activityTrackerVideoStop?: () => void }} */ (
-    globalThis
-  );
-  scope.activityTrackerVideoStop?.();
-  scope.activityTrackerVideoStop = stop;
+  const scope = /** @type {{ hourprintVideoStop?: () => void }} */ (globalThis);
+  scope.hourprintVideoStop?.();
+  scope.hourprintVideoStop = stop;
 
   let reported = false;
   /** @type {ReturnType<typeof setInterval> | undefined} */

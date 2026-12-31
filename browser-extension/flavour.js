@@ -3,6 +3,6 @@
 // the prod one; `pnpm ext:dev` writes the dev copy with the dev host name.
 
 /** Native Messaging host name. */
-export const HOST_NAME = "com.activitytracker.host";
+export const HOST_NAME = "com.hourprint.host";
 /** "prod" or "dev". */
 export const FLAVOUR = "prod";

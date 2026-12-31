@@ -102,7 +102,7 @@ mod tests {
 
     #[test]
     fn value_round_trips() {
-        let key = format!(r"Software\ActivityTrackerTest\reg-{}", std::process::id());
+        let key = format!(r"Software\HourprintTest\reg-{}", std::process::id());
         assert_eq!(get_default_value(&key), None);
         set_default_value(&key, r"C:\Users\x\AppData\Local\é\native-host.json").unwrap();
         assert_eq!(
@@ -114,6 +114,6 @@ mod tests {
         delete_key(&key).unwrap();
         assert_eq!(get_default_value(&key), None);
         delete_key(&key).unwrap();
-        let _ = delete_key(r"Software\ActivityTrackerTest");
+        let _ = delete_key(r"Software\HourprintTest");
     }
 }

@@ -8,7 +8,7 @@ Connection setup: `journal_mode=WAL`, `synchronous=NORMAL`, `foreign_keys=ON`, `
 
 Migrations: `PRAGMA user_version`, embedded SQL files run in order inside a transaction.
 
-Times are UTC epoch **milliseconds** (`INTEGER`). The database file is `%LOCALAPPDATA%\com.activitytracker.app\tracker.db` (Tauri `app_local_data_dir`; dev: `com.activitytracker.app.dev`, §0). Backups: §5.4.
+Times are UTC epoch **milliseconds** (`INTEGER`). The database file is `%LOCALAPPDATA%\com.hourprint.app\tracker.db` (Tauri `app_local_data_dir`; dev: `com.hourprint.app.dev`, §0). Backups: §5.4.
 
 ```sql
 -- Dictionary tables (dedupe repeated strings)
@@ -105,7 +105,7 @@ CREATE TABLE settings (key TEXT PRIMARY KEY, value TEXT NOT NULL);   -- JSON val
 
 Migration 011 (P.6): drops the table `genres` and the column `urls.genre_id` of migration 006, and every rule and undo step that names a genre (§7.6). The CHECK of `category_rules` below still allows `genre`; no rule uses it. Migration 008 had already deleted the seeded genre rule.
 
-Migration 012 (P.4.3): the row of the app itself forgets the name "Activity Tracker", so that it takes "Hourprint" from the program; a name set by hand stays.
+Migration 012 (P.4.3): the row of the app itself forgets the name "Activity Tracker", so that it takes "Hourprint" from the program; a name set by hand stays. Migration 013: the same row, and rules for it, go from `activity-tracker.exe` to `hourprint.exe`.
 
 Migration 007 (category colors): the seeded categories take colors clear of the state colors (Active, Passive, AFK, away); a color the user changed is kept.
 

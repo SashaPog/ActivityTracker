@@ -10,7 +10,7 @@ output(
     "test",
     "--quiet",
     "-p",
-    "activity-tracker",
+    "hourprint",
     "--lib",
     "--",
     "ts_types",

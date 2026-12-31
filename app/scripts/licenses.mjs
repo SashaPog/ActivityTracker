@@ -24,7 +24,7 @@ const app = resolve(import.meta.dirname, "..");
 const root = resolve(app, "..");
 export const NOTICES = join(app, "THIRD-PARTY-NOTICES.txt");
 const CRATES = ["app/src-tauri", "native-host"];
-const OWN = /^(activity-tracker|native-host|tracker-[a-z]+)$/;
+const OWN = /^(hourprint|native-host|tracker-[a-z]+)$/;
 const TARGET = "x86_64-pc-windows-msvc";
 const RULE = "=".repeat(78);
 const LISTED = "Components:";
@@ -282,7 +282,7 @@ function shipped(edges) {
     "cargo",
     [
       `tree --locked -e ${edges} --prefix none`,
-      `--target ${TARGET} -p activity-tracker -p native-host`,
+      `--target ${TARGET} -p hourprint -p native-host`,
     ],
     root,
   );

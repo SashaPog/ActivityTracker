@@ -35,12 +35,12 @@ const plugins = join(
   "Plugins",
   "x86-unicode",
 );
-const key = "Software\\ActivityTrackerHookTest";
+const key = "Software\\HourprintHookTest";
 const value = "Hourprint";
 /** The name up to 0.7.0, another program to Windows. */
 const oldName = "Activity Tracker";
 /** Stands for the app's data folder in `%LOCALAPPDATA%`. */
-const bundleId = "com.activitytracker.hooktest";
+const bundleId = "com.hourprint.hooktest";
 const installDir = "C:\\hook test";
 
 /**
@@ -56,12 +56,12 @@ const harness = (
 !addplugindir "${plugins}"
 !include LogicLib.nsh
 !define PRODUCTNAME "${value}"
-!define MAINBINARYNAME "activity-tracker"
+!define MAINBINARYNAME "hourprint"
 !define BUNDLEID "${bundleId}"
 !define AUTOSTART_KEY "${key}"
 !define HOST_ROOT "${key}"
 !define WINDOWSUNINSTKEY "${key}\\Uninstall"
-!define MANUKEY "${key}\\Maker"
+!define OLD_MANUKEY "${key}\\Maker"
 !include "${hooks}"
 !insertmacro NSIS_HOOK_PREFINISHPAGE
 OutFile "${exe}"
@@ -165,7 +165,7 @@ export function problems() {
     startHost();
     spawnSync(exe);
     const [off, on, hosts, renamed] = readFileSync(result, "utf8").split("\n");
-    const expected = `${installDir}\\activity-tracker.exe --minimized`;
+    const expected = `${installDir}\\hourprint.exe --minimized`;
     const found = [];
     if (off !== "") found.push("autostart off: an upgrade turned it on");
     if (on !== expected) {

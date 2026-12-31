@@ -209,7 +209,7 @@ pub mod tests {
     }
 
     fn temp_dir(tag: &str) -> PathBuf {
-        let name = format!("activity-tracker-shell-{tag}-{}", std::process::id());
+        let name = format!("hourprint-shell-{tag}-{}", std::process::id());
         let dir = std::env::temp_dir().join(name);
         let _ = std::fs::remove_dir_all(&dir);
         std::fs::create_dir_all(&dir).expect("mkdir");

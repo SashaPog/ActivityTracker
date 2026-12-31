@@ -2,10 +2,7 @@ use super::*;
 use std::sync::Arc;
 
 fn test_pipe_name(tag: &str) -> String {
-    format!(
-        r"\\.\pipe\activity-tracker-test-{tag}-{}",
-        std::process::id()
-    )
+    format!(r"\\.\pipe\hourprint-test-{tag}-{}", std::process::id())
 }
 
 /// Tries until the server has created the pipe.

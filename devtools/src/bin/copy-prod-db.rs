@@ -23,7 +23,7 @@ fn main() -> ExitCode {
             if let Some(b) = report.dev_backup {
                 println!("The previous dev DB is backed up at {}", b.display());
             }
-            let prod = devtools::data_dir(&local, Flavour::Prod);
+            let prod = devtools::prod_dir(&local);
             println!("Prod ({}) was only read.", prod.display());
             ExitCode::SUCCESS
         }

@@ -47,7 +47,7 @@ Windows Settings → Apps → Hourprint → Uninstall. Your data is kept unless 
 
 - **Does it record what I type?** No. It sees only that a key was pressed, never which one.
 - **Does it take screenshots?** No.
-- **Where is my data?** In `%LOCALAPPDATA%\com.activitytracker.app\`. Paste that into the address bar of Explorer.
+- **Where is my data?** In `%LOCALAPPDATA%\com.hourprint.app\`. Paste that into the address bar of Explorer.
 - **How do I stop it for a while?** Right-click the icon in the tray → Pause, or Private mode.
 - **An antivirus complains.** It may not know the program, as it is new and not signed. Please [tell us](https://github.com/SashaPog/ActivityTracker/issues) which antivirus and what it said.
 

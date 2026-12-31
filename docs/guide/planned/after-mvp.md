@@ -23,7 +23,7 @@ Nothing on this page is built yet. It repeats what the spec and the task list sa
 
 | Wish | Example | Task |
 | --- | --- | --- |
-| **Projects** | The title "main.rs - activity-tracker" says which project it is | 8.4 |
+| **Projects** | The title "main.rs - hourprint" says which project it is | 8.4 |
 | **Steam and Spotify** | The name of the game, the title of the song. Read on this PC, without network | 8.5 |
 | **Background analytics** | "While you play CS2, you mostly watch YouTube" | 8.9 |
 | **Firefox** | Sites there, too, with an extension for it | 8.11 |

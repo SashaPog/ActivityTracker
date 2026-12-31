@@ -99,7 +99,7 @@ const extension = join(root, "browser-extension");
 const files = readdirSync(extension, { recursive: true, withFileTypes: true })
   .filter((f) => f.isFile())
   .map((f) => join(f.parentPath, f.name));
-const programs = sourceOnly ? [] : ["activity-tracker.exe", "native-host.exe"];
+const programs = sourceOnly ? [] : ["hourprint.exe", "native-host.exe"];
 for (const exe of programs) {
   const path = join(release, exe);
   if (existsSync(path)) files.push(path);

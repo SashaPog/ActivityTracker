@@ -15,7 +15,7 @@ Copy the data to the dev app. It must not be running:
 pnpm db:copy-prod
 ```
 
-Open `%LOCALAPPDATA%\com.activitytracker.app.dev\tracker.db` with any program for SQLite files and ask, here for one hour:
+Open `%LOCALAPPDATA%\com.hourprint.app.dev\tracker.db` with any program for SQLite files and ask, here for one hour:
 
 ```sql
 SELECT s.id,

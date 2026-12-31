@@ -7,7 +7,7 @@ use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 use crate::autostart::MINIMIZED_ARG;
 
 /// The times of the earlier restarts, handed from a process to the next.
-const HISTORY_ENV: &str = "ACTIVITY_TRACKER_RESTARTS";
+const HISTORY_ENV: &str = "HOURPRINT_RESTARTS";
 const WINDOW_S: u64 = 600;
 /// At most this many restarts within the window, so a panic at every start
 /// does not go round for ever.

@@ -14,7 +14,7 @@ use std::path::{Path, PathBuf};
 use serde::Serialize;
 
 use tracker_base::browsers::{BROWSERS, Browser};
-use tracker_base::flavour::Flavour;
+use tracker_base::flavour::{Flavour, old_name};
 
 /// The manifest file in the data dir.
 pub const MANIFEST_FILE: &str = "native-host.json";
@@ -34,6 +34,19 @@ pub fn registry_keys(flavour: Flavour) -> Vec<String> {
     let mut seen = std::collections::HashSet::new();
     keys.retain(|k| seen.insert(k.clone()));
     keys
+}
+
+/// The keys the app wrote up to 0.7.0, under its old name. Their manifest is
+/// gone with the old data folder.
+fn delete_old_keys(keys: &mut impl KeyStore, flavour: Flavour) -> std::io::Result<()> {
+    let host = flavour.host_name();
+    let Some(old) = old_name(host) else {
+        return Ok(());
+    };
+    for key in registry_keys(flavour) {
+        keys.delete(&key.replace(host, &old))?;
+    }
+    Ok(())
 }
 
 #[derive(Serialize)]
@@ -178,6 +191,7 @@ pub fn register_with(
     if std::fs::read_to_string(&manifest).ok().as_deref() != Some(json.as_str()) {
         std::fs::write(&manifest, json).map_err(io("writing the manifest"))?;
     }
+    delete_old_keys(keys, flavour).map_err(io("removing the old registry keys"))?;
     let value = manifest.to_string_lossy();
     for key in registry_keys(flavour) {
         if keys.get(&key).as_deref() != Some(&*value) {
@@ -208,6 +222,7 @@ pub fn unregister_with(
     data_dir: &Path,
 ) -> Result<(), RegisterError> {
     let io = |what| move |source| RegisterError::Io { what, source };
+    delete_old_keys(keys, flavour).map_err(io("removing the old registry keys"))?;
     for key in registry_keys(flavour) {
         keys.delete(&key).map_err(io("removing the registry key"))?;
     }
@@ -241,7 +256,7 @@ mod tests {
     fn manifest_names_the_flavours_host_and_extension() {
         let json = manifest_json(Flavour::Dev, Path::new(r"C:\data\native-host\h.exe"));
         let v: serde_json::Value = serde_json::from_str(&json).unwrap();
-        assert_eq!(v["name"], "com.activitytracker.host.dev");
+        assert_eq!(v["name"], "com.hourprint.host.dev");
         assert_eq!(v["type"], "stdio");
         assert_eq!(v["path"], r"C:\data\native-host\h.exe");
         assert_eq!(
@@ -250,7 +265,7 @@ mod tests {
         );
         let prod: serde_json::Value =
             serde_json::from_str(&manifest_json(Flavour::Prod, Path::new("x"))).unwrap();
-        assert_eq!(prod["name"], "com.activitytracker.host");
+        assert_eq!(prod["name"], "com.hourprint.host");
     }
 
     /// The uninstaller has a list of its own (NSIS can't read this one).
@@ -274,12 +289,12 @@ mod tests {
         let keys = registry_keys(Flavour::Prod);
         assert_eq!(keys.len(), BROWSERS.len() - 1, "Opera shares Chrome's key");
         assert!(keys.contains(
-            &r"Software\Google\Chrome\NativeMessagingHosts\com.activitytracker.host".to_owned()
+            &r"Software\Google\Chrome\NativeMessagingHosts\com.hourprint.host".to_owned()
         ));
         assert!(
             registry_keys(Flavour::Dev)
                 .iter()
-                .all(|k| k.ends_with(r"\com.activitytracker.host.dev"))
+                .all(|k| k.ends_with(r"\com.hourprint.host.dev"))
         );
     }
 
@@ -341,6 +356,21 @@ mod tests {
         // Again: nothing changes.
         let again = register_with(&mut keys, Flavour::Dev, &dir, &src).unwrap();
         assert_eq!(again, done);
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn registering_removes_the_keys_of_the_old_name() {
+        let (dir, src) = folder("old-name");
+        let mut keys = Fake::default();
+        let old = r"Software\Chromium\NativeMessagingHosts\com.activitytracker.host";
+        let old_dev = format!("{old}.dev");
+        for key in [old.to_owned(), old_dev.clone()] {
+            keys.keys.insert(key, "old".into());
+        }
+        register_with(&mut keys, Flavour::Prod, &dir, &src).unwrap();
+        assert!(!keys.keys.contains_key(old));
+        assert!(keys.keys.contains_key(&old_dev), "the other flavour's");
         let _ = std::fs::remove_dir_all(&dir);
     }
 

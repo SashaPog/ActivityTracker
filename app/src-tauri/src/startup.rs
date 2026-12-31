@@ -20,6 +20,8 @@ pub fn error_box(text: &str) {
 /// The step that failed.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Step {
+    /// The data of the app under its old name.
+    TakeOver,
     Backup,
     Open,
 }
@@ -45,6 +47,12 @@ fn message(step: Step, e: &StoreError, data_dir: &Path) -> String {
         );
     }
     match step {
+        Step::TakeOver => format!(
+            "Hourprint is the new name of Activity Tracker. Its data could not be moved to the \
+             new folder, so the app did not start; nothing is lost.\n\n\
+             Quit Activity Tracker from the tray, or restart the PC, then start Hourprint \
+             again.\n\nNew folder: {dir}\n\n{e}"
+        ),
         Step::Backup => format!(
             "Could not back up the database before upgrading, so the app did not start and \
              nothing was changed.\n\nFolder: {dir}\n\n{e}"
@@ -69,10 +77,8 @@ mod tests {
     use super::*;
 
     fn temp_db(tag: &str) -> std::path::PathBuf {
-        let dir = std::env::temp_dir().join(format!(
-            "activity-tracker-startup-{tag}-{}",
-            std::process::id()
-        ));
+        let dir =
+            std::env::temp_dir().join(format!("hourprint-startup-{tag}-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&dir);
         std::fs::create_dir_all(&dir).expect("mkdir");
         dir.join(tracker_store::DB_FILE)

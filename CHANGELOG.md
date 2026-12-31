@@ -5,8 +5,9 @@ One entry per release (SPEC §10.1). Versions are `0.<phase>.<n>`.
 ## Unreleased
 
 **Activity Tracker is now called Hourprint,** with an icon of its own. The setup
-removes the old program and keeps your data and "Start with Windows". The folder
-of the extension has moved with it, so after the update remove "Activity
+removes the old program and keeps "Start with Windows"; the first start moves
+your data to its new folder, `%LOCALAPPDATA%\com.hourprint.app`. The folder of
+the extension has moved too, so after the update remove "Activity
 Tracker" on the extensions page of each browser profile and load the extension
 again (Settings → Tracking shows how).
 

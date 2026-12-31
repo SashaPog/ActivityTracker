@@ -16,7 +16,7 @@ flowchart LR
   subgraph Browser
     EXT["Extension"]
   end
-  subgraph App["activity-tracker.exe"]
+  subgraph App["hourprint.exe"]
     SRC["Sources<br/>look once a second"]
     COL["Collector<br/>decides and merges"]
     STAT["Statistics"]
@@ -41,7 +41,7 @@ Read it from left to right:
 
 | Program | Runs | Job |
 | --- | --- | --- |
-| `activity-tracker.exe` | From log-in to log-off, in the tray | Everything above |
+| `hourprint.exe` | From log-in to log-off, in the tray | Everything above |
 | `native-host.exe` | Started by the browser, ends with it | Passes messages between the extension and the app |
 
 ```admonish question title="Why a second program?"

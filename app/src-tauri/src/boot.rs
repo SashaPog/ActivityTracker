@@ -152,6 +152,7 @@ mod tests {
             names,
             [
                 "data folder",
+                "old folder",
                 "logging",
                 "backup",
                 "database",

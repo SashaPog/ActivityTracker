@@ -29,7 +29,7 @@ You install 0.5.1 and start it.
 2. The copy is written:
 
    ```text
-   %LOCALAPPDATA%\com.activitytracker.app\
+   %LOCALAPPDATA%\com.hourprint.app\
    ├─ tracker.db
    └─ backups\
       ├─ tracker-0.4.1-20261130-071502.db

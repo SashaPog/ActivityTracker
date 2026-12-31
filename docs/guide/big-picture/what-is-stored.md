@@ -57,7 +57,7 @@ The same title comes back hundreds of times. Stored once, it costs a few bytes p
 
 ## Where the file is
 
-`%LOCALAPPDATA%\com.activitytracker.app\tracker.db`, with `.dev` at the end of the folder's name for the dev version. The folder `backups\` beside it gets a copy before each upgrade.
+`%LOCALAPPDATA%\com.hourprint.app\tracker.db`, with `.dev` at the end of the folder's name for the dev version. The folder `backups\` beside it gets a copy before each upgrade.
 
 ```admonish warning title="Watch out"
 Next to the file there are `tracker.db-wal` and `tracker.db-shm`. They belong to it and hold the newest data while the app runs. Never copy or delete only one of the three.

@@ -1,7 +1,7 @@
 # Release steps
 
-Prod is the installed app used daily (identifier `com.activitytracker.app`);
-dev is `pnpm tauri dev` (`com.activitytracker.app.dev`). See SPEC §0 and
+Prod is the installed app used daily (identifier `com.hourprint.app`);
+dev is `pnpm tauri dev` (`com.hourprint.app.dev`). See SPEC §0 and
 §10.1. A prod release is cut at the end of each phase.
 
 **Every release must be shareable:** it may be given to anyone at any time,
@@ -35,7 +35,7 @@ and others already run older ones. So step 6 below is part of every release.
    use the installers from there.
 9. Install: run the setup exe (per-user, no admin). The app's first start
    on the new version backs up the database to
-   `%LOCALAPPDATA%\com.activitytracker.app\backups\` before migrating.
+   `%LOCALAPPDATA%\com.hourprint.app\backups\` before migrating.
 
 ## Shareable release (every release)
 
@@ -180,7 +180,7 @@ was rebuilt from the tag `v0.4.1`.
 
 Run the new setup exe over the installed app. Quit the app from the tray
 first, or let the installer close it. Data stays in
-`%LOCALAPPDATA%\com.activitytracker.app\`.
+`%LOCALAPPDATA%\com.hourprint.app\`.
 
 ## Browser extension (prod, since 0.4.0)
 
@@ -240,11 +240,14 @@ its tracker is not running, without errors in `chrome://extensions`.
 Migrations are forward-only, so an older version cannot open a newer DB.
 
 1. Quit the app (tray → Quit).
-2. In `%LOCALAPPDATA%\com.activitytracker.app\`, move `tracker.db`,
+2. In `%LOCALAPPDATA%\com.hourprint.app\`, move `tracker.db`,
    `tracker.db-wal` and `tracker.db-shm` aside.
 3. Copy the backup you want from `backups\` to `tracker.db`. The name says
    the version that last wrote it: `tracker-<version>-<UTC time>.db`.
 4. Install that version (or a later one) and start it.
+
+Up to 0.7.0 the app was called Activity Tracker and its folder was
+`com.activitytracker.app`: for one of those versions, copy the backup there.
 
 Time tracked after the backup was made is not in it.
 

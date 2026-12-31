@@ -30,7 +30,7 @@ const TOOLS = [
   "measure-prepare",
   "measure-sources",
 ];
-const APP = "activity-tracker";
+const APP = "hourprint";
 const ROUNDS = 3;
 const WARM_UP_MS = 15_000;
 const MEASURE_MS = 30_000;

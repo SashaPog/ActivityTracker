@@ -256,10 +256,7 @@ mod tests {
     use crate::protocol::TrackingStatus;
 
     fn pipe_name(tag: &str) -> String {
-        format!(
-            r"\\.\pipe\activity-tracker-test-{tag}-{}",
-            std::process::id()
-        )
+        format!(r"\\.\pipe\hourprint-test-{tag}-{}", std::process::id())
     }
 
     fn hub() -> Arc<BrowserHub> {

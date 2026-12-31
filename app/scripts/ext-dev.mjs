@@ -16,7 +16,7 @@ import { join, resolve } from "node:path";
 
 const DEV_KEY =
   "MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEAoxXC9hOfuuawqj1U9oLKsb0l7NJIQPTSvPa7nannCAVbCcnW5j59yi3Si9H8eSf2sDXkWIep7p9iiejA8rAh6n8FCCX1TRiSO5nYCSybFDPnwweYqPj6XSXODSUFf1MzUFBdmRCdk2yh++IhK1bbAwLrDJeK1M9uhkwi+tiBR+T8lAyUyiWMCBWIp4oPoYwOzKOBzRb54EBa+eTS7gxuid5tmkgj+s9shjZbidzPGdVAuC47m3SmjEiFi6v5L7QbykSFsLv3TmKy/Mp+YtXJl9lECWm8K/+etdB6so0A0JObHFYiROJ5S10Nf7D+8cy/pDRsX6fNQbNSGJSvX1UQQwIDAQAB";
-const DEV_HOST = "com.activitytracker.host.dev";
+const DEV_HOST = "com.hourprint.host.dev";
 
 const root = resolve(import.meta.dirname, "..", "..");
 const src = join(root, "browser-extension");

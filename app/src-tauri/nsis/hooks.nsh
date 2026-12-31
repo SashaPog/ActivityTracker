@@ -32,9 +32,13 @@ Var AutostartBefore
 
 ; Up to 0.7.0 the app was called Activity Tracker, which to Windows is another
 ; program (task P.4.3). It is taken away before the new one is installed: its
-; own uninstaller runs silently, which closes the app and keeps the data (the
-; folder and its name stay the same). "Start with Windows" is taken over.
+; own uninstaller runs silently, which closes the app and keeps the data; the
+; new app takes that over on its first start (`old_folder.rs`). "Start with
+; Windows" is taken over here.
 !define OLD_NAME "Activity Tracker"
+!ifndef OLD_MANUKEY
+  !define OLD_MANUKEY "Software\activitytracker"
+!endif
 
 !macro NSIS_HOOK_PREINSTALL
   Push $R0
@@ -60,7 +64,8 @@ Var AutostartBefore
       RMDir "$R0"
     ${EndIf}
     DeleteRegKey HKCU "${WINDOWSUNINSTKEY}\${OLD_NAME}"
-    DeleteRegKey HKCU "${MANUKEY}\${OLD_NAME}"
+    DeleteRegKey HKCU "${OLD_MANUKEY}\${OLD_NAME}"
+    DeleteRegKey /ifempty HKCU "${OLD_MANUKEY}"
   ${EndIf}
   Pop $R1
   Pop $R0
@@ -75,7 +80,7 @@ Var AutostartBefore
 !ifndef HOST_ROOT
   !define HOST_ROOT "Software"
 !endif
-!define HOST_NAME "com.activitytracker.host"
+!define HOST_NAME "com.hourprint.host"
 
 !macro NSIS_HOOK_PREUNINSTALL
   DeleteRegKey HKCU "${HOST_ROOT}\Google\Chrome\NativeMessagingHosts\${HOST_NAME}"

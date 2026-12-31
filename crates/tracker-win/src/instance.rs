@@ -30,6 +30,6 @@ mod tests {
 
     #[test]
     fn a_made_up_identifier_is_not_running() {
-        assert!(!instance_running("com.activitytracker.test.not-running"));
+        assert!(!instance_running("com.hourprint.test.not-running"));
     }
 }

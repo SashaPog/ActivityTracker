@@ -105,10 +105,7 @@ fn start_relay(name: &str) -> Relay {
 
 #[test]
 fn relays_frames_both_ways_and_ends_with_stdin() {
-    let name = format!(
-        r"\\.\pipe\activity-tracker-test-relay-{}",
-        std::process::id()
-    );
+    let name = format!(r"\\.\pipe\hourprint-test-relay-{}", std::process::id());
     let sid = current_user_sid().unwrap();
     let mut listener = PipeListener::new(&name, &sid);
     let (got_tx, got_rx) = channel();
@@ -145,10 +142,7 @@ fn relays_frames_both_ways_and_ends_with_stdin() {
 
 #[test]
 fn drops_frames_while_the_app_is_missing_and_connects_later() {
-    let name = format!(
-        r"\\.\pipe\activity-tracker-test-late-{}",
-        std::process::id()
-    );
+    let name = format!(r"\\.\pipe\hourprint-test-late-{}", std::process::id());
     let relay = start_relay(&name);
     let (stdin, stdout) = (relay.stdin, relay.stdout);
     // Nobody listens yet: this frame is dropped.
@@ -181,7 +175,7 @@ fn drops_frames_while_the_app_is_missing_and_connects_later() {
 
 #[test]
 fn oversize_stdin_frame_ends_the_relay() {
-    let name = format!(r"\\.\pipe\activity-tracker-test-big-{}", std::process::id());
+    let name = format!(r"\\.\pipe\hourprint-test-big-{}", std::process::id());
     let relay = start_relay(&name);
     let mut bad = Vec::new();
     bad.extend_from_slice(&(2u32 * 1024 * 1024).to_le_bytes());

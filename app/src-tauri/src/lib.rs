@@ -12,6 +12,7 @@ mod handler;
 mod live;
 mod lock;
 mod modules;
+mod old_folder;
 mod overlay;
 mod quick;
 mod report_notice;

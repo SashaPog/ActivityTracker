@@ -4,7 +4,7 @@ How the code works today, after the refactor (R.19.3). Intended behavior is in [
 
 ## 1. Overview
 
-One Windows process (`activity-tracker.exe`) samples what is in front once a second, turns the samples into time segments, stores them in SQLite, and shows them in a WebView dashboard, a tray tooltip and an overlay. Browsers start a second, tiny process (`native-host.exe`) that relays messages from the extension.
+One Windows process (`hourprint.exe`) samples what is in front once a second, turns the samples into time segments, stores them in SQLite, and shows them in a WebView dashboard, a tray tooltip and an overlay. Browsers start a second, tiny process (`native-host.exe`) that relays messages from the extension.
 
 ```mermaid
 flowchart LR
@@ -15,7 +15,7 @@ flowchart LR
   BG <-- "Native Messaging (stdio)" --> NH[native-host.exe]
   NH <-- "named pipe, per user" --> PS
 
-  subgraph App["activity-tracker.exe"]
+  subgraph App["hourprint.exe"]
     subgraph Sources
       S[tracker-sampler<br/>1 Hz]
       E[tracker-system-events<br/>hidden window, Raw Input]

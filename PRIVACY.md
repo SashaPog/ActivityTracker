@@ -18,7 +18,7 @@ The extension itself keeps only how its popup looks (light or dark) and what it 
 
 ## What the app records
 
-In a database on your PC, `%LOCALAPPDATA%\com.activitytracker.app\`:
+In a database on your PC, `%LOCALAPPDATA%\com.hourprint.app\`:
 
 - which program was in front and when, with the title of its window;
 - with the extension, the site, the address and the title of the page. Most of what follows a `?` in an address is cut off, except what names the page, such as the video on YouTube or the words of a search;

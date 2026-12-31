@@ -138,7 +138,7 @@ function browserStatus(state: State) {
       host_registered: true,
     })),
     register_error: null,
-    extension_dir: "C:\\Users\\Sample\\AppData\\Local\\ActivityTracker\\ext",
+    extension_dir: "C:\\Users\\Sample\\AppData\\Local\\Hourprint\\ext",
   };
 }
 
@@ -164,7 +164,7 @@ export const settingsCommands = {
   autostart_get: () => ({ available: true, enabled: true }),
   autostart_set: () => undefined,
   data_info: () => ({
-    db_path: "C:\\Users\\Sample\\AppData\\Local\\ActivityTracker\\data.db",
+    db_path: "C:\\Users\\Sample\\AppData\\Local\\Hourprint\\data.db",
     db_bytes: 48_500_000,
     version: "0.7.0",
   }),

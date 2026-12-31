@@ -49,10 +49,10 @@ extension (service worker) ⇄ stdio ⇄ native-host.exe ⇄ named pipe ⇄ app 
 
   | | prod | dev |
   | --- | --- | --- |
-  | Host name | `com.activitytracker.host` | `com.activitytracker.host.dev` |
-  | Named pipe | `\\.\pipe\activity-tracker-<user SID>` | `\\.\pipe\activity-tracker-dev-<user SID>` |
+  | Host name | `com.hourprint.host` | `com.hourprint.host.dev` |
+  | Named pipe | `\\.\pipe\hourprint-<user SID>` | `\\.\pipe\hourprint-dev-<user SID>` |
   | Extension | `browser-extension/` with the prod `key` | generated copy `browser-extension-dev/` with the dev `key`, name suffixed "DEV" |
-  | Data dir (host manifest, DB, logs) | `%LOCALAPPDATA%\com.activitytracker.app\` | `%LOCALAPPDATA%\com.activitytracker.app.dev\` |
+  | Data dir (host manifest, DB, logs) | `%LOCALAPPDATA%\com.hourprint.app\` | `%LOCALAPPDATA%\com.hourprint.app.dev\` |
 
 - **Host manifest** at `<data dir>\native-host.json`:
   `{ "name", "description", "path": "<abs path to native-host.exe>", "type": "stdio", "allowed_origins": ["chrome-extension://<ID of this flavour>/"] }`.

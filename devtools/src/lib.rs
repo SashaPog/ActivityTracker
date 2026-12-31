@@ -12,7 +12,7 @@ use std::path::{Path, PathBuf};
 
 use jiff::Timestamp;
 use tracker_base::error::Error;
-use tracker_base::flavour::Flavour;
+use tracker_base::flavour::{Flavour, old_name};
 use tracker_store::DB_FILE;
 use tracker_store::Result;
 use tracker_store::backup::{BACKUP_DIR, KEEP_BACKUPS, backup_name, backup_to, prune};
@@ -21,6 +21,16 @@ use tracker_store::backup::{BACKUP_DIR, KEEP_BACKUPS, backup_name, backup_to, pr
 /// `app_local_data_dir`).
 pub fn data_dir(local_app_data: &Path, flavour: Flavour) -> PathBuf {
     local_app_data.join(flavour.identifier())
+}
+
+/// Where the prod DB is: in the old folder until prod is updated to 0.8.0.
+pub fn prod_dir(local_app_data: &Path) -> PathBuf {
+    let new = data_dir(local_app_data, Flavour::Prod);
+    let old = old_name(Flavour::Prod.identifier()).map(|n| local_app_data.join(n));
+    match old {
+        Some(old) if !new.join(DB_FILE).exists() && old.join(DB_FILE).exists() => old,
+        _ => new,
+    }
 }
 
 /// What [`copy_prod_to_dev`] did.
@@ -35,7 +45,7 @@ pub struct CopyReport {
 /// gives a consistent copy while prod runs); the old dev DB is backed up
 /// first. The caller makes sure the dev app is not running.
 pub fn copy_prod_to_dev(local_app_data: &Path, now: Timestamp) -> Result<CopyReport> {
-    let prod_db = data_dir(local_app_data, Flavour::Prod).join(DB_FILE);
+    let prod_db = prod_dir(local_app_data).join(DB_FILE);
     if !prod_db.exists() {
         return Err(Error::NotFound("prod database (is the prod data dir there?)").into());
     }

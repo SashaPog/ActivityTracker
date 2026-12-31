@@ -44,7 +44,7 @@ The first start compiles a few hundred packages and takes minutes. Later ones ta
 | | prod | dev |
 | --- | --- | --- |
 | What it is | The installed app | What `pnpm tauri dev` starts |
-| Data folder in `%LOCALAPPDATA%` | `com.activitytracker.app` | `com.activitytracker.app.dev` |
+| Data folder in `%LOCALAPPDATA%` | `com.hourprint.app` | `com.hourprint.app.dev` |
 | Tray icon | Normal | Orange |
 
 Both can run at the same time.

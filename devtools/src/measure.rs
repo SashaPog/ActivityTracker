@@ -262,7 +262,7 @@ pub fn measure(conn: &mut Connection) -> Result<Times> {
 /// A fresh folder for the copy, removed by the caller.
 pub fn temp_dir() -> Result<std::path::PathBuf> {
     let dir = std::env::temp_dir().join(format!(
-        "activity-tracker-measure-{}-{}",
+        "hourprint-measure-{}-{}",
         std::process::id(),
         Timestamp::now().as_millisecond()
     ));
