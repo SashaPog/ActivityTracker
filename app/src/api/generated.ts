@@ -947,6 +947,7 @@ export type Settings = {
 "ui.layout": string,
 "ui.calm": boolean,
 "ui.motion": string,
+"ui.theme": string,
 "ui.time_format": string,
 "ui.open_kind": string,
 "ui.block_levels": { [name: string]: string },

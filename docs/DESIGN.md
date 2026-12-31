@@ -54,11 +54,58 @@ Agreed with the owner while testing, after the prototype was approved (Dec 22); 
 - The hour grid ("When you use the PC") shows its empty cells.
 - The weekly report colors its changes.
 - Settings (P.3): "Reset" stands on a row only while its setting is not the default; a search shows the real rows, with the found words marked. A new setting is a name in `settings/names.ts` and a row (`SettingSwitch`, `SettingChoice`).
-- Not built yet: the light theme (P.2). "How to read this page" was removed (DS.2.5).
+- "How to read this page" was removed (DS.2.5).
 
 ## Theme
 
-Dark only for now (`color-scheme: dark`). A light theme that follows the system setting is planned in the polish phase (task P.2): a second set of values for the same tokens under `prefers-color-scheme: light`, so components need no change. Its values are in `docs/design/ds1/v1/theme.css` and `panes.css`.
+Dark (default), light, or as in Windows (`ui.theme`, SPEC §9.1). The script puts `data-theme` on `:root`; the light values are the last block of `tokens.css`, for the same names, so components need no change. Sections are white, the header and the left pane slightly grey, the menu the darkest. The overlay never gets `data-theme`: it is always dark. A new color token needs a light value (a test says so), and what draws with values instead of styles (ECharts) draws again on `useShownTheme()`.
+
+**Colors the user picks.** A category's color goes through `drawn()` (`site/color.ts`): in the light theme its lightness is at most `--color-l-most`, else yellow would be lost on white. Text or an icon on a color of its own (a site badge, a switch) is `--on-color`, white in both. Text that warns is `--warning`, not `--state-afk`: that one is too pale for text on white.
+
+| Token | Light |
+| --- | --- |
+| `--bg` | `#f6f6f8` |
+| `--sidebar` | `#ebecef` |
+| `--card` | `#ffffff` |
+| `--border` | `#d3d5db` |
+| `--raised` | `#dcdee4` |
+| `--nav-current` | `#d9dbe1` |
+| `--track` | `#e7e9ed` |
+| `--track-strong` | `#8b909b` |
+| `--no-data-hatch` | `#cdd0d7` |
+| `--hover` | `rgb(20 24 34 / 6%)` |
+| `--picked` | `rgb(20 24 34 / 11%)` |
+| `--key` | `#25272c` |
+| `--key-hover` | `#0d0e10` |
+| `--key-text` | `#ffffff` |
+| `--scrim` | `rgb(30 33 41 / 40%)` |
+| `--text` | `#24262b` |
+| `--text-strong` | `#0c0d0f` |
+| `--text-secondary` | `#383b42` |
+| `--muted` | `#5a5e67` |
+| `--muted-control` | `#50545c` |
+| `--faint` | `#5f636c` |
+| `--disabled` | `#757a85` |
+| `--accent` | `#2c5fdb` |
+| `--accent-soft` | `rgb(44 95 219 / 14%)` |
+| `--link` | `#2453c2` |
+| `--state-active` | `#3b6ff0` |
+| `--state-passive` | `#0c8f83` |
+| `--state-afk` | `#c96700` |
+| `--state-background` | `#c93f97` |
+| `--state-away` | `#7a8190` |
+| `--state-desktop` | `#5d6473` |
+| `--state-pending` | `rgb(59 111 240 / 38%)` |
+| `--level-0` | `rgb(4 124 88)` |
+| `--level-1` | `rgb(95 145 10)` |
+| `--level-2` | `rgb(100 116 139)` |
+| `--level-3` | `rgb(190 71 5)` |
+| `--level-4` | `rgb(214 45 45)` |
+| `--now` | `#7c4fe0` |
+| `--now-text` | `#5a33b8` |
+| `--danger` | `#b02424` |
+| `--warning` | `#8f4a00` |
+| `--color-l-most` | `0.71` |
 
 ## Tokens
 
@@ -108,6 +155,9 @@ Dark only for now (`color-scheme: dark`). A light theme that follows the system 
 | `--now` | `#a78bfa` | the row in front only (task 4.10.4): its bar and dot; no state or other element uses this violet |
 | `--now-text` | `#d8ccff` | that row's name, time and NOW word |
 | `--danger` | `#ff6b6b` | error text |
+| `--warning` | `#f5a524` | text that warns |
+| `--on-color` | `#ffffff` | on a site badge, on a switch |
+| `--scrim` | the header at 75 % | behind a dialog |
 
 The state colors are the same everywhere: summary bar, block bars, legends and the day strip. The classes `.active`, `.passive`, `.afk`, `.away` and `.desktop` set the matching background. Charts (ECharts) take colors as values, so they read the tokens at draw time (`token()` in `app/src/charts/echarts.ts`). ECharts tooltips are not used: they render inside the (clipped) chart element; charts draw their own tooltips in React.
 
@@ -173,6 +223,6 @@ Mockup: `design/design-overlay.html`. Panels are 236px wide and grow with long n
 - **C Blocks:** header (dot, name, session clock right); Browser / Games / Apps rows (12px label, value right) over a 4px bar on `--border`, scaled to the largest; footer "At the PC today · 5 h 12 min" 12px `--muted`.
 - Session time is a compact clock (task 4.10.5): `0:22`, `12:05`, `1:02:33` (hours only from the first hour on); other durations as elsewhere, with seconds when "Show seconds" is on (default, task 4.7.2). **Combined** (task 4.7.2): the header / session and today's total appear once, in the first widget that has them; later widgets leave those rows out. Stacked panels sit 8px apart, share the widest width and hug their corner's side. Move mode: dashed `--accent` frame and a Done / Cancel bar.
 
-**Contrast (R.17.8).** `app/scripts/contrast.test.ts` reads `tokens.css` and checks both sets: text tokens at least 4.5:1 on every surface (in the main window: on `--bg`, `--sidebar`, `--card`; on a chosen control only `--text`, `--text-strong`, `--text-secondary`), state colors at least 3:1 on the track and the card, disabled text 3:1, white on each site badge 4.5:1. A new color token goes into that list.
+**Contrast (R.17.8).** `app/scripts/contrast.test.ts` reads `tokens.css` and checks all three sets: text tokens at least 4.5:1 on every surface (in the main window: on `--bg`, `--sidebar`, `--card`; on a chosen control only `--text`, `--text-strong`, `--text-secondary`), state colors at least 3:1 on the track and the card, disabled text 3:1, white on each site badge 4.5:1. A new color token goes into that list.
 
 **Keyboard.** The pause menu: ArrowDown/ArrowUp/Home/End move between items, Escape closes and returns the focus to the arrow button. A day strip is a focus stop: Left/Right move a cursor from bar to bar, Home/End jump to the first and last, Escape hides the details; the tooltip shows the bar under the cursor.

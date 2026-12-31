@@ -1,4 +1,5 @@
 import "./styles/base.css";
+import "./styles/opening.css";
 import "./shell/shell.css";
 import "./styles/motion.css";
 import { useCallback, useEffect, useState } from "react";
@@ -10,7 +11,7 @@ import { MANIFESTS } from "./modules";
 import type { Screen } from "./shell/manifest";
 import { NavigateContext } from "./shell/NavigateContext";
 import { ModulesProvider } from "./shell/ModulesContext";
-import { useMotion } from "./shell/motion";
+import { useLook } from "./shell/look";
 import { useStart } from "./shell/start";
 import { Nav } from "./shell/Nav";
 import { RangeContext, type ShownRange } from "./shell/RangeContext";
@@ -37,7 +38,7 @@ function App() {
   const { kind, setKind, isReady } = useStart();
   const { level, choose, prompt } = useDetailLevel();
   useKeepUnlocked();
-  useMotion();
+  useLook();
   const waiting = useRuleRequest(showPrivacy);
   const [today, setToday] = useState<DayKey | null>(null);
   /** The shown range is the one of `kind` containing `day`. */

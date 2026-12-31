@@ -73,7 +73,7 @@
 .settings-warning {
   margin: 0;
   font-size: var(--font-size-label);
-  color: var(--state-afk);
+  color: var(--warning);
 }
 
 .settings-field input[type="range"] {
@@ -318,7 +318,7 @@
   width: 14px;
   height: 14px;
   border-radius: var(--radius-pill);
-  background: var(--text-strong);
+  background: var(--on-color);
 }
 
 .settings-page input.switch:checked {

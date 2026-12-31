@@ -16,8 +16,8 @@
   text-shadow: none;
 }
 
-.site-tile.site {
-  color: var(--text-strong);
+.site-tile:is(.site, .letter) {
+  color: var(--on-color);
 }
 
 .site-tile svg {

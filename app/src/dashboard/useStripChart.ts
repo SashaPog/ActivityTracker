@@ -2,6 +2,7 @@ import { useEffect, useRef, type RefObject } from "react";
 import type { CustomSeriesRenderItem, EChartsType } from "echarts";
 import type { DayStrip, StripBar, StripState } from "../api";
 import { echarts, token } from "../charts/echarts";
+import { useShownTheme } from "../shell/theme";
 import {
   chartRects,
   PENDING_STATE,
@@ -77,6 +78,7 @@ export function useStripChart(
 ): RefObject<HTMLDivElement | null> {
   const el = useRef<HTMLDivElement>(null);
   const chart = useRef<EChartsType | null>(null);
+  const theme = useShownTheme();
 
   useEffect(() => {
     const div = el.current;
@@ -96,7 +98,8 @@ export function useStripChart(
 
   useEffect(() => {
     chart.current?.setOption(chartOption(strip, shown), { notMerge: true });
-  }, [strip, shown]);
+    // The colors are read from the tokens: again when the theme changes.
+  }, [strip, shown, theme]);
 
   return el;
 }

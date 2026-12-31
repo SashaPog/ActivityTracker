@@ -1,3 +1,4 @@
+import { drawn } from "../../site/color";
 import type { CategoriesOverview, CategoriesPage } from "../../api";
 import { formatDuration, percentShares } from "../../format";
 import { cards, groups, topNames, type Card, type CardKey } from "./overview";
@@ -20,10 +21,7 @@ function CardButton(props: {
       }}
     >
       <span className="cats-row">
-        <i
-          className="cats-swatch"
-          style={{ background: card.color ?? "var(--track-strong)" }}
-        />
+        <i className="cats-swatch" style={{ background: drawn(card.color) }} />
         <span className="cats-name" title={card.name}>
           {card.name}
         </span>
@@ -34,7 +32,7 @@ function CardButton(props: {
         <i
           style={{
             width: `${String(share)}%`,
-            background: card.color ?? "var(--track-strong)",
+            background: drawn(card.color),
           }}
         />
       </span>

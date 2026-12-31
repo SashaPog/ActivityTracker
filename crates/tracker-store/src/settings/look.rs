@@ -45,6 +45,21 @@ pub static UI_MOTION: Setting<String> = Setting {
     check: |v| one_of(v, &["on", "off", "system"], "must be on, off or system"),
 };
 
+/// Dark, light, or `system`: as Windows sets the mode for apps (SPEC §9.1).
+pub static UI_THEME: Setting<String> = Setting {
+    key: "ui.theme",
+    module: CORE,
+    writer: Writer::Ui,
+    default: || "dark".to_owned(),
+    check: |v| {
+        one_of(
+            v,
+            &["dark", "light", "system"],
+            "must be dark, light or system",
+        )
+    },
+};
+
 /// How a time of day is written: `system` as Windows does (SPEC §9.1).
 pub static UI_TIME_FORMAT: Setting<String> = Setting {
     key: "ui.time_format",

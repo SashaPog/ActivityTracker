@@ -204,6 +204,7 @@ Settings keys. No row means the default; a value that is damaged or outside its 
 | `dashboard.hidden`, `dashboard.order` | JSON arrays of card ids: left out, and the user's order (§9.2) |
 | `dashboard.block_number` | `used` (default) or `active` (§9.2) |
 | `dashboard.strip_span`, `dashboard.strip_height` | `last` (default), `day` or `active`; `normal` (default) or `tall` (§9.7) |
+| `ui.theme` | `dark` (default), `light` or `system` (as in Windows, §9.1) |
 | `ui.motion` | `on` (default), `off` or `system` (as in Windows, §9.1) |
 | Planned: `ui.default_level`, `ui.block_levels` | Detail level (JSON map for the blocks, §9.2) |
 | Planned: `pin.hash`, `pin.detailed_requires_pin`, `pin.failures`, `pin.locked_until_ms` | §6.5; the hash is an Argon2id PHC string |

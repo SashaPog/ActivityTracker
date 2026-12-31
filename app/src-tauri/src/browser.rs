@@ -84,6 +84,7 @@ fn status(app: &AppHandle, popup_url: Option<&str>) -> TrackingStatus {
         site: site.filter(|_| pause.is_none() && !private_mode),
         app_version: Some(app.package_info().version.to_string()),
         show_seconds: popup_seconds(app),
+        theme: crate::webview::theme_setting(app),
         video_off: !module_effective(app, ModuleId::Video),
     }
 }

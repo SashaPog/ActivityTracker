@@ -1,3 +1,4 @@
+import { drawn } from "../../site/color";
 import type { ReportRow } from "../../api";
 import { formatDuration } from "../../format";
 import { Change } from "./Change";
@@ -20,7 +21,7 @@ export function Rows(props: {
             <i
               className="report-swatch"
               style={{
-                background: r.color ?? color?.(i) ?? "var(--track-strong)",
+                background: color && !r.color ? color(i) : drawn(r.color),
               }}
             />
             <span className="report-name">{r.name}</span>

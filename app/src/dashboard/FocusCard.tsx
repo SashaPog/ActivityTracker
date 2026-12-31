@@ -1,3 +1,4 @@
+import { drawn } from "../site/color";
 import { statsFocus, type Focus, type Run } from "../api";
 import { formatDuration } from "../format";
 import { icons } from "../shell/icons";
@@ -22,10 +23,7 @@ function Sessions({ runs, dated }: { runs: Run[]; dated: boolean }) {
     <ul className="habit-list">
       {runs.map((r) => (
         <li key={r.start_ms}>
-          <i
-            className="habit-swatch"
-            style={{ background: r.color ?? "var(--track-strong)" }}
-          />
+          <i className="habit-swatch" style={{ background: drawn(r.color) }} />
           <span className="habit-name">{r.name}</span>
           <span className="habit-when">
             {dated &&

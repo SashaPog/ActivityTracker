@@ -17,7 +17,7 @@
 }
 
 .dialog::backdrop {
-  background: color-mix(in srgb, var(--bg) 75%, transparent);
+  background: var(--scrim);
 }
 
 .dialog h2 {

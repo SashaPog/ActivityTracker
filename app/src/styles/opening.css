@@ -1,0 +1,9 @@
+/* Before the page's script has put the theme on: as the window's frame is
+   (Rust gives it the theme), so that it does not open with a dark flash. */
+:root:not([data-theme]) {
+  color-scheme: light dark;
+}
+
+:root:not([data-theme]) body {
+  background: Canvas;
+}

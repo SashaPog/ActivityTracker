@@ -101,7 +101,7 @@ App → extension:
 
 | `t` | Fields | When |
 | --- | --- | --- |
-| `hello_ack` | `tracking` (bool), `paused_until?`, `private_mode`, `today_used_ms?`, `site?` (`{domain, today_ms}`), `app_version?`, `show_seconds` (popup durations with seconds) | after `hello` |
+| `hello_ack` | `tracking` (bool), `paused_until?`, `private_mode`, `today_used_ms?`, `site?` (`{domain, today_ms}`), `app_version?`, `theme?` (`dark`, `light` or `system`, for the popup, §9.1), `show_seconds` (popup durations with seconds) | after `hello` |
 | `resync` | | app (re)connected to the host; the extension replies with a fresh `tab` and `audible` |
 | `status` | same fields as `hello_ack` | when tracking status changes (popup shows it) |
 

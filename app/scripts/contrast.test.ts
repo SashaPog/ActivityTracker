@@ -6,8 +6,11 @@ const tokensText = readFileSync(
   "utf8",
 );
 
-/** Where the main window's values start (DS.2). */
-const [baseText = "", mainText = ""] = tokensText.split(
+/** The light theme comes last (P.2), before it the main window's values (DS.2). */
+const [darkText = "", lightText = ""] = tokensText.split(
+  ':root[data-theme="light"]',
+);
+const [baseText = "", mainText = ""] = darkText.split(
   ':root[data-window="main"]',
 );
 
@@ -66,7 +69,36 @@ const LOOKS: Look[] = [
     surfaces: ["--bg", "--sidebar", "--card"],
     chosen: ["--raised", "--track", "--nav-current"],
   },
+  {
+    // Also the tray window and the popup.
+    name: "light theme",
+    tokens: new Map([...hexTokens(baseText), ...hexTokens(lightText)]),
+    surfaces: ["--bg", "--sidebar", "--card"],
+    chosen: ["--raised", "--track", "--nav-current"],
+  },
 ];
+
+/** The names of the colors a part of the file gives a value. */
+const colorNames = (text: string) =>
+  [...text.matchAll(/(--[\w-]+):\s*(?:#|rgb)/g)].map((m) => m[1]);
+
+/** The same on both backgrounds: white on their own colors. */
+const SHARED = /^--(site-\d+|on-color)$/;
+
+it("a tag in a color is readable in the light theme", () => {
+  const light = hexTokens(lightText);
+  const raised = light.get("--raised") ?? "";
+  for (const name of ["--link", "--danger"])
+    expect(contrast(light.get(name) ?? "", raised)).toBeGreaterThanOrEqual(4.5);
+});
+
+it("the light theme leaves out no color (P.2)", () => {
+  const light = new Set(colorNames(lightText));
+  const missing = colorNames(darkText).filter(
+    (name) => !light.has(name) && !SHARED.test(name),
+  );
+  expect(missing).toEqual([]);
+});
 
 const TEXT = [
   "--text",
@@ -77,6 +109,7 @@ const TEXT = [
   "--accent",
   "--link",
   "--danger",
+  "--warning",
   "--now-text",
 ];
 const CHOSEN_TEXT = ["--text", "--text-strong", "--text-secondary"];

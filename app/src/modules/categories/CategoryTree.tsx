@@ -1,3 +1,4 @@
+import { drawn } from "../../site/color";
 import { useState, type DragEvent } from "react";
 import type { CategoriesPage, Category } from "../../api";
 import { formatDuration } from "../../format";
@@ -86,7 +87,10 @@ function Row(props: {
       {...into}
     >
       <span className="cats-handle">{icons.drag}</span>
-      <i className="cats-swatch" style={{ background: category.color }} />
+      <i
+        className="cats-swatch"
+        style={{ background: drawn(category.color) }}
+      />
       <span className="cats-name">{name}</span>
       <Tag color={`var(--level-${String(productivity)})`}>
         {page.levels[productivity]}

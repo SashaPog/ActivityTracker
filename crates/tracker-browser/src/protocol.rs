@@ -265,6 +265,10 @@ pub struct TrackingStatus {
     /// The popup shows durations with seconds (task 4.7.2).
     #[serde(default)]
     pub show_seconds: bool,
+    /// `dark`, `light` or `system`: how the popup looks. Absent from an app
+    /// that is always dark.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub theme: Option<String>,
     /// The Video module is off: the extension stops watching for videos
     /// (R.15.5). Absent from an app that has no such module.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
@@ -450,6 +454,7 @@ mod tests {
             }),
             app_version: Some("0.4.0".into()),
             show_seconds: true,
+            theme: Some("light".into()),
             video_off: true,
         };
         vec![

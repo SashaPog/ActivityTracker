@@ -1,3 +1,4 @@
+import { drawn } from "../../site/color";
 import type { CSSProperties } from "react";
 import type {
   CategoriesOverview,
@@ -50,7 +51,7 @@ function GroupBox(props: {
   show: (open: Open) => void;
 }) {
   const { group, page, show } = props;
-  const color = group.color ?? "var(--track-strong)";
+  const color = drawn(group.color);
   return (
     <details
       open
@@ -102,7 +103,7 @@ export function OverviewDetail(props: {
         <h2 className="cats-title">
           <i
             className="cats-swatch"
-            style={{ background: card.color ?? "var(--track-strong)" }}
+            style={{ background: drawn(card.color) }}
           />
           {card.name}
           <span className="settings-hint">{formatDuration(card.ms)}</span>
@@ -131,11 +132,7 @@ export function OverviewDetail(props: {
       {found.length > 1 && all.length > FIRST && (
         <WholeList name={card.name} entries={all} page={page} show={show} />
       )}
-      <PerDay
-        days={overview.days}
-        of={of}
-        color={card.color ?? "var(--track-strong)"}
-      />
+      <PerDay days={overview.days} of={of} color={drawn(card.color)} />
     </section>
   );
 }

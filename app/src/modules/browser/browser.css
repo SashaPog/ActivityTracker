@@ -50,7 +50,7 @@
 }
 
 .browser-state.no_messages {
-  color: var(--state-afk);
+  color: var(--warning);
 }
 
 .browser-state.no_messages .browser-dot {

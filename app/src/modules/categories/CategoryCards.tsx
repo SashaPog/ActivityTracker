@@ -1,3 +1,4 @@
+import { drawn } from "../../site/color";
 import type { ReactNode } from "react";
 import "../../settings/settings.css";
 import "./categories.css";
@@ -19,7 +20,7 @@ const SHOWN = 6;
 function byCategory(page: CategoriesPage, overview: CategoriesOverview) {
   const parts = cards(page, overview).map((c) => ({
     name: c.name,
-    color: c.color ?? "var(--track-strong)",
+    color: drawn(c.color),
     ms: c.ms,
   }));
   return shares(

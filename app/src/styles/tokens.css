@@ -24,6 +24,8 @@
   --faint: #8f96a3; /* axis labels, fine print */
   --disabled: #788090; /* 3:1 on card and raised (contrast.test.ts) */
 
+  --on-color: #ffffff; /* on a site badge, on a switch */
+
   /* Accent */
   --accent: #6091ff;
   --accent-soft: rgb(91 140 255 / 20%);
@@ -58,8 +60,15 @@
   --now: #a78bfa;
   --now-text: #d8ccff;
 
+  /* The brightest a category's own color is drawn: as it is (site/color.ts) */
+  --color-l-most: 1;
+
+  /* Behind a dialog */
+  --scrim: rgb(15 17 21 / 75%);
+
   /* Feedback */
   --danger: #ff6b6b;
+  --warning: #f5a524; /* text; the light amber is too pale for it */
 
   /* Shape */
   --radius-control: 10px;
@@ -144,4 +153,66 @@
   --font-size-number: 20px; /* the number of a section */
   --font-size-title: 26px;
   --font-size-summary: 60px;
+}
+
+/*
+ * The light theme (P.2): the same names in the main window, the tray window
+ * and the popup. The overlay stays dark: it lies over games and videos.
+ */
+:root[data-theme="light"] {
+  color-scheme: light;
+
+  /* Surfaces: sections are the lightest, the menu the darkest. */
+  --bg: #f6f6f8;
+  --sidebar: #ebecef;
+  --card: #ffffff;
+  --border: #d3d5db;
+  --raised: #dcdee4;
+  --nav-current: #d9dbe1;
+  --track: #e7e9ed;
+  --track-strong: #8b909b;
+  --no-data-hatch: #cdd0d7;
+  --hover: rgb(20 24 34 / 6%);
+  --picked: rgb(20 24 34 / 11%);
+  --key: #25272c;
+  --key-hover: #0d0e10;
+  --key-text: #ffffff;
+  --scrim: rgb(30 33 41 / 40%);
+
+  /* Text */
+  --text: #24262b;
+  --text-strong: #0c0d0f;
+  --text-secondary: #383b42;
+  --muted: #5a5e67;
+  --muted-control: #50545c;
+  --faint: #5f636c;
+  --disabled: #757a85;
+
+  /* Accent */
+  --accent: #2c5fdb;
+  --accent-soft: rgb(44 95 219 / 14%);
+  --link: #2453c2;
+
+  /* States */
+  --state-active: #3b6ff0;
+  --state-passive: #0c8f83;
+  --state-afk: #c96700;
+  --state-background: #c93f97;
+  --state-away: #7a8190;
+  --state-desktop: #5d6473;
+  --state-pending: rgb(59 111 240 / 38%);
+
+  --level-0: rgb(4 124 88);
+  --level-1: rgb(95 145 10);
+  --level-2: rgb(100 116 139);
+  --level-3: rgb(190 71 5);
+  --level-4: rgb(214 45 45);
+
+  --now: #7c4fe0;
+  --now-text: #5a33b8;
+  --danger: #b02424;
+  --warning: #8f4a00;
+
+  /* A bright yellow would be lost on white. */
+  --color-l-most: 0.71;
 }

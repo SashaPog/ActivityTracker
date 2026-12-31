@@ -54,7 +54,10 @@ pub async fn settings_set(app: AppHandle, changes: Map<String, Value>) -> CmdRes
     blocking(app, move |app| {
         app.state::<Tracker>()
             .change(|conn| write(conn, &changes))?;
-        // Open popups show seconds or not.
+        if changes.contains_key(tracker_store::settings::UI_THEME.key) {
+            crate::webview::apply_theme(app);
+        }
+        // Open popups show seconds or not, and the theme.
         crate::browser::broadcast_status(app);
         Ok(())
     })
@@ -212,6 +215,12 @@ mod tests {
                 json!("normal"),
                 &["\"normal\"", "\"tall\""],
                 &["112", "null"],
+            ),
+            case(
+                "ui.theme",
+                json!("dark"),
+                &["\"dark\"", "\"light\"", "\"system\""],
+                &["\"blue\"", "null"],
             ),
             case(
                 "ui.time_format",

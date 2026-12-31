@@ -1,3 +1,4 @@
+import { drawn } from "../../site/color";
 import { useState } from "react";
 import type { CategoriesPage, CategoryRule } from "../../api";
 import { LIMITS, limited } from "../../shell/lists";
@@ -27,7 +28,7 @@ function Sets({ rule, page }: Omit<Props, "show">) {
   return (
     <span className="cats-sets">
       {rule.category !== null && (
-        <Tag color={category?.color}>
+        <Tag color={category && drawn(category.color)}>
           {categoryName(page.categories, rule.category)}
         </Tag>
       )}

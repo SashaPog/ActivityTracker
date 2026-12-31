@@ -5,19 +5,13 @@ import script from "../../browser-extension/popup.js?url";
 import page from "../../browser-extension/popup.html?raw";
 
 const options = new URLSearchParams(location.search);
-if (options.has("light")) document.documentElement.dataset.theme = "light";
-
-// Proposed in P.2 for popup.css, which the shipped extension still has as is.
-const proposed = document.createElement("style");
-proposed.textContent = `.site-tile { color: var(--on-color, var(--text-strong)); }
-  .paused .badge { color: var(--warning, var(--state-afk)); }`;
-document.head.append(proposed);
 
 const body = new DOMParser().parseFromString(page, "text/html").body;
 document.body.append(...body.childNodes);
 
 const status = {
   tracking: true,
+  theme: options.has("light") ? "light" : "dark",
   site: { domain: "example.com", today_ms: 2_520_000 },
   today_used_ms: 21_660_000,
 };

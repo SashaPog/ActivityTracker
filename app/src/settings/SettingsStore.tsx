@@ -13,6 +13,7 @@ import {
 } from "../api";
 import { setTimeFormat } from "../clock";
 import { setMotion } from "../shell/motion";
+import { setTheme } from "../shell/theme";
 import { usePage } from "./pageState";
 
 interface Store {
@@ -37,6 +38,8 @@ const SettingsContext = createContext<Store>({
 async function apply(changes: Partial<Settings>) {
   const motion = changes["ui.motion"];
   if (motion !== undefined) setMotion(motion);
+  const theme = changes["ui.theme"];
+  if (theme !== undefined) setTheme(theme);
   const time = changes["ui.time_format"];
   if (time !== undefined) await setTimeFormat(time);
 }

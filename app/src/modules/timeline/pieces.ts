@@ -1,3 +1,4 @@
+import { drawn } from "../../site/color";
 import { BREAK_MS, sameWindow } from "../../strip/stretches";
 import type { Category, TimelinePiece } from "../../api";
 import { STATE_LABELS } from "../../format";
@@ -17,7 +18,7 @@ export function colorOf(
     return `var(--state-${piece.state})`;
   if (piece.kind === "private") return "var(--state-desktop)";
   const category = categories.find((c) => c.id === piece.category);
-  return category?.color ?? "var(--track-strong)";
+  return drawn(category?.color);
 }
 
 const labelOf = (piece: TimelinePiece, categories: Category[]) => {

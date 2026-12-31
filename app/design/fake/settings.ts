@@ -17,11 +17,7 @@ const still = new URLSearchParams(location.search).has("still");
 /** `?light`: the light theme (P.2). */
 const light = new URLSearchParams(location.search).has("light");
 
-/** What P.2 adds; not in the app's types until it is built. */
-const PROPOSED = { "ui.theme": light ? "light" : "dark" };
-
 const settings: Settings = {
-  ...PROPOSED,
   day_start_hour: 4,
   "dashboard.show_seconds": false,
   "dashboard.one_row": [],
@@ -33,6 +29,7 @@ const settings: Settings = {
   "ui.layout": ledger ? "ledger" : "classic",
   "ui.calm": ledger,
   "ui.motion": still ? "off" : "on",
+  "ui.theme": light ? "light" : "dark",
   "ui.time_format": "24h",
   "ui.open_kind": "day",
   "ui.block_levels": {},
@@ -49,10 +46,10 @@ const settings: Settings = {
 /** What a new install has. */
 const DEFAULTS: Settings = {
   ...settings,
-  ...{ "ui.theme": "dark" },
   "ui.layout": "classic",
   "ui.calm": false,
   "ui.motion": "on",
+  "ui.theme": "dark",
 };
 
 /** What was chosen stays while the tab is open, over the buttons' own keys. */

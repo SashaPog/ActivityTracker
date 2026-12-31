@@ -72,7 +72,7 @@ function hoursMinutes(
  * @typedef {{t?: string, tracking?: boolean, paused_until?: number | null,
  *   today_used_ms?: number | null, site?: SiteStatus | null,
  *   app_version?: string | null, show_seconds?: boolean,
- *   private_mode?: boolean}} AppStatus
+ *   private_mode?: boolean, theme?: string}} AppStatus
  * @typedef {{connected: boolean, appSeenMs: number, status: AppStatus | null}} PopupReply
  * @typedef {{state: "tracking", site: {domain: string, today: string} | null,
  *     usedToday: string | null}
@@ -80,6 +80,15 @@ function hoursMinutes(
  *   | {state: "private"}
  *   | {state: "down"}} PopupView
  */
+
+/**
+ * Whether the popup is light, by the app's setting (P.2). An app that does
+ * not say is always dark.
+ * @param {string | null | undefined} theme `dark`, `light` or `system`
+ * @param {boolean} systemLight what the browser says of Windows
+ */
+export const isLight = (theme, systemLight) =>
+  theme === "light" || (theme === "system" && systemLight);
 
 /**
  * What the popup shows (mockup `design-p4-popup.html`). The app counts as

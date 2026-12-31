@@ -13,7 +13,7 @@
 
 In *Settings → Dashboard* you choose which blocks are shown and in which order, whether their big number counts all used time or only the active part, and how the day strip starts. A hidden block only leaves the page: its time is still recorded.
 
-You choose in *Settings → General → Look*. There is also the **calm mode**, off by default: it hides short explanations and small decorations, never a time. **Animations** can be on (the default), off, or as in Windows.
+You choose in *Settings → General → Look*. There is also the **calm mode**, off by default: it hides short explanations and small decorations, never a time. The **theme** can be dark (the default), light, or as in Windows; the overlay stays dark. **Animations** can be on (the default), off, or as in Windows.
 
 ## What is on the page
 

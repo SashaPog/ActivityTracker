@@ -5,6 +5,7 @@ import {
   POPUP_POLL_MS,
   POPUP_PORT,
   hostOf,
+  isLight,
   popupView,
   siteColor,
 } from "./popupModel.js";
@@ -101,7 +102,19 @@ function domainOf(v) {
   return v.state === "tracking" ? (v.site?.domain ?? null) : null;
 }
 
+const THEME = "theme";
+
+/** The theme of the app, kept so that the popup opens in it. */
+function renderTheme() {
+  const said = last?.status?.theme;
+  if (said) localStorage.setItem(THEME, said);
+  const system = matchMedia("(prefers-color-scheme: light)").matches;
+  const light = isLight(localStorage.getItem(THEME), system);
+  document.documentElement.dataset.theme = light ? "light" : "dark";
+}
+
 function render() {
+  renderTheme();
   const v = viewOrOff(last, () => popupView(last, Date.now(), openedMs));
   renderTile(domainOf(v));
   const root = document.querySelector(".popup");

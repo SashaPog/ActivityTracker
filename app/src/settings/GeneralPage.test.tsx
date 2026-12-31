@@ -30,6 +30,7 @@ const STORED = {
   "ui.layout": "ledger",
   "ui.calm": true,
   "ui.motion": "on",
+  "ui.theme": "dark",
   "ui.time_format": "24h",
   "ui.open_kind": "day",
 };
@@ -98,6 +99,15 @@ describe("GeneralPage", () => {
     fireEvent.click(on);
     await vi.waitFor(() => {
       expect(document.documentElement.hasAttribute("data-still")).toBe(false);
+    });
+  });
+
+  it("changes the theme at once, once saved", async () => {
+    page();
+    fireEvent.click(await screen.findByRole("button", { name: "Light" }));
+    expect(mocks.settingsSet).toHaveBeenCalledWith({ "ui.theme": "light" });
+    await vi.waitFor(() => {
+      expect(document.documentElement.dataset.theme).toBe("light");
     });
   });
 

@@ -55,7 +55,7 @@ body {
 }
 
 .paused .badge {
-  color: var(--state-afk);
+  color: var(--warning);
 }
 
 .paused .dot {
@@ -135,7 +135,7 @@ body {
   margin-right: 8px;
   vertical-align: 2px;
   border-radius: var(--radius-badge);
-  color: var(--text-strong);
+  color: var(--on-color);
   font-size: var(--font-size-fine);
   font-weight: 700;
   line-height: 1;

@@ -15,6 +15,12 @@ const DESIGNS = [
   },
 ] as const;
 
+const THEMES = [
+  ["dark", "Dark"],
+  ["light", "Light"],
+  ["system", "As in Windows"],
+] as const;
+
 const MOTIONS = [
   ["on", "On"],
   ["off", "Off"],
@@ -66,6 +72,11 @@ export function LookCard() {
       <h2>Look</h2>
       <DesignChoice chosen={value} onChoose={set} />
       {error && <p className="error">{error}</p>}
+      <SettingChoice
+        of="ui.theme"
+        options={THEMES}
+        hint="“As in Windows” changes together with the mode for apps in the Windows settings. The overlay is always dark."
+      />
       <SettingSwitch
         of="ui.calm"
         hint="Leaves the numbers and hides the extras, such as short explanations. No time is lost."

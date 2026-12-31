@@ -230,7 +230,8 @@ pub fn open_dashboard(app: &AppHandle) {
         return;
     };
     let builder = WebviewWindowBuilder::from_config(app, config)
-        .map(|b| b.additional_browser_args(BROWSER_ARGS));
+        .map(|b| b.additional_browser_args(BROWSER_ARGS))
+        .map(|b| b.theme(crate::webview::theme(app)));
     match builder.and_then(WebviewWindowBuilder::build) {
         Ok(window) => {
             let _ = window.set_focus();

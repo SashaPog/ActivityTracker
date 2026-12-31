@@ -7,6 +7,7 @@ import type { OverlaySettings, Settings } from "../api";
 export const NAMES: Partial<Record<keyof Settings, string>> = {
   "ui.layout": "Design",
   "ui.calm": "Calm mode",
+  "ui.theme": "Theme",
   "ui.motion": "Animations",
   "ui.time_format": "Time format",
   "ui.open_kind": "The dashboard opens on",

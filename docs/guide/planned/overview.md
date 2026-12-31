@@ -34,7 +34,7 @@ flowchart TD
 | [Weekly report](weekly-report.md) | 7.7 | none (decided in DS.1) |
 | [Overlay widget D and the tray widget](overlay-widgets.md) | 7.12, 7.8 | none |
 | [Trust synthetic input](trust-input.md) | 7.11 | found out first, in the task |
-| [Polish](polish.md) | P.1–P.4 | the list of settings |
+| [Polish](polish.md) | P.4 | none |
 | [After the MVP](after-mvp.md) | 8.1–8.12 | each item, later |
 
 ## How to read a page

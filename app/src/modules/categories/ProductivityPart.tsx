@@ -1,3 +1,4 @@
+import { drawn } from "../../site/color";
 import { use, useState } from "react";
 import type {
   CategoriesOverview,
@@ -57,7 +58,7 @@ function Category(props: { page: CategoriesPage; entry: CategoryEntry }) {
   const { page, entry } = props;
   const found = page.categories.find((c) => c.id === entry.category);
   return (
-    <Tag color={found?.color}>
+    <Tag color={found && drawn(found.color)}>
       {categoryName(page.categories, entry.category)}
     </Tag>
   );

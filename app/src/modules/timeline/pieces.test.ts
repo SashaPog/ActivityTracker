@@ -1,3 +1,4 @@
+import { drawn } from "../../site/color";
 import { describe, expect, it } from "vitest";
 import type { TimelinePiece } from "../../api";
 import { activeSpan, bars, colorOf, categoryLegend, rows } from "./pieces";
@@ -63,7 +64,7 @@ describe("timeline pieces", () => {
     const categories = [
       { id: 1, parent: null, name: "Work", color: "blue", productivity: 1 },
     ];
-    expect(colorOf(piece(0, 1), "category", categories)).toBe("blue");
+    expect(colorOf(piece(0, 1), "category", categories)).toBe(drawn("blue"));
     expect(colorOf(piece(0, 1), "state", categories)).toBe(
       "var(--state-active)",
     );

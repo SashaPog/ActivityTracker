@@ -125,6 +125,7 @@ fn create(app: &AppHandle) -> tauri::Result<()> {
         .additional_browser_args(BROWSER_ARGS)
         .title("Activity Tracker widget")
         .inner_size(WIDTH, HEIGHT)
+        .theme(crate::webview::theme(app))
         .decorations(false)
         .resizable(false)
         .always_on_top(true)

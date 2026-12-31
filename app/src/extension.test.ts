@@ -5,6 +5,7 @@ import {
   APP_STALE_MS,
   formatDuration,
   hostOf,
+  isLight,
   popupView,
 } from "../../browser-extension/popupModel.js";
 import {
@@ -230,6 +231,14 @@ describe("popup focus (task 4.7.1)", () => {
     expect(getStatusMessage(undefined)).toEqual({ t: "get_status", v: 1 });
     expect(getStatusMessage("")).toEqual({ t: "get_status", v: 1 });
   });
+});
+
+it("the popup is light when the app says so (P.2)", () => {
+  expect(isLight("light", false)).toBe(true);
+  expect(isLight("dark", true)).toBe(false);
+  expect(isLight("system", true)).toBe(true);
+  expect(isLight("system", false)).toBe(false);
+  expect(isLight(undefined, true)).toBe(false);
 });
 
 describe("popup seconds (task 4.7.2)", () => {
