@@ -2,7 +2,7 @@
 
 One entry per release (SPEC §10.1). Versions are `0.<phase>.<n>`.
 
-## Unreleased
+## 0.8.0 (2026-12-31)
 
 **Activity Tracker is now called Hourprint,** with an icon of its own. The setup
 removes the old program and keeps "Start with Windows"; the first start moves

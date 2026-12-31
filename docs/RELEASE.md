@@ -66,6 +66,23 @@ setup (`/S`) is safe there: it does not start the app.
 
 ### Results
 
+**0.8.0** (Dec 31, 2026): **not checked on a fresh account;** that is the next
+step, on the owner's laptop (`docs/CLEAN-PC.md`). The polish (P.1–P.8) and the
+new name; migrations 011–013.
+
+| Check | Result |
+|---|---|
+| `check:all`, 1 `release:check` | passed |
+| the owner's checks in dev, also the move of the dev data to the new folder | passed (owner, Dec 31) |
+| 2 fresh account, 5 extension setup text | **not checked** |
+| 3 first run | the screens with no data in the design only; in the installed app: **not checked** |
+| 4 backups of dev databases last written by 0.6.0 and 0.7.0 builds (schema 10 and 12), opened by the 0.8.0 code | passed: migrated to schema 13, integrity ok, every column of every segment unchanged, backup made |
+| 4 the move from the old data folder, by a release build with its own identifier on a copy of the dev data | passed: all rows, salt and backups there, the old folder gone |
+| 4 setup over an installed Activity Tracker, "Start with Windows" | the installer's own test with a stand-in passed (`release:check`); a real one: **not checked** |
+| 4 databases recorded by 0.3.0 to 0.5.4 | **not checked** |
+| 6 CHANGELOG | passed |
+| full `pnpm perf run` | **not run** |
+
 **0.7.0** (Dec 31, 2026): **not checked on a fresh account.** Phase 7
 (categories, timeline, reports) and the owner's rechecks; migrations 005–010.
 
@@ -264,4 +281,9 @@ to the dev `backups\` first.
 2. VirusTotal: only the finished installer (allowed by the owner, Dec 31); the
    file goes to other companies.
 
-Results, by version: none yet.
+Results, by version:
+
+- **0.8.0** (Dec 31, 2026): Defender (signatures 1.469.53.0) found nothing in the
+  installer, `hourprint.exe` and `native-host.exe`. VirusTotal: **not done yet**
+  (it needs a browser, so the owner uploads the file). SHA-256 of the installer:
+  `aebdcea92966694641bbabfe870f68c7f412aef50dd3007e1501d13466a8dc9b`.
