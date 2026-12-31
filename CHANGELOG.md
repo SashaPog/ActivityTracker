@@ -4,6 +4,12 @@ One entry per release (SPEC §10.1). Versions are `0.<phase>.<n>`.
 
 ## Unreleased
 
+**Activity Tracker is now called Hourprint,** with an icon of its own. The setup
+removes the old program and keeps your data and "Start with Windows". The folder
+of the extension has moved with it, so after the update remove "Activity
+Tracker" on the extensions page of each browser profile and load the extension
+again (Settings → Tracking shows how).
+
 - A light theme: Settings → General → Theme, dark, light or as in Windows.
 - Settings have a search, a reset, and a page for the dashboard: which blocks
   it shows and in what order.

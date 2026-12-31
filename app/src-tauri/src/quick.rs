@@ -9,7 +9,7 @@ use std::thread;
 use jiff::Timestamp;
 use rusqlite::Connection;
 use tauri::{AppHandle, Emitter, Manager};
-use tracker_base::flavour::Flavour;
+use tracker_base::flavour::{APP_NAME, Flavour};
 use tracker_base::model::RuleId;
 use tracker_base::privacy::{Level, MatchType, Subject};
 use tracker_base::web::psl::registrable_domain;
@@ -147,11 +147,10 @@ fn caption(app: &AppHandle) -> String {
     let dev = app
         .try_state::<Flavour>()
         .is_some_and(|f| *f == Flavour::Dev);
-    let name = "Activity Tracker";
     if dev {
-        format!("{name} (dev)")
+        format!("{APP_NAME} (dev)")
     } else {
-        name.to_owned()
+        APP_NAME.to_owned()
     }
 }
 

@@ -106,8 +106,8 @@ function InstallSteps({ dir }: { dir: string | null }) {
         Incognito (in its Details) so private windows count as Private time.
       </span>
       <span className="settings-hint">
-        After each update of this app, click reload (↻) on Activity Tracker on
-        the extensions page.
+        After each update of this app, click reload (↻) on Hourprint on the
+        extensions page.
       </span>
     </div>
   );

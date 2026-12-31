@@ -30,6 +30,42 @@ Var AutostartBefore
   ${EndIf}
 !macroend
 
+; Up to 0.7.0 the app was called Activity Tracker, which to Windows is another
+; program (task P.4.3). It is taken away before the new one is installed: its
+; own uninstaller runs silently, which closes the app and keeps the data (the
+; folder and its name stay the same). "Start with Windows" is taken over.
+!define OLD_NAME "Activity Tracker"
+
+!macro NSIS_HOOK_PREINSTALL
+  Push $R0
+  Push $R1
+  ${If} $AutostartBefore == ""
+    ReadRegStr $AutostartBefore HKCU "${AUTOSTART_KEY}" "${OLD_NAME}"
+  ${EndIf}
+  ReadRegStr $R0 HKCU "${WINDOWSUNINSTKEY}\${OLD_NAME}" "InstallLocation"
+  ${If} $R0 != ""
+    StrCpy $R0 $R0 -1 1 ; it is in quotes
+    ${If} ${FileExists} "$R0\uninstall.exe"
+      ClearErrors
+      ExecWait '"$R0\uninstall.exe" /S _?=$R0' $R1
+      ${If} ${Errors}
+      ${OrIf} $R1 <> 0
+        ${IfNot} ${Silent}
+          MessageBox MB_ICONSTOP "${OLD_NAME} (the old name of ${PRODUCTNAME}) could not be removed. Quit it from the tray and run this setup again. Your data is safe."
+        ${EndIf}
+        Abort
+      ${EndIf}
+      ; Started this way, the uninstaller cannot delete itself.
+      Delete "$R0\uninstall.exe"
+      RMDir "$R0"
+    ${EndIf}
+    DeleteRegKey HKCU "${WINDOWSUNINSTKEY}\${OLD_NAME}"
+    DeleteRegKey HKCU "${MANUKEY}\${OLD_NAME}"
+  ${EndIf}
+  Pop $R1
+  Pop $R0
+!macroend
+
 ; Uninstalling takes the browser connection with it (task P.4, SPEC §7.1):
 ; the registry keys that lead a browser to the native host (a test in
 ; `tracker-browser` compares them with its list), then the copies of the host

@@ -11,7 +11,7 @@ The store gives the extension an **ID of its own**, and the app only answers ext
 1. Choose a Google account for this. The email **can't be changed later**; a separate one is a good idea. Turn on 2-step verification in it.
 2. Open <https://chrome.google.com/webstore/devconsole>, accept the agreement and pay the one-time fee ($5 as far as known; the page shows it).
 3. **Account** page: the publisher name (everybody sees it under "Offered by") and a contact email, then **Verify email**. If it asks whether you are a trader: a free app made as a hobby is usually **non-trader**; that is a legal statement, so read it and decide.
-4. Pack the extension: `pnpm ext:store` in `app/` writes `releases/store/activity-tracker-extension-<version>.zip`.
+4. Pack the extension: `pnpm ext:store` in `app/` writes `releases/store/hourprint-extension-<version>.zip`.
 5. **Items → Add new item → Choose file** → that zip → **Upload**. Don't press "Submit for review" yet.
 6. Copy the **Item ID** (32 letters, also in the address bar) and give it to Claude.
 
@@ -32,9 +32,9 @@ After it is published: install it from the store in one profile, remove the copy
 - **Homepage URL:** `https://github.com/SashaPog/ActivityTracker`. **Support URL:** `https://github.com/SashaPog/ActivityTracker/issues`.
 - **Description:**
 
-> Activity Tracker shows where your time at the PC goes. This extension is its part for the browser: it tells the Activity Tracker app for Windows which site is in front, so that you see time per site and page and not just "Chrome".
+> Hourprint shows where your time at the PC goes. This extension is its part for the browser: it tells the Hourprint app for Windows which site is in front, so that you see time per site and page and not just "Chrome".
 >
-> **It needs the free Activity Tracker app for Windows 10 or 11.** Without the app the extension does nothing.
+> **It needs the free Hourprint app for Windows 10 or 11.** Without the app the extension does nothing.
 >
 > What you get in the app:
 > • time per site and page, only while you really look at it
@@ -47,9 +47,9 @@ After it is published: install it from the store in one profile, remove the copy
 
 ## Texts: Privacy
 
-- **Single purpose:** Tells the Activity Tracker app on the same PC which browser tab is in front and what is playing, so that the app can show the user their own time per site.
+- **Single purpose:** Tells the Hourprint app on the same PC which browser tab is in front and what is playing, so that the app can show the user their own time per site.
 - **`tabs`:** To read the address, title and sound state of the tab in front and of tabs that play, which is what the app counts time for.
-- **`nativeMessaging`:** To pass this to the Activity Tracker app on the same PC. It is the only place data goes; the extension makes no network requests.
+- **`nativeMessaging`:** To pass this to the Hourprint app on the same PC. It is the only place data goes; the extension makes no network requests.
 - **`scripting`:** To start the extension's own `video.js` in tabs that were already open when the extension was installed or updated, so that they don't have to be reloaded. Only files of the package are run.
 - **Host permissions (`http://*/*`, `https://*/*`):** A video can play on any site. A content script checks whether a video is playing in the visible page and reports only yes or no, so that watching is not counted as being away. It reads no text, forms or cookies.
 - **Remote code:** No.

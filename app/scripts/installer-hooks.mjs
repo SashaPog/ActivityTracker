@@ -2,7 +2,8 @@
 // Runs the installer hooks (`src-tauri/nsis/hooks.nsh`) in a small installer of
 // their own, against registry keys and a data folder of its own: what an
 // upgrade does to "Start with Windows" (task F.1.2), and what uninstalling
-// does to the browser connection (task P.4). Used by `check-release.mjs`,
+// does to the browser connection, and how Activity Tracker, the app's old
+// name, is replaced (task P.4). Used by `check-release.mjs`,
 // after a build, which is when NSIS is there.
 import { spawn, spawnSync } from "node:child_process";
 import {
@@ -35,7 +36,9 @@ const plugins = join(
   "x86-unicode",
 );
 const key = "Software\\ActivityTrackerHookTest";
-const value = "Activity Tracker";
+const value = "Hourprint";
+/** The name up to 0.7.0, another program to Windows. */
+const oldName = "Activity Tracker";
 /** Stands for the app's data folder in `%LOCALAPPDATA%`. */
 const bundleId = "com.activitytracker.hooktest";
 const installDir = "C:\\hook test";
@@ -48,6 +51,7 @@ const installDir = "C:\\hook test";
 const harness = (
   /** @type {string} */ exe,
   /** @type {string} */ result,
+  /** @type {string} */ oldDir,
 ) => `Unicode true
 !addplugindir "${plugins}"
 !include LogicLib.nsh
@@ -56,6 +60,8 @@ const harness = (
 !define BUNDLEID "${bundleId}"
 !define AUTOSTART_KEY "${key}"
 !define HOST_ROOT "${key}"
+!define WINDOWSUNINSTKEY "${key}\\Uninstall"
+!define MANUKEY "${key}\\Maker"
 !include "${hooks}"
 !insertmacro NSIS_HOOK_PREFINISHPAGE
 OutFile "${exe}"
@@ -89,11 +95,46 @@ Section
   ReadRegStr $2 HKCU "\${HOST_ROOT}\\Microsoft\\Edge\\NativeMessagingHosts\\\${HOST_NAME}" ""
   ReadRegStr $3 HKCU "\${HOST_ROOT}\\Chromium\\NativeMessagingHosts\\\${HOST_NAME}" ""
   FileWrite $1 "$0$2$3$\\n"
+
+  DeleteRegValue HKCU "${key}" "${value}"
+  WriteRegStr HKCU "${key}" "${oldName}" "old"
+  WriteRegStr HKCU "${key}\\Uninstall\\${oldName}" "InstallLocation" '"${oldDir}"'
+  StrCpy $AutostartBefore ""
+  !insertmacro NSIS_HOOK_PREINSTALL
+  !insertmacro NSIS_HOOK_POSTINSTALL
+  ReadRegStr $0 HKCU "${key}" "${value}"
+  ReadRegStr $2 HKCU "${key}" "${oldName}"
+  ReadRegStr $3 HKCU "${key}\\Uninstall\\${oldName}" "InstallLocation"
+  FileWrite $1 "$0|$2|$3$\\n"
   RmDir /r "$LOCALAPPDATA\\\${BUNDLEID}"
   DeleteRegKey HKCU "\${AUTOSTART_KEY}"
   FileClose $1
 SectionEnd
 `;
+
+/** The old app's uninstaller, as far as it matters: it deletes the Run value. */
+const oldUninstaller = (/** @type {string} */ exe) => `Unicode true
+OutFile "${exe}"
+RequestExecutionLevel user
+SilentInstall silent
+Section
+  DeleteRegValue HKCU "${key}" "${oldName}"
+SectionEnd
+`;
+
+/**
+ * @param {string} dir
+ * @param {string} name
+ * @param {string} script
+ */
+function compile(dir, name, script) {
+  const path = join(dir, name);
+  writeFileSync(path, script);
+  const built = spawnSync(makensis, ["/V2", path], { encoding: "utf8" });
+  return built.status === 0
+    ? []
+    : [`${name} does not compile: ${built.stdout}`];
+}
 
 /**
  * A program that runs from the data folder, as the copy of the native host
@@ -114,14 +155,16 @@ export function problems() {
   try {
     const exe = join(dir, "hooks.exe");
     const result = join(dir, "result.txt");
-    writeFileSync(join(dir, "hooks.nsi"), harness(exe, result));
-    const built = spawnSync(makensis, ["/V2", join(dir, "hooks.nsi")], {
-      encoding: "utf8",
-    });
-    if (built.status !== 0) return [`hooks do not compile: ${built.stdout}`];
+    const oldDir = join(dir, "old app");
+    mkdirSync(oldDir);
+    const broken = [
+      ...compile(dir, "hooks.nsi", harness(exe, result, oldDir)),
+      ...compile(dir, "old.nsi", oldUninstaller(join(oldDir, "uninstall.exe"))),
+    ];
+    if (broken.length > 0) return broken;
     startHost();
     spawnSync(exe);
-    const [off, on, hosts] = readFileSync(result, "utf8").split("\n");
+    const [off, on, hosts, renamed] = readFileSync(result, "utf8").split("\n");
     const expected = `${installDir}\\activity-tracker.exe --minimized`;
     const found = [];
     if (off !== "") found.push("autostart off: an upgrade turned it on");
@@ -131,6 +174,9 @@ export function problems() {
     if (hosts !== "") found.push("uninstalling leaves the browsers' keys");
     if (existsSync(join(localData, bundleId))) {
       found.push("uninstalling cannot delete the data: the host still runs");
+    }
+    if (renamed !== `${expected}||` || existsSync(oldDir)) {
+      found.push(`the old app is not replaced: "${String(renamed)}"`);
     }
     return found;
   } finally {

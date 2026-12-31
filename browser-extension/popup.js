@@ -79,7 +79,7 @@ function renderIdle(v) {
       fill([
         "Not connected",
         "Tracker not running",
-        "Start Activity Tracker to record sites. The extension sends nothing anywhere else.",
+        "Start Hourprint to record sites. The extension sends nothing anywhere else.",
         "Reconnects on its own",
       ]);
       break;
@@ -87,7 +87,7 @@ function renderIdle(v) {
       fill([
         "Switched off",
         "Browser module is off",
-        "Switch it on in Activity Tracker, Settings, Modules. Nothing is sent meanwhile.",
+        "Switch it on in Hourprint, Settings, Modules. Nothing is sent meanwhile.",
         "Reconnects when it is on",
       ]);
       break;

@@ -1,7 +1,7 @@
 # Welcome
 
 ```admonish abstract title="In short"
-- This guide explains how Activity Tracker works, from the big picture down to single features.
+- This guide explains how Hourprint works, from the big picture down to single features.
 - You don't need to know Rust or the project. Each new word is explained where it first matters.
 - Pages are short. Follow "Read next" at the bottom, or jump with the sidebar and the search.
 - It describes the code **as it is now** (version 0.5.1 plus what 0.5.2 will add, such as the module switches). Only the pages under *Planned* describe what doesn't exist yet.

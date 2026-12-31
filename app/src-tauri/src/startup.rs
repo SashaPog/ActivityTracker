@@ -3,10 +3,11 @@
 //! message box the app would just disappear.
 
 use std::path::Path;
+use tracker_base::flavour::APP_NAME;
 
 use tracker_store::StoreError;
 
-const CAPTION: &str = "Activity Tracker";
+const CAPTION: &str = APP_NAME;
 
 /// Shows a blocking error message (Windows); elsewhere it only logs.
 pub fn error_box(text: &str) {
@@ -28,7 +29,7 @@ pub enum Step {
 fn message(step: Step, e: &StoreError, data_dir: &Path) -> String {
     let dir = data_dir.display();
     if let StoreError::SchemaTooNew { .. } = e {
-        return "Your data was last used by a newer version of Activity Tracker, which this \
+        return "Your data was last used by a newer version of Hourprint, which this \
                 version can't read. Nothing was changed.\n\n\
                 Install the newest version to continue."
             .to_owned();

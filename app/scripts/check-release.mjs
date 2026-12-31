@@ -55,7 +55,7 @@ const installer = join(
   release,
   "bundle",
   "nsis",
-  `Activity Tracker_${String(version)}_x64-setup.exe`,
+  `Hourprint_${String(version)}_x64-setup.exe`,
 );
 if (!sourceOnly && !existsSync(installer)) {
   problems.push(`no installer: ${installer}`);

@@ -8,6 +8,10 @@ pub const PROD_IDENTIFIER: &str = "com.activitytracker.app";
 /// `pnpm tauri dev` (the `tauri.dev.conf.json` overlay).
 pub const DEV_IDENTIFIER: &str = "com.activitytracker.app.dev";
 
+/// The name of the app for people (until 0.7.0 "Activity Tracker"). Folders,
+/// the pipe and the native host keep their old names: data is found by them.
+pub const APP_NAME: &str = "Hourprint";
+
 /// Extension IDs (§7.1), derived from the public `key` in the extension
 /// manifests (first 32 hex digits of its SHA-256, mapped `0-f` → `a-p`).
 pub const PROD_EXTENSION_ID: &str = "egnhcmfflkbnaklomgapkgdhcfpghbkb";

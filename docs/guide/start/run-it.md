@@ -37,7 +37,7 @@ WebView2, which shows the windows, is part of Windows 11 and of most Windows 10 
    pnpm tauri dev
    ```
 
-The first start compiles a few hundred packages and takes minutes. Later ones take seconds. The window says **Activity Tracker DEV**, and the tray icon is orange.
+The first start compiles a few hundred packages and takes minutes. Later ones take seconds. The window says **Hourprint DEV**, and the tray icon is orange.
 
 ## Two flavours
 

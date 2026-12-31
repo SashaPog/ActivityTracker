@@ -16,7 +16,7 @@ use tauri::image::Image;
 use tauri::menu::{CheckMenuItem, Menu, MenuEvent, MenuItem, PredefinedMenuItem, Submenu};
 use tauri::tray::{MouseButton, MouseButtonState, TrayIcon, TrayIconBuilder, TrayIconEvent};
 use tauri::{AppHandle, Manager, WebviewWindowBuilder, Wry};
-use tracker_base::flavour::Flavour;
+use tracker_base::flavour::{APP_NAME, Flavour};
 use tracker_base::pause::Pause;
 
 use crate::Tracker;
@@ -25,8 +25,6 @@ use crate::Tracker;
 pub const MAIN_WINDOW: &str = "main";
 const TRAY_ID: &str = "tray";
 /// Tooltip shown before the first refresh, or when stats are unavailable.
-const APP_NAME: &str = "Activity Tracker";
-
 mod icons;
 mod tooltip;
 

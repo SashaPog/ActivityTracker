@@ -2,7 +2,7 @@
   "name": "activity-tracker-app",
   "private": true,
   "license": "MIT",
-  "version": "0.7.0",
+  "version": "0.8.0",
   "type": "module",
   "scripts": {
     "dev": "vite",
@@ -19,6 +19,7 @@
     "docs:build": "node scripts/docs.mjs build",
     "ext:dev": "node scripts/ext-dev.mjs",
     "ext:store": "node scripts/ext-store.mjs",
+    "icons": "node scripts/icons.mjs",
     "licenses:update": "node scripts/licenses.mjs",
     "licenses:check": "node scripts/licenses.mjs --check",
     "release:check": "node scripts/check-release.mjs",

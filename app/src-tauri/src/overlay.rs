@@ -142,7 +142,7 @@ pub fn shortcut_plugin() -> tauri::plugin::TauriPlugin<tauri::Wry> {
 fn create(app: &AppHandle, label: &'static str, p: Placement) -> tauri::Result<WebviewWindow> {
     let w = WebviewWindowBuilder::new(app, label, WebviewUrl::App("overlay.html".into()))
         .additional_browser_args(BROWSER_ARGS)
-        .title("Activity Tracker overlay")
+        .title("Hourprint overlay")
         .transparent(true)
         .decorations(false)
         .shadow(false)

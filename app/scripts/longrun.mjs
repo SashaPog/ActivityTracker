@@ -23,7 +23,7 @@ const EVERY_MS = 60_000;
 
 /** The installed app's process; dev and test builds live elsewhere. */
 function appPid() {
-  const script = `(Get-Process activity-tracker -ErrorAction SilentlyContinue | Where-Object { $_.Path -eq "$env:LOCALAPPDATA\\Activity Tracker\\activity-tracker.exe" }).Id`;
+  const script = `(Get-Process activity-tracker -ErrorAction SilentlyContinue | Where-Object { $_.Path -eq "$env:LOCALAPPDATA\\Hourprint\\activity-tracker.exe" }).Id`;
   const r = spawnSync("powershell.exe", ["-NoProfile", "-Command", script], {
     encoding: "utf8",
   });

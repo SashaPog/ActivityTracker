@@ -123,7 +123,7 @@ fn corner(app: &AppHandle) -> Option<PhysicalPosition<i32>> {
 fn create(app: &AppHandle) -> tauri::Result<()> {
     let window = WebviewWindowBuilder::new(app, LABEL, WebviewUrl::App("widget.html".into()))
         .additional_browser_args(BROWSER_ARGS)
-        .title("Activity Tracker widget")
+        .title("Hourprint widget")
         .inner_size(WIDTH, HEIGHT)
         .theme(crate::webview::theme(app))
         .decorations(false)

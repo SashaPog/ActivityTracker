@@ -24,7 +24,7 @@ and others already run older ones. So step 6 below is part of every release.
    `native-host` (release) first and bundles it and `browser-extension/`
    with the app (`tauri.bundle.conf.json`). It cuts build paths from the
    programs and links the C runtime into `native-host.exe`. It writes
-   `target/release/bundle/nsis/Activity Tracker_<version>_x64-setup.exe`.
+   `target/release/bundle/nsis/Hourprint_<version>_x64-setup.exe`.
    Never build before step 2: the file would carry the last release's name.
 6. Run `pnpm release:check` and the "Shareable release" checklist below.
 7. Commit (`<task>: release <version>`) and tag: `git tag v<version>`.
@@ -185,7 +185,7 @@ first, or let the installer close it. Data stays in
 ## Browser extension (prod, since 0.4.0)
 
 The installer puts the prod extension next to the app:
-`%LOCALAPPDATA%\Activity Tracker\browser-extension\` (Settings → Tracking
+`%LOCALAPPDATA%\Hourprint\browser-extension\` (Settings → Tracking
 shows the path).
 
 - **First install:** in Chrome open `chrome://extensions`, turn on
@@ -197,7 +197,7 @@ shows the path).
   "Allow in Incognito" (in each profile). Settings → Tracking shows the
   number of connected profiles and whether it is on.
 - **After each update:** the installer replaces the folder; click reload
-  (↻) on "Activity Tracker" in `chrome://extensions`. Pages already open
+  (↻) on "Hourprint" in `chrome://extensions`. Pages already open
   need no reload (SPEC §4.2.1). Settings → Tracking shows a reminder while
   the extension is of another version.
 - **"Read and change all your data on all websites"** (since 0.5.0): Chrome
@@ -208,12 +208,12 @@ shows the path).
 
 Both extensions can be loaded in the same Chrome at once: prod from the
 installed folder, dev from the repo (`pnpm ext:dev`, then "Load unpacked" →
-`browser-extension-dev\`, named "Activity Tracker DEV", with a "DEV" badge
+`browser-extension-dev\`, named "Hourprint DEV", with a "DEV" badge
 on its toolbar icon). They have
 different IDs and host names, so each reaches only its own tracker and DB.
 
 `pnpm tauri dev` writes `browser-extension-dev\` on every start and says when
-it changed; then click reload (↻) on "Activity Tracker DEV" in
+it changed; then click reload (↻) on "Hourprint DEV" in
 `chrome://extensions`. After editing `browser-extension/` while dev runs,
 run `pnpm ext:dev` and reload it.
 

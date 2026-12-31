@@ -105,6 +105,8 @@ CREATE TABLE settings (key TEXT PRIMARY KEY, value TEXT NOT NULL);   -- JSON val
 
 Migration 011 (P.6): drops the table `genres` and the column `urls.genre_id` of migration 006, and every rule and undo step that names a genre (§7.6). The CHECK of `category_rules` below still allows `genre`; no rule uses it. Migration 008 had already deleted the seeded genre rule.
 
+Migration 012 (P.4.3): the row of the app itself forgets the name "Activity Tracker", so that it takes "Hourprint" from the program; a name set by hand stays.
+
 Migration 007 (category colors): the seeded categories take colors clear of the state colors (Active, Passive, AFK, away); a color the user changed is kept.
 
 Migration 004 (privacy, §6; task 6.1). `privacy_rules` had no rows before it, so it is simply rebuilt. A segment that stores names gets its `activity_id` when it is inserted:

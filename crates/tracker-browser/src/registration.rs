@@ -51,7 +51,7 @@ pub fn manifest_json(flavour: Flavour, host_path: &Path) -> String {
     let path = host_path.to_string_lossy();
     let m = Manifest {
         name: flavour.host_name(),
-        description: "Activity Tracker: active tab relay (local only)",
+        description: "Hourprint: active tab relay (local only)",
         path: &path,
         kind: "stdio",
         allowed_origins: vec![flavour.extension_origin()],
@@ -266,7 +266,7 @@ mod tests {
                 .replace(host, "${HOST_NAME}");
             assert!(hooks.contains(&format!("DeleteRegKey HKCU \"{in_hooks}\"")));
         }
-        assert_eq!(hooks.matches("DeleteRegKey HKCU").count(), keys.len());
+        assert_eq!(hooks.matches(r"\NativeMessagingHosts\").count(), keys.len());
     }
 
     #[test]

@@ -1,4 +1,4 @@
-# Activity Tracker: specification
+# Hourprint: specification
 
 What the app does, the source of truth. This file is the core; the rest is in `docs/spec/`, one file per part. How the code is built: `docs/ARCHITECTURE.md`. What comes next: `docs/TASKS.md`.
 
@@ -306,10 +306,12 @@ The collector and state machine are pure. Tests feed scripted heartbeats with a 
 
 ### 10.1 Flavours, releases and licenses
 
-- **Flavours** (§0): `tauri.conf.json` is prod. `tauri.dev.conf.json` overrides `identifier` (`com.activitytracker.app.dev`), `productName` and the window title ("Activity Tracker DEV"); `pnpm tauri dev` always passes it (`app/scripts/tauri.mjs` adds `--config` for `dev`). Rust reads the flavour from the identifier before building the app; a debug build with the prod identifier shows an error box and exits. The dev tray icon is the app icon recoloured orange at run time, and the tooltip starts with "DEV · ". Dev starts empty or from a copy of prod (§5.4).
+- **Flavours** (§0): `tauri.conf.json` is prod. `tauri.dev.conf.json` overrides `identifier` (`com.activitytracker.app.dev`), `productName` and the window title ("Hourprint DEV"); `pnpm tauri dev` always passes it (`app/scripts/tauri.mjs` adds `--config` for `dev`). Rust reads the flavour from the identifier before building the app; a debug build with the prod identifier shows an error box and exits. The dev tray icon is the app icon recoloured orange at run time, and the tooltip starts with "DEV · ". Dev starts empty or from a copy of prod (§5.4).
 - **Every release is shareable** (standing rule): clean install without admin rights or tools, upgrade from any older release with data and backup, nothing of the build PC or of dev inside, an intentional first run, the extension setup explained in the app. Versions, steps and checklist: `docs/RELEASE.md`.
 - **Backups** before an upgrade and the copy of prod for dev: §5.4.
 - **Licenses**: the app is MIT (`LICENSE`). `app/THIRD-PARTY-NOTICES.txt` lists every crate in the two programs, every npm package and font in the UI, the Rust standard library, SQLite and the WebView2 loader, with their license texts. `pnpm licenses:update` generates it (cargo-about, which stops at a license not accepted in `about.toml`, and `pnpm licenses`); `pnpm licenses:check`, also part of `release:check`, fails when it does not match the lock files. The installer puts both files next to the app.
+- **Name** (P.4.3, owner, Dec 31): the app is called **Hourprint** (`APP_NAME`, `productName`); up to 0.7.0 it was Activity Tracker. What data and browsers are found by keeps its old name: the identifier, the data folder, the pipe, the native host and `activity-tracker.exe`. To Windows it is another program, so the setup first runs the old one's uninstaller silently (it keeps the data) and takes over "Start with Windows" (`nsis/hooks.nsh`); if that fails, nothing is installed. Migration 012 lets the app's own row take the new name.
+- **Icon**: the day as a ring in the colors of Active, Passive and AFK. `pnpm icons` makes all files from two drawings in `src-tauri/icons/`.
 - **Sharing with others** (P.4):
   - The WebView2 bootstrapper is embedded in the installer; it downloads WebView2 from Microsoft only on a PC without it. First run needs no setup: the DB is created in the user's app data. No portable ZIP (owner, Dec 31): autostart and the native host need a fixed place, and the data is not in the folder anyway.
   - No admin rights anywhere (HKCU only). Windows 10 1903+ / 11.

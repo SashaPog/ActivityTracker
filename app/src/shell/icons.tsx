@@ -169,22 +169,23 @@ export const icons = {
 /** The app mark: a ring with an accent arc. */
 export function Logo() {
   return (
-    <svg width="26" height="26" viewBox="0 0 26 26" aria-hidden="true">
-      <circle
-        cx="13"
-        cy="13"
-        r="10"
-        fill="none"
-        stroke="var(--raised)"
-        strokeWidth="4"
+    <svg
+      width="26"
+      height="26"
+      viewBox="0 0 26 26"
+      fill="none"
+      strokeWidth="5"
+      aria-hidden="true"
+    >
+      <path
+        d="M14.05 3.05A10 10 0 1 1 10.24 22.61"
+        stroke="var(--state-active)"
       />
       <path
-        d="M13 3a10 10 0 0 1 10 10"
-        fill="none"
-        stroke="var(--accent)"
-        strokeWidth="4"
-        strokeLinecap="round"
+        d="M8.31 21.83A10 10 0 0 1 3.22 10.92"
+        stroke="var(--state-passive)"
       />
+      <path d="M3.86 8.93A10 10 0 0 1 11.95 3.05" stroke="var(--state-afk)" />
     </svg>
   );
 }

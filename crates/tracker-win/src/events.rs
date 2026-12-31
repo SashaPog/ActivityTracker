@@ -241,7 +241,7 @@ fn create_window() -> Result<HWND> {
         CreateWindowExW(
             WS_EX_TOOLWINDOW,
             CLASS_NAME,
-            w!("Activity Tracker system events"),
+            w!("Hourprint system events"),
             WINDOW_STYLE(0),
             0,
             0,

@@ -26,6 +26,7 @@ const MIGRATIONS: &[&str] = &[
     include_str!("migrations/009_what_counts.sql"),
     include_str!("migrations/010_kept_names.sql"),
     include_str!("migrations/011_drop_genres.sql"),
+    include_str!("migrations/012_own_name.sql"),
 ];
 
 /// The schema version this build migrates to.
@@ -281,6 +282,31 @@ mod tests {
         let left =
             "SELECT count(*) FROM sqlite_schema WHERE sql LIKE '%genre_id%' OR name = 'genres'";
         assert_eq!(count(left), 0);
+    }
+
+    /// Task P.4.3: the app's own row forgets the old name, not one set by hand.
+    #[test]
+    fn migration_012_forgets_the_old_name_of_the_app() {
+        let name_after = |before: &str| -> Option<String> {
+            let mut conn = Connection::open_in_memory().expect("open");
+            configure(&conn).expect("configure");
+            for sql in &MIGRATIONS[..11] {
+                conn.execute_batch(sql).expect("schema before");
+            }
+            conn.pragma_update(None, "user_version", 11)
+                .expect("version");
+            conn.execute(
+                "INSERT INTO apps (exe_name, display_name, kind, first_seen_ms) \
+                 VALUES ('activity-tracker.exe', ?1, 'app', 0)",
+                [before],
+            )
+            .expect("app");
+            migrate(&mut conn).expect("migrate");
+            conn.query_row("SELECT display_name FROM apps", [], |r| r.get(0))
+                .expect("name")
+        };
+        assert_eq!(name_after("Activity Tracker"), None);
+        assert_eq!(name_after("My tracker").as_deref(), Some("My tracker"));
     }
 
     #[test]

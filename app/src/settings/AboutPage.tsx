@@ -22,15 +22,15 @@ export function AboutPage() {
 
   return (
     <section className="card settings-card settings-about" aria-label="About">
-      <h2>Activity Tracker</h2>
+      <h2>Hourprint</h2>
       <p className="settings-note">
         Version {info?.version ?? "…"} · MIT License, © 2026 Pohranychnyi
         Oleksandr
       </p>
       <p>Tracks focused attention on this PC. All data stays local.</p>
       <p className="settings-note">
-        Activity Tracker contains open source software and fonts by others,
-        under their own licenses.
+        Hourprint contains open source software and fonts by others, under their
+        own licenses.
       </p>
       {licenses === null ? (
         <div>

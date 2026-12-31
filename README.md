@@ -1,4 +1,4 @@
-# Activity Tracker
+# Hourprint
 
 [Українською](README.uk.md) · [Privacy](PRIVACY.md) · [What changed](CHANGELOG.md)
 
@@ -18,7 +18,7 @@ See where your time at the PC goes: which apps, sites and games you were really 
 
 ## Install
 
-1. Run `Activity Tracker_<version>_x64-setup.exe`. It needs no administrator rights. If Windows asks for an administrator password, stop: that is not our installer.
+1. Run `Hourprint_<version>_x64-setup.exe`. It needs no administrator rights. If Windows asks for an administrator password, stop: that is not our installer.
 2. **Windows may show "Windows protected your PC".** The app is not signed yet (a certificate costs money every year), so Windows does not know it. If you got the file from someone you trust, click **More info**, then **Run anyway**.
 3. The app starts and lives in the tray, beside the clock. It starts with Windows; you can turn that off in Settings → General.
 
@@ -37,11 +37,11 @@ The browser warns that the extension can read data on all websites. It uses that
 
 ## Update
 
-Run the new installer over the old version. Your data stays, and a copy of the database is made first. Then open the extensions page of the browser and click reload (↻) on Activity Tracker.
+Run the new installer over the old version. Your data stays, and a copy of the database is made first. Then open the extensions page of the browser and click reload (↻) on Hourprint.
 
 ## Uninstall
 
-Windows Settings → Apps → Activity Tracker → Uninstall. Your data is kept unless you tick **Delete the application data**. With the tick, everything recorded is gone for good. Remove the extension on the browser's extensions page.
+Windows Settings → Apps → Hourprint → Uninstall. Your data is kept unless you tick **Delete the application data**. With the tick, everything recorded is gone for good. Remove the extension on the browser's extensions page.
 
 ## Questions
 

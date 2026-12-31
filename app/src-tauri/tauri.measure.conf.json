@@ -1,12 +1,12 @@
 {
   "$schema": "https://schema.tauri.app/config/2",
-  "productName": "Activity Tracker MEASURE",
+  "productName": "Hourprint MEASURE",
   "identifier": "com.activitytracker.app.dev.measure",
   "app": {
     "windows": [
       {
         "create": false,
-        "title": "Activity Tracker MEASURE",
+        "title": "Hourprint MEASURE",
         "width": 1100,
         "height": 720,
         "minWidth": 800,

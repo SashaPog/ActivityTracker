@@ -27,7 +27,7 @@ try {
   writeFileSync(path, JSON.stringify(manifest, null, 2) + "\n");
 
   mkdirSync(out, { recursive: true });
-  const zip = join(out, `activity-tracker-extension-${manifest.version}.zip`);
+  const zip = join(out, `hourprint-extension-${manifest.version}.zip`);
   rmSync(zip, { force: true });
   // The tar of Windows writes zip files; the one of Git Bash does not.
   const tar = join(process.env.SystemRoot ?? "", "System32", "tar.exe");

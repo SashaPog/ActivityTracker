@@ -1,4 +1,4 @@
-# Activity Tracker
+# Hourprint
 
 A personal Windows desktop app (10/11) that tracks focused attention (apps, browser tabs, games) with active / passive / AFK / away states. All data stays local.
 

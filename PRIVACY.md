@@ -1,6 +1,6 @@
 # Privacy policy
 
-For the Windows app **Activity Tracker** and its browser extension of the same name. Last changed: December 31, 2026.
+For the Windows app **Hourprint** and its browser extension of the same name. Last changed: December 31, 2026.
 
 **In short:** what is recorded stays on your PC. It is not sent to us, to other companies or to any server. There is no account, no advertising, no analytics and no crash reports.
 

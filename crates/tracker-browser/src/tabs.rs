@@ -583,12 +583,12 @@ mod tests {
         // the status every second, the tab stays (task 4.7.1).
         for s in 1..=10 {
             get_status(&mut tabs, 1, s * 1000);
-            let a = tabs.attribute("chrome.exe", "Activity Tracker", s * 1000 + 500);
+            let a = tabs.attribute("chrome.exe", "Hourprint", s * 1000 + 500);
             assert_eq!(url_of(a), Some("https://www.youtube.com/"), "at {s} s");
         }
         // Closed: after the grace the mismatch is not confirmed again.
         assert_eq!(
-            tabs.attribute("chrome.exe", "Activity Tracker", 10_000 + POPUP_OPEN_MS),
+            tabs.attribute("chrome.exe", "Hourprint", 10_000 + POPUP_OPEN_MS),
             Attribution::Unconfirmed
         );
         // A matching title is unaffected.

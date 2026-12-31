@@ -18,7 +18,7 @@ Refactor step 2. The rules keep what [`AUDIT.md`](AUDIT.md) found from coming ba
 
 **Not in it:** the installer and programs, which exist only after `pnpm tauri build` (`pnpm release:check` without `--source`, see [`RELEASE.md`](RELEASE.md)), the UI bundle (built only if `app/dist` is missing), and the six tests that need a desktop.
 
-Other scripts: `pnpm db:copy-prod` (prod DB into dev; quit the dev app first), `pnpm db:measure` (query times on a copy of the dev DB, as it is and grown to a year), `pnpm perf sources` (what each Win32 source costs), `pnpm perf` (old and new build compared; only before 0.5.1 and 0.5.2 and, shorter, after step 5, see `docs/PERF.md`), `pnpm ext:dev` (the dev copy of the extension), `pnpm ext:store` (the zip for the Chrome Web Store, `docs/STORE.md`), `pnpm licenses:check`.
+Other scripts: `pnpm db:copy-prod` (prod DB into dev; quit the dev app first), `pnpm db:measure` (query times on a copy of the dev DB, as it is and grown to a year), `pnpm perf sources` (what each Win32 source costs), `pnpm perf` (old and new build compared; only before 0.5.1 and 0.5.2 and, shorter, after step 5, see `docs/PERF.md`), `pnpm ext:dev` (the dev copy of the extension), `pnpm ext:store` (the zip for the Chrome Web Store, `docs/STORE.md`), `pnpm icons` (all icons from the drawings in `src-tauri/icons/`), `pnpm licenses:check`.
 
 `cargo clippy` alone also shows the old violations as warnings; `pnpm quality clippy` shows only what is new.
 

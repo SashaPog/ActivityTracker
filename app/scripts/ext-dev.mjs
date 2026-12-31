@@ -60,5 +60,5 @@ console.log(
   contents() === before
     ? "Dev extension: up to date"
     : `Dev extension changed (${dst}):\n` +
-        '  reload "Activity Tracker DEV" in chrome://extensions',
+        '  reload "Hourprint DEV" in chrome://extensions',
 );

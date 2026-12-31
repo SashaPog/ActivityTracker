@@ -2,7 +2,7 @@
 # `pnpm docs:serve` and `pnpm docs:build` copy everything to target/guide and
 # run mdBook there (app/scripts/docs.mjs).
 [book]
-title = "Activity Tracker: developer guide"
+title = "Hourprint: developer guide"
 language = "en"
 src = "src"
 

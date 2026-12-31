@@ -17,7 +17,7 @@ export function Nav({
     <nav className="nav" aria-label="Main">
       <div className="nav-brand">
         <Logo />
-        Activity Tracker
+        Hourprint
       </div>
       <ul>
         {navEntries(MANIFESTS, modules).map((item) => (
