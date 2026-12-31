@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   monthAt,
+  monthEdge,
   monthTop,
   scrolled,
   turned,
@@ -19,6 +20,15 @@ describe("the calendar's weeks", () => {
   it("starts the new year's numbers with the week of its first Thursday", () => {
     expect(weekNumber("2026-12-28")).toBe(53);
     expect(weekNumber("2027-01-04")).toBe(1);
+  });
+
+  it("have an edge along the first week of a month", () => {
+    // December 1 is a Tuesday, February 1 a Monday.
+    expect(monthEdge("2026-11-30")).toBeUndefined();
+    expect(monthEdge("2026-12-01")).toBe("corner");
+    expect(monthEdge("2026-12-07")).toBe("above");
+    expect(monthEdge("2026-12-08")).toBeUndefined();
+    expect(monthEdge("2027-02-01")).toBe("above");
   });
 
   it("scroll by weeks and stop at today's month", () => {

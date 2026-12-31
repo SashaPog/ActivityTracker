@@ -37,6 +37,22 @@ export function weeksFrom(top: DayKey): Week[] {
   });
 }
 
+/**
+ * Where a day touches the month before: its first week `above`, the 1st also
+ * `before` it, unless it starts the row.
+ */
+export function monthEdge(day: DayKey): "above" | "corner" | undefined {
+  if (Number(day.slice(8)) > 7) return undefined;
+  const isFirst = day.endsWith("-01");
+  return isFirst && rangeStart(day, "week") !== day ? "corner" : "above";
+}
+
+/** "Dec", over the 1st. */
+export const monthName = (day: DayKey, locale?: string) =>
+  new Intl.DateTimeFormat(locale, { month: "short", timeZone: "UTC" }).format(
+    new Date(`${day}T00:00:00Z`),
+  );
+
 /** The first day of the month that fills most of the calendar. */
 export const monthAt = (top: DayKey): DayKey =>
   rangeStart(shiftDay(top, "day", 17), "month");

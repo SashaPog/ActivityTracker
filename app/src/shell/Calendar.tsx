@@ -1,6 +1,12 @@
 import type { DayKey } from "../api";
 import { containsDay, rangeLabel, shiftDay, type RangeKind } from "../range";
-import { sameMonth, weeksFrom, type Week } from "./monthWeeks";
+import {
+  monthEdge,
+  monthName,
+  sameMonth,
+  weeksFrom,
+  type Week,
+} from "./monthWeeks";
 import { icons } from "./icons";
 import { useDaysWithData, type KnownDays } from "./useDaysWithData";
 import { useMonthScroll, type MonthScroll } from "./useMonthScroll";
@@ -58,7 +64,7 @@ function DayCell(props: GridProps & { day: DayKey; known: KnownDays }) {
   const lit = mark(day);
   const over = () => onOver?.(day);
   return (
-    <td data-lit={lit || undefined}>
+    <td data-lit={lit || undefined} data-edge={monthEdge(day)}>
       <button
         type="button"
         className="cal-day"
@@ -74,6 +80,7 @@ function DayCell(props: GridProps & { day: DayKey; known: KnownDays }) {
           onDay(day);
         }}
       >
+        {day.endsWith("-01") && <small>{monthName(day)}</small>}
         {Number(day.slice(8))}
       </button>
     </td>

@@ -62,6 +62,26 @@
   background: var(--hover);
 }
 
+/* A line in steps where a month begins, and its name over the 1st. */
+.calendar tr + tr td[data-edge] {
+  border-block-start: 1px solid var(--muted);
+}
+
+.calendar td[data-edge="corner"] {
+  border-inline-start: 1px solid var(--muted);
+}
+
+.cal-day small {
+  display: block;
+  font-size: var(--font-size-micro);
+  font-weight: 600;
+  line-height: 1;
+}
+
+.cal-day:has(small) {
+  line-height: 1.1;
+}
+
 .cal-day[data-other] {
   color: var(--muted);
 }
