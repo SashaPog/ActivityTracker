@@ -276,14 +276,18 @@ to the dev `backups\` first.
 
 ## Antivirus check (before sharing, task P.4)
 
-1. Microsoft Defender on this PC: scan the installer and the two programs of
-   `target/release/`.
+1. Microsoft Defender on this PC: scan copies of the installer and of the files
+   in it, in a folder that is **not excluded** (the project folder is).
 2. VirusTotal: only the finished installer (allowed by the owner, Dec 31); the
    file goes to other companies.
 
 Results, by version:
 
 - **0.8.0** (Dec 31, 2026): Defender (signatures 1.469.53.0) found nothing in the
-  installer, `hourprint.exe` and `native-host.exe`. VirusTotal: **not done yet**
-  (it needs a browser, so the owner uploads the file). SHA-256 of the installer:
+  installer, `hourprint.exe` and `native-host.exe`, scanned as copies outside
+  the excluded project folder, with the cloud on. VirusTotal: **2 of 69**,
+  Microsoft (`Trojan:Win32/Wacatac.B!ml`) and SecureAge (`Malicious`, no name).
+  `!ml` is a guess of a model, not a known virus; the sandboxes that were done
+  found nothing. Next: the owner reports the file to Microsoft as a wrong
+  detection and has VirusTotal analyse it again. SHA-256 of the installer:
   `aebdcea92966694641bbabfe870f68c7f412aef50dd3007e1501d13466a8dc9b`.

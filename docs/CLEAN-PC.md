@@ -27,6 +27,6 @@ Data folder: `%LOCALAPPDATA%\com.hourprint.app\` (`tracker.db`, `logs\`, `backup
 8. **A program run as administrator** (the owner types the password): type for 4 minutes in PowerShell run as administrator. The time stays Active, and the program has its name.
 9. **Upgrade:** quit, uninstall with "Delete the application data", install the oldest version of the kit, record 5 minutes, then the new one over it. Old rows unchanged, a file in `backups\`, "Start with Windows" as it was. Up to 0.7.0 the app was called Activity Tracker: only Hourprint is left in the list of apps, the Start menu, the Run key and `%LOCALAPPDATA%` (no `com.activitytracker.app` folder, once the browser was closed and the app started again). Do it once from 0.3.0 and once from 0.7.0, with the old app running.
 10. **Uninstall without the tick:** the data stays. **With the tick,** with the browser open: no data folder, no program folder, no Run value, no `com.hourprint.host` or `com.activitytracker.host` key in HKCU.
-11. **Antivirus:** nothing was reported in any step.
+11. **Antivirus:** nothing was reported in any step. If something is, stop there: write down the name, the file and the step, and don't allow or exclude it (Microsoft on VirusTotal took 0.8.0 for `Wacatac.B!ml`).
 
 At the end the owner brings `RESULTS.md` back; the results go into `docs/RELEASE.md`. The account `tester` can then be deleted.
