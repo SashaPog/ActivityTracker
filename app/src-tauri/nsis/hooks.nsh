@@ -11,6 +11,8 @@
   !define AUTOSTART_KEY "Software\Microsoft\Windows\CurrentVersion\Run"
 !endif
 
+!define AUTOSTART_MARK "$LOCALAPPDATA\${BUNDLEID}\autostart-on"
+
 Var AutostartBefore
 !define MUI_CUSTOMFUNCTION_GUIINIT RememberAutostart
 
@@ -24,7 +26,13 @@ Var AutostartBefore
 
 ; The path is written anew: the folder may have changed. The argument is
 ; `autostart::MINIMIZED_ARG` (a test there compares).
+; After uninstalling with the data kept, a file in the data folder says that it
+; was on (`NSIS_HOOK_PREUNINSTALL`).
 !macro NSIS_HOOK_POSTINSTALL
+  ${If} ${FileExists} "${AUTOSTART_MARK}"
+    StrCpy $AutostartBefore "on"
+    Delete "${AUTOSTART_MARK}"
+  ${EndIf}
   ${If} $AutostartBefore != ""
     WriteRegStr HKCU "${AUTOSTART_KEY}" "${PRODUCTNAME}" "$INSTDIR\${MAINBINARYNAME}.exe --minimized"
   ${EndIf}
@@ -83,6 +91,18 @@ Var AutostartBefore
 !define HOST_NAME "com.hourprint.host"
 
 !macro NSIS_HOOK_PREUNINSTALL
+  Push $R0
+  ReadRegStr $R0 HKCU "${AUTOSTART_KEY}" "${PRODUCTNAME}"
+  Delete "${AUTOSTART_MARK}"
+  ${If} $R0 != ""
+    ClearErrors
+    FileOpen $R0 "${AUTOSTART_MARK}" w
+    ${IfNot} ${Errors}
+      FileClose $R0
+    ${EndIf}
+  ${EndIf}
+  Pop $R0
+
   DeleteRegKey HKCU "${HOST_ROOT}\Google\Chrome\NativeMessagingHosts\${HOST_NAME}"
   DeleteRegKey HKCU "${HOST_ROOT}\Microsoft\Edge\NativeMessagingHosts\${HOST_NAME}"
   DeleteRegKey HKCU "${HOST_ROOT}\BraveSoftware\Brave-Browser\NativeMessagingHosts\${HOST_NAME}"

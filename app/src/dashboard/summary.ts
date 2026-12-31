@@ -50,6 +50,7 @@ export function usedParts(
   return parts.map((p, i) => ({
     ...p,
     pct: shares[i] ?? 0,
-    shownMs: shown[i] ?? 0,
+    // Under a unit the part shows its seconds, not 0 (SPEC §9.1).
+    shownMs: p.ms < unitMs ? p.ms : (shown[i] ?? 0),
   }));
 }

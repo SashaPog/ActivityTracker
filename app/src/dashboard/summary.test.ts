@@ -33,6 +33,16 @@ describe("usedParts", () => {
     expect(parts.map((p) => p.ms)).toEqual([197 * MIN, 0, 11 * MIN]);
   });
 
+  it("shows a part under a minute in seconds, not as 0", () => {
+    const parts = usedParts({
+      active_ms: 23_000,
+      passive_ms: 0,
+      afk_ms: 0,
+      pending_ms: 129_000,
+    });
+    expect(parts.map((p) => p.shownMs)).toEqual([23_000, 0, 0, 2 * MIN]);
+  });
+
   it("can rename active, e.g. Played for games", () => {
     expect(usedParts(DEC8, { active: "Played" })[0]?.label).toBe("Played");
   });

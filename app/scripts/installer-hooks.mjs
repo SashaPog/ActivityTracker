@@ -43,6 +43,30 @@ const oldName = "Activity Tracker";
 const bundleId = "com.hourprint.hooktest";
 const installDir = "C:\\hook test";
 
+/** What the installer below does more than once; `$1` is the open result. */
+const steps = `!macro Upgrade
+  Call RememberAutostart
+  DeleteRegValue HKCU "\${AUTOSTART_KEY}" "\${PRODUCTNAME}"
+  !insertmacro NSIS_HOOK_POSTINSTALL
+  ReadRegStr $0 HKCU "\${AUTOSTART_KEY}" "\${PRODUCTNAME}"
+  FileWrite $1 "$0$\\n"
+!macroend
+
+; Installed again after uninstalling with the data kept.
+!macro Reinstall
+  DeleteRegValue HKCU "\${AUTOSTART_KEY}" "\${PRODUCTNAME}"
+  StrCpy $AutostartBefore ""
+  !insertmacro NSIS_HOOK_POSTINSTALL
+  ReadRegStr $0 HKCU "\${AUTOSTART_KEY}" "\${PRODUCTNAME}"
+  FileWrite $1 "$0$\\n"
+  DeleteRegValue HKCU "\${AUTOSTART_KEY}" "\${PRODUCTNAME}"
+!macroend
+
+!macro HostKey browser
+  WriteRegStr HKCU "\${HOST_ROOT}\\\${browser}\\NativeMessagingHosts\\\${HOST_NAME}" "" "host.json"
+!macroend
+`;
+
 /**
  * An installer that does what an upgrade does (look, old uninstaller,
  * install), once without the value and once with it, and writes what is there
@@ -69,18 +93,7 @@ InstallDir "${installDir}"
 RequestExecutionLevel user
 SilentInstall silent
 
-!macro Upgrade
-  Call RememberAutostart
-  DeleteRegValue HKCU "\${AUTOSTART_KEY}" "\${PRODUCTNAME}"
-  !insertmacro NSIS_HOOK_POSTINSTALL
-  ReadRegStr $0 HKCU "\${AUTOSTART_KEY}" "\${PRODUCTNAME}"
-  FileWrite $1 "$0$\\n"
-!macroend
-
-!macro HostKey browser
-  WriteRegStr HKCU "\${HOST_ROOT}\\\${browser}\\NativeMessagingHosts\\\${HOST_NAME}" "" "host.json"
-!macroend
-
+${steps}
 Section
   FileOpen $1 "${result}" w
   DeleteRegKey HKCU "\${AUTOSTART_KEY}"
@@ -95,6 +108,9 @@ Section
   ReadRegStr $2 HKCU "\${HOST_ROOT}\\Microsoft\\Edge\\NativeMessagingHosts\\\${HOST_NAME}" ""
   ReadRegStr $3 HKCU "\${HOST_ROOT}\\Chromium\\NativeMessagingHosts\\\${HOST_NAME}" ""
   FileWrite $1 "$0$2$3$\\n"
+  !insertmacro Reinstall
+  !insertmacro NSIS_HOOK_PREUNINSTALL
+  !insertmacro Reinstall
 
   DeleteRegValue HKCU "${key}" "${value}"
   WriteRegStr HKCU "${key}" "${oldName}" "old"
@@ -148,6 +164,32 @@ function startHost() {
   spawn(exe, ["-n", "60", "127.0.0.1"], { stdio: "ignore" }).unref();
 }
 
+/**
+ * What the lines of the result, in the order of `harness`, say is wrong.
+ * @param {string[]} lines
+ * @param {string} oldDir
+ */
+function wrong([off, on, hosts, wasOn, wasOff, renamed], oldDir) {
+  const expected = `${installDir}\\hourprint.exe --minimized`;
+  /** @type {[boolean, string][]} */
+  const checks = [
+    [off === "", "autostart off: an upgrade turned it on"],
+    [on === expected, `autostart on: after an upgrade "${String(on)}"`],
+    [wasOn === expected, `autostart on: after a reinstall "${String(wasOn)}"`],
+    [wasOff === "", "autostart off: a reinstall turned it on"],
+    [hosts === "", "uninstalling leaves the browsers' keys"],
+    [
+      !existsSync(join(localData, bundleId)),
+      "uninstalling cannot delete the data: the host still runs",
+    ],
+    [
+      renamed === `${expected}||` && !existsSync(oldDir),
+      `the old app is not replaced: "${String(renamed)}"`,
+    ],
+  ];
+  return checks.filter(([ok]) => !ok).map(([, text]) => text);
+}
+
 /** @returns {string[]} what is wrong, nothing if the hooks work. */
 export function problems() {
   if (!existsSync(makensis)) return [`no NSIS to test the hooks: ${makensis}`];
@@ -164,21 +206,7 @@ export function problems() {
     if (broken.length > 0) return broken;
     startHost();
     spawnSync(exe);
-    const [off, on, hosts, renamed] = readFileSync(result, "utf8").split("\n");
-    const expected = `${installDir}\\hourprint.exe --minimized`;
-    const found = [];
-    if (off !== "") found.push("autostart off: an upgrade turned it on");
-    if (on !== expected) {
-      found.push(`autostart on: after an upgrade "${String(on)}"`);
-    }
-    if (hosts !== "") found.push("uninstalling leaves the browsers' keys");
-    if (existsSync(join(localData, bundleId))) {
-      found.push("uninstalling cannot delete the data: the host still runs");
-    }
-    if (renamed !== `${expected}||` || existsSync(oldDir)) {
-      found.push(`the old app is not replaced: "${String(renamed)}"`);
-    }
-    return found;
+    return wrong(readFileSync(result, "utf8").split("\n"), oldDir);
   } finally {
     rmSync(dir, { recursive: true, force: true });
   }
