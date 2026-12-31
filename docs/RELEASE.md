@@ -288,6 +288,5 @@ Results, by version:
   the excluded project folder, with the cloud on. VirusTotal: **2 of 69**,
   Microsoft (`Trojan:Win32/Wacatac.B!ml`) and SecureAge (`Malicious`, no name).
   `!ml` is a guess of a model, not a known virus; the sandboxes that were done
-  found nothing. Next: the owner reports the file to Microsoft as a wrong
-  detection and has VirusTotal analyse it again. SHA-256 of the installer:
+  found nothing. Left as it is (owner, Dec 31): not reported to Microsoft. SHA-256 of the installer:
   `aebdcea92966694641bbabfe870f68c7f412aef50dd3007e1501d13466a8dc9b`.
