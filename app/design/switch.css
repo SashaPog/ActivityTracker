@@ -1,0 +1,30 @@
+/* The data switch of `pnpm design`; not part of the app. */
+.design-switch {
+  position: fixed;
+  right: 8px;
+  bottom: 8px;
+  z-index: 1000;
+  display: flex;
+  gap: 4px;
+}
+
+.design-switch button {
+  padding: 4px 8px;
+  border: 1px solid var(--accent);
+  border-radius: var(--radius-control);
+  background: var(--raised);
+  color: var(--text);
+  font-size: var(--font-size-fine);
+}
+
+.design-switch button[aria-pressed="true"] {
+  background: var(--accent);
+  color: var(--text-strong);
+}
+
+/* Above the mark tool where both do not fit in one row. */
+@media (max-width: 1080px) {
+  .design-switch {
+    bottom: 52px;
+  }
+}

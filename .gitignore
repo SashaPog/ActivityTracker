@@ -11,6 +11,8 @@ dist/
 
 # Marks the owner made on the design (pnpm design)
 /app/design/notes.json
+# A proposal the owner has not approved yet, shown only by pnpm design
+/app/design/next/
 
 # Released installers, kept by version (docs/RELEASE.md)
 /releases/

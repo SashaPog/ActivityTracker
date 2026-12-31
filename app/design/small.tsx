@@ -11,7 +11,10 @@ import { installFake } from "./fake/install";
 import { Marker } from "./marker/Marker";
 
 const widget = new URLSearchParams(location.search).has("widget");
-installFake(widget ? "widget" : "overlay", false);
+installFake(
+  widget ? "widget" : "overlay",
+  new URLSearchParams(location.search),
+);
 
 // The tray window's size (`src-tauri/src/widget.rs`).
 if (widget) {

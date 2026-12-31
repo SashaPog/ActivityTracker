@@ -65,17 +65,31 @@ const commands: {
   ...overlayCommands,
 };
 
+/** What `?slow` holds back: what reads the history, not the settings. */
+const SLOW = /^(stats|categor|timeline|report|privacy|history)/;
+
 type AnyCommand = (state: State, args: unknown) => unknown;
 
-/** Puts made-up answers where the app's Rust side would be. */
-export function installFake(window_: string, empty: boolean) {
+const sleep = (ms: number) => new Promise((done) => setTimeout(done, ms));
+
+/**
+ * Puts made-up answers where the app's Rust side would be. `?empty` is a new
+ * install; `?slow` answers what a page shows after 2 s, `?slow=20000` after 20.
+ */
+export function installFake(window_: string, options: URLSearchParams) {
+  const empty = options.has("empty");
+  const slowMs = options.has("slow") ? Number(options.get("slow")) || 2000 : 0;
   const now = Date.now();
   const state = startState(makeWorld(now, empty), now);
   mockWindows(window_);
   mockIPC(
     (command, args) => {
       const run = (commands as Record<string, AnyCommand>)[command];
-      if (command in commands) return structuredClone(run(state, args));
+      if (command in commands) {
+        const answer = structuredClone(run(state, args));
+        const waits = slowMs > 0 && SLOW.test(command);
+        return waits ? sleep(slowMs).then(() => answer) : answer;
+      }
       console.warn(`No made-up answer for ${command}`);
       return null;
     },

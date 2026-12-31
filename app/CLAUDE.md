@@ -14,7 +14,7 @@
 ## Design first (`design/`)
 
 - **New or changed UI is shown in the design first and built only after the owner approves it** (owner, Dec 29).
-- `pnpm design` (http://localhost:1430) runs the real screens in a browser with made-up data in place of Rust: `design/data/` makes it, `design/fake/` answers every command (a new command fails the type check until it has an answer). `/small.html` is the overlay, `/small.html?widget` the tray widget, `?empty` a new install.
+- `pnpm design` (http://localhost:1430) runs the real screens in a browser with made-up data in place of Rust: `design/data/` makes it, `design/fake/` answers every command (a new command fails the type check until it has an answer). `/small.html` is the overlay, `/small.html?widget` the tray widget, `?empty` a new install. The buttons at the bottom right switch the data: lots of it, a new install (`?empty`), slow answers (`?slow`), Ledger, no motion. **A proposal the owner has not approved** goes to `design/next/` (git-ignored) under the paths of `src/`: the design shows it instead of the app's files, the app does not; once approved it moves to `src/`. Restart `pnpm design` after adding a file there; check its types with `pnpm exec tsc -p design/next --noEmit`.
 - "Mark (Alt+M)" on the page saves a rectangle and a note to `design/notes.json` (ignored by git). When the owner says to fix, read it, fix, and remove the notes that are done.
 - Never put real data there: the repo is public.
 

@@ -80,6 +80,8 @@ export default tseslint.config(
       "**/src-tauri",
       "**/node_modules",
       "**/api/generated.ts",
+      // Not in the repo: a proposal is linted once it moves to src/.
+      "**/design/next",
     ],
   },
   { linterOptions: { reportUnusedDisableDirectives: "error" } },

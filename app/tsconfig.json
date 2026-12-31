@@ -21,5 +21,6 @@
     "noUnusedParameters": true,
     "noFallthroughCasesInSwitch": true
   },
-  "include": ["src", "design"]
+  "include": ["src", "design"],
+  "exclude": ["design/next"]
 }

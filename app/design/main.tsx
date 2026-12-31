@@ -6,12 +6,16 @@ import "../src/styles/tokens.css";
 import App from "../src/App";
 import { installFake } from "./fake/install";
 import { Marker } from "./marker/Marker";
+import { stopMotion, Switch } from "./Switch";
 
-installFake("main", new URLSearchParams(location.search).has("empty"));
+const options = new URLSearchParams(location.search);
+if (options.has("still")) stopMotion();
+installFake("main", options);
 
 ReactDOM.createRoot(document.getElementById("root") as HTMLElement).render(
   <React.StrictMode>
     <App />
     <Marker />
+    <Switch options={options} />
   </React.StrictMode>,
 );

@@ -1,7 +1,8 @@
+import { existsSync } from "node:fs";
 import { readFile, writeFile } from "node:fs/promises";
 import type { IncomingMessage } from "node:http";
-import { resolve } from "node:path";
-import { defineConfig, type Plugin } from "vite";
+import { dirname, resolve } from "node:path";
+import { defineConfig, normalizePath, type Plugin } from "vite";
 import react from "@vitejs/plugin-react";
 
 const NOTES = resolve(import.meta.dirname, "notes.json");
@@ -50,10 +51,47 @@ const notes: Plugin = {
   },
 };
 
+const SRC = `${normalizePath(resolve(import.meta.dirname, "../src"))}/`;
+const NEXT = `${normalizePath(resolve(import.meta.dirname, "next"))}/`;
+
+/** The proposed version of a file of `src/`, if `next/` has one. */
+function proposed(id: string): string | null {
+  const path = id.split("?")[0] ?? id;
+  const next = path.startsWith(SRC) ? NEXT + path.slice(SRC.length) : null;
+  return next !== null && existsSync(next) ? next : null;
+}
+
+/**
+ * A proposal the owner has not approved yet lives in `next/` (git-ignored),
+ * under the paths of `src/`: the design shows it, the app does not.
+ */
+const proposal: Plugin = {
+  name: "design-proposal",
+  enforce: "pre",
+  resolveId(source, importer) {
+    // Vite asks again with the found path, then with its web address.
+    const path = source.replace(/^\/@fs\//, "");
+    const from = importer && path.startsWith(".") ? dirname(importer) : "";
+    const id = normalizePath(resolve(from, path));
+    // Files that only the proposal has; Vite finds the others itself.
+    return (
+      ["", ".ts", ".tsx"]
+        .map((end) => id + end)
+        .find((path) => !existsSync(path) && proposed(path)) ?? null
+    );
+  },
+  async load(id) {
+    const next = proposed(id);
+    if (next === null) return null;
+    this.addWatchFile(next);
+    return readFile(next, "utf8");
+  },
+};
+
 /** `pnpm design`: the app's screens with made-up data, never built. */
 export default defineConfig({
   root: import.meta.dirname,
-  plugins: [react(), notes],
+  plugins: [proposal, react(), notes],
   clearScreen: false,
   server: {
     port: 1430,
