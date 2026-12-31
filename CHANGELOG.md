@@ -2,6 +2,18 @@
 
 One entry per release (SPEC §10.1). Versions are `0.<phase>.<n>`.
 
+## Unreleased
+
+- A light theme: Settings → General → Theme, dark, light or as in Windows.
+- Settings have a search, a reset, and a page for the dashboard: which blocks
+  it shows and in what order.
+- The calendar has a range of your own, and scrolls with the wheel.
+- Cards show that they are loading or empty; animations can be turned off.
+- Less work for the processor while the mouse moves and while something plays.
+- YouTube genres are gone; a rule for the site does the same for music.
+- Long names no longer make a window scroll sideways.
+- Uninstalling also removes the connection to the browsers.
+
 ## 0.7.0 (2026-12-31)
 
 Categories, a timeline and a weekly report.

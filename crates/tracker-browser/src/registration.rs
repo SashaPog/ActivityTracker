@@ -253,6 +253,22 @@ mod tests {
         assert_eq!(prod["name"], "com.activitytracker.host");
     }
 
+    /// The uninstaller has a list of its own (NSIS can't read this one).
+    #[test]
+    fn the_uninstaller_removes_every_key() {
+        let hooks = include_str!("../../../app/src-tauri/nsis/hooks.nsh");
+        let host = Flavour::Prod.host_name();
+        assert!(hooks.contains(&format!("!define HOST_NAME \"{host}\"")));
+        let keys = registry_keys(Flavour::Prod);
+        for key in &keys {
+            let in_hooks = key
+                .replacen("Software", "${HOST_ROOT}", 1)
+                .replace(host, "${HOST_NAME}");
+            assert!(hooks.contains(&format!("DeleteRegKey HKCU \"{in_hooks}\"")));
+        }
+        assert_eq!(hooks.matches("DeleteRegKey HKCU").count(), keys.len());
+    }
+
     #[test]
     fn keys_are_per_browser_and_flavour_without_duplicates() {
         let keys = registry_keys(Flavour::Prod);

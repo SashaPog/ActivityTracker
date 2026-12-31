@@ -367,7 +367,7 @@ Final state at the end of the refactor (R.19.3, 2026-12-23): every finding is fi
 | U5 | Contrast: R.17.8. Later task: the fixed version number, 6.6 |
 | U9 | **Won't fix.** The extension has no build step, and a test keeps the copy equal |
 | X1–X4, X6 | Fixed (R.0.9, R.2, R.11.4, R.11.5) |
-| X5 | Later task: P.4 |
+| X5 | User README done (P.4.2); the antivirus check comes with the release, P.4.4 |
 
 ## Not checked
 

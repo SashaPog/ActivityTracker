@@ -256,4 +256,9 @@ to the dev `backups\` first.
 
 ## Antivirus check (before sharing, task P.4)
 
-Not done yet. Record the result here.
+1. Microsoft Defender on this PC: scan the installer and the two programs of
+   `target/release/`.
+2. VirusTotal: only the finished installer (allowed by the owner, Dec 31); the
+   file goes to other companies.
+
+Results, by version: none yet.

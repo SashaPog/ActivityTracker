@@ -43,3 +43,9 @@ Decided for now: no category is set on single segments by hand; categories come 
 ### A module that is off also leaves the screens (from R.15.6, Dec 22)
 
 Decided for now: a module that is off stops tracking (R.15.x), but the screens still show its parts: the Background layers rows and charts, the passive reasons of a source that is off, the browser pages. Idea: switching a module off also hides what belongs to it in the dashboard, the timeline, the statistics and the settings, so that nobody sees an empty menu for a feature they turned off. Old data of that module stays stored. It needs a list of which screen part belongs to which module, and a rule for old rows (shown, or hidden with a note). To think about with the UI design.
+
+## Sharing
+
+### A website of its own (owner, Dec 31)
+
+After the MVP: a site, for example on GitHub Pages, with a front page that shows what the app is, the installer to download, the user guide and documentation. To be thought through before it is planned: what the pages say, whether the guide for developers belongs there too, and GitHub releases as the place of the installer. The texts of `README.md`, `README.uk.md` and `PRIVACY.md` are a start.

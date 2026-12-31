@@ -18,6 +18,7 @@
     "docs:serve": "node scripts/docs.mjs serve",
     "docs:build": "node scripts/docs.mjs build",
     "ext:dev": "node scripts/ext-dev.mjs",
+    "ext:store": "node scripts/ext-store.mjs",
     "licenses:update": "node scripts/licenses.mjs",
     "licenses:check": "node scripts/licenses.mjs --check",
     "release:check": "node scripts/check-release.mjs",

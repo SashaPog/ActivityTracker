@@ -29,3 +29,35 @@ Var AutostartBefore
     WriteRegStr HKCU "${AUTOSTART_KEY}" "${PRODUCTNAME}" "$INSTDIR\${MAINBINARYNAME}.exe --minimized"
   ${EndIf}
 !macroend
+
+; Uninstalling takes the browser connection with it (task P.4, SPEC §7.1):
+; the registry keys that lead a browser to the native host (a test in
+; `tracker-browser` compares them with its list), then the copies of the host
+; that a browser still runs, which would lock the data folder that the page
+; "Delete the application data" removes. An upgrade that runs the old
+; uninstaller loses nothing: the app registers itself on every start.
+!ifndef HOST_ROOT
+  !define HOST_ROOT "Software"
+!endif
+!define HOST_NAME "com.activitytracker.host"
+
+!macro NSIS_HOOK_PREUNINSTALL
+  DeleteRegKey HKCU "${HOST_ROOT}\Google\Chrome\NativeMessagingHosts\${HOST_NAME}"
+  DeleteRegKey HKCU "${HOST_ROOT}\Microsoft\Edge\NativeMessagingHosts\${HOST_NAME}"
+  DeleteRegKey HKCU "${HOST_ROOT}\BraveSoftware\Brave-Browser\NativeMessagingHosts\${HOST_NAME}"
+  DeleteRegKey HKCU "${HOST_ROOT}\Vivaldi\NativeMessagingHosts\${HOST_NAME}"
+  DeleteRegKey HKCU "${HOST_ROOT}\Chromium\NativeMessagingHosts\${HOST_NAME}"
+
+  Push $R0
+  Push $R1
+  FindFirst $R0 $R1 "$LOCALAPPDATA\${BUNDLEID}\native-host\native-host-*.exe"
+  ${DoWhile} $R1 != ""
+    nsis_tauri_utils::KillProcessCurrentUser "$R1"
+    Pop $R1
+    FindNext $R0 $R1
+  ${Loop}
+  FindClose $R0
+  Sleep 500 ; until Windows lets go of the files
+  Pop $R1
+  Pop $R0
+!macroend

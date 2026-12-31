@@ -25,7 +25,7 @@ A section number (§) exists once, in the file of this table. Numbers never chan
 | Process model | **One process.** The Tauri app runs the trackers in background threads and lives in the tray. Closing the dashboard window **destroys** the WebView (it is recreated on open), so idle memory stays low. |
 | Single instance | `tauri-plugin-single-instance`, one instance **per flavour**: a second launch focuses the existing dashboard; prod and dev may run at the same time. The plugin names its lock after the Tauri identifier, so separate identifiers are enough. |
 | Flavours | **prod** (identifier `com.activitytracker.app`: the installed app used daily) and **dev** (`com.activitytracker.app.dev`: `pnpm tauri dev` with the `tauri.dev.conf.json` overlay). The flavour follows the identifier at run time. Each has its own data dir, DB, logs, single-instance lock, native host name, named pipe and extension ID (§7.1, §10.1). Dev shows "DEV" in the window title and tray tooltip and uses a different tray icon. A debug build with the prod identifier refuses to start, so development never writes to prod data. |
-| Distribution | NSIS installer with desktop and Start-menu shortcuts, per-user, no admin rights, unsigned at first. Every release can be given to anyone (§10.1). A portable ZIP is planned. |
+| Distribution | NSIS installer with desktop and Start-menu shortcuts, per-user, no admin rights, unsigned at first. Every release can be given to anyone (§10.1). No portable ZIP (owner, Dec 31). |
 | Browsers | Chromium family only: Chrome, Edge, Brave, Vivaldi, Opera, Chromium. One MV3 extension. **No Firefox** (planned for after the MVP). The protocol (§7.3) and the native host are browser-neutral, so adding it needs no rework. |
 | DB encryption | Planned for after the MVP (SQLCipher). Until then plain SQLite; the schema needs no changes to add it. |
 | Charts | ECharts (tree-shaken via `echarts/core`). It covers heatmaps, the custom timeline and treemaps with one library. |
@@ -310,11 +310,11 @@ The collector and state machine are pure. Tests feed scripted heartbeats with a 
 - **Every release is shareable** (standing rule): clean install without admin rights or tools, upgrade from any older release with data and backup, nothing of the build PC or of dev inside, an intentional first run, the extension setup explained in the app. Versions, steps and checklist: `docs/RELEASE.md`.
 - **Backups** before an upgrade and the copy of prod for dev: §5.4.
 - **Licenses**: the app is MIT (`LICENSE`). `app/THIRD-PARTY-NOTICES.txt` lists every crate in the two programs, every npm package and font in the UI, the Rust standard library, SQLite and the WebView2 loader, with their license texts. `pnpm licenses:update` generates it (cargo-about, which stops at a license not accepted in `about.toml`, and `pnpm licenses`); `pnpm licenses:check`, also part of `release:check`, fails when it does not match the lock files. The installer puts both files next to the app.
-- **Planned for sharing with others:**
-  - The WebView2 bootstrapper embedded in the installer, and a portable ZIP. First run needs no setup: the DB is created in the user's app data.
+- **Sharing with others** (P.4):
+  - The WebView2 bootstrapper is embedded in the installer; it downloads WebView2 from Microsoft only on a PC without it. First run needs no setup: the DB is created in the user's app data. No portable ZIP (owner, Dec 31): autostart and the native host need a fixed place, and the data is not in the folder anyway.
   - No admin rights anywhere (HKCU only). Windows 10 1903+ / 11.
-  - The uninstaller offers to delete the user's data too (unchecked by default).
+  - **Uninstalling** always removes the Run value and the native host's registry keys, and ends the copies of the host that browsers run (`nsis/hooks.nsh`). "Delete the application data" (unchecked by default) also deletes the data folder.
   - Updates are a manual download; the backup before migration (§5.4) applies.
-  - A user README: what is collected, that nothing leaves the PC, how Raw Input is used (event header only, never key contents), and the SmartScreen "More info → Run anyway" step while builds are unsigned.
-  - Before the first share, the release build is checked for antivirus false positives (e.g. VirusTotal on the installer and exe).
-  - Browser extension: published to the Chrome Web Store later; until then the app works without it (the Browser block then has no site data).
+  - For users: `README.md`, `README.uk.md` and `PRIVACY.md`. First given to people the owner knows; GitHub releases and a website of its own later (`docs/IDEAS.md`).
+  - Before the first share, the installer and the programs are checked for antivirus false positives: Microsoft Defender, then VirusTotal, only with the finished installer (allowed by the owner, Dec 31).
+  - Browser extension: goes to the Chrome Web Store (`docs/STORE.md`); until then, and in any case beside it, it is loaded from the app's folder. The app works without it.
