@@ -66,10 +66,16 @@ let settings: OverlaySettings = {
   session_keep_min: 5,
   show_seconds: true,
 };
+const defaults: OverlaySettings = {
+  ...settings,
+  opacity: 85,
+  auto_hide: "off",
+};
 let moving = false;
 
 const status = () => ({
   settings,
+  defaults,
   widgets: WIDGETS.map(([id, name, list]) => ({
     id,
     name,

@@ -74,14 +74,14 @@ export function Dashboard(props: {
   const blocks = useBlockLevels(level);
   useDetailFlag(blocks.anyDetailed);
   const settings = useDashboardSettings();
-  const { seconds } = settings;
+  const { seconds, own } = settings;
   const wide = useMediaQuery(WIDE);
   const isToday = isCurrent && kind === "day";
   const [state, setState] = useState<StateOnly | null>(null);
   const only = detailed ? state : null;
   const view = useMemo(
-    () => ({ kind, day, isToday, isCurrent, seconds, detailed, only }),
-    [kind, day, isToday, isCurrent, seconds, detailed, only],
+    () => ({ kind, day, isToday, isCurrent, seconds, detailed, only, own }),
+    [kind, day, isToday, isCurrent, seconds, detailed, only, own],
   );
   const now = isCurrent ? <NowBar /> : null;
   return (

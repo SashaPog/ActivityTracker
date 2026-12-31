@@ -111,12 +111,12 @@
     box-shadow: -1px 0 0 var(--border);
   }
 
-  /* The Look card is tall: two cards stand beside it. */
-  .settings-page > :has(.looks) {
+  /* The Look card and the list of blocks are tall: two cards stand beside. */
+  .settings-page > :has(.looks, .arrange) {
     grid-row: span 2;
   }
 
-  .settings-page > :last-child:nth-child(odd):not(:has(.looks) ~ *) {
+  .settings-page > :last-child:nth-child(odd):not(:has(.looks, .arrange) ~ *) {
     grid-column: 1 / -1;
   }
 }

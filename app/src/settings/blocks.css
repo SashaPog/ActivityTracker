@@ -1,0 +1,65 @@
+/* Settings → Dashboard: the blocks as a list in their order. */
+
+.arrange-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+}
+
+.arrange {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.arrange .arrange {
+  margin-left: var(--space-3);
+  padding-left: var(--space-3);
+  border-left: 1px solid var(--border);
+}
+
+.settings-card > .arrange {
+  margin: 0 -10px;
+}
+
+.arrange-row > span:not(:first-child) {
+  display: flex;
+}
+
+.arrange-row {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  min-height: 44px;
+  padding: 0 10px;
+  border-radius: var(--radius-row);
+}
+
+.arrange-row:hover:not(.fixed) {
+  background: var(--hover);
+}
+
+.arrange-row > span:first-child {
+  flex: 1;
+  min-width: 0;
+}
+
+.arrange-row small {
+  margin-left: var(--space-2);
+  font-size: var(--font-size-fine);
+  color: var(--muted);
+}
+
+.arrange-row[data-off="true"] > span:first-child {
+  color: var(--faint);
+}
+
+.arrange-row .control.icon {
+  min-height: 32px;
+  min-width: 32px;
+}
+
+/* A group has no switch of its own: its arrows stand over those inside. */
+.arrange-row > .settings-order:last-child {
+  margin-right: 48px;
+}

@@ -98,6 +98,15 @@
   border-radius: var(--radius-small);
 }
 
+/* Settings → Dashboard → Timeline height (P.3). */
+.timeline[data-tall] .day-strip {
+  height: 112px;
+}
+
+.timeline[data-tall] .day-strip.mini {
+  height: 28px;
+}
+
 .timeline-ticks {
   position: relative;
   flex: 1;
@@ -108,6 +117,7 @@
 }
 
 .timeline-ticks span {
+  white-space: nowrap;
   position: absolute;
   top: 0;
   transform: translateX(-50%);

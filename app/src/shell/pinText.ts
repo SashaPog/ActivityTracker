@@ -1,13 +1,10 @@
 import type { PinStatus } from "../api";
+import { localTime } from "../clock";
 
 /** Why a PIN that was tried did not open anything. */
 export function refusal(status: PinStatus): string {
   if (status.locked_until_ms === null) return "Wrong PIN.";
-  const until = new Date(status.locked_until_ms).toLocaleTimeString([], {
-    hour: "2-digit",
-    minute: "2-digit",
-    second: "2-digit",
-  });
+  const until = localTime(status.locked_until_ms, "2-digit");
   return `Too many wrong PINs. Try again after ${until}.`;
 }
 

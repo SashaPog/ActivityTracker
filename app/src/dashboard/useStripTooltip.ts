@@ -10,11 +10,11 @@ import { STATE_LABELS, formatDuration } from "../format";
 import {
   barAfterKey,
   hoverAt,
-  localTime,
   tipAlign,
   tooltipBelow,
   type StripHover,
 } from "./strip";
+import { localTime } from "../clock";
 
 /** Hovering within this many pixels of a bar shows that bar. */
 const SNAP_PX = 8;

@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import type { OverlaySettings } from "../../api";
+import type { OverlaySettings, OverlayStatus } from "../../api";
 import { HotkeyField } from "./HotkeyField";
 import { SessionRule } from "./SessionRule";
 
@@ -40,10 +40,11 @@ describe("HotkeyField", () => {
 
 describe("SessionRule", () => {
   const s = { session_rule: "keep", session_keep_min: 5 } as OverlaySettings;
+  const status = { settings: s, defaults: s } as OverlayStatus;
 
   it("saves the rule and the minutes, kept within 1-30", () => {
     const save = vi.fn();
-    render(<SessionRule s={s} save={save} />);
+    render(<SessionRule status={status} save={save} />);
     fireEvent.change(screen.getByRole("combobox"), {
       target: { value: "restart" },
     });

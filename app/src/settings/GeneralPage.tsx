@@ -1,9 +1,21 @@
 import { autostartGet, autostartSet, type Autostart } from "../api";
-import { usePage, useSave } from "./pageState";
-import { useSettingsStore } from "./SettingsStore";
 import { LookCard } from "./LookCard";
+import { usePage } from "./pageState";
 import { ReportRows } from "./ReportRows";
+import { SettingChoice } from "./SettingRows";
 import { SwitchRow } from "./SwitchRow";
+
+const OPENS = [
+  ["day", "Today"],
+  ["week", "This week"],
+  ["month", "This month"],
+] as const;
+
+const FORMATS = [
+  ["24h", "18:30"],
+  ["12h", "6:30 PM"],
+  ["system", "As in Windows"],
+] as const;
 
 /** "Start with Windows", or why it is not offered (a dev build). */
 function AutostartRow() {
@@ -34,43 +46,27 @@ function AutostartRow() {
   );
 }
 
-/** The dashboard's "Show seconds" (task 4.10.1). */
-function SecondsRow() {
-  const { settings, change, error: loadError } = useSettingsStore();
-  const { error, save } = useSave();
-  const shown = error ?? loadError;
-  return (
-    <>
-      {settings !== null && (
-        <SwitchRow
-          label="Show seconds"
-          hint="Every time on the dashboard shows seconds, e.g. “14 min 15 s”. The overlay and the popup have their own switch."
-          checked={settings["dashboard.show_seconds"]}
-          onChange={(on) => {
-            save(change({ "dashboard.show_seconds": on }));
-          }}
-        />
-      )}
-      {shown && <p className="error">{shown}</p>}
-    </>
-  );
-}
-
-/**
- * Settings → General: "Start with Windows" (task 3.8) and the dashboard's
- * "Show seconds" (task 4.10.1), under how the dashboard looks.
- */
+/** Settings → General: the look, the start, the time and the reports. */
 export function GeneralPage() {
   return (
     <>
       <LookCard />
-      <section className="card settings-card" aria-label="Start and display">
-        <h2>Start and display</h2>
+      <section className="card settings-card" aria-label="Start">
+        <h2>Start</h2>
         <AutostartRow />
-        <SecondsRow />
+        <SettingChoice
+          of="ui.open_kind"
+          options={OPENS}
+          hint="What you see each time you open the window."
+        />
       </section>
-      <section className="card settings-card" aria-label="Days and reports">
-        <h2>Days and reports</h2>
+      <section className="card settings-card" aria-label="Time and reports">
+        <h2>Time and reports</h2>
+        <SettingChoice
+          of="ui.time_format"
+          options={FORMATS}
+          hint="For the time of day, not for lengths such as “2 h 15 min”."
+        />
         <ReportRows />
       </section>
     </>

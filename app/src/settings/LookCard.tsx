@@ -1,9 +1,5 @@
-import { setMotion } from "../shell/motion";
-import { Segmented } from "../shell/Segmented";
-import { useSave } from "./pageState";
-import { useSettingsStore } from "./SettingsStore";
-import { SettingRow } from "./SettingRow";
-import { SwitchRow } from "./SwitchRow";
+import { SettingChoice, SettingSwitch } from "./SettingRows";
+import { useSetting } from "./useSetting";
 
 const DESIGNS = [
   {
@@ -63,44 +59,22 @@ function DesignChoice({
 
 /** Settings → General → Look (DS.2.4): the design and the calm mode. */
 export function LookCard() {
-  const { settings, change } = useSettingsStore();
-  const { error, save } = useSave();
-  if (settings === null) return null;
+  const { value, set, error } = useSetting("ui.layout");
+  if (value === null) return null;
   return (
     <section className="card settings-card" aria-label="Look">
       <h2>Look</h2>
-      <DesignChoice
-        chosen={settings["ui.layout"]}
-        onChoose={(key) => {
-          save(change({ "ui.layout": key }));
-        }}
-      />
-      <SwitchRow
-        label="Calm mode"
-        hint="Leaves the numbers and hides the extras, such as short explanations. No time is lost."
-        checked={settings["ui.calm"]}
-        onChange={(on) => {
-          save(change({ "ui.calm": on }));
-        }}
-      />
-      <SettingRow
-        label="Animations"
-        hint="Bars and numbers glide to a new value. “As in Windows” follows Animation effects in the Windows settings."
-      >
-        <Segmented
-          label="Animations"
-          options={MOTIONS}
-          value={
-            MOTIONS.find(([m]) => m === settings["ui.motion"])?.[0] ?? "on"
-          }
-          onChange={(motion) => {
-            save(change({ "ui.motion": motion }), () => {
-              setMotion(motion);
-            });
-          }}
-        />
-      </SettingRow>
+      <DesignChoice chosen={value} onChoose={set} />
       {error && <p className="error">{error}</p>}
+      <SettingSwitch
+        of="ui.calm"
+        hint="Leaves the numbers and hides the extras, such as short explanations. No time is lost."
+      />
+      <SettingChoice
+        of="ui.motion"
+        options={MOTIONS}
+        hint="Bars and numbers glide to a new value. “As in Windows” follows Animation effects in the Windows settings."
+      />
     </section>
   );
 }

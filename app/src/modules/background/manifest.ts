@@ -6,11 +6,19 @@ import { BackgroundCard } from "./BackgroundCard";
 export const background: Manifest = {
   module: "background",
   settingsPages: [
-    { id: "background", label: "Background", order: 34, Page: BackgroundPage },
+    {
+      id: "background",
+      label: "Background",
+      order: 34,
+      Page: BackgroundPage,
+      rows: false,
+      words: "rules seen lately block list allow list music",
+    },
   ],
   cards: [
     {
       id: "background",
+      title: "In the background",
       area: "after",
       order: 10,
       Card: BackgroundCard,

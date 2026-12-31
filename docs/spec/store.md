@@ -199,6 +199,11 @@ Settings keys. No row means the default; a value that is damaged or outside its 
 | `overlay.show_seconds` | Default true (§9.10) |
 | `overlay.items` | Old; read once to move it to `overlay.widgets` (§9.10) |
 | `ui.layout`, `ui.calm` | `classic` (default) or `ledger`; calm mode, default false (§9.1) |
+| `ui.time_format` | `24h` (default), `12h` or `system` (as in Windows, §9.1) |
+| `ui.open_kind` | `day` (default), `week` or `month`: what the dashboard opens on (§9.1) |
+| `dashboard.hidden`, `dashboard.order` | JSON arrays of card ids: left out, and the user's order (§9.2) |
+| `dashboard.block_number` | `used` (default) or `active` (§9.2) |
+| `dashboard.strip_span`, `dashboard.strip_height` | `last` (default), `day` or `active`; `normal` (default) or `tall` (§9.7) |
 | `ui.motion` | `on` (default), `off` or `system` (as in Windows, §9.1) |
 | Planned: `ui.default_level`, `ui.block_levels` | Detail level (JSON map for the blocks, §9.2) |
 | Planned: `pin.hash`, `pin.detailed_requires_pin`, `pin.failures`, `pin.locked_until_ms` | §6.5; the hash is an Argon2id PHC string |

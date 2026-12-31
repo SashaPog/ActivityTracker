@@ -2,10 +2,9 @@ import { useState } from "react";
 import {
   browserReregister,
   browserStatus,
-  settingsSet,
   type BrowserStatus,
 } from "../../api";
-import { SwitchRow } from "../../settings/SwitchRow";
+import { SettingSwitch } from "../../settings/SettingRows";
 import { usePage, useSave } from "../../settings/pageState";
 import { linkRows, outdatedExtensions } from "./browserLinks";
 import "./browser.css";
@@ -117,13 +116,7 @@ function InstallSteps({ dir }: { dir: string | null }) {
 /** Settings → Tracking → Browser extension (task 4.7). */
 export function BrowserExtensionCard() {
   const page = usePage(browserStatus, { refreshMs: REFRESH_MS });
-  const { value: status, setValue } = page;
-  const { error, save } = useSave();
-
-  const setPopupSeconds = (on: boolean) => {
-    setValue((s) => s && { ...s, popup_show_seconds: on });
-    save(settingsSet({ "popup.show_seconds": on }));
-  };
+  const { value: status } = page;
 
   return (
     <section className="card settings-card" aria-label="Browser extension">
@@ -140,18 +133,16 @@ export function BrowserExtensionCard() {
           <BrowserList status={status} now={page.loadedAt} />
           <NativeHost status={status} />
           <InstallSteps dir={status.extension_dir} />
-          <SwitchRow
-            label="Show seconds in the popup"
+          <SettingSwitch
+            of="popup.show_seconds"
             hint="The site and today's times tick every second while the popup is open. Off: whole minutes."
-            checked={status.popup_show_seconds}
-            onChange={setPopupSeconds}
           />
         </>
       )}
       <p className="settings-note">
         Firefox is not supported yet (planned for later).
       </p>
-      {(error ?? page.error) && <p className="error">{error ?? page.error}</p>}
+      {page.error && <p className="error">{page.error}</p>}
     </section>
   );
 }

@@ -1,0 +1,81 @@
+/* The search of Settings, "Reset", and what is found. */
+
+.settings-reset {
+  flex: none;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--link);
+  font-size: var(--font-size-fine);
+}
+
+.settings-reset:hover {
+  text-decoration: underline;
+}
+
+.settings-reset-list {
+  max-height: 40vh;
+  margin: 0;
+  overflow: auto;
+}
+
+.settings-page mark {
+  border-radius: var(--radius-small);
+  background: var(--picked);
+  box-shadow: 0 0 0 1px var(--accent);
+  color: inherit;
+}
+
+.settings-page.settings-results {
+  display: flex;
+}
+
+.settings-found {
+  padding: var(--space-4) var(--space-6);
+  border-bottom: 1px solid var(--border);
+}
+
+.settings-found-page {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--text-strong);
+  font-family: var(--font-display);
+  font-size: var(--font-size-heading);
+}
+
+.settings-found-page:hover {
+  color: var(--link);
+}
+
+/* Only the rows of a page are results: not its titles, notes and pictures. */
+.settings-results .settings-card {
+  gap: 0;
+  padding: 0;
+  border: 0;
+}
+
+.settings-results .settings-card > :not(.settings-row, .error) {
+  display: none;
+}
+
+.settings-results .settings-row {
+  margin-block: 0;
+}
+
+.settings-found:not(:has(.settings-row, [data-about])) {
+  display: none;
+}
+
+.settings-none {
+  display: none;
+  padding: var(--space-6);
+  color: var(--muted);
+}
+
+.settings-results:not(:has(.settings-row, [data-about])) .settings-none {
+  display: block;
+}

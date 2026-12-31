@@ -96,3 +96,27 @@
 .settings-widget-body {
   padding-left: 52px;
 }
+
+.settings-row > label {
+  cursor: pointer;
+}
+
+/* Choices keep to one line; in a narrow window they go under the text. */
+.settings-control .segmented button {
+  white-space: nowrap;
+}
+
+@media (max-width: 1000px) {
+  .settings-row.plain:has(.segmented) {
+    flex-wrap: wrap;
+  }
+
+  .settings-row.plain:has(.segmented) > span:first-child {
+    flex-basis: 70%;
+  }
+
+  .settings-row.plain:has(.segmented) > span.settings-control {
+    max-width: none;
+    margin-left: -14px;
+  }
+}

@@ -158,6 +158,8 @@ table! {
     async modules_get() -> Vec<modules::ModuleDto> = modules::modules_get;
     async modules_set(key: String, on: bool) -> Vec<modules::ModuleDto> = modules::modules_set;
     async settings_get() -> serde_json::Map<String, serde_json::Value> => "Settings" = app_settings::settings_get;
+    async settings_defaults() -> serde_json::Map<String, serde_json::Value> => "Settings" = app_settings::settings_defaults;
+    async windows_clock_24h() -> bool = app_settings::windows_clock_24h;
     async settings_set(changes: serde_json::Map<String, serde_json::Value> => "Partial<Settings>") -> () = app_settings::settings_set;
     async app_set_kind(id: i64, kind: Option<AppKindArg>) -> () = commands::apps::app_set_kind;
     async app_update(id: i64, threshold_s: Option<u32>, signals: Option<SignalsArg>) -> () = commands::apps::app_update;

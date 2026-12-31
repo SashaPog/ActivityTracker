@@ -27,13 +27,23 @@ const core: Manifest = {
     { id: "modules", label: "M", order: 20, show: (n) => n > 0 },
     { id: "general", label: "G", order: 10 },
   ],
-  cards: [{ id: "apps", area: "blocks", order: 30, Card: Nothing }],
+  cards: [
+    { id: "apps", title: "apps", area: "blocks", order: 30, Card: Nothing },
+  ],
 };
 const browser: Manifest = {
   module: "browser",
   nav: [{ screen: "reports", label: "R", icon: null, order: 15, ready: true }],
   settingsCards: [{ id: "ext", page: "tracking", order: 1, Card: Nothing }],
-  cards: [{ id: "browser", area: "blocks", order: 10, Card: Nothing }],
+  cards: [
+    {
+      id: "browser",
+      title: "browser",
+      area: "blocks",
+      order: 10,
+      Card: Nothing,
+    },
+  ],
 };
 const all = [core, browser];
 

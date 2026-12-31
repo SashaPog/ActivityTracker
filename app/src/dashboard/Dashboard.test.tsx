@@ -61,6 +61,8 @@ const db = vi.hoisted((): Db => {
     fail: null,
     settings: {
       "dashboard.one_row": [],
+      "dashboard.hidden": [],
+      "dashboard.order": [],
       "dashboard.show_seconds": true,
       "ui.layout": "classic",
     },
@@ -163,6 +165,8 @@ beforeEach(() => {
   db.fail = null;
   db.settings = {
     "dashboard.one_row": [],
+    "dashboard.hidden": [],
+    "dashboard.order": [],
     "dashboard.show_seconds": true,
     "ui.layout": "classic",
   };
@@ -234,7 +238,7 @@ describe("Dashboard", () => {
   });
 
   it("drops the seconds when the setting says so", async () => {
-    db.settings = { "dashboard.one_row": [], "dashboard.show_seconds": false };
+    db.settings = { ...db.settings, "dashboard.show_seconds": false };
     (db.summary as { used_ms: number }).used_ms = 90 * MIN + 20_000;
     show();
     await waitFor(() => {
@@ -605,5 +609,36 @@ describe("Dashboard with a module switched off", () => {
     await waitFor(() => {
       expect(text(screen.getByLabelText("Blocks"))).toContain("Browser");
     });
+  });
+});
+
+describe("The user's own dashboard (P.3)", () => {
+  const titles = () =>
+    ["Browser", "Games", "Apps"]
+      .map((name) => screen.queryByRole("heading", { name }))
+      .filter((h) => h !== null)
+      .sort((a, b) =>
+        a.compareDocumentPosition(b) & Node.DOCUMENT_POSITION_FOLLOWING
+          ? -1
+          : 1,
+      )
+      .map((h) => h.textContent);
+
+  it("leaves out a hidden block and follows the order", async () => {
+    db.settings = {
+      ...db.settings,
+      "dashboard.hidden": ["browser"],
+      "dashboard.order": ["apps", "games"],
+    };
+    show();
+    await screen.findByRole("heading", { name: "Apps" });
+    expect(titles()).toEqual(["Apps", "Games"]);
+  });
+
+  it("counts only active time in the big number when told to", async () => {
+    db.settings = { ...db.settings, "dashboard.block_number": "active" };
+    show();
+    // Browser and Apps; Games has no time and says so.
+    expect(await screen.findAllByText(/^Active, of .+ used$/)).toHaveLength(2);
   });
 });

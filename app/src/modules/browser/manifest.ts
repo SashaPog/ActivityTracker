@@ -8,6 +8,7 @@ export const browser: Manifest = {
   cards: [
     {
       id: "browser",
+      title: "Browser",
       area: "blocks",
       order: 10,
       Card: BrowserBlock,

@@ -1,19 +1,22 @@
-import type { OverlaySettings } from "../../api";
+import type { OverlaySettings, OverlayStatus } from "../../api";
 import { SettingRow } from "../../settings/SettingRow";
 import { clampKeep } from "./overlaySettings";
+import { resetOf } from "./resetOf";
 
 /** Settings → Overlay → Session: when the session timer starts again. */
 export function SessionRule(props: {
-  s: OverlaySettings;
+  status: OverlayStatus;
   save: (next: OverlaySettings) => void;
 }) {
-  const { s, save } = props;
+  const { status, save } = props;
+  const s = status.settings;
   return (
     <section className="card settings-card" aria-label="Session">
       <h2>Session</h2>
       <SettingRow
         label="When does a session restart?"
         hint="AFK never restarts it; Away always does."
+        onReset={resetOf(status, "session_rule", save)}
       >
         <select
           className="control"
@@ -32,6 +35,7 @@ export function SessionRule(props: {
         <SettingRow
           label="Break that keeps the session"
           hint="Coming back to the same app within this time continues its session."
+          onReset={resetOf(status, "session_keep_min", save)}
         >
           <input
             type="number"

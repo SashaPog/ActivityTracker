@@ -5,12 +5,21 @@ import {
   useMemo,
   type ReactNode,
 } from "react";
-import { settingsGet, settingsSet, type Settings } from "../api";
+import {
+  settingsDefaults,
+  settingsGet,
+  settingsSet,
+  type Settings,
+} from "../api";
+import { setTimeFormat } from "../clock";
+import { setMotion } from "../shell/motion";
 import { usePage } from "./pageState";
 
 interface Store {
   /** `null` until loaded. */
   settings: Settings | null;
+  /** What "Reset" goes back to; `null` until loaded, and then none is offered. */
+  defaults: Settings | null;
   /** Saves `changes`; the settings the cards see follow once it is stored. */
   change: (changes: Partial<Settings>) => Promise<void>;
   /** Why the settings did not load. */
@@ -19,9 +28,18 @@ interface Store {
 
 const SettingsContext = createContext<Store>({
   settings: null,
+  defaults: null,
   change: () => Promise.resolve(),
   error: null,
 });
+
+/** What works on the whole window at once, not when a page opens. */
+async function apply(changes: Partial<Settings>) {
+  const motion = changes["ui.motion"];
+  if (motion !== undefined) setMotion(motion);
+  const time = changes["ui.time_format"];
+  if (time !== undefined) await setTimeFormat(time);
+}
 
 /**
  * The settings, loaded once for the Settings screen: the cards of a page
@@ -29,16 +47,19 @@ const SettingsContext = createContext<Store>({
  */
 export function SettingsProvider({ children }: { children: ReactNode }) {
   const { value, setValue, error } = usePage(settingsGet);
+  const defaults = usePage(settingsDefaults).value;
   const change = useCallback(
     (changes: Partial<Settings>) =>
-      settingsSet(changes).then(() => {
-        setValue((s) => s && { ...s, ...changes });
-      }),
+      settingsSet(changes)
+        .then(() => apply(changes))
+        .then(() => {
+          setValue((s) => s && { ...s, ...changes });
+        }),
     [setValue],
   );
   const store = useMemo(
-    () => ({ settings: value, change, error }),
-    [value, change, error],
+    () => ({ settings: value, defaults, change, error }),
+    [value, defaults, change, error],
   );
   return <SettingsContext value={store}>{children}</SettingsContext>;
 }

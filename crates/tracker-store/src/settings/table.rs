@@ -49,6 +49,11 @@ pub fn within<T: PartialOrd>(
     range.contains(&value).then_some(value).ok_or(reason)
 }
 
+/// For `check`: `value` if it is one of `names`.
+pub fn one_of(value: String, names: &[&str], reason: &'static str) -> Result<String, &'static str> {
+    names.contains(&&*value).then_some(value).ok_or(reason)
+}
+
 impl<T: Serialize + DeserializeOwned> Setting<T> {
     /// The stored value; the default if it is unset or not valid.
     pub fn read(&self, conn: &Connection) -> Result<T> {

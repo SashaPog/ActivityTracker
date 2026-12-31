@@ -14,25 +14,20 @@ const ledger = new URLSearchParams(location.search).has("ledger");
 /** `?still`: animations off. */
 const still = new URLSearchParams(location.search).has("still");
 
-/** What P.3 adds; not in the app's types until it is built. */
-const PROPOSED = {
+const settings: Settings = {
+  day_start_hour: 4,
+  "dashboard.show_seconds": false,
+  "dashboard.one_row": [],
   "dashboard.hidden": [],
   "dashboard.order": [],
   "dashboard.block_number": "used",
   "dashboard.strip_span": "last",
   "dashboard.strip_height": "normal",
-  "ui.time_format": "24h",
-  "ui.open_kind": "day",
-};
-
-const settings: Settings = {
-  ...PROPOSED,
-  day_start_hour: 4,
-  "dashboard.show_seconds": false,
-  "dashboard.one_row": [],
   "ui.layout": ledger ? "ledger" : "classic",
   "ui.calm": ledger,
   "ui.motion": still ? "off" : "on",
+  "ui.time_format": "24h",
+  "ui.open_kind": "day",
   "ui.block_levels": {},
   "afk.default_s": 180,
   "afk.browser_s": 300,
@@ -42,6 +37,14 @@ const settings: Settings = {
   "popup.show_seconds": true,
   "report.notify": true,
   "privacy.incognito": "time_only",
+};
+
+/** What a new install has. */
+const DEFAULTS: Settings = {
+  ...settings,
+  "ui.layout": "classic",
+  "ui.calm": false,
+  "ui.motion": "on",
 };
 
 /** What was chosen stays while the tab is open, over the buttons' own keys. */
@@ -130,12 +133,13 @@ function browserStatus(state: State) {
     })),
     register_error: null,
     extension_dir: "C:\\Users\\Sample\\AppData\\Local\\ActivityTracker\\ext",
-    popup_show_seconds: settings["popup.show_seconds"],
   };
 }
 
 export const settingsCommands = {
   settings_get: () => ({ ...settings }),
+  settings_defaults: () => DEFAULTS,
+  windows_clock_24h: () => true,
   settings_set: (_: State, a: Args<"settings_set">) => {
     Object.assign(settings, a.changes);
     sessionStorage.setItem(KEPT, JSON.stringify(settings));

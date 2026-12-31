@@ -71,6 +71,8 @@ fn core() -> impl Fn(Invoke<Wry>) -> bool + Send + Sync + 'static {
         modules::modules_get,
         modules::modules_set,
         settings::settings_get,
+        settings::settings_defaults,
+        settings::windows_clock_24h,
         settings::settings_set,
         commands::apps::app_set_kind,
         commands::apps::app_update,

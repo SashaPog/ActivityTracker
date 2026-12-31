@@ -1,4 +1,5 @@
 import { statsHeatmap } from "../api";
+import { hourText, shortHour } from "../clock";
 import { formatDuration } from "../format";
 import { icons } from "../shell/icons";
 import { useDashboardView } from "./DashboardView";
@@ -17,8 +18,6 @@ const KEY = [0.15, 0.4, 0.7, 1];
 /** A cell's strength: the longer in that hour, the brighter. */
 const shade = (ms: number) => 0.15 + 0.85 * Math.min(1, ms / HOUR_MS);
 
-const twoDigits = (hour: number) => String(hour).padStart(2, "0");
-
 /** Weekdays by hour, the hours from `start` as the tracker's day has them. */
 export function Grid({ days, start }: { days: number[][]; start: number }) {
   const order = Array.from({ length: 24 }, (_, i) => (i + start) % 24);
@@ -32,7 +31,7 @@ export function Grid({ days, start }: { days: number[][]; start: number }) {
               .filter((_, i) => i % 3 === 0)
               .map((hour) => (
                 <th key={hour} colSpan={3} scope="colgroup">
-                  {twoDigits(hour)}
+                  {shortHour(hour)}
                 </th>
               ))}
           </tr>
@@ -43,7 +42,7 @@ export function Grid({ days, start }: { days: number[][]; start: number }) {
               <th scope="row">{WEEKDAYS[weekday]}</th>
               {order.map((hour) => {
                 const ms = hours[hour] ?? 0;
-                const said = `${WEEKDAYS[weekday] ?? ""} ${twoDigits(hour)}:00: ${formatDuration(ms)}`;
+                const said = `${WEEKDAYS[weekday] ?? ""} ${hourText(hour)}: ${formatDuration(ms)}`;
                 return (
                   <td key={hour} title={said} aria-label={said}>
                     {ms > 0 && <i style={{ opacity: shade(ms) }} />}

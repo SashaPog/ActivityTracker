@@ -10,7 +10,7 @@ import { useDashboardView } from "./DashboardView";
 import { BoneBox, LoadingCard } from "../shell/Loading";
 import { Empty } from "../shell/Empty";
 import { noneWhen } from "./when";
-import { localTime } from "./strip";
+import { localTime } from "../clock";
 import { useRangeQuery } from "./useRangeQuery";
 import "./habits.css";
 

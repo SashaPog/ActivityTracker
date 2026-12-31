@@ -115,11 +115,7 @@ register_error: string | null,
 /**
  * The bundled extension folder to load unpacked, if it exists.
  */
-extension_dir: string | null, 
-/**
- * The popup shows durations with seconds (task 4.7.2).
- */
-popup_show_seconds: boolean, };
+extension_dir: string | null, };
 
 /**
  * Used time of a range by category and productivity.
@@ -275,6 +271,8 @@ widget_close: { args: { dashboard: boolean }; result: void };
 modules_get: { args: undefined; result: Array<ModuleInfo> };
 modules_set: { args: { key: string; on: boolean }; result: Array<ModuleInfo> };
 settings_get: { args: undefined; result: Settings };
+settings_defaults: { args: undefined; result: Settings };
+windows_clock_24h: { args: undefined; result: boolean };
 settings_set: { args: { changes: Partial<Settings> }; result: void };
 app_set_kind: { args: { id: number; kind?: AppKind | null }; result: void };
 app_update: { args: { id: number; thresholdS?: number | null; signals?: PassiveSignals | null }; result: void };
@@ -722,6 +720,10 @@ show_seconds: boolean, };
  */
 export type OverlayStatus = { settings: OverlaySettings, 
 /**
+ * What "Reset" goes back to.
+ */
+defaults: OverlaySettings, 
+/**
  * The widgets of the table, for the Widgets card.
  */
 widgets: Array<WidgetInfo>, 
@@ -937,9 +939,16 @@ export type Settings = {
 "day_start_hour": number,
 "dashboard.show_seconds": boolean,
 "dashboard.one_row": string[],
+"dashboard.hidden": string[],
+"dashboard.order": string[],
+"dashboard.block_number": string,
+"dashboard.strip_span": string,
+"dashboard.strip_height": string,
 "ui.layout": string,
 "ui.calm": boolean,
 "ui.motion": string,
+"ui.time_format": string,
+"ui.open_kind": string,
 "ui.block_levels": { [name: string]: string },
 "afk.default_s": number,
 "afk.browser_s": number,

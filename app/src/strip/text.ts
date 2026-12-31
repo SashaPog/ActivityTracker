@@ -1,5 +1,5 @@
 import type { TimelinePiece } from "../api";
-import { localTime } from "../dashboard/strip";
+import { localTime } from "../clock";
 import { formatDuration, STATE_LABELS } from "../format";
 
 export const pieceName = (p: TimelinePiece) =>

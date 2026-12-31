@@ -21,6 +21,10 @@ Only what was changed is there. A missing row means "the default".
 If a later version has a better default, it should reach everyone who never touched the setting. With a stored copy nobody could tell "chosen" from "never looked at".
 ```
 
+## Finding and resetting
+
+The search at the top of the Settings page looks through all its pages, and the rows it finds work right there. A setting you changed has *Reset* on its row; *Reset all…* first names what would change. Your history, categories, rules, lists and privacy stay.
+
 ## One setting, one description
 
 `crates/tracker-store/src/settings.rs`:

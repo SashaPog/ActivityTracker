@@ -1,9 +1,9 @@
+import { hourText } from "../clock";
 import { isOn } from "../shell/modules";
 import { useModules } from "../shell/ModulesContext";
-import { useSave } from "./pageState";
 import { SettingRow } from "./SettingRow";
-import { useSettingsStore } from "./SettingsStore";
-import { SwitchRow } from "./SwitchRow";
+import { SettingSwitch } from "./SettingRows";
+import { useSetting } from "./useSetting";
 
 const HOURS = Array.from({ length: 24 }, (_, h) => h);
 
@@ -12,44 +12,38 @@ const HOURS = Array.from({ length: 24 }, (_, h) => h);
  * report is announced (SPEC §9.4).
  */
 export function ReportRows() {
-  const { settings, change } = useSettingsStore();
-  const { error, save } = useSave();
+  const { name, value, set, error, onReset } = useSetting("day_start_hour");
   const { modules } = useModules();
-  // The other rows say why nothing loaded.
-  if (settings === null) return null;
-  const reports = isOn(modules, "reports");
+  if (value === null) return error && <p className="error">{error}</p>;
   return (
     <>
       <SettingRow
-        label="The day starts at"
+        label={name}
         hint="Time before it belongs to the day before. The week starts on Monday at this hour."
+        onReset={onReset}
       >
         <select
           className="control"
-          aria-label="The day starts at"
-          value={settings.day_start_hour}
+          aria-label={name}
+          value={value}
           onChange={(e) => {
-            save(change({ day_start_hour: Number(e.target.value) }));
+            set(Number(e.target.value));
           }}
         >
           {HOURS.map((h) => (
             <option key={h} value={h}>
-              {String(h).padStart(2, "0")}:00
+              {hourText(h)}
             </option>
           ))}
         </select>
       </SettingRow>
-      {reports && (
-        <SwitchRow
-          label="Notify when the weekly report is ready"
+      {error && <p className="error">{error}</p>}
+      {isOn(modules, "reports") && (
+        <SettingSwitch
+          of="report.notify"
           hint="A Windows notification when the app starts or opens after a week ends."
-          checked={settings["report.notify"]}
-          onChange={(on) => {
-            save(change({ "report.notify": on }));
-          }}
         />
       )}
-      {error && <p className="error">{error}</p>}
     </>
   );
 }

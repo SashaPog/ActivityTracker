@@ -7,6 +7,7 @@ import { blockQuery } from "./cardQueries";
 import {
   DashboardViewProvider,
   useCard,
+  useArrangement,
   useDashboardView,
 } from "./DashboardView";
 import type { ShownBlockTotals } from "./live";
@@ -67,6 +68,7 @@ interface BlockProps extends Head {
 function FullBlock(props: BlockProps & { totals: ShownBlockTotals }) {
   const { block, title, icon, totals, games = false, children } = props;
   const view = useDashboardView();
+  const { number } = useArrangement();
   const own = useBlockLevel(block);
   const detailed = own.level === "detailed";
   return (
@@ -76,7 +78,7 @@ function FullBlock(props: BlockProps & { totals: ShownBlockTotals }) {
       totals={totals}
       games={games}
       seconds={view.seconds}
-      only={detailed ? view.only : null}
+      counts={{ number, only: (detailed && view.only) || null }}
       controls={{
         onExpand: own.expand,
         menu: <BlockMenu title={title} own={own} />,

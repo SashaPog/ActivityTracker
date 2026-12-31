@@ -1,9 +1,10 @@
 import { use, useRef, useState } from "react";
+import type { Arrangement } from "./useDashboardSettings";
 import { ownDays, type RangeKind } from "../range";
 import { NavigateContext } from "../shell/NavigateContext";
 import type { DayStrip as DayStripData } from "../api";
 import { stripsQuery } from "./cardQueries";
-import { useCard, useDashboardView } from "./DashboardView";
+import { useArrangement, useCard, useDashboardView } from "./DashboardView";
 import { BoneBox, LoadingCard } from "../shell/Loading";
 import { Empty } from "../shell/Empty";
 import { noneWhen } from "./when";
@@ -149,8 +150,10 @@ function titleOf(kind: RangeKind): string {
 }
 
 /** The span chosen and, for one day, what it was zoomed to. */
-function useSpans(days: DayStripData[]) {
-  const [fit, setFit] = useState(loadFit);
+function useSpans(span: Arrangement["span"], days: DayStripData[]) {
+  const [fit, setFit] = useState(() =>
+    span === "last" ? loadFit() : span === "active",
+  );
   const [zoom, setZoom] = useState<{ day: string; span: Span } | null>(null);
   const zoomed = days.length === 1 && zoom?.day === days[0].day ? zoom : null;
   const fitted = fit ? fitSpan(days) : null;
@@ -179,7 +182,8 @@ function useSpans(days: DayStripData[]) {
 function TimelineView({ days }: { days: DayStripData[] }) {
   const { kind } = useDashboardView();
   const legend = useRef<HTMLDivElement>(null);
-  const { fit, zoomed, shown, choose, onSpan } = useSpans(days);
+  const own = useArrangement();
+  const { fit, zoomed, shown, choose, onSpan } = useSpans(own.span, days);
   const day = useDayPieces(days.length === 1 ? days[0].day : null);
   if (days.length === 0) return null;
   const week = days.length > 1;
@@ -190,7 +194,11 @@ function TimelineView({ days }: { days: DayStripData[] }) {
     ? zoomedTicks(zoomed.span, whole)
     : hourTicks(range, tickStepHours(range));
   return (
-    <section className="card timeline" aria-label={title}>
+    <section
+      className="card timeline"
+      aria-label={title}
+      data-tall={own.tall || undefined}
+    >
       <div className="timeline-head" ref={legend}>
         <h2>{title}</h2>
         <div className="timeline-tools">

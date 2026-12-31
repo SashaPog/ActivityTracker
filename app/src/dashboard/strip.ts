@@ -1,3 +1,4 @@
+import { tickTime } from "../clock";
 import type { DayKey, DayStrip, StripBar, StripState, TimeRange } from "../api";
 import { STATE_LABELS } from "../format";
 
@@ -145,15 +146,6 @@ export interface HourTick {
 
 const HOUR_MS = 3_600_000;
 
-/** "04:00" in the local zone (the zone Rust resolved the day in). */
-export function localTime(ms: number): string {
-  return new Intl.DateTimeFormat(undefined, {
-    hour: "2-digit",
-    minute: "2-digit",
-    hourCycle: "h23",
-  }).format(ms);
-}
-
 /**
  * Labels every `stepHours` from the day's start, plus its end. Positions are
  * real instants, so on a 23- or 25-hour day the labels after the clock
@@ -162,7 +154,7 @@ export function localTime(ms: number): string {
 export function hourTicks(
   range: TimeRange,
   stepHours = 4,
-  format: (ms: number) => string = localTime,
+  format: (ms: number) => string = tickTime,
 ): HourTick[] {
   const len = range.to_ms - range.from_ms;
   if (len <= 0) return [];

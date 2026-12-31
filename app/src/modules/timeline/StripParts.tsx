@@ -1,5 +1,5 @@
 import { place } from "../../strip/Marks";
-import { localTime } from "../../dashboard/strip";
+import { localTime } from "../../clock";
 import { ticks, type Span } from "../../strip/span";
 
 export function Axis({ span, day }: { span: Span; day: Span }) {

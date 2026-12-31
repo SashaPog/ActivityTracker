@@ -1,5 +1,5 @@
 import type { TimelinePiece } from "../../api";
-import { localTime } from "../../dashboard/strip";
+import { localTime } from "../../clock";
 import { formatDuration } from "../../format";
 import type { Stretch } from "./groups";
 

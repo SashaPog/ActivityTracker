@@ -5,6 +5,16 @@ import { StateBar } from "./StateBar";
 import type { StateOnly } from "./stateFilter";
 import { usedParts } from "./summary";
 
+/** What the big number counts. */
+interface Counts {
+  /** The one state chosen on the dashboard, or all of them. */
+  only: StateOnly | null;
+  /** While no state is chosen: `dashboard.block_number`. */
+  number: "used" | "active";
+}
+
+const ALL_USED: Counts = { only: null, number: "used" };
+
 /**
  * A block's big number: used time, and for Games what it was made of with
  * the open (used) time beside it (owner's choice, task 3.5.2).
@@ -16,15 +26,14 @@ export function BlockView(props: {
   games: boolean;
   /** Show seconds (dashboard setting), else minutes. */
   seconds: boolean;
-  /** The one state the number counts, or all of them. */
-  only?: StateOnly | null;
+  counts?: Counts;
   /** The list under the number. */
   children?: ReactNode;
   /** A click on the title, and the block's menu. */
   controls?: { onExpand?: () => void; menu?: ReactNode };
 }) {
   const { title, icon, totals, games, seconds, children, controls } = props;
-  const { only } = props;
+  const { only, number } = props.counts ?? ALL_USED;
   const fmt = (ms: number) => formatDuration(ms, { seconds });
   return (
     <article className={games ? "card block games" : "card block"}>
@@ -39,7 +48,13 @@ export function BlockView(props: {
           <div className="label plain">{STATE_LABELS[only]} only</div>
         </>
       ) : (
-        <AllTime about={ABOUT[title]} totals={totals} games={games} fmt={fmt} />
+        <AllTime
+          about={ABOUT[title]}
+          totals={totals}
+          games={games}
+          number={number}
+          fmt={fmt}
+        />
       )}
       {children}
     </article>
@@ -57,9 +72,20 @@ function AllTime(props: {
   about?: string;
   totals: ShownBlockTotals;
   games: boolean;
+  number: "used" | "active";
   fmt: (ms: number) => string;
 }) {
-  const { totals, games, fmt, about = "used" } = props;
+  const { totals, games, number, fmt, about = "used" } = props;
+  if (number === "active")
+    return (
+      <>
+        <div className="big">{fmt(totals.active_ms)}</div>
+        {games && totals.used_ms > 0 && (
+          <StateBar thin parts={usedParts(totals, { active: "Played" })} />
+        )}
+        <div className="label">Active, of {fmt(totals.used_ms)} used</div>
+      </>
+    );
   return (
     <>
       <div className="big">{fmt(totals.used_ms)}</div>

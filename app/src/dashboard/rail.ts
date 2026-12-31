@@ -1,6 +1,7 @@
 import type { DayStrip, Rail, Stretch } from "../api";
 import { formatDuration } from "../format";
-import { hourTicks, localTime, stripRects } from "./strip";
+import { hourTicks, stripRects } from "./strip";
+import { localTime } from "../clock";
 import { topLabel } from "./top";
 
 /** The least height of a note, so that two never overlap. */

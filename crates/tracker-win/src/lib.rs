@@ -6,6 +6,7 @@
 pub mod audio;
 mod audio_endpoint;
 pub mod background;
+pub mod clock;
 pub mod dialog;
 pub mod events;
 pub mod frameless;

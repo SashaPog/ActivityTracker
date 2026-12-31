@@ -1,6 +1,7 @@
 import type { OverlaySettings, OverlayStatus } from "../../api";
 import { SettingRow } from "../../settings/SettingRow";
 import { CornerPicker } from "./CornerPicker";
+import { resetOf } from "./resetOf";
 
 /** The line under "Position", by what the overlay is doing. */
 function moveHint(status: OverlayStatus, separate: boolean): string {
@@ -32,7 +33,11 @@ export function LayoutRows(props: {
   const anyOn = s.widgets.order.some((id) => s.widgets.widgets[id].on);
   return (
     <>
-      <SettingRow label="Layout" hint={LAYOUT_HINTS[s.layout]}>
+      <SettingRow
+        label="Layout"
+        hint={LAYOUT_HINTS[s.layout]}
+        onReset={resetOf(status, "layout", save)}
+      >
         <select
           className="control"
           aria-label="Layout"
@@ -46,7 +51,11 @@ export function LayoutRows(props: {
           <option value="separate">Separate</option>
         </select>
       </SettingRow>
-      <SettingRow label="Position" hint={moveHint(status, separate)}>
+      <SettingRow
+        label="Position"
+        hint={moveHint(status, separate)}
+        onReset={separate ? undefined : resetOf(status, "position", save)}
+      >
         {!separate && (
           <CornerPicker
             label="Corner"

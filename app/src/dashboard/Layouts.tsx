@@ -4,21 +4,29 @@ import { MANIFESTS } from "../modules";
 import type { DashboardArea } from "../shell/manifest";
 import { useModules } from "../shell/ModulesContext";
 import { dashboardCards } from "../shell/modules";
-import { useDashboardView } from "./DashboardView";
+import { arranged, sectionsOf } from "./arrange";
+import { useArrangement, useDashboardView } from "./DashboardView";
 import { DayRail } from "./DayRail";
 import { DaysRail } from "./DaysRail";
 import { StretchCard } from "./StretchCard";
 
-/** Ledger's order of the blocks (SPEC §9.2). */
-const LEDGER_BLOCKS = ["browser", "apps", "games"];
-
-/** The cards of one area, in the manifests' order or in `order`. */
-function Area({ area, order }: { area: DashboardArea; order?: string[] }) {
+/** The shown cards of one area, in the user's order. */
+function Area({
+  area,
+  ledger = false,
+}: {
+  area: DashboardArea;
+  ledger?: boolean;
+}) {
   const { modules } = useModules();
   const { detailed } = useDashboardView();
-  const cards = dashboardCards(MANIFESTS, modules, area);
+  const { hidden, order } = useArrangement();
+  const cards = arranged(
+    dashboardCards(MANIFESTS, modules, area),
+    order,
+    ledger && area === "blocks" ? area : undefined,
+  ).filter((c) => !hidden.includes(c.id));
   if (cards.length === 0) return null;
-  if (order) cards.sort((a, b) => order.indexOf(a.id) - order.indexOf(b.id));
   const items = cards.map(({ id, Card, off }) => <Card key={id} off={off} />);
   if (area !== "blocks") return items;
   return (
@@ -28,6 +36,18 @@ function Area({ area, order }: { area: DashboardArea; order?: string[] }) {
     >
       {items}
     </section>
+  );
+}
+
+/** The parts below the summary, in the user's order. */
+function Sections({ ledger = false }: { ledger?: boolean }) {
+  const { order } = useArrangement();
+  return arranged(sectionsOf(ledger), order).map(({ id }) =>
+    id === "detail" ? (
+      <DetailArea key={id} />
+    ) : (
+      <Area key={id} area={id} ledger={ledger} />
+    ),
   );
 }
 
@@ -50,10 +70,7 @@ export function Classic({ calm, now }: { calm: boolean; now: ReactNode }) {
         <Area area="summary" />
         <Area area="categories" />
       </div>
-      <Area area="timeline" />
-      <Area area="blocks" />
-      <DetailArea />
-      <Area area="after" />
+      <Sections />
     </div>
   );
 }
@@ -128,10 +145,7 @@ export function Ledger(props: {
         )}
         <Area area="summary" />
         {props.now}
-        <Area area="blocks" order={LEDGER_BLOCKS} />
-        <DetailArea />
-        <Area area="categories" />
-        <Area area="after" />
+        <Sections ledger />
       </div>
     </div>
   );

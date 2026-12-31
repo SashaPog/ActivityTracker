@@ -5,13 +5,14 @@ import { pan, ticks, zoomAt, type Span } from "../strip/span";
 import { useGestures } from "../strip/useGestures";
 import { DayStrip } from "./DayStrip";
 import { useStretches } from "./useStretches";
-import { localTime, type HourTick } from "./strip";
+import { tickTime } from "../clock";
+import { type HourTick } from "./strip";
 
 /** The hour labels of a zoomed strip. */
 export function zoomedTicks(span: Span, day: Span): HourTick[] {
   return ticks(span, day).map((t) => ({
     x: (t - span.lo) / (span.hi - span.lo),
-    label: localTime(t),
+    label: tickTime(t),
   }));
 }
 

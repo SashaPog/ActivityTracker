@@ -195,6 +195,11 @@
     grid-column: auto;
   }
 
+  /* Alone in its row, when the order or a hidden card parts the two. */
+  .dash-detail > .pair:not(.pair + .pair, :has(+ .pair)) {
+    grid-column: 1 / -1;
+  }
+
   .dash-detail > .pair + .pair {
     border-left: 1px solid var(--border);
   }

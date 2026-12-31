@@ -62,6 +62,7 @@ pub const COMMANDS: &[&str] = &[
     "overlay_ready",
     "overlay_move_start",
     "overlay_set",
+    "settings_defaults",
     "settings_get",
     "settings_set",
     "stats_background",
@@ -76,4 +77,5 @@ pub const COMMANDS: &[&str] = &[
     "tracking_pause",
     "tracking_resume",
     "tracking_status",
+    "windows_clock_24h",
 ];

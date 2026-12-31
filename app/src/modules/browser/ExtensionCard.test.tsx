@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { SettingsProvider } from "../../settings/SettingsStore";
 import { BrowserExtensionCard } from "./ExtensionCard";
 
 const api = vi.hoisted(() => ({
@@ -22,10 +23,11 @@ const api = vi.hoisted(() => ({
       ],
       register_error: "denied",
       extension_dir: "C:\\app\\browser-extension",
-      popup_show_seconds: true,
     }),
   ),
   browserReregister: vi.fn(() => Promise.resolve()),
+  settingsGet: () => Promise.resolve({ "popup.show_seconds": true }),
+  settingsDefaults: () => Promise.resolve({ "popup.show_seconds": true }),
   settingsSet: vi.fn(() => Promise.resolve()),
 }));
 vi.mock("../../api", async (importActual) => ({
@@ -35,15 +37,22 @@ vi.mock("../../api", async (importActual) => ({
 
 afterEach(cleanup);
 
+const show = () =>
+  render(
+    <SettingsProvider>
+      <BrowserExtensionCard />
+    </SettingsProvider>,
+  );
+
 describe("BrowserExtensionCard", () => {
   it("asks to reload an old extension and shows a failed registration", async () => {
-    render(<BrowserExtensionCard />);
+    show();
     expect(await screen.findByText(/is from another version/)).toBeDefined();
     expect(screen.getByText(/Last registration failed: denied/)).toBeDefined();
   });
 
   it("registers the native host again and saves the popup's seconds", async () => {
-    render(<BrowserExtensionCard />);
+    show();
     fireEvent.click(
       await screen.findByRole("button", { name: "Re-register native host" }),
     );

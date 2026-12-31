@@ -18,8 +18,20 @@ export const categories: Manifest = {
     },
   ],
   cards: [
-    { id: "categories", area: "categories", order: 10, Card: CategoryCards },
-    { id: "productivity", area: "detail", order: 5, Card: ProductivityCard },
+    {
+      id: "categories",
+      title: "Categories",
+      area: "categories",
+      order: 10,
+      Card: CategoryCards,
+    },
+    {
+      id: "productivity",
+      title: "Productivity",
+      area: "detail",
+      order: 5,
+      Card: ProductivityCard,
+    },
   ],
   pieceActions: [
     {

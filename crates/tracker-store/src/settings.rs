@@ -11,11 +11,16 @@ use tracker_base::pause::Pause;
 
 use crate::Result;
 
+mod dashboard;
 mod look;
 mod report;
 pub mod table;
 
-pub use look::{UI_BLOCK_LEVELS, UI_CALM, UI_LAYOUT, UI_MOTION};
+pub use dashboard::{
+    DASHBOARD_BLOCK_NUMBER, DASHBOARD_HIDDEN, DASHBOARD_ONE_ROW, DASHBOARD_ORDER,
+    DASHBOARD_SHOW_SECONDS, DASHBOARD_STRIP_HEIGHT, DASHBOARD_STRIP_SPAN,
+};
+pub use look::{UI_BLOCK_LEVELS, UI_CALM, UI_LAYOUT, UI_MOTION, UI_OPEN_KIND, UI_TIME_FORMAT};
 pub use report::{REPORT_ANNOUNCED_WEEK, REPORT_NOTIFY};
 
 use table::{AnySetting, Setting, Writer, any, within};
@@ -29,9 +34,16 @@ pub static SETTINGS: &[&dyn AnySetting] = &[
     &DAY_START_HOUR,
     &DASHBOARD_SHOW_SECONDS,
     &DASHBOARD_ONE_ROW,
+    &DASHBOARD_HIDDEN,
+    &DASHBOARD_ORDER,
+    &DASHBOARD_BLOCK_NUMBER,
+    &DASHBOARD_STRIP_SPAN,
+    &DASHBOARD_STRIP_HEIGHT,
     &UI_LAYOUT,
     &UI_CALM,
     &UI_MOTION,
+    &UI_TIME_FORMAT,
+    &UI_OPEN_KIND,
     &UI_BLOCK_LEVELS,
     &AFK_DEFAULT_S,
     &AFK_BROWSER_S,
@@ -203,41 +215,11 @@ pub static DAY_START_HOUR: Setting<u32> = Setting {
 };
 pub const DEFAULT_DAY_START_HOUR: u32 = 4;
 
-/// Every duration on the dashboard shows seconds (task 4.10.1).
-pub static DASHBOARD_SHOW_SECONDS: Setting<bool> = Setting {
-    key: "dashboard.show_seconds",
-    module: CORE,
-    writer: Writer::Ui,
-    default: || true,
-    check: any,
-};
-
 /// What a database made now starts with, where that is not the default an
 /// older one keeps: no seconds on the dashboard (DS.2.2, SPEC §9.1).
-pub(crate) fn seed_new_database(conn: &Connection) -> Result<()> {
+pub fn seed_new_database(conn: &Connection) -> Result<()> {
     DASHBOARD_SHOW_SECONDS.write(conn, false)?;
     Ok(())
-}
-
-/// The top entries (`app:3`, `site:youtube.com`) that Detailed shows as one
-/// row, without their titles or pages (task F.1.14). What is recorded does
-/// not change.
-pub static DASHBOARD_ONE_ROW: Setting<Vec<String>> = Setting {
-    key: "dashboard.one_row",
-    module: CORE,
-    writer: Writer::Ui,
-    default: Vec::new,
-    check: entry_ids,
-};
-
-/// Each id once, in order; a limit so that no page can grow the table.
-fn entry_ids(mut ids: Vec<String>) -> std::result::Result<Vec<String>, &'static str> {
-    if ids.len() > 500 || ids.iter().any(|id| id.len() > 300) {
-        return Err("too many or too long entry ids");
-    }
-    ids.sort();
-    ids.dedup();
-    Ok(ids)
 }
 
 /// The extension popup shows durations with seconds (task 4.7.2).

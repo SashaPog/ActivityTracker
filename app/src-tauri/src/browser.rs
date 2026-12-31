@@ -310,8 +310,6 @@ pub struct BrowserStatusDto {
     pub register_error: Option<String>,
     /// The bundled extension folder to load unpacked, if it exists.
     pub extension_dir: Option<String>,
-    /// The popup shows durations with seconds (task 4.7.2).
-    pub popup_show_seconds: bool,
 }
 
 #[tauri::command]
@@ -354,6 +352,5 @@ fn link_status(app: &AppHandle) -> CmdResult<BrowserStatusDto> {
         browsers,
         register_error,
         extension_dir,
-        popup_show_seconds: popup_seconds(app),
     })
 }

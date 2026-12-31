@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { statsPlayed, type Played, type PlayedRow } from "../../api";
 import { useDashboardView } from "../../dashboard/DashboardView";
-import { localTime } from "../../dashboard/strip";
+import { localTime } from "../../clock";
 import { useRangeQuery } from "../../dashboard/useRangeQuery";
 import { formatDuration } from "../../format";
 import { MoreList } from "../../shell/MoreList";

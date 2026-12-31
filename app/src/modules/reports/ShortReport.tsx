@@ -1,7 +1,7 @@
 import "./weekly.css";
 import type { ReactNode } from "react";
 import type { Report } from "../../api";
-import { localTime } from "../../dashboard/strip";
+import { localTime } from "../../clock";
 import { formatDuration, STATE_LABELS } from "../../format";
 import { rangeLabel } from "../../range";
 import { icons } from "../../shell/icons";

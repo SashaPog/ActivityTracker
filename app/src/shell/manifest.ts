@@ -22,6 +22,10 @@ export interface SettingsPageEntry {
   label: string;
   order: number;
   Page?: ComponentType;
+  /** What the search also finds the page by, besides its rows. */
+  words?: string;
+  /** `false`: the page has no rows to search, only lists or texts. */
+  rows?: boolean;
   /** Left out of the list while this says no (given how many switches there are). */
   show?: (switchCount: number) => boolean;
 }
@@ -40,6 +44,8 @@ export type DashboardArea =
 
 export interface DashboardCardEntry {
   id: string;
+  /** What the settings call it. */
+  title: string;
   area: DashboardArea;
   order: number;
   /**

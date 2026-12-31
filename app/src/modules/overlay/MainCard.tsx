@@ -3,6 +3,7 @@ import { SliderField } from "../../settings/SliderField";
 import { SwitchRow } from "../../settings/SwitchRow";
 import { HotkeyField } from "./HotkeyField";
 import { LayoutRows } from "./LayoutRows";
+import { resetOf } from "./resetOf";
 
 interface Props {
   status: OverlayStatus;
@@ -26,6 +27,7 @@ function ShownRows({ status, save, onMove }: Props) {
       <HotkeyField
         hotkey={s.hotkey}
         error={status.hotkey_error}
+        onReset={resetOf(status, "hotkey", save)}
         onChange={(hotkey) => {
           save({ ...s, hotkey });
         }}
@@ -35,9 +37,9 @@ function ShownRows({ status, save, onMove }: Props) {
         label="Opacity"
         hint="Fades the panels, never the text."
         value={s.opacity}
-        min={30}
-        max={100}
+        limits={[30, 100]}
         step={5}
+        onReset={resetOf(status, "opacity", save)}
         format={(v) => `${String(v)} %`}
         onCommit={(opacity) => {
           save({ ...s, opacity });
@@ -47,6 +49,7 @@ function ShownRows({ status, save, onMove }: Props) {
         label="Only show over games"
         hint="Hides the overlay while a non-game app is in front."
         checked={s.auto_hide === "games"}
+        onReset={resetOf(status, "auto_hide", save)}
         onChange={(on) => {
           save({ ...s, auto_hide: on ? "games" : "off" });
         }}
@@ -55,6 +58,7 @@ function ShownRows({ status, save, onMove }: Props) {
         label="Show seconds"
         hint={'Times tick every second ("8 min 12 s"). Off: whole minutes.'}
         checked={s.show_seconds}
+        onReset={resetOf(status, "show_seconds", save)}
         onChange={(show_seconds) => {
           save({ ...s, show_seconds });
         }}

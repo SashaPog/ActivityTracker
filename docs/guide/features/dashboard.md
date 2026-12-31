@@ -11,6 +11,8 @@
 
 **Ledger** keeps your day on the left and scrolls the numbers on the right. The day runs from morning to night, with a note for each longer stretch; click one to see what was in it. For a week or a month the left side lists the days, and a click opens a day. **Classic** (the default) is one flow from top to bottom, with the day strip. Both show the same numbers.
 
+In *Settings → Dashboard* you choose which blocks are shown and in which order, whether their big number counts all used time or only the active part, and how the day strip starts. A hidden block only leaves the page: its time is still recorded.
+
 You choose in *Settings → General → Look*. There is also the **calm mode**, off by default: it hides short explanations and small decorations, never a time. **Animations** can be on (the default), off, or as in Windows.
 
 ## What is on the page

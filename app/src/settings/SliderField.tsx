@@ -10,14 +10,15 @@ export function SliderField(props: {
   label: string;
   hint?: string;
   value: number;
-  min: number;
-  max: number;
+  /** The least and the most. */
+  limits: readonly [number, number];
   step: number;
   /** The value as shown beside the slider, e.g. "80 %". */
   format: (value: number) => string;
   onCommit: (value: number) => void;
+  onReset?: () => void;
 }) {
-  const { label, hint, value, min, max, step, format, onCommit } = props;
+  const { label, hint, value, limits, step, format, onCommit } = props;
   /** What was last set by hand; `null` once the stored value shows it. */
   const [draft, setDraft] = useState<number | null>(null);
 
@@ -27,12 +28,12 @@ export function SliderField(props: {
   const shown = draft ?? value;
 
   return (
-    <SettingRow label={label} hint={hint}>
+    <SettingRow label={label} hint={hint} onReset={props.onReset}>
       <input
         type="range"
         aria-label={label}
-        min={min}
-        max={max}
+        min={limits[0]}
+        max={limits[1]}
         step={step}
         value={shown}
         onChange={(e) => {

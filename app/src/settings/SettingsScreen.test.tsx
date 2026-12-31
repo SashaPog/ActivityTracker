@@ -1,15 +1,51 @@
 // @vitest-environment jsdom
-import { cleanup, fireEvent, render, screen } from "@testing-library/react";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import {
+  cleanup,
+  fireEvent,
+  render,
+  screen,
+  within,
+} from "@testing-library/react";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { ApiError, type ModuleInfo } from "../api";
 import { ModulesProvider } from "../shell/ModulesContext";
 import { SettingsScreen } from "./SettingsScreen";
 
-const modulesGet = vi.hoisted(() => vi.fn());
+const { modulesGet, settingsGet, settingsSet, overlaySet, USUAL, OVERLAY } =
+  vi.hoisted(() => ({
+    modulesGet: vi.fn(),
+    settingsGet: vi.fn(),
+    settingsSet: vi.fn(),
+    overlaySet: vi.fn(),
+    USUAL: {
+      "afk.default_s": 180,
+      "afk.browser_s": 300,
+      "afk.game_s": 60,
+      "afk.passive_cap_h": 3,
+      "afk.trust_synthetic": false,
+      "dashboard.order": [] as string[],
+      "dashboard.hidden": [] as string[],
+      "dashboard.show_seconds": false,
+      "dashboard.block_number": "used",
+      "dashboard.strip_span": "last",
+      "dashboard.strip_height": "normal",
+      "ui.layout": "classic",
+      "privacy.incognito": "time_only",
+    },
+    OVERLAY: { enabled: true, opacity: 50 },
+  }));
 vi.mock("../api", async (importActual) => ({
   ...(await importActual<typeof import("../api")>()),
   modulesGet,
-  settingsGet: () => new Promise(() => undefined),
+  settingsGet,
+  settingsDefaults: () => Promise.resolve(USUAL),
+  settingsSet,
+  overlayGet: () =>
+    Promise.resolve({
+      settings: OVERLAY,
+      defaults: { ...OVERLAY, opacity: 85 },
+    }),
+  overlaySet,
   appsList: () => new Promise(() => undefined),
   browserStatus: () => new Promise(() => undefined),
 }));
@@ -28,7 +64,10 @@ const row = (key: string, in_effect = true): ModuleInfo => ({
   in_effect,
   blocked_by: null,
 });
-const names = () => screen.getAllByRole("button").map((b) => b.textContent);
+const names = () =>
+  within(screen.getByRole("navigation"))
+    .getAllByRole("button")
+    .map((b) => b.textContent);
 
 async function open(rows: ModuleInfo[] | Error) {
   if (rows instanceof Error) modulesGet.mockRejectedValue(rows);
@@ -44,6 +83,11 @@ async function open(rows: ModuleInfo[] | Error) {
   await Promise.resolve();
 }
 
+beforeEach(() => {
+  settingsGet.mockResolvedValue(USUAL);
+  settingsSet.mockResolvedValue(undefined);
+  overlaySet.mockResolvedValue(undefined);
+});
 afterEach(() => {
   cleanup();
   vi.clearAllMocks();
@@ -70,6 +114,7 @@ describe("SettingsScreen", () => {
     await open(new ApiError("unknown", "x"));
     expect(names()).toEqual([
       "General",
+      "Dashboard",
       "Overlay",
       "Tracking",
       "Passive",
@@ -100,5 +145,70 @@ describe("SettingsScreen", () => {
     fireEvent.click(await screen.findByText("Tracking"));
     expect(screen.queryByLabelText("Browser extension")).toBeNull();
     expect(screen.getByLabelText("Tracking")).toBeTruthy();
+  });
+});
+
+const search = (text: string) => {
+  fireEvent.change(screen.getByRole("searchbox"), { target: { value: text } });
+};
+
+describe("Search in Settings (P.3)", () => {
+  it("shows the rows of every page that hold the words, and they work", async () => {
+    await open([]);
+    search("tall mouse");
+    fireEvent.click(await screen.findByRole("button", { name: "Tall" }));
+    expect(settingsSet).toHaveBeenCalledWith({
+      "dashboard.strip_height": "tall",
+    });
+    expect(screen.queryByText("AFK in games")).toBeNull();
+  });
+
+  it("opens the page of a result and leaves the search", async () => {
+    await open([]);
+    search("games");
+    await screen.findByText(/AFK in/);
+    fireEvent.click(screen.getByTitle("Open Passive"));
+    expect(screen.getByRole<HTMLInputElement>("searchbox").value).toBe("");
+    expect(screen.queryByText("general page")).toBeNull();
+  });
+});
+
+describe("Settings that did not load", () => {
+  it("are said once", async () => {
+    settingsGet.mockRejectedValue(new ApiError("unknown", "no db"));
+    await open([]);
+    expect(await screen.findAllByText("no db")).toHaveLength(1);
+  });
+});
+
+describe("Reset all (P.3)", () => {
+  const ask = async () => {
+    await open([]);
+    fireEvent.click(screen.getByRole("button", { name: "Reset all…" }));
+    return screen.findByRole("dialog");
+  };
+
+  it("names what is changed and stores only that; privacy stays", async () => {
+    settingsGet.mockResolvedValue({
+      ...USUAL,
+      "afk.game_s": 90,
+      "dashboard.order": ["games"],
+      "privacy.incognito": "not_tracked",
+    });
+    const dialog = await ask();
+    const named = within(dialog).getAllByRole("listitem");
+    expect(named.map((li) => li.textContent)).toEqual([
+      "Order of the blocks",
+      "AFK in games",
+      "Overlay: opacity",
+    ]);
+    fireEvent.click(within(dialog).getByRole("button", { name: "Reset all" }));
+    await vi.waitFor(() => {
+      expect(overlaySet).toHaveBeenCalledWith({ enabled: true, opacity: 85 });
+    });
+    expect(settingsSet).toHaveBeenCalledExactlyOnceWith({
+      "dashboard.order": [],
+      "afk.game_s": 60,
+    });
   });
 });

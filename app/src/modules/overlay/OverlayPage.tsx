@@ -45,7 +45,7 @@ export function OverlayPage() {
       {s.enabled && (
         <>
           <WidgetsCard s={s} widgets={status.widgets} save={saveSettings} />
-          <SessionRule s={s} save={saveSettings} />
+          <SessionRule status={status} save={saveSettings} />
         </>
       )}
     </>

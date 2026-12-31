@@ -28,6 +28,26 @@ pub async fn settings_get(app: AppHandle) -> CmdResult<Map<String, Value>> {
     blocking(app, |app| read(&*app.state::<Tracker>().live_reader()?)).await
 }
 
+/// What each setting of [`for_ui`] is after a new install.
+#[tauri::command]
+pub async fn settings_defaults(app: AppHandle) -> CmdResult<Map<String, Value>> {
+    blocking(app, |_| defaults()).await
+}
+
+/// Read from a new database, so they are what a new install starts with, also
+/// where an upgraded one keeps something else.
+fn defaults() -> CmdResult<Map<String, Value>> {
+    let conn = tracker_store::open_in_memory()?;
+    tracker_store::settings::seed_new_database(&conn)?;
+    read(&conn)
+}
+
+/// Whether Windows shows the time of day with 24 hours.
+#[tauri::command]
+pub async fn windows_clock_24h(app: AppHandle) -> CmdResult<bool> {
+    blocking(app, |_| Ok(tracker_win::clock::is_24h())).await
+}
+
 /// Stores the given settings, all or none. They count at once.
 #[tauri::command]
 pub async fn settings_set(app: AppHandle, changes: Map<String, Value>) -> CmdResult<()> {
@@ -162,6 +182,48 @@ mod tests {
                 json!([]),
                 &["[]", r#"["app:3","site:youtube.com"]"#],
                 &["[1]", "{}", "null"],
+            ),
+            case(
+                "dashboard.hidden",
+                json!([]),
+                &["[]", r#"["focus"]"#],
+                &["[1]", "null"],
+            ),
+            case(
+                "dashboard.order",
+                json!([]),
+                &["[]", r#"["games","apps"]"#],
+                &["[1]", "null"],
+            ),
+            case(
+                "dashboard.block_number",
+                json!("used"),
+                &["\"used\"", "\"active\""],
+                &["\"open\"", "null"],
+            ),
+            case(
+                "dashboard.strip_span",
+                json!("last"),
+                &["\"last\"", "\"day\"", "\"active\""],
+                &["\"week\"", "null"],
+            ),
+            case(
+                "dashboard.strip_height",
+                json!("normal"),
+                &["\"normal\"", "\"tall\""],
+                &["112", "null"],
+            ),
+            case(
+                "ui.time_format",
+                json!("24h"),
+                &["\"24h\"", "\"12h\"", "\"system\""],
+                &["24", "null"],
+            ),
+            case(
+                "ui.open_kind",
+                json!("day"),
+                &["\"day\"", "\"week\"", "\"month\""],
+                &["\"days\"", "null"],
             ),
             case("report.notify", json!(true), BOOL, NO_BOOL),
             case(
@@ -375,6 +437,14 @@ mod tests {
         assert_eq!(now["afk.game_s"], json!(45));
         assert_eq!(now["dashboard.show_seconds"], json!(false));
         assert_eq!(now["afk.default_s"], json!(180), "the others stay");
+    }
+
+    #[test]
+    fn the_defaults_are_those_of_a_new_install() {
+        let defaults = defaults().expect("defaults");
+        assert_eq!(defaults.len(), for_ui().count());
+        assert_eq!(defaults["dashboard.show_seconds"], json!(false));
+        assert_eq!(defaults["afk.default_s"], json!(180));
     }
 
     #[test]

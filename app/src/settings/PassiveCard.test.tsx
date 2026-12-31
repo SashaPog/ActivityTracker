@@ -11,8 +11,10 @@ const api = vi.hoisted(() => ({
       "afk.browser_s": 300,
       "afk.game_s": 60,
       "afk.passive_cap_h": 3,
+      "afk.trust_synthetic": false,
     }),
   ),
+  settingsDefaults: () => new Promise(() => undefined),
   settingsSet: vi.fn(() => Promise.resolve()),
 }));
 vi.mock("../api", async (importActual) => ({
@@ -30,7 +32,7 @@ describe("PassiveCard", () => {
       </SettingsProvider>,
     );
     const browsers = await screen.findByLabelText(
-      "Browsers: idle after, seconds",
+      "AFK in browsers: idle after, seconds",
     );
     fireEvent.change(browsers, { target: { value: "600" } });
     fireEvent.blur(browsers);

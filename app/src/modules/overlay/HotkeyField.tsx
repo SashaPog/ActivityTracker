@@ -8,6 +8,7 @@ export function HotkeyField(props: {
   /** Why the hotkey could not be registered, if so. */
   error: string | null;
   onChange: (hotkey: string) => void;
+  onReset?: () => void;
 }) {
   const { hotkey, error, onChange } = props;
   const [capturing, setCapturing] = useState(false);
@@ -30,6 +31,7 @@ export function HotkeyField(props: {
     <>
       <SettingRow
         label="Hotkey"
+        onReset={props.onReset}
         hint={
           capturing
             ? "Ctrl, Alt or Win plus a letter, digit or F-key. Esc cancels."

@@ -94,6 +94,8 @@ impl Overlay {
 #[cfg_attr(test, derive(ts_rs::TS), ts(rename = "OverlayStatus"))]
 pub struct OverlayStatusDto {
     pub settings: OverlaySettings,
+    /// What "Reset" goes back to.
+    pub defaults: OverlaySettings,
     /// The widgets of the table, for the Widgets card.
     pub widgets: Vec<WidgetInfoDto>,
     /// "Ctrl+Shift+O is in use by another app", or `None`.
@@ -104,6 +106,7 @@ pub struct OverlayStatusDto {
 fn status(i: &Inner, modules: ModuleSet) -> OverlayStatusDto {
     OverlayStatusDto {
         settings: i.settings.clone(),
+        defaults: OverlaySettings::default(),
         widgets: widget_infos(modules),
         hotkey_error: i.hotkey_error.clone(),
         move_mode: i.move_mode,

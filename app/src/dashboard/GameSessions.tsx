@@ -8,7 +8,7 @@ import { pickSessions, SHORTEST, type SessionOrder } from "./sessions";
 import { useShortest } from "./useShortest";
 import { DETAIL_PAGE } from "./detail";
 import { CardError, useDashboardView } from "./DashboardView";
-import { localTime } from "./strip";
+import { localTime } from "../clock";
 import { useRangeQuery } from "./useRangeQuery";
 import "../shell/table.css";
 

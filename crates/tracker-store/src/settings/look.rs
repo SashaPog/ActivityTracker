@@ -3,7 +3,7 @@
 use std::collections::BTreeMap;
 
 use super::CORE;
-use super::table::{Setting, Writer, any};
+use super::table::{Setting, Writer, any, one_of};
 
 /// Which design the dashboard has (SPEC §9.1).
 pub static UI_LAYOUT: Setting<String> = Setting {
@@ -11,15 +11,8 @@ pub static UI_LAYOUT: Setting<String> = Setting {
     module: CORE,
     writer: Writer::Ui,
     default: || "classic".to_owned(),
-    check: layout,
+    check: |v| one_of(v, &["ledger", "classic"], "must be ledger or classic"),
 };
-
-fn layout(name: String) -> std::result::Result<String, &'static str> {
-    match name.as_str() {
-        "ledger" | "classic" => Ok(name),
-        _ => Err("must be ledger or classic"),
-    }
-}
 
 /// The blocks that are always shown at one detail level (SPEC §9.2), over
 /// the dashboard's switch.
@@ -49,15 +42,26 @@ pub static UI_MOTION: Setting<String> = Setting {
     module: CORE,
     writer: Writer::Ui,
     default: || "on".to_owned(),
-    check: motion,
+    check: |v| one_of(v, &["on", "off", "system"], "must be on, off or system"),
 };
 
-fn motion(name: String) -> std::result::Result<String, &'static str> {
-    match name.as_str() {
-        "on" | "off" | "system" => Ok(name),
-        _ => Err("must be on, off or system"),
-    }
-}
+/// How a time of day is written: `system` as Windows does (SPEC §9.1).
+pub static UI_TIME_FORMAT: Setting<String> = Setting {
+    key: "ui.time_format",
+    module: CORE,
+    writer: Writer::Ui,
+    default: || "24h".to_owned(),
+    check: |v| one_of(v, &["24h", "12h", "system"], "must be 24h, 12h or system"),
+};
+
+/// The range the dashboard opens on, always the current one (SPEC §9.1).
+pub static UI_OPEN_KIND: Setting<String> = Setting {
+    key: "ui.open_kind",
+    module: CORE,
+    writer: Writer::Ui,
+    default: || "day".to_owned(),
+    check: |v| one_of(v, &["day", "week", "month"], "must be day, week or month"),
+};
 
 /// The calm mode: the numbers stay, the extras go (SPEC §9.1).
 pub static UI_CALM: Setting<bool> = Setting {

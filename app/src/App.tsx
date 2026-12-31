@@ -5,12 +5,13 @@ import { useCallback, useEffect, useState } from "react";
 import { statsCurrentDay, toApiError, type DayKey } from "./api";
 import { Dashboard } from "./dashboard/Dashboard";
 import { SettingsScreen } from "./settings/SettingsScreen";
-import { containsDay, stepDay, type RangeKind } from "./range";
+import { containsDay, stepDay } from "./range";
 import { MANIFESTS } from "./modules";
 import type { Screen } from "./shell/manifest";
 import { NavigateContext } from "./shell/NavigateContext";
 import { ModulesProvider } from "./shell/ModulesContext";
 import { useMotion } from "./shell/motion";
+import { useStart } from "./shell/start";
 import { Nav } from "./shell/Nav";
 import { RangeContext, type ShownRange } from "./shell/RangeContext";
 import { TopBar } from "./shell/TopBar";
@@ -33,7 +34,7 @@ function App() {
   const showPrivacy = useCallback(() => {
     setScreen("privacy");
   }, []);
-  const [kind, setKind] = useState<RangeKind>("day");
+  const { kind, setKind, isReady } = useStart();
   const { level, choose, prompt } = useDetailLevel();
   useKeepUnlocked();
   useMotion();
@@ -74,7 +75,7 @@ function App() {
   }, []);
 
   const shown: ShownRange | null =
-    day === null
+    day === null || !isReady
       ? null
       : {
           range: { kind, day, today },
@@ -96,7 +97,7 @@ function App() {
             {screen === "dashboard" && (
               <Dashboard
                 kind={kind}
-                day={day}
+                day={isReady ? day : null}
                 today={today}
                 isCurrent={
                   day !== null &&

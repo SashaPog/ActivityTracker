@@ -5,6 +5,7 @@ import { BoneRows } from "../shell/Loading";
 import { useCardStats, type CardQuery, type CardRange } from "./useCardStats";
 
 import type { StateOnly } from "./stateFilter";
+import { AS_MADE, type Arrangement } from "./useDashboardSettings";
 
 /** What every card of the dashboard shares: the range and how to show it. */
 export interface DashboardViewState {
@@ -21,6 +22,8 @@ export interface DashboardViewState {
   detailed: boolean;
   /** Detailed: the blocks show only the time in this state (task 7.5). */
   only?: StateOnly | null;
+  /** What the user arranged; without it, all as made. */
+  own?: Arrangement;
 }
 
 const DashboardViewContext = createContext<DashboardViewState>({
@@ -46,6 +49,9 @@ export function DashboardViewProvider(props: {
 export function useDashboardView(): DashboardViewState {
   return useContext(DashboardViewContext);
 }
+
+/** What the user arranged in Settings → Dashboard. */
+export const useArrangement = () => useDashboardView().own ?? AS_MADE;
 
 /** A card's own query over the dashboard's range. */
 export function useCard<Stored, Shown>(

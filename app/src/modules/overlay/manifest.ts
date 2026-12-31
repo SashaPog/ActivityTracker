@@ -8,6 +8,12 @@ import { OverlayPage } from "./OverlayPage";
 export const overlay: Manifest = {
   module: "overlay",
   settingsPages: [
-    { id: "overlay", label: "Overlay", order: 20, Page: OverlayPage },
+    {
+      id: "overlay",
+      label: "Overlay",
+      order: 20,
+      Page: OverlayPage,
+      words: "widgets corner pill card blocks session",
+    },
   ],
 };

@@ -55,6 +55,7 @@
     "allow-overlay-get",
     "allow-overlay-move-start",
     "allow-overlay-set",
+    "allow-settings-defaults",
     "allow-settings-get",
     "allow-settings-set",
     "allow-stats-background",
@@ -75,6 +76,7 @@
     "allow-stats-top",
     "allow-tracking-pause",
     "allow-tracking-resume",
-    "allow-tracking-status"
+    "allow-tracking-status",
+    "allow-windows-clock-24h"
   ]
 }

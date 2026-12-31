@@ -1,4 +1,6 @@
-import type { ReactNode } from "react";
+import { useId, type ReactNode } from "react";
+import { useFound } from "./search";
+import { ResetButton, RowText } from "./SettingRow";
 
 /** A row of Settings with its label, a hint below and a switch at the right. */
 export function SwitchRow(props: {
@@ -7,15 +9,20 @@ export function SwitchRow(props: {
   checked: boolean;
   onChange: (checked: boolean) => void;
   disabled?: boolean;
+  /** Takes the setting back to its default; none while it is the default. */
+  onReset?: () => void;
 }) {
-  const { label, hint, checked, onChange, disabled } = props;
+  const { label, hint, checked, onChange, disabled, onReset } = props;
+  const id = useId();
+  if (!useFound(label, hint)) return null;
   return (
-    <label className="settings-row">
-      <span>
-        <span className="settings-label">{label}</span>
-        {hint !== undefined && <span className="settings-hint">{hint}</span>}
-      </span>
+    <div className="settings-row">
+      <label htmlFor={id}>
+        <RowText label={label} hint={hint} />
+      </label>
+      {onReset && <ResetButton name={label} onReset={onReset} />}
       <input
+        id={id}
         type="checkbox"
         className="switch"
         checked={checked}
@@ -24,6 +31,6 @@ export function SwitchRow(props: {
           onChange(e.target.checked);
         }}
       />
-    </label>
+    </div>
   );
 }

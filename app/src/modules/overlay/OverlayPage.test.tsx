@@ -68,6 +68,7 @@ const widgetInfos: WidgetInfo[] = [
 
 const status = (s: OverlaySettings = settings): OverlayStatus => ({
   settings: s,
+  defaults: settings,
   widgets: widgetInfos,
   hotkey_error: null,
   move_mode: false,

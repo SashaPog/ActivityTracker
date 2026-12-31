@@ -53,7 +53,8 @@ Agreed with the owner while testing, after the prototype was approved (Dec 22); 
 - Categories: an explanation line, a framed section per sub-category with its color and own time, one "Add rule" dialog, Uncategorized split by kind with a search, "Default colors" in the tree.
 - The hour grid ("When you use the PC") shows its empty cells.
 - The weekly report colors its changes.
-- Not built yet: the light theme (P.2), the settings search, reset and further settings (P.3). "How to read this page" was removed (DS.2.5).
+- Settings (P.3): "Reset" stands on a row only while its setting is not the default; a search shows the real rows, with the found words marked. A new setting is a name in `settings/names.ts` and a row (`SettingSwitch`, `SettingChoice`).
+- Not built yet: the light theme (P.2). "How to read this page" was removed (DS.2.5).
 
 ## Theme
 

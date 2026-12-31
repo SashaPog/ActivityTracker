@@ -14,6 +14,7 @@ const page = () =>
 
 const mocks = vi.hoisted(() => ({
   settingsGet: vi.fn(),
+  settingsDefaults: vi.fn(),
   settingsSet: vi.fn(),
   autostartGet: vi.fn(),
   autostartSet: vi.fn(),
@@ -23,12 +24,19 @@ vi.mock("../api", async (importActual) => ({
   ...mocks,
 }));
 
+const STORED = {
+  "report.notify": true,
+  day_start_hour: 4,
+  "ui.layout": "ledger",
+  "ui.calm": true,
+  "ui.motion": "on",
+  "ui.time_format": "24h",
+  "ui.open_kind": "day",
+};
+
 beforeEach(() => {
-  mocks.settingsGet.mockResolvedValue({
-    "dashboard.show_seconds": true,
-    "ui.layout": "ledger",
-    "ui.calm": true,
-  });
+  mocks.settingsGet.mockResolvedValue(STORED);
+  mocks.settingsDefaults.mockResolvedValue({ ...STORED, "ui.calm": false });
   mocks.settingsSet.mockResolvedValue(undefined);
   mocks.autostartGet.mockResolvedValue({ available: true, enabled: false });
   mocks.autostartSet.mockResolvedValue(undefined);
@@ -41,22 +49,25 @@ afterEach(() => {
 describe("GeneralPage", () => {
   it("shows both switches as stored", async () => {
     page();
-    const seconds = await screen.findByLabelText(/Show seconds/);
+    const notify = await screen.findByLabelText(
+      /Notify when the weekly report/,
+    );
     const start = await screen.findByLabelText(/Start with Windows/);
-    expect((seconds as HTMLInputElement).checked).toBe(true);
+    expect((notify as HTMLInputElement).checked).toBe(true);
     expect((start as HTMLInputElement).checked).toBe(false);
   });
 
   it("saves a switch, and shows it only once saved", async () => {
     page();
-    const seconds =
-      await screen.findByLabelText<HTMLInputElement>(/Show seconds/);
-    fireEvent.click(seconds);
+    const notify = await screen.findByLabelText<HTMLInputElement>(
+      /Notify when the weekly report/,
+    );
+    fireEvent.click(notify);
     expect(mocks.settingsSet).toHaveBeenCalledWith({
-      "dashboard.show_seconds": false,
+      "report.notify": false,
     });
     await vi.waitFor(() => {
-      expect(seconds.checked).toBe(false);
+      expect(notify.checked).toBe(false);
     });
   });
 
@@ -70,7 +81,7 @@ describe("GeneralPage", () => {
     await vi.waitFor(() => {
       expect(classic.getAttribute("aria-pressed")).toBe("true");
     });
-    fireEvent.click(screen.getByLabelText(/Calm mode/));
+    fireEvent.click(screen.getByRole("checkbox", { name: /Calm mode/ }));
     expect(mocks.settingsSet).toHaveBeenCalledWith({ "ui.calm": false });
   });
 
@@ -87,6 +98,17 @@ describe("GeneralPage", () => {
     fireEvent.click(on);
     await vi.waitFor(() => {
       expect(document.documentElement.hasAttribute("data-still")).toBe(false);
+    });
+  });
+
+  it("resets one setting, and only a changed one can be", async () => {
+    page();
+    const reset = await screen.findByRole("button", { name: /^Reset/ });
+    expect(screen.getAllByRole("button", { name: /^Reset/ })).toHaveLength(1);
+    fireEvent.click(reset);
+    expect(mocks.settingsSet).toHaveBeenCalledWith({ "ui.calm": false });
+    await vi.waitFor(() => {
+      expect(screen.queryByRole("button", { name: /^Reset/ })).toBeNull();
     });
   });
 
@@ -108,17 +130,11 @@ describe("GeneralPage", () => {
   it("shows the error when a save fails, and keeps the old value", async () => {
     mocks.settingsSet.mockRejectedValue(new ApiError("unknown", "disk full"));
     page();
-    const seconds =
-      await screen.findByLabelText<HTMLInputElement>(/Show seconds/);
-    fireEvent.click(seconds);
+    const notify = await screen.findByLabelText<HTMLInputElement>(
+      /Notify when the weekly report/,
+    );
+    fireEvent.click(notify);
     expect(await screen.findByText("disk full")).toBeTruthy();
-    expect(seconds.checked).toBe(true);
-  });
-
-  it("shows the error when loading fails", async () => {
-    mocks.settingsGet.mockRejectedValue(new ApiError("unknown", "no db"));
-    page();
-    expect(await screen.findByText("no db")).toBeTruthy();
-    expect(screen.queryByLabelText(/Show seconds/)).toBeNull();
+    expect(notify.checked).toBe(true);
   });
 });

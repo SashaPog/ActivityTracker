@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { categoriesUndo, type CategoriesPage } from "../../api";
+import { localTime } from "../../clock";
 import { useSave } from "../../settings/pageState";
 import { Dialog, DialogActions } from "../../shell/Dialog";
 import { undoLines } from "./rules";
@@ -7,9 +8,6 @@ import { undoLines } from "./rules";
 const WHEN = new Intl.DateTimeFormat("en-US", {
   month: "short",
   day: "numeric",
-  hour: "2-digit",
-  minute: "2-digit",
-  hourCycle: "h23",
 });
 
 /** "Undo last change": says what it takes back, and asks. */
@@ -40,7 +38,7 @@ export function UndoButton(props: {
       {error && <p className="error">{error}</p>}
       {asking && (
         <Dialog
-          title={`Undo the change of ${WHEN.format(undo.made_ms)}?`}
+          title={`Undo the change of ${WHEN.format(undo.made_ms)}, ${localTime(undo.made_ms)}?`}
           onClose={close}
         >
           <form
