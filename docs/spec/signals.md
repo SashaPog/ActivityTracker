@@ -4,7 +4,7 @@ Sound, microphone, fullscreen, gamepad and background layers. Crate `tracker-sig
 
 ### 2.4 Audio attribution
 
-Chromium (and others) play audio from a child "audio service" process, not the window's pid. A session counts for process `P` when its pid equals `P`, **or** its image path equals `P`'s image path, **or** `P` is among its ancestors (walk `th32ParentProcessID` via a Toolhelp snapshot cached for 10 s, max depth 4). `explorer.exe` never counts as an ancestor: it starts most apps, so an Explorer window in front would own the music player started from it. System sounds are ignored.
+Chromium (and others) play audio from a child "audio service" process, not the window's pid. A session counts for process `P` when its pid equals `P`, **or** its image path equals `P`'s image path, **or** `P` is among its ancestors (walk `th32ParentProcessID` via a Toolhelp snapshot, max depth 4; the snapshot is kept for 60 s, or 10 s once a process that sounds or records is not in it, because taking one walks every process of the PC). `explorer.exe` never counts as an ancestor: it starts most apps, so an Explorer window in front would own the music player started from it. System sounds are ignored.
 
 `audible` = the peak value > 0.001 at any read within the last 5 s (5 s hysteresis bridges quiet moments in speech).
 

@@ -21,6 +21,42 @@ pub(crate) const SHELL_EXE: &str = "explorer.exe";
 /// Child pid → parent pid, from a process snapshot.
 pub type Parents = HashMap<u32, u32>;
 
+/// How long after a snapshot the next one may be taken for a new process.
+const PARENTS_MIN_MS: u64 = 10_000;
+/// How long a snapshot is used at most: Windows gives the id of a process
+/// that ended to a new one.
+const PARENTS_MAX_MS: u64 = 60_000;
+
+/// The last process snapshot. Taking one walks every process of the PC
+/// (about 10 ms), and the parent of a running process never changes, so it is
+/// kept while it knows the processes that matter (task P.7).
+#[derive(Debug, Default)]
+pub struct ParentCache {
+    parents: Parents,
+    taken_ms: Option<u64>,
+}
+
+impl ParentCache {
+    /// The parents, for walks that start at `pids`; `take` makes a snapshot.
+    pub fn get(
+        &mut self,
+        mut pids: impl Iterator<Item = u32>,
+        mono_ms: u64,
+        take: impl FnOnce() -> Parents,
+    ) -> &Parents {
+        let fresh = self.taken_ms.is_some_and(|taken| {
+            let age = mono_ms.saturating_sub(taken);
+            age < PARENTS_MIN_MS
+                || (age < PARENTS_MAX_MS && pids.all(|p| self.parents.contains_key(&p)))
+        });
+        if !fresh {
+            self.taken_ms = Some(mono_ms);
+            self.parents = take();
+        }
+        &self.parents
+    }
+}
+
 /// The focused process, as the window source reports it.
 #[derive(Debug, Clone, Copy)]
 pub struct Focused<'a> {
@@ -197,6 +233,33 @@ mod tests {
             exe_path: "",
         };
         assert!(!same_family(elevated, 99, "", &Parents::new()));
+    }
+
+    /// Task P.7: how many snapshots a cache takes for `(ms, pid)` lookups,
+    /// each snapshot knowing the processes 10 and 11.
+    fn snapshots(lookups: &[(u64, u32)]) -> usize {
+        let mut cache = ParentCache::default();
+        let mut taken = 0;
+        for &(ms, pid) in lookups {
+            cache.get(std::iter::once(pid), ms, || {
+                taken += 1;
+                Parents::from([(10, 1), (11, 10)])
+            });
+        }
+        taken
+    }
+
+    #[test]
+    fn a_snapshot_is_kept_while_it_knows_the_processes() {
+        assert_eq!(snapshots(&[(0, 10), (15_000, 11), (59_000, 10)]), 1);
+        assert_eq!(snapshots(&[(0, 10), (60_000, 10)]), 2, "ids are reused");
+    }
+
+    #[test]
+    fn an_unknown_process_asks_for_a_new_snapshot_every_ten_seconds() {
+        assert_eq!(snapshots(&[(0, 10), (9_000, 99)]), 1);
+        assert_eq!(snapshots(&[(0, 10), (10_000, 99)]), 2);
+        assert_eq!(snapshots(&[(0, 99), (10_000, 99), (15_000, 99)]), 2);
     }
 
     #[test]

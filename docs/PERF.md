@@ -327,8 +327,26 @@ two runs of 50 s in an online game; one mouse, a voice chat program running.
   two processes of each: **0.25 and 0.27 % before, 0.09 and 0.09 % after.**
 - `pnpm perf sources` missed this: it had no events thread. The tool now takes
   `events` as a source.
-- **Still open:** the same measurement without the game, to see whether the
-  sampler costs more in one.
+
+The same without the game, three runs of 50 s, nothing playing:
+
+| Thread | CPU of one core |
+| --- | --- |
+| Sampler | 0.05, 0.04, 0.04 % |
+| System events | 0.00, 0.10 (mouse in use), 0.00 % |
+| The app | 0.12, 0.21, 0.11 % |
+
+- **The sampler costs 4–5 times more in the game because the game has sound.**
+  To say whose sound it is, the app takes a snapshot of all processes (about
+  400 here, 8 ms without the game) every 10 s, and lists the windows every 2 s;
+  neither happens in silence.
+- **Fix:** the snapshot is kept for up to 60 s while it knows the processes that
+  sound (`ParentCache`). In silence nothing changes (0.10 % for all sources,
+  old and new).
+- **Not the cause:** the clock of the CPU (161 % of its base speed in the game,
+  160–165 % without). Reading memory was about a third slower in the game,
+  which adds a little to everything.
+- **Still open:** old and new side by side with sound.
 
 ## Overlay (task 3.11, 2026-12-10)
 

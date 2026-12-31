@@ -6,7 +6,7 @@ use std::time::Duration;
 
 use tracker_base::model::WindowInfo;
 use tracker_base::modules::{ModuleId, ModuleSet};
-use tracker_signals::audio::{Focused, Hearing, Parents, Sound, same_family};
+use tracker_signals::audio::{Focused, Hearing, ParentCache, Parents, Sound, same_family};
 use windows::Win32::Foundation::{CloseHandle, S_OK};
 use windows::Win32::Media::Audio::Endpoints::IAudioMeterInformation;
 use windows::Win32::Media::Audio::{
@@ -26,8 +26,6 @@ use super::process::ProcessResolver;
 
 /// How often the sessions are listed again.
 const SESSIONS_MS: u64 = 2000;
-/// How long a process snapshot is used.
-const PARENTS_MS: u64 = 10_000;
 
 /// What is listened to this tick: the Sound and the Microphone modules are
 /// separate, and what is off makes no call to Windows.
@@ -90,11 +88,10 @@ pub struct AudioSessions {
     recording: Vec<(u32, String)>,
     sessions: Vec<RenderSession>,
     hearing: Hearing,
-    parents: Parents,
+    parents: ParentCache,
     processes: ProcessResolver,
-    /// Monotonic times of the next refreshes.
+    /// Monotonic time of the next listing.
     next_sessions: u64,
-    next_parents: u64,
     /// The last listing failed (logged once per outage).
     failed: bool,
     devices: IMMDeviceEnumerator,
@@ -116,10 +113,9 @@ impl AudioSessions {
             recording: Vec::new(),
             sessions: Vec::new(),
             hearing: Hearing::default(),
-            parents: Parents::new(),
+            parents: ParentCache::default(),
             processes: ProcessResolver::win32(),
             next_sessions: 0,
-            next_parents: 0,
             failed: false,
             devices,
             _com: com,
@@ -215,11 +211,12 @@ impl AudioSessions {
 
     /// Whether the process family of `window` records: the call is its own.
     pub fn records(&mut self, window: &WindowInfo, mono_ms: u64) -> bool {
-        self.parents(mono_ms);
+        let pids = self.recording.iter().map(|(pid, _)| *pid);
+        let parents = self.parents.get(pids, mono_ms, parent_pids);
         let focused = focused(window);
         self.recording
             .iter()
-            .any(|(pid, path)| same_family(focused, *pid, path, &self.parents))
+            .any(|(pid, path)| same_family(focused, *pid, path, parents))
     }
 
     fn read_mic(&mut self) -> Vec<(u32, String)> {
@@ -270,13 +267,11 @@ impl AudioSessions {
         out
     }
 
-    /// Child → parent pids, at most [`PARENTS_MS`] old.
+    /// Child → parent pids, for the audible processes.
     pub fn parents(&mut self, mono_ms: u64) -> &Parents {
-        if mono_ms >= self.next_parents {
-            self.next_parents = mono_ms.saturating_add(PARENTS_MS);
-            self.parents = parent_pids();
-        }
-        &self.parents
+        let pids = self.sessions.iter().map(|s| s.pid);
+        let audible = pids.filter(|&pid| self.hearing.is_audible(pid, mono_ms));
+        self.parents.get(audible, mono_ms, parent_pids)
     }
 
     /// Whether the process family of `window` is audible (SPEC §2.4).
@@ -284,12 +279,14 @@ impl AudioSessions {
         if !self.any_audible(mono_ms) {
             return false;
         }
-        self.parents(mono_ms);
+        let audible = |s: &&RenderSession| self.hearing.is_audible(s.pid, mono_ms);
+        let pids = self.sessions.iter().filter(audible).map(|s| s.pid);
+        let parents = self.parents.get(pids, mono_ms, parent_pids);
         let focused = focused(window);
-        self.sessions.iter().any(|s| {
-            self.hearing.is_audible(s.pid, mono_ms)
-                && same_family(focused, s.pid, &s.exe_path, &self.parents)
-        })
+        self.sessions
+            .iter()
+            .filter(audible)
+            .any(|s| same_family(focused, s.pid, &s.exe_path, parents))
     }
 }
 
